@@ -1708,6 +1708,8 @@ const AskExecutionResponseBaseSchema = z.object({
     blockIdPrefix: z.string(), operationId: z.string(), clause: z.string(), asOf: z.string().nullable().optional(),
     mode: z.enum(['HOME_RECORD', 'USER_DOCUMENT', 'CALCULATION', 'ESTIMATE', 'RECOMMENDATION', 'GENERAL_GUIDANCE', 'UNAVAILABLE']).nullable(),
   })).optional(),
+  /** BICC-ANS-002: aggregate known evidence range for a composed answer. Unknown evidence times are not replaced with request time. */
+  compositeFreshness: z.object({ freshestAt: z.string().datetime(), stalestAt: z.string().datetime() }).optional(),
   suggestions: z.array(z.string()).max(5),
   // Present on every result that passed through the governed Suggested Next Action finalizer. Historical
   // executions predate this marker and may still render their string suggestions; governed results never do.

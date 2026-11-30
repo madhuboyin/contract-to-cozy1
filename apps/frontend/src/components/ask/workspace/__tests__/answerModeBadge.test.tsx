@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { AnswerModeBadge } from '../AnswerModeBadge';
+import { AnswerModeBadge, CompositeFreshnessRange } from '../AnswerModeBadge';
 
 // BICC-ANS-001/007: the badge words the declared mode for sighted and assistive-technology users, and is absent when there is nothing to say.
 describe('AnswerModeBadge', () => {
@@ -18,7 +18,8 @@ describe('AnswerModeBadge', () => {
   });
 
   it('renders nothing for an unavailable answer, no mode, or an unknown mode', () => {
-    for (const mode of ['UNAVAILABLE', null, undefined, 'SOMETHING_NEW' as never]) {
+    const modes: Array<Parameters<typeof AnswerModeBadge>[0]['mode']> = ['UNAVAILABLE', null, undefined, 'SOMETHING_NEW' as never];
+    for (const mode of modes) {
       const { container, unmount } = render(<AnswerModeBadge mode={mode} />);
       expect(container).toBeEmptyDOMElement();
       unmount();
@@ -45,6 +46,24 @@ describe('AnswerModeBadge freshness', () => {
     for (const asOf of [null, undefined, 'not a date']) {
       const { container, unmount } = render(<AnswerModeBadge mode="ESTIMATE" asOf={asOf} />);
       expect(container.textContent).not.toMatch(/as of/);
+      unmount();
+    }
+  });
+});
+
+describe('CompositeFreshnessRange', () => {
+  it('shows the oldest-to-newest known evidence range with an accessible explanation', () => {
+    const { container } = render(<CompositeFreshnessRange freshness={{ stalestAt: '2026-10-02T10:00:00.000Z', freshestAt: '2026-11-20T10:00:00.000Z' }} />);
+    expect(container.querySelector('[data-ask-composite-freshness]')).not.toBeNull();
+    expect(container.textContent).toContain('Evidence dates');
+    expect(container.textContent).toContain('ranges from');
+    expect(container.textContent).toContain('Evidence without a known date is not included');
+  });
+
+  it('renders nothing for a missing or invalid range', () => {
+    for (const freshness of [undefined, { stalestAt: 'bad', freshestAt: '2026-11-20T10:00:00.000Z' }]) {
+      const { container, unmount } = render(<CompositeFreshnessRange freshness={freshness} />);
+      expect(container).toBeEmptyDOMElement();
       unmount();
     }
   });

@@ -53,6 +53,25 @@ export interface FacetMode {
   asOf: string | null;
 }
 
+export interface CompositeFreshness {
+  /** Newest and oldest KNOWN evidence times across the currently delivered facets. */
+  freshestAt: string;
+  stalestAt: string;
+}
+
+/**
+ * The aggregate range already calculated by the composition authorization
+ * gate. Invalid, partial, or all-unknown values stay absent; request time is
+ * never substituted for evidence time.
+ */
+export function compositeFreshnessOf(composite: unknown): CompositeFreshness | null {
+  if (!composite || typeof composite !== 'object') return null;
+  const value = composite as { freshestAt?: unknown; stalestAt?: unknown };
+  if (typeof value.freshestAt !== 'string' || Number.isNaN(Date.parse(value.freshestAt))) return null;
+  if (typeof value.stalestAt !== 'string' || Number.isNaN(Date.parse(value.stalestAt))) return null;
+  return { freshestAt: value.freshestAt, stalestAt: value.stalestAt };
+}
+
 /** The oldest known, valid observation time in a section's provenance, or null. */
 function facetAsOf(provenance: unknown): string | null {
   if (!Array.isArray(provenance)) return null;

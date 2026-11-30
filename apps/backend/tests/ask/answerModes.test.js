@@ -50,13 +50,21 @@ test('the execution response carries the mode', () => {
   assert.equal(mapPersistedExecution({ ...row, status: 'FAILED_RETRYABLE' }, null).answerMode, 'UNAVAILABLE');
 });
 
+test('the execution response carries the authorization-aware composite freshness range', () => {
+  const row = { id: 'e', userId: 'u', sessionId: 's', message: 'q', status: 'ANSWERED', reasonCode: null, propertyId: 'p', operationId: null, operationVersion: null, intentFamily: null, contextVersion: null, launchContextJson: null, parametersJson: null, createdAt: new Date(), updatedAt: new Date(), resultJson: {
+    schemaVersion: '1.0', blocks: [], captureRequests: [], confirmation: null, clarification: null, suggestions: [],
+    composite: { sections: [section('INVENTORY_LOOKUP'), section('ITEM_REPLACEMENT_COST')], freshestAt: '2026-11-20T10:00:00.000Z', stalestAt: '2026-10-02T10:00:00.000Z' },
+  } };
+  assert.deepEqual(mapPersistedExecution(row, { id: 'p', label: 'Home' }).compositeFreshness, { freshestAt: '2026-11-20T10:00:00.000Z', stalestAt: '2026-10-02T10:00:00.000Z' });
+});
+
 test('a social reply declares no answer mode, so it is never labelled as a home record', () => {
   assert.equal(deriveAnswerMode({ status: 'ANSWERED', operationId: 'GROUNDED_GUIDANCE', hasProperty: true, reasonCode: 'ASK_SOCIAL_TURN' }), null);
   assert.equal(deriveAnswerMode({ status: 'ANSWERED', operationId: 'GROUNDED_GUIDANCE', hasProperty: true }), 'HOME_RECORD', 'other grounded-guidance answers are unchanged');
 });
 
 // BICC-ANS-001/002: a composed answer keeps each facet's own mode.
-const { facetModesOf } = require('../../src/services/ask/support/answerModes.ts');
+const { compositeFreshnessOf, facetModesOf } = require('../../src/services/ask/support/answerModes.ts');
 const section = (operationId, status = 'ANSWERED', clause = 'part') => ({ operationId, status, clause });
 
 test('a composed answer gets one mode per facet, in delivery order, with the block-id prefix the delivery projection uses', () => {
@@ -94,4 +102,13 @@ test('each facet keeps its own freshness: the oldest KNOWN observation time of i
     withProvenance('WARRANTY_LOOKUP', undefined),
   ] });
   assert.deepEqual(modes.map((m) => m.asOf), ['2026-10-02T10:00:00.000Z', null, null]);
+});
+
+test('a composed answer exposes only its validated known evidence range', () => {
+  assert.deepEqual(compositeFreshnessOf({ freshestAt: '2026-11-20T10:00:00.000Z', stalestAt: '2026-10-02T10:00:00.000Z' }), {
+    freshestAt: '2026-11-20T10:00:00.000Z', stalestAt: '2026-10-02T10:00:00.000Z',
+  });
+  for (const bad of [null, {}, { freshestAt: null, stalestAt: null }, { freshestAt: 'bad', stalestAt: '2026-10-02T10:00:00.000Z' }, { freshestAt: '2026-11-20T10:00:00.000Z' }]) {
+    assert.equal(compositeFreshnessOf(bad), null);
+  }
 });

@@ -22,7 +22,7 @@ import { canFoldResult, resultHeadline } from '@/features/ask/conversationView';
 import { askAnswerWidth, askAnswerWidthClass } from '@/features/ask/answerLayout';
 import { handoffLabel, handoffPrompt } from '@/features/ask/skillHandoff';
 import { answerPlainText } from '@/features/ask/answerText';
-import { AnswerModeBadge } from './AnswerModeBadge';
+import { AnswerModeBadge, CompositeFreshnessRange } from './AnswerModeBadge';
 import { facetAsOfFor, facetBadgeFor, facetClauseFor } from '@/features/ask/answerModeLabel';
 import { AskPromptAttribution, FOCUSABLE_SELECTOR, draftStorageKey } from './support';
 import { ClarificationCard, ConfirmationCard, InlineCaptureCard, PendingOutcomeCard, PropertySelectionCard } from './CaptureCards';
@@ -367,6 +367,7 @@ export function ExecutionCard({
         {folded && canFoldResult(execution) && <p data-ask-folded-headline="" className="text-sm font-semibold text-slate-900">{resultHeadline(execution)}<span className="ml-2 text-xs font-normal text-slate-500">Updated {new Date(execution.updatedAt).toLocaleString()}</span></p>}
         <div hidden={folded && canFoldResult(execution)} className="space-y-3">
         <AnswerModeBadge mode={execution.answerMode} />
+        <CompositeFreshnessRange freshness={execution.compositeFreshness} />
         {!calmChrome && <p className="text-xs text-slate-500" role="status" aria-live="polite">
           {'Updated'} {new Date(execution.updatedAt).toLocaleString()}
           {!calmChrome && execution.viewState && ` · ${execution.blocks.flatMap((block) => block.type === 'GROUPED_LIST' && block.id === 'maintenance-groups' ? block.sections : []).reduce((count, section) => count + section.count, 0)} matching tasks`}

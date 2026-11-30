@@ -13,3 +13,17 @@ export function AnswerModeBadge({ mode, facetLabel = null, asOf = null }: { mode
     </p>
   );
 }
+
+/** BICC-ANS-002: one honest range for the combined answer, in addition to each facet's own as-of label. */
+export function CompositeFreshnessRange({ freshness }: { freshness?: AskExecutionResponse['compositeFreshness'] }) {
+  const freshest = formatAskDateOnly(freshness?.freshestAt);
+  const stalest = formatAskDateOnly(freshness?.stalestAt);
+  if (!freshest || !stalest) return null;
+  const same = freshest === stalest;
+  return (
+    <p data-ask-composite-freshness="" className="text-[11px] font-medium text-slate-500">
+      Evidence dates · {same ? freshest : `${stalest} to ${freshest}`}
+      <span className="sr-only">. {same ? `All dated evidence in this combined answer is from ${freshest}.` : `The dated evidence in this combined answer ranges from ${stalest} through ${freshest}.`} Evidence without a known date is not included.</span>
+    </p>
+  );
+}

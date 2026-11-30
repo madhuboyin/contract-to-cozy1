@@ -473,6 +473,8 @@ export interface AskExecutionResponse {
   answerMode?: 'HOME_RECORD' | 'USER_DOCUMENT' | 'CALCULATION' | 'ESTIMATE' | 'RECOMMENDATION' | 'GENERAL_GUIDANCE' | 'UNAVAILABLE' | null;
   /** BICC-ANS-001/002: the mode of each part of a composed answer, in delivery order. When present the response-level `answerMode` is null. */
   facetModes?: Array<{ blockIdPrefix: string; operationId: string; clause: string; asOf?: string | null; mode: NonNullable<AskExecutionResponse['answerMode']> | null }>;
+  /** BICC-ANS-002: newest and oldest known evidence timestamps across the visible composed facets. */
+  compositeFreshness?: { freshestAt: string; stalestAt: string };
   suggestions: string[];
   /** True when this result passed through the server-governed action finalizer; string suggestions are historical-only thereafter. */
   suggestedNextActionsGoverned?: boolean;

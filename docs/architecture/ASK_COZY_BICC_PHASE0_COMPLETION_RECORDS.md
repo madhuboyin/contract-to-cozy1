@@ -282,7 +282,7 @@ I set out to build D27 and found it already exists as the Work destination: `res
 
 Each facet's own evidence, limitations and assumptions were already kept byte-for-byte in its section (the composite validator checks the blocks hash), so a composed answer never merged them. What was missing was a visible per-part freshness. `facetModes` now carries `asOf`, the oldest KNOWN observation time among that part's own evidence, and the part's badge reads "From your home record · as of <date>" (with an assistive sentence). A part with no known time shows no date; the request time is never substituted, and an invalid timestamp is ignored. Tests: backend `answerModes` (freshness cases) and frontend badge (date shown, none shown for null, undefined or invalid).
 
-Not done: the composite-level freshest/stalest range is still not shown; not viewed in a browser; assumptions and limitations are shown only through each part's own blocks, not summarized in the badge.
+The composite-level freshest/stalest range is now carried from the authorization-aware composite result through the typed response and shown once above the facets as “Evidence dates,” while each facet keeps its own as-of label. Invalid or unknown evidence dates are omitted and request time is never substituted. Backend and component tests cover ranges, same-date evidence, invalid data and accessible wording. Not viewed in a browser; assumptions and limitations remain in each part's own blocks rather than being collapsed into the range label.
 
 ### Reserve fund recalculation fidelity (2026-11-23)
 
