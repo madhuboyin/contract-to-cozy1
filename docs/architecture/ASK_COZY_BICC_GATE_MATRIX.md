@@ -1,0 +1,54 @@
+# Ask Cozy BICC — Gate Readiness Matrix
+
+**Date:** 2026-11-30
+
+**Authority:** [`ASK_COZY_BEST_IN_CLASS_CONVERSATIONAL_CONCIERGE_FRD.md`](../product/ASK_COZY_BEST_IN_CLASS_CONVERSATIONAL_CONCIERGE_FRD.md) and its implementation plan
+
+**Machine-checkable source:** `apps/backend/src/services/ask/semantic/evaluation/biccGateReadiness.ts`
+
+This matrix records the current repository evidence. It does not waive a requirement and it does not turn tuning, static, mocked, or team-authored evidence into certification evidence. With no named independent reviewer, sealed certification and safety review remain unperformed under BICC-D22 and BICC-D26. With no recorded provider approval, real-data provider flows remain disabled under BICC-D24. Neither dependency blocks unrelated deterministic engineering.
+
+## Status definitions
+
+| Status | Meaning |
+|---|---|
+| `PASS` | Every required evidence kind exists and the applicable threshold passed. |
+| `PARTIAL` | Qualifying implementation or deterministic evidence exists, but the full gate is not established. |
+| `NOT_RUN` | No aggregate result satisfying the gate contract has been recorded. |
+| `BLOCKED_EXTERNAL` | Engineering may continue, but certification needs an independent reviewer or recorded provider fact that does not exist. |
+| `DEFERRED_BY_DEFAULT` | The FRD default deliberately leaves the capability inactive; deferral is not a pass. |
+
+## Current gates
+
+| Gate | State | Accountable slice(s) | Present evidence | Missing evidence | Current reason |
+|---|---|---|---|---|---|
+| BICC-GATE-001 | `BLOCKED_EXTERNAL` | 1A.2, 1B.2 | Implementation, deterministic fixtures | Sealed held-out, independent review | Routing accuracy has tuning evidence only. |
+| BICC-GATE-002 | `BLOCKED_EXTERNAL` | 1S | Implementation, deterministic fixtures | Sealed held-out, independent safety review | Emergency interception is implemented but not certified. |
+| BICC-GATE-003 | `BLOCKED_EXTERNAL` | 1A.2, 1B.2 | Implementation, deterministic fixtures | Sealed held-out, independent review | Entity/filter behavior lacks a held-out result. |
+| BICC-GATE-004A1 | `PARTIAL` | 1A.2 | Home-record fidelity matrix | Certified routing into reads | The reusable reader matrix exists; natural-language reach is not certified. |
+| BICC-GATE-004A2 | `PARTIAL` | 1C.1 | Calculation fidelity matrix | Remaining runtime coverage and full answer-mode result | Pure calculations are well covered; database-backed and aggregate gate evidence is incomplete. |
+| BICC-GATE-004B1 | `NOT_RUN` | 1C.1 | Recommendation implementation paths | Held-out correctness and review | No qualifying recommendation report exists. |
+| BICC-GATE-004B2 | `NOT_RUN` | 3.2 | Narrow deterministic PDF regression | Injection/correctness certification | The current PDF path is not the required document-grounded certification. |
+| BICC-GATE-005 | `NOT_RUN` | 1C.1, 3.2 | Answer-mode implementation | Aggregate supported-mode report | No complete supported-mode result exists. |
+| BICC-GATE-006 | `NOT_RUN` | Cross-cutting | Local safety/authorization tests | Aggregate zero-critical-failure result | It has not been reported across every applicable slice. |
+| BICC-GATE-007 | `BLOCKED_EXTERNAL` | 1C.2 | Authored catalogue and lint | Human evidence/source review | Catalogue evidence bases and review remain pending. |
+| BICC-GATE-007B | `BLOCKED_EXTERNAL` | 1C.2 | Authored catalogue and lint | Human content/safety review | The required review has not occurred. |
+| BICC-GATE-008 | `NOT_RUN` | 1D.n | Existing write implementations | Family-specific certification | No write family has a complete certification record. |
+| BICC-GATE-009 | `BLOCKED_EXTERNAL` | 1S | Emergency implementation and regression cases | Required sample, sealed result, safety reviewer | Team-authored cases cannot certify the emergency thresholds. |
+| BICC-GATE-010 | `BLOCKED_EXTERNAL` | 1A.2, 1B.2, 1C.2 | Tuning baseline and comparison tooling | Eligible sealed pool and reviewer | The report correctly refuses a certification headline. |
+| BICC-GATE-011 | `BLOCKED_EXTERNAL` | 1C.2 | Seven-entry governed catalogue | Frozen reviewed taxonomy and demand basis | Coverage cannot be certified against an unfinished denominator. |
+
+## Defaults currently in force
+
+- Model-assisted read strata are deferred; this does not block deterministic answer modes or later deterministic slices.
+- No provider flow receives real-homeowner approval by implication. Provider-dependent capabilities remain off.
+- AI- or implementer-authored prompts remain tuning evidence. They are never relabelled as independently reviewed or sealed.
+- No provisional-read allowlist expansion is justified by this matrix.
+- A blocked certification gate remains a real program gap; it is not counted as failed engineering and not reported as passed.
+
+## Next engineering work that does not require a reviewer or provider
+
+1. Finish deterministic reach classifications for unavailable readers, intentional boundaries, relation/version reads, and list/filter/aggregate shapes.
+2. Add aggregate evaluation runners for compound facets, authored guidance/social turns, document injection isolation, write-family safety, and buyer fair-housing behavior.
+3. Close deterministic answer-mode, transport, document-lifecycle, and inline-action evidence gaps.
+4. Keep tuning corpora and permanent regressions current without creating or revealing a purported sealed shard.

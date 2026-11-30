@@ -6,6 +6,12 @@
 
 Every record states what ran, what did not, and what is still open. Nothing here ran against a real database, browser, Redis or external model. No unrelated future gate is claimed.
 
+## Evidence-baseline reconciliation — 2026-11-30
+
+The current gate state is normalized in [`ASK_COZY_BICC_GATE_MATRIX.md`](ASK_COZY_BICC_GATE_MATRIX.md) and enforced structurally by `biccGateReadiness.ts` plus `biccGateReadiness.test.js`. The registry distinguishes `PARTIAL`, `NOT_RUN`, `BLOCKED_EXTERNAL`, and `DEFERRED_BY_DEFAULT`; it refuses a `PASS` row with missing evidence and refuses an external-blocker label without a missing independent-review or provider-approval fact.
+
+No gate is currently recorded `PASS`. This is intentional: BICC-D22/D26 leave independent review and sealed shards unperformed, while BICC-D24 leaves real-data provider flows unapproved and disabled. These defaults permit deterministic engineering to continue but do not waive certification evidence. Later chronological entries in this document remain implementation history, not aggregate gate results.
+
 ## BICC-0.3 — Retire model-backed result synthesis — COMPLETE
 
 | Field | Record |
