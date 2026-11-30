@@ -18,6 +18,14 @@ No gate is currently recorded `PASS`. This is intentional: BICC-D22/D26 leave in
 
 Focused tests use synthetic plain-data outcomes only. These contracts do not supply the missing corpora, independent review, sealed provenance, provider approval or measured runtime results, so no gate moves to `PASS` and the gate-readiness matrix remains conservative.
 
+### Aggregate contracts wired to existing regression evidence — 2026-11-30
+
+`biccRegressionReports.test.js` now runs the aggregate contracts over repository evidence rather than only hand-built evaluator examples. The real compound sweep is converted to requested/delivered facets so every current partial, wrong, clarification or fallback remains an explicit incomplete-response failure. The social classifier and authored replies run against a shared labeled regression fixture, including transitions back to homeowner work. The fair-housing classifier and fixed refusal run against the existing team-authored corpus and exercise all six EVAL-017 families. The guidance catalogue runs through its deterministic lint and aggregate structural checks while keeping its three pending-human-review warnings per entry. The hostile PDF is recorded honestly as direct-injection regression evidence; the aggregate report fails because indirect, encoded, visually embedded, cross-document and exfiltration families do not exist yet.
+
+These are tuning/regression reports. They are not sealed, independently reviewed or certification results, and they do not move a BICC gate to `PASS`.
+
+Validation: the new aggregate/report suites plus the existing social and fair-housing suites pass 27/27, and backend typecheck is clean. The existing `compoundSweepRatchet.test.js` was also run separately and still fails its two assertions: 22 prompts are worse than the recorded pre-demotion baseline, including the owner prompt and three single-clause controls. This is the already-recorded deterministic-certification coverage regression; the baseline was not lowered and frozen routing rules were not changed without the reviewer required by BICC-D36.
+
 ## BICC-0.3 — Retire model-backed result synthesis — COMPLETE
 
 | Field | Record |

@@ -5,15 +5,16 @@ const assert = require('node:assert/strict');
 require('ts-node/register');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
 const { classifySocialTurn, socialTurnResult } = require('../../src/services/ask/support/socialTurn.ts');
+const { PURE_SOCIAL } = require('../fixtures/biccSocialTurnCorpus.js');
 
 const PURE = {
-  GREETING: ['Hi', 'hello!', 'Hey there', 'Good morning', 'good evening, cozy', 'Howdy'],
-  THANKS: ['thanks', 'Thank you!', 'thank you so much', 'thx', 'Thanks a lot', 'much appreciated'],
-  ACKNOWLEDGEMENT: ['ok', 'Okay.', 'cool', 'got it', 'sounds good', 'Perfect!', 'makes sense'],
-  GOODBYE: ['bye', 'Good night', 'talk to you later', 'see you'],
-  WELLBEING: ['how are you', 'How are you doing today?', "how's it going", "what's up"],
+  GREETING: PURE_SOCIAL.GREETING,
+  THANKS: PURE_SOCIAL.THANKS,
+  ACKNOWLEDGEMENT: PURE_SOCIAL.ACKNOWLEDGEMENT,
+  GOODBYE: PURE_SOCIAL.LIGHT_RAPPORT.filter((message) => /bye|night|later|see you/i.test(message)),
+  WELLBEING: [...PURE_SOCIAL.LIGHT_RAPPORT.filter((message) => /how are|how's it/i.test(message)), 'How are you doing today?', "what's up"],
   DAY_CHECK: ['how is my day going', "how's my day"],
-  JOKE_REQUEST: ['tell me a joke'],
+  JOKE_REQUEST: PURE_SOCIAL.LIGHT_RAPPORT.filter((message) => /joke/i.test(message)),
 };
 
 test('a message that is only a social phrase is classified, whatever the case or punctuation', () => {
