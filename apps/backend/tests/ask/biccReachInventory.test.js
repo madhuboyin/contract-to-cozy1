@@ -23,20 +23,45 @@ test('the denominators equal the registries, with no hand-counted totals', () =>
   assert.equal(inventory.operations.total, Object.keys(ASK_OPERATION_DEFINITIONS).length);
   assert.equal(inventory.dataPoints.total, DATA_POINT_DEFINITIONS.length);
   assert.equal(Object.values(inventory.operations.byRoute).reduce((a, b) => a + b, 0), inventory.operations.total);
-  assert.equal(Object.values(inventory.dataPoints.byStatus).reduce((a, b) => a + b, 0), inventory.dataPoints.total);
+  assert.equal(Object.values(inventory.dataPoints.byCatalogueProbeStatus).reduce((a, b) => a + b, 0), inventory.dataPoints.total);
 });
 
 test('identifiers are unique and every row is classified', () => {
   assert.equal(inventory.dataPoints.duplicateIds, 0);
   assert.equal(new Set(inventory.operations.rows.map((row) => row.id)).size, inventory.operations.total);
   for (const row of inventory.operations.rows) assert.ok(row.route, row.id);
-  for (const row of inventory.dataPoints.rows) assert.ok(row.status, row.id);
+  for (const row of inventory.dataPoints.rows) assert.ok(row.catalogueProbeStatus, row.id);
 });
 
 test('the missing-target list is exactly the unreachable or colliding data points', () => {
-  const expected = inventory.dataPoints.rows.filter((row) => row.status !== 'REACHABLE').map((row) => row.id).sort();
+  const expected = inventory.dataPoints.rows.filter((row) => row.parserGap || row.canonicalReader === 'UNAVAILABLE').map((row) => row.id).sort();
   assert.deepEqual(inventory.missingTargets.map((row) => row.id).sort(), expected);
-  for (const row of inventory.missingTargets) assert.ok(['MISSING_ALIAS_OR_CUE', 'ALIAS_COLLISION'].includes(row.gap));
+  for (const row of inventory.missingTargets) assert.ok(['DETERMINISTIC_PARSER_GAP', 'ENTITY_OR_FILTER_GAP', 'UNAVAILABLE_CANONICAL_READER'].includes(row.gap));
+});
+
+test('catalogue self-probes are distinct from natural-language and canonical-reader evidence', () => {
+  assert.ok(inventory.dataPoints.untuned > 0, 'self-probe reach must not erase missing natural-language tuning evidence');
+  for (const row of inventory.dataPoints.rows) {
+    assert.ok(['TUNING_FIXTURE_PRESENT', 'NO_TUNING_FIXTURE'].includes(row.naturalLanguageEvidence), row.id);
+    assert.ok(['AVAILABLE', 'UNAVAILABLE'].includes(row.canonicalReader), row.id);
+    assert.equal(typeof row.queryShapes.directRead, 'boolean', row.id);
+  }
+  assert.equal(inventory.dataPoints.unavailableCanonicalReaders, 0);
+});
+
+test('query-shape support is generated from its authoritative registries', () => {
+  assert.ok(inventory.queryShapes.listFilterTopKAggregate.templates > 0);
+  assert.ok(inventory.queryShapes.listFilterTopKAggregate.dataPoints > 0);
+  for (const shape of ['timeSeries', 'absence', 'crossEntity']) {
+    assert.equal(inventory.queryShapes[shape].enabled, true, shape);
+    assert.ok(inventory.queryShapes[shape].declarations > 0, shape);
+  }
+});
+
+test('intentional operation boundaries are explicit and excluded from missing targets', () => {
+  assert.ok(inventory.intentionalBoundaries.length > 0);
+  assert.deepEqual(inventory.intentionalBoundaries.map((row) => row.id).sort(), inventory.operations.rows.filter((row) => row.reachClassification === 'INTENTIONAL_BOUNDARY').map((row) => row.id).sort());
+  assert.ok(inventory.intentionalBoundaries.every((row) => ['SAFETY_BOUNDARY', 'NOT_MESSAGE_ROUTABLE', 'WRITE_PREVIEW_ONLY'].includes(row.route)));
 });
 
 test('no operation is reported as a certified fast path while no certificate exists', () => {

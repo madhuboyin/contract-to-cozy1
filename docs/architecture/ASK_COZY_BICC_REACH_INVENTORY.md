@@ -4,7 +4,7 @@
 
 ## 1. Operations
 
-231 registered operations (generated from `ASK_OPERATION_DEFINITIONS`, not hand-counted, BICC-OPS-004).
+232 registered operations (generated from `ASK_OPERATION_DEFINITIONS`, not hand-counted, BICC-OPS-004).
 
 | Route today | Operations |
 |---|---|
@@ -12,41 +12,56 @@
 | `DEMOTED_FAST_PATH_ONLY` | 69 |
 | `WRITE_PREVIEW_ONLY` | 36 |
 | `PROVISIONAL_READ` | 11 |
-| `CLASSIFIER_OR_CLARIFICATION_ONLY` | 5 |
+| `CLASSIFIER_OR_CLARIFICATION_ONLY` | 6 |
 | `SAFETY_BOUNDARY` | 3 |
 
 Routes: `CERTIFIED_FAST_PATH` executes deterministically; `PROVISIONAL_READ` may start a harmless read; `DEMOTED_FAST_PATH_ONLY` has rules that are demoted (no certificate); `CLASSIFIER_OR_CLARIFICATION_ONLY` is reached only through the local classifier or a clarification; `WRITE_PREVIEW_ONLY` may only open a validated preview; `SAFETY_BOUNDARY` and `NOT_MESSAGE_ROUTABLE` are outside message routing.
 
 ## 2. Data points
 
-107 catalogue data points. A point is **reachable** when a probe built from its own aliases and cue resolves to it.
+107 catalogue data points. Catalogue-probe status is a self-consistency check: a probe built from a point's own aliases and cue resolves through the deterministic parser. It is not natural-language reach evidence.
 
 | Status | Data points | Share |
 |---|---|---|
 | `REACHABLE` | 106 | 99.1% |
 | `REACHABLE_WITH_COLLISIONS` | 1 | 0.9% |
 
-Data points with no tuning question (`askBasicQuestions.json`): **83** of 107.
+Data points with no independent tuning question (`askBasicQuestions.json`): **83** of 107.
+Data points with no canonical reader: **0**.
 
 ## 3. Missing-target list
 
 | Data point | Gap class | Competing point(s) |
 |---|---|---|
-| `taxAssessment.totalAssessedValue` | alias collision (entity/filter gap) | `taxAssessment.assessmentDate` |
+| `taxAssessment.totalAssessedValue` | `ENTITY_OR_FILTER_GAP` | `taxAssessment.assessmentDate` |
 
-## 4. Capabilities
+## 4. Query-shape reach
+
+- List/filter/top-k/aggregate: **13** templates across **13** entities, covering **44** catalogue fields.
+- Time series: **enabled**, 2 reviewed declarations.
+- Absence: **enabled**, 7 reviewed declarations.
+- Cross-entity: **enabled**, 1 reviewed declaration.
+
+Query-shape absence is not automatically a missing target: singleton and named direct reads intentionally do not imply a collection query. Only declarations in the owner-reviewed registries enable advanced shapes.
+
+## 5. Intentional boundaries
+
+146 operation routes are explicitly classified as intentional boundaries: `NOT_MESSAGE_ROUTABLE` 107, `WRITE_PREVIEW_ONLY` 36, `SAFETY_BOUNDARY` 3. They are reported, not counted as missing reach.
+
+## 6. Capabilities
 
 Generated from the capability-handler registry and the operation definitions (BICC-OPS-004), so no hand-counted total is kept in prose.
 
-- Registered capability handlers: **231** (from 139 source files); adapters referenced by operations: **231**.
+- Registered capability handlers: **232** (from 140 source files); adapters referenced by operations: **232**.
 - Operations with no registered handler: **0**.
 - Handlers no operation uses: **0**.
 - Write-capable operations (preview or confirmation first): **130**.
-- Operations by declared effect: BOUNDARY 3, READ 100, WRITE 128.
+- Operations by declared effect: BOUNDARY 3, READ 101, WRITE 128.
 - Adapters shared by more than one operation: **0**.
 
-## 5. Limits
+## 7. Limits
 
 - Probes are generated from the catalogue itself, so they measure whether the catalogue can reach its own entries, not whether real homeowner phrasings do (that is the held-out measure, `BICC-GATE-001`/`-003`).
 - Entity-level data reachability (which database entities Ask can read) is measured separately by `scripts/ask-data-reachability.js`.
-- Gap classes available beyond these two (unavailable canonical reader, intentional boundary) need a reader and boundary inventory and are not derived here.
+- Missing catalogue entries require a separately approved product denominator; this generator does not infer desired fields from the database schema.
+- Query-shape declarations prove configured support, not phrase-level accuracy. Held-out routing remains governed by BICC-GATE-001/-003.

@@ -16,6 +16,9 @@ const { ASK_OPERATION_DEFINITIONS } = ask('askOperationRegistry.ts');
 const { isWriteCapableOperation } = ask('support/writeCapability.ts');
 const cert = ask('fastPath/fastPathCertificates.ts');
 const { DATA_POINT_DEFINITIONS, resolveDataPoint } = ask('dataPoint/dataPointCatalogue.ts');
+const { canonicalDataPointReaderEntities } = ask('dataPoint/dataPointReader.ts');
+const { QUERY_TEMPLATES } = ask('dataPoint/dataPointQueryPlan.ts');
+const { TIME_SERIES_REGISTRY, ABSENCE_REQUIREMENT_REGISTRY, CROSS_ENTITY_RELATION_REGISTRY, queryShapesEnabled } = ask('dataPoint/queryShapeRegistries.ts');
 
 const args = process.argv.slice(2);
 const val = (name) => (args.find((a) => a.startsWith(`--${name}=`)) ?? '').slice(name.length + 3) || null;
@@ -36,6 +39,7 @@ function operationRoute(id, def) {
 const operations = Object.entries(ASK_OPERATION_DEFINITIONS).map(([id, def]) => ({
   id, family: def.family, executionMode: def.executionMode, effect: def.semantic?.effect ?? null, messageRoutable: Boolean(def.messageRoutable),
   fastPathRules: (rulesByOp.get(id) ?? []).length, fastPathCertified: (rulesByOp.get(id) ?? []).filter((r) => r.status === 'CERTIFIED').length, route: operationRoute(id, def),
+  reachClassification: ['SAFETY_BOUNDARY', 'NOT_MESSAGE_ROUTABLE', 'WRITE_PREVIEW_ONLY'].includes(operationRoute(id, def)) ? 'INTENTIONAL_BOUNDARY' : 'ROUTABLE',
 })).sort((a, b) => a.id.localeCompare(b.id));
 const routeCounts = {}; for (const op of operations) routeCounts[op.route] = (routeCounts[op.route] ?? 0) + 1;
 
@@ -48,17 +52,43 @@ const probesFor = (point) => {
   const bases = point.aliases.length ? point.aliases : [point.label.toLowerCase().replace(/^the /, '')];
   return bases.flatMap((alias) => [cue ? `what is my ${cue} ${alias}` : `what is my ${alias}`, cue ? `what is the ${alias} on my ${cue}` : `what is the ${alias} of my item`, cue ? `when is my ${cue} ${alias}` : `when is my ${alias}`]);
 };
+const readerEntities = new Set(canonicalDataPointReaderEntities());
+const queryTemplateByEntity = new Map(QUERY_TEMPLATES.map((template) => [template.entity, template]));
+const queryPointIds = new Set(QUERY_TEMPLATES.flatMap((template) => Object.values(template.fields).map((field) => field.point)));
+const timeSeriesPointIds = new Set(TIME_SERIES_REGISTRY.map((entry) => entry.dataPointId));
+const absencePointIds = new Set(ABSENCE_REQUIREMENT_REGISTRY.map((entry) => entry.dataPointId).filter(Boolean));
 const dataPoints = DATA_POINT_DEFINITIONS.map((point) => {
   const probes = probesFor(point);
   const hits = new Set(probes.map((probe) => resolveDataPoint(probe)?.id ?? null));
   const competing = [...hits].filter((id) => id && id !== point.id);
   const own = hits.has(point.id);
   const status = own ? (competing.length ? 'REACHABLE_WITH_COLLISIONS' : 'REACHABLE') : (competing.length ? 'SHADOWED_BY_OTHER_POINT' : 'NOT_REACHED_BY_ALIAS');
-  const gap = status === 'REACHABLE' ? null : status === 'NOT_REACHED_BY_ALIAS' ? 'MISSING_ALIAS_OR_CUE' : 'ALIAS_COLLISION';
-  return { id: point.id, domain: point.domain, entity: point.entity, family: point.family, audience: point.audience, aliases: point.aliases.length, hasCue: Boolean(point.cues?.length), status, gap, competing, probes: probes.length, tunedQuestions: testedBy.get(point.id) ?? 0 };
+  const parserGap = status === 'REACHABLE' ? null : status === 'NOT_REACHED_BY_ALIAS' ? 'DETERMINISTIC_PARSER_GAP' : 'ENTITY_OR_FILTER_GAP';
+  const canonicalReader = readerEntities.has(point.entity) ? 'AVAILABLE' : 'UNAVAILABLE';
+  const naturalLanguageEvidence = (testedBy.get(point.id) ?? 0) > 0 ? 'TUNING_FIXTURE_PRESENT' : 'NO_TUNING_FIXTURE';
+  return {
+    id: point.id, domain: point.domain, entity: point.entity, family: point.family, audience: point.audience,
+    aliases: point.aliases.length, hasCue: Boolean(point.cues?.length), catalogueProbeStatus: status,
+    parserGap, competing, probes: probes.length, tunedQuestions: testedBy.get(point.id) ?? 0,
+    naturalLanguageEvidence, canonicalReader,
+    queryShapes: {
+      directRead: canonicalReader === 'AVAILABLE',
+      listFilterTopKAggregate: queryPointIds.has(point.id),
+      timeSeries: timeSeriesPointIds.has(point.id),
+      absence: absencePointIds.has(point.id),
+    },
+    queryTemplate: queryTemplateByEntity.get(point.entity)?.id ?? null,
+  };
 }).sort((a, b) => a.id.localeCompare(b.id));
-const statusCounts = {}; for (const p of dataPoints) statusCounts[p.status] = (statusCounts[p.status] ?? 0) + 1;
+const statusCounts = {}; for (const p of dataPoints) statusCounts[p.catalogueProbeStatus] = (statusCounts[p.catalogueProbeStatus] ?? 0) + 1;
 const ids = dataPoints.map((p) => p.id);
+const shapesEnabled = queryShapesEnabled();
+const queryShapes = {
+  listFilterTopKAggregate: { templates: QUERY_TEMPLATES.length, entities: QUERY_TEMPLATES.map((t) => t.entity).sort(), dataPoints: queryPointIds.size },
+  timeSeries: { enabled: shapesEnabled.timeSeries, declarations: TIME_SERIES_REGISTRY.length },
+  absence: { enabled: shapesEnabled.absence, declarations: ABSENCE_REQUIREMENT_REGISTRY.length },
+  crossEntity: { enabled: shapesEnabled.crossEntity, declarations: CROSS_ENTITY_RELATION_REGISTRY.length },
+};
 
 // ---------------- capabilities (BICC-OPS-004): the adapter behind every operation, from the handler registry itself ----------------
 // Handlers register at import time and live in several folders (handlers/, execution/askCapture.ts, support/capabilityDiscovery.ts), so every file that registers one is found by content, not by name.
@@ -87,8 +117,19 @@ const inventory = {
   scope: 'DETERMINISTIC_REACH_EVIDENCE_NO_GATE_CLAIMED',
   operations: { total: operations.length, byRoute: routeCounts, rows: operations },
   capabilities,
-  dataPoints: { total: dataPoints.length, byStatus: statusCounts, duplicateIds: ids.length - new Set(ids).size, untuned: dataPoints.filter((p) => !p.tunedQuestions).length, rows: dataPoints },
-  missingTargets: dataPoints.filter((p) => p.gap).map((p) => ({ id: p.id, gap: p.gap, competing: p.competing })),
+  dataPoints: {
+    total: dataPoints.length, byCatalogueProbeStatus: statusCounts, duplicateIds: ids.length - new Set(ids).size,
+    untuned: dataPoints.filter((p) => !p.tunedQuestions).length,
+    unavailableCanonicalReaders: dataPoints.filter((p) => p.canonicalReader === 'UNAVAILABLE').length,
+    rows: dataPoints,
+  },
+  queryShapes,
+  intentionalBoundaries: operations.filter((op) => op.reachClassification === 'INTENTIONAL_BOUNDARY').map((op) => ({ id: op.id, route: op.route })),
+  missingTargets: dataPoints.filter((p) => p.parserGap || p.canonicalReader === 'UNAVAILABLE').map((p) => ({
+    id: p.id,
+    gap: p.canonicalReader === 'UNAVAILABLE' ? 'UNAVAILABLE_CANONICAL_READER' : p.parserGap,
+    competing: p.competing,
+  })),
 };
 if (val('json')) fs.writeFileSync(val('json'), JSON.stringify(inventory, null, 2));
 if (val('md')) {
@@ -99,22 +140,32 @@ if (val('md')) {
     '## 1. Operations', '', `${inventory.operations.total} registered operations (generated from \`ASK_OPERATION_DEFINITIONS\`, not hand-counted, BICC-OPS-004).`, '',
     '| Route today | Operations |', '|---|---|', ...Object.entries(routeCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| \`${k}\` | ${v} |`), '',
     'Routes: `CERTIFIED_FAST_PATH` executes deterministically; `PROVISIONAL_READ` may start a harmless read; `DEMOTED_FAST_PATH_ONLY` has rules that are demoted (no certificate); `CLASSIFIER_OR_CLARIFICATION_ONLY` is reached only through the local classifier or a clarification; `WRITE_PREVIEW_ONLY` may only open a validated preview; `SAFETY_BOUNDARY` and `NOT_MESSAGE_ROUTABLE` are outside message routing.', '',
-    '## 2. Data points', '', `${inventory.dataPoints.total} catalogue data points. A point is **reachable** when a probe built from its own aliases and cue resolves to it.`, '',
+    '## 2. Data points', '', `${inventory.dataPoints.total} catalogue data points. Catalogue-probe status is a self-consistency check: a probe built from a point\'s own aliases and cue resolves through the deterministic parser. It is not natural-language reach evidence.`, '',
     '| Status | Data points | Share |', '|---|---|---|', ...Object.entries(statusCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| \`${k}\` | ${v} | ${pct(v, dataPoints.length)} |`), '',
-    `Data points with no tuning question (\`askBasicQuestions.json\`): **${inventory.dataPoints.untuned}** of ${dataPoints.length}.`, '',
+    `Data points with no independent tuning question (\`askBasicQuestions.json\`): **${inventory.dataPoints.untuned}** of ${dataPoints.length}.`,
+    `Data points with no canonical reader: **${inventory.dataPoints.unavailableCanonicalReaders}**.`, '',
     '## 3. Missing-target list', '',
-    inventory.missingTargets.length ? ['| Data point | Gap class | Competing point(s) |', '|---|---|---|', ...inventory.missingTargets.map((m) => `| \`${m.id}\` | ${m.gap === 'MISSING_ALIAS_OR_CUE' ? 'missing alias or cue (parser/catalogue gap)' : 'alias collision (entity/filter gap)'} | ${m.competing.map((c) => `\`${c}\``).join(', ') || '—'} |`)].join('\n') : 'None: every data point is reachable by its own aliases.', '',
-    '## 4. Capabilities', '', 'Generated from the capability-handler registry and the operation definitions (BICC-OPS-004), so no hand-counted total is kept in prose.', '',
+    inventory.missingTargets.length ? ['| Data point | Gap class | Competing point(s) |', '|---|---|---|', ...inventory.missingTargets.map((m) => `| \`${m.id}\` | \`${m.gap}\` | ${m.competing.map((c) => `\`${c}\``).join(', ') || '—'} |`)].join('\n') : 'None: every data point has a canonical reader and passes its catalogue self-probe.', '',
+    '## 4. Query-shape reach', '',
+    `- List/filter/top-k/aggregate: **${queryShapes.listFilterTopKAggregate.templates}** templates across **${queryShapes.listFilterTopKAggregate.entities.length}** entities, covering **${queryShapes.listFilterTopKAggregate.dataPoints}** catalogue fields.`,
+    `- Time series: **${queryShapes.timeSeries.enabled ? 'enabled' : 'not enabled'}**, ${queryShapes.timeSeries.declarations} reviewed declarations.`,
+    `- Absence: **${queryShapes.absence.enabled ? 'enabled' : 'not enabled'}**, ${queryShapes.absence.declarations} reviewed declarations.`,
+    `- Cross-entity: **${queryShapes.crossEntity.enabled ? 'enabled' : 'not enabled'}**, ${queryShapes.crossEntity.declarations} reviewed declaration${queryShapes.crossEntity.declarations === 1 ? '' : 's'}.`, '',
+    'Query-shape absence is not automatically a missing target: singleton and named direct reads intentionally do not imply a collection query. Only declarations in the owner-reviewed registries enable advanced shapes.', '',
+    '## 5. Intentional boundaries', '',
+    `${inventory.intentionalBoundaries.length} operation routes are explicitly classified as intentional boundaries: ${Object.entries(inventory.intentionalBoundaries.reduce((acc, row) => { acc[row.route] = (acc[row.route] ?? 0) + 1; return acc; }, {})).map(([route, count]) => `\`${route}\` ${count}`).join(', ')}. They are reported, not counted as missing reach.`, '',
+    '## 6. Capabilities', '', 'Generated from the capability-handler registry and the operation definitions (BICC-OPS-004), so no hand-counted total is kept in prose.', '',
     `- Registered capability handlers: **${capabilities.registeredHandlers}** (from ${capabilities.registeringFiles} source files); adapters referenced by operations: **${capabilities.adaptersReferencedByOperations}**.`,
     `- Operations with no registered handler: **${capabilities.operationsWithoutHandler.length}**${capabilities.operationsWithoutHandler.length ? ` (${capabilities.operationsWithoutHandler.map((id) => `\`${id}\``).join(', ')})` : ''}.`,
     `- Handlers no operation uses: **${capabilities.handlersNoOperationUses.length}**${capabilities.handlersNoOperationUses.length ? ` (${capabilities.handlersNoOperationUses.map((key) => `\`${key}\``).join(', ')})` : ''}.`,
     `- Write-capable operations (preview or confirmation first): **${capabilities.writeCapableOperations}**.`,
     `- Operations by declared effect: ${Object.entries(capabilities.operationsByEffect).map(([k, v]) => `${k} ${v}`).join(', ')}.`,
     `- Adapters shared by more than one operation: **${capabilities.adaptersSharedByOperations.length}**${capabilities.adaptersSharedByOperations.length ? ` (${capabilities.adaptersSharedByOperations.map((entry) => `\`${entry.adapter}\` ← ${entry.operations.join(', ')}`).join('; ')})` : ''}.`, '',
-    '## 5. Limits', '',
+    '## 7. Limits', '',
     '- Probes are generated from the catalogue itself, so they measure whether the catalogue can reach its own entries, not whether real homeowner phrasings do (that is the held-out measure, `BICC-GATE-001`/`-003`).',
     '- Entity-level data reachability (which database entities Ask can read) is measured separately by `scripts/ask-data-reachability.js`.',
-    '- Gap classes available beyond these two (unavailable canonical reader, intentional boundary) need a reader and boundary inventory and are not derived here.', '',
+    '- Missing catalogue entries require a separately approved product denominator; this generator does not infer desired fields from the database schema.',
+    '- Query-shape declarations prove configured support, not phrase-level accuracy. Held-out routing remains governed by BICC-GATE-001/-003.', '',
   ];
   fs.writeFileSync(val('md'), lines.join('\n'));
 }

@@ -90,6 +90,15 @@ const ENTITY_SPECS: Readonly<Record<DataPointEntity, EntitySpec>> = {
   PropertyTaxAssessmentRecord: { mode: 'LATEST_TAX_YEAR', delegate: 'propertyTaxAssessmentRecord', where: { status: 'ACTIVE', supersededById: null }, orderBy: [{ taxYear: 'desc' }, { observedAt: 'desc' }], extraSelect: { taxYear: true, sourceType: true, confidence: true }, labels: () => [], display: (r) => `${r.taxYear} property tax assessment`, listUnnamedUpTo: 0, limitation: taxLimitation },
 };
 
+/**
+ * Authoritative inventory for offline reach audits. Keeping this derived from
+ * the same fail-closed table used by readDataPoint prevents audit scripts from
+ * maintaining a second, hand-written list of canonical readers.
+ */
+export function canonicalDataPointReaderEntities(): readonly DataPointEntity[] {
+  return Object.freeze((Object.keys(ENTITY_SPECS) as DataPointEntity[]).sort());
+}
+
 const typeWords = (t: unknown) => String(t ?? '').toLowerCase().replace(/_/g, ' ');
 const isPresent = (v: unknown) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0);
 
