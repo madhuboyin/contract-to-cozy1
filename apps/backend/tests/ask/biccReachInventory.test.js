@@ -39,6 +39,11 @@ test('the missing-target list is exactly the unreachable or colliding data point
   for (const row of inventory.missingTargets) assert.ok(['DETERMINISTIC_PARSER_GAP', 'ENTITY_OR_FILTER_GAP', 'UNAVAILABLE_CANONICAL_READER'].includes(row.gap));
 });
 
+test('neutral catalogue probes do not manufacture parser collisions', () => {
+  assert.deepEqual(inventory.missingTargets, []);
+  assert.equal(inventory.dataPoints.byCatalogueProbeStatus.REACHABLE, inventory.dataPoints.total);
+});
+
 test('catalogue self-probes are distinct from natural-language and canonical-reader evidence', () => {
   assert.ok(inventory.dataPoints.untuned > 0, 'self-probe reach must not erase missing natural-language tuning evidence');
   for (const row of inventory.dataPoints.rows) {

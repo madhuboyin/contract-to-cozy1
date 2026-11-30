@@ -50,7 +50,14 @@ for (const entry of basic) { const point = resolveDataPoint(entry.question); if 
 const probesFor = (point) => {
   const cue = point.cues?.[0];
   const bases = point.aliases.length ? point.aliases : [point.label.toLowerCase().replace(/^the /, '')];
-  return bases.flatMap((alias) => [cue ? `what is my ${cue} ${alias}` : `what is my ${alias}`, cue ? `what is the ${alias} on my ${cue}` : `what is the ${alias} of my item`, cue ? `when is my ${cue} ${alias}` : `when is my ${alias}`]);
+  // These are catalogue self-probes, not authored homeowner questions. Neutral
+  // declarative wrappers avoid injecting another point's alias (for example,
+  // "how much" belongs to taxBill.amount) or manufacturing ungrammatical
+  // collisions such as "what is the assessed on my assessment".
+  return bases.flatMap((alias) => [
+    cue ? `tell me my ${cue} ${alias}` : `tell me my ${alias}`,
+    cue ? `show me my ${cue} ${alias}` : `show me my ${alias}`,
+  ]);
 };
 const readerEntities = new Set(canonicalDataPointReaderEntities());
 const queryTemplateByEntity = new Map(QUERY_TEMPLATES.map((template) => [template.entity, template]));

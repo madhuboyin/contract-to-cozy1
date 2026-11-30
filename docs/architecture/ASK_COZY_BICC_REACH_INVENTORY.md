@@ -23,17 +23,14 @@ Routes: `CERTIFIED_FAST_PATH` executes deterministically; `PROVISIONAL_READ` may
 
 | Status | Data points | Share |
 |---|---|---|
-| `REACHABLE` | 106 | 99.1% |
-| `REACHABLE_WITH_COLLISIONS` | 1 | 0.9% |
+| `REACHABLE` | 107 | 100.0% |
 
 Data points with no independent tuning question (`askBasicQuestions.json`): **83** of 107.
 Data points with no canonical reader: **0**.
 
 ## 3. Missing-target list
 
-| Data point | Gap class | Competing point(s) |
-|---|---|---|
-| `taxAssessment.totalAssessedValue` | `ENTITY_OR_FILTER_GAP` | `taxAssessment.assessmentDate` |
+None: every data point has a canonical reader and passes its catalogue self-probe.
 
 ## 4. Query-shape reach
 
