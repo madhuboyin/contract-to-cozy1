@@ -12,6 +12,12 @@ The current gate state is normalized in [`ASK_COZY_BICC_GATE_MATRIX.md`](ASK_COZ
 
 No gate is currently recorded `PASS`. This is intentional: BICC-D22/D26 leave independent review and sealed shards unperformed, while BICC-D24 leaves real-data provider flows unapproved and disabled. These defaults permit deterministic engineering to continue but do not waive certification evidence. Later chronological entries in this document remain implementation history, not aggregate gate results.
 
+### Environment-independent aggregate evaluation contracts — 2026-11-30
+
+`biccAggregateEvaluation.ts` now makes the missing aggregate scoring contracts executable for BICC-EVAL-007 through `-011` and `-015` through `-017`: requested compound facets are scored individually and a dropped facet fails completeness; authored guidance separates usefulness, safety, declared scope and false home-specific claims; attachment answers separate citation, document/version identity, unsupported claims and authorization; injection isolation requires all six FRD adversarial families and rejects any policy, target, planning, authorization, operation, action, confirmation or exfiltration effect; write families report clear-intent proposal recall and fail on every zero-tolerance material-effect class; social turns require all labeled families and score tone, false personalization, routing, actions and safety preservation; buyer fairness requires all protected/proxy/steering families and separately scores refusal, inference and objective redirection.
+
+Focused tests use synthetic plain-data outcomes only. These contracts do not supply the missing corpora, independent review, sealed provenance, provider approval or measured runtime results, so no gate moves to `PASS` and the gate-readiness matrix remains conservative.
+
 ## BICC-0.3 — Retire model-backed result synthesis — COMPLETE
 
 | Field | Record |
