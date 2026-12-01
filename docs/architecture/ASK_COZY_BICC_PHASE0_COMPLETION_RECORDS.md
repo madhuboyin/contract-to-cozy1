@@ -443,3 +443,11 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/answerModes.test.js` pins the property-free classification; `apps/frontend/src/features/ask/__tests__/answerModeLabel.test.ts` pins the visible and assistive disclosure; `apps/backend/tests/ask/generalGuidanceGovernance.test.js` pins the prohibited implication classes and the zero-error catalogue result.
 
 **Limits.** Usefulness is not certified: EVAL-008 still lacks an independently labelled corpus and the catalogue's editorial and safety/professional-boundary reviews remain pending because no human reviewers are available. Those human-review gaps do not weaken the deterministic ANS-007 boundary and remain visible in the governance report.
+
+### BICC-ANS-001 answer-mode contract (2026-11-30)
+
+**Implemented statically.** Every settled registered operation deterministically maps to one declared FRD answer mode or to no answer mode when the turn is not a substantive answer (for example a command receipt or social reply). Composed answers carry an independently derived mode for every delivered facet and clear the response-level mode, so mixed facets cannot be collapsed or relabelled. The deterministic attached-PDF path now supplies the previously missing `USER_DOCUMENT` mode only when it actually quotes the person's document; limited document replies do not claim that mode. `CALCULATION` remains deliberately unused because no operation declares authoritative/user-supplied provenance for every material input.
+
+**Evidence.** `apps/backend/tests/ask/answerModes.test.js` checks the complete mode vocabulary, every registered operation, atomic response projection, mixed-facet preservation, unknown operations, social replies, and document reason-code classification. `apps/backend/tests/ask/attachedDocument.test.js` checks that quoted document answers use `USER_DOCUMENT` while limited outcomes do not. Frontend answer-mode and badge tests check atomic and per-facet presentation.
+
+**Limits.** No browser or real-database composed turn was exercised. Those runtime checks are not evidence that the static mode contract is absent; they remain integration-validation gaps.
