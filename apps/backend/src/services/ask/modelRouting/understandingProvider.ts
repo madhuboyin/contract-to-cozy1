@@ -81,6 +81,8 @@ export async function guardedPlan(input: GuardedPlanInput): Promise<GuardOutcome
   if (!input.providerTermsRecorded) return { kind: 'REFUSED', reason: 'PROVIDER_TERMS_NOT_RECORDED' };
   const minimised = minimizePrompt(input.message, input.knownNames ?? []);
   if (minimised.noCall) return { kind: 'REFUSED', reason: minimised.noCall === 'UNCLASSIFIABLE_IDENTIFIER' ? 'NO_CALL_UNCLASSIFIABLE_IDENTIFIER' : 'NO_CALL_UNINTERPRETABLE_AFTER_MINIMISATION' };
+  // A stop that arrived before the call means nothing is sent (BICC-TRN-001); without this the abort listener below would attach after the event had fired.
+  if (input.signal?.aborted) return { kind: 'UNAVAILABLE', reason: 'TIMEOUT', calls: 0 };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), input.provider.timeoutBudgetMs ?? MODEL_CALL_BUDGET.perCallTimeoutMs);
   const onStop = () => controller.abort();

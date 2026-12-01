@@ -55,6 +55,7 @@ import { GeminiUnderstandingProvider } from '../modelRouting/understandingProvid
 import { resolveAskSemanticEntryDecision } from '../semantic/semanticEntryDispatcher';
 import { resolveDefaultSemanticProviderPolicy } from '../semantic/evaluation/semanticProviderOrchestrator';
 import { planRuntimeUnderstanding } from '../modelRouting/runtimeUnderstanding';
+import { plannerMayRun as plannerMayRunFor } from '../modelRouting/plannerEligibility';
 import { loadKnownNames } from '../privacy/knownNames';
 import { MODEL_PATH_RECOVERIES, RECOVERY_OUTCOMES, recoveryBlock, recoveryCodeForReason } from '../recovery/recoveryOutcomes';
 import { DATA_POINT_DEFINITIONS, roleMayRead } from '../dataPoint/dataPointCatalogue';
@@ -369,8 +370,9 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
   if (!internal.composition && executionPropertyId && !input.launchContext?.operationId && !input.suggestedActionSelection) {
     const decomposition = decomposeForComposition(input.message, { eligibleOperationIds: new Set(eligibleOperationIds), knownNames });
     segmentationCertified = decomposition.kind === 'SINGLE' && decomposition.reason === 'SAME_OPERATION';
-    const plannerRoutingDecision = resolveAskRoutingCascade(input.message, { knownNames, fairHousingHistory });
-    const plannerMayRun = plannerRoutingDecision.stage === 'REMOTE_FALLBACK' || plannerRoutingDecision.stage === 'CLARIFICATION';
+    // Same authored-path inputs as the real routing call below, so a buyer-mode or attached-file question that gets an authored answer there is never sent to the planner here (BICC-1B.1).
+    const plannerRoutingDecision = resolveAskRoutingCascade(input.message, { knownNames, fairHousingHistory, buyerMode: session.lifecycleMode === 'PROSPECTIVE_BUYER', candidateContext, attachmentContext });
+    const plannerMayRun = plannerMayRunFor(plannerRoutingDecision);
     const modelPlan = !plannerMayRun || decomposition.kind === 'COMPOSE' || decomposition.kind === 'SINGLE' && decomposition.reason === 'FULL_MESSAGE_GATE'
       ? null
       : await planRuntimeUnderstanding({

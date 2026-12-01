@@ -20,7 +20,7 @@ test('createAskExecution loads the names only after the property is authorised a
   const src = fs.readFileSync(path.join(__dirname, '../../src/services/ask/execution/createAskExecution.ts'), 'utf8');
   assert.match(src, /const knownNames = executionPropertyId && initialPropertyAccess \? await loadKnownNames\(executionPropertyId\) : \[\];/);
   assert.ok(src.indexOf('initialPropertyAccess = executionPropertyId') < src.indexOf('await loadKnownNames('), 'names are loaded after the property access check');
-  assert.match(src, /resolveAskRoutingCascade\(input\.message, \{ knownNames \}\)/);
+  assert.match(src, /resolveAskRoutingCascade\(input\.message, \{ knownNames, fairHousingHistory,/);
   assert.match(src, /launchEntityId: input\.launchContext\?\.entityId,\n\s+knownNames,/);
   assert.match(src, /provider: new GeminiUnderstandingProvider\(\),\n\s+knownNames,/);
 });
