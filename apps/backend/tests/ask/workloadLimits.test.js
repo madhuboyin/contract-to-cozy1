@@ -44,6 +44,30 @@ test('classes are independent: attachment analysis does not use up execution cap
   assert.ok(gate.acquire('MODEL_CALL', 'u1', 'p1').granted);
 });
 
+test('a turn reserves every nested workload class atomically and releases every class together', () => {
+  const gate = small();
+  const classes = ['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'];
+  const slot = gate.acquireMany(classes, 'u1', 'p1');
+  assert.ok(slot.granted);
+  for (const workloadClass of classes) assert.deepEqual(gate.inFlight(workloadClass, 'u1', 'p1'), { user: 1, scope: 1 }, workloadClass);
+  slot.release(); slot.release();
+  for (const workloadClass of classes) assert.deepEqual(gate.inFlight(workloadClass, 'u1', 'p1'), { user: 0, scope: 0 }, workloadClass);
+});
+
+test('a bundle refusal rolls back classes reserved before the full class', () => {
+  const limits = { ...DEFAULT_WORKLOAD_LIMITS, ATTACHMENT_ANALYSIS: { perUser: 1, perScope: 1, retryAfterSeconds: 20 } };
+  const gate = new AskWorkloadGate(limits);
+  const held = gate.acquire('ATTACHMENT_ANALYSIS', 'u1', 'p1');
+  assert.ok(held.granted);
+  const refused = gate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], 'u1', 'p1');
+  assert.equal(refused.granted, false);
+  assert.equal(refused.workloadClass, 'ATTACHMENT_ANALYSIS');
+  assert.deepEqual(gate.inFlight('EXECUTION', 'u1', 'p1'), { user: 0, scope: 0 });
+  assert.deepEqual(gate.inFlight('MODEL_CALL', 'u1', 'p1'), { user: 0, scope: 0 });
+  assert.deepEqual(gate.inFlight('ATTACHMENT_ANALYSIS', 'u1', 'p1'), { user: 1, scope: 1 });
+  assert.deepEqual(gate.inFlight('EXPENSIVE_OPERATION', 'u1', 'p1'), { user: 0, scope: 0 });
+});
+
 test('every declared class has limits and a non-zero retry window, and the defaults are sane', () => {
   for (const [name, limit] of Object.entries(DEFAULT_WORKLOAD_LIMITS)) {
     assert.ok(limit.perUser >= 1 && limit.perScope >= limit.perUser && limit.retryAfterSeconds >= 1, name);
@@ -71,7 +95,8 @@ test('the refusal sentence says what happened, that the question is kept, and th
 test('the controller refuses before creating anything, names the wait in Retry-After and the body, and always releases the slot', () => {
   const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/controllers/ask.controller.ts'), 'utf8');
   const body = source.slice(source.indexOf('export async function postAskExecution('), source.indexOf('export async function postAskExecutionRetry'));
-  assert.ok(body.indexOf('askWorkloadGate.acquire') > 0 && body.indexOf('askWorkloadGate.acquire') < body.indexOf('createAskExecution('), 'the gate comes before any execution is created');
+  assert.ok(body.indexOf('askWorkloadGate.acquireMany') > 0 && body.indexOf('askWorkloadGate.acquireMany') < body.indexOf('createAskExecution('), 'the complete resource envelope is reserved before any execution is created');
+  for (const workloadClass of ['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION']) assert.match(body, new RegExp(`'${workloadClass}'`));
   assert.match(body, /status\(429\)[\s\S]{0,260}ASK_CAPACITY_EXCEEDED[\s\S]{0,200}retryAfterSeconds[\s\S]{0,80}draftPreserved: true/);
   assert.match(body, /setHeader\('Retry-After'/);
   assert.match(body, /finally \{[\s\S]{0,80}stop\.release\(\);[\s\S]{0,40}slot\.release\(\);/);
@@ -82,7 +107,7 @@ test('retry and regeneration also hold execution capacity and release it on ever
   const retry = source.slice(source.indexOf('export async function postAskExecutionRetry'), source.indexOf('export async function postAskExecutionRegenerate'));
   const regenerate = source.slice(source.indexOf('export async function postAskExecutionRegenerate'), source.indexOf('export async function postAskConfirmation'));
   for (const [name, body] of [['retry', retry], ['regenerate', regenerate]]) {
-    assert.match(body, /askWorkloadGate\.acquire\('EXECUTION'/, `${name} acquires capacity`);
+    assert.match(body, /askWorkloadGate\.acquireMany\(\['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'\]/, `${name} acquires the complete capacity envelope`);
     assert.match(body, /ASK_CAPACITY_EXCEEDED[\s\S]*draftPreserved: true/, `${name} returns a recoverable refusal`);
     assert.match(body, /finally \{ releaseStop\?\.\(\); releaseSlot\?\.\(\); \}/, `${name} releases request and capacity`);
   }

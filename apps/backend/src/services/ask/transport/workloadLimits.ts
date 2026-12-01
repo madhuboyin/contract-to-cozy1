@@ -68,6 +68,34 @@ export class AskWorkloadGate {
       },
     };
   }
+
+  /**
+   * Atomically reserves every resource class a turn may consume. A turn is
+   * admitted only when all of its declared classes have room; a refusal rolls
+   * back earlier reservations before returning. Reserving a conservative
+   * superset is intentional: routing must not start merely to discover that a
+   * later model, attachment, or expensive-operation budget is exhausted.
+   */
+  acquireMany(workloadClasses: readonly WorkloadClass[], userId: string, scopeId?: string | null): WorkloadGrant | WorkloadRefusal {
+    const releases: Array<() => void> = [];
+    for (const workloadClass of [...new Set(workloadClasses)]) {
+      const slot = this.acquire(workloadClass, userId, scopeId);
+      if (!slot.granted) {
+        for (const release of releases.reverse()) release();
+        return slot;
+      }
+      releases.push(slot.release);
+    }
+    let released = false;
+    return {
+      granted: true,
+      release: () => {
+        if (released) return;
+        released = true;
+        for (const release of releases.reverse()) release();
+      },
+    };
+  }
 }
 
 /** The person-facing sentence for a refusal: what happened, that the question is kept, and exactly how long to wait. */

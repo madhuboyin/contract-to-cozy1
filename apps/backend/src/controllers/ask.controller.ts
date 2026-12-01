@@ -53,7 +53,10 @@ export async function postAskExecution(req: AuthRequest, res: Response, next: Ne
     // the signal; committed work finishes and a reload shows its true state.
     // BICC-TRN-005/006: a per-identity and per-home concurrency limit. A refusal happens BEFORE anything is created, so the client's draft and client request id stay
     // reusable, and it names the exact wait (Retry-After and the body) instead of failing with a generic error.
-    const slot = askWorkloadGate.acquire('EXECUTION', user.userId, parsed.data.propertyId ?? null);
+    // Reserve the complete possible resource envelope before routing starts.
+    // This deliberately prefers a conservative refusal over creating an
+    // execution that later stalls at a nested capacity boundary.
+    const slot = askWorkloadGate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], user.userId, parsed.data.propertyId ?? null);
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason });
       res.setHeader('Retry-After', String(slot.retryAfterSeconds));
@@ -86,7 +89,7 @@ export async function postAskExecutionRetry(req: AuthRequest, res: Response, nex
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RetryAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The retry request is invalid.', details: input.error.flatten() } });
-    const slot = askWorkloadGate.acquire('EXECUTION', user.userId, null);
+    const slot = askWorkloadGate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], user.userId, null);
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
@@ -115,7 +118,7 @@ export async function postAskExecutionRegenerate(req: AuthRequest, res: Response
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RegenerateAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The regenerate request is invalid.', details: input.error.flatten() } });
-    const slot = askWorkloadGate.acquire('EXECUTION', user.userId, null);
+    const slot = askWorkloadGate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], user.userId, null);
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
