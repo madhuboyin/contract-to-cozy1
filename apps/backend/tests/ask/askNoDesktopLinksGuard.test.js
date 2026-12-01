@@ -38,7 +38,6 @@ const PAGE_COPY = /\b(?:[Oo]pen|[Ss]ee|[Vv]isit|[Uu]se)\s+(?:the\s+)?(?:[A-Z][A-
 const PATH_BASELINE = {
   'askFocusedGuidance.ts': 5,
   'handlers/projectTracker.handler.ts': 1,
-  'support/capture.ts': 3,
 };
 const COPY_BASELINE = {
   'handlers/projectTracker.handler.ts': 1,

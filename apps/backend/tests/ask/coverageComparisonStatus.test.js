@@ -122,12 +122,12 @@ test('coverageComparisonStatusResult renders a GROUPED_LIST of options and surfa
   assert.match(body, /COVERAGE_COMPARISON_DECISION_LABELS\[latestDecision\.decision\]/);
 });
 
-test('the capability handler and captureFallbackHref registrations both exist for COVERAGE_COMPARISON_STATUS', () => {
+test('the capability handler exists for COVERAGE_COMPARISON_STATUS without a desktop fallback', () => {
   assert.match(
     orchestratorSource,
     /registerCapabilityHandler\('coverage\.comparison-status', async \(envelope, deps\) => \{[\s\S]*coverageComparisonStatusResult\(envelope\.userId, envelope\.propertyId!, access\.role !== 'VIEWER', access\.role === 'OWNER'\);/,
   );
-  assert.match(orchestratorSource, /case 'COVERAGE_COMPARISON_STATUS': return `\$\{base\}\/tools\/coverage-options`;/);
+  assert.doesNotMatch(orchestratorSource, /captureFallbackHref/);
 });
 
 test('the coverage skill manifest declares both operations and both adapters', () => {

@@ -499,3 +499,13 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/recommendationAnswerContract.test.js` proves registry/mode identity, rendering of actual evidence and assumptions, honest missing-support disclosure, uncertainty/tradeoff and professional boundaries, idempotence, non-recommendation pass-through, and execution through the shared persistence finalizer. The adjacent answer-mode suite still passes; backend typecheck is clean.
 
 **Limits.** The shared contract exposes missing structured support but cannot improve the domain quality of evidence a handler did not produce. It names broadly applicable decision uncertainties and professional categories; handlers remain responsible for more specific material tradeoffs. No database or browser was used.
+
+### BICC-ANS-012 in-conversation continuation contract (2026-12-01)
+
+**Implemented statically.** Supported Ask answers can expose only `/dashboard/ask` links; the shared answer-trust pass removes every other action and nested-record destination before persistence and the execution mapper also strips historical capture fallbacks. The remaining operation-to-desktop capture fallback registry has now been removed. Intent and entity corrections return a new inline clarification execution, while retry and home-record corrections preserve the originating session and execution in an Ask-only recovery URL. Focused Home Action routes may still recognize legacy desktop paths as input routing keys, but translate them to declared in-conversation operations or inline content rather than delivering those paths.
+
+**Evidence.** `apps/backend/tests/ask/askNoDesktopLinksGuard.test.js` scans all Ask TypeScript handlers, prevents new desktop destinations or page-directed copy, and now has no capture-fallback baseline. `apps/backend/tests/ask/viewContinuationAndCorrection.test.js` proves corrections preserve the same Ask session. Existing focused-guidance and answer-trust tests pin legacy-route translation and destination removal. Eight focused continuation/guard tests pass; backend typecheck is clean.
+
+**Governed exception.** A project owner may explicitly generate a public renovation-closeout recipient link. It is returned as copyable receipt text—not an automatic navigation action—and is scoped to the closeout package the owner selected. Provider-search and other legacy desktop CTAs do not survive the shared answer-trust boundary.
+
+**Limits.** No browser was run. Five literal desktop paths remain in `askFocusedGuidance.ts` solely as legacy input matchers; the ratchet still counts them so they cannot silently grow. The public closeout route remains counted as the single explicit external recipient exception.

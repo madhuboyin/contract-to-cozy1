@@ -131,12 +131,12 @@ test('the Prisma model prevents new exact duplicate prediction rows', () => {
   assert.match(model, /@@unique\(\[inventoryItemId, taskName, predictedDate\]\)/);
 });
 
-test('the capability handler and captureFallbackHref registrations both exist for MAINTENANCE_FORECAST', () => {
+test('the capability handler exists for MAINTENANCE_FORECAST without a desktop fallback', () => {
   assert.match(
     orchestratorSource,
     /registerCapabilityHandler\('maintenance\.forecast', async \(envelope\) => maintenanceForecastResult\(envelope\.userId, envelope\.propertyId!\)\);/,
   );
-  assert.match(orchestratorSource, /case 'MAINTENANCE_FORECAST': return `\$\{base\}\/maintenance`;/);
+  assert.doesNotMatch(orchestratorSource, /captureFallbackHref/);
 });
 
 test('the maintenance skill manifest declares MAINTENANCE_FORECAST and its adapter', () => {

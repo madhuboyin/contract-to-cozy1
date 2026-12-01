@@ -54,7 +54,7 @@ test('an intent correction returns the created clarification execution as well a
   } finally { prismaModule.prisma = saved; }
 });
 
-test('a home-record correction still returns only the href', async () => {
+test('a home-record correction stays in the same Ask conversation', async () => {
   const saved = prismaModule.prisma;
   prismaModule.prisma = {
     askExecution: { findFirst: async () => row({ propertyId: null }) },
@@ -63,7 +63,7 @@ test('a home-record correction still returns only the href', async () => {
   try {
     const result = await requestAskCorrection('user', 'exec', { kind: 'HOME_RECORD' });
     assert.equal(result.execution, undefined);
-    assert.ok(result.href);
+    assert.equal(result.href, '/dashboard/ask?sessionId=session&executionId=exec');
   } finally { prismaModule.prisma = saved; }
 });
 

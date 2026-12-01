@@ -113,17 +113,12 @@ test('sellerPrepChecklistResult declares its canonical freshness and professiona
   assert.match(body, /market-value/);
 });
 
-test('the capability handler and captureFallbackHref registrations both exist for SELLER_PREP_CHECKLIST', () => {
+test('the capability handler exists for SELLER_PREP_CHECKLIST without a desktop fallback', () => {
   assert.match(
     orchestratorSource,
     /registerCapabilityHandler\('seller-prep\.checklist', async \(envelope\) => sellerPrepChecklistResult\(envelope\.userId, envelope\.propertyId!, envelope\.message\)\);/,
   );
-  const fallbackStart = orchestratorSource.indexOf('function captureFallbackHref(');
-  assert.ok(fallbackStart > 0);
-  const fallbackBody = orchestratorSource.slice(fallbackStart, orchestratorSource.indexOf('\n}\n', fallbackStart));
-  // SELLER_PREP_ITEM_DECISION (the write-path slice) falls through to the
-  // same href, so this case label is no longer on its own return line.
-  assert.match(fallbackBody, /case 'SELLER_PREP_CHECKLIST':\s*\n\s*case 'SELLER_PREP_ITEM_DECISION': return `\$\{base\}\/seller-prep`;/);
+  assert.doesNotMatch(orchestratorSource, /captureFallbackHref/);
 });
 
 // Ask Cozy Stage 3, Phase 7 write-path slice (implementation plan §13; FRD

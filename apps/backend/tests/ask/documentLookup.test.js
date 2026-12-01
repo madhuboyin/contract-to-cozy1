@@ -94,12 +94,12 @@ test('documentLookupResult groups by type and surfaces each row\'s own store fac
   assert.doesNotMatch(body, /prisma\.\w+\.(create|update|delete|deleteMany|updateMany|upsert)\(/);
 });
 
-test('the capability handler and captureFallbackHref registrations both exist for DOCUMENT_LOOKUP', () => {
+test('the capability handler exists for DOCUMENT_LOOKUP without a desktop fallback', () => {
   assert.match(
     orchestratorSource,
     /registerCapabilityHandler\('documents\.lookup', async \(envelope\) => documentLookupResult\(\s*envelope\.userId, envelope\.propertyId!, envelope\.message,\s*await loadDocumentViewState\(envelope\.launchContext\?\.sourceExecutionId, envelope\.userId\),\s*\)\);/,
   );
-  assert.match(orchestratorSource, /case 'DOCUMENT_LOOKUP': return `\$\{base\}\/tools\/home-records`;/);
+  assert.doesNotMatch(orchestratorSource, /captureFallbackHref/);
 });
 
 test('the new documents skill manifest declares DOCUMENT_LOOKUP and its adapter', () => {

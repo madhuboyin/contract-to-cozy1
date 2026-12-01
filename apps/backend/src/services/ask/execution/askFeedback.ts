@@ -6,7 +6,7 @@ import { ASK_RESPONSE_SCHEMA_VERSION, type AskExecutionResponse, type RequestAsk
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
 import { askCorrectionsTotal, askFeedbackTotal } from '../../../lib/metrics';
 import { ASK_OPERATION_DEFINITIONS, getAskOperationDefinition, type AskOperationId } from '../askOperationRegistry';
-import { asInputJson, captureFallbackHref, discoverableAskOperationIds, ensurePropertyAccess, mapPersistedExecution, preservedExecutionHistory, propertySummary } from '../askHandlerSupport';
+import { asInputJson, discoverableAskOperationIds, ensurePropertyAccess, mapPersistedExecution, preservedExecutionHistory, propertySummary } from '../askHandlerSupport';
 import { recordHomeActionUsefulnessFeedback } from '../../decisionPlatform/homeActionUsefulnessFeedback.service';
 import { recordTypedFeedback } from '../../feedback/typedFeedback.service';
 import type { FeedbackReasonCode } from '../../feedback/feedbackContract';
@@ -103,9 +103,12 @@ export async function requestAskCorrection(userId: string, executionId: string, 
     try { inlineExecution = mapPersistedExecution(correction, await propertySummary(correction.propertyId)); } catch { inlineExecution = undefined; }
     return { executionId: correction.id, ...(inlineExecution ? { execution: inlineExecution } : {}), href: `/dashboard/ask?sessionId=${encodeURIComponent(execution.sessionId)}&executionId=${encodeURIComponent(correction.id)}` };
   }
+  // Every correction continues in this same Ask conversation. Older behavior
+  // redirected non-retry corrections to the operation's desktop form, losing
+  // the conversational context that made the correction useful.
   const href = input.kind === 'RETRY_RESPONSE'
-    ? `/dashboard/ask?retryExecutionId=${encodeURIComponent(execution.id)}`
-    : captureFallbackHref(execution.operationId, execution.propertyId) ?? '/dashboard/ask';
+    ? `/dashboard/ask?sessionId=${encodeURIComponent(execution.sessionId)}&retryExecutionId=${encodeURIComponent(execution.id)}`
+    : `/dashboard/ask?sessionId=${encodeURIComponent(execution.sessionId)}&executionId=${encodeURIComponent(execution.id)}`;
   await prisma.askExecutionEvent.create({ data: { executionId, eventType: 'CORRECTION_REQUESTED', metadataJson: asInputJson({ kind: input.kind }) } });
   askCorrectionsTotal.inc({ kind: input.kind, outcome: 'redirected' });
   return { executionId, href };

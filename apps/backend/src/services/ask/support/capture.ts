@@ -100,54 +100,6 @@ export function askCaptureRequest(requirement: any, contextVersion: string, dest
   };
 }
 
-export function captureFallbackHref(operationId: string | null, propertyId: string | null): string | null {
-  if (!propertyId) return null;
-  const base = `/dashboard/properties/${encodeURIComponent(propertyId)}`;
-  switch (operationId) {
-    case 'REPLACEMENT_GUIDANCE':
-    case 'INVENTORY_LOOKUP':
-    case 'COVERAGE_GAPS': return `${base}/inventory`;
-    case 'COVERAGE_COMPARISON_STATUS': return `${base}/tools/coverage-options`;
-    case 'INCIDENT_CLAIM_STATUS':
-    case 'CLAIM_FILE':
-    case 'CLAIM_TRANSITION':
-    case 'INCIDENT_CONTINUATION': return `${base}/claims`;
-    case 'REFINANCE_ANALYSIS': return `${base}/tools/financing/profile`;
-    case 'SAVINGS_OPPORTUNITIES': return `${base}/tools/home-savings`;
-    case 'OWNERSHIP_COSTS': return `${base}/ownership-costs`;
-    case 'SELL_HOLD_RENT_ANALYSIS':
-    case 'SELLER_PREP_CHECKLIST':
-    case 'SELLER_PREP_ITEM_DECISION': return `${base}/seller-prep`;
-    case 'INVENTORY_ITEM_CORRECT':
-    case 'INVENTORY_ITEM_CREATE': return `${base}/inventory?tab=items`;
-    case 'PROPERTY_CONTEXT_AREA_CAPTURE': return base;
-    case 'HOME_EVENT_CORRECT': return `${base}/timeline`;
-    case 'HOME_EVENT_UPDATE': return `${base}/timeline`;
-    case 'WARRANTY_UPDATE': return '/dashboard/warranties';
-    case 'ROOM_RENAME':
-    case 'ROOM_CREATE': return `${base}/rooms`;
-    case 'HOME_HABIT_UPDATE': return `${base}/tools/home-habit-coach`;
-    case 'SEASONAL_CHECKLIST_SETUP': return '/dashboard/seasonal';
-    case 'CAPITAL_RESERVE_PLAN': return `${base}/tools/capital-timeline`;
-    case 'PROPERTY_TAX_APPEAL_READINESS': return `${base}/tools/property-tax`;
-    case 'QUOTE_COMPARISON_REVIEW': return `${base}/tools/quote-comparison`;
-    case 'RENOVATION_PERMIT_READINESS': return `${base}/projects`;
-    case 'MAJOR_EVENT_ENTRY': return `${base}/tools`;
-    case 'HOME_ACTIONS':
-    case 'OPERATIONAL_WORK_UPDATE': return `${base}/home-operations`;
-    case 'INSPECTION_FINDINGS':
-    case 'INSPECTION_FINDING_UPDATE': return `${base}/inspection`;
-    case 'DOCUMENT_PROMOTION_REVIEW':
-    case 'DOCUMENT_PROMOTION_CONFIRM':
-    case 'DOCUMENT_LOOKUP': return `${base}/tools/home-records`;
-    case 'HOUSEHOLD_INVITATION': return `${base}/household`;
-    case 'MAINTENANCE_TASK_CREATE':
-    case 'MAINTENANCE_TASK_COMPLETE':
-    case 'MAINTENANCE_FORECAST': return `${base}/maintenance`;
-    default: return `${base}/edit`;
-  }
-}
-
 // Facts an answer here cannot fill: they are set from the address, calculated, or read from other records.
 export const AREA_OTHER_SURFACE_LABELS: Record<string, string> = {
   'core.activationStatus': 'Activation status (set by Cozy)',

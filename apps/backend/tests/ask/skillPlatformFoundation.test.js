@@ -128,7 +128,7 @@ test('Skill execution telemetry uses bounded registry identity and includes ever
   assert.match(metrics, /name: 'ask_skill_routing_decisions_total'/);
   const executeStart = orchestrator.indexOf('async function executeOperation(');
   const executeEnd = orchestrator.indexOf('\nfunction captureFallbackHref(', executeStart);
-  const executeFunction = orchestrator.slice(executeStart, executeEnd);
+  const executeFunction = orchestrator.slice(executeStart, executeEnd === -1 ? undefined : executeEnd);
   assert.match(executeFunction, /getSkillForOperation\(input\.operation\.operationId\)/);
   assert.match(executeFunction, /askSkillExecutionsTotal\.inc/);
   assert.match(executeFunction, /askSkillExecutionDurationSeconds\.observe/);
