@@ -13,10 +13,15 @@ const UPDATE = [
   'Reschedule the dryer vent cleaning to 2026-11-15', 'Move the HVAC service task to 2026-12-10', 'Change the furnace filter task to high priority', 'Make the gutter cleaning task urgent', 'Assign the water heater flush task to Pat',
   'Snooze the sprinkler winterization reminders until 2026-11-20', 'Delete the smoke detector battery task', 'Reopen the chimney inspection task', 'Update the HVAC service task cost to $300', 'Unassign the dryer vent cleaning task',
 ];
-// None of these is a request to create, complete or change a task on the maintenance list.
+// Added with the inventory-add measurement (written after the inventory rule was wired in, different items and rooms, not adjusted to the rules).
+const INVENTORY = [
+  'Add an LG washing machine to the Basement', 'Record a Rheem water heater in the Garage', 'Create an inventory record for the ceiling fan', 'Add a Bosch oven to the Kitchen', 'Add a smart lock',
+  'Add a generator to the Garage', 'Add a dehumidifier to the Basement', 'Please record a Trane furnace', 'Add a new refrigerator', 'Add a stand mixer to the Kitchen',
+];
+// None of these is a request to create, complete or change a task on the maintenance list, or to add an inventory item.
 const NEGATIVE = [
   'Complete my profile', 'Complete the purchase of the home', 'Mark my calendar for the closing date', 'I finished the renovation project', 'Add a task to my renovation project', 'Create a quote comparison for the roof',
-  'Remove the old furnace filter before installing the new one', 'How do I mark a task as done?', 'What tasks did I complete this year?', 'Add a new appliance to my inventory', 'Delete my account', 'Move the couch to the garage',
+  'Remove the old furnace filter before installing the new one', 'How do I mark a task as done?', 'What tasks did I complete this year?', 'Delete my account', 'Move the couch to the garage',
   'Update my mailing address', 'Change the thermostat to 70 degrees', 'Set a reminder for my dentist appointment', 'Assign a value to my home', 'Snooze my notifications', 'Cancel my subscription',
 ];
-module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, NEGATIVE });
+module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, NEGATIVE });

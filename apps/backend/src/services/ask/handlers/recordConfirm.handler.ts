@@ -711,7 +711,8 @@ async function confirmRoomCreate(ctx: ConfirmCapabilityContext): Promise<Confirm
 registerConfirmCapabilityHandler('room.create', confirmRoomCreate);
 
 async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
-  const { execution, userId, parameters } = ctx;
+  const { execution, userId, parameters, access } = ctx;
+  if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to add inventory items.'), { code: 'ASK_PERMISSION_REQUIRED' });
   const candidate = InventoryCreateInputSchema.safeParse(parameters.inventoryCreate);
   if (!candidate.success) throw Object.assign(new Error('The item to add is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
   const input = candidate.data;

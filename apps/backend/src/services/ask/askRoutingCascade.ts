@@ -169,7 +169,7 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
   }
   // Provisional proposal: the rule is not certified, so it may not CLAIM the turn, but for the closed set of operations whose only pre-confirmation output is a review card (see PROVISIONAL_PROPOSAL_OPERATIONS)
   // it may START the run. The person still reviews and confirms before anything is written.
-  if (direct.operationId !== 'GROUNDED_GUIDANCE' && directRule && isProvisionalProposalOperation(direct.operationId) && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
+  if (direct.operationId !== 'GROUNDED_GUIDANCE' && isProvisionalProposalOperation(direct.operationId) && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
     return {
       language, operation: direct, stage: 'PROVISIONAL',
       candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'MEDIUM', reasonCodes: ['FAST_PATH_PROVISIONAL_PROPOSAL'], retrievalPath: 'DETERMINISTIC_CANDIDATE' }],

@@ -1215,7 +1215,7 @@ function normalizedInventoryPhrase(value: string): string {
 }
 
 function inferredInventoryCategory(name: string): InventoryCreateInput['category'] | undefined {
-  if (/\b(?:microwave|dishwasher|refrigerator|fridge|freezer|oven|range|washer|dryer)\b/i.test(name)) return 'APPLIANCE';
+  if (/\b(?:microwave|dishwasher|refrigerator|fridge|freezer|oven|range|washer|washing machine|dryer|stove|cooktop|garbage disposal|ice maker)\b/i.test(name)) return 'APPLIANCE';
   if (/\b(?:furnace|boiler|heat pump|air conditioner|hvac)\b/i.test(name)) return 'HVAC';
   if (/\b(?:water heater|sump pump|faucet|toilet)\b/i.test(name)) return 'PLUMBING';
   if (/\b(?:smoke detector|carbon monoxide detector|co detector|fire extinguisher)\b/i.test(name)) return 'SAFETY';
@@ -1238,7 +1238,7 @@ export function inventoryCreateSeedFromMessage(message: string, rooms: Array<{ i
     remainder = placement[1].trim();
     roomMention = placement[2].trim().replace(/^(?:the|my)\s+/i, '');
   }
-  const rawName = remainder.replace(/^(?:some|a|an|the|new)\s+/i, '').trim();
+  const rawName = remainder.replace(/^(?:(?:some|a|an|the|new)\s+)+/i, '').trim();
   const normalizedName = normalizedInventoryPhrase(rawName);
   const meaningfulName = normalizedName && !GENERIC_INVENTORY_ITEM_NAMES.has(normalizedName) ? rawName.replace(/^\w/, (letter) => letter.toUpperCase()) : undefined;
   const resolvedRoom = roomMention

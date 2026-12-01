@@ -647,7 +647,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "INVENTORY_ITEM_CREATE",
   "confidence": 0.97,
   "order": 51,
-  "hash": "3a7a6b109202127b",
+  "hash": "96d7411978a8a627",
   "condition": "inventoryCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
