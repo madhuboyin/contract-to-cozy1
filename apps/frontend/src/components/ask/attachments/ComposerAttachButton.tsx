@@ -20,8 +20,10 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +60,7 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
     setPending((current) => [...current, item]);
     if (!problem) void send(item);
     if (input.current) input.current.value = '';
+    if (cameraInput.current) cameraInput.current.value = '';
   };
 
   const dropPending = (key: string) => setPending((current) => { current.filter((p) => p.key === key && p.previewUrl).forEach((p) => URL.revokeObjectURL(p.previewUrl as string)); return current.filter((p) => p.key !== key); });
@@ -77,7 +80,11 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
         <ImagePlus className="h-4 w-4" aria-hidden="true" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto" onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus(); }}>
+        <DialogContent data-testid="chat-attachment-dropzone" className={`max-h-[90vh] max-w-lg overflow-y-auto ${dragging ? 'ring-2 ring-emerald-700' : ''}`}
+          onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus(); }}
+          onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
+          onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+          onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
           <DialogTitle>Files in this conversation</DialogTitle>
           <DialogDescription className="text-sm text-slate-600">A photo or PDF you want to ask about. It stays in this conversation only, is not saved to your home records, and is removed automatically within a day. Nothing is read until you ask. For a PDF with selectable text, try “What does the PDF say about hail?” or “Find the deductible in the document.” Photos and scanned pages cannot be read yet.</DialogDescription>
           <p role="status" aria-live="polite" className="min-h-5 text-sm text-emerald-900">{status}</p>
@@ -106,8 +113,11 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
           </ul>
           {files !== null && !files.length && !pending.length && <p className="text-sm text-slate-700">No files in this conversation yet.</p>}
           <input ref={input} type="file" accept={CHAT_ATTACHMENT_ACCEPT} className="sr-only" aria-label="Choose a photo or PDF" tabIndex={-1} onChange={(event) => choose(event.target.files)} />
+          <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo" tabIndex={-1} onChange={(event) => choose(event.target.files)} />
+          <p className={`rounded-xl border border-dashed px-3 py-2 text-sm ${dragging ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-slate-300 text-slate-600'}`}>Drop one photo or PDF here, choose a file, or use the camera on a supported mobile device.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BUTTON} onClick={() => input.current?.click()}>Add a photo or PDF</button>
+            <button type="button" className={BUTTON} onClick={() => cameraInput.current?.click()}>Take a photo</button>
             <button type="button" className={BUTTON} onClick={() => setOpen(false)}>Close</button>
           </div>
         </DialogContent>

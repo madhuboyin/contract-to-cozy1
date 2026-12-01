@@ -44,6 +44,27 @@ describe('ComposerAttachButton', () => {
     expect(await screen.findByText(/PDF · 2 KB/)).toBeInTheDocument();
   });
 
+  it('accepts a dropped PDF through the same upload path', async () => {
+    mocked.uploadAskAttachment.mockResolvedValue({ success: true, data: stored });
+    await open();
+    const file = new File(['%PDF-1.4'], 'dropped.pdf', { type: 'application/pdf' });
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
+    fireEvent.drop(screen.getByTestId('chat-attachment-dropzone'), { dataTransfer: { files: [file], types: ['Files'] } });
+    await waitFor(() => expect(mocked.uploadAskAttachment).toHaveBeenCalledWith(file, { kind: 'PROPERTY', id: 'p1' }, 's1'));
+  });
+
+  it('offers mobile camera capture and uploads the captured photo through the same validation path', async () => {
+    mocked.uploadAskAttachment.mockResolvedValue({ success: true, data: { ...stored, fileName: 'roof.jpg', type: 'image/jpeg' } });
+    await open();
+    const camera = screen.getByLabelText('Take a photo');
+    expect(camera).toHaveAttribute('capture', 'environment');
+    expect(camera).toHaveAttribute('accept', 'image/*');
+    const file = new File(['photo'], 'roof.jpg', { type: 'image/jpeg' });
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [] } });
+    fireEvent.change(camera, { target: { files: [file] } });
+    await waitFor(() => expect(mocked.uploadAskAttachment).toHaveBeenCalledWith(file, { kind: 'PROPERTY', id: 'p1' }, 's1'));
+  });
+
   it('refuses a HEIC photo before uploading, with the way forward, and offers removal but no retry', async () => {
     await open();
     pick(new File(['x'], 'IMG_1.HEIC', { type: '' }));
