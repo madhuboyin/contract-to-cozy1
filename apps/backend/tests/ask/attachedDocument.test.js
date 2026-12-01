@@ -75,6 +75,8 @@ test('a match is quoted exactly with its page, labelled USER_DOCUMENT, and readi
     const table = result.blocks.find((b) => b.type === 'TABLE');
     assert.match(table.rows[0].values.where, /^Page 2, passage \d+$/);
     assert.match(table.rows[0].values.text, /Wind and hail damage to the roof is covered subject to a separate 2% deductible\./);
+    const evidence = result.blocks.find((b) => b.type === 'EVIDENCE');
+    assert.deepEqual(evidence.items, [{ label: 'policy.pdf', source: 'Chat attachment a1 · immutable uploaded copy', observedAt: '2026-11-25T11:00:00.000Z' }]);
     assert.ok(result.blocks.some((b) => b.type === 'LIMITATION' && /word matches copied exactly/.test(b.body)));
     assert.equal(deriveAnswerMode({ status: result.status, operationId: null, hasProperty: true, reasonCode: result.reasonCode }), 'USER_DOCUMENT');
     assert.equal(rows[0].state, 'ANALYZED');

@@ -97,6 +97,7 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
     blocks: [
       ...quote('attached-document-passages', `${matches.length === 1 ? 'One passage' : `${matches.length} passages`} about “${query.slice(0, 80)}” in ${usable.originalFileName}`, 'Each passage is quoted exactly and names its page.',
         matches.map((m) => ({ id: m.id, values: { where: `Page ${m.page}, passage ${m.index}`, text: m.text } }))),
+      { type: 'EVIDENCE', id: 'attached-document-identity', title: 'Document copy used', items: [{ label: usable.originalFileName, source: `Chat attachment ${usable.id} · immutable uploaded copy`, observedAt: usable.uploadedAt.toISOString() }] },
       { type: 'LIMITATION', id: 'attached-document-limits', title: 'What this is', body: limits, severity: 'INFO' },
     ] as unknown as AskPresentationBlock[],
   };
