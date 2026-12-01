@@ -99,7 +99,7 @@ export const ScenarioComparisonBlock: AskBlockRenderer<'SCENARIO_COMPARISON'> = 
   );
 };
 
-export const PreferenceReferenceBlock: AskBlockRenderer<'PREFERENCE_REFERENCE'> = ({ block }) => (
+export const PreferenceReferenceBlock: AskBlockRenderer<'PREFERENCE_REFERENCE'> = ({ block, onFilterClick, itemActionsDisabled }) => (
   // FRD §11.4: privacy-appropriate summary copy only, plus a visibility
   // disclosure -- "change/forget" controls are suggested follow-up
   // messages (the chip row below the response), not action links, since
@@ -111,6 +111,7 @@ export const PreferenceReferenceBlock: AskBlockRenderer<'PREFERENCE_REFERENCE'> 
     </div>
     <p className="mt-2 text-sm leading-5 text-slate-700">{block.summary}</p>
     {block.expiresAt && <p className="mt-2 text-xs text-slate-600">Expires {new Date(block.expiresAt).toLocaleDateString()} unless reconfirmed.</p>}
+    {block.withoutPreferenceQuestion && <button type="button" disabled={itemActionsDisabled} onClick={() => onFilterClick(block.withoutPreferenceQuestion!)} className="mt-3 min-h-10 rounded-xl border border-violet-300 bg-white px-3 text-sm font-semibold text-violet-900 disabled:opacity-50">Answer without this preference</button>}
   </section>
 );
 

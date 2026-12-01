@@ -558,6 +558,14 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 
 **Remaining measured-performance gap.** `BICC-UX-007` stays partial. The optional workspace chunk is demonstrably lazy and has a reproducible bundle-size measurement, but the FRD defines no accepted size threshold and the repository has no environment-free way to measure time-to-interactive/input latency. Per project policy, no browser/test environment was started solely to manufacture that evidence.
 
+### BICC-MEM-004 one-turn preference bypass (2026-12-01)
+
+**Implemented statically.** A recommendation that materially used an HVAC decision preference already emitted a lineage-backed `PREFERENCE_REFERENCE`; it now also carries a visible **Answer without this preference** control. That follow-up retains the source execution/operation but enters a request-scoped asynchronous preference-use context. Both the established decision-platform preference reader and Ask's new opt-in memory reader fail closed to empty values for that turn. The scope automatically ends with the request and is isolated across concurrent turns, so answering without preferences neither deletes nor globally disables the person's saved choices.
+
+**Evidence.** `tests/ask/preferenceUsageContext.test.js` proves explicit phrase recognition, default-on behavior, automatic restoration, concurrent isolation, both reader guards, and execution-path wrapping. The frontend block test proves the disclosed control sends the exact bounded follow-up. Eight preference-focused backend tests and one frontend renderer test pass; both typechecks are clean.
+
+**Limits.** The bypass is enforced at the shared durable-preference read boundaries. A future preference store must use that governed boundary (or the same request context) before it may affect a recommendation. No database or browser was run.
+
 ### BICC-1B.1 last-resort planner boundary (2026-12-01)
 
 **Defect found and fixed.** The model planner was eligible whenever the routing stage was `REMOTE_FALLBACK` or `CLARIFICATION`. A fair-housing refusal, a social reply, buyer guidance and an attached-document answer are all returned with stage `REMOTE_FALLBACK`, so with the planner enabled a provider call could be made before an authored reply that needs none (the call's result was then discarded in favour of the authored reply). Eligibility is now one pure rule, `modelRouting/plannerEligibility.ts`, that also refuses any decision carrying an authored answer; the execution path uses it and builds its pre-check with the same buyer-mode, candidate and attachment inputs as the real routing call. The planner is still off by default and its stratum is uncertified, so no production call was made.

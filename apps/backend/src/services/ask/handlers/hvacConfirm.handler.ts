@@ -3,6 +3,7 @@
 // re-exports the names below so existing imports keep working.
 import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
+import { ANSWER_WITHOUT_SAVED_PREFERENCES } from '../preferenceUsageContext';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
@@ -74,6 +75,7 @@ async function preferenceReferenceBlocksForSnapshot(idPrefix: string, preference
     preferenceKey: detail.definitionId, summary: detail.summary, visibility: detail.visibility,
     confirmedAt: detail.confirmedAt ? detail.confirmedAt.toISOString() : null,
     expiresAt: detail.expiresAt ? detail.expiresAt.toISOString() : null,
+    withoutPreferenceQuestion: ANSWER_WITHOUT_SAVED_PREFERENCES,
   }));
 }
 

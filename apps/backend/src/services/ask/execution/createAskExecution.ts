@@ -68,6 +68,7 @@ import { declinedCompositionNote, slotRevalidationQuestion, typedAnswerCoversWho
 import { resolvePropertyAccess } from '../../propertyAccess.service';
 import { resolveSuggestedActionSelection, type SuggestedActionResolution, type SuggestedActionRejectionReason } from '../suggestedActions/suggestedNextActionSelection';
 import { gateUncertifiedCommandPreview } from '../semantic/containment/commandPreviewAdmission';
+import { shouldUseSavedPreferences, withSavedPreferenceUsage } from '../preferenceUsageContext';
 
 function stableSkillRoutingReasonCode(outcome: SkillRoutingOutcome): string | null {
   if (outcome === 'UNSUPPORTED') return 'ASK_SKILL_UNSUPPORTED';
@@ -869,7 +870,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         : routingDecision.buyerGuidance ? Promise.resolve(buyerGuidanceResult(routingDecision.buyerGuidance))
         : routingDecision.attachedDocument ? attachedDocumentResult({ userId, sessionId: session.id, request: routingDecision.attachedDocument })
         : routingDecision.socialTurn ? Promise.resolve(socialTurnResult(routingDecision.socialTurn))
-        : executeOperation({ userId, sessionId: session.id, executionId: execution.id, message: routingMessage, propertyId: executionPropertyId, operation, launchContext: effectiveLaunchContext, continuationCursor: followUp.continuationCursor, suppliedInput: followUp.suppliedInput, deferSemanticValidation: true }, skillTelemetryTrace),
+        : withSavedPreferenceUsage(shouldUseSavedPreferences(routingMessage), () => executeOperation({ userId, sessionId: session.id, executionId: execution.id, message: routingMessage, propertyId: executionPropertyId, operation, launchContext: effectiveLaunchContext, continuationCursor: followUp.continuationCursor, suppliedInput: followUp.suppliedInput, deferSemanticValidation: true }, skillTelemetryTrace)),
       controls.executionTimeoutMs,
       // Only cancellable work observes a stop: a write-capable operation is never raced against it, so committed canonical work finishes and
       // a reload shows its true final state (BICC-TRN-001). A stop before the work starts, or during a read, ends the turn as CANCELLED.

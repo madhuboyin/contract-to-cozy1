@@ -17,6 +17,7 @@ import { DECISION_PREFERENCE_DEFINITIONS } from './decisionPreferenceRegistry';
 import type { HvacDecisionContext } from './hvacRepairReplaceEngine.service';
 import { emitDecisionPreferenceChange } from './decisionPlatformChangeEmitter';
 import type { DecisionPreferenceVisibility } from '../../productFramework/decisionPlatform/decisionPlatform.contract';
+import { savedPreferenceUseEnabled } from '../ask/preferenceUsageContext';
 
 export class HouseholdProfileNotEnabledError extends Error {
   constructor() {
@@ -213,6 +214,12 @@ export async function getPreferenceReferenceDetails(preferenceValueIds: string[]
 // this function at all (executeOperationCore's role-floor check runs before
 // any HVAC operation body executes).
 export async function getActiveHvacPreferences(propertyId: string, userId: string): Promise<ActiveHvacPreferences> {
+  if (!savedPreferenceUseEnabled()) return {
+    ownershipHorizonMonths: null, ownershipHorizonPreferenceId: null, ownershipHorizonVisibility: null,
+    ownershipHorizonConfirmedAt: null, ownershipHorizonExpiresAt: null, repairReplaceApproach: null,
+    repairReplaceApproachPreferenceId: null, repairReplaceApproachVisibility: null,
+    repairReplaceApproachConfirmedAt: null, repairReplaceApproachExpiresAt: null,
+  };
   const now = new Date();
   const household = await prisma.household.findFirst({
     where: { properties: { some: { propertyId, effectiveTo: null } } },

@@ -6,6 +6,7 @@ import {
   type AskPreferenceCategory,
   parseAskPreferenceValue,
 } from './preferenceMemory.contract';
+import { savedPreferenceUseEnabled } from './preferenceUsageContext';
 
 export class AskPreferenceMemoryError extends Error {
   constructor(public readonly code: string, message: string) { super(message); }
@@ -88,6 +89,7 @@ export async function deleteAllAskPreferenceMemory(userId: string): Promise<void
 
 /** Only this read may feed future Ask context. Disabled memory is inspectable but never returned here. */
 export async function getActiveAskPreferences(userId: string, propertyId: string | null) {
+  if (!savedPreferenceUseEnabled()) return [];
   const setting = await prisma.askPreferenceMemorySetting.findUnique({ where: { userId }, select: { enabled: true } });
   if (!setting?.enabled) return [];
   return prisma.askPreferenceMemoryItem.findMany({

@@ -822,6 +822,7 @@ const PreferenceReferenceBlockSchema = z.object({
   visibility: z.enum(['PRIVATE', 'OWNER_ONLY', 'HOUSEHOLD_SUMMARY', 'HOUSEHOLD_DETAIL']),
   confirmedAt: z.string().nullable(),
   expiresAt: z.string().nullable(),
+  withoutPreferenceQuestion: z.string().trim().min(1).max(300).optional(),
 });
 
 // Ask Intelligence FRD §14.2. Rendered only from recorded trigger, evidence,

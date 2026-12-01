@@ -16,6 +16,7 @@ import * as decisionPreferenceService from '../../decisionPlatform/decisionPrefe
 import { assumptionsItemsForSnapshot, decisionProgressBlock, evidenceItemsForCanonicalFacts, recommendationChangeBlock, type HvacEvidenceSourceItem, whyNowBlock } from '../decisionThreadPresentationBlocks';
 import * as outcomeObservationService from '../../decisionPlatform/outcomeObservationService';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { ANSWER_WITHOUT_SAVED_PREFERENCES } from '../preferenceUsageContext';
 
 export async function hvacDecisionStartContextVersion(propertyId: string, inventoryItemId: string): Promise<string> {
   const item = await prisma.inventoryItem.findFirst({ where: { id: inventoryItemId, propertyId }, select: { id: true, updatedAt: true } });
@@ -59,6 +60,7 @@ async function hvacDecisionDisclosureBlocks(
     preferenceKey: detail.definitionId, summary: detail.summary, visibility: detail.visibility,
     confirmedAt: detail.confirmedAt ? detail.confirmedAt.toISOString() : null,
     expiresAt: detail.expiresAt ? detail.expiresAt.toISOString() : null,
+    withoutPreferenceQuestion: ANSWER_WITHOUT_SAVED_PREFERENCES,
   }));
   if (item) {
     const evidenceItems = evidenceItemsForCanonicalFacts(snapshot.canonicalFactReferences, item);
