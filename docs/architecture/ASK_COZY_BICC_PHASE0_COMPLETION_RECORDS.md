@@ -548,6 +548,16 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 
 **Limits.** This is static and unit-level evidence. No worker, database, outbound notification transport, or browser was run.
 
+### BICC-0.5 / BICC-5.3 UX and accessibility closure (2026-12-01)
+
+**Implemented statically.** The page and floating launcher both render the same `AskWorkspace`; only their shell and layout mode differ, so answer, evidence, attachment, clarification, confirmation, and recovery semantics cannot drift into separate implementations. Current-page context is a closed reviewed-route registry that parses exact property/item identifiers, fails generic on unsupported or malformed paths, and sends canonical ids through an operation that reauthorizes them. The panel is a labelled modal with Escape, focus trapping, close confirmation, and focus restoration. Reviews receive focus when committed, errors use alerts, and progress/new results use polite atomic live regions. Offline state is disclosed before submission and the shared request path returns before clearing or sending anything. Ask caches drafts—not conversations—for offline use.
+
+**Voice correction.** Voice dictation no longer disappears silently in unsupported browsers. It exposes unsupported, ready/permission expectation, listening, manual stop, and error states; the transcript remains editable and is never submitted by the voice component. Permission/network errors are announced and now include a keyboard-accessible dismiss control.
+
+**Evidence.** Six focused frontend suites pass (25 tests): shared page/panel and accessibility contracts, launcher behavior, route-context fail-closed parsing, confirmation focus, offline disclosure/no-write, and voice support/listening/review/error behavior. Frontend typecheck is clean. Existing copy, persisted feedback/regeneration, mobile safe-area, English boundary, and social-turn evidence was reconciled in the requirement ledger.
+
+**Remaining measured-performance gap.** `BICC-UX-007` stays partial. The optional workspace chunk is demonstrably lazy and has a reproducible bundle-size measurement, but the FRD defines no accepted size threshold and the repository has no environment-free way to measure time-to-interactive/input latency. Per project policy, no browser/test environment was started solely to manufacture that evidence.
+
 ### BICC-1B.1 last-resort planner boundary (2026-12-01)
 
 **Defect found and fixed.** The model planner was eligible whenever the routing stage was `REMOTE_FALLBACK` or `CLARIFICATION`. A fair-housing refusal, a social reply, buyer guidance and an attached-document answer are all returned with stage `REMOTE_FALLBACK`, so with the planner enabled a provider call could be made before an authored reply that needs none (the call's result was then discarded in favour of the authored reply). Eligibility is now one pure rule, `modelRouting/plannerEligibility.ts`, that also refuses any decision carrying an authored answer; the execution path uses it and builds its pre-check with the same buyer-mode, candidate and attachment inputs as the real routing call. The planner is still off by default and its stratum is uncertified, so no production call was made.

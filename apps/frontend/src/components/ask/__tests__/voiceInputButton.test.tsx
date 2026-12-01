@@ -45,10 +45,10 @@ describe('voice input helpers', () => {
 });
 
 describe('VoiceInputButton', () => {
-  it('renders nothing where speech recognition is missing', () => {
+  it('discloses where speech recognition is missing instead of silently hiding the control', () => {
     delete (window as any).SpeechRecognition;
     render(<Harness />);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Voice dictation is not supported by this browser' })).toBeDisabled();
   });
 
   it('dictates into the box after the existing text, live, and never sends', () => {
@@ -83,6 +83,8 @@ describe('VoiceInputButton', () => {
     const second = FakeRecognition.instances[1];
     act(() => { second.onerror?.({ error: 'not-allowed' }); second.onend?.(); });
     expect(document.querySelector('[data-ask-voice-message]')?.textContent).toMatch(/Microphone access is blocked/);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss voice input error' }));
+    expect(document.querySelector('[data-ask-voice-message]')).toBeNull();
   });
 
   it('is disabled while a question is running, and aborts on unmount', () => {
