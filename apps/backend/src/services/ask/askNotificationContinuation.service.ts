@@ -30,6 +30,10 @@ export type AskNotificationContinuationInput = {
   // noticed via X" distinctly per producer, e.g. 'REFINANCE_RATE_MONITOR',
   // 'MAINTENANCE_DEADLINE_MONITOR', 'HOME_EVENT_RADAR'.
   triggerSource: string;
+  source: { label: string; observedAt: string | null };
+  affectedSubject: { kind: 'PROPERTY' | 'CANDIDATE'; id: string; label: string };
+  whyNow: string;
+  availableDispositions: Array<'DISMISS' | 'REMIND_LATER' | 'ALREADY_HANDLED'>;
   details: Array<{ label: string; value: string }>;
   domainAction: { id: string; label: string; href: string };
   parameters: Record<string, unknown>;
@@ -55,6 +59,12 @@ export async function createAskNotificationContinuation(input: AskNotificationCo
 
   const expiresAt = new Date(Date.now() + controls.rawConversationRetentionDays * 24 * 60 * 60 * 1000);
   const definition = getAskOperationDefinition(input.operationId);
+  if (definition.family === 'COMMAND') {
+    throw new Error('A proactive continuation cannot directly invoke a consequential command.');
+  }
+  if (!input.domainAction.href.startsWith('/dashboard') || input.domainAction.href.startsWith('//')) {
+    throw new Error('A proactive continuation action must be a same-site review destination.');
+  }
   const identity = `${input.userId}:${input.propertyId}:${input.triggerKey}`;
   const sessionId = stableId('ask-notification-session', identity);
   const clientRequestId = stableId('ask-notification-execution', identity);
@@ -71,6 +81,10 @@ export async function createAskNotificationContinuation(input: AskNotificationCo
       body: input.body,
       tone: input.tone,
       triggerSource: input.triggerSource,
+      source: input.source,
+      affectedSubject: input.affectedSubject,
+      whyNow: input.whyNow,
+      availableDispositions: input.availableDispositions,
       actions: [domainAction],
     },
     {
@@ -201,6 +215,10 @@ export interface NotifyWithAskContinuationInput {
   body: string;
   tone: 'DEFAULT' | 'CAUTION' | 'POSITIVE' | 'CRITICAL';
   triggerSource: string;
+  source: { label: string; observedAt: string | null };
+  affectedSubject: { kind: 'PROPERTY' | 'CANDIDATE'; id: string; label: string };
+  whyNow: string;
+  availableDispositions: Array<'DISMISS' | 'REMIND_LATER' | 'ALREADY_HANDLED'>;
   details: Array<{ label: string; value: string }>;
   domainAction: { id: string; label: string; href: string };
   parameters: Record<string, unknown>;
@@ -236,6 +254,10 @@ export async function notifyWithAskContinuation(input: NotifyWithAskContinuation
       body: input.body,
       tone: input.tone,
       triggerSource: input.triggerSource,
+      source: input.source,
+      affectedSubject: input.affectedSubject,
+      whyNow: input.whyNow,
+      availableDispositions: input.availableDispositions,
       details: input.details,
       domainAction: input.domainAction,
       parameters: input.parameters,

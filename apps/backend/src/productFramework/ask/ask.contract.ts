@@ -147,6 +147,10 @@ const ProactiveInsightBlockSchema = z.object({
   body: z.string(),
   tone: z.enum(['DEFAULT', 'POSITIVE', 'CAUTION', 'CRITICAL']).default('DEFAULT'),
   triggerSource: z.string().trim().min(1).max(80),
+  source: z.object({ label: z.string().trim().min(1).max(160), observedAt: z.string().datetime().nullable() }).optional(),
+  affectedSubject: z.object({ kind: z.enum(['PROPERTY', 'CANDIDATE']), id: z.string().trim().min(1).max(160), label: z.string().trim().min(1).max(160) }).optional(),
+  whyNow: z.string().trim().min(1).max(500).optional(),
+  availableDispositions: z.array(z.enum(['DISMISS', 'REMIND_LATER', 'ALREADY_HANDLED'])).max(3).optional(),
   actions: z.array(AskActionSchema).max(3).default([]),
 });
 

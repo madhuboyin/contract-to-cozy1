@@ -1015,6 +1015,12 @@ export const ProactiveInsightBlock: AskBlockRenderer<'PROACTIVE_INSIGHT'> = ({ b
     </div>
     <h3 className="mt-1 font-semibold text-slate-950">{block.title}</h3>
     <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{block.body}</p>
+    {(block.source || block.affectedSubject || block.whyNow) && <dl className="mt-3 grid gap-2 text-xs text-slate-700">
+      {block.source && <div><dt className="font-semibold text-slate-900">Source and freshness</dt><dd>{block.source.label}{block.source.observedAt ? ` · ${new Date(block.source.observedAt).toLocaleString()}` : ' · observation time unavailable'}</dd></div>}
+      {block.affectedSubject && <div><dt className="font-semibold text-slate-900">Affected {block.affectedSubject.kind === 'PROPERTY' ? 'home' : 'candidate'}</dt><dd>{block.affectedSubject.label}</dd></div>}
+      {block.whyNow && <div><dt className="font-semibold text-slate-900">Why now</dt><dd>{block.whyNow}</dd></div>}
+    </dl>}
+    {block.availableDispositions?.length ? <p className="mt-3 text-xs text-slate-600">Notification controls available: {block.availableDispositions.map((value) => value === 'REMIND_LATER' ? 'remind later' : value === 'ALREADY_HANDLED' ? 'already handled' : 'dismiss').join(', ')}.</p> : null}
     {block.actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{block.actions.map((action) => <ActionLink key={action.id} action={action} />)}</div>}
   </section>
 );

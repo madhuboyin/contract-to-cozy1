@@ -119,6 +119,10 @@ export async function processMaintenanceReminders(options: {
         body: `"${task.title}" is ${dueLabel}. Review the canonical task now to complete it, reschedule it, or correct the due date. Keeping the record current prevents missed work from remaining hidden in future home planning.`,
         tone: daysUntilDue < 0 ? 'CRITICAL' : daysUntilDue <= MATERIAL_DEADLINE_DAYS ? 'CAUTION' : 'DEFAULT',
         triggerSource: 'MAINTENANCE_DEADLINE_MONITOR',
+        source: { label: 'Recorded maintenance due date', observedAt: dueAt.toISOString() },
+        affectedSubject: { kind: 'PROPERTY', id: task.propertyId, label: 'This home' },
+        whyNow: `The task is ${dueLabel} and has entered its configured reminder window.`,
+        availableDispositions: ['DISMISS', 'REMIND_LATER', 'ALREADY_HANDLED'],
         details: [
           { label: 'What changed', value: dueLabel },
           { label: 'Why it matters', value: 'The recorded maintenance obligation has entered its reminder window and may need completion, rescheduling, or correction' },

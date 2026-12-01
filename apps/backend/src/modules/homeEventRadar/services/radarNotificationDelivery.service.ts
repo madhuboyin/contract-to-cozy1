@@ -149,6 +149,10 @@ export class RadarNotificationDeliveryService {
           body: notificationMessage(input),
           tone: urgency === 'CRITICAL' ? 'CRITICAL' : urgency === 'URGENT' ? 'CAUTION' : 'DEFAULT',
           triggerSource: 'HOME_EVENT_RADAR',
+          source: { label: input.event.sourceDefinition?.key ?? family, observedAt: new Date(input.event.startAt).toISOString() },
+          affectedSubject: { kind: 'PROPERTY', id: input.propertyId, label: 'This home' },
+          whyNow: boundedText(input.match.impactSummary, 500) ?? 'A newly evaluated monitored event may affect this home.',
+          availableDispositions: ['DISMISS', 'REMIND_LATER', 'ALREADY_HANDLED'],
           details: [
             { label: 'Event', value: boundedText(input.event.title, 180) ?? input.event.eventType ?? 'Monitored event' },
             { label: 'Impact', value: input.match.impactLevel },

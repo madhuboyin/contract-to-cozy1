@@ -159,6 +159,10 @@ export async function evaluateRefinanceRateMonitors(snapshot: {
         body: `The governed ${productLabel} benchmark is ${observedRate.toFixed(3)}%, ${difference.toFixed(3)} percentage points below your ${thresholdPct.toFixed(3)}% threshold. This is a benchmark signal, not a lender offer. Rerun the personalized break-even review using your current mortgage before contacting lenders.`,
         tone: 'POSITIVE',
         triggerSource: 'REFINANCE_RATE_MONITOR',
+        source: { label: snapshot.source, observedAt: snapshot.date ? new Date(snapshot.date).toISOString() : null },
+        affectedSubject: { kind: 'PROPERTY', id: monitor.propertyId, label: 'This home' },
+        whyNow: `The ${productLabel} benchmark crossed your saved ${thresholdPct.toFixed(3)}% review threshold.`,
+        availableDispositions: ['DISMISS', 'REMIND_LATER', 'ALREADY_HANDLED'],
         details: [
           { label: 'What changed', value: `${productLabel} benchmark reached ${observedRate.toFixed(3)}%` },
           { label: 'Why it matters', value: `It crossed your ${thresholdPct.toFixed(3)}% review threshold by ${difference.toFixed(3)} percentage points` },
