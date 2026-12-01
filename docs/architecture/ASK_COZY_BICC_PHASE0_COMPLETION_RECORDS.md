@@ -459,3 +459,11 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/generalGuidanceGovernance.test.js` checks catalogue selection and governance; `apps/backend/tests/ask/socialTurn.test.js` checks every social family produces one authored answer with no tool output, clarification, confirmation, capture, or suggested actions; `apps/backend/tests/ask/biccRegressionReports.test.js` runs the authored replies over the shared social corpus; `apps/backend/tests/ask/providerBoundaryRegister.test.js` checks provider call-site registration and continued retirement of model-backed result synthesis.
 
 **Limits.** This requirement governs answer sources, not independent quality certification. General-guidance usefulness and social-turn experience certification remain blocked on independently labelled/reviewed evidence and are not claimed by this closure.
+
+### BICC-ANS-005 calculation-mode boundary (2026-11-30)
+
+**Implemented statically, with no calculation-mode operation shipped.** `deriveAnswerMode` reserves `CALCULATION` for a deterministic transformation whose material inputs are all authoritative or explicitly user-supplied. No operation currently declares that provenance, so the implementation assigns `CALCULATION` to none of them. Forecasts and computed figures that rest on assumed, inferred, predicted, defaulted, or ranged inputs are explicitly enumerated as `ESTIMATE` instead. This is a fail-closed implementation of ANS-005: a future calculation-mode feature must add the provenance and disclosure contract rather than inherit a misleading label.
+
+**Evidence.** `apps/backend/tests/ask/answerModes.test.js` checks every registered operation and fails if any currently maps to `CALCULATION`; it separately checks every declared uncertain computed operation maps to `ESTIMATE`. `apps/frontend/src/features/ask/__tests__/answerModeLabel.test.ts` pins the calculation label's disclosure wording to figures supplied by the person or recorded in the system and the inputs shown with the answer.
+
+**Limits.** There is deliberately no positive `CALCULATION` answer to certify, so the input/effective-date/unit/formula disclosure clause has no shipped instance. The arithmetic-fidelity suites validate calculators used by estimates and recommendations but do not authorize relabelling them as calculations.
