@@ -475,3 +475,11 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/unavailableAnswerContract.test.js` covers all six categories, recognized and unrecognized reason codes, embedded-action removal, non-unavailable pass-through, and the real finalizer's recovery-only result. The adjacent suggested-action policy suite confirms recovery-only candidate filtering. Together, 50 tests pass; backend typecheck is clean.
 
 **Limits.** The broader suggested-action suite touched fail-open database adapters and logged the expected unavailable-local-Postgres warnings; no database or browser was started. Handler copy remains responsible for explaining its detailed reason and concrete recovery in homeowner language; the central contract prevents missing taxonomy and ungoverned actions but cannot judge prose quality.
+
+### BICC-ANS-006 estimate disclosure contract (2026-11-30)
+
+**Implemented statically.** One operation-level declaration registry now drives both `ESTIMATE` mode assignment and delivery disclosure, preventing classification and assumptions from drifting. Every settled result from the ten declared estimate operations receives an idempotent homeowner-visible `LIMITATION`: it states that the result is a planning estimate rather than a quote, names that operation's material uncertain inputs, explains when a range versus point estimate appears, and points to evidence source/as-of dates while explicitly treating an absent date as unknown. The answer-trust allowlist admits this shared block only for declared estimate operations.
+
+**Evidence.** `apps/backend/tests/ask/estimateAnswerContract.test.js` proves registry/mode identity, complete operation registration, visible disclosure of all required dimensions, idempotence, non-estimate and unsettled pass-through, and the real persistence finalizer. The existing answer-mode suite still passes. Combined: 22 tests; backend typecheck clean.
+
+**Limits.** The contract does not invent a statistical interval when an underlying source supplies only a point estimate; it says that a meaningful range was unavailable. It does not replace each handler's structured evidence. No database or browser was used.

@@ -9,15 +9,13 @@
 //   - One mode per response; per-facet modes for a composed answer arrive with BICC-2.2. A mixed answer must not be collapsed or relabelled.
 import type { AskOperationId } from '../askOperationRegistry';
 import { getAskOperationDefinition } from '../askOperationRegistry';
+import { ESTIMATE_OPERATION_IDS } from './estimateAnswerContract';
 
 export const ANSWER_MODES = ['HOME_RECORD', 'USER_DOCUMENT', 'CALCULATION', 'ESTIMATE', 'RECOMMENDATION', 'GENERAL_GUIDANCE', 'UNAVAILABLE'] as const;
 export type AnswerMode = typeof ANSWER_MODES[number];
 
 /** Operations whose result is a forecast, projection or computed figure that rests on assumed, inferred or predicted inputs (ANS-006). */
-export const ESTIMATE_OPERATIONS: ReadonlySet<string> = new Set([
-  'MAINTENANCE_FORECAST', 'MAINTENANCE_BUDGET_FORECAST', 'APPLIANCE_FAILURE_RISK', 'CAPITAL_RESERVE_PLAN', 'CAPITAL_ITEM_FUNDING_GOAL', 'ITEM_REPLACEMENT_COST',
-  'SAVINGS_OPPORTUNITIES', 'OWNERSHIP_COSTS', 'HOME_UPGRADE_SCENARIOS', 'PROPERTY_TAX_APPEAL_READINESS',
-]);
+export const ESTIMATE_OPERATIONS: ReadonlySet<string> = ESTIMATE_OPERATION_IDS;
 
 const UNAVAILABLE_STATUSES = new Set(['UNAVAILABLE', 'OUT_OF_SCOPE', 'BLOCKED', 'NOT_APPLICABLE', 'EXPIRED', 'FAILED_RETRYABLE', 'FAILED_TERMINAL', 'CANCELLED']);
 const SETTLED_STATUSES = new Set(['ANSWERED', 'READY_WITH_LIMITATIONS', 'COMPLETED']);
