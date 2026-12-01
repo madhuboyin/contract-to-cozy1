@@ -208,11 +208,13 @@ test('renders Coverage Gaps executive summary card and 2-column grouped item gri
     id: 'coverage-summary',
     title: 'Protection gaps and missing coverage evidence',
     body: 'This review separates confirmed coverage gaps from items where coverage is unclear or supporting documents are missing: 2 confirmed missing or expired, 0 unclear, and 4 missing supporting evidence.',
-    tone: 'WARNING',
+    tone: 'CAUTION',
     actions: [],
   };
 
-  const { container: summaryContainer } = render(<SummaryBlock block={coverageSummary} renderAction={() => null} />);
+  const { container: summaryContainer } = render(
+    <SummaryBlock block={coverageSummary} executionId="execution" itemActionsDisabled={false} onItemAction={jest.fn()} onFilterClick={jest.fn()} onCollectionPage={jest.fn()} onAccessLost={jest.fn()} />,
+  );
   expect(summaryContainer.querySelector('[data-coverage-summary="coverage-summary"]')).toBeInTheDocument();
   expect(screen.getByText('Coverage Intelligence')).toBeInTheDocument();
   expect(screen.getByText('2 Confirmed Gaps')).toBeInTheDocument();
@@ -228,7 +230,8 @@ test('renders Coverage Gaps executive summary card and 2-column grouped item gri
       {
         id: 'coverage-confirmed-gaps',
         title: 'No coverage confirmed',
-        description: 'Recorded inventory or policy data shows no active coverage or expired coverage.',
+        caption: 'Recorded inventory or policy data shows no active coverage or expired coverage.',
+        count: 1,
         items: [
           {
             id: 'microwave',
@@ -243,7 +246,8 @@ test('renders Coverage Gaps executive summary card and 2-column grouped item gri
       {
         id: 'coverage-evidence-missing',
         title: 'Evidence missing',
-        description: 'Coverage is linked, but policy details or supporting documents are incomplete.',
+        caption: 'Coverage is linked, but policy details or supporting documents are incomplete.',
+        count: 1,
         items: [
           {
             id: 'hvac-furnace',
@@ -261,7 +265,18 @@ test('renders Coverage Gaps executive summary card and 2-column grouped item gri
     actions: [],
   };
 
-  const { container: groupsContainer } = render(<GenericGroupedListBlock block={coverageGroups} renderAction={() => null} />);
+  const { container: groupsContainer } = render(
+    <GenericGroupedListBlock
+      block={coverageGroups}
+      executionId="execution"
+      propertyId="home"
+      onItemAction={() => undefined}
+      itemActionsDisabled={false}
+      onFilterClick={() => undefined}
+      onCollectionPage={() => undefined}
+      onAccessLost={() => undefined}
+    />,
+  );
   expect(groupsContainer.querySelector('[data-coverage-groups-list="coverage-groups"]')).toBeInTheDocument();
   expect(groupsContainer.querySelectorAll('[data-coverage-groups-grid]').length).toBe(2);
   expect(screen.getByText('Item-Level Protection')).toBeInTheDocument();

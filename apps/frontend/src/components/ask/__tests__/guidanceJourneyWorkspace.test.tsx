@@ -57,7 +57,7 @@ describe('Guidance journey workspace', () => {
   });
 
   it('with no way to do the step it offers no primary button, and a finished journey shows its completion note', () => {
-    renderWith({ ...base, actions: (base as { actions: unknown[] }).actions.slice(1) } as unknown as Block);
+    renderWith({ ...base, actions: base.actions.slice(1) });
     expect(screen.queryByRole('button', { name: 'Run the simulation' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Current step' })).toBeInTheDocument();
     const { container } = renderWith({ ...base, summary: 'Every step is done or set aside.', main: null, actions: [] } as unknown as Block);
@@ -65,7 +65,11 @@ describe('Guidance journey workspace', () => {
   });
 
   it('is what the task guide renders for the journey id, and not for another guide', () => {
-    const { container } = render(<AskBlockActionContext.Provider value={{ disabled: false, invoke: jest.fn() }}><TaskGuideBlock {...({ block: base, executionId: 'e', itemActionsDisabled: false, onItemAction: jest.fn(), onFilterClick: jest.fn(), onCollectionPage: jest.fn(), onAccessLost: jest.fn() } as never)} /></AskBlockActionContext.Provider>);
+    const { container } = render(
+      <AskBlockActionContext.Provider value={{ disabled: false, invoke: jest.fn() }}>
+        <TaskGuideBlock block={base} executionId="e" itemActionsDisabled={false} onItemAction={jest.fn()} onFilterClick={jest.fn()} onCollectionPage={jest.fn()} onAccessLost={jest.fn()} />
+      </AskBlockActionContext.Provider>,
+    );
     expect(container.querySelector('[data-guidance-journey]')).not.toBeNull();
     expect(container.querySelector('[data-task-guide]')).toBeNull();
   });

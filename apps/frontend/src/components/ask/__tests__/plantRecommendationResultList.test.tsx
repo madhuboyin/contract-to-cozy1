@@ -33,7 +33,7 @@ const block: Block = {
 
 test('shows scannable fit and safety facts while keeping weak matches collapsed', () => {
   const { container } = render(<PlantRecommendationResultList block={block} onAction={jest.fn()} />);
-  expect(container.querySelector('[data-plant-recommendations]')).toHaveClass('w-full', 'max-w-[920px]');
+  expect(container.querySelector('[data-plant-recommendations]')).toHaveClass('w-full', 'max-w-[960px]');
   expect(screen.getByText('Best match')).toBeVisible();
   expect(screen.getByText('Pet-safe')).toBeVisible();
   expect(screen.getByText(/Kitchen · Medium light/)).toBeVisible();
@@ -85,8 +85,10 @@ test('renders Plant Advisor executive summary cards and 2-column weather-aware c
     actions: [],
   };
 
-  const { container: summaryContainer } = render(<SummaryBlock block={careSummary} renderAction={() => null} />);
-  expect(summaryContainer.querySelector('[data-plant-advisor-summary="plant-care-summary"]')).toHaveClass('w-full', 'max-w-[920px]');
+  const { container: summaryContainer } = render(
+    <SummaryBlock block={careSummary} executionId="execution" itemActionsDisabled={false} onItemAction={jest.fn()} onFilterClick={jest.fn()} onCollectionPage={jest.fn()} onAccessLost={jest.fn()} />,
+  );
+  expect(summaryContainer.querySelector('[data-plant-advisor-summary="plant-care-summary"]')).toHaveClass('w-full', 'max-w-[960px]');
   expect(screen.getByText('Weather-Aware Care')).toBeInTheDocument();
   expect(screen.getByText('2 Urgent Changes')).toBeInTheDocument();
   expect(screen.getByText('Tracked Flora')).toBeInTheDocument();
