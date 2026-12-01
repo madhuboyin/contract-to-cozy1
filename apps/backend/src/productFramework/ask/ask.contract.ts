@@ -1703,6 +1703,8 @@ const AskExecutionResponseBaseSchema = z.object({
   regeneratedFromExecutionId: z.string().nullable().default(null),
   /** BICC-ANS-001: the origin and epistemic class of this answer, assigned by the deterministic handler's operation. Null when there is no substantive answer yet. */
   answerMode: z.enum(['HOME_RECORD', 'USER_DOCUMENT', 'CALCULATION', 'ESTIMATE', 'RECOMMENDATION', 'GENERAL_GUIDANCE', 'UNAVAILABLE']).nullable().default(null),
+  /** BICC-ANS-003: oldest known evidence timestamp for an atomic HOME_RECORD answer. Never execution/request time. */
+  answerAsOf: z.string().datetime().optional(),
   /** BICC-ANS-001/002: the mode of each facet of a composed answer, in delivery order. Absent for a single answer. The response-level `answerMode` is null when this is present. */
   facetModes: z.array(z.object({
     blockIdPrefix: z.string(), operationId: z.string(), clause: z.string(), asOf: z.string().nullable().optional(),

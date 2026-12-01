@@ -72,6 +72,23 @@ export function compositeFreshnessOf(composite: unknown): CompositeFreshness | n
   return { freshestAt: value.freshestAt, stalestAt: value.stalestAt };
 }
 
+/** Oldest known evidence timestamp for one atomic answer. */
+export function answerAsOfFromBlocks(blocks: unknown): string | null {
+  if (!Array.isArray(blocks)) return null;
+  const known: string[] = [];
+  for (const block of blocks) {
+    if (!block || typeof block !== 'object' || (block as { type?: unknown }).type !== 'EVIDENCE') continue;
+    const items = (block as { items?: unknown }).items;
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      const observedAt = item && typeof item === 'object' ? (item as { observedAt?: unknown }).observedAt : null;
+      if (typeof observedAt === 'string' && !Number.isNaN(Date.parse(observedAt))) known.push(observedAt);
+    }
+  }
+  known.sort();
+  return known[0] ?? null;
+}
+
 /** The oldest known, valid observation time in a section's provenance, or null. */
 function facetAsOf(provenance: unknown): string | null {
   if (!Array.isArray(provenance)) return null;

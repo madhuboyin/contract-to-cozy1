@@ -284,6 +284,10 @@ Each facet's own evidence, limitations and assumptions were already kept byte-fo
 
 The composite-level freshest/stalest range is now carried from the authorization-aware composite result through the typed response and shown once above the facets as “Evidence dates,” while each facet keeps its own as-of label. Invalid or unknown evidence dates are omitted and request time is never substituted. Backend and component tests cover ranges, same-date evidence, invalid data and accessible wording. Not viewed in a browser; assumptions and limitations remain in each part's own blocks rather than being collapsed into the range label.
 
+### Atomic home-record scope and freshness (BICC-ANS-003, 2026-11-30)
+
+An atomic `HOME_RECORD` answer now carries the oldest valid timestamp from its own `EVIDENCE` items into the typed response and shows that date in the answer-mode badge. The answer heading already names the selected property. Invalid or unknown evidence dates remain absent; execution and request times are never presented as evidence freshness. Backend mapping and component tests cover the property label, oldest-known selection and unknown-date behavior. Not viewed in a browser.
+
 ### Reserve fund recalculation fidelity (2026-11-23)
 
 The calculation suite grew from 708 to **753 cases**. The reserve fund recalculation (`HomeReserveFundCalculationService.recalculate`) now runs under test against an in-memory store with the clock frozen (`node:test` mock timers on `Date`): 18 posture x timing x balance x confirmed-allocation cases (near-term, smoothed, beyond the 10-year horizon), proportional balance sharing across items, totals as sums, no division by zero when items have no cost, a missing minimum or maximum, retirement of an item linked to a home event and of a line whose timeline item vanished, an already-retired line left alone, and a confirmed allocation kept (a confirmed zero is not a confirmation). Expected values are written from the FRD rules, not read from the service. All pass.

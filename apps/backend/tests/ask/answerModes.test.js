@@ -64,7 +64,7 @@ test('a social reply declares no answer mode, so it is never labelled as a home 
 });
 
 // BICC-ANS-001/002: a composed answer keeps each facet's own mode.
-const { compositeFreshnessOf, facetModesOf } = require('../../src/services/ask/support/answerModes.ts');
+const { answerAsOfFromBlocks, compositeFreshnessOf, facetModesOf } = require('../../src/services/ask/support/answerModes.ts');
 const section = (operationId, status = 'ANSWERED', clause = 'part') => ({ operationId, status, clause });
 
 test('a composed answer gets one mode per facet, in delivery order, with the block-id prefix the delivery projection uses', () => {
@@ -111,4 +111,19 @@ test('a composed answer exposes only its validated known evidence range', () => 
   for (const bad of [null, {}, { freshestAt: null, stalestAt: null }, { freshestAt: 'bad', stalestAt: '2026-10-02T10:00:00.000Z' }, { freshestAt: '2026-11-20T10:00:00.000Z' }]) {
     assert.equal(compositeFreshnessOf(bad), null);
   }
+});
+
+test('an atomic answer uses its oldest known evidence time and never request time', () => {
+  assert.equal(answerAsOfFromBlocks([{ type: 'EVIDENCE', items: [{ observedAt: '2026-11-20T10:00:00.000Z' }, { observedAt: null }, { observedAt: '2026-10-02T10:00:00.000Z' }] }]), '2026-10-02T10:00:00.000Z');
+  for (const bad of [null, [], [{ type: 'SUMMARY' }], [{ type: 'EVIDENCE', items: [{ observedAt: 'bad' }] }]]) assert.equal(answerAsOfFromBlocks(bad), null);
+});
+
+test('a mapped atomic home-record response carries its evidence as-of date', () => {
+  const row = { id: 'e', userId: 'u', sessionId: 's', message: 'q', status: 'ANSWERED', reasonCode: null, propertyId: 'p', operationId: 'INVENTORY_LOOKUP', operationVersion: '1', intentFamily: 'RECORD_QUERY', contextVersion: null, launchContextJson: null, parametersJson: null, createdAt: new Date('2026-11-30T12:00:00Z'), updatedAt: new Date('2026-11-30T12:00:00Z'), resultJson: {
+    schemaVersion: '1.0', blocks: [{ type: 'EVIDENCE', id: 'evidence', title: 'Sources', items: [{ id: 'i', label: 'Inventory', source: 'Home record', observedAt: '2026-10-02T10:00:00.000Z' }] }], captureRequests: [], confirmation: null, clarification: null, suggestions: [],
+  } };
+  const mapped = mapPersistedExecution(row, { id: 'p', label: 'Maple Street' });
+  assert.equal(mapped.answerMode, 'HOME_RECORD');
+  assert.equal(mapped.answerAsOf, '2026-10-02T10:00:00.000Z');
+  assert.equal(mapped.property.label, 'Maple Street');
 });

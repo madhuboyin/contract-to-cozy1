@@ -366,7 +366,7 @@ export function ExecutionCard({
 
         {folded && canFoldResult(execution) && <p data-ask-folded-headline="" className="text-sm font-semibold text-slate-900">{resultHeadline(execution)}<span className="ml-2 text-xs font-normal text-slate-500">Updated {new Date(execution.updatedAt).toLocaleString()}</span></p>}
         <div hidden={folded && canFoldResult(execution)} className="space-y-3">
-        <AnswerModeBadge mode={execution.answerMode} />
+        <AnswerModeBadge mode={execution.answerMode} asOf={execution.answerAsOf} />
         <CompositeFreshnessRange freshness={execution.compositeFreshness} />
         {!calmChrome && <p className="text-xs text-slate-500" role="status" aria-live="polite">
           {'Updated'} {new Date(execution.updatedAt).toLocaleString()}
