@@ -78,6 +78,26 @@ test('a file the scanner rejects is refused before any row or copy exists', asyn
   } finally { f.restore(); }
 });
 
+test('deterministic content-threat checks run even without an antivirus engine and store nothing', async () => {
+  const f = fake(); let scans = 0;
+  const eicar = Buffer.from('%PDF-1.4\nX5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*');
+  const activePdf = Buffer.from('%PDF-1.4\n1 0 obj << /OpenAction 2 0 R /JavaScript (alert) >> endobj');
+  const embeddedExecutable = Buffer.concat([JPG, Buffer.from('ordinary image bytes'), Buffer.from([0x4d, 0x5a])]);
+  const noAv = { scan: async () => { scans += 1; return { status: 'UNSCANNED' }; } };
+  try {
+    for (const unsafe of [
+      file(eicar),
+      file(activePdf),
+      file(embeddedExecutable, 'photo.jpg', 'image/jpeg'),
+    ]) {
+      await assert.rejects(() => up(f, { file: unsafe }, noAv), (error) => error.code === 'ATTACHMENT_CONTENT_THREAT' && error.statusCode === 422);
+    }
+    assert.equal(scans, 0, 'unsafe content is refused before the optional antivirus boundary');
+    assert.equal(f.rows.length, 0);
+    assert.equal(f.events.length, 0);
+  } finally { f.restore(); }
+});
+
 test('scope: another person\'s or a missing home is "not found", a viewer cannot add, and a candidate must be the person\'s own', async () => {
   const f = fake();
   try {
@@ -129,6 +149,9 @@ test('list is the caller\'s own, hides expired and ended files, and can be narro
   const f = fake();
   try {
     const a = await up(f, { sessionId: 's1' }); await up(f, { sessionId: 's2' });
+    // list() uses the real current clock; keep the two fixed-clock uploads live
+    // so this test remains about ownership, terminal state and session scope.
+    for (const row of f.rows) row.deleteAfter = new Date('2099-01-01');
     f.rows.push({ id: 'other', userId: 'u2', state: 'READY', deleteAfter: new Date('2099-01-01'), uploadedAt: new Date(), scopeKind: 'PROPERTY', scopeId: 'p9', originalFileName: 'x', sizeBytes: 1, declaredMimeType: 'application/pdf', detectedMimeType: 'application/pdf', sessionId: 's1' });
     f.rows.push({ id: 'old', userId: 'u1', state: 'READY', deleteAfter: new Date('2000-01-01'), uploadedAt: new Date(), scopeKind: 'PROPERTY', scopeId: 'p1', originalFileName: 'old', sizeBytes: 1, declaredMimeType: 'application/pdf', detectedMimeType: 'application/pdf', sessionId: 's1' });
     f.rows.push({ id: 'gone', userId: 'u1', state: 'DELETED', deleteAfter: new Date('2099-01-01'), uploadedAt: new Date(), scopeKind: 'PROPERTY', scopeId: 'p1', originalFileName: 'gone', sizeBytes: 1, declaredMimeType: 'application/pdf', detectedMimeType: 'application/pdf', sessionId: 's1' });
