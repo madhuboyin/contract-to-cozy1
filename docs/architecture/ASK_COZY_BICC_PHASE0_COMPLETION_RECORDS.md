@@ -591,3 +591,18 @@ First write family measured. `tests/fixtures/writeFamilies/maintenanceTaskUpdate
 **EVAL-010 at confirmation, every clear case:** exactly one write, to the reviewed task, on the reviewed home; a replay does not write again (the real model's `@updatedAt` changes the reviewed version); a task changed after review, on another home, or already removed is refused with no write; forged version, invalid action, missing date and missing parameters are refused; a viewer is refused at the proposal (`capabilityInvoke`) and the confirm floor and operation floor are contributor. **UND-011:** four write-with-read and write-with-write compounds are never composed.
 
 **Limits.** One family only; fakes only (no database, no real service); routing certification, sealed evidence and independent review are open, so GATE-008 is PARTIAL and no other family inherits anything. The 7 routing-guard failures in `routingWriteIntentGuards.test.js` and its neighbours are the known demotion regression and fail identically without this change.
+
+### BICC-1D.n write family: MAINTENANCE_TASK_CREATE (2026-12-01)
+
+Second write family, measured on its own; nothing is inherited from MAINTENANCE_TASK_UPDATE. `tests/fixtures/writeFamilies/maintenanceTaskCreateCorpus.js` holds 20 clear requests (plain, recurring, dated, priority, estimated cost and combinations), 4 ambiguous and 10 non-creation requests. Labels were written from the family's documented inputs before the router or proposal builder ran on them; the corpus is team-authored and revealed, so this is tuning evidence, not certification.
+
+**Defects found and fixed (`askMaintenanceTaskInput.ts`, not a routing rule):** a priority word before "task" ("Add an urgent task to fix the leaking faucet", "a high priority task", "a low priority task") lost the title, so 3 of 20 clear requests got a needless form; and "I want to add a new task" and "Add a maintenance item" produced proposals titled "New task" and "Item". Both now behave correctly: the first three become exact proposals, and the last two ask for the title.
+
+**Extraction, given the operation:** 20/20 clear requests become a reviewed proposal with exact title, priority, due date, cost and recurrence; the 4 ambiguous requests get the input form and no proposal; nothing is written before confirmation.
+
+**Routing, message to operation (GATE-008 NOT MET):** raw rule 14/20 (70%); real path (cascade plus skill router) 0/20. No non-creation request routes to the family by either path. Both figures are pinned by a ratchet that also fails if end to end reaches 90% without a ledger update.
+
+**EVAL-010 at confirmation, every clear case:** exactly one create on the reviewed home with the reviewed fields and the per-execution idempotency key; a replay does not create again; a changed task list or another home is refused; tampered priority, title, recurrence, version and a viewer are refused with no write. The builder trusts its router (a non-creation message sent to it directly would produce a junk proposal), so routing, not the builder, is what keeps negatives out; that is measured above.
+
+**Limits.** Fakes only (no database, no real service); one more family measured, so GATE-008 stays PARTIAL; routing certification, sealed evidence and independent review are open; relative dates ("tomorrow", "next week") and templates and journey-step links are not in the corpus.
+
