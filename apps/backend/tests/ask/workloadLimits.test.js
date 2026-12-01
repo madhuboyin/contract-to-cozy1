@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 require('ts-node/register');
 
 const { AskWorkloadGate, DEFAULT_WORKLOAD_LIMITS, workloadLimitsFromEnv, workloadRefusalMessage } = require('../../src/services/ask/transport/workloadLimits.ts');
-const { classifyLatency, LATENCY_CLASSES } = require('../../src/services/ask/support/latencyClass.ts');
+const { classifyLatency, LATENCY_CLASSES, LATENCY_BUDGET_MS } = require('../../src/services/ask/support/latencyClass.ts');
 
 const small = () => new AskWorkloadGate({ ...DEFAULT_WORKLOAD_LIMITS, EXECUTION: { perUser: 2, perScope: 3, retryAfterSeconds: 7 } });
 
@@ -77,6 +77,17 @@ test('the controller refuses before creating anything, names the wait in Retry-A
   assert.match(body, /finally \{[\s\S]{0,80}stop\.release\(\);[\s\S]{0,40}slot\.release\(\);/);
 });
 
+test('retry and regeneration also hold execution capacity and release it on every exit', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/controllers/ask.controller.ts'), 'utf8');
+  const retry = source.slice(source.indexOf('export async function postAskExecutionRetry'), source.indexOf('export async function postAskExecutionRegenerate'));
+  const regenerate = source.slice(source.indexOf('export async function postAskExecutionRegenerate'), source.indexOf('export async function postAskConfirmation'));
+  for (const [name, body] of [['retry', retry], ['regenerate', regenerate]]) {
+    assert.match(body, /askWorkloadGate\.acquire\('EXECUTION'/, `${name} acquires capacity`);
+    assert.match(body, /ASK_CAPACITY_EXCEEDED[\s\S]*draftPreserved: true/, `${name} returns a recoverable refusal`);
+    assert.match(body, /finally \{ releaseStop\?\.\(\); releaseSlot\?\.\(\); \}/, `${name} releases request and capacity`);
+  }
+});
+
 test('each turn lands in exactly one latency class, in order of precedence', () => {
   assert.equal(classifyLatency({}), 'DETERMINISTIC_READ');
   assert.equal(classifyLatency({ modelPlanned: true }), 'MODEL_PLANNED_READ');
@@ -84,4 +95,7 @@ test('each turn lands in exactly one latency class, in order of precedence', () 
   assert.equal(classifyLatency({ attachment: true, composed: true }), 'ATTACHMENT_ANALYSIS');
   assert.equal(classifyLatency({ confirmation: true, attachment: true, composed: true, modelPlanned: true }), 'CONSEQUENTIAL_CONFIRMATION');
   assert.deepEqual([...LATENCY_CLASSES].sort(), ['ATTACHMENT_ANALYSIS', 'COMPOSED_READ', 'CONSEQUENTIAL_CONFIRMATION', 'DETERMINISTIC_READ', 'MODEL_PLANNED_READ']);
+  assert.deepEqual(Object.keys(LATENCY_BUDGET_MS).sort(), [...LATENCY_CLASSES].sort());
+  assert.equal(LATENCY_BUDGET_MS.ATTACHMENT_ANALYSIS, 30_000);
+  for (const name of LATENCY_CLASSES.filter((value) => value !== 'ATTACHMENT_ANALYSIS')) assert.equal(LATENCY_BUDGET_MS[name], 15_000, name);
 });

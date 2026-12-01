@@ -79,14 +79,22 @@ export async function postAskExecution(req: AuthRequest, res: Response, next: Ne
 }
 
 export async function postAskExecutionRetry(req: AuthRequest, res: Response, next: NextFunction) {
+  let releaseSlot: (() => void) | null = null;
+  let releaseStop: (() => void) | null = null;
   try {
     const user = req.user;
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RetryAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The retry request is invalid.', details: input.error.flatten() } });
+    const slot = askWorkloadGate.acquire('EXECUTION', user.userId, null);
+    if (!slot.granted) {
+      askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
+      return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
+    }
+    releaseSlot = slot.release;
     const stop = requestStopSignal(res);
+    releaseStop = stop.release;
     const retried = await retryAskExecution(user.userId, req.params.executionId, input.data, user.role, { signal: stop.signal });
-    stop.release();
     return res.status(201).json({ success: true, data: retried });
   } catch (error) {
     const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
@@ -96,18 +104,26 @@ export async function postAskExecutionRetry(req: AuthRequest, res: Response, nex
     const dependencyResponse = sendAskDependencyError(res, error);
     if (dependencyResponse) return dependencyResponse;
     return next(error);
-  }
+  } finally { releaseStop?.(); releaseSlot?.(); }
 }
 
 export async function postAskExecutionRegenerate(req: AuthRequest, res: Response, next: NextFunction) {
+  let releaseSlot: (() => void) | null = null;
+  let releaseStop: (() => void) | null = null;
   try {
     const user = req.user;
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RegenerateAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The regenerate request is invalid.', details: input.error.flatten() } });
+    const slot = askWorkloadGate.acquire('EXECUTION', user.userId, null);
+    if (!slot.granted) {
+      askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
+      return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
+    }
+    releaseSlot = slot.release;
     const stop = requestStopSignal(res);
+    releaseStop = stop.release;
     const regenerated = await regenerateAskExecution(user.userId, req.params.executionId, input.data, user.role, { signal: stop.signal });
-    stop.release();
     return res.status(201).json({ success: true, data: regenerated });
   } catch (error) {
     const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
@@ -117,7 +133,7 @@ export async function postAskExecutionRegenerate(req: AuthRequest, res: Response
     const dependencyResponse = sendAskDependencyError(res, error);
     if (dependencyResponse) return dependencyResponse;
     return next(error);
-  }
+  } finally { releaseStop?.(); releaseSlot?.(); }
 }
 
 export async function postAskConfirmation(req: AuthRequest, res: Response, next: NextFunction) {
