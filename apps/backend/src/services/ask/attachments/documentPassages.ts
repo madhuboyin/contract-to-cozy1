@@ -5,6 +5,7 @@ import type { PdfPage } from './pdfText';
 
 export interface Passage { id: string; page: number; index: number; text: string }
 export interface PassageMatch extends Passage { score: number; matched: string[] }
+export interface PassageSupportAssessment { incomplete: boolean; conflicting: boolean; reasons: string[] }
 
 const TARGET_CHARS = 700;
 const STOP = new Set(['the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'is', 'are', 'was', 'were', 'be', 'it', 'this', 'that', 'my', 'me', 'i', 'does', 'do', 'say', 'says', 'about', 'with', 'any', 'what', 'which', 'who', 'how', 'when', 'where', 'there', 'document', 'pdf', 'file', 'attachment', 'attached', 'uploaded', 'policy', 'report', 'paperwork']);
@@ -47,4 +48,31 @@ export function findPassages(passages: readonly Passage[], query: string): Passa
     matches.push({ ...passage, score, matched });
   });
   return matches.sort((a, b) => b.score - a.score || a.page - b.page || a.index - b.index).slice(0, MAX_PASSAGES_SHOWN);
+}
+
+/**
+ * Conservative, deterministic support warning. It never resolves a conflict;
+ * it only tells the person when the lexical excerpts are visibly partial or
+ * disagree in polarity/values and therefore need inspection in the original.
+ */
+export function assessPassageSupport(query: string, matches: readonly PassageMatch[], truncated = false): PassageSupportAssessment {
+  const reasons: string[] = [];
+  const terms = queryTerms(query);
+  const represented = new Set(matches.flatMap((match) => match.matched));
+  if (terms.some((term) => !represented.has(term))) reasons.push('The quoted passages do not contain every material search term.');
+  if (truncated) reasons.push('Only part of the PDF was read.');
+
+  const texts = matches.map((match) => match.text);
+  const negative = /\b(?:not covered|isn['’]t covered|excluded|not included|does not (?:cover|include|apply)|no coverage)\b/i;
+  const positive = /\b(?:covered|included|applies|required)\b/i;
+  const hasNegative = texts.some((text) => negative.test(text));
+  const hasPositive = texts.some((text) => positive.test(text.replace(negative, '')));
+  let conflicting = hasNegative && hasPositive;
+
+  if (/\b(?:deductible|limit|amount|cost|fee|rate|percent|percentage|coverage)\b/i.test(query)) {
+    const values = new Set(texts.flatMap((text) => text.match(/(?:\$\s?\d[\d,]*(?:\.\d+)?|\b\d+(?:\.\d+)?\s?%)/g) ?? []).map((value) => value.replace(/[\s,$]/g, '').toLowerCase()));
+    if (values.size > 1) conflicting = true;
+  }
+  if (conflicting) reasons.push('The matched passages contain different coverage language or material values that may apply to different terms.');
+  return { incomplete: truncated || terms.some((term) => !represented.has(term)), conflicting, reasons };
 }

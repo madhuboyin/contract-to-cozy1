@@ -10,7 +10,7 @@ import type { AskPresentationBlock } from '../../../productFramework/ask/ask.con
 import { canRetrieve, deleteAfter as deleteAfterFor, attachmentScopeKey, type AttachmentState } from './attachmentLifecycle';
 import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmentObjectStore.s3';
 import { extractPdfPages, type PdfText } from './pdfText';
-import { findPassages, passagesFromPages } from './documentPassages';
+import { assessPassageSupport, findPassages, passagesFromPages } from './documentPassages';
 import type { AttachedDocumentRequest } from '../support/attachedDocumentRequest';
 
 export const ATTACHED_DOCUMENT_REASON = 'ASK_ATTACHED_DOCUMENT';
@@ -87,7 +87,11 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
 
   const query = (input.request as { query: string }).query;
   const matches = findPassages(passagesFromPages(pdf.pages), query);
-  const limits = `These are word matches copied exactly from ${usable.originalFileName}; I did not interpret them, and wording I did not match may also be in the file. Check anything important against the original.${pdf.truncated ? ` Only the first ${pdf.pages.length} pages with text were read.` : ''}`;
+  const support = assessPassageSupport(query, matches, pdf.truncated);
+  const supportWarning = support.reasons.length
+    ? ` Support may be ${support.incomplete ? 'incomplete' : 'limited'}${support.conflicting ? ' or conflicting' : ''}: ${support.reasons.join(' ')}`
+    : ' I found no visible conflict among these excerpts, but lexical matching cannot establish that the document is complete or internally consistent.';
+  const limits = `These are word matches copied exactly from ${usable.originalFileName}; I did not interpret them, and wording I did not match may also be in the file. Check anything important against the original.${pdf.truncated ? ` Only the first ${pdf.pages.length} pages with text were read.` : ''}${supportWarning}`;
   if (!matches.length) {
     const result = limited(`Nothing about “${query.slice(0, 80)}” found`, `I did not find those words in ${usable.originalFileName}. The file may use different wording; try another word for it. ${limits}`);
     return result;

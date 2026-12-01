@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { prisma } = require('../../src/lib/prisma.ts');
 const { extractPdfPages } = require('../../src/services/ask/attachments/pdfText.ts');
-const { passagesFromPages, findPassages, queryTerms } = require('../../src/services/ask/attachments/documentPassages.ts');
+const { passagesFromPages, findPassages, queryTerms, assessPassageSupport } = require('../../src/services/ask/attachments/documentPassages.ts');
 const { classifyAttachedDocumentRequest } = require('../../src/services/ask/support/attachedDocumentRequest.ts');
 const { attachedDocumentResult } = require('../../src/services/ask/attachments/attachedDocument.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
@@ -36,6 +36,25 @@ test('passages are verbatim slices with a page and number, and the best match is
   assert.deepEqual(findPassages(passages, 'swimming pool'), []);
   assert.deepEqual(findPassages(passages, 'the'), [], 'a question made only of filler words matches nothing');
   assert.deepEqual(queryTerms('What does the policy say about hail damages?').sort(), ['damage', 'hail']);
+});
+
+test('support assessment flags partial terms, truncation, opposite coverage language, and different material values', () => {
+  const passage = (id, text, matched) => ({ id, page: 1, index: 1, text, matched, score: 1 });
+  assert.deepEqual(assessPassageSupport('hail deductible', [passage('a', 'Hail applies.', ['hail'])]), {
+    incomplete: true, conflicting: false, reasons: ['The quoted passages do not contain every material search term.'],
+  });
+  const polarity = assessPassageSupport('flood coverage', [
+    passage('a', 'Flood is covered by this endorsement.', ['flood', 'coverage']),
+    passage('b', 'Flood is not covered under the base policy.', ['flood', 'coverage']),
+  ]);
+  assert.equal(polarity.conflicting, true);
+  const values = assessPassageSupport('deductible amount', [
+    passage('a', 'The deductible is $2,500.', ['deductible', 'amount']),
+    passage('b', 'The wind deductible is 2%.', ['deductible', 'amount']),
+  ], true);
+  assert.equal(values.incomplete, true);
+  assert.equal(values.conflicting, true);
+  assert.match(values.reasons.join(' '), /Only part.*different coverage language or material values/);
 });
 
 test('only closed question forms about the attached file are recognised', () => {
@@ -78,6 +97,7 @@ test('a match is quoted exactly with its page, labelled USER_DOCUMENT, and readi
     const evidence = result.blocks.find((b) => b.type === 'EVIDENCE');
     assert.deepEqual(evidence.items, [{ label: 'policy.pdf', source: 'Chat attachment a1 · immutable uploaded copy', observedAt: '2026-11-25T11:00:00.000Z' }]);
     assert.ok(result.blocks.some((b) => b.type === 'LIMITATION' && /word matches copied exactly/.test(b.body)));
+    assert.match(result.blocks.find((b) => b.type === 'LIMITATION').body, /Support may be limited or conflicting.*different coverage language or material values/i);
     assert.equal(deriveAnswerMode({ status: result.status, operationId: null, hasProperty: true, reasonCode: result.reasonCode }), 'USER_DOCUMENT');
     assert.equal(rows[0].state, 'ANALYZED');
     assert.equal(rows[0].deleteAfter.getTime() - NOW.getTime(), 24 * 3600 * 1000);
