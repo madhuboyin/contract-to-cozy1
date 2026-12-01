@@ -483,3 +483,11 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/estimateAnswerContract.test.js` proves registry/mode identity, complete operation registration, visible disclosure of all required dimensions, idempotence, non-estimate and unsettled pass-through, and the real persistence finalizer. The existing answer-mode suite still passes. Combined: 22 tests; backend typecheck clean.
 
 **Limits.** The contract does not invent a statistical interval when an underlying source supplies only a point estimate; it says that a meaningful range was unavailable. It does not replace each handler's structured evidence. No database or browser was used.
+
+### BICC-ANS-009 action-effect disclosure (2026-11-30)
+
+**Implemented statically.** The shared persistence finalizer recursively annotates every typed action label, including nested entity-row controls and compact suggested actions, with its effect: reads current records; starts a review without changing a record; creates, updates, or removes a home record after confirmation; adds a conversation file without changing the home record; selects a target; or opens a view. Because the effect travels in the universally rendered label, specialized renderers cannot silently omit it. The transform is idempotent. The existing bounded selection policy continues to reject ineligible/weak candidates and reports shortages; an answer with no nomination remains action-free rather than manufacturing a step.
+
+**Evidence.** `apps/backend/tests/ask/actionEffectDisclosure.test.js` covers every effect family, nested actions, idempotence, and a complete no-action result through the real finalizer. `apps/backend/tests/ask/suggestedNextActionsExactFour.test.js` keeps the no-ineligible-padding, weak-candidate omission, contextual-action exemption, bounded-shortage, and deterministic-selection policy pinned. Focused result: 3/3; exact-four: 39/39; backend typecheck clean.
+
+**Limits.** Creation/update/removal is derived from the governed interaction type and stable action id vocabulary; the actual write remains confirmation-gated and re-authorized by its operation. No browser visual check was performed.

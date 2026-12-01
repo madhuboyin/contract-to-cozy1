@@ -51,6 +51,7 @@ import { isReviewedCompleteActionSurface } from './operationSpecificContinuation
 import { hasBlockingCaptureRequests } from './optionalNextActionCapture';
 import { enforceUnavailableAnswerContract } from '../support/unavailableAnswerContract';
 import { enforceEstimateAnswerContract } from '../support/estimateAnswerContract';
+import { discloseActionEffects } from '../support/actionEffectDisclosure';
 
 const RECOVERY_STATUSES: ReadonlySet<string> = new Set([
   'UNAVAILABLE', 'EXPIRED', 'CANCELLED', 'BLOCKED', 'FAILED_RETRYABLE', 'FAILED_TERMINAL', 'OUT_OF_SCOPE', 'NEEDS_PROPERTY', 'NOT_APPLICABLE',
@@ -230,7 +231,7 @@ export async function finalizeSuggestedNextActionsWithReport(
                   : { state: 'READY' as const, shownCount, expectedCount: 4, reasonCodes: [] };
     report.durationMs = nowMs() - startedAt;
     askSuggestedActionsPipelineDurationSeconds.observe({ mode }, report.durationMs / 1000);
-    return { result: { ...result, suggestedNextActionsStatus }, report };
+    return { result: discloseActionEffects({ ...result, suggestedNextActionsStatus }), report };
   };
 
   // 1. Nominations, each producer isolated and budget-checked (nonessential producers are the first to go).
