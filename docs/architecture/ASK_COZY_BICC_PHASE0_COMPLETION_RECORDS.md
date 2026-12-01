@@ -606,3 +606,15 @@ Second write family, measured on its own; nothing is inherited from MAINTENANCE_
 
 **Limits.** Fakes only (no database, no real service); one more family measured, so GATE-008 stays PARTIAL; routing certification, sealed evidence and independent review are open; relative dates ("tomorrow", "next week") and templates and journey-step links are not in the corpus.
 
+### BICC-1D.n write family: MAINTENANCE_TASK_COMPLETE (2026-12-01)
+
+Third write family, measured on its own. `tests/fixtures/writeFamilies/maintenanceTaskCompleteCorpus.js` holds 18 clear requests (plain, with an actual cost, and project follow-ups with an outcome), 7 ambiguous and 10 non-completion requests, over nine tasks including two that share a word ("Inspect roof shingles" and "Inspect roof flashing"), one already completed, one cancelled and one project follow-up. Labels were written from what a homeowner would say before the router or proposal builder ran on them; the corpus is team-authored and revealed, so this is tuning evidence, not certification.
+
+**Extraction, given the operation:** 18/18 clear requests become the right reviewed proposal for the right task with the exact cost and outcome; no defect was found in this family's extraction. The 7 ambiguous requests (no task named, no match, two tasks match, a completed or cancelled task, a project follow-up with no outcome) each get the input form and no proposal; nothing is written before confirmation.
+
+**Routing, message to operation (GATE-008 NOT MET):** raw rule 10/18 (56%); real path (cascade plus skill router) 1/18 (6%). No non-completion request routes to the family by either path. Both figures are pinned by a ratchet that also fails if end to end reaches 90% without a ledger update.
+
+**EVAL-010 at confirmation, every clear case:** exactly one completion of the reviewed task with the reviewed cost and outcome under the key `ask:<execution>:maintenance-completion`; a replay does not write again; a task changed after review, completed or cancelled by someone else, on another home or removed is refused with no write; a negative, non-numeric or oversized cost, a forged version, a foreign task id, a project follow-up with no or an invalid outcome, and a viewer are refused.
+
+**Limits.** Fakes only (no database, no real service); journey-step evidence, downstream reconciliation and recurrence recalculation are stubbed, so they are not measured here; routing certification, sealed evidence and independent review are open, so GATE-008 stays PARTIAL. Note for the builder: with exactly one open task, any message matches it, so the builder relies on its router to have chosen the operation correctly.
+
