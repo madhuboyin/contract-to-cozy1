@@ -3,6 +3,7 @@ import { api } from '@/lib/api/client';
 import { track } from '@/lib/analytics/events';
 import { mergeResultExecutions, readResultView, resultRequestKey, resultViewKey, type createResultRequestTracker } from '@/features/ask/resultViewState';
 import type { AskCapabilityPrompt, AskExecutionResponse } from '@/features/ask/types';
+import { isBrowserOffline, OFFLINE_NOTICE } from '@/features/ask/offline';
 import { askServiceIsPaused, draftStorageKey, newId, updateAskLocation, type AskPromptAttribution } from './support';
 
 // Sending a question: the request, its stale-answer guards, restoring the text on failure, stopping a request and
@@ -44,6 +45,8 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
     const message = question.trim();
     const requestedSessionId = options?.sessionIdOverride ?? sessionId;
     if (!message || !requestedSessionId || loading) return;
+    // BICC-UX-006: offline, nothing is sent and the question stays in the box (this also covers prompt chips and action buttons, so no write can start offline).
+    if (isBrowserOffline()) { setNotice?.(OFFLINE_NOTICE); return; }
     const editResendContext = editResendContextRef.current;
     editResendContextRef.current = null;
     if (!promptContext && editResendContext && message === editResendContext.question.trim()) {
