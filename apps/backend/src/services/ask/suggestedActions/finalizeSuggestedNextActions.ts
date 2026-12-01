@@ -49,6 +49,7 @@ import { loadSuggestedActionSharedPropertyState } from './suggestedActionSharedP
 import { loadOperationSpecificContinuationState } from './operationSpecificContinuationState';
 import { isReviewedCompleteActionSurface } from './operationSpecificContinuationCoverage';
 import { hasBlockingCaptureRequests } from './optionalNextActionCapture';
+import { enforceUnavailableAnswerContract } from '../support/unavailableAnswerContract';
 
 const RECOVERY_STATUSES: ReadonlySet<string> = new Set([
   'UNAVAILABLE', 'EXPIRED', 'CANCELLED', 'BLOCKED', 'FAILED_RETRYABLE', 'FAILED_TERMINAL', 'OUT_OF_SCOPE', 'NEEDS_PROPERTY', 'NOT_APPLICABLE',
@@ -168,6 +169,7 @@ export async function finalizeSuggestedNextActionsWithReport(
   input: FinalizeSuggestedNextActionsInput,
   deps: FinalizeSuggestedNextActionsDeps = {},
 ): Promise<{ result: AskOperationResult; report: FinalizeSuggestedNextActionsReport }> {
+  input = { ...input, result: enforceUnavailableAnswerContract(input.result) };
   const nowMs = deps.nowMs ?? (() => Number(process.hrtime.bigint() / 1_000_000n));
   const startedAt = nowMs();
   const clock = deps.clock ?? systemSuggestedNextActionClock;
