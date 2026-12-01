@@ -27,3 +27,17 @@ export async function deleteAskAttachment(req: AuthRequest, res: Response, next:
     return res.status(result.deleted ? 200 : 202).json({ success: true, data: result });
   } catch (error) { return next(error); }
 }
+
+export async function promoteAskAttachment(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = await attachmentService.promote(need(req), req.params.attachmentId, {
+      confirmed: body.confirmed === true,
+      title: typeof body.title === 'string' ? body.title : '',
+      recordType: body.recordType as never,
+      sensitivity: body.sensitivity as never,
+      visibility: body.visibility as never,
+    });
+    return res.status(201).json({ success: true, data: result });
+  } catch (error) { return next(error); }
+}

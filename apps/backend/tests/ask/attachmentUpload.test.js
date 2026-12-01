@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { prisma } = require('../../src/lib/prisma.ts');
 const { attachmentService, MAX_LIVE_ATTACHMENTS_PER_USER } = require('../../src/services/ask/attachments/attachment.service.ts');
+const { homeRecordsService } = require('../../src/services/homeRecords.service.ts');
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n');
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32)]);
@@ -27,6 +28,7 @@ function fake() {
   const objects = {
     stored: new Set(), failPut: false, failDelete: false,
     async putRaw(owner, attachmentId, bytes) { events.push(['put', owner.userId, owner.scopeKind, owner.scopeId, attachmentId]); if (this.failPut) throw new Error('s3 down'); this.stored.add(attachmentId); },
+    async getRaw(owner, attachmentId) { events.push(['get', owner.userId, owner.scopeId, attachmentId]); return PDF; },
     async deleteCopies(att, kinds) { events.push(['delete', att.id, kinds.length]); if (this.failDelete) return { failed: [...kinds] }; this.stored.delete(att.id); return { failed: [] }; },
   };
   return { rows, sessions, events, objects, restore() { prisma.askChatAttachment = orig.a; prisma.askSession = orig.s; } };
@@ -178,13 +180,38 @@ test('removing deletes every copy then ends the row; a copy that cannot be remov
   } finally { f.restore(); }
 });
 
+test('promotion requires reviewed metadata, copies into canonical Home Records once, and leaves chat retention independent', async () => {
+  const f = fake(); const originalCreate = homeRecordsService.create; const created = [];
+  homeRecordsService.create = async (input) => { created.push(input); return { record: { id: 'record-1' }, possibleVersionOf: null }; };
+  try {
+    const attachment = await up(f);
+    f.rows[0].deleteAfter = new Date('2099-01-01');
+    const metadata = { confirmed: true, title: 'Roof warranty', recordType: 'WARRANTY', sensitivity: 'STANDARD', visibility: 'HOUSEHOLD' };
+    await assert.rejects(() => attachmentService.promote('u1', attachment.id, { ...metadata, confirmed: false }, deps(f)), (error) => error.code === 'ATTACHMENT_PROMOTION_CONFIRMATION_REQUIRED');
+    await assert.rejects(() => attachmentService.promote('u1', attachment.id, { ...metadata, recordType: 'PROJECT_DISPUTE_PACKAGE' }, deps(f)), (error) => error.code === 'ATTACHMENT_PROMOTION_METADATA_INVALID');
+    const deadline = f.rows[0].deleteAfter;
+    const first = await attachmentService.promote('u1', attachment.id, metadata, deps(f));
+    assert.equal(first.recordId, 'record-1');
+    assert.equal(first.attachment.state, 'PROMOTED');
+    assert.equal(f.rows[0].promotedRecordId, 'record-1');
+    assert.equal(f.rows[0].deleteAfter, deadline, 'canonical promotion does not extend the ephemeral copy');
+    assert.equal(created.length, 1);
+    assert.deepEqual(created[0].file.buffer, PDF);
+    const again = await attachmentService.promote('u1', attachment.id, metadata, deps(f));
+    assert.equal(again.recordId, 'record-1');
+    assert.equal(created.length, 1, 'a retry links the already-created canonical record');
+  } finally { homeRecordsService.create = originalCreate; f.restore(); }
+});
+
 test('(STATIC) routes, session deletion and the worker job are wired to the real services', () => {
   const fs = require('node:fs'); const path = require('node:path');
   const read = (p) => fs.readFileSync(path.join(__dirname, '../..', p), 'utf8');
   const routes = read('src/routes/ask.routes.ts');
   assert.match(routes, /router\.post\('\/ask\/attachments', uploadRateLimiter, attachmentUpload\.single\('file'\), postAskAttachment\)/);
   assert.match(routes, /router\.delete\('\/ask\/attachments\/:attachmentId'/);
+  assert.match(routes, /router\.post\('\/ask\/attachments\/:attachmentId\/promote', promoteAskAttachment\)/);
   assert.match(read('src/services/ask/askRetention.service.ts'), /deleteSessionAttachments\(\{ store: prismaAttachmentSweepStore, storage: s3AttachmentObjectStore, userId, sessionId \}\)/);
   assert.match(read('../workers/src/jobs/cleanupAskAttachments.job.ts'), /storage: AttachmentDerivedStorage = s3AttachmentObjectStore/);
-  assert.doesNotMatch(read('src/controllers/askAttachments.controller.ts').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n'), /analy[sz]e|promot|HomeRecord|propertyRecord/i, 'the upload path creates no record and runs no analysis (MM-003)');
+  const uploadController = read('src/controllers/askAttachments.controller.ts').split('export async function promoteAskAttachment')[0].split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+  assert.doesNotMatch(uploadController, /analy[sz]e|promot|HomeRecord|propertyRecord/i, 'the upload path creates no record and runs no analysis (MM-003)');
 });

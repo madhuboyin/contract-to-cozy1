@@ -2,7 +2,7 @@
 // rejects what is obviously wrong before spending an upload, and shows the server's own message for everything else.
 export interface ChatAttachment {
   id: string; fileName: string; type: string; sizeBytes: number; state: string; scopeKind: 'PROPERTY' | 'CANDIDATE'; scopeId: string; sessionId: string | null;
-  uploadedAt: string; deleteAfter: string;
+  uploadedAt: string; deleteAfter: string; promotedRecordId?: string | null;
 }
 
 export const CHAT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
@@ -36,6 +36,7 @@ export function stateLabel(state: string): string {
     case 'ANALYZING': return 'Being read…';
     case 'ANALYZED': return 'Read';
     case 'FAILED': return 'Could not be saved';
+    case 'PROMOTED': return 'Saved to Home Records';
     default: return state;
   }
 }

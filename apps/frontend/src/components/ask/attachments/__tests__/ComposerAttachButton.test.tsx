@@ -3,8 +3,8 @@ import '@testing-library/jest-dom';
 import { ComposerAttachButton } from '../ComposerAttachButton';
 import { api } from '@/lib/api/client';
 
-jest.mock('@/lib/api/client', () => ({ api: { listAskAttachments: jest.fn(), uploadAskAttachment: jest.fn(), deleteAskAttachment: jest.fn() } }));
-const mocked = api as unknown as Record<'listAskAttachments' | 'uploadAskAttachment' | 'deleteAskAttachment', jest.Mock>;
+jest.mock('@/lib/api/client', () => ({ api: { listAskAttachments: jest.fn(), uploadAskAttachment: jest.fn(), deleteAskAttachment: jest.fn(), promoteAskAttachment: jest.fn() } }));
+const mocked = api as unknown as Record<'listAskAttachments' | 'uploadAskAttachment' | 'deleteAskAttachment' | 'promoteAskAttachment', jest.Mock>;
 const stored = { id: 'att1', fileName: 'policy.pdf', type: 'application/pdf', sizeBytes: 2048, state: 'READY', scopeKind: 'PROPERTY', scopeId: 'p1', sessionId: 's1', uploadedAt: '2026-11-25T12:00:00Z', deleteAfter: '2099-01-01T00:00:00Z' };
 
 beforeEach(() => {
@@ -23,10 +23,10 @@ describe('ComposerAttachButton', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('says plainly that the file is not saved to home records, and lists files with type, size, state and expiry', async () => {
+  it('says plainly that Home Records requires a separate review, and lists files with type, size, state and expiry', async () => {
     mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
     await open();
-    expect(screen.getByText(/not saved to your home records/)).toBeInTheDocument();
+    expect(screen.getByText(/unless you separately review and save a canonical copy to Home Records/)).toBeInTheDocument();
     expect(await screen.findByText('policy.pdf')).toBeInTheDocument();
     expect(screen.getByText(/PDF · 2 KB · Ready/)).toBeInTheDocument();
     expect(screen.getByText(/Removed automatically/)).toBeInTheDocument();
@@ -93,5 +93,18 @@ describe('ComposerAttachButton', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove policy.pdf' }));
     await waitFor(() => expect(mocked.deleteAskAttachment).toHaveBeenCalledWith('att1'));
     expect(await screen.findByText(/will be removed shortly/)).toBeInTheDocument();
+  });
+
+  it('reviews document metadata before explicitly promoting a separate Home Record', async () => {
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
+    mocked.promoteAskAttachment.mockResolvedValue({ success: true, data: { recordId: 'record-1', attachment: { ...stored, state: 'PROMOTED', promotedRecordId: 'record-1' } } });
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to Home Records' }));
+    expect(screen.getByText(/Removing the chat copy later will not remove that record/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Confirm and save' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'WARRANTY' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and save' }));
+    await waitFor(() => expect(mocked.promoteAskAttachment).toHaveBeenCalledWith('att1', { confirmed: true, title: 'policy', recordType: 'WARRANTY', sensitivity: 'STANDARD', visibility: 'HOUSEHOLD' }));
+    expect(await screen.findByText(/saved to Home Records/)).toBeInTheDocument();
   });
 });

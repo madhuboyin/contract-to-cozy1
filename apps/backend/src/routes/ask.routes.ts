@@ -2,7 +2,7 @@ import { listAskCandidates, createAskCandidate, updateAskCandidate, deleteAskCan
 import { Router } from 'express';
 import multer from 'multer';
 import { ATTACHMENT_EFFECTIVE_MAX_BYTES } from '../services/ask/attachments/attachmentPolicy';
-import { postAskAttachment, listAskAttachments, deleteAskAttachment } from '../controllers/askAttachments.controller';
+import { postAskAttachment, listAskAttachments, deleteAskAttachment, promoteAskAttachment } from '../controllers/askAttachments.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAskEligibleAccount } from '../middleware/askAccountEligibility.middleware';
 import { getAskTargetSelectionHandler, deleteAskSession, patchAskSession, getAskConciergeHome, getAskExecutionById, getAskMonitor, getAskPendingExecutions, getAskWorkPageHandler, postAskSearchHandler, getAskNotificationsHandler, postAskNotificationOpenHandler, patchAskNotificationDismissHandler, patchAskNotificationReadHandler, getAskNotificationSettingsHandler, putAskNotificationCategoryHandler, putAskNotificationQuietHoursHandler, putAskNotificationConsentHandler, getAskSavedPageHandler, getAskSavedResolveHandler, patchAskSavedArchiveHandler, getAskWorkResolveHandler, getAskRecordIndexHandler, getAskRecordExportReviewHandler, getAskRecordSectionPage, getAskRecordDetailHandler, getAskRecentSessions, getAskSessionExecutions, patchAskMonitor, postAskCancellation, postAskCapture, postAskCaptureEvent, postAskClarification, postAskConfirmation, postAskConfirmationEdit, postAskContinuation, postAskCorrection, postAskExecution, postAskExecutionProperty, postAskExecutionRefresh, postAskExecutionRetry, postAskExecutionRegenerate, postAskFeedback, postDismissSuggestedAction, postAskSessionSearch, postHomeActionUsefulnessFeedback } from '../controllers/ask.controller';
@@ -31,6 +31,7 @@ router.get('/ask/concierge-home', getAskConciergeHome);
 router.post('/ask/attachments', uploadRateLimiter, attachmentUpload.single('file'), postAskAttachment);
 router.get('/ask/attachments', listAskAttachments);
 router.delete('/ask/attachments/:attachmentId', deleteAskAttachment);
+router.post('/ask/attachments/:attachmentId/promote', promoteAskAttachment);
 router.get('/ask/candidates', listAskCandidates);
 router.post('/ask/candidates', createAskCandidate);
 router.post('/ask/candidates/compare', compareAskCandidates);

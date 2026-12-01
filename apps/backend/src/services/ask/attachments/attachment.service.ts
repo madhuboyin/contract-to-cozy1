@@ -11,19 +11,24 @@ import { scanBufferForThreats } from '../../../utils/documentValidator.util';
 import { validateAttachment } from './attachmentPolicy';
 import { deleteAfter, deletionPlan, type AttachmentOwner } from './attachmentLifecycle';
 import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmentObjectStore.s3';
+import { homeRecordsService } from '../../homeRecords.service';
+import type { HouseholdRole, PropertyRecordSensitivity, PropertyRecordType, PropertyRecordVisibility } from '@prisma/client';
 
 /** Per-person ceiling on files that are still live, so uploads cannot be used to fill storage. */
 export const MAX_LIVE_ATTACHMENTS_PER_USER = 10;
 const LIVE = ['UPLOADING', 'READY', 'ANALYZING', 'ANALYZED', 'FAILED', 'PROMOTED'] as const;
+const RECORD_TYPES = new Set(['WARRANTY', 'RECEIPT', 'MANUAL', 'INSPECTION_REPORT', 'INVOICE', 'CONTRACT', 'PERMIT', 'INSURANCE_POLICY', 'CLAIM', 'PHOTO', 'DEED', 'TAX_DOCUMENT', 'UTILITY', 'DISCLOSURE', 'SURVEY', 'CLOSING_DOCUMENT', 'QUOTE', 'OTHER']);
+const SENSITIVITIES = new Set(['STANDARD', 'PERSONAL', 'FINANCIAL', 'INSURANCE', 'CLAIM', 'SECURITY', 'LEGAL']);
+const VISIBILITIES = new Set(['HOUSEHOLD', 'OWNER_ONLY']);
 
 export interface AttachmentView {
   id: string; fileName: string; type: string; sizeBytes: number; state: string; scopeKind: 'PROPERTY' | 'CANDIDATE'; scopeId: string; sessionId: string | null;
-  uploadedAt: string; deleteAfter: string;
+  uploadedAt: string; deleteAfter: string; promotedRecordId?: string | null;
 }
-type Row = { id: string; userId: string; scopeKind: string; scopeId: string; sessionId: string | null; state: string; declaredMimeType: string; detectedMimeType: string | null; originalFileName: string; sizeBytes: number; uploadedAt: Date; deleteAfter: Date };
+type Row = { id: string; userId: string; scopeKind: string; scopeId: string; sessionId: string | null; state: string; declaredMimeType: string; detectedMimeType: string | null; originalFileName: string; sizeBytes: number; uploadedAt: Date; deleteAfter: Date; promotedRecordId?: string | null };
 const toView = (row: Row): AttachmentView => ({
   id: row.id, fileName: row.originalFileName, type: row.detectedMimeType ?? row.declaredMimeType, sizeBytes: row.sizeBytes, state: row.state,
-  scopeKind: row.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: row.scopeId, sessionId: row.sessionId, uploadedAt: row.uploadedAt.toISOString(), deleteAfter: row.deleteAfter.toISOString(),
+  scopeKind: row.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: row.scopeId, sessionId: row.sessionId, uploadedAt: row.uploadedAt.toISOString(), deleteAfter: row.deleteAfter.toISOString(), promotedRecordId: row.promotedRecordId ?? null,
 });
 
 export interface AttachmentDeps {
@@ -101,7 +106,7 @@ export const attachmentService = {
 
   async list(userId: string, sessionId?: string | null): Promise<AttachmentView[]> {
     const rows = await prisma.askChatAttachment.findMany({
-      where: { userId, state: { in: ['READY', 'ANALYZING', 'ANALYZED', 'FAILED'] }, deleteAfter: { gt: new Date() }, ...(sessionId ? { sessionId } : {}) },
+      where: { userId, state: { in: ['READY', 'ANALYZING', 'ANALYZED', 'FAILED', 'PROMOTED'] }, deleteAfter: { gt: new Date() }, ...(sessionId ? { sessionId } : {}) },
       orderBy: { uploadedAt: 'desc' }, take: 50,
     });
     return rows.map((row) => toView(row as unknown as Row));
@@ -121,5 +126,28 @@ export const attachmentService = {
     }
     await prisma.askChatAttachment.updateMany({ where: { id, userId, state: { in: [...LIVE] } }, data: { state: 'DELETED', endedAt: new Date(), endedReason: 'USER_REMOVED' } });
     return { deleted: true };
+  },
+
+  /** A separately confirmed copy into governed Home Records. Expiring the chat row never deletes the canonical record. */
+  async promote(userId: string, id: string, input: { confirmed: boolean; title: string; recordType: PropertyRecordType; sensitivity: PropertyRecordSensitivity; visibility: PropertyRecordVisibility }, deps: AttachmentDeps = {}): Promise<{ recordId: string; attachment: AttachmentView }> {
+    if (input.confirmed !== true) throw new APIError('Review the Home Records details and confirm before saving.', 400, 'ATTACHMENT_PROMOTION_CONFIRMATION_REQUIRED');
+    const title = input.title?.trim();
+    if (!title) throw new APIError('Add a title for this Home Record.', 400, 'ATTACHMENT_PROMOTION_TITLE_REQUIRED');
+    if (!RECORD_TYPES.has(input.recordType) || !SENSITIVITIES.has(input.sensitivity) || !VISIBILITIES.has(input.visibility)) throw new APIError('Review the document type, sensitivity, and who can see it.', 400, 'ATTACHMENT_PROMOTION_METADATA_INVALID');
+    const row = await prisma.askChatAttachment.findFirst({ where: { id, userId, state: { in: ['READY', 'ANALYZED', 'PROMOTED'] }, deleteAfter: { gt: new Date() } } });
+    if (!row) throw new APIError('That file is no longer available to save.', 404, 'ATTACHMENT_NOT_FOUND');
+    if (row.scopeKind !== 'PROPERTY') throw new APIError('Candidate-home files cannot be saved to Home Records. Add the home first.', 400, 'ATTACHMENT_PROMOTION_PROPERTY_REQUIRED');
+    if (row.promotedRecordId) return { recordId: row.promotedRecordId, attachment: toView(row as unknown as Row) };
+    const role = await (deps.propertyRole ?? defaults.propertyRole)(userId, row.scopeId) as HouseholdRole | null;
+    if (!role) throw notFound();
+    if (role === 'VIEWER') throw new APIError('Your role on this home cannot save files.', 403, 'ATTACHMENT_ROLE_FORBIDDEN');
+    const owner: AttachmentOwner = { userId, scopeKind: 'PROPERTY', scopeId: row.scopeId };
+    const bytes = await (deps.objects ?? s3AttachmentObjectStore).getRaw(owner, row.id);
+    const result = await homeRecordsService.create({
+      propertyId: row.scopeId, userId, role, title, recordType: input.recordType, sensitivity: input.sensitivity, visibility: input.visibility,
+      file: { buffer: bytes, originalname: row.originalFileName, mimetype: row.detectedMimeType ?? row.declaredMimeType, size: bytes.length },
+    });
+    const updated = await prisma.askChatAttachment.update({ where: { id: row.id }, data: { state: 'PROMOTED', promotedRecordId: result.record.id } });
+    return { recordId: result.record.id, attachment: toView(updated as unknown as Row) };
   },
 };

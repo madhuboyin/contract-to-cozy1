@@ -1066,6 +1066,9 @@ class APIClient {
   async deleteAskAttachment(id: string): Promise<APIResponse<{ deleted: boolean; retryLater?: boolean }>> {
     return this.request(`/api/ask/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
+  async promoteAskAttachment(id: string, payload: { confirmed: true; title: string; recordType: string; sensitivity: string; visibility: string }): Promise<APIResponse<{ recordId: string; attachment: import('@/features/ask/chatAttachments').ChatAttachment }>> {
+    return this.request(`/api/ask/attachments/${encodeURIComponent(id)}/promote`, { method: 'POST', body: payload });
+  }
   // BICC-BUY-002: the one saved comparison (which of the person's homes, and what to compare).
   async getAskCandidateComparison(): Promise<APIResponse<{ comparison: { candidateIds: string[]; dimensions: string[] } | null }>> {
     return this.request('/api/ask/candidates/comparison');

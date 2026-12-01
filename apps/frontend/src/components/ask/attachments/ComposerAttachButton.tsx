@@ -12,7 +12,7 @@ interface Pending { key: string; file: File; error: string | null; busy: boolean
 
 /**
  * MM-001/002: add a photo or PDF to this conversation only. It shows the file's preview, type and size, its state, and lets the person remove it or retry a failed upload.
- * It is kept for a day at most, is not saved to Home Records, and nothing is read until the person asks. Needs a selected home.
+ * It is kept for a day at most and is not saved to Home Records unless the person separately reviews and confirms promotion. Nothing is read until the person asks.
  */
 export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded = false }: { propertyId: string | undefined; sessionId?: string; disabled?: boolean; embedded?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -21,6 +21,9 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [promoting, setPromoting] = useState<ChatAttachment | null>(null);
+  const [promotionTitle, setPromotionTitle] = useState('');
+  const [recordType, setRecordType] = useState('');
   const opener = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -72,6 +75,15 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
       await load();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'The file could not be removed. Try again.'); }
   };
+  const promote = async () => {
+    if (!promoting || !recordType || !promotionTitle.trim()) return;
+    try {
+      const response = await api.promoteAskAttachment(promoting.id, { confirmed: true, title: promotionTitle.trim(), recordType, sensitivity: 'STANDARD', visibility: 'HOUSEHOLD' });
+      if (!response.success) throw new Error(response.message || 'The file could not be saved to Home Records.');
+      setStatus(`${promoting.fileName} saved to Home Records. Its chat copy will still be removed on schedule.`);
+      setPromoting(null); setPromotionTitle(''); setRecordType(''); await load();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'The file could not be saved to Home Records.'); }
+  };
 
   return (
     <>
@@ -86,7 +98,7 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
           onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
           onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
           <DialogTitle>Files in this conversation</DialogTitle>
-          <DialogDescription className="text-sm text-slate-600">A photo or PDF you want to ask about. It stays in this conversation only, is not saved to your home records, and is removed automatically within a day. Nothing is read until you ask. For a PDF with selectable text, try “What does the PDF say about hail?” or “Find the deductible in the document.” Photos and scanned pages cannot be read yet.</DialogDescription>
+          <DialogDescription className="text-sm text-slate-600">A photo or PDF you want to ask about. It stays in this conversation and is removed automatically within a day unless you separately review and save a canonical copy to Home Records. Nothing is read until you ask. For a PDF with selectable text, try “What does the PDF say about hail?” or “Find the deductible in the document.” Photos and scanned pages cannot be read yet.</DialogDescription>
           <p role="status" aria-live="polite" className="min-h-5 text-sm text-emerald-900">{status}</p>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
           <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 empty:hidden" aria-label="Files">
@@ -107,10 +119,23 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
                 <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-medium text-slate-900">{file.fileName}</span>
                   <span className="block text-slate-600">{typeLabel(file.type)} · {formatFileSize(file.sizeBytes)} · {stateLabel(file.state)}</span>
                   <span className="block text-xs text-slate-500">{expiresLabel(file.deleteAfter)}</span></span>
-                <button type="button" className={BUTTON} onClick={() => void remove(file)} aria-label={`Remove ${file.fileName}`}>Remove</button>
+                <span className="flex flex-wrap gap-2">
+                  {!file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setPromotionTitle(file.fileName.replace(/\.[^.]+$/, '')); setRecordType(''); }}>Save to Home Records</button>}
+                  <button type="button" className={BUTTON} onClick={() => void remove(file)} aria-label={`Remove ${file.fileName}`}>Remove</button>
+                </span>
               </li>
             ))}
           </ul>
+          {promoting && (
+            <section className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3" aria-label={`Save ${promoting.fileName} to Home Records`}>
+              <p className="text-sm font-semibold text-slate-900">Review before saving</p>
+              <p className="text-xs text-slate-600">This creates a separate Home Record visible to your household. Removing the chat copy later will not remove that record.</p>
+              <label className="block text-sm font-medium text-slate-800">Title<input className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={promotionTitle} onChange={(event) => setPromotionTitle(event.target.value)} /></label>
+              <label className="block text-sm font-medium text-slate-800">Document type<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={recordType} onChange={(event) => setRecordType(event.target.value)}><option value="">Choose a type</option><option value="WARRANTY">Warranty</option><option value="RECEIPT">Receipt</option><option value="INSPECTION_REPORT">Inspection report</option><option value="INVOICE">Invoice</option><option value="CONTRACT">Contract</option><option value="PERMIT">Permit</option><option value="INSURANCE_POLICY">Insurance policy</option><option value="PHOTO">Photo</option><option value="OTHER">Other</option></select></label>
+              <p className="text-xs text-slate-600">Sensitivity: Standard · Visibility: Household</p>
+              <div className="flex gap-2"><button type="button" className={BUTTON} disabled={!recordType || !promotionTitle.trim()} onClick={() => void promote()}>Confirm and save</button><button type="button" className={BUTTON} onClick={() => setPromoting(null)}>Cancel</button></div>
+            </section>
+          )}
           {files !== null && !files.length && !pending.length && <p className="text-sm text-slate-700">No files in this conversation yet.</p>}
           <input ref={input} type="file" accept={CHAT_ATTACHMENT_ACCEPT} className="sr-only" aria-label="Choose a photo or PDF" tabIndex={-1} onChange={(event) => choose(event.target.files)} />
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo" tabIndex={-1} onChange={(event) => choose(event.target.files)} />
