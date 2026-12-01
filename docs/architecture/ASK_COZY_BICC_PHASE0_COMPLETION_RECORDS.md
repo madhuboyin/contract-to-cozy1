@@ -491,3 +491,11 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/actionEffectDisclosure.test.js` covers every effect family, nested actions, idempotence, and a complete no-action result through the real finalizer. `apps/backend/tests/ask/suggestedNextActionsExactFour.test.js` keeps the no-ineligible-padding, weak-candidate omission, contextual-action exemption, bounded-shortage, and deterministic-selection policy pinned. Focused result: 3/3; exact-four: 39/39; backend typecheck clean.
 
 **Limits.** Creation/update/removal is derived from the governed interaction type and stable action id vocabulary; the actual write remains confirmation-gated and re-authorized by its operation. No browser visual check was performed.
+
+### BICC-ANS-011 recommendation disclosure contract (2026-12-01)
+
+**Implemented statically.** One registry enumerates every operation whose independently derived answer mode is `RECOMMENDATION`. Before persistence, each settled recommendation receives an idempotent visible `LIMITATION` that identifies its structured evidence and as-of dates, lists its structured assumptions, describes material uncertainty and tradeoffs, and states when qualified inspection or professional advice is appropriate. When a handler supplies no separate evidence or assumption block, the disclosure says so instead of inventing support. Supporting blocks retain their own types and composed facets retain their independently derived answer modes.
+
+**Evidence.** `apps/backend/tests/ask/recommendationAnswerContract.test.js` proves registry/mode identity, rendering of actual evidence and assumptions, honest missing-support disclosure, uncertainty/tradeoff and professional boundaries, idempotence, non-recommendation pass-through, and execution through the shared persistence finalizer. The adjacent answer-mode suite still passes; backend typecheck is clean.
+
+**Limits.** The shared contract exposes missing structured support but cannot improve the domain quality of evidence a handler did not produce. It names broadly applicable decision uncertainties and professional categories; handlers remain responsible for more specific material tradeoffs. No database or browser was used.

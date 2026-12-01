@@ -21,6 +21,7 @@ import {
   nestedAskHrefs,
 } from './askAnswerTrustPolicy';
 import { ESTIMATE_OPERATION_IDS } from './support/estimateAnswerContract';
+import { RECOMMENDATION_OPERATION_IDS } from './support/recommendationAnswerContract';
 
 export const ASK_ANSWER_TRUST_VALIDATOR_VERSION = 'deterministic-2.0';
 
@@ -156,6 +157,7 @@ export function validateAskAnswerTrust(input: {
   // BICC-ANS-006: the shared finalizer adds this homeowner-visible disclosure
   // after handler block validation. It is allowed only for declared estimates.
   if (ESTIMATE_OPERATION_IDS.has(input.operationId)) allowed.add('LIMITATION');
+  if (RECOMMENDATION_OPERATION_IDS.has(input.operationId)) allowed.add('LIMITATION');
   // A result that is not an answer (UNAVAILABLE, BLOCKED, ...) carries the operation-agnostic explanation of why there is no answer, often a
   // SUMMARY. That block is never one of the operation's answer types, so filtering it would leave the homeowner an empty card and a lone retry button.
   const answerShaped = SUCCESS_STATUSES.has(input.result.status);

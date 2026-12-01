@@ -1,0 +1,43 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('ts-node/register');
+
+const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
+const { deriveAnswerMode } = require('../../src/services/ask/support/answerModes.ts');
+const { RECOMMENDATION_OPERATION_IDS, enforceRecommendationAnswerContract } = require('../../src/services/ask/support/recommendationAnswerContract.ts');
+const { finalizeSuggestedNextActionsWithReport } = require('../../src/services/ask/suggestedActions/finalizeSuggestedNextActions.ts');
+
+const base = () => ({ status: 'ANSWERED', reasonCode: 'READY', blocks: [
+  { type: 'SUMMARY', id: 's', title: 'Recommendation', body: 'Consider repair.', tone: 'DEFAULT', actions: [] },
+  { type: 'ASSUMPTIONS', id: 'a', title: 'Assumptions', items: ['The recorded condition is current'] },
+  { type: 'EVIDENCE', id: 'e', title: 'Sources', items: [{ label: 'Furnace record', source: 'Home inventory', observedAt: '2026-11-01T00:00:00.000Z' }] },
+], suggestions: [] });
+
+test('ANS-011 registry is exactly the decision-analysis operations that derive RECOMMENDATION', () => {
+  const derived = Object.values(ASK_OPERATION_DEFINITIONS).filter((definition) => deriveAnswerMode({ status: 'ANSWERED', operationId: definition.operationId, hasProperty: true }) === 'RECOMMENDATION').map((definition) => definition.operationId).sort();
+  assert.deepEqual([...RECOMMENDATION_OPERATION_IDS].sort(), derived);
+});
+
+test('recommendations disclose actual evidence, assumptions, uncertainty, tradeoffs and professional boundaries', () => {
+  const governed = enforceRecommendationAnswerContract(base(), 'REPLACEMENT_GUIDANCE');
+  const disclosure = governed.blocks.at(-1);
+  assert.match(disclosure.body, /Furnace record \(Home inventory, as of 2026-11-01/);
+  assert.match(disclosure.body, /recorded condition is current/);
+  assert.match(disclosure.body, /uncertainty and tradeoffs/i);
+  assert.match(disclosure.body, /qualified inspector.*professional/i);
+});
+
+test('missing structured evidence or assumptions is disclosed, never fabricated', () => {
+  const governed = enforceRecommendationAnswerContract({ ...base(), blocks: [base().blocks[0]] }, 'BREAK_EVEN_ANALYSIS');
+  const body = governed.blocks.at(-1).body;
+  assert.match(body, /no separate evidence citation was supplied/);
+  assert.match(body, /no additional structured assumptions were supplied/);
+});
+
+test('the contract is idempotent, leaves other modes alone, and runs in the persistence finalizer', async () => {
+  const once = enforceRecommendationAnswerContract(base(), 'REPLACEMENT_GUIDANCE');
+  assert.equal(enforceRecommendationAnswerContract(once, 'REPLACEMENT_GUIDANCE'), once);
+  const other = base(); assert.equal(enforceRecommendationAnswerContract(other, 'INVENTORY_LOOKUP'), other);
+  const finalized = await finalizeSuggestedNextActionsWithReport({ result: base(), executionId: 'e', userId: 'u', sessionId: 's', propertyId: null, operationId: 'REPLACEMENT_GUIDANCE', message: 'repair?' }, { producers: [], nowMs: (() => { let n = 0; return () => ++n; })() });
+  assert.ok(finalized.result.blocks.some((block) => block.id === 'recommendation-disclosure'));
+});
