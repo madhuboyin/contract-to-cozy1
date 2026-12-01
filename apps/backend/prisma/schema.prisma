@@ -140,6 +140,18 @@ enum PreferenceProfileSource {
   SYSTEM_DEFAULT
 }
 
+// Ask-owned preference memory is deliberately separate from PreferenceProfile,
+// which is property/tool posture data and may contain imported or inferred values.
+enum AskPreferenceCategory {
+  DIY_HIRE
+  BUDGET_THRESHOLD
+  PLANNING_HORIZON
+  COMMUNICATION
+  PREFERRED_VENDOR
+  ACCESSIBILITY
+  RISK_TOLERANCE
+}
+
 enum ChecklistItemStatus {
   PENDING
   COMPLETED
@@ -2537,6 +2549,8 @@ model User {
   capabilityGovernanceReviews     CapabilityGovernanceReview[]
   askSessions                     AskSession[]
   askSavedArtifactPreferences     AskSavedArtifactPreference[]
+  askPreferenceMemoryItems        AskPreferenceMemoryItem[]
+  askPreferenceMemorySetting      AskPreferenceMemorySetting?
   askExecutions                   AskExecution[]
   askSuggestedActionLifecycles    AskSuggestedActionLifecycle[]
   refinanceRateMonitors           RefinanceRateMonitor[]
@@ -2826,6 +2840,37 @@ model PreferenceProfile {
   @@index([homeownerProfileId])
   @@index([propertyId, updatedAt(sort: Desc)])
   @@map("preference_profiles")
+}
+
+model AskPreferenceMemorySetting {
+  userId     String   @id
+  enabled    Boolean  @default(false)
+  disabledAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ask_preference_memory_settings")
+}
+
+model AskPreferenceMemoryItem {
+  id                   String                @id @default(uuid())
+  userId               String
+  propertyId           String?
+  category             AskPreferenceCategory
+  valueJson            Json
+  consentPolicyVersion String
+  consentedAt          DateTime
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, propertyId, category])
+  @@map("ask_preference_memory_items")
 }
 
 // ============================================================================
@@ -4339,6 +4384,7 @@ model Property {
   refinanceLoanEstimateComparisons RefinanceLoanEstimateComparisonSnapshot[]
   refinanceDecisions        RefinanceDecision[]
   preferenceProfiles        PreferenceProfile[]
+  askPreferenceMemoryItems  AskPreferenceMemoryItem[]
   assumptionSets            AssumptionSet[]
   signals                   Signal[]
 

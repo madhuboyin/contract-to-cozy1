@@ -1041,6 +1041,24 @@ class APIClient {
   async createAskExecution(payload: CreateAskExecutionPayload, options: { signal?: AbortSignal } = {}): Promise<APIResponse<AskExecutionResponse>> {
     return this.request<AskExecutionResponse>('/api/ask/executions', { method: 'POST', body: payload, signal: options.signal });
   }
+  async getAskPreferences(): Promise<APIResponse<import('@/features/ask/types').AskPreferenceMemory>> {
+    return this.request('/api/ask/preferences');
+  }
+  async setAskPreferencesEnabled(enabled: boolean): Promise<APIResponse<{ enabled: boolean; disabledAt: string | null }>> {
+    return this.request('/api/ask/preferences/settings', { method: 'PUT', body: { enabled } });
+  }
+  async saveAskPreference(payload: { category: import('@/features/ask/types').AskPreferenceCategory; value: Record<string, unknown>; propertyId?: string | null; explicitConsent: true }): Promise<APIResponse<{ item: import('@/features/ask/types').AskPreferenceMemoryItem }>> {
+    return this.request('/api/ask/preferences', { method: 'POST', body: payload });
+  }
+  async updateAskPreference(preferenceId: string, value: Record<string, unknown>): Promise<APIResponse<{ item: import('@/features/ask/types').AskPreferenceMemoryItem }>> {
+    return this.request(`/api/ask/preferences/${encodeURIComponent(preferenceId)}`, { method: 'PATCH', body: { value, explicitConsent: true } });
+  }
+  async deleteAskPreference(preferenceId: string): Promise<APIResponse<void>> {
+    return this.request(`/api/ask/preferences/${encodeURIComponent(preferenceId)}`, { method: 'DELETE' });
+  }
+  async deleteAllAskPreferences(): Promise<APIResponse<void>> {
+    return this.request('/api/ask/preferences', { method: 'DELETE' });
+  }
   async retryAskExecution(executionId: string, clientRequestId: string, options: { signal?: AbortSignal } = {}): Promise<APIResponse<AskExecutionResponse>> {
     return this.request<AskExecutionResponse>(`/api/ask/executions/${encodeURIComponent(executionId)}/retry`, { method: 'POST', body: { clientRequestId }, signal: options.signal });
   }

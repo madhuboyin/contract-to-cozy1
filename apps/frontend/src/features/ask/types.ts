@@ -504,6 +504,25 @@ export interface AskExecutionResponse {
   reconciliation?: { staleExecutionIds: string[]; markedElsewhere: number };
 }
 
+export type AskPreferenceCategory = 'DIY_HIRE' | 'BUDGET_THRESHOLD' | 'PLANNING_HORIZON' | 'COMMUNICATION' | 'PREFERRED_VENDOR' | 'ACCESSIBILITY' | 'RISK_TOLERANCE';
+
+export interface AskPreferenceMemoryItem {
+  id: string;
+  userId: string;
+  propertyId: string | null;
+  category: AskPreferenceCategory;
+  valueJson: Record<string, unknown>;
+  consentPolicyVersion: string;
+  consentedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AskPreferenceMemory {
+  enabled: boolean;
+  items: AskPreferenceMemoryItem[];
+}
+
 export interface AskPendingWorkItem {
   pendingKind: 'CLARIFICATION' | 'PROPERTY_SELECTION' | 'ENTITY_SELECTION' | 'CONTEXT_CAPTURE' | 'CONFIRMATION' | 'COMMAND_RECOVERY';
   actionLabel: string;

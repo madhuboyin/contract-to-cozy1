@@ -12,6 +12,7 @@ import { validateDocumentUpload } from '../utils/documentValidator.util';
 import { scanIntakeUpload } from '../services/contentScan.service';
 import { ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_MAX_BYTES } from '../services/ask/askIntake.contract';
 import { getAskIntakeConfigHandler, getAskIntakeHandler, patchAskIntakeLabel, postAskIntakeAnalyze, postAskIntakeCandidateReview, postAskIntakeDetail, postAskIntakeDiscard, postAskIntakeFile, postAskIntakeLabelConfirm, postAskIntakeLabelDismiss, postAskIntakePromote } from '../controllers/askIntake.controller';
+import { deleteAskPreference, deleteAskPreferences, getAskPreferences, patchAskPreference, postAskPreference, putAskPreferenceSetting } from '../controllers/askPreferences.controller';
 
 const router = Router();
 
@@ -27,6 +28,12 @@ const intakeContributor = [propertyAuthMiddleware, requireHouseholdRole('CONTRIB
 
 router.use('/ask', authenticate, requireAskEligibleAccount);
 router.get('/ask/concierge-home', getAskConciergeHome);
+router.get('/ask/preferences', getAskPreferences);
+router.put('/ask/preferences/settings', putAskPreferenceSetting);
+router.post('/ask/preferences', postAskPreference);
+router.patch('/ask/preferences/:preferenceId', patchAskPreference);
+router.delete('/ask/preferences/:preferenceId', deleteAskPreference);
+router.delete('/ask/preferences', deleteAskPreferences);
 // BICC-4.1: the buyer's candidate homes (BUY-002/004/005). Scoped to the authenticated person; not a Property, so no propertyId.
 router.post('/ask/attachments', uploadRateLimiter, attachmentUpload.single('file'), postAskAttachment);
 router.get('/ask/attachments', listAskAttachments);
