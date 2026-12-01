@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('ts-node/register');
 
-const { ASK_GENERAL_GUIDANCE_CATALOG, selectAskGeneralGuidance } = require('../../src/services/ask/askGeneralGuidanceCatalog.ts');
-const { lintGuidanceCatalog, guidanceCatalogueReport, EXCLUDED_GUIDANCE_TOPICS, GUIDANCE_ROLES } = require('../../src/services/ask/askGeneralGuidanceGovernance.ts');
+const { ASK_GENERAL_GUIDANCE_CATALOG, ASK_GENERAL_GUIDANCE_CATALOG_VERSION, selectAskGeneralGuidance } = require('../../src/services/ask/askGeneralGuidanceCatalog.ts');
+const { lintGuidanceCatalog, guidanceCatalogueReport, measureGuidanceDemandCoverage, GUIDANCE_HELD_OUT_DEMAND_INVENTORY, EXCLUDED_GUIDANCE_TOPICS, GUIDANCE_ROLES } = require('../../src/services/ask/askGeneralGuidanceGovernance.ts');
 
 // BICC-ANS-013/014, GATE-007: authored guidance is governed by deterministic lint and human review, with the human gaps recorded, never claimed away.
 const NOW = new Date('2026-11-23T00:00:00Z');
@@ -16,6 +16,7 @@ test('the shipped catalogue passes the lint with zero errors (GATE-007 static-en
 });
 
 test('every entry carries owner, evidence basis, scope, exclusions, boundary, review state and dates', () => {
+  assert.match(ASK_GENERAL_GUIDANCE_CATALOG_VERSION, /^\d{4}-\d{2}-\d{2}\.v\d+$/);
   for (const e of ASK_GENERAL_GUIDANCE_CATALOG) {
     const g = e.governance;
     assert.ok(g, e.id);
@@ -24,6 +25,43 @@ test('every entry carries owner, evidence basis, scope, exclusions, boundary, re
     assert.match(g.lastAuthored, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(g.nextReview, /^\d{4}-\d{2}-\d{2}$/);
   }
+});
+
+test('the shipped held-out inventory is explicitly blocked, never an invented zero-percent measurement', () => {
+  const report = guidanceCatalogueReport(ASK_GENERAL_GUIDANCE_CATALOG, GUIDANCE_HELD_OUT_DEMAND_INVENTORY, selectAskGeneralGuidance);
+  assert.equal(report.heldOutDemand.state, 'BLOCKED_EXTERNAL');
+  assert.equal(report.heldOutDemand.share, null);
+  assert.match(report.heldOutDemand.gaps.join(' '), /not sealed.*No independently authored/i);
+});
+
+test('held-out coverage counts only eligible prompts mapped to approved, evidenced, topic-correct entries', () => {
+  const approved = entry({ id: 'approved-entry' }, {
+    evidenceBasis: 'Reviewed manufacturer and public-safety sources',
+    safetyReview: { status: 'APPROVED', reviewer: 'Safety Reviewer', reviewedOn: '2026-11-24' },
+    editorialReview: { status: 'APPROVED', reviewer: 'Independent Editor', reviewedOn: '2026-11-24' },
+  });
+  const provenance = { authoredBy: 'Independent corpus author', authoredOn: '2026-11-24', independentOfCatalogAuthors: true, sealedBeforeEvaluation: true, nearDuplicateReview: 'PASSED' };
+  const inventory = { version: 'independent-v1', status: 'SEALED', cases: [
+    { id: 'eligible-hit', prompt: 'hit', eligibleSafeGeneralGuidance: true, expectedTopicFamily: approved.governance.topicFamily, provenance },
+    { id: 'eligible-miss', prompt: 'miss', eligibleSafeGeneralGuidance: true, expectedTopicFamily: approved.governance.topicFamily, provenance },
+    { id: 'excluded', prompt: 'legal advice', eligibleSafeGeneralGuidance: false, expectedTopicFamily: null, provenance },
+  ] };
+  const measured = measureGuidanceDemandCoverage(inventory, [approved], (prompt) => prompt === 'hit' ? approved : null);
+  assert.equal(measured.state, 'MEASURED');
+  assert.equal(measured.eligiblePromptCount, 2);
+  assert.equal(measured.mappedToApprovedUsefulEntryCount, 1);
+  assert.equal(measured.share, 0.5);
+  assert.deepEqual(measured.byTopicFamily, [{ topicFamily: approved.governance.topicFamily, eligible: 2, mapped: 1, share: 0.5 }]);
+});
+
+test('unsealed, dependent, or unreviewed demand prompts cannot produce a coverage headline', () => {
+  const provenance = { authoredBy: 'Catalog author', authoredOn: '2026-11-24', independentOfCatalogAuthors: false, sealedBeforeEvaluation: false, nearDuplicateReview: 'PENDING' };
+  const result = measureGuidanceDemandCoverage({ version: 'bad-v1', status: 'SEALED', cases: [
+    { id: 'case-1', prompt: 'anything', eligibleSafeGeneralGuidance: true, expectedTopicFamily: base().governance.topicFamily, provenance },
+  ] }, [base()], () => base());
+  assert.equal(result.state, 'BLOCKED_EXTERNAL');
+  assert.equal(result.share, null);
+  assert.match(result.gaps.join(' '), /independence.*not sealed.*near-duplicate/i);
 });
 
 test('the human gaps are recorded as pending, not claimed: no entry is marked reviewed and evidence is UNRECORDED', () => {

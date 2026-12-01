@@ -1,5 +1,7 @@
 import { GUIDANCE_ROLES, type GuidanceGovernance } from './askGeneralGuidanceGovernance';
 
+export const ASK_GENERAL_GUIDANCE_CATALOG_VERSION = '2026-11-22.v1';
+
 export interface AskGeneralGuidanceEntry {
   id: string;
   title: string;

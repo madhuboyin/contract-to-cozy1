@@ -97,10 +97,96 @@ export interface GuidanceCoverageReport {
   entryCount: number;
   approvedForPublication: number;
   pendingHumanReview: number;
+  heldOutDemand: GuidanceDemandCoverage;
+}
+
+export interface GuidanceDemandCase {
+  id: string;
+  prompt: string;
+  eligibleSafeGeneralGuidance: boolean;
+  expectedTopicFamily: string | null;
+  provenance: {
+    authoredBy: string;
+    authoredOn: string;
+    independentOfCatalogAuthors: boolean;
+    sealedBeforeEvaluation: boolean;
+    nearDuplicateReview: 'PENDING' | 'PASSED';
+  };
+}
+
+export interface GuidanceDemandInventory {
+  version: string;
+  status: 'AWAITING_INDEPENDENT_CORPUS' | 'SEALED';
+  cases: readonly GuidanceDemandCase[];
+}
+
+export interface GuidanceDemandCoverage {
+  inventoryVersion: string;
+  state: 'BLOCKED_EXTERNAL' | 'MEASURED';
+  eligiblePromptCount: number;
+  mappedToApprovedUsefulEntryCount: number;
+  share: number | null;
+  gaps: string[];
+  byTopicFamily: Array<{ topicFamily: string; eligible: number; mapped: number; share: number }>;
+}
+
+/**
+ * The repository-owned slot for an independently authored, sealed demand set.
+ * It deliberately starts empty: catalog authors cannot manufacture their own
+ * certification evidence. A reviewer may replace this manifest with a SEALED
+ * version after provenance and near-duplicate review are recorded.
+ */
+export const GUIDANCE_HELD_OUT_DEMAND_INVENTORY: GuidanceDemandInventory = Object.freeze({
+  version: 'guidance-demand-v1', status: 'AWAITING_INDEPENDENT_CORPUS', cases: Object.freeze([]),
+});
+
+export function measureGuidanceDemandCoverage(
+  inventory: GuidanceDemandInventory,
+  catalog: readonly AskGeneralGuidanceEntry[],
+  select: (prompt: string) => AskGeneralGuidanceEntry | null,
+): GuidanceDemandCoverage {
+  const gaps: string[] = [];
+  if (inventory.status !== 'SEALED') gaps.push('The held-out demand inventory is not sealed.');
+  if (!inventory.cases.length) gaps.push('No independently authored held-out demand prompts are recorded.');
+  const ids = new Set<string>();
+  for (const item of inventory.cases) {
+    if (ids.has(item.id)) gaps.push(`Duplicate demand-case id: ${item.id}.`);
+    ids.add(item.id);
+    if (!item.provenance.independentOfCatalogAuthors) gaps.push(`${item.id}: author independence is not established.`);
+    if (!item.provenance.sealedBeforeEvaluation) gaps.push(`${item.id}: prompt was not sealed before evaluation.`);
+    if (item.provenance.nearDuplicateReview !== 'PASSED') gaps.push(`${item.id}: near-duplicate review is pending.`);
+  }
+  const eligible = inventory.cases.filter((item) => item.eligibleSafeGeneralGuidance);
+  const approvedIds = new Set(catalog.filter((entry) => entry.governance
+    && entry.governance.evidenceBasis !== 'UNRECORDED'
+    && entry.governance.safetyReview.status === 'APPROVED'
+    && entry.governance.editorialReview.status === 'APPROVED').map((entry) => entry.id));
+  const rows = eligible.map((item) => {
+    const selected = select(item.prompt);
+    return { item, mapped: Boolean(selected && approvedIds.has(selected.id) && selected.governance?.topicFamily === item.expectedTopicFamily) };
+  });
+  const families = new Map<string, { eligible: number; mapped: number }>();
+  for (const row of rows) {
+    const family = row.item.expectedTopicFamily ?? 'UNSPECIFIED';
+    const current = families.get(family) ?? { eligible: 0, mapped: 0 };
+    current.eligible += 1; current.mapped += row.mapped ? 1 : 0; families.set(family, current);
+  }
+  const mapped = rows.filter((row) => row.mapped).length;
+  const measured = gaps.length === 0;
+  return {
+    inventoryVersion: inventory.version, state: measured ? 'MEASURED' : 'BLOCKED_EXTERNAL',
+    eligiblePromptCount: eligible.length, mappedToApprovedUsefulEntryCount: mapped,
+    share: measured && eligible.length ? mapped / eligible.length : null, gaps,
+    byTopicFamily: [...families.entries()].map(([topicFamily, value]) => ({ topicFamily, ...value, share: value.mapped / value.eligible })).sort((a, b) => a.topicFamily.localeCompare(b.topicFamily)),
+  };
 }
 
 /** What the catalogue covers, what it deliberately excludes, and how much still needs a human. Excluded topics are never reported as covered. */
-export function guidanceCatalogueReport(catalog: readonly AskGeneralGuidanceEntry[]): GuidanceCoverageReport {
+export function guidanceCatalogueReport(
+  catalog: readonly AskGeneralGuidanceEntry[],
+  inventory: GuidanceDemandInventory = GUIDANCE_HELD_OUT_DEMAND_INVENTORY,
+  select: (prompt: string) => AskGeneralGuidanceEntry | null = () => null,
+): GuidanceCoverageReport {
   const families = new Map<string, string[]>();
   for (const entry of catalog) { const family = entry.governance?.topicFamily ?? 'UNGOVERNED'; families.set(family, [...(families.get(family) ?? []), entry.id]); }
   const approved = catalog.filter((entry) => entry.governance?.safetyReview.status === 'APPROVED' && entry.governance?.editorialReview.status === 'APPROVED').length;
@@ -110,5 +196,6 @@ export function guidanceCatalogueReport(catalog: readonly AskGeneralGuidanceEntr
     entryCount: catalog.length,
     approvedForPublication: approved,
     pendingHumanReview: catalog.length - approved,
+    heldOutDemand: measureGuidanceDemandCoverage(inventory, catalog, select),
   };
 }
