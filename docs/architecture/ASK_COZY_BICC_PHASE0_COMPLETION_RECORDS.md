@@ -451,3 +451,11 @@ After a `db push`: run `npx prisma generate` in `apps/backend`, and in `apps/wor
 **Evidence.** `apps/backend/tests/ask/answerModes.test.js` checks the complete mode vocabulary, every registered operation, atomic response projection, mixed-facet preservation, unknown operations, social replies, and document reason-code classification. `apps/backend/tests/ask/attachedDocument.test.js` checks that quoted document answers use `USER_DOCUMENT` while limited outcomes do not. Frontend answer-mode and badge tests check atomic and per-facet presentation.
 
 **Limits.** No browser or real-database composed turn was exercised. Those runtime checks are not evidence that the static mode contract is absent; they remain integration-validation gaps.
+
+### BICC-ANS-013 authored answer sources (2026-11-30)
+
+**Implemented statically.** General guidance is selected from the versioned authored catalogue, and every pure social-turn reply is selected from a fixed in-process reply table. Neither path calls a model or external provider. The retired result-synthesis provider remains absent, and the provider-boundary scan fails if an unregistered model call site or reachable Gemini method appears in Ask.
+
+**Evidence.** `apps/backend/tests/ask/generalGuidanceGovernance.test.js` checks catalogue selection and governance; `apps/backend/tests/ask/socialTurn.test.js` checks every social family produces one authored answer with no tool output, clarification, confirmation, capture, or suggested actions; `apps/backend/tests/ask/biccRegressionReports.test.js` runs the authored replies over the shared social corpus; `apps/backend/tests/ask/providerBoundaryRegister.test.js` checks provider call-site registration and continued retirement of model-backed result synthesis.
+
+**Limits.** This requirement governs answer sources, not independent quality certification. General-guidance usefulness and social-turn experience certification remain blocked on independently labelled/reviewed evidence and are not claimed by this closure.
