@@ -57,6 +57,14 @@ export function isProvisionalReadOperation(operationId: AskOperationId, message?
   if (message !== undefined && !provisionalRouteAllowed(operationId, message)) return false;
   return PROVISIONAL_READ_OPERATIONS.has(operationId) && Boolean(definition) && definition.semantic.effect === 'READ' && !definition.safetyClass.endsWith('_BOUNDARY') && (!isWriteCapableOperation(operationId) || isReaderEquivalentOperation(operationId));
 }
+/**
+ * Provisional PROPOSAL (owner ruling 2026-12-01: no customers, so a named reviewer is not a precondition for engineering): an UNCERTIFIED deterministic rule may start a write operation whose only pre-confirmation
+ * output is a review card with a confirmation, so a wrong match costs the person a declined card and never a changed record. The set is closed and explicit: each member builds a proposal (status NEEDS_CONFIRMATION)
+ * or asks a question, writes nothing before the person confirms, and re-checks role, version and idempotency at confirmation (measured by tests/ask/writeFamilyMaintenanceTask*.test.js). A rule for any other write,
+ * decision or workflow operation keeps the demoted behavior. Certification still matters for a rule that may claim a turn FINALLY (stage DETERMINISTIC); this only lets the proposal be offered.
+ */
+export const PROVISIONAL_PROPOSAL_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE']);
+export const isProvisionalProposalOperation = (operationId: AskOperationId): boolean => PROVISIONAL_PROPOSAL_OPERATIONS.has(operationId);
 /** The rule that matched a resolution, from the generated manifest (a rule need not be a certifiable fast-path rule to be named in lineage). */
 export function ruleLineageOfResolution(resolution: object): { ruleId: string; version: string; status: 'DEMOTED' } | null {
   const id = ruleIdOfResolution(resolution); const entry = id ? FAST_PATH_RULE_MANIFEST.find((rule) => rule.id === id) : undefined;

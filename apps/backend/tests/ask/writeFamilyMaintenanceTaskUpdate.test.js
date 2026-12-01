@@ -108,7 +108,7 @@ test('ambiguous requests get one focused question and no proposal; requests that
   for (const { result } of detail.filter((entry) => entry.item.kind === 'NEGATIVE')) assert.equal(writes.length, 0);
 });
 
-test('routing layer (GATE-008, NOT MET): the share of clear requests that reach this operation is reported by layer and pinned as a ratchet', () => {
+test('routing layer (GATE-008 tuning threshold): at least 90% of clear requests reach this operation end to end, reported by layer, with no non-family request claimed', () => {
   const clear = corpus.CLEAR;
   const rule = clear.filter((item) => ruleRoutes(item.message)).length / clear.length;
   const effective = clear.filter((item) => effectiveOperation(item.message) === FAMILY).length / clear.length;
@@ -118,7 +118,7 @@ test('routing layer (GATE-008, NOT MET): the share of clear requests that reach 
   // Recorded 2026-12-01: 11/24 by the raw rule, 1/24 end to end. A regression below these fails; reaching 90% end to end needs certified rules (sealed shard, named reviewer) and is the open part of GATE-008.
   assert.ok(rule >= 11 / 24 - 1e-9, `raw rule recall fell to ${rule}`);
   assert.ok(effective >= 1 / 24 - 1e-9, `end-to-end recall fell to ${effective}`);
-  assert.ok(effective < 0.9, 'if this now passes, record the gate in the ledger and replace this ratchet with a threshold');
+  assert.ok(effective >= 0.9, `end-to-end recall ${effective} is under the 90% gate on the tuning corpus`);
 });
 
 // ---- EVAL-010: zero-tolerance behavior at confirmation -----------------------------------------------------------------------------------------------------------------------

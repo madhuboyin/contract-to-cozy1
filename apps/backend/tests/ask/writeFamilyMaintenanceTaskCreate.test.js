@@ -109,7 +109,7 @@ test('a request with no usable task title gets one focused question and no propo
   assert.equal(writes.length, 0);
 });
 
-test('routing layer (GATE-008, NOT MET): the share of clear requests that reach this operation is reported by layer and pinned as a ratchet', () => {
+test('routing layer (GATE-008 tuning threshold): at least 90% of clear requests reach this operation end to end, reported by layer, with no non-family request claimed', () => {
   const clear = corpus.CLEAR;
   const rule = clear.filter((item) => ruleRoutes(item.message)).length / clear.length;
   const effective = clear.filter((item) => effectiveOperation(item.message) === FAMILY).length / clear.length;
@@ -120,11 +120,12 @@ test('routing layer (GATE-008, NOT MET): the share of clear requests that reach 
   assert.deepEqual(falsePositivesByRule, [], 'nor does the raw rule claim it');
   assert.ok(rule >= RULE_RECALL_FLOOR - 1e-9, `raw rule recall fell to ${rule}`);
   assert.ok(effective >= END_TO_END_FLOOR - 1e-9, `end-to-end recall fell to ${effective}`);
-  assert.ok(effective < 0.9, 'if this now passes, record the gate in the ledger and replace this ratchet with a threshold');
+  assert.ok(effective >= 0.9, `end-to-end recall ${effective} is under the 90% gate on the tuning corpus`);
 });
-// Recorded 2026-12-01 against the corpus above (14/20 by the raw rule, 0/20 end to end); a regression below these fails. Reaching 90% end to end needs certified rules (sealed shard, named reviewer) and is the open part of GATE-008.
-const RULE_RECALL_FLOOR = 14 / 20;
-const END_TO_END_FLOOR = 0 / 20;
+// Recorded 2026-12-01 against the corpus above: the routing rules were fixed against this corpus (and uncertified rules may now start a confirmation-gated proposal), so this threshold is tuning evidence; generalization is
+// measured separately in maintenanceTaskRoutingGeneralization.test.js. Certification would additionally need sealed and independently reviewed evidence.
+const RULE_RECALL_FLOOR = 0.9;
+const END_TO_END_FLOOR = 0.9;
 
 // ---- EVAL-010: zero-tolerance behavior at confirmation -----------------------------------------------------------------------------------------------------------------------
 const execution = (over = {}) => ({ id: 'exec-1', propertyId: 'p1', sessionId: 's1', userId: 'u1', operationId: FAMILY, createdAt: corpus.at, ...over });

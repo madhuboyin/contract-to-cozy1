@@ -1,0 +1,22 @@
+// BICC-1D.n / GATE-008 routing generalization check. These phrasings were written AFTER the routing rules were fixed against the three tuning corpora, with different task names and sentence shapes, and were not
+// adjusted to the rules. They are still team-authored and revealed (written by the same author as the rules), so they show whether the fix generalizes beyond the tuning messages; they are not sealed or independent evidence.
+const CREATE = [
+  'Add a task to caulk the bathroom tub', 'Create a task to bleed the radiators in October', 'Please add a task to inspect the attic insulation', 'I want to add a task to pressure wash the driveway every year',
+  'Schedule a task to clean the refrigerator coils twice a year', 'Add an urgent task to replace the cracked window pane', 'Create a recurring task to check the fire extinguishers every month', 'Set up a task to service the garage door opener',
+  'Add a high priority task to fix the porch step', 'Create a task to flush the sump pump pit estimated cost $40',
+];
+const COMPLETE = [
+  'Mark the dryer vent cleaning as done', 'I finished cleaning the gutters', 'Mark Seal the deck as complete', 'Check off the smoke detector battery task', 'Complete the furnace filter replacement task',
+  'We completed the HVAC service task, it cost $220', 'Mark Flush water heater task done', 'Cross off Clean the dryer vent', 'I finished the sprinkler winterization task', 'Mark the chimney inspection task as finished',
+];
+const UPDATE = [
+  'Reschedule the dryer vent cleaning to 2026-11-15', 'Move the HVAC service task to 2026-12-10', 'Change the furnace filter task to high priority', 'Make the gutter cleaning task urgent', 'Assign the water heater flush task to Pat',
+  'Snooze the sprinkler winterization reminders until 2026-11-20', 'Delete the smoke detector battery task', 'Reopen the chimney inspection task', 'Update the HVAC service task cost to $300', 'Unassign the dryer vent cleaning task',
+];
+// None of these is a request to create, complete or change a task on the maintenance list.
+const NEGATIVE = [
+  'Complete my profile', 'Complete the purchase of the home', 'Mark my calendar for the closing date', 'I finished the renovation project', 'Add a task to my renovation project', 'Create a quote comparison for the roof',
+  'Remove the old furnace filter before installing the new one', 'How do I mark a task as done?', 'What tasks did I complete this year?', 'Add a new appliance to my inventory', 'Delete my account', 'Move the couch to the garage',
+  'Update my mailing address', 'Change the thermostat to 70 degrees', 'Set a reminder for my dentist appointment', 'Assign a value to my home', 'Snooze my notifications', 'Cancel my subscription',
+];
+module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, NEGATIVE });

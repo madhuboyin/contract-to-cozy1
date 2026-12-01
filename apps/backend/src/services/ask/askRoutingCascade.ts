@@ -13,7 +13,7 @@ import { classifyAskCandidates, normalizeAskMessage, retrieveAskOperationCandida
 import { ASK_DEFAULT_LANGUAGE, requireCertifiedAskLanguage, type AskLanguageCode } from './askLanguageRegistry';
 import type { AskConfidenceBand } from './askTrust.contract';
 import { resolveAskEntityState, type AskEntityResolutionResult } from './askEntityResolution';
-import { fastPathRuleForResolution, isFastPathCertified, isProvisionalReadOperation, ruleLineageOfResolution } from './fastPath/fastPathCertificates';
+import { fastPathRuleForResolution, isFastPathCertified, isProvisionalProposalOperation, isProvisionalReadOperation, ruleLineageOfResolution } from './fastPath/fastPathCertificates';
 
 // "Which upgrades are worth doing" says nothing about what they are for. Worth depends on the goal, so the homeowner picks one rather than Ask guessing.
 const UPGRADE_OBJECTIVE_PATTERN = /\b(?:which|what)\b.{0,12}\b(?:upgrades?|improvements?|renovations?|projects?)\b.{0,30}\b(?:worth (?:doing|it|making)|best to (?:do|make))\b|\b(?:upgrades?|improvements?|renovations?)\b.{0,12}\bworth (?:doing|it|making)\b/i;
@@ -165,6 +165,17 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
       requiresClarification: false,
       entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }),
       fastPathLineage: lineage,
+    };
+  }
+  // Provisional proposal: the rule is not certified, so it may not CLAIM the turn, but for the closed set of operations whose only pre-confirmation output is a review card (see PROVISIONAL_PROPOSAL_OPERATIONS)
+  // it may START the run. The person still reviews and confirms before anything is written.
+  if (direct.operationId !== 'GROUNDED_GUIDANCE' && directRule && isProvisionalProposalOperation(direct.operationId) && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
+    return {
+      language, operation: direct, stage: 'PROVISIONAL',
+      candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'MEDIUM', reasonCodes: ['FAST_PATH_PROVISIONAL_PROPOSAL'], retrievalPath: 'DETERMINISTIC_CANDIDATE' }],
+      requiresClarification: false,
+      entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }),
+      fastPathLineage: ruleLineageOfResolution(direct),
     };
   }
   if (options.localRoutingEnabled === false) {

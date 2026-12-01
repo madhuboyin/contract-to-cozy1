@@ -18,7 +18,7 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "MAINTENANCE_TASK_COMPLETE": {
-  "INVENTORY_ITEM_CREATE": [
+  "MAINTENANCE_TASK_CREATE": [
    "Create a new maintenance task"
   ],
   "MAINTENANCE_TASK_UPDATE": [
@@ -26,22 +26,22 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "MAINTENANCE_TASK_UPDATE": {
-  "INVENTORY_ITEM_CREATE": [
-   "Create a new maintenance task"
-  ],
   "MAINTENANCE_STATUS": [
    "Show overdue maintenance"
+  ],
+  "MAINTENANCE_TASK_CREATE": [
+   "Create a new maintenance task"
   ]
  },
  "MAINTENANCE_FORECAST": {
   "HOME_ACTIONS": [
    "What should I do next for this home?"
   ],
-  "INVENTORY_ITEM_CREATE": [
-   "Create a new maintenance task"
-  ],
   "MAINTENANCE_STATUS": [
    "Show overdue maintenance"
+  ],
+  "MAINTENANCE_TASK_CREATE": [
+   "Create a new maintenance task"
   ]
  },
  "COVERAGE_GAPS": {
@@ -854,7 +854,7 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   "BUYER_PLAN_STATUS": [
    "What should I do next for this purchase?"
   ],
-  "INVENTORY_ITEM_CREATE": [
+  "MAINTENANCE_TASK_CREATE": [
    "Create a new maintenance task"
   ]
  },

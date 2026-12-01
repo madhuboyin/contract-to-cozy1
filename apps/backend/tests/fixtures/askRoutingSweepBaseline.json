@@ -144,6 +144,26 @@
    "list the maintenance i finished",
    "show my pending home tasks"
   ],
+  "MAINTENANCE_TASK_COMPLETE": [
+   "check off the furnace service",
+   "i finished cleaning the gutters",
+   "mark the filter change as done",
+   "the gutter task is complete"
+  ],
+  "MAINTENANCE_TASK_CREATE": [
+   "add a task to clean the gutters",
+   "new maintenance task replace water filter",
+   "put dryer vent cleaning on my list",
+   "remind me to change the furnace filter"
+  ],
+  "MAINTENANCE_TASK_UPDATE": [
+   "change the due date on the filter task",
+   "edit my gutter task",
+   "move the gutter cleaning to next month",
+   "postpone dryer vent cleaning",
+   "push back my hvac service by two weeks",
+   "reschedule the chimney sweep to may"
+  ],
   "MAJOR_EVENT_ENTRY": [
    "i am getting ready to sell",
    "preparing for a major home event"

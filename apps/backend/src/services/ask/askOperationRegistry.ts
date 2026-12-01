@@ -1264,7 +1264,10 @@ const maintenanceCreatePattern = /\b(?:create|add|schedule|set up)\b.{0,80}\b(?:
 // paired with maintenance, or an explicit "when will X need service"
 // phrasing.
 const maintenanceForecastPattern = /\b(?:forecast|predict(?:ed|ion|ive)?|upcoming|coming up)\b.{0,50}\bmaintenance\b|\bmaintenance\b.{0,50}\b(?:forecast|predict(?:ed|ion|ive)?|upcoming|coming up|should i expect)\b|\bwhen will (?:my |the )?(?:hvac|furnace|water heater|roof|boiler) need (?:service|maintenance|replacement|replacing|attention)\b/i;
-const maintenanceCompletePattern = /^\s*(?:please\s+)?(?:(?:mark|set)\b.{0,100}\b(?:task|maintenance|gutter|filter|service|inspection|cleaning|repair)\b.{0,100}\b(?:complete|completed|done)|(?:complete|finish|(?:check|tick|cross) off)\b.{0,100}\b(?:task|maintenance|gutter|filter|service|inspection|cleaning|repair))\b|\b(?:i|we) (?:completed|finished)\b.{0,100}\b(?:task|maintenance|gutter|filter|service|inspection|cleaning|repair)\b/i;
+// A "create/add/schedule a task" request names the task itself: it is a maintenance task creation however the task is worded afterward (an urgent task, a task with a cost, a task to replace or change something). Checked before the
+// inventory, replacement-cost and update rules that would otherwise claim words inside the task title. Project, renovation and journey tasks are other tools' own.
+const maintenanceTaskCreateShapePattern = /^\s*(?:please\s+|i\s+(?:need|want)\s+to\s+|can you\s+)?(?:create|add|schedule|set up)\s+(?:an?\s+|the\s+|another\s+)?(?:(?:new|urgent|critical|high[- ]priority|low[- ]priority|recurring|maintenance|home)\s+)*(?:task|to-?do)\b(?!.{0,80}\b(?:project|renovation|journey|guide|checklist|quote|claim|permit)\b)/i;
+const maintenanceCompletePattern = /^\s*(?:please\s+)?(?:(?:mark|set)\b.{0,100}\b(?:tasks?|maintenance|gutters?|filters?|service|inspection|cleaning|repair|hvac|furnace|boiler|water heater|smoke (?:detector|alarm)s?|(?:co|carbon monoxide) detectors?|sump pump|dryer vent|chimney|sprinklers?|faucets?|garage door|hose bibs?|roof(?:ing)?)\b.{0,100}\b(?:complete|completed|done|finished)|(?:complete|finish|(?:check|tick|cross) off)\b.{0,100}\b(?:tasks?|maintenance|gutters?|filters?|service|inspection|cleaning|repair|hvac|furnace|boiler|water heater|smoke (?:detector|alarm)s?|(?:co|carbon monoxide) detectors?|sump pump|dryer vent|chimney|sprinklers?|faucets?|garage door|hose bibs?|roof(?:ing)?))\b|\b(?:i|we) (?:completed|finished)\b.{0,100}\b(?:tasks?|maintenance|gutters?|filters?|service|inspection|cleaning|repair|hvac|furnace|boiler|water heater|smoke (?:detector|alarm)s?|(?:co|carbon monoxide) detectors?|sump pump|dryer vent|chimney|sprinklers?|faucets?|garage door|hose bibs?|roof(?:ing)?)\b/i;
 // First-party collection continuation. It is a read/select step, not a create or blind update: the inventory handler
 // resolves canonical item identity and exposes only that item's missing, supported correction fields.
 const inventoryMissingDetailsContinuationPattern = /^\s*(?:(?:add\s+(?:or|\/)\s+update)|complete|fill\s+in|update)\s+(?:the\s+)?missing\s+details(?:\s+for\s+(?:this\s+)?inventory\s+item(?:\s+"[^"]+")?)?[.!?]*\s*$/i;
@@ -1320,7 +1323,7 @@ const maintenanceCompletePassivePattern = /^(?!\s*(?:is|are|was|were|did|has|hav
 const remindMeToPattern = /^\s*(?:please\s+)?remind me to\b/i;
 // "What if I delay the gutters" asks about consequences; it does not ask to reschedule anything.
 const hypotheticalQuestionPattern = /^\s*(?:what|how)\b.{0,15}\bif\b/i;
-const maintenanceUpdatePattern = /\b(?:reschedule|move|change|update|edit|assign|unassign|archive|cancel|reopen|restore|postpone|defer|delay|push (?:back|out))\b.{0,100}\b(?:maintenance|task|gutter|filter|service|inspection|cleaning|repair)\b|\b(?:maintenance|task|gutter|filter|service|inspection|cleaning|repair)\b.{0,100}\b(?:reschedule|assign|archive|cancel|reopen|priority|due date)\b/i;
+const maintenanceUpdatePattern = /\b(?:reschedule|move|change|update|edit|assign|unassign|archive|cancel|reopen|restore|postpone|defer|delay|push (?:back|out))\b.{0,100}\b(?:tasks?|maintenance|gutters?|filters?|service|inspection|cleaning|repair|hvac|furnace|boiler|water heater|smoke (?:detector|alarm)s?|(?:co|carbon monoxide) detectors?|sump pump|dryer vent|chimney|sprinklers?|faucets?|garage door|hose bibs?|roof(?:ing)?)\b|\b(?:tasks?|maintenance|gutters?|filters?|service|inspection|cleaning|repair|hvac|furnace|boiler|water heater|smoke (?:detector|alarm)s?|(?:co|carbon monoxide) detectors?|sump pump|dryer vent|chimney|sprinklers?|faucets?|garage door|hose bibs?|roof(?:ing)?)\b.{0,100}\b(?:reschedule|assign|archive|cancel|reopen|priority|due date|urgent|repeat|recurring)\b|^\s*(?:please\s+)?(?:snooze|unsnooze|resume)\b.{0,100}\breminders?\b|^\s*(?:please\s+)?(?:delete|remove)\b.{0,100}\b(?:tasks?|maintenance)\b|\b(?:make|set|update)\b.{0,100}\b(?:tasks?|maintenance|gutters?|filters?|service|inspection|cleaning|repair|hvac|furnace|boiler|water heater|smoke (?:detector|alarm)s?|(?:co|carbon monoxide) detectors?|sump pump|dryer vent|chimney|sprinklers?|faucets?|garage door|hose bibs?|roof(?:ing)?)\b.{0,100}\b(?:repeat|recurring|urgent)\b/i;
 const guidanceJourneyCreatePattern = /\bhelp me plan\b.{0,60}\bstep[- ]by[- ]step\b|\b(?:start|create|open|begin)\b.{0,50}\b(?:guided plan|guidance journey|guided journey|step-by-step plan)\b/i;
 const quoteComparisonCreatePattern = /\bcompare\b.{0,40}\b(?:quotes?|bids?|estimates?|proposals?)\b.{0,30}\bside by side\b|(?<!\bcan you )\bhelp me compare\b.{0,40}\b(?:quotes?|bids?|estimates?|proposals?)\b|\b(?:create|start|open|set up|new)\b.{0,50}\b(?:(?:quote|bid|estimate|proposal)s? comparison|comparison workspace|workspace for (?:my )?(?:quotes|bids|proposals))\b|\b(?:i|we) (?:have|got|received)\b.{0,40}\b(?:quotes?|bids?|estimates?|proposals?)\b.{0,40}\bto compare\b/i;
 // Quote wording that another operation owns: an HVAC quote is a decision scenario, a finalized quote is a price finalization, an insurance policy is a coverage comparison.
@@ -1838,7 +1841,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (hvacDecisionOutcomeUnlinkPattern.test(message)) {
     return resolved('HVAC_DECISION_OUTCOME_UNLINK', 0.96, 'DET_HVAC_DECISION_OUTCOME_UNLINK_01');
   }
-  if (hvacDecisionOutcomeReportPattern.test(message)) {
+  if (hvacDecisionOutcomeReportPattern.test(message) && !/\btasks?\b/i.test(message)) {
     return resolved('HVAC_DECISION_OUTCOME_REPORT', 0.95, 'DET_HVAC_DECISION_OUTCOME_REPORT_01');
   }
   if (hvacDecisionOutcomeViewPattern.test(message)) {
@@ -1882,6 +1885,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // Before the generic "create <anything>" inventory command: "Create a quote comparison workspace" names a workspace, not an item.
   if (quoteComparisonCreatePattern.test(message)) {
     return resolved('QUOTE_COMPARISON_CREATE', 0.97, 'DET_QUOTE_COMPARISON_CREATE_01');
+  }
+  if (maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_02');
   }
   if (inventoryCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_ITEM_CREATE', 0.97, 'DET_INVENTORY_ITEM_CREATE_01');

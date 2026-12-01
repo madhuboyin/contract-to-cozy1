@@ -1,0 +1,29 @@
+// BICC-1D.n / GATE-008: does the routing fix for the three maintenance write operations generalize past the messages it was tuned on? The phrasings in the fixture were written after the fix, with different task names and
+// sentence shapes, and not adjusted to the rules. Team-authored and revealed: a generalization check, not sealed or independent evidence.
+require('ts-node/register');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
+const { isProvisionalProposalOperation } = require('../../src/services/ask/fastPath/fastPathCertificates.ts');
+const fresh = require('../fixtures/writeFamilies/maintenanceTaskFreshPhrasings.js');
+
+const FAMILIES = { MAINTENANCE_TASK_CREATE: fresh.CREATE, MAINTENANCE_TASK_COMPLETE: fresh.COMPLETE, MAINTENANCE_TASK_UPDATE: fresh.UPDATE };
+const operationOf = (message) => resolveAskRoutingCascade(message, {}).operation.operationId;
+
+test('fresh phrasings: at least 90% reach the right operation end to end, and no non-task request is claimed by any of the three', () => {
+  let hits = 0; let total = 0; const misses = [];
+  for (const [family, messages] of Object.entries(FAMILIES)) for (const message of messages) { total += 1; if (operationOf(message) === family) hits += 1; else misses.push(`${family}: ${message} -> ${operationOf(message)}`); }
+  const falsePositives = fresh.NEGATIVE.filter((message) => Object.keys(FAMILIES).includes(operationOf(message)));
+  console.log(`fresh phrasings: ${hits}/${total} (${(hits / total * 100).toFixed(0)}%); known misses: ${JSON.stringify(misses)}`);
+  assert.deepEqual(falsePositives, []);
+  assert.ok(hits / total >= 0.9, `fresh-phrasing recall ${hits}/${total}: ${misses.join(' | ')}`);
+});
+
+test('an uncertified rule may start only the closed set of confirmation-gated proposal operations; it never claims a turn finally and never starts any other write', () => {
+  assert.deepEqual(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE'].map(isProvisionalProposalOperation), [true, true, true]);
+  for (const other of ['WARRANTY_UPDATE', 'HOME_RECORD_DELETE', 'INVENTORY_ITEM_CREATE', 'EXPENSE_DELETE', 'MAINTENANCE_STATUS', 'GROUNDED_GUIDANCE']) assert.equal(isProvisionalProposalOperation(other), false, other);
+  for (const message of [...fresh.CREATE, ...fresh.COMPLETE, ...fresh.UPDATE]) {
+    const decision = resolveAskRoutingCascade(message, {});
+    if (Object.keys(FAMILIES).includes(decision.operation.operationId)) assert.notEqual(decision.stage, 'DETERMINISTIC', `${message}: an uncertified rule must not claim the turn finally`);
+  }
+});

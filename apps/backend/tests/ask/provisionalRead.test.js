@@ -26,7 +26,10 @@ test('an uncertified rule that matches a reviewed data-point read starts it prov
 test('nothing else changes: a write, a decision, a safety message, another read operation or an operation this home cannot run is never provisional', () => {
   assert.ok(isProvisionalReadOperation('DATA_POINT_READ')); assert.deepEqual([...PROVISIONAL_READ_OPERATIONS].sort(), ['APPLIANCE_FAILURE_RISK', 'BREAK_EVEN_ANALYSIS', 'DATA_POINT_READ', 'HOME_BASICS_GUIDE', 'HOME_STATUS_BOARD', 'INCIDENT_CLAIM_STATUS', 'ITEM_REPLACEMENT_COST', 'MAINTENANCE_STATUS', 'PROPERTY_SUMMARY', 'QUOTE_COMPARISON_REVIEW', 'SAVED_RESULTS', 'SELLER_PREP_CHECKLIST', 'WARRANTY_LOOKUP', 'WORK_OVERVIEW']);
   for (const op of ['INVENTORY_ITEM_CORRECT', 'HVAC_DECISION_START', 'MAINTENANCE_TASK_CREATE', 'COVERAGE_GAPS', 'EMERGENCY_BOUNDARY', 'GROUNDED_GUIDANCE']) assert.equal(isProvisionalReadOperation(op), false, op);
-  for (const message of ['Add a task to clean the gutters', 'Show my insurance policies', 'Correct the model number of my dishwasher', 'What coverage gaps does my home have?']) assert.notEqual(route(message).stage, 'PROVISIONAL', message);
+  for (const message of ['Show my insurance policies', 'Correct the model number of my dishwasher', 'What coverage gaps does my home have?']) assert.notEqual(route(message).stage, 'PROVISIONAL', message);
+  // A maintenance task write is not a provisional READ; the only way an uncertified rule starts it is the separate, closed provisional-PROPOSAL route, which ends in a review card and a confirmation.
+  const proposal = route('Add a task to clean the gutters');
+  assert.equal(proposal.stage, 'PROVISIONAL'); assert.deepEqual(proposal.candidates[0].reasonCodes, ['FAST_PATH_PROVISIONAL_PROPOSAL']); assert.equal(proposal.operation.operationId, 'MAINTENANCE_TASK_CREATE');
   assert.equal(route('My house is on fire').stage, 'SAFETY');
   assert.notEqual(route('How much did I pay for my furnace?', { eligibleOperationIds: ['INVENTORY_LOOKUP'] }).stage, 'PROVISIONAL', 'an operation outside the eligible set is not tried');
 });
