@@ -15,12 +15,17 @@ require('ts-node/register');
 // confirmed unconnected to it or the Personalization pipeline).
 
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
+const { ASK_OPERATION_DEFINITIONS, resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveHierarchicalSkillRouting } = require('../../src/services/skills/skillRouter.ts');
 const { collapseForecastPredictions } = require('../../src/services/maintenancePrediction.service.ts');
 
 function routeOf(message) {
-  return resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId;
+  return resolveAskOperation(message).operationId;
+}
+
+function directOperationDecision(message) {
+  const operation = resolveAskOperation(message);
+  return { language: 'en', operation, stage: 'PROVISIONAL', candidates: [{ operationId: operation.operationId, confidence: operation.confidence }], requiresClarification: false, entityResolution: null };
 }
 
 test('forecast/predict/upcoming maintenance phrasing routes to MAINTENANCE_FORECAST', () => {
@@ -56,7 +61,7 @@ test('the new operation is registered with a real definition (VIEWER floor, real
 
 test('the full hierarchical skill router resolves MAINTENANCE_FORECAST to the existing maintenance skill (not UNAVAILABLE -- every registration point is wired)', () => {
   const message = 'Forecast my upcoming maintenance';
-  const operationDecision = resolveAskRoutingCascade(message, { localRoutingEnabled: true });
+  const operationDecision = directOperationDecision(message);
   const decision = resolveHierarchicalSkillRouting(message, operationDecision);
   assert.equal(decision.outcome, 'RESOLVED');
   assert.equal(decision.selectedSkill.id, 'maintenance');

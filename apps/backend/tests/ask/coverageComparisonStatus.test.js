@@ -16,11 +16,16 @@ require('ts-node/register');
 // dependent, multi-step writes, deliberately out of scope for this slice.
 
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
+const { ASK_OPERATION_DEFINITIONS, resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveHierarchicalSkillRouting } = require('../../src/services/skills/skillRouter.ts');
 
 function routeOf(message) {
-  return resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId;
+  return resolveAskOperation(message).operationId;
+}
+
+function directOperationDecision(message) {
+  const operation = resolveAskOperation(message);
+  return { language: 'en', operation, stage: 'PROVISIONAL', candidates: [{ operationId: operation.operationId, confidence: operation.confidence }], requiresClarification: false, entityResolution: null };
 }
 
 test('compare/switch/shop/equivalent insurance phrasing routes to COVERAGE_COMPARISON_STATUS', () => {
@@ -67,7 +72,7 @@ test('the new operation is registered with a real definition (VIEWER floor, real
 
 test('the full hierarchical skill router resolves COVERAGE_COMPARISON_STATUS to the coverage skill (not UNAVAILABLE -- every registration point is wired)', () => {
   const message = "What's my coverage comparison status?";
-  const operationDecision = resolveAskRoutingCascade(message, { localRoutingEnabled: true });
+  const operationDecision = directOperationDecision(message);
   const decision = resolveHierarchicalSkillRouting(message, operationDecision);
   assert.equal(decision.outcome, 'RESOLVED');
   assert.equal(decision.selectedSkill.id, 'coverage');

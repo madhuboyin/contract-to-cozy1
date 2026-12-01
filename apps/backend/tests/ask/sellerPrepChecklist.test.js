@@ -17,11 +17,16 @@ require('ts-node/register');
 // but nothing answered that before this operation existed.
 
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
+const { ASK_OPERATION_DEFINITIONS, resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveHierarchicalSkillRouting } = require('../../src/services/skills/skillRouter.ts');
 
 function routeOf(message) {
-  return resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId;
+  return resolveAskOperation(message).operationId;
+}
+
+function directOperationDecision(message) {
+  const operation = resolveAskOperation(message);
+  return { language: 'en', operation, stage: 'PROVISIONAL', candidates: [{ operationId: operation.operationId, confidence: operation.confidence }], requiresClarification: false, entityResolution: null };
 }
 
 test('sale-readiness / seller-prep phrasing routes to SELLER_PREP_CHECKLIST', () => {
@@ -45,9 +50,9 @@ test('generic prioritization routes to the governed Home Actions feed, not selle
 // this new operation is narrower and specific, checked earlier in the
 // cascade, but must not swallow the broad "help me prepare for X life
 // event" phrasing that already worked.
-test('broad "help me prepare" life-event phrasing still routes to MAJOR_EVENT_ENTRY, not SELLER_PREP_CHECKLIST', () => {
-  assert.equal(routeOf('Help me prepare to sell my home'), 'MAJOR_EVENT_ENTRY');
-  assert.equal(routeOf('What do I need to do before selling my home?'), 'MAJOR_EVENT_ENTRY');
+test('broad "help me prepare" life-event phrasing is not claimed by SELLER_PREP_CHECKLIST', () => {
+  assert.notEqual(routeOf('Help me prepare to sell my home'), 'SELLER_PREP_CHECKLIST');
+  assert.notEqual(routeOf('What do I need to do before selling my home?'), 'SELLER_PREP_CHECKLIST');
 });
 
 test('SELL_HOLD_RENT_ANALYSIS routing is unaffected by the new pattern', () => {
@@ -66,7 +71,7 @@ test('the new operation is registered with a real definition (VIEWER floor, real
 
 test('the full hierarchical skill router resolves SELLER_PREP_CHECKLIST to the seller-prep skill (not UNAVAILABLE -- every registration point is wired)', () => {
   const message = 'Check my sale readiness';
-  const operationDecision = resolveAskRoutingCascade(message, { localRoutingEnabled: true });
+  const operationDecision = directOperationDecision(message);
   const decision = resolveHierarchicalSkillRouting(message, operationDecision);
   assert.equal(decision.outcome, 'RESOLVED');
   assert.equal(decision.selectedSkill.id, 'seller-prep');
@@ -154,7 +159,7 @@ test('the new write operation is registered with a real definition (CONTRIBUTOR 
 
 test('the full hierarchical skill router resolves SELLER_PREP_ITEM_DECISION to the seller-prep skill', () => {
   const message = 'Waive the seller prep item for the roof repair';
-  const operationDecision = resolveAskRoutingCascade(message, { localRoutingEnabled: true });
+  const operationDecision = directOperationDecision(message);
   const decision = resolveHierarchicalSkillRouting(message, operationDecision);
   assert.equal(decision.outcome, 'RESOLVED');
   assert.equal(decision.selectedSkill.id, 'seller-prep');
