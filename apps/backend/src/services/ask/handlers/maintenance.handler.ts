@@ -755,7 +755,8 @@ export async function maintenanceTaskUpdateResult(userId: string, propertyId: st
   const serviceCategory = outcomeDriven ? undefined : maintenanceUpdateServiceCategory(message);
   const costs = outcomeDriven ? {} : maintenanceUpdateCosts(message, match.status);
   const snoozedUntil = outcomeDriven ? undefined : maintenanceSnoozedUntil(message);
-  const assigneeText = message.match(/\bassign\b.{0,20}\bto\s+([^,.;]+)/i)?.[1]?.trim().toLowerCase();
+  // The person named after the LAST "to": a task title is not limited to a few words ("Assign the Service HVAC system task to Pat"), and a trailing full stop or question mark is not part of a name.
+  const assigneeText = message.match(/\bassign\b.*\bto\s+([^,;]+?)\s*[.!?]*\s*$/i)?.[1]?.trim().toLowerCase();
   const assignee = action === 'ASSIGN' && assigneeText
     ? members.find((member) => [member.user.email, member.user.firstName, `${member.user.firstName ?? ''} ${member.user.lastName ?? ''}`.trim()]
       .some((value) => value?.toLowerCase() === assigneeText || value?.toLowerCase().includes(assigneeText)))
