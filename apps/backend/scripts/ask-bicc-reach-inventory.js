@@ -52,6 +52,9 @@ const routeCounts = {}; for (const op of operations) routeCounts[op.route] = (ro
 const basic = JSON.parse(fs.readFileSync(path.join(BACKEND, 'tests/fixtures/askBasicQuestions.json'), 'utf8'));
 const testedBy = new Map();
 for (const entry of basic) { const point = resolveDataPoint(entry.question); if (point) testedBy.set(point.id, (testedBy.get(point.id) ?? 0) + 1); }
+// Implementer-authored data-point tuning corpus (expected id per question). Tuning evidence only: never sealed, never independently reviewed.
+const dpTuning = JSON.parse(fs.readFileSync(path.join(BACKEND, 'tests/fixtures/askDataPointTuning.json'), 'utf8'));
+for (const entry of dpTuning) { const point = resolveDataPoint(entry.question); if (point && point.id === entry.dataPointId) testedBy.set(point.id, (testedBy.get(point.id) ?? 0) + 1); }
 const probesFor = (point) => {
   const cue = point.cues?.[0];
   const bases = point.aliases.length ? point.aliases : [point.label.toLowerCase().replace(/^the /, '')];

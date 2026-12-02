@@ -1,0 +1,832 @@
+[
+ {
+  "question": "when is my buyer move in date",
+  "dataPointId": "buyer.moveInDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what day am I moving in on my buyer checklist",
+  "dataPointId": "buyer.moveInDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what stage am I at in buying my home",
+  "dataPointId": "buyer.stage",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "which buying stage am I in",
+  "dataPointId": "buyer.stage",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my inspection milestone completed",
+  "dataPointId": "buyerMilestone.completedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the completion date of the appraisal milestone",
+  "dataPointId": "buyerMilestone.completedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is the inspection milestone due",
+  "dataPointId": "buyerMilestone.dueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the due date for the appraisal milestone",
+  "dataPointId": "buyerMilestone.dueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the status of the inspection milestone",
+  "dataPointId": "buyerMilestone.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the appraisal milestone status",
+  "dataPointId": "buyerMilestone.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type is the appraisal milestone",
+  "dataPointId": "buyerMilestone.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what kind of inspection milestone is it",
+  "dataPointId": "buyerMilestone.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when did I complete my buyer task",
+  "dataPointId": "buyerTask.completedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the completion date of the buyer task",
+  "dataPointId": "buyerTask.completedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is my buyer task due",
+  "dataPointId": "buyerTask.dueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the due date on the buyer tasks",
+  "dataPointId": "buyerTask.dueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how urgent is my buyer task",
+  "dataPointId": "buyerTask.priority",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the priority of the buyer task",
+  "dataPointId": "buyerTask.priority",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the status of my buyer task",
+  "dataPointId": "buyerTask.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the buyer task status",
+  "dataPointId": "buyerTask.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my claim number",
+  "dataPointId": "claim.claimNumber",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the claim id on my claim",
+  "dataPointId": "claim.claimNumber",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my claim closed",
+  "dataPointId": "claim.closedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "on what date did the claim close",
+  "dataPointId": "claim.closedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the deductible on my claim",
+  "dataPointId": "claim.deductible",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how much is the claim deductible",
+  "dataPointId": "claim.deductible",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the estimated loss on my claim",
+  "dataPointId": "claim.estimatedLoss",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the loss amount for the claim",
+  "dataPointId": "claim.estimatedLoss",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the date of loss on my claim",
+  "dataPointId": "claim.incidentDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when did the incident in my claim happen",
+  "dataPointId": "claim.incidentDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is the next follow up on my claim",
+  "dataPointId": "claim.nextFollowUp",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my claim follow-up date",
+  "dataPointId": "claim.nextFollowUp",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my claim opened",
+  "dataPointId": "claim.openedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what date did I open the claim",
+  "dataPointId": "claim.openedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the settlement on my claim",
+  "dataPointId": "claim.settlement",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how much was the claim settlement amount",
+  "dataPointId": "claim.settlement",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my claim submitted",
+  "dataPointId": "claim.submittedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what date did I submit the claim",
+  "dataPointId": "claim.submittedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type of claim is it",
+  "dataPointId": "claim.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what kind of claim did I file",
+  "dataPointId": "claim.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my claim checklist step completed",
+  "dataPointId": "claimChecklist.completedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the completed date of the claim checklist step",
+  "dataPointId": "claimChecklist.completedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "is my claim checklist step required",
+  "dataPointId": "claimChecklist.required",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "is the claim checklist step optional",
+  "dataPointId": "claimChecklist.required",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the status of my claim checklist step",
+  "dataPointId": "claimChecklist.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "is my claim checklist step done",
+  "dataPointId": "claimChecklist.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was the claim document attached",
+  "dataPointId": "claimDocument.attachedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what date was my claim document attached",
+  "dataPointId": "claimDocument.attachedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when did the claim timeline event happen",
+  "dataPointId": "claimEvent.occurredDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what date was the claim timeline event",
+  "dataPointId": "claimEvent.occurredDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my home address",
+  "dataPointId": "home.address",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the property address",
+  "dataPointId": "home.address",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how many bathrooms does my home have",
+  "dataPointId": "home.bathrooms",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my bathroom count",
+  "dataPointId": "home.bathrooms",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type of cooling does my home have",
+  "dataPointId": "home.coolingType",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my cooling type",
+  "dataPointId": "home.coolingType",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what county is my home in",
+  "dataPointId": "home.county",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my county",
+  "dataPointId": "home.county",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my roof replaced",
+  "dataPointId": "home.roofReplacementYear",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what year was the roof installed",
+  "dataPointId": "home.roofReplacementYear",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type of home do I have",
+  "dataPointId": "home.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what kind of house is this",
+  "dataPointId": "home.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what brand is my dishwasher",
+  "dataPointId": "item.brand",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "who makes my water heater",
+  "dataPointId": "item.brand",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what category is my dishwasher in",
+  "dataPointId": "item.category",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type of item is my furnace",
+  "dataPointId": "item.category",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the efficiency rating of my furnace",
+  "dataPointId": "item.efficiencyRating",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my water heater energy rating",
+  "dataPointId": "item.efficiencyRating",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is my water heater expected to expire",
+  "dataPointId": "item.expectedExpiryDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the end of life date for my furnace",
+  "dataPointId": "item.expectedExpiryDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "who is the manufacturer of my dishwasher",
+  "dataPointId": "item.manufacturer",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what company manufactured my furnace",
+  "dataPointId": "item.manufacturer",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the model number of my dishwasher",
+  "dataPointId": "item.model",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the model of my water heater",
+  "dataPointId": "item.model",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when did I purchase my dishwasher",
+  "dataPointId": "item.purchasedOn",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the purchase date of my furnace",
+  "dataPointId": "item.purchasedOn",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what tags does my dishwasher have",
+  "dataPointId": "item.tags",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "which tags are on my furnace",
+  "dataPointId": "item.tags",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type of coverage is my policy",
+  "dataPointId": "policy.coverageType",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the coverage type of my insurance policy",
+  "dataPointId": "policy.coverageType",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the personal property limit on my policy",
+  "dataPointId": "policy.personalPropertyLimit",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my policy contents limit",
+  "dataPointId": "policy.personalPropertyLimit",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when did my policy start",
+  "dataPointId": "policy.startDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the start date of my insurance policy",
+  "dataPointId": "policy.startDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is my home record effective until",
+  "dataPointId": "record.effectiveTo",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the effective through date of my home record",
+  "dataPointId": "record.effectiveTo",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how long do I have to keep my home record",
+  "dataPointId": "record.retainUntil",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the retain until date for my home record",
+  "dataPointId": "record.retainUntil",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the record type of my home record",
+  "dataPointId": "record.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what type of record is my home record",
+  "dataPointId": "record.type",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "is my home record verified",
+  "dataPointId": "record.verification",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the verification status of my home record",
+  "dataPointId": "record.verification",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the integrity status of my record version",
+  "dataPointId": "recordVersion.integrityStatus",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "is the record version file integrity ok",
+  "dataPointId": "recordVersion.integrityStatus",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the version number of my record version",
+  "dataPointId": "recordVersion.number",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "which version is my record version",
+  "dataPointId": "recordVersion.number",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the scan status of my record version",
+  "dataPointId": "recordVersion.scanStatus",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "did my record version pass the virus scan",
+  "dataPointId": "recordVersion.scanStatus",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my record version uploaded",
+  "dataPointId": "recordVersion.uploadedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the upload date of my record version",
+  "dataPointId": "recordVersion.uploadedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the planning horizon of my reserve",
+  "dataPointId": "reserve.horizonYears",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how many years does my reserve plan cover",
+  "dataPointId": "reserve.horizonYears",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my reserve last recalculated",
+  "dataPointId": "reserve.lastRecalculated",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my reserve last updated",
+  "dataPointId": "reserve.lastRecalculated",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my recommended monthly reserve contribution",
+  "dataPointId": "reserve.monthlyContribution",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how much should I contribute to my reserve each month",
+  "dataPointId": "reserve.monthlyContribution",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my reserve posture",
+  "dataPointId": "reserve.posture",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my reserve strategy",
+  "dataPointId": "reserve.posture",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my reserve shortfall",
+  "dataPointId": "reserve.shortfall",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how short is my reserve",
+  "dataPointId": "reserve.shortfall",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the status of my sale case",
+  "dataPointId": "saleCase.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my sale plan status",
+  "dataPointId": "saleCase.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the target close date of my sale case",
+  "dataPointId": "saleCase.targetCloseDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is my sale plan closing date",
+  "dataPointId": "saleCase.targetCloseDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the target list date of my sale case",
+  "dataPointId": "saleCase.targetListDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is my sale plan listing date",
+  "dataPointId": "saleCase.targetListDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what category is my sale item",
+  "dataPointId": "saleItem.category",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "which category does the sale item belong to",
+  "dataPointId": "saleItem.category",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when is my sale item due",
+  "dataPointId": "saleItem.dueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the due date on the sale items",
+  "dataPointId": "saleItem.dueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the requirement class of my sale item",
+  "dataPointId": "saleItem.requirementClass",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how required is the sale item",
+  "dataPointId": "saleItem.requirementClass",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the status of my sale item",
+  "dataPointId": "saleItem.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the sale item status",
+  "dataPointId": "saleItem.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the bathroom status in my sale prep",
+  "dataPointId": "salePrep.bathroom",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how is the bathroom in seller prep",
+  "dataPointId": "salePrep.bathroom",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my curb appeal condition in sale prep",
+  "dataPointId": "salePrep.curbAppeal",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how is my curb appeal in seller prep",
+  "dataPointId": "salePrep.curbAppeal",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the flooring condition in my sale prep",
+  "dataPointId": "salePrep.flooring",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how are the floors in seller prep",
+  "dataPointId": "salePrep.flooring",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the kitchen status in my sale prep",
+  "dataPointId": "salePrep.kitchen",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how is the kitchen in seller prep",
+  "dataPointId": "salePrep.kitchen",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the paint condition in my sale prep",
+  "dataPointId": "salePrep.paint",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how is the paint in seller prep",
+  "dataPointId": "salePrep.paint",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my staging readiness in sale prep",
+  "dataPointId": "salePrep.staging",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "is my home staged in seller prep",
+  "dataPointId": "salePrep.staging",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what did my task actually cost",
+  "dataPointId": "task.actualCost",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what was the actual cost of the task",
+  "dataPointId": "task.actualCost",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the estimated cost of my task",
+  "dataPointId": "task.estimatedCost",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the expected cost of the task",
+  "dataPointId": "task.estimatedCost",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how often does my task repeat",
+  "dataPointId": "task.frequency",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the frequency of the task",
+  "dataPointId": "task.frequency",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my task last completed",
+  "dataPointId": "task.lastCompletedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was the task last done",
+  "dataPointId": "task.lastCompletedDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the priority of my task",
+  "dataPointId": "task.priority",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how urgent is the task",
+  "dataPointId": "task.priority",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the status of my task",
+  "dataPointId": "task.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the task status",
+  "dataPointId": "task.status",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my assessment done",
+  "dataPointId": "taxAssessment.assessmentDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the assessment date of my assessment",
+  "dataPointId": "taxAssessment.assessmentDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the improvement value in my assessment",
+  "dataPointId": "taxAssessment.improvementValue",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the building value on my assessment",
+  "dataPointId": "taxAssessment.improvementValue",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the land value in my assessment",
+  "dataPointId": "taxAssessment.landValue",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "how much is the land worth on my assessment",
+  "dataPointId": "taxAssessment.landValue",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the taxable value in my assessment",
+  "dataPointId": "taxAssessment.taxableValue",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my assessment taxable value",
+  "dataPointId": "taxAssessment.taxableValue",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the effective tax rate on my property tax",
+  "dataPointId": "taxBill.effectiveRate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is my property tax rate",
+  "dataPointId": "taxBill.effectiveRate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when was my property tax bill issued",
+  "dataPointId": "taxBill.issueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the issue date of my property tax",
+  "dataPointId": "taxBill.issueDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what does my warranty cover",
+  "dataPointId": "warranty.coverage",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is covered by my warranty",
+  "dataPointId": "warranty.coverage",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "who is the provider of my warranty",
+  "dataPointId": "warranty.provider",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "who provides my warranty",
+  "dataPointId": "warranty.provider",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "when did my warranty start",
+  "dataPointId": "warranty.startDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ },
+ {
+  "question": "what is the start date of my warranty",
+  "dataPointId": "warranty.startDate",
+  "provenance": "IMPLEMENTER_AUTHORED_TUNING"
+ }
+]
