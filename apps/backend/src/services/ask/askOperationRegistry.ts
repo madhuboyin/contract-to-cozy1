@@ -1,4 +1,5 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
+import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roomRenameSeed';
 import { parseInventoryAttributeFilter } from './support/inventoryAttributeFilter';
 import { emergencyClauses, isNonActiveFraming } from './support/emergencyFraming';
 import { detectUnsupportedLanguage, isPortfolioQuestion } from './support/portfolioAndLanguage';
@@ -1851,7 +1852,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (hvacDecisionStartPattern.test(message)) {
     return resolved('HVAC_DECISION_START', 0.96, 'DET_HVAC_DECISION_START_01');
   }
-  if (roomRenamePattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((roomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('ROOM_RENAME', 0.97, 'DET_ROOM_RENAME_01');
   }
   if (warrantyCorrectPattern.test(message) && !explicitCapabilityPattern.test(message)) {

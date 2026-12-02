@@ -596,11 +596,12 @@ async function confirmWarrantyUpdate(ctx: ConfirmCapabilityContext): Promise<Con
 registerConfirmCapabilityHandler('warranty.update', confirmWarrantyUpdate);
 
 async function confirmRoomRename(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
-  const { execution, userId, parameters } = ctx;
+  const { execution, userId, parameters, access } = ctx;
   const deleted = await confirmInventoryDelete(ctx);
   if (deleted) return deleted;
   const roomDetail = await confirmRoomDetail(ctx);
   if (roomDetail) return roomDetail;
+  if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to change a room.'), { code: 'ASK_PERMISSION_REQUIRED' });
   const candidate = RoomRenameInputSchema.safeParse(parameters.roomRename);
   if (!candidate.success) throw Object.assign(new Error('The room correction is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
   const { roomId, field, value } = candidate.data;

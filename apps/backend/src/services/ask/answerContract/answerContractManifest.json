@@ -2764,6 +2764,7 @@
     "SUMMARY:room-create-name-used",
     "SUMMARY:room-create-not-routable",
     "SUMMARY:room-create-review",
+    "SUMMARY:room-rename-permission",
     "SUMMARY:room-rename-review",
     "SUMMARY:warranty-add-input",
     "SUMMARY:warranty-add-item-missing",

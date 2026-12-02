@@ -487,11 +487,14 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "ROOM_RENAME",
   "confidence": 0.97,
   "order": 39,
-  "hash": "6ef53fae281fc3bd",
-  "condition": "roomRenamePattern.test(message) && !explicitCapabilityPattern.test(message)",
+  "hash": "07276fdf90d3c03f",
+  "condition": "(roomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabili...",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
-   "askOperationRegistry.ts:roomRenamePattern"
+   "askOperationRegistry.ts:roomRenamePattern",
+   "support/roomRenameSeed.ts:ROOM_NAME_WRONG_REQUEST",
+   "support/roomRenameSeed.ts:ROOM_NOUN",
+   "support/roomRenameSeed.ts:ROOM_NOUN_RENAME_REQUEST"
   ]
  },
  {

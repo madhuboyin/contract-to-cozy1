@@ -818,7 +818,7 @@ type RoomCorrectionField = keyof typeof ROOM_CORRECTION_FIELDS;
 function roomCorrectionField(message: string): RoomCorrectionField {
   const exact = (Object.keys(ROOM_CORRECTION_FIELDS) as RoomCorrectionField[]).find((field) => ROOM_CORRECTION_FIELDS[field].message === message);
   if (exact) return exact;
-  if (/\brename\b/i.test(message)) return 'name';
+  if (/\brename\b/i.test(message) || /\b(?:change|update|fix|correct|edit)\s+the\s+name\b/i.test(message)) return 'name';
   if (/\bfloor\b|\bstor(?:e)?y\b/i.test(message)) return 'floorLevel';
   if (/\b(?:type|kind)\b/i.test(message)) return 'type';
   return 'name';
@@ -889,15 +889,26 @@ export function roomRenameConfirmation(room: { id: string; name: string }, field
 }
 
 async function roomRenameResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
-  await ensurePropertyAccess(userId, propertyId);
+  const access = await ensurePropertyAccess(userId, propertyId);
   if (isRoomDeleteMessage(message)) return roomDeleteResult(userId, propertyId, launchContext);
   if (isRoomMoreMessage(message)) return roomDetailResult(userId, propertyId, launchContext);
+  // A viewer can see rooms but not change them: no review card they could not confirm.
+  if (access.role === HouseholdRole.VIEWER) {
+    return {
+      status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED',
+      blocks: [{ type: 'SUMMARY', id: 'room-rename-permission', title: 'A contributor or owner can change a room', body: 'Your role can view rooms but not change them. Nothing has changed.', tone: 'CAUTION', actions: [] }],
+      suggestions: [],
+    };
+  }
   const [rooms, sourceTotal] = await Promise.all([prisma.inventoryRoom.findMany({
     where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 200,
     select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true },
   }), prisma.inventoryRoom.count({ where: { propertyId } })]);
   const field = roomCorrectionField(message);
-  const selected = exactEntityMatch(rooms.map((room) => ({ ...room, title: room.name })), message, launchContext);
+  // BICC-1D.n: which room is read from the part of the request that says WHICH room, so a new name that contains another room's name ("Rename the Bedroom to Primary Bedroom") is not ambiguous.
+  const request = roomRenameRequestFromMessage(message);
+  const roomRows = rooms.map((room) => ({ ...room, title: room.name }));
+  const selected = (request.newName ? exactEntityMatch(roomRows, request.subject, launchContext) : null) ?? exactEntityMatch(roomRows, message, launchContext);
   if (!selected) {
     const sections = [{ id: 'rooms', title: 'Rooms', count: sourceTotal, items: rooms.slice(0, 20).map((room) => ({
       id: room.id, title: room.name, description: null, meta: [readablePropertyValue(room.type)], status: null, href: null,
@@ -918,7 +929,7 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   const current = roomFieldCurrent(selected, field);
   // The new name comes from the confirmation card's editable field; a name
   // quoted in the message ("rename X to Y") only pre-fills it.
-  const stated = field === 'name' ? message.match(/\brename\b.+?\bto\s+["']?([^"'.]{1,80}?)["']?\s*$/i)?.[1]?.trim() ?? null : null;
+  const stated = field === 'name' ? request.newName : null;
   // A type or floor level is always picked on the card, starting from what is recorded now.
   const proposed = field === 'name' ? (stated && stated.toLowerCase() !== selected.name.toLowerCase() ? stated : selected.name) : current;
   const expiresAt = new Date(Date.now() + 30 * 60_000);
@@ -960,6 +971,7 @@ export const ROOM_ADD_MESSAGE = 'Add a room to my home record.';
 export const ROOM_CREATE_CAPTURE_KEY = 'ROOM_CREATE_INPUTS';
 
 import { roomCreateSeedFromMessage, type RoomCreateSeed } from '../support/roomCreateSeed';
+import { roomRenameRequestFromMessage } from '../support/roomRenameSeed';
 
 type RoomCreateInput = z.infer<typeof RoomCreateInputSchema>;
 
