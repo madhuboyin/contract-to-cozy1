@@ -21,7 +21,7 @@ const DOMAIN_ALLOWLIST = new Set(['boiler', 'heater', 'dryer', 'washer', 'sealer
   // "provide" was being rewritten to "provider", which changed a precise
   // DATA_POINT_READ ("provide details ... without warranty") into the
   // broader COVERAGE_GAPS route before semantic entry could run.
-  'provide']);
+  'provide', 'schedule']);
 
 export function stripFraming(message: string): string {
   // A question mark is kept: the local classifier was calibrated on questions and scores them lower without it (fixture ask-routing-independent-v2-011).
