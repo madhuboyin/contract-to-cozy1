@@ -15,11 +15,13 @@ const PORTFOLIO = [
   'Which of my homes has overdue maintenance?', 'Compare maintenance across all my properties', 'Do any of my houses have expired warranties?',
   'How many of my properties have open claims?', 'Show the roof age for each of my homes', 'What is the total insurance premium across all my homes?',
   'Which of our rentals needs a new furnace?', 'Compare my two homes', 'Are any of my properties missing coverage?', 'Which of my houses is the oldest?',
+  'Show overdue tasks for my beach house and my main home', 'Is the roof older on my condo versus my house?', 'What is due at my cabin and my cottage?', 'Compare my lake house, my rental property',
 ];
 const SINGLE_HOME = [
   'What maintenance is due?', 'How old is my home?', 'Which of my appliances are older than ten years?', 'Which of my warranties expire this year?',
   'What is the insurance premium on my house?', 'Which rooms in my house need attention?', 'Show my home status board', 'Is my roof covered?',
   'How many bedrooms does my house have?', 'Tell me about each room in my house', 'Which of my items have no warranty?', 'Compare these two quotes',
+  'Is my house and my home insurance up to date?', 'When does my home and my house warranty expire?', 'Show my kitchen and my bathroom tasks', 'Is my house or my roof older?',
 ];
 
 test('a portfolio question is recognised and routed to a boundary, never to a property answer', () => {

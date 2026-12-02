@@ -8,6 +8,7 @@
 // Both are deterministic and conservative: a false positive blocks a real question, so each detector is tested against every English corpus prompt.
 
 const HOME_NOUN = '(?:homes|houses|properties|rentals|condos|townhomes|apartments)';
+const ONE_HOME = '(?:home|house|property|condo|cabin|cottage|apartment|rental|townhome)';
 const PORTFOLIO_PATTERNS: readonly RegExp[] = [
   // "which of my homes ...", "any of my houses ...", "how many of my properties ..."
   new RegExp(`\\b(?:which|what|how many|any|do any|does any|are any|is any|none|all|each|every|both)\\b[^.?!]{0,20}\\bof\\s+(?:my|our)\\s+${HOME_NOUN}\\b`, 'i'),
@@ -16,6 +17,8 @@ const PORTFOLIO_PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b(?:all|each|every)\\s+(?:of\\s+)?(?:my|our)\\s+${HOME_NOUN}\\b`, 'i'),
   new RegExp(`\\bcompare\\b[^.?!]{0,30}\\b(?:my|our)\\s+(?:\\w+\\s+)?${HOME_NOUN}\\b`, 'i'),
   new RegExp(`\\b(?:my|our)\\s+(?:two|three|four|several|multiple|both)\\s+${HOME_NOUN}\\b`, 'i'),
+  // Two named homes in one request ("my beach house and my main home", "my condo versus my house"): the second must be introduced by "my/our" and not be the start of a home topic ("my house and my home insurance").
+  new RegExp(`\\b(?:my|our)\\s+(?:[a-z]+\\s+){0,2}${ONE_HOME}\\s*(?:,|and|or|versus|vs\\.?|compared (?:to|with))\\s*(?:my|our)\\s+(?:[a-z]+\\s+){0,2}${ONE_HOME}\\b(?!\\s+(?:insurance|inspection|warranty|loan|mortgage|value|equity|office|network|security|improvements?|renovations?|repairs?|maintenance|records?|reports?|owner|tax|taxes))`, 'i'),
   new RegExp(`\\b(?:my|our)\\s+(?:other|second|third|rental|investment|vacation)\\s+(?:home|house|property)s?\\b[^.?!]{0,30}\\b(?:and|versus|vs|compared)\\b`, 'i'),
 ];
 
