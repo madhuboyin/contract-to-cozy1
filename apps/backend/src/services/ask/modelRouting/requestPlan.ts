@@ -7,6 +7,13 @@ import { DATA_POINT_BY_ID } from '../dataPoint/dataPointCatalogue';
 import { isWriteCapableOperation } from '../support/writeCapability';
 
 export const DEFAULT_MAX_FACETS = 6;
+export const REQUESTED_ANSWER_MODE_HINTS = ['HOME_RECORD', 'USER_DOCUMENT', 'CALCULATION', 'ESTIMATE', 'RECOMMENDATION', 'GENERAL_GUIDANCE', 'UNAVAILABLE'] as const;
+
+const ClarificationNeedSchema = z.object({
+  slotId: z.string().min(1).max(80),
+  question: z.string().min(1).max(240),
+  options: z.array(z.string().min(1).max(120)).max(8).default([]),
+}).strict();
 
 export const RawFacetSchema = z.object({
   /** The words of the message this facet answers (FR-FACET-13 span); validated to occur in the message. */
@@ -28,6 +35,10 @@ export const RawFacetSchema = z.object({
   /** Indices of earlier facets this one depends on. */
   dependsOn: z.array(z.number().int().min(0).max(31)).max(8).default([]),
   confidence: z.number().min(0).max(1),
+  /** Advisory only. The deterministic handler/result assigns the delivered answer mode. */
+  requestedAnswerModeHint: z.enum(REQUESTED_ANSWER_MODE_HINTS).optional(),
+  /** Missing typed details the planner wants the deterministic clarification contract to resolve. */
+  clarificationNeeds: z.array(ClarificationNeedSchema).max(8).default([]),
 }).strict();
 export const RawPlanSchema = z.object({ facets: z.array(RawFacetSchema).max(32) }).strict();
 export type RawPlan = z.infer<typeof RawPlanSchema>;
@@ -38,6 +49,8 @@ export interface ValidFacet {
   readonly target: { kind: 'OPERATION'; operationId: AskOperationId; evidence?: { jobMatch: 'DIRECT' | 'PARTIAL' | 'NONE'; itemNamed: boolean } }
     | { kind: 'DATA_POINT'; dataPointId: string; entityRef: string | null; parameters: Readonly<Record<string, string | number | boolean | null>>; requiredSlots: readonly string[]; evidence?: { jobMatch: 'DIRECT' | 'PARTIAL' | 'NONE'; itemNamed: boolean } };
   readonly entity: string | null; readonly dependsOn: readonly string[]; readonly confidence: number;
+  readonly requestedAnswerModeHint: typeof REQUESTED_ANSWER_MODE_HINTS[number] | null;
+  readonly clarificationNeeds: readonly z.infer<typeof ClarificationNeedSchema>[];
 }
 export interface DroppedFacet { readonly index: number; readonly span: string; readonly reason: DropReason; readonly operationId?: AskOperationId }
 export interface PlanValidation { readonly accepted: readonly ValidFacet[]; readonly dropped: readonly DroppedFacet[]; readonly overflow: number }
@@ -91,7 +104,11 @@ export function validateRequestPlan(raw: unknown, ctx: PlanContext): PlanValidat
     }
     if (accepted.length >= limit) { overflow += 1; return drop('OVER_LIMIT'); }
     seen.add(id); indexToId.set(index, id);
-    accepted.push({ id, span: facet.span, target, entity: facet.entity ?? null, dependsOn: deps, confidence: facet.confidence });
+    accepted.push({
+      id, span: facet.span, target, entity: facet.entity ?? null, dependsOn: deps, confidence: facet.confidence,
+      requestedAnswerModeHint: facet.requestedAnswerModeHint ?? null,
+      clarificationNeeds: facet.clarificationNeeds,
+    });
   });
   return { accepted, dropped, overflow };
 }
