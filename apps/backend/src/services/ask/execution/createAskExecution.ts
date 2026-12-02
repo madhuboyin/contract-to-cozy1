@@ -20,7 +20,7 @@ import { logger } from '../../../lib/logger';
 import { recordAskCapabilityLifecycle } from '../askCapabilityLifecycle';
 import { ASK_RESPONSE_SCHEMA_VERSION, type AskExecutionResponse, type AskPresentationBlock, type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
-import { askCompositionTotal, askRecoveryOutcomeTotal, askTurnLatencyByClassSeconds, askTurnStageDurationSeconds, askTurnFailuresTotal, type AskTurnStage, askExecutionDurationSeconds, askExecutionsTotal, askInlineCapturesTotal, askRoutingDecisionsTotal, askUnansweredRecoveryTotal, askSkillRoutingDecisionsTotal, askSkillRoutingDurationSeconds } from '../../../lib/metrics';
+import { askCompositionTotal, askOperationalOutcomesTotal, askRecoveryOutcomeTotal, askTurnLatencyByClassSeconds, askTurnStageDurationSeconds, askTurnFailuresTotal, type AskTurnStage, askExecutionDurationSeconds, askExecutionsTotal, askInlineCapturesTotal, askRoutingDecisionsTotal, askUnansweredRecoveryTotal, askSkillRoutingDecisionsTotal, askSkillRoutingDurationSeconds } from '../../../lib/metrics';
 import { type AskAccountRole } from '../askAccountEligibility';
 import { ASK_OPERATION_DEFINITIONS, getAskOperationDefinition, hasCoverageComparisonWording, type AskOperationId, type AskOperationResult } from '../askOperationRegistry';
 import { runConversationalCaptureForTurn } from '../conversationalUnderstanding/conversationalCapture';
@@ -69,6 +69,8 @@ import { resolvePropertyAccess } from '../../propertyAccess.service';
 import { resolveSuggestedActionSelection, type SuggestedActionResolution, type SuggestedActionRejectionReason } from '../suggestedActions/suggestedNextActionSelection';
 import { gateUncertifiedCommandPreview } from '../semantic/containment/commandPreviewAdmission';
 import { shouldUseSavedPreferences, withSavedPreferenceUsage } from '../preferenceUsageContext';
+import { deriveAnswerMode } from '../support/answerModes';
+import { classifyAskOperationalOutcome } from '../governance/askOperationalGovernance';
 
 function stableSkillRoutingReasonCode(outcome: SkillRoutingOutcome): string | null {
   if (outcome === 'UNSUPPORTED') return 'ASK_SKILL_UNSUPPORTED';
@@ -448,6 +450,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
       }
       if (composed) {
         latencyFlags.composed = true;
+        askOperationalOutcomesTotal.inc({ outcome: classifyAskOperationalOutcome({ composed: true, modelPlanned: latencyFlags.modelPlanned }), status: composed.status });
         askTurnLatencyByClassSeconds.observe({ latency_class: classifyLatency({ composed: true, modelPlanned: latencyFlags.modelPlanned }) }, (Date.now() - requestStartedAt) / 1000);
       }
       if (composed) return mapPersistedExecution(composed, await propertySummary(executionPropertyId));
@@ -1010,6 +1013,15 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
       },
     });
     askExecutionsTotal.inc({ operation: operation.operationId, status: result.status, generation_mode: generationMode });
+    askOperationalOutcomesTotal.inc({
+      outcome: classifyAskOperationalOutcome({
+        modelPlanned: latencyFlags.modelPlanned,
+        attachedDocument: Boolean(routingDecision.attachedDocument),
+        routingStage: routingDecision.stage,
+        answerMode: deriveAnswerMode({ status: result.status, operationId: operation.operationId, hasProperty: Boolean(executionPropertyId), reasonCode: result.reasonCode }),
+      }),
+      status: result.status,
+    });
     if (lifecycleStarted) void lifecycleStarted.then(() => recordAskCapabilityLifecycle(execution.id, 'RESULT'));
     if (handoffAttribution) {
       const launchedOutcome = classifyLaunchedOutcome(handoffAttribution, operation.operationId, result.status);
@@ -1118,6 +1130,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
       },
     });
     askExecutionsTotal.inc({ operation: operation.operationId, status: failureStatus, generation_mode: generationMode });
+    askOperationalOutcomesTotal.inc({ outcome: classifyAskOperationalOutcome({ modelPlanned: latencyFlags.modelPlanned, attachedDocument: Boolean(routingDecision.attachedDocument), routingStage: routingDecision.stage }), status: failureStatus });
     askExecutionDurationSeconds.observe({ operation: operation.operationId, generation_mode: generationMode }, (Date.now() - startedAt) / 1000);
     askTurnStageDurationSeconds.observe({ stage: 'FAILED_REQUEST_TOTAL', operation: operation.operationId }, (Date.now() - requestStartedAt) / 1000);
     askTurnFailuresTotal.inc({ after_stage: lastStageCompleted, timeout: errorCode === 'AskExecutionTimeoutError' ? 'true' : 'false' });

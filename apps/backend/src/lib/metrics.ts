@@ -51,6 +51,14 @@ export const askExecutionsTotal = new Counter({
   registers: [register],
 });
 
+/** BICC-OPS-002: one bounded quality-dashboard stratum per terminal Ask answer. */
+export const askOperationalOutcomesTotal = new Counter({
+  name: 'ask_operational_outcomes_total',
+  help: 'Terminal Ask outcomes by bounded execution or grounding stratum and status',
+  labelNames: ['outcome', 'status'] as const,
+  registers: [register],
+});
+
 export const askExecutionDurationSeconds = new Histogram({
   name: 'ask_execution_duration_seconds',
   help: 'Ask execution duration by registered operation and generation mode',
