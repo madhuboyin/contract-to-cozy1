@@ -704,13 +704,24 @@ export async function warrantyUpdateResult(
   userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext'],
   submitted?: { warrantyId: string; answer: unknown },
 ): Promise<AskOperationResult> {
-  await ensurePropertyAccess(userId, propertyId);
+  const access = await ensurePropertyAccess(userId, propertyId);
+  // A viewer can see warranties but not change them: no editor form they could not save.
+  if (access.role === HouseholdRole.VIEWER) {
+    return {
+      status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED',
+      blocks: [{ type: 'SUMMARY', id: 'warranty-update-permission', title: 'A contributor or owner can change a warranty', body: 'Your role can view warranties but not change them. Nothing has changed.', tone: 'CAUTION', actions: [] }],
+      suggestions: [],
+    };
+  }
+  // BICC-1D.n: which warranty is read from the part of the request that says WHICH warranty when the request also states a new value, so a new provider name that matches another warranty cannot select it.
+  const request = warrantyUpdateRequestFromMessage(message);
+  const seededValues = request.values;
   const [warranties, sourceTotal] = await Promise.all([prisma.warranty.findMany({
     where: { propertyId }, orderBy: { expiryDate: 'asc' }, take: 200, select: WARRANTY_EDIT_SELECT,
   }), prisma.warranty.count({ where: { propertyId, homeownerProfile: { userId } } })]);
   const selected = submitted
     ? warranties.find((warranty) => warranty.id === submitted.warrantyId) ?? null
-    : exactEntityMatch(warranties.map((warranty) => ({ ...warranty, title: warranty.providerName })), message, launchContext);
+    : exactEntityMatch(warranties.map((warranty) => ({ ...warranty, title: warranty.providerName })), Object.keys(seededValues).length ? request.subject : message, launchContext);
   if (!selected) {
     const mine = warranties.filter((warranty) => warranty.homeownerProfile.userId === userId);
     const sections = [{ id: 'warranties', title: 'Your warranties', count: sourceTotal, items: mine.slice(0, 20).map((warranty) => ({
@@ -743,7 +754,7 @@ export async function warrantyUpdateResult(
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_UPDATE_INPUT_REQUIRED', contextVersion,
       parameters: { warrantyId: selected.id, sourceExecutionId },
-      blocks: [editorBlock], captureRequests: [warrantyUpdateCaptureRequest(selected)], suggestions: [],
+      blocks: [editorBlock], captureRequests: [warrantyUpdateCaptureRequest(selected, Object.keys(seededValues).length ? { ...warrantyEditorValues(selected), ...seededValues } : undefined)], suggestions: [],
     };
   }
   const { values, errors } = validateWarrantyEditorAnswer(submitted.answer);
@@ -972,6 +983,7 @@ export const ROOM_CREATE_CAPTURE_KEY = 'ROOM_CREATE_INPUTS';
 
 import { roomCreateSeedFromMessage, type RoomCreateSeed } from '../support/roomCreateSeed';
 import { roomRenameRequestFromMessage } from '../support/roomRenameSeed';
+import { warrantyUpdateRequestFromMessage } from '../support/warrantyUpdateSeed';
 
 type RoomCreateInput = z.infer<typeof RoomCreateInputSchema>;
 

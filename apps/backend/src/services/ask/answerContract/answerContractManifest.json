@@ -2770,6 +2770,7 @@
     "SUMMARY:warranty-add-item-missing",
     "SUMMARY:warranty-add-permission",
     "SUMMARY:warranty-not-owned",
+    "SUMMARY:warranty-update-permission",
     "SUMMARY:warranty-update-review"
    ],
    "typedContract": null,

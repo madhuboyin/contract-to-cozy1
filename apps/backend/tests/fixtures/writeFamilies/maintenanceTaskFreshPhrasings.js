@@ -28,6 +28,11 @@ const ROOM_RENAME = [
   'Rename the sunroom to Garden Room', 'Change the name of the nursery to Playroom', 'Rename my study to Library', 'Update the name of the mudroom to Entry', 'Please rename the loft to Studio',
   'Can you rename the attic to Storage Room', 'Rename the room called Man Cave to Game Room', 'Fix the name of the basement', 'The name of my office is wrong', 'Rename the hallway to Entry Hall',
 ];
+// Added with the warranty-edit measurement (written after the warranty rules were wired in; different providers and sentence shapes, not adjusted to the rules).
+const WARRANTY_UPDATE = [
+  'Change the expiration date of the Cinch warranty to 2028-01-15', 'Update the cost of the Choice warranty to $620', 'Correct the policy number on the Liberty warranty to LB-4471', 'The Amica warranty starts on 2026-03-01, not 2026-04-01',
+  'Edit the Choice warranty', 'Please modify my Liberty warranty', 'Change the start date of the Cinch warranty to April 2, 2026', 'Fix the coverage details of the Amica warranty', 'Update the Choice warranty expiry to 12/31/2028', 'Change the Liberty warranty provider to Liberty Plus',
+];
 // None of these is a request to create, complete or change a task on the maintenance list, or to add an inventory item.
 const NEGATIVE = [
   'Complete my profile', 'Complete the purchase of the home', 'Mark my calendar for the closing date', 'I finished the renovation project', 'Add a task to my renovation project', 'Create a quote comparison for the roof',
@@ -35,5 +40,6 @@ const NEGATIVE = [
   'Update my mailing address', 'Change the thermostat to 70 degrees', 'Set a reminder for my dentist appointment', 'Assign a value to my home', 'Snooze my notifications', 'Cancel my subscription',
   'What is in the playroom?', 'Show me the rooms in my house', 'Delete the playroom', 'Which floor is the home office on?',
   'Rename the sunroom door to Patio Door', 'Rename the study guide to Final Notes', 'What is the name of my office?', 'Rename the loft ladder to Attic Ladder', 'Rename my playlist to Road Trip',
+  'Show me the Cinch warranty', 'Delete the Liberty warranty', 'Update the warranty claim for the Choice plan', 'What does the Amica warranty cover?', 'File a claim on the Choice warranty',
 ];
-module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, NEGATIVE });
+module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, NEGATIVE });

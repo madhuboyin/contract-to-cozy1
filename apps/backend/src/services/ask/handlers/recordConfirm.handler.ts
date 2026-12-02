@@ -526,9 +526,10 @@ async function confirmHomeEventUpdate(ctx: ConfirmCapabilityContext): Promise<Co
 registerConfirmCapabilityHandler('home-event.update', confirmHomeEventUpdate);
 
 async function confirmWarrantyUpdate(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
-  const { execution, userId, parameters } = ctx;
+  const { execution, userId, parameters, access } = ctx;
   const removal = await confirmWarrantyRemoval(ctx);
   if (removal) return removal;
+  if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to change a warranty.'), { code: 'ASK_PERMISSION_REQUIRED' });
   const candidate = WarrantyUpdateInputSchema.safeParse(parameters.warrantyUpdate);
   if (!candidate.success) throw Object.assign(new Error('The warranty update is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
   const { warrantyId, changes } = candidate.data;

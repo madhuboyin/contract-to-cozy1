@@ -502,11 +502,13 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "WARRANTY_UPDATE",
   "confidence": 0.97,
   "order": 40,
-  "hash": "b2e011c91d207eba",
-  "condition": "warrantyCorrectPattern.test(message) && !explicitCapabilityPattern.test(message)",
+  "hash": "ee0aa78f3856ea67",
+  "condition": "(warrantyCorrectPattern.test(message) || WARRANTY_EDIT_NAMED_REQUEST.test(message) || WARRANTY_FIELD_WRONG_REQUEST.test(message)) && !exp...",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
-   "askOperationRegistry.ts:warrantyCorrectPattern"
+   "askOperationRegistry.ts:warrantyCorrectPattern",
+   "support/warrantyUpdateSeed.ts:WARRANTY_EDIT_NAMED_REQUEST",
+   "support/warrantyUpdateSeed.ts:WARRANTY_FIELD_WRONG_REQUEST"
   ]
  },
  {

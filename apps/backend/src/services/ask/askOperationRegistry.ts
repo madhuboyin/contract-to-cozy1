@@ -1,5 +1,6 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
 import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roomRenameSeed';
+import { WARRANTY_EDIT_NAMED_REQUEST, WARRANTY_FIELD_WRONG_REQUEST } from './support/warrantyUpdateSeed';
 import { parseInventoryAttributeFilter } from './support/inventoryAttributeFilter';
 import { emergencyClauses, isNonActiveFraming } from './support/emergencyFraming';
 import { detectUnsupportedLanguage, isPortfolioQuestion } from './support/portfolioAndLanguage';
@@ -1313,7 +1314,7 @@ const homeEventCorrectPattern = /\b(?:correct|fix|change|update|edit)\b.{0,40}\b
 // Timeline event visibility (Phase 3 write slice 7): change/make/share/set + private/household/resale/visibility + event.
 const homeEventVisibilityPattern = /\b(?:change|make|set|share)\b.{0,40}\b(?:visibility|private|household|resale)\b.{0,40}\b(?:timeline|home)\s+event\b|\b(?:timeline|home)\s+event\b.{0,60}\b(?:change|make|set|share)\b.{0,30}\b(?:visibility|private|household|resale)\b|\b(?:change|make|set|share)\b.{0,40}\b(?:timeline|home)\s+event\b.{0,40}\b(?:visibility|private|household|resale)\b|\bwho\s+can\s+see\b.{0,60}\b(?:timeline|home)\s+event\b/i;
 // Warranty edit (Phase 3 write slice 3, one multi-field editor since FRD v1.385): a named field, or the bare "Edit this warranty" the declared action sends.
-const warrantyCorrectPattern = /^\s*(?:edit|update|change|correct)\s+(?:this|the|my|a)\s+warrant(?:y|ies)\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\b(?:provider|expir(?:y|ation|es)|start(?:\s+date)?|coverage\s+(?:type|details)|category|policy(?:\s+number)?|cost|price|premium|details)\b.{0,40}\bwarrant(?:y|ies)\b|\bwarrant(?:y|ies)\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\b(?:provider|expir(?:y|ation)|start(?:\s+date)?|coverage\s+(?:type|details)|category|policy(?:\s+number)?|cost|price|premium|details)\b/i;
+const warrantyCorrectPattern = /^\s*(?:edit|update|change|correct)\s+(?:this|the|my|a)\s+warrant(?:y|ies)\b(?!\s+(?:claims?|reminders?|alerts?))|\b(?:correct|fix|change|update|edit)\b.{0,40}\b(?:provider|expir(?:y|ation|es)|start(?:\s+date)?|coverage\s+(?:type|details)|category|policy(?:\s+number)?|cost|price|premium|details)\b.{0,40}\bwarrant(?:y|ies)\b|\bwarrant(?:y|ies)\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\b(?:provider|expir(?:y|ation)|start(?:\s+date)?|coverage\s+(?:type|details)|category|policy(?:\s+number)?|cost|price|premium|details)\b/i;
 // Room correction (Phase 3 write slice 4, extended to type and floor level): an explicit rename/correct verb
 // for the name, type or floor level, tied to the word "room".
 const roomRenamePattern = /\brename\b.{0,40}\broom\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\bname\b.{0,40}\broom\b|\broom\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\bname\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\b(?:type|floor(?:\s+level)?)\b.{0,40}\broom\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\broom\s+(?:type|floor(?:\s+level)?)\b|\broom\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\b(?:type|floor(?:\s+level)?)\b/i;
@@ -1855,7 +1856,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if ((roomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('ROOM_RENAME', 0.97, 'DET_ROOM_RENAME_01');
   }
-  if (warrantyCorrectPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((warrantyCorrectPattern.test(message) || WARRANTY_EDIT_NAMED_REQUEST.test(message) || WARRANTY_FIELD_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('WARRANTY_UPDATE', 0.97, 'DET_WARRANTY_UPDATE_01');
   }
   if (materialSpecUpdatePattern.test(message) && !explicitCapabilityPattern.test(message)) {
