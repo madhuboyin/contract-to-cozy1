@@ -483,6 +483,41 @@ function mergeWhereAnd(
   return { kind: 'AND', operands: [left, right] };
 }
 
+/** Every record id a provider proposal names: the subject's record, a predicate's target record, and a predicate's target set. */
+function proposedRecordIds(proposal: StageTwoFacetProposal): string[] {
+  const ids: string[] = [];
+  if (proposal.subject?.recordId) ids.push(proposal.subject.recordId);
+  const visit = (expression: SemanticWhereExpression | null | undefined): void => {
+    if (!expression) return;
+    if (expression.kind === 'PREDICATE') {
+      if (expression.targetRecordId) ids.push(expression.targetRecordId);
+      ids.push(...(expression.targetCategorySet ?? []));
+    } else if (expression.kind === 'NOT') visit(expression.operand);
+    else expression.operands.forEach(visit);
+  };
+  visit(proposal.where);
+  return ids;
+}
+
+/**
+ * BICC-UND-004 (entity ownership): the server binds record ids from the authorized candidates it put in the text envelope (and the authorized quote candidates); a provider is never trusted to name a record.
+ * A proposal that names a record id outside that set, for example one from another property, is refused as a whole, so a plan can never carry an id the server did not authorize for this turn.
+ */
+export function assertProviderRecordIdsAuthorized(
+  proposal: StageTwoFacetProposal,
+  envelope: SemanticTextEnvelope,
+  dynamicQuotes?: readonly DynamicQuoteCandidate[],
+): void {
+  const named = proposedRecordIds(proposal);
+  if (named.length === 0) return;
+  const authorized = new Set<string>([
+    ...envelope.spanMap.flatMap((entry) => (entry.authorizedCandidate ? [entry.authorizedCandidate.recordId] : [])),
+    ...(dynamicQuotes ?? []).map((quote) => quote.id),
+  ]);
+  const foreign = named.filter((id) => !authorized.has(id));
+  if (foreign.length > 0) throw new ProviderSchemaValidationError(`provider_foreign_record_id:${proposal.stableFacetId}`);
+}
+
 function applyAuthorizedPlaceholderBindings(input: {
   readonly proposal: StageTwoFacetProposal;
   readonly facetRawSpan: SemanticSourceSpan;
@@ -495,6 +530,7 @@ function applyAuthorizedPlaceholderBindings(input: {
   readonly requiredSlots: StageTwoFacetProposal['requiredSlots'];
 } {
   const { proposal, facetRawSpan, envelope, dynamicQuotes } = input;
+  assertProviderRecordIdsAuthorized(proposal, envelope, dynamicQuotes);
   const intersecting = envelope.spanMap.filter(
     (entry) =>
       entry.authorizedCandidate !== null
@@ -1133,12 +1169,26 @@ export async function executeTwoStageProviderRetrieval(input: {
       continue;
     }
     const safeDependsOn = assignment.dependsOnStableIds.filter((depId) => admittedIdSet.has(depId));
-    const bound = applyAuthorizedPlaceholderBindings({
-      proposal,
-      facetRawSpan: assignment.rawSpan,
-      envelope,
-      dynamicQuotes: input.dynamicQuotes,
-    });
+    let bound: ReturnType<typeof applyAuthorizedPlaceholderBindings>;
+    try {
+      bound = applyAuthorizedPlaceholderBindings({
+        proposal,
+        facetRawSpan: assignment.rawSpan,
+        envelope,
+        dynamicQuotes: input.dynamicQuotes,
+      });
+    } catch (err) {
+      return buildFailureResult({
+        status: 'SCHEMA_INVALID',
+        stageOneMode: 'FACET_SPANS',
+        stage2CallCount,
+        unionStage2Used: false,
+        overflowFacets,
+        estimatedCostUsd: stage1.estimatedCostUsd + totalStage2Cost,
+        spanFailures: [err instanceof Error ? err.message : 'plan_validation_failed'],
+        failureReason: err instanceof Error ? err.message : 'stage2_schema_invalid',
+      });
+    }
     builtFacets.push({
       id: assignment.stableFacetId,
       sourceSpan: assignment.rawSpan,
