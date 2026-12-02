@@ -8,6 +8,7 @@
 // Offline: no database, no network. This measures ROUTING outcomes (a proxy for EVAL-018 prompt success); it is not answer correctness (EVAL-006).
 const fs = require('node:fs');
 const path = require('node:path');
+const { performance } = require('node:perf_hooks');
 
 const POOL_BACKEND = path.resolve(__dirname, '..');
 const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, ...v] = a.slice(2).split('='); return [k, v.join('=') || true]; }));
@@ -25,6 +26,7 @@ const OPTIONS = { localRoutingEnabled: true, classifierEnabled: true, embeddingR
 // EVAL-018 mapping of the routing sweep's outcomes. A clarification whose options do not include a correct operation is a dead end.
 const OUTCOME = { hit: 'CORRECT_ANSWER', clarOk: 'APPROPRIATE_CLARIFICATION', clarBad: 'DEAD_END_RECOVERY', fb: 'UNSUPPORTED_FALLBACK', mis: 'WRONG_ANSWER' };
 
+const startedAt = performance.now();
 const results = []; const ineligible = [];
 for (const [corpusKey, file] of Object.entries(CORPORA)) {
   const corpus = require(path.join(POOL_BACKEND, file));
@@ -39,6 +41,18 @@ for (const [corpusKey, file] of Object.entries(CORPORA)) {
     });
   }
 }
-const out = { src: SRC, operationsDefined: Object.keys(ASK_OPERATION_DEFINITIONS).length, results, ineligible };
+const out = {
+  contractVersion: 'bicc-routing-proxy-run-1',
+  datasetVersion: 'phase0a-routing-corpora-1',
+  codeRevision: String(args.revision || 'WORKTREE'),
+  operationalControlConfiguration: OPTIONS,
+  providerModelVersion: null,
+  executedAt: new Date().toISOString(),
+  knownExclusions: ['Routing proxy only: entity, value, filter, authorization, answer entailment and delivery are not evaluated.'],
+  scope: 'ROUTING_PROXY_NOT_ANSWER_ACCURACY',
+  executionDurationMs: Number((performance.now() - startedAt).toFixed(3)),
+  evaluationCostUsd: 0,
+  src: SRC, operationsDefined: Object.keys(ASK_OPERATION_DEFINITIONS).length, results, ineligible,
+};
 if (args.out) fs.writeFileSync(String(args.out), JSON.stringify(out));
 else console.log(JSON.stringify({ ...out, results: results.length }));

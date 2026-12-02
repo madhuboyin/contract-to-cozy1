@@ -27,6 +27,7 @@ const { clopperPearsonInterval } = require(path.join(BACKEND, 'src/services/ask/
 
 const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const runs = [];
+const evaluationStartedAt = Date.now();
 for (const revision of revisions) {
   const sha = git('rev-parse', '--short', revision);
   const meta = git('log', '-1', '--format=%ad %s', '--date=short', sha);
@@ -40,7 +41,7 @@ for (const revision of revisions) {
   }
   const out = path.join(workdir, `run-${sha}.json`);
   try {
-    execFileSync('node', [path.join(BACKEND, 'scripts/ask-bicc-routing-run.js'), `--src=${backend}`, `--out=${out}`], { cwd: BACKEND, stdio: ['ignore', 'inherit', 'inherit'], maxBuffer: 1 << 28 });
+    execFileSync('node', [path.join(BACKEND, 'scripts/ask-bicc-routing-run.js'), `--src=${backend}`, `--revision=${sha}`, `--out=${out}`], { cwd: BACKEND, stdio: ['ignore', 'inherit', 'inherit'], maxBuffer: 1 << 28 });
     runs.push({ revision: sha, meta, ...JSON.parse(fs.readFileSync(out, 'utf8')) });
   } catch (error) {
     runs.push({ revision: sha, meta, failed: String(error.message).slice(0, 300), results: [], ineligible: [] });
@@ -73,7 +74,15 @@ const movement = scored.slice(1).map((older, i) => {
   const gained = pool(newer).filter((r) => isPromptSuccess(r.outcome) && before.get(r.promptId) && !isPromptSuccess(before.get(r.promptId).outcome));
   return { from: older.revision, to: newer.revision, lost: lost.length, gained: gained.length, lostExamples: lost.slice(0, 8).map((r) => ({ promptId: r.promptId, message: r.message, nowGot: r.got })) };
 });
-const output = { generatedAt: new Date().toISOString(), scope: 'ROUTING_OUTCOMES_AS_PROXY_FOR_EVAL_018_NOT_ANSWER_CORRECTNESS', failedRevisions: runs.filter((r) => r.failed), table, movement };
+const output = {
+  contractVersion: 'bicc-cross-revision-routing-proxy-1',
+  generatedAt: new Date().toISOString(),
+  executionDurationMs: Date.now() - evaluationStartedAt,
+  evaluationCostUsd: scored.reduce((sum, run) => sum + (Number(run.evaluationCostUsd) || 0), 0),
+  scope: 'ROUTING_OUTCOMES_AS_PROXY_FOR_EVAL_018_NOT_ANSWER_CORRECTNESS',
+  knownExclusions: ['Team-authored revealed corpora are tuning evidence, not certification evidence.', 'Routing outcomes do not establish answer correctness.'],
+  failedRevisions: runs.filter((r) => r.failed), table, movement,
+};
 if (args.json) fs.writeFileSync(String(args.json), JSON.stringify(output, null, 2));
 const pct = (x) => (x == null ? 'n/a' : `${(100 * x).toFixed(1)}%`);
 for (const row of table) console.log(`${row.revision} ${row.meta.slice(0, 70)} | n=${row.comparablePrompts} overall ${pct(row.overall.rate)} [${pct(row.overall.lower)}-${pct(row.overall.upper)}] main ${pct(row.byCorpus.main.rate)} held1 ${pct(row.byCorpus.heldOut1.rate)} held2 ${pct(row.byCorpus.heldOut2.rate)}${row.versusBaseline ? ` | vs ${table[0].revision}: ${(row.versusBaseline.delta * 100).toFixed(1)}pp` : ''}`);
