@@ -308,6 +308,15 @@ export const askRoutingDecisionsTotal = new Counter({
   registers: [register],
 });
 
+/** BICC-UND-003: retrieval latency by the bounded implementation path, independent of retrieval technology. */
+export const askRetrievalDurationSeconds = new Histogram({
+  name: 'ask_retrieval_duration_seconds',
+  help: 'Local Ask candidate retrieval latency by bounded retrieval path',
+  labelNames: ['path'] as const,
+  buckets: [0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25],
+  registers: [register],
+});
+
 /** FR-UND-12 / FR-REC-2: every non-answer outcome under its own code (never folded into another), so reports can separate them. */
 export const askRecoveryOutcomeTotal = new Counter({
   name: 'ask_recovery_outcome_total', help: 'Ask non-answer outcomes by recovery code (OUT_OF_DOMAIN, MODEL_NONE_FITS, MISSING_RECORD_DATA, ...).', labelNames: ['code'] as const, registers: [register],

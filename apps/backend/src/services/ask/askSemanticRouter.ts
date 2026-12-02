@@ -8,6 +8,7 @@ import {
 import { askEmbeddingCosine, askEmbeddingIndexVersion, askSemanticConcepts, askSemanticConceptSetSimilarity, embedAskSemanticText, type AskSemanticEmbedding } from './askSemanticEmbedding';
 import { calibrateAskRoutingConfidence, type AskRetrievalPath } from './askRoutingCalibration';
 import { requiredAskTargetEntity, resolveAskEntityState, type AskEntityResolutionResult } from './askEntityResolution';
+import { askRetrievalDurationSeconds } from '../../lib/metrics';
 
 export const ASK_LANGUAGE_CONTRACT_VERSION = requireCertifiedAskLanguage(ASK_DEFAULT_LANGUAGE).normalizationContractVersion;
 
@@ -238,6 +239,7 @@ export function retrieveAskOperationCandidates(message: string, options: {
   minimumConfidence?: number;
   ambiguityMargin?: number;
 } = {}): AskSemanticCandidate[] {
+  const retrievalStartedAt = performance.now();
   const language = options.language ?? ASK_DEFAULT_LANGUAGE;
   requireCertifiedAskLanguage(language);
   const queryTokens = tokens(message, language);
@@ -253,7 +255,7 @@ export function retrieveAskOperationCandidates(message: string, options: {
   const queryTrigrams = trigrams(message, language);
   const queryNormalized = normalizeAskMessage(message, language).normalized;
   const queryConcepts = new Set(askSemanticConcepts(message));
-  return Object.values(ASK_OPERATION_DEFINITIONS)
+  const candidates = Object.values(ASK_OPERATION_DEFINITIONS)
     .filter((definition) => definition.messageRoutable)
     .filter((definition) => !eligible || eligible.has(definition.operationId))
     .filter((definition) => definition.semantic.supportedLanguages.includes(language))
@@ -317,6 +319,8 @@ export function retrieveAskOperationCandidates(message: string, options: {
     // must never cause a weaker READ candidate to outrank a stronger WRITE.
     .sort((left, right) => right.rawScore - left.rawScore || right.score - left.score || left.operationId.localeCompare(right.operationId))
     .slice(0, options.topK ?? 3);
+  askRetrievalDurationSeconds.observe({ path: retrievalPath }, (performance.now() - retrievalStartedAt) / 1000);
+  return candidates;
 }
 
 export function classifyAskCandidates(candidates: AskSemanticCandidate[], options: {
