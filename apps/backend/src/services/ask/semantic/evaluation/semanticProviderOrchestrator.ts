@@ -161,6 +161,32 @@ export interface StageTwoProviderInput {
   readonly timeoutMs?: number;
 }
 
+/** OPS-007 purpose-specific allowlist. Raw spans map back to the original message and must never cross provider egress. */
+export function serializeSemanticStageOneProviderPayload(input: StageOneProviderInput) {
+  return {
+    minimizedText: input.minimizedText,
+    unresolvedMinimizedSpans: input.unresolvedMinimizedSpans,
+    eligibleDomainIds: input.eligibleDomainIds,
+    placeholderTokens: input.placeholderTokens,
+  };
+}
+
+/** OPS-007 purpose-specific allowlist. Only minimized spans, stable ids and policy catalogue entries leave the process. */
+export function serializeSemanticStageTwoProviderPayload(input: StageTwoProviderInput) {
+  return {
+    mode: input.mode,
+    minimizedText: input.minimizedText,
+    assignedFacets: input.assignedFacets.map((facet) => ({
+      stableFacetId: facet.stableFacetId,
+      minimizedSpan: facet.minimizedSpan,
+      domainCandidates: facet.domainCandidates,
+      dependsOnStableIds: facet.dependsOnStableIds,
+    })),
+    unionDomainIds: input.unionDomainIds,
+    eligibleJobsByDomain: input.eligibleJobsByDomain,
+  };
+}
+
 export class ProviderSchemaValidationError extends Error {
   constructor(message: string) {
     super(message);
@@ -1547,6 +1573,7 @@ export class GeminiSemanticUnderstandingProvider implements SemanticUnderstandin
     }
     const model = resolveGovernedAIModel('FAST');
     const startedAt = performance.now();
+    const payload = serializeSemanticStageOneProviderPayload(input);
     const rawJson = await executeGovernedAIRequest<string>({
       routeId: 'ai:ask',
       model,
@@ -1557,9 +1584,10 @@ export class GeminiSemanticUnderstandingProvider implements SemanticUnderstandin
           model,
           contents: [
             'Segment the minimized homeowner query into preliminary semantic facets with character offsets strictly inside minimizedText.',
-            `Eligible domains: ${input.eligibleDomainIds.join(', ')}`,
-            `Minimized text: ${JSON.stringify(input.minimizedText)}`,
-            `Unresolved spans: ${JSON.stringify(input.unresolvedMinimizedSpans)}`,
+            `Eligible domains: ${payload.eligibleDomainIds.join(', ')}`,
+            `Minimized text: ${JSON.stringify(payload.minimizedText)}`,
+            `Unresolved spans: ${JSON.stringify(payload.unresolvedMinimizedSpans)}`,
+            `Placeholder tokens: ${JSON.stringify(payload.placeholderTokens)}`,
           ].join('\n'),
           config: { responseMimeType: 'application/json', temperature: 0 },
         });
@@ -1598,6 +1626,7 @@ export class GeminiSemanticUnderstandingProvider implements SemanticUnderstandin
     }
     const model = resolveGovernedAIModel('FAST');
     const startedAt = performance.now();
+    const payload = serializeSemanticStageTwoProviderPayload(input);
     const rawJson = await executeGovernedAIRequest<string>({
       routeId: 'ai:ask',
       model,
@@ -1608,9 +1637,11 @@ export class GeminiSemanticUnderstandingProvider implements SemanticUnderstandin
           model,
           contents: [
             'Bind each assigned stableFacetId to an eligible semantic job, entity, relation, polarity, and projection.',
-            `Mode: ${input.mode}`,
-            `Assigned facets: ${JSON.stringify(input.assignedFacets)}`,
-            `Eligible jobs by domain: ${JSON.stringify(input.eligibleJobsByDomain)}`,
+            `Mode: ${payload.mode}`,
+            `Minimized text: ${JSON.stringify(payload.minimizedText)}`,
+            `Assigned facets: ${JSON.stringify(payload.assignedFacets)}`,
+            `Union domains: ${JSON.stringify(payload.unionDomainIds)}`,
+            `Eligible jobs by domain: ${JSON.stringify(payload.eligibleJobsByDomain)}`,
           ].join('\n'),
           config: { responseMimeType: 'application/json', temperature: 0 },
         });

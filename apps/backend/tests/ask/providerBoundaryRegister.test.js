@@ -147,6 +147,27 @@ test('the capture-extraction request carries only the registered context fields 
   assert.deepEqual(Object.keys(captured[0].config), ['responseMimeType']);
 });
 
+test('the staged semantic serializers allowlist minimized fields and exclude raw spans (OPS-007)', () => {
+  const { serializeSemanticStageOneProviderPayload, serializeSemanticStageTwoProviderPayload } = require('../../src/services/ask/semantic/evaluation/semanticProviderOrchestrator.ts');
+  const minimizedSpan = { start: 0, end: 20, text: 'roof [email redacted]' };
+  const stageOne = serializeSemanticStageOneProviderPayload({
+    minimizedText: minimizedSpan.text, unresolvedMinimizedSpans: [minimizedSpan],
+    eligibleDomainIds: ['domain.property_profile'], placeholderTokens: ['[email redacted]'], timeoutMs: 1,
+  });
+  assert.deepEqual(Object.keys(stageOne), ['minimizedText', 'unresolvedMinimizedSpans', 'eligibleDomainIds', 'placeholderTokens']);
+  assert.equal('timeoutMs' in stageOne, false);
+
+  const stageTwo = serializeSemanticStageTwoProviderPayload({
+    mode: 'FACET_BATCH', minimizedText: minimizedSpan.text,
+    assignedFacets: [{ stableFacetId: 'facet-1', rawSpan: { start: 0, end: 24, text: 'roof owner@example.com' }, minimizedSpan, domainCandidates: [{ id: 'domain.property_profile', score: 0.9 }], dependsOnStableIds: [] }],
+    unionDomainIds: ['domain.property_profile'], eligibleJobsByDomain: { 'domain.property_profile': ['PROPERTY_PROFILE'] }, timeoutMs: 1,
+  });
+  assert.deepEqual(Object.keys(stageTwo), ['mode', 'minimizedText', 'assignedFacets', 'unionDomainIds', 'eligibleJobsByDomain']);
+  assert.equal('rawSpan' in stageTwo.assignedFacets[0], false);
+  assert.doesNotMatch(JSON.stringify(stageTwo), /owner@example\.com/);
+  assert.match(JSON.stringify(stageTwo), /\[email redacted\]/);
+});
+
 // Owner decision 2026-11-22 (decision 3): a real-data model flow stays disabled until its exact provider terms and data approval are
 // recorded. Every Ask-controlled flow below has no approval, so its shipped default must be off, and the Kubernetes base must agree.
 test('every Ask-controlled real-data model flow is off by default, and the deployment config does not turn one on', () => {
