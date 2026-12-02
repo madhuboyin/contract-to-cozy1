@@ -2,6 +2,52 @@
 // Pure functions over plain data; no provider, database or network access.
 import { clopperPearsonInterval, type ProportionInterval } from './biccStatistics';
 
+// ───────────────────────────── EVAL-001/004/005/006/012: run envelope ─────────────────────────────
+
+export const BICC_REQUIRED_EVALUATION_STRATA = [
+  'lifecycleMode', 'answerMode', 'domain', 'safetyClass', 'turnKind',
+  'requestShape', 'ambiguity', 'dataState', 'inputMode',
+] as const;
+
+export const BICC_REQUIRED_EVALUATION_METRICS = [
+  'candidateRecall', 'selectedTargetAccuracy', 'entityAccuracy', 'filterSlotAccuracy',
+  'clarificationAppropriateness', 'answerEntailment', 'evidenceLabelAccuracy',
+  'authorizationAccuracy', 'fallbackRate', 'taskCompletion', 'latency', 'modelCost',
+] as const;
+
+export interface EvaluationRunEnvelope {
+  contractVersion: string;
+  datasetVersion: string;
+  codeRevision: string;
+  operationalControlConfiguration: Record<string, string | boolean | number>;
+  providerModelVersion: string | null;
+  executedAt: string;
+  knownExclusions: string[];
+  strata: Record<string, readonly string[]>;
+  metrics: Record<string, number | null>;
+  /** The headline must say what it measures; routing/direct-answer proxies may not claim answer accuracy. */
+  headlineMetric: string;
+  resultScope: 'PROMPT_SUCCESS' | 'ROUTING_PROXY' | 'DIRECT_ANSWER_SHARE';
+  defaultActor: { authentication: 'AUTHENTICATED'; role: 'OWNER'; scope: 'AUTHORIZED_PROPERTY_OR_BUYER_WORKSPACE' };
+  roleVariants: readonly { role: string; evidenceBasis: 'EXISTING_DOMAIN_DISTINCTION' | 'AUTHORIZATION_AFFECTED' }[];
+}
+
+/** Validates metadata and denominator shape before a run can be reported as BICC evaluation evidence. */
+export function validateEvaluationRunEnvelope(run: EvaluationRunEnvelope): string[] {
+  const issues: string[] = [];
+  for (const field of ['contractVersion', 'datasetVersion', 'codeRevision', 'executedAt', 'headlineMetric'] as const) {
+    if (!run[field]?.trim()) issues.push(`${field} is required.`);
+  }
+  if (!Object.keys(run.operationalControlConfiguration).length) issues.push('operationalControlConfiguration is required.');
+  if (!Array.isArray(run.knownExclusions)) issues.push('knownExclusions must be recorded, even when empty.');
+  for (const stratum of BICC_REQUIRED_EVALUATION_STRATA) if (!run.strata[stratum]?.length) issues.push(`Missing required evaluation stratum: ${stratum}.`);
+  for (const metric of BICC_REQUIRED_EVALUATION_METRICS) if (!(metric in run.metrics)) issues.push(`Missing required evaluation metric: ${metric}.`);
+  if (run.resultScope !== 'PROMPT_SUCCESS' && /answer accuracy|total accuracy|prompt success/i.test(run.headlineMetric)) issues.push('A routing proxy or direct-answer share must not be labelled as answer accuracy or prompt success (EVAL-006).');
+  if (run.defaultActor.authentication !== 'AUTHENTICATED' || run.defaultActor.role !== 'OWNER' || run.defaultActor.scope !== 'AUTHORIZED_PROPERTY_OR_BUYER_WORKSPACE') issues.push('The default evaluation actor must be one authenticated owner in an authorized property or buyer workspace (EVAL-012).');
+  for (const variant of run.roleVariants) if (!variant.evidenceBasis) issues.push(`Role variant ${variant.role} lacks an existing-domain or authorization evidence basis.`);
+  return issues;
+}
+
 // ───────────────────────────── EVAL-018: all-prompt success ─────────────────────────────
 
 export type PromptOutcomeKind =

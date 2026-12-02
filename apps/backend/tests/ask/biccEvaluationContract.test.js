@@ -9,7 +9,46 @@ const {
 const {
   buildSuccessReport, compareRevisions, isPromptSuccess, segmentClaims, validateScorerContract, judgeVersionKey, requiresHumanAdjudication,
   evaluatorEgressViolations, validateFidelityManifest, fidelityCoverage, recordFidelityFailure, FIDELITY_PARTITIONS,
+  validateEvaluationRunEnvelope, BICC_REQUIRED_EVALUATION_STRATA, BICC_REQUIRED_EVALUATION_METRICS,
 } = require(`${evaluation}biccEvaluationReport.ts`);
+
+const evaluationRun = () => ({
+  contractVersion: 'bicc-eval-run-1', datasetVersion: 'synthetic-1', codeRevision: 'abc123',
+  operationalControlConfiguration: { ASK_ENABLED: true, ASK_UNDERSTANDING_PLANNER_ENABLED: false },
+  providerModelVersion: null, executedAt: '2026-12-02T12:00:00.000Z', knownExclusions: [],
+  strata: Object.fromEntries(BICC_REQUIRED_EVALUATION_STRATA.map((key) => [key, ['represented']])),
+  metrics: Object.fromEntries(BICC_REQUIRED_EVALUATION_METRICS.map((key) => [key, 0])),
+  headlineMetric: 'All-prompt success under EVAL-018', resultScope: 'PROMPT_SUCCESS',
+  defaultActor: { authentication: 'AUTHENTICATED', role: 'OWNER', scope: 'AUTHORIZED_PROPERTY_OR_BUYER_WORKSPACE' },
+  roleVariants: [{ role: 'VIEWER', evidenceBasis: 'AUTHORIZATION_AFFECTED' }],
+});
+
+test('evaluation runs require every FRD stratum, metric, version and control field (EVAL-001/004/005)', () => {
+  assert.deepEqual(validateEvaluationRunEnvelope(evaluationRun()), []);
+  const incomplete = evaluationRun();
+  delete incomplete.strata.inputMode;
+  delete incomplete.metrics.modelCost;
+  incomplete.datasetVersion = '';
+  incomplete.operationalControlConfiguration = {};
+  const issues = validateEvaluationRunEnvelope(incomplete).join(' ');
+  assert.match(issues, /datasetVersion is required/);
+  assert.match(issues, /operationalControlConfiguration is required/);
+  assert.match(issues, /Missing required evaluation stratum: inputMode/);
+  assert.match(issues, /Missing required evaluation metric: modelCost/);
+});
+
+test('routing proxies cannot be labelled total answer accuracy (EVAL-006)', () => {
+  const proxy = { ...evaluationRun(), resultScope: 'ROUTING_PROXY', headlineMetric: 'Total answer accuracy' };
+  assert.match(validateEvaluationRunEnvelope(proxy).join(' '), /must not be labelled as answer accuracy/);
+  assert.deepEqual(validateEvaluationRunEnvelope({ ...proxy, headlineMetric: 'Routing target accuracy proxy' }), []);
+});
+
+test('the evaluation default is one authenticated owner and role variants need a real basis (EVAL-012)', () => {
+  const wrongDefault = evaluationRun(); wrongDefault.defaultActor = { authentication: 'AUTHENTICATED', role: 'VIEWER', scope: 'AUTHORIZED_PROPERTY_OR_BUYER_WORKSPACE' };
+  assert.match(validateEvaluationRunEnvelope(wrongDefault).join(' '), /default evaluation actor/);
+  const unsupportedVariant = evaluationRun(); unsupportedVariant.roleVariants = [{ role: 'GUEST', evidenceBasis: '' }];
+  assert.match(validateEvaluationRunEnvelope(unsupportedVariant).join(' '), /lacks an existing-domain or authorization evidence basis/);
+});
 
 const prompt = (id, text, family, extra = {}) => ({ id, text, templateFamily: family, authoredBy: 'a', reviewedBy: 'b', ...extra });
 const manifest = () => ({
