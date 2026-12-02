@@ -658,7 +658,8 @@ async function confirmRoomRename(ctx: ConfirmCapabilityContext): Promise<Confirm
 registerConfirmCapabilityHandler('room.rename', confirmRoomRename);
 
 async function confirmRoomCreate(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
-  const { execution, userId, parameters } = ctx;
+  const { execution, userId, parameters, access } = ctx;
+  if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to add a room.'), { code: 'ASK_PERMISSION_REQUIRED' });
   const candidate = RoomCreateInputSchema.safeParse(parameters.roomCreate);
   if (!candidate.success) throw Object.assign(new Error('The room to add is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
   const { type, name, floorLevel } = candidate.data;

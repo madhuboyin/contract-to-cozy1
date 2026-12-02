@@ -7,10 +7,10 @@ const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingC
 const { isProvisionalProposalOperation } = require('../../src/services/ask/fastPath/fastPathCertificates.ts');
 const fresh = require('../fixtures/writeFamilies/maintenanceTaskFreshPhrasings.js');
 
-const FAMILIES = { MAINTENANCE_TASK_CREATE: fresh.CREATE, MAINTENANCE_TASK_COMPLETE: fresh.COMPLETE, MAINTENANCE_TASK_UPDATE: fresh.UPDATE, INVENTORY_ITEM_CREATE: fresh.INVENTORY };
+const FAMILIES = { MAINTENANCE_TASK_CREATE: fresh.CREATE, MAINTENANCE_TASK_COMPLETE: fresh.COMPLETE, MAINTENANCE_TASK_UPDATE: fresh.UPDATE, INVENTORY_ITEM_CREATE: fresh.INVENTORY, ROOM_CREATE: fresh.ROOM };
 const operationOf = (message) => resolveAskRoutingCascade(message, {}).operation.operationId;
 
-test('fresh phrasings: at least 90% reach the right operation end to end, and no non-family request is claimed by any of the four', () => {
+test('fresh phrasings: at least 90% reach the right operation end to end, and no non-family request is claimed by any of the five', () => {
   let hits = 0; let total = 0; const misses = [];
   for (const [family, messages] of Object.entries(FAMILIES)) for (const message of messages) { total += 1; if (operationOf(message) === family) hits += 1; else misses.push(`${family}: ${message} -> ${operationOf(message)}`); }
   const falsePositives = fresh.NEGATIVE.filter((message) => Object.keys(FAMILIES).includes(operationOf(message)));
@@ -19,10 +19,10 @@ test('fresh phrasings: at least 90% reach the right operation end to end, and no
   assert.ok(hits / total >= 0.9, `fresh-phrasing recall ${hits}/${total}: ${misses.join(' | ')}`);
 });
 
-test('an uncertified rule may start only the closed set of confirmation-gated proposal operations (the three maintenance writes and the inventory add); it never claims a turn finally and never starts any other write', () => {
-  assert.deepEqual(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE'].map(isProvisionalProposalOperation), [true, true, true, true]);
+test('an uncertified rule may start only the closed set of confirmation-gated proposal operations (the three maintenance writes, the inventory add and the room add); it never claims a turn finally and never starts any other write', () => {
+  assert.deepEqual(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'ROOM_CREATE'].map(isProvisionalProposalOperation), [true, true, true, true, true]);
   for (const other of ['WARRANTY_UPDATE', 'HOME_RECORD_DELETE', 'INVENTORY_ITEM_CORRECT', 'EXPENSE_DELETE', 'MAINTENANCE_STATUS', 'GROUNDED_GUIDANCE']) assert.equal(isProvisionalProposalOperation(other), false, other);
-  for (const message of [...fresh.CREATE, ...fresh.COMPLETE, ...fresh.UPDATE, ...fresh.INVENTORY]) {
+  for (const message of [...fresh.CREATE, ...fresh.COMPLETE, ...fresh.UPDATE, ...fresh.INVENTORY, ...fresh.ROOM]) {
     const decision = resolveAskRoutingCascade(message, {});
     if (Object.keys(FAMILIES).includes(decision.operation.operationId)) assert.notEqual(decision.stage, 'DETERMINISTIC', `${message}: an uncertified rule must not claim the turn finally`);
   }

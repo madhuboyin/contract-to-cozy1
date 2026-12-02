@@ -1278,18 +1278,34 @@ test('Add room: the declared action returns the empty form (type, required name,
   assert.equal(calls.createRoom.length, 0);
 });
 
-test('Add room: a refresh, a bare message or a missing declared action never starts or resets a form; a viewer is blocked', async () => {
+test('Add room: a refresh never starts or resets a form, a message that is not an explicit room add never starts one, a typed explicit add opens the form, and a viewer is blocked', async () => {
   noRooms();
-  for (const launchContext of [{ surface: 'ASK_REFRESH', sourceExecutionId: 'exec-1' }, { surface: 'ASK_WORKSPACE', operationId: 'PROPERTY_SUMMARY' }, undefined]) {
-    const result = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(launchContext));
-    assert.equal(result.reasonCode, 'ASK_ROOM_CREATE_NOT_DIRECTLY_ROUTABLE', JSON.stringify(launchContext));
-    assert.equal(result.captureRequests, undefined);
+  // An ASK_REFRESH re-run of a pending add must never replace the pending candidate with a form, whatever the message says.
+  const refreshed = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope({ surface: 'ASK_REFRESH', sourceExecutionId: 'exec-1' }));
+  assert.equal(refreshed.reasonCode, 'ASK_ROOM_CREATE_NOT_DIRECTLY_ROUTABLE');
+  assert.equal(refreshed.captureRequests, undefined);
+  // A message outside the typed "add a room" grammar never starts a form.
+  for (const message of ['Show my rooms', 'What is in the kitchen?', 'Rename the spare room']) {
+    const result = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, message));
+    assert.equal(result.reasonCode, 'ASK_ROOM_CREATE_NOT_DIRECTLY_ROUTABLE', message);
+    assert.equal(result.captureRequests, undefined, message);
   }
-  assert.equal((await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(declaredRoomAdd, 'add a room'))).reasonCode, 'ASK_ROOM_CREATE_NOT_DIRECTLY_ROUTABLE');
+  // BICC-1D.n: a typed explicit "add a room" opens the same Add a room form (nothing is written; the review card and confirmation follow the submit), seeded only with what the message said.
+  for (const launchContext of [{ surface: 'ASK_WORKSPACE', operationId: 'PROPERTY_SUMMARY' }, undefined]) {
+    const typed = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(launchContext));
+    assert.equal(typed.status, 'NEEDS_CONTEXT', JSON.stringify(launchContext));
+    assert.equal(typed.reasonCode, 'ROOM_CREATE_INPUT_REQUIRED');
+    assert.deepEqual(typed.captureRequests[0].currentAnswer, { type: null, name: null, floorLevel: null });
+  }
+  const seeded = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, 'Add a room called Office on the second floor'));
+  assert.deepEqual(seeded.captureRequests[0].currentAnswer, { type: 'OFFICE', name: 'Office', floorLevel: 1 });
   accessRole = 'VIEWER';
   const blocked = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(declaredRoomAdd));
   assert.equal(blocked.status, 'BLOCKED');
   assert.equal(blocked.captureRequests, undefined);
+  const blockedTyped = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, 'Add a room called Office'));
+  assert.equal(blockedTyped.status, 'BLOCKED');
+  assert.equal(blockedTyped.captureRequests, undefined);
 });
 
 test('Add room: a valid submission builds the review card and keeps the form for changes; a used name asks for another without confirming', async () => {

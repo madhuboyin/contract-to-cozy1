@@ -1,3 +1,4 @@
+import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
 import { parseInventoryAttributeFilter } from './support/inventoryAttributeFilter';
 import { emergencyClauses, isNonActiveFraming } from './support/emergencyFraming';
 import { detectUnsupportedLanguage, isPortfolioQuestion } from './support/portfolioAndLanguage';
@@ -1885,6 +1886,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // Before the generic "create <anything>" inventory command: "Create a quote comparison workspace" names a workspace, not an item.
   if (quoteComparisonCreatePattern.test(message)) {
     return resolved('QUOTE_COMPARISON_CREATE', 0.97, 'DET_QUOTE_COMPARISON_CREATE_01');
+  }
+  // BICC-1D.n: a typed "add a room" request, decided before the generic inventory create (which let "add a new room" / "add a basement room" through as an item).
+  if (ROOM_CREATE_REQUEST.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('ROOM_CREATE', 0.97, 'DET_ROOM_CREATE_01');
   }
   if (maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_02');

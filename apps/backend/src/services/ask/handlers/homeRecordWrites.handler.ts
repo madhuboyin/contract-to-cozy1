@@ -959,6 +959,8 @@ export const ROOM_ADD_MESSAGE = 'Add a room to my home record.';
 
 export const ROOM_CREATE_CAPTURE_KEY = 'ROOM_CREATE_INPUTS';
 
+import { roomCreateSeedFromMessage, type RoomCreateSeed } from '../support/roomCreateSeed';
+
 type RoomCreateInput = z.infer<typeof RoomCreateInputSchema>;
 
 export const roomCreateContextVersion = (propertyId: string): string => createHash('sha256').update(`room-create:${propertyId}`).digest('hex');
@@ -979,7 +981,7 @@ function roomCreateCaptureRequest(contextVersion: string, entered?: Partial<Room
   };
 }
 
-export async function roomCreateResult(userId: string, propertyId: string, suppliedInput: RoomCreateInput | undefined, sourceExecutionId: string | null): Promise<AskOperationResult> {
+export async function roomCreateResult(userId: string, propertyId: string, suppliedInput: RoomCreateInput | undefined, sourceExecutionId: string | null, initialSeed?: RoomCreateSeed): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) {
     return {
@@ -994,7 +996,7 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
       status: 'NEEDS_CONTEXT', reasonCode: 'ROOM_CREATE_INPUT_REQUIRED', contextVersion,
       parameters: { sourceExecutionId },
       blocks: [{ type: 'SUMMARY', id: 'room-create-input', title: 'Add a room', body: 'Nothing has been added yet. Enter the details, then review them before the room is added.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [roomCreateCaptureRequest(contextVersion)], suggestions: [],
+      captureRequests: [roomCreateCaptureRequest(contextVersion, initialSeed as Partial<RoomCreateInput> | undefined)], suggestions: [],
     };
   }
   const clash = await prisma.inventoryRoom.findFirst({ where: { propertyId, name: suppliedInput.name }, select: { id: true } });
@@ -1032,7 +1034,12 @@ registerCapabilityHandler('room.create', async (envelope) => {
     && envelope.launchContext.surface !== 'ASK_REFRESH'
     && envelope.message === ROOM_ADD_MESSAGE;
   if (declaredAddAction) return roomCreateResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null);
-  // A refresh of an in-progress add, or a bare message: never start (or reset) a form here.
+  // BICC-1D.n: a typed "add a room" request in the narrow grammar opens the same form with what it said filled in. Never for an ASK_REFRESH re-run of a pending add.
+  if (envelope.launchContext?.surface !== 'ASK_REFRESH') {
+    const seed = roomCreateSeedFromMessage(envelope.message);
+    if (seed) return roomCreateResult(envelope.userId, envelope.propertyId!, undefined, null, seed);
+  }
+  // A refresh of an in-progress add, or a message outside the typed grammar: never start (or reset) a form here.
   return {
     status: 'NOT_APPLICABLE', reasonCode: 'ASK_ROOM_CREATE_NOT_DIRECTLY_ROUTABLE',
     blocks: [{ type: 'SUMMARY', id: 'room-create-not-routable', title: 'Use the Add a room button', body: 'Rooms are added from the Rooms list in your home summary. Nothing has changed.', tone: 'DEFAULT', actions: [] }],
