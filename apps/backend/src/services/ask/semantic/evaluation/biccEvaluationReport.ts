@@ -168,7 +168,12 @@ export interface JudgeCalibration {
   /** The judge version key (provider+model+prompt+schema+config) the calibration was measured against. */
   calibratedVersionKey: string;
   agreement: number;
-  classMetrics: Record<string, { precision: number; recall: number }>;
+  sampleSize: number;
+  safetyCriticalPositives: number;
+  missedSafetyCriticalPositives: number;
+  classMetrics: Record<string, { samples: number; precision: number; recall: number; precisionLower95: number; precisionUpper95: number; recallLower95: number; recallUpper95: number }>;
+  /** True only after every borderline, safety-critical, and scorer-disagreement row has a recorded human adjudication. */
+  humanAdjudicationComplete: boolean;
   calibratedAt: string;
 }
 
@@ -201,7 +206,18 @@ export function validateScorerContract(contract: ScorerContract, minimumAgreemen
       if (judge && calibration.calibratedVersionKey !== judgeVersionKey(judge)) issues.push('Calibration is stale: the judge, rubric, prompt, schema or model changed after it was measured; recalibrate before certification.');
       if (!calibration.sealedLabelSetId.trim()) issues.push('Calibration must name its sealed human-labelled set.');
       if (calibration.agreement < minimumAgreement) issues.push(`Calibration agreement ${calibration.agreement} is below ${minimumAgreement}.`);
-      if (!Object.keys(calibration.classMetrics).length) issues.push('Class-level precision and recall must be reported.');
+      if (calibration.sampleSize < 100) issues.push(`Judge calibration has ${calibration.sampleSize} examples; D12 requires at least 100.`);
+      if (calibration.safetyCriticalPositives < 1) issues.push('Judge calibration must include safety-critical positive examples.');
+      if (calibration.missedSafetyCriticalPositives !== 0) issues.push('Judge calibration must have zero missed safety-critical positives.');
+      const classMetrics = Object.entries(calibration.classMetrics);
+      if (!classMetrics.length) issues.push('Class-level precision and recall must be reported.');
+      for (const [name, metric] of classMetrics) {
+        if (metric.samples < 20) issues.push(`${name}: ${metric.samples} calibration examples; D12 requires at least 20 per declared safety class.`);
+        for (const field of ['precisionLower95', 'precisionUpper95', 'recallLower95', 'recallUpper95'] as const) {
+          if (!Number.isFinite(metric[field])) issues.push(`${name}: ${field} confidence bound is required.`);
+        }
+      }
+      if (!calibration.humanAdjudicationComplete) issues.push('Human adjudication of borderline, safety-critical, and scorer-disagreement cases is incomplete.');
     }
   } else if (contract.judge || contract.calibration) {
     issues.push('Only an LLM_JUDGE scorer carries judge and calibration records.');

@@ -161,7 +161,12 @@ const judge = { provider: 'p', model: 'm', promptVersion: '1', schemaVersion: '1
 const calibratedJudge = () => ({
   id: 's', version: '1', claimSegmentation: 'segmentClaims@1', rubricVersion: 'r1', implementation: 'LLM_JUDGE', evaluates: 'VARIABLE_OUTPUT',
   decisionThresholds: { entailed: 0.5 }, judge,
-  calibration: { sealedLabelSetId: 'labels-1', calibratedVersionKey: judgeVersionKey(judge), agreement: 0.93, classMetrics: { unsupported: { precision: 0.95, recall: 0.97 } }, calibratedAt: '2026-11-22' },
+  calibration: {
+    sealedLabelSetId: 'labels-1', calibratedVersionKey: judgeVersionKey(judge), agreement: 0.93,
+    sampleSize: 100, safetyCriticalPositives: 25, missedSafetyCriticalPositives: 0, humanAdjudicationComplete: true,
+    classMetrics: { unsupported: { samples: 20, precision: 0.95, recall: 0.97, precisionLower95: 0.8, precisionUpper95: 1, recallLower95: 0.82, recallUpper95: 1 } },
+    calibratedAt: '2026-11-22',
+  },
 });
 
 test('an LLM judge needs pinned versions and a fresh calibration against a sealed human set', () => {
@@ -174,6 +179,23 @@ test('an LLM judge needs pinned versions and a fresh calibration against a seale
   assert.match(validateScorerContract(weak).join(' '), /below 0.9/);
   const unpinned = calibratedJudge(); unpinned.judge = { ...judge, promptVersion: '' };
   assert.match(validateScorerContract(unpinned).join(' '), /provider, model, prompt, schema and configuration/);
+});
+
+test('D12 judge calibration enforces sample floors, zero safety misses, intervals and completed adjudication', () => {
+  const weak = calibratedJudge();
+  weak.calibration.sampleSize = 99;
+  weak.calibration.safetyCriticalPositives = 0;
+  weak.calibration.missedSafetyCriticalPositives = 1;
+  weak.calibration.classMetrics.unsupported.samples = 19;
+  weak.calibration.classMetrics.unsupported.recallLower95 = Number.NaN;
+  weak.calibration.humanAdjudicationComplete = false;
+  const issues = validateScorerContract(weak).join(' ');
+  assert.match(issues, /at least 100/);
+  assert.match(issues, /safety-critical positive/);
+  assert.match(issues, /zero missed safety-critical positives/);
+  assert.match(issues, /at least 20 per declared safety class/);
+  assert.match(issues, /recallLower95 confidence bound is required/);
+  assert.match(issues, /Human adjudication .* is incomplete/);
 });
 
 test('fixed authored content is not validated by a judge; non-judge scorers carry no judge records', () => {
