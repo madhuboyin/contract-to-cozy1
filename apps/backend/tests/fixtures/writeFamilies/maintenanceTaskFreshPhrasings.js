@@ -33,6 +33,11 @@ const WARRANTY_UPDATE = [
   'Change the expiration date of the Cinch warranty to 2028-01-15', 'Update the cost of the Choice warranty to $620', 'Correct the policy number on the Liberty warranty to LB-4471', 'The Amica warranty starts on 2026-03-01, not 2026-04-01',
   'Edit the Choice warranty', 'Please modify my Liberty warranty', 'Change the start date of the Cinch warranty to April 2, 2026', 'Fix the coverage details of the Amica warranty', 'Update the Choice warranty expiry to 12/31/2028', 'Change the Liberty warranty provider to Liberty Plus',
 ];
+// Added with the purchase-date measurement (written after the purchase-date rule was wired in; different dates and sentence shapes, not adjusted to the rules).
+const PURCHASE_DATE = [
+  'We bought our place on September 9, 2019', 'Set the home purchase date to 2016-11-02', 'Record that I purchased the house on 4/12/2014', 'Update my purchase date to January 3rd, 2018', 'Enter the purchase date of my property: 2012-08-08',
+  'Please change my home purchase date', 'The house purchase date is wrong, it was 2015-07-21', 'I closed on our home on 2020-12-15', 'Add the purchase date for my home', 'My purchase date should be May 5, 2013',
+];
 // None of these is a request to create, complete or change a task on the maintenance list, or to add an inventory item.
 const NEGATIVE = [
   'Complete my profile', 'Complete the purchase of the home', 'Mark my calendar for the closing date', 'I finished the renovation project', 'Add a task to my renovation project', 'Create a quote comparison for the roof',
@@ -41,5 +46,6 @@ const NEGATIVE = [
   'What is in the playroom?', 'Show me the rooms in my house', 'Delete the playroom', 'Which floor is the home office on?',
   'Rename the sunroom door to Patio Door', 'Rename the study guide to Final Notes', 'What is the name of my office?', 'Rename the loft ladder to Attic Ladder', 'Rename my playlist to Road Trip',
   'Show me the Cinch warranty', 'Delete the Liberty warranty', 'Update the warranty claim for the Choice plan', 'What does the Amica warranty cover?', 'File a claim on the Choice warranty',
+  'Set the purchase date for the refrigerator', 'What was the purchase date of my home?', 'We bought a new couch on 2021-05-05', 'Update my closing date to 2025-01-15', 'I bought the house recently',
 ];
-module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, NEGATIVE });
+module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, PURCHASE_DATE, NEGATIVE });

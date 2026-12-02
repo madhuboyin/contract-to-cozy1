@@ -18,6 +18,7 @@ import {
   HOME_JOURNEY_CAPTURE_KEY, HOME_JOURNEY_OPTIONS, HOME_JOURNEY_SET_MESSAGE, PURCHASE_DATE_CAPTURE_KEY, PURCHASE_DATE_SET_MESSAGE,
 } from '../support/homeSettingsConstants';
 import { humanDate } from '../askFormatting';
+import { purchaseDateSeedFromMessage } from '../support/purchaseDateSeed';
 import { upsertProfile } from '../../financing.service';
 import { updateJourneyOwnershipState } from '../../entryContext.service';
 
@@ -69,10 +70,11 @@ function purchaseDateCaptureRequest(contextVersion: string, entered?: { purchase
 }
 
 export async function purchaseDateResult(
-  userId: string, propertyId: string, suppliedInput: { purchaseDate: string } | undefined, sourceExecutionId: string | null,
+  userId: string, propertyId: string, suppliedInput: { purchaseDate: string } | undefined, sourceExecutionId: string | null, statedDate?: string,
 ): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
-  if (access.role === HouseholdRole.VIEWER) return permissionBlocked('purchase-date-permission', 'A contributor or owner can record the purchase date');
+  // The command floor is OWNER (the date is saved on the shared financing profile): a form a member could not save is never offered.
+  if (access.role !== HouseholdRole.OWNER) return permissionBlocked('purchase-date-permission', 'An owner can record the purchase date');
   const contextVersion = await purchaseDateContextVersion(propertyId);
   const current = await recordedPurchaseDay(propertyId);
   if (!suppliedInput) {
@@ -84,7 +86,7 @@ export async function purchaseDateResult(
         body: current ? `The recorded purchase date is ${humanDate(new Date(`${current}T12:00:00.000Z`))}. Nothing changes until you confirm.` : 'No purchase date is recorded for this home yet. Nothing is saved until you confirm.',
         tone: 'DEFAULT', actions: [],
       }],
-      captureRequests: [purchaseDateCaptureRequest(contextVersion, current ? { purchaseDate: current } : undefined)], suggestions: [],
+      captureRequests: [purchaseDateCaptureRequest(contextVersion, statedDate ? { purchaseDate: statedDate } : current ? { purchaseDate: current } : undefined)], suggestions: [],
     };
   }
   const expiresAt = new Date(Date.now() + CONFIRMATION_MINUTES * 60 * 1000);
@@ -113,17 +115,27 @@ registerCapabilityHandler('property-purchase-date.set', async (envelope) => {
     && envelope.launchContext.surface !== 'ASK_REFRESH'
     && envelope.message === PURCHASE_DATE_SET_MESSAGE;
   if (declared) return purchaseDateResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null);
-  // A refresh of an in-progress form, or a bare message: never start (or reset) a form here.
+  // BICC-1D.n: a typed purchase-date request in the narrow grammar opens the same form with the stated date filled in. Never for an ASK_REFRESH re-run of a pending form.
+  if (envelope.launchContext?.surface !== 'ASK_REFRESH') {
+    const seed = purchaseDateSeedFromMessage(envelope.message);
+    if (seed) return purchaseDateResult(envelope.userId, envelope.propertyId!, undefined, null, seed.purchaseDate);
+  }
+  // A refresh of an in-progress form, or a message outside the typed grammar: never start (or reset) a form here.
   return notRoutable('purchase-date-not-routable', 'Use the Add purchase date button',
     'The purchase date is recorded from the Add purchase date button on a maintenance answer that needs it. Nothing has changed.', 'ASK_PURCHASE_DATE_NOT_DIRECTLY_ROUTABLE');
 });
 
 async function confirmPurchaseDate(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
-  const { execution, userId, parameters } = ctx;
+  const { execution, userId, parameters, access } = ctx;
+  if (access.role !== HouseholdRole.OWNER) throw Object.assign(new Error('An owner is required to record the purchase date.'), { code: 'ASK_PERMISSION_REQUIRED' });
   const candidate = PurchaseDateInputSchema.safeParse(parameters.purchaseDateSet);
   if (!candidate.success) throw Object.assign(new Error('The purchase date to record is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
   const propertyId = execution.propertyId;
   const { purchaseDate } = candidate.data;
+  // The review was built against the date recorded then (and this home): a date recorded or changed since is not silently overwritten, unless it already holds the reviewed value (a retry of this same confirmation).
+  if ((await recordedPurchaseDay(propertyId)) !== purchaseDate && parameters.purchaseDateContextVersion !== await purchaseDateContextVersion(propertyId)) {
+    throw Object.assign(new Error('The recorded purchase date changed while confirmation was open. Review it and try again.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
+  }
   // Same-value upsert is a no-op, so a lease-reclaim retry of this confirmation records nothing twice.
   await upsertProfile(propertyId, { purchaseDate: new Date(`${purchaseDate}T12:00:00.000Z`).toISOString() }, { actor: { kind: 'USER', userId }, surface: 'ASK' });
   const label = humanDate(new Date(`${purchaseDate}T12:00:00.000Z`)) ?? purchaseDate;

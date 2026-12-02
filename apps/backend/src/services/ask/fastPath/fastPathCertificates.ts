@@ -63,7 +63,7 @@ export function isProvisionalReadOperation(operationId: AskOperationId, message?
  * or asks a question, writes nothing before the person confirms, and re-checks role, version and idempotency at confirmation (measured by tests/ask/writeFamilyMaintenanceTask*.test.js). A rule for any other write,
  * decision or workflow operation keeps the demoted behavior. Certification still matters for a rule that may claim a turn FINALLY (stage DETERMINISTIC); this only lets the proposal be offered.
  */
-export const PROVISIONAL_PROPOSAL_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'ROOM_CREATE', 'ROOM_RENAME', 'WARRANTY_UPDATE']);
+export const PROVISIONAL_PROPOSAL_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'ROOM_CREATE', 'ROOM_RENAME', 'WARRANTY_UPDATE', 'PROPERTY_PURCHASE_DATE_SET']);
 export const isProvisionalProposalOperation = (operationId: AskOperationId): boolean => PROVISIONAL_PROPOSAL_OPERATIONS.has(operationId);
 /** The rule that matched a resolution, from the generated manifest (a rule need not be a certifiable fast-path rule to be named in lineage). */
 export function ruleLineageOfResolution(resolution: object): { ruleId: string; version: string; status: 'DEMOTED' } | null {

@@ -82,17 +82,24 @@ test('purchase date: a refresh, a bare message, a wrong message or a viewer neve
   for (const [message, launchContext] of [
     [PURCHASE_DATE_SET_MESSAGE, { surface: 'ASK_REFRESH', operationId: 'PROPERTY_PURCHASE_DATE_SET' }],
     [PURCHASE_DATE_SET_MESSAGE, undefined],
-    ['record my purchase date', declared('PROPERTY_PURCHASE_DATE_SET')],
+    ['record the date', declared('PROPERTY_PURCHASE_DATE_SET')],
     [PURCHASE_DATE_SET_MESSAGE, declared('MAINTENANCE_STATUS')],
   ]) {
     const result = await capabilityInvoke('PROPERTY_PURCHASE_DATE_SET', envelope('PROPERTY_PURCHASE_DATE_SET', message, launchContext));
     assert.equal(result.reasonCode, 'ASK_PURCHASE_DATE_NOT_DIRECTLY_ROUTABLE', JSON.stringify(launchContext));
     assert.equal(result.captureRequests, undefined);
   }
+  // BICC-1D.n: a typed purchase-date request in the narrow grammar opens the same form (with the stated date), whatever surface it came from except a refresh.
+  const typed = await capabilityInvoke('PROPERTY_PURCHASE_DATE_SET', envelope('PROPERTY_PURCHASE_DATE_SET', 'Set my purchase date to 2020-03-01', undefined));
+  assert.equal(typed.status, 'NEEDS_CONTEXT');
+  assert.equal(typed.captureRequests[0].currentAnswer.purchaseDate.value, '2020-03-01');
   accessRole = 'VIEWER';
   const blocked = await capabilityInvoke('PROPERTY_PURCHASE_DATE_SET', envelope('PROPERTY_PURCHASE_DATE_SET', PURCHASE_DATE_SET_MESSAGE, declared('PROPERTY_PURCHASE_DATE_SET')));
   assert.equal(blocked.status, 'BLOCKED');
   assert.equal(blocked.captureRequests, undefined);
+  const blockedTyped = await capabilityInvoke('PROPERTY_PURCHASE_DATE_SET', envelope('PROPERTY_PURCHASE_DATE_SET', 'Set my purchase date to 2020-03-01', undefined));
+  assert.equal(blockedTyped.status, 'BLOCKED');
+  assert.equal(blockedTyped.captureRequests, undefined);
 });
 
 test('purchase date: only a real exact date on or before today is accepted, in the form answer and in the stored input', () => {
@@ -119,7 +126,7 @@ test('purchase date: a valid entry becomes a review card bound to the recorded d
 });
 
 test('purchase date: confirming writes only the purchase date through the financing service and reports a receipt', async () => {
-  const { result, artifactType, artifactId } = await confirm('PROPERTY_PURCHASE_DATE_SET', { purchaseDateSet: { purchaseDate: '2019-06-14' }, sourceExecutionId: 'source-1', confirmationVersion: 1 });
+  const { result, artifactType, artifactId } = await confirm('PROPERTY_PURCHASE_DATE_SET', { purchaseDateSet: { purchaseDate: '2019-06-14' }, purchaseDateContextVersion: await purchaseDateContextVersion('p1'), sourceExecutionId: 'source-1', confirmationVersion: 1 });
   assert.equal(calls.profile.length, 1);
   assert.deepEqual(calls.profile[0].slice(0, 2), ['p1', { purchaseDate: '2019-06-14T12:00:00.000Z' }], 'no other profile field is sent');
   assert.deepEqual(calls.profile[0][2], { actor: { kind: 'USER', userId: 'u1' }, surface: 'ASK' }, 'the canonical writer is told who writes and through which surface');
