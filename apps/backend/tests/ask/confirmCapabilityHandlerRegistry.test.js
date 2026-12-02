@@ -46,11 +46,11 @@ test('confirmAskExecution no longer branches on operationId for its write dispat
   assert.match(confirmBody, /await confirmCapabilityInvoke\(execution\.operationId as AskOperationId, \{/);
 });
 
-test('each of the 38 extracted confirm handler functions is registered exactly once, by its command\'s own declared adapterKey', () => {
-  const orchestrator = readAskOrchestratorSources();
+test('every confirmation command\'s adapterKey is registered exactly once, by the orchestrator or a handler file, as a named function or an inline one', () => {
+  const sources = readAskOrchestratorSources(); // the orchestrator plus every file under support/, handlers/ and execution/
   for (const definition of Object.values(ASK_DOMAIN_COMMAND_REGISTRY)) {
     const escapedKey = definition.adapterKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`registerConfirmCapabilityHandler\\('${escapedKey}', \\w+\\);`);
-    assert.match(orchestrator, pattern, `expected exactly one confirm handler registration for adapter "${definition.adapterKey}" (${definition.id})`);
+    const registrations = sources.match(new RegExp(`registerConfirmCapabilityHandler\\('${escapedKey}',`, 'g')) ?? [];
+    assert.equal(registrations.length, 1, `expected exactly one confirm handler registration for adapter "${definition.adapterKey}" (${definition.id}), found ${registrations.length}`);
   }
 });

@@ -46,9 +46,18 @@ This matrix records the current repository evidence. It does not waive a require
 - No provisional-read allowlist expansion is justified by this matrix.
 - A blocked certification gate remains a real program gap; it is not counted as failed engineering and not reported as passed.
 
-## Next engineering work that does not require a reviewer or provider
+## Engineering work status (updated 2026-12-02)
 
-1. Finish deterministic reach classifications for unavailable readers, intentional boundaries, relation/version reads, and list/filter/aggregate shapes.
-2. Add aggregate evaluation runners for compound facets, authored guidance/social turns, document injection isolation, write-family safety, and buyer fair-housing behavior.
-3. Close deterministic answer-mode, transport, document-lifecycle, and inline-action evidence gaps.
-4. Keep tuning corpora and permanent regressions current without creating or revealing a purported sealed shard.
+Done, as deterministic regression evidence only (none of it changes a gate state):
+
+1. Natural-language reach into every catalogue data point: 166-question implementer-authored tuning corpus (`tests/fixtures/askDataPointTuning.json`); the reach inventory reports 0 untuned points. Unavailable readers (0) and intentional boundaries are classified by `scripts/ask-bicc-reach-inventory.js`.
+2. Aggregate evaluators are driven by measured behaviour: compound facets, guidance, social turns, fair housing, document injection isolation, write families, and attachment answers (`attachmentAnswerCorrectness.test.js`, EVAL-009).
+3. A single deterministic aggregate report over the answer-mode and zero-tolerance suites: [`ASK_COZY_BICC_AGGREGATE_REPORT.md`](ASK_COZY_BICC_AGGREGATE_REPORT.md). It claims no gate: GATE-005 and GATE-006 stay `NOT_RUN` because they need sealed held-out and independent-review evidence.
+
+Still open and not an external dependency:
+
+- Routing into the 415-case home-record fidelity matrix, and relation/version, claim-child and aggregate read shapes.
+- Database-backed calculation coverage (GATE-004A2) and the document-lifecycle / transport evidence.
+- Compound-facet coverage: the real sweep still reports dropped facets.
+
+Keep tuning corpora and permanent regressions current without creating or revealing a purported sealed shard.
