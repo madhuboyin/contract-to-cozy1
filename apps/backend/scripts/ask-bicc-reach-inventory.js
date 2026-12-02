@@ -19,6 +19,11 @@ const { DATA_POINT_DEFINITIONS, resolveDataPoint } = ask('dataPoint/dataPointCat
 const { canonicalDataPointReaderEntities } = ask('dataPoint/dataPointReader.ts');
 const { QUERY_TEMPLATES } = ask('dataPoint/dataPointQueryPlan.ts');
 const { TIME_SERIES_REGISTRY, ABSENCE_REQUIREMENT_REGISTRY, CROSS_ENTITY_RELATION_REGISTRY, queryShapesEnabled } = ask('dataPoint/queryShapeRegistries.ts');
+const { SKILL_DEFINITIONS } = require(path.join(BACKEND, 'src/services/skills/skillRegistry.ts'));
+const { canonicalCapabilityRegistry } = require(path.join(BACKEND, 'src/productFramework/capabilities/canonicalCapabilityRegistry.ts'));
+const { CAPABILITY_SKILL_GUIDANCE_BRIDGE, ASK_OPERATION_CAPABILITY } = require(path.join(BACKEND, 'src/services/intelligence/capabilitySkillGuidanceBridge.registry.ts'));
+const { CARD_ENTRY_BINDINGS, ASK_DISCOVERY_BINDINGS, ASK_ADVERTISED_CARD_READ_CAPABILITY_IDS } = ask('askCapabilityBindings.ts');
+const { ASK_EXPLORER_ENTRIES, validateAskExplorerRegistry, validateAskCapabilityBindings } = ask('askExplorerRegistry.ts');
 
 const args = process.argv.slice(2);
 const val = (name) => (args.find((a) => a.startsWith(`--${name}=`)) ?? '').slice(name.length + 3) || null;
@@ -120,10 +125,46 @@ const capabilities = {
   writeCapableOperations: operations.filter((op) => isWriteCapableOperation(op.id)).length,
 };
 
+// ---------------- product capability, Skill and discovery surfaces (BICC-OPS-004) ----------------
+// These registries determine what Ask advertises and which governed Skill owns
+// execution. They are separate from adapter handlers and must be inventoried
+// explicitly so a green handler count cannot conceal discovery/binding drift.
+const canonicalCapabilityIds = canonicalCapabilityRegistry.capabilities.map((capability) => capability.id).sort();
+const skillRows = Object.values(SKILL_DEFINITIONS).map((skill) => ({
+  id: skill.id, version: skill.version, status: skill.operationalStatus,
+  operationIds: skill.operations.map((operation) => operation.operationId).sort(),
+  consumers: skill.consumerPolicy.map((policy) => policy.consumer).sort(),
+})).sort((a, b) => a.id.localeCompare(b.id));
+const bridgeCapabilityIds = CAPABILITY_SKILL_GUIDANCE_BRIDGE.map((entry) => entry.capabilityId).sort();
+const bridgeOperationIds = Object.keys(ASK_OPERATION_CAPABILITY).sort();
+const discovery = {
+  cardBindings: Object.keys(CARD_ENTRY_BINDINGS).length,
+  advertisedCardReads: ASK_ADVERTISED_CARD_READ_CAPABILITY_IDS.length,
+  reviewedBindings: ASK_DISCOVERY_BINDINGS.length,
+  derivedExplorerEntries: ASK_EXPLORER_ENTRIES.length,
+  boundCapabilityIds: [...new Set(ASK_DISCOVERY_BINDINGS.map((binding) => binding.capabilityId))].sort(),
+  bindingIssues: [...validateAskCapabilityBindings(), ...validateAskExplorerRegistry()].sort(),
+};
+const productSurfaces = {
+  canonicalCapabilities: canonicalCapabilityIds.length,
+  canonicalCapabilityIds,
+  skills: { total: skillRows.length, enabled: skillRows.filter((skill) => skill.status === 'ENABLED').length, rows: skillRows },
+  bridge: {
+    entries: CAPABILITY_SKILL_GUIDANCE_BRIDGE.length,
+    capabilityIds: bridgeCapabilityIds,
+    operationIds: bridgeOperationIds,
+    canonicalCapabilitiesWithoutBridge: canonicalCapabilityIds.filter((id) => !bridgeCapabilityIds.includes(id)),
+    bridgeCapabilitiesNotCanonical: bridgeCapabilityIds.filter((id) => !canonicalCapabilityIds.includes(id)),
+    operationsWithoutCapability: operations.map((operation) => operation.id).filter((id) => !bridgeOperationIds.includes(id)),
+  },
+  discovery,
+};
+
 const inventory = {
   scope: 'DETERMINISTIC_REACH_EVIDENCE_NO_GATE_CLAIMED',
   operations: { total: operations.length, byRoute: routeCounts, rows: operations },
   capabilities,
+  productSurfaces,
   dataPoints: {
     total: dataPoints.length, byCatalogueProbeStatus: statusCounts, duplicateIds: ids.length - new Set(ids).size,
     untuned: dataPoints.filter((p) => !p.tunedQuestions).length,
@@ -168,7 +209,16 @@ if (val('md')) {
     `- Write-capable operations (preview or confirmation first): **${capabilities.writeCapableOperations}**.`,
     `- Operations by declared effect: ${Object.entries(capabilities.operationsByEffect).map(([k, v]) => `${k} ${v}`).join(', ')}.`,
     `- Adapters shared by more than one operation: **${capabilities.adaptersSharedByOperations.length}**${capabilities.adaptersSharedByOperations.length ? ` (${capabilities.adaptersSharedByOperations.map((entry) => `\`${entry.adapter}\` ← ${entry.operations.join(', ')}`).join('; ')})` : ''}.`, '',
-    '## 7. Limits', '',
+    '## 7. Skills, capability cards and discovery bindings', '',
+    'Generated from the canonical capability registry, Skill registry, capability-to-Skill guidance bridge, card bindings and reviewed explorer bindings.', '',
+    `- Canonical capabilities: **${productSurfaces.canonicalCapabilities}**; governed Skills: **${productSurfaces.skills.total}** (${productSurfaces.skills.enabled} enabled).`,
+    `- Capability/Skill guidance bridge entries: **${productSurfaces.bridge.entries}**; mapped operations: **${productSurfaces.bridge.operationIds.length}**.`,
+    `- Canonical capabilities without a bridge entry: **${productSurfaces.bridge.canonicalCapabilitiesWithoutBridge.length}**${productSurfaces.bridge.canonicalCapabilitiesWithoutBridge.length ? ` (${productSurfaces.bridge.canonicalCapabilitiesWithoutBridge.map((id) => `\`${id}\``).join(', ')})` : ''}.`,
+    `- Bridge entries without a canonical capability: **${productSurfaces.bridge.bridgeCapabilitiesNotCanonical.length}**${productSurfaces.bridge.bridgeCapabilitiesNotCanonical.length ? ` (${productSurfaces.bridge.bridgeCapabilitiesNotCanonical.map((id) => `\`${id}\``).join(', ')})` : ''}.`,
+    `- Registered operations without a capability mapping: **${productSurfaces.bridge.operationsWithoutCapability.length}**. These remain visible findings; internal boundaries and generic operations are not silently assigned to a product capability.`,
+    `- Capability-card bindings: **${discovery.cardBindings}**; advertised card reads: **${discovery.advertisedCardReads}**; reviewed discovery bindings: **${discovery.reviewedBindings}**; derived explorer entries: **${discovery.derivedExplorerEntries}**.`,
+    `- Binding validation issues: **${discovery.bindingIssues.length}**${discovery.bindingIssues.length ? ` (${discovery.bindingIssues.join('; ')})` : ''}.`, '',
+    '## 8. Limits', '',
     '- Probes are generated from the catalogue itself, so they measure whether the catalogue can reach its own entries, not whether real homeowner phrasings do (that is the held-out measure, `BICC-GATE-001`/`-003`).',
     '- Entity-level data reachability (which database entities Ask can read) is measured separately by `scripts/ask-data-reachability.js`.',
     '- Missing catalogue entries require a separately approved product denominator; this generator does not infer desired fields from the database schema.',
@@ -179,4 +229,5 @@ if (val('md')) {
 console.log(`operations ${operations.length} (${Object.entries(routeCounts).map(([k, v]) => `${k} ${v}`).join(', ')})`);
 console.log(`data points ${dataPoints.length} (${Object.entries(statusCounts).map(([k, v]) => `${k} ${v}`).join(', ')}); untuned ${inventory.dataPoints.untuned}`);
 console.log(`capabilities: ${capabilities.registeredHandlers} handlers, ${capabilities.operationsWithoutHandler.length} operations without a handler, ${capabilities.handlersNoOperationUses.length} unused handlers`);
+console.log(`product surfaces: ${productSurfaces.canonicalCapabilities} canonical capabilities, ${productSurfaces.skills.total} skills, ${productSurfaces.bridge.entries} bridge entries, ${discovery.reviewedBindings} discovery bindings`);
 console.log(`missing targets ${inventory.missingTargets.length}`);

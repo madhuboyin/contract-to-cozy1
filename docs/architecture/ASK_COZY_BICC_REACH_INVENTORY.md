@@ -56,7 +56,19 @@ Generated from the capability-handler registry and the operation definitions (BI
 - Operations by declared effect: BOUNDARY 3, READ 101, WRITE 128.
 - Adapters shared by more than one operation: **0**.
 
-## 7. Limits
+## 7. Skills, capability cards and discovery bindings
+
+Generated from the canonical capability registry, Skill registry, capability-to-Skill guidance bridge, card bindings and reviewed explorer bindings.
+
+- Canonical capabilities: **51**; governed Skills: **45** (45 enabled).
+- Capability/Skill guidance bridge entries: **45**; mapped operations: **97**.
+- Canonical capabilities without a bridge entry: **6** (`appreciation`, `documents`, `energy`, `financing`, `reserve-fund`, `visual-inspector`).
+- Bridge entries without a canonical capability: **0**.
+- Registered operations without a capability mapping: **135**. These remain visible findings; internal boundaries and generic operations are not silently assigned to a product capability.
+- Capability-card bindings: **40**; advertised card reads: **30**; reviewed discovery bindings: **60**; derived explorer entries: **60**.
+- Binding validation issues: **0**.
+
+## 8. Limits
 
 - Probes are generated from the catalogue itself, so they measure whether the catalogue can reach its own entries, not whether real homeowner phrasings do (that is the held-out measure, `BICC-GATE-001`/`-003`).
 - Entity-level data reachability (which database entities Ask can read) is measured separately by `scripts/ask-data-reachability.js`.

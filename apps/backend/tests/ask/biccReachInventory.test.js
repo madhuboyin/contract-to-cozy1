@@ -8,6 +8,11 @@ require('ts-node/register');
 
 const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
 const { DATA_POINT_DEFINITIONS } = require('../../src/services/ask/dataPoint/dataPointCatalogue.ts');
+const { SKILL_DEFINITIONS } = require('../../src/services/skills/skillRegistry.ts');
+const { canonicalCapabilityRegistry } = require('../../src/productFramework/capabilities/canonicalCapabilityRegistry.ts');
+const { CAPABILITY_SKILL_GUIDANCE_BRIDGE, ASK_OPERATION_CAPABILITY } = require('../../src/services/intelligence/capabilitySkillGuidanceBridge.registry.ts');
+const { CARD_ENTRY_BINDINGS, ASK_DISCOVERY_BINDINGS, ASK_ADVERTISED_CARD_READ_CAPABILITY_IDS } = require('../../src/services/ask/askCapabilityBindings.ts');
+const { ASK_EXPLORER_ENTRIES } = require('../../src/services/ask/askExplorerRegistry.ts');
 
 // BICC-1A.1 / BICC-OPS-004: the reach inventory is generated from the registries and is internally consistent.
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'reach-')), 'inventory.json');
@@ -87,4 +92,20 @@ test('the capability counts are generated from the registries and agree with the
   assert.equal(Object.values(c.operationsByEffect).reduce((n, v) => n + v, 0), inventory.operations.total);
   assert.ok(c.writeCapableOperations > 0 && c.writeCapableOperations <= inventory.operations.total);
   assert.ok(c.registeringFiles > 0);
+});
+
+test('Skills, canonical capabilities, cards and reviewed discovery bindings are generated from their authoritative registries', () => {
+  const surfaces = inventory.productSurfaces;
+  assert.equal(surfaces.canonicalCapabilities, canonicalCapabilityRegistry.capabilities.length);
+  assert.deepEqual(surfaces.canonicalCapabilityIds, canonicalCapabilityRegistry.capabilities.map((capability) => capability.id).sort());
+  assert.equal(surfaces.skills.total, Object.keys(SKILL_DEFINITIONS).length);
+  assert.equal(surfaces.skills.enabled, Object.values(SKILL_DEFINITIONS).filter((skill) => skill.operationalStatus === 'ENABLED').length);
+  assert.deepEqual(surfaces.skills.rows.map((skill) => skill.id), Object.values(SKILL_DEFINITIONS).map((skill) => skill.id).sort());
+  assert.equal(surfaces.bridge.entries, CAPABILITY_SKILL_GUIDANCE_BRIDGE.length);
+  assert.deepEqual(surfaces.bridge.operationIds, Object.keys(ASK_OPERATION_CAPABILITY).sort());
+  assert.equal(surfaces.discovery.cardBindings, Object.keys(CARD_ENTRY_BINDINGS).length);
+  assert.equal(surfaces.discovery.advertisedCardReads, ASK_ADVERTISED_CARD_READ_CAPABILITY_IDS.length);
+  assert.equal(surfaces.discovery.reviewedBindings, ASK_DISCOVERY_BINDINGS.length);
+  assert.equal(surfaces.discovery.derivedExplorerEntries, ASK_EXPLORER_ENTRIES.length);
+  assert.deepEqual(surfaces.discovery.bindingIssues, []);
 });
