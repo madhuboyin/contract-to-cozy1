@@ -185,7 +185,6 @@ register([
   'HOME_BRIEFING_SHARE_COMMAND',
   'HOME_HABITS_GENERATE',
   'HOME_HABIT_PREFERENCES_COMMAND',
-  'HOME_HABIT_UPDATE',
   'HOME_JOURNEY_SET',
   'HOME_PLANT_ADD',
   'HOME_RECORD_STATE_COMMAND',
@@ -230,6 +229,7 @@ register([
 // Homeowner commands that a declared action OR a deterministic typed pattern can reach (never fuzzy retrieval).
 register([
   'HOME_RECORD_EXPORT_SHARE',
+  'HOME_HABIT_UPDATE',
   'MATERIAL_SPEC_UPDATE',
   'NEGOTIATION_SHIELD_CASE_START',
   'NOTIFICATION_SETTINGS_COMMAND',

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 require('ts-node/register');
+const { habitUpdateRequestFromMessage, matchHabitsBySubject } = require('../../src/services/ask/support/habitUpdateSeed.ts');
 
 // Home Habit Coach inline review + confirmed actions. The service, analytics and property access are replaced with
 // recording fakes, so the real registered handlers run without a database; the fake prisma throws on any model it was
@@ -263,8 +264,10 @@ test('the habit command is confirmation-gated, contributor-floor, and unreachabl
   const command = getAskDomainCommandByOperation('HOME_HABIT_UPDATE');
   assert.equal(command.roleFloor, 'CONTRIBUTOR');
   assert.equal(command.adapterKey, 'home-habits.update');
+  // BICC-1D.n: a typed habit request can route here, but the pinned button messages name no habit ("this habit"), so typed they match none and open no confirmation.
   for (const message of Object.values(HABIT_ACTION_MESSAGES)) {
-    assert.notEqual(resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId, 'HOME_HABIT_UPDATE', message);
+    assert.equal(habitUpdateRequestFromMessage(message)?.subject, '', message);
+    assert.deepEqual(matchHabitsBySubject(habitUpdateRequestFromMessage(message).subject, [{ title: 'Gutter cleaning' }]), [], message);
   }
 });
 

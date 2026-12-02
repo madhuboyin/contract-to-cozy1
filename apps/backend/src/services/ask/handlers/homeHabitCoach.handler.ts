@@ -13,6 +13,7 @@ import { ensurePropertyAccess } from '../askHandlerSupport';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsFeature, AnalyticsModule } from '../../analytics';
 import { HomeHabitCoachService } from '../../homeHabitCoach/homeHabitCoachService';
+import { habitUpdateRequestFromMessage, matchHabitsBySubject } from '../support/habitUpdateSeed';
 import { HOME_HABITS_GENERATE_ACTION_ID, HOME_HABITS_GENERATE_MESSAGE } from '../support/homeToolRunConstants';
 
 // Home Habit Coach capability-card slice (FRD v1.53): the fifth new operation for a capability with none. Reads
@@ -320,26 +321,17 @@ const HABIT_ACTION_REVIEW: Record<HabitAction, { description: string; consent: s
   DISMISS: { description: 'This stops the Home Habit Coach from suggesting this habit.', consent: 'I do not want this habit suggested for my home.' },
 };
 
-async function homeHabitUpdateResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
-  const access = await ensurePropertyAccess(userId, propertyId);
-  const action = habitActionFromMessage(message);
-  const habitId = launchContext?.entityType === HOME_HABIT_ENTITY_TYPE ? launchContext.entityId : null;
-  const declared = launchContext?.operationId === 'HOME_HABIT_UPDATE' && launchContext.surface !== 'ASK_REFRESH' && action && habitId;
-  // A refresh, or a message outside the declared actions, must never start a confirmation.
-  if (!declared || !action || !habitId) return habitWriteBoundary('Use the habit\'s buttons', 'Open a habit with Review, then choose what to do with it. Nothing has changed.', 'NOT_APPLICABLE', 'ASK_HOME_HABIT_NOT_DIRECTLY_ROUTABLE');
-  if (access.role === HouseholdRole.VIEWER) return habitWriteBoundary('A contributor or owner can change habits', 'Your role can view habits but not change them. Nothing has changed.', 'BLOCKED', 'ASK_PERMISSION_REQUIRED');
-  const habit = await loadHabit(propertyId, habitId);
-  if (!habit) return habitWriteBoundary('This habit is no longer available', 'It may have been removed or replaced. Nothing has changed.', 'NOT_APPLICABLE', 'HOME_HABIT_NOT_FOUND');
-  if (!habitActionsAllowed(habit).includes(action)) {
-    return habitWriteBoundary(habit.linkedMaintenanceTaskId ? 'This habit is in your maintenance routine' : 'That is not available for this habit right now', habit.linkedMaintenanceTaskId ? 'Its schedule and completion are tracked as a maintenance task. Nothing has changed.' : 'Its status changed or it is not eligible for that action. Nothing has changed.', 'BLOCKED', 'HOME_HABIT_ACTION_NOT_ALLOWED');
-  }
-  const title = habit.titleOverride || habit.habitTemplate?.title || 'Home habit';
+const habitTitle = (habit: any): string => habit.titleOverride || habit.habitTemplate?.title || 'Home habit';
+
+// The confirmation for one action on one loaded habit: the same card a habit's button opens and a typed request opens.
+function habitConfirmationResult(habit: any, action: HabitAction, sourceExecutionId: string | null): AskOperationResult {
+  const title = habitTitle(habit);
   const label = HABIT_ACTION_LABELS[action];
   const contextVersion = homeHabitContextVersion(habit);
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'HOME_HABIT_CONFIRMATION_REQUIRED', contextVersion,
-    parameters: { homeHabitId: habit.id, homeHabitAction: action, homeHabitContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
+    parameters: { homeHabitId: habit.id, homeHabitAction: action, homeHabitContextVersion: contextVersion, sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'home-habit-review-confirm', title: `Review: ${label.toLowerCase()}`, body: `Nothing has changed yet. ${HABIT_ACTION_REVIEW[action].description}`, tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `home-habit-${habit.id}-1`, version: 1, title: `${label}: ${title}?`, description: HABIT_ACTION_REVIEW[action].description,
@@ -348,6 +340,51 @@ async function homeHabitUpdateResult(userId: string, propertyId: string, message
     },
     suggestions: [],
   };
+}
+
+const habitNotAvailable = (habit: any) => habitWriteBoundary(
+  habit.linkedMaintenanceTaskId ? 'This habit is in your maintenance routine' : 'That is not available for this habit right now',
+  habit.linkedMaintenanceTaskId ? 'Its schedule and completion are tracked as a maintenance task. Nothing has changed.' : 'Its status changed or it is not eligible for that action. Nothing has changed.',
+  'BLOCKED', 'HOME_HABIT_ACTION_NOT_ALLOWED',
+);
+
+// BICC-1D.n: a typed request ("Snooze the gutter cleaning habit") names the habit in words. One match opens the same confirmation; no match or several is a boundary that lists the person's own habits, never a guess.
+async function typedHabitUpdateResult(propertyId: string, message: string): Promise<AskOperationResult> {
+  const request = habitUpdateRequestFromMessage(message);
+  if (!request) return habitWriteBoundary('Use the habit\'s buttons', 'Open a habit with Review, then choose what to do with it. Nothing has changed.', 'NOT_APPLICABLE', 'ASK_HOME_HABIT_NOT_DIRECTLY_ROUTABLE');
+  const view = await new HomeHabitCoachService().listActiveHabits(propertyId, { includeSnoozed: true, limit: HOME_HABITS_ASK_LIMIT });
+  const habits = ((view.habits ?? []) as any[]).map((habit) => ({ habit, title: habitTitle(habit) }));
+  const matches = matchHabitsBySubject(request.subject, habits);
+  if (matches.length !== 1) {
+    const names = habits.slice(0, 8).map((entry) => entry.title).join(', ');
+    return habitWriteBoundary(
+      matches.length === 0 ? 'Which habit?' : 'Which of these habits?',
+      `${matches.length === 0 ? 'I could not match that to one of your habits.' : `${matches.map((entry) => entry.title).join(', ')} all fit.`} ${names ? `Your habits: ${names}.` : 'You have no suggested habits right now.'} Nothing has changed.`,
+      'NOT_APPLICABLE', matches.length === 0 ? 'HOME_HABIT_NOT_FOUND' : 'HOME_HABIT_AMBIGUOUS',
+    );
+  }
+  const habit = await loadHabit(propertyId, matches[0].habit.id);
+  if (!habit) return habitWriteBoundary('This habit is no longer available', 'It may have been removed or replaced. Nothing has changed.', 'NOT_APPLICABLE', 'HOME_HABIT_NOT_FOUND');
+  if (!habitActionsAllowed(habit).includes(request.action)) return habitNotAvailable(habit);
+  return habitConfirmationResult(habit, request.action, null);
+}
+
+async function homeHabitUpdateResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
+  const access = await ensurePropertyAccess(userId, propertyId);
+  const action = habitActionFromMessage(message);
+  const habitId = launchContext?.entityType === HOME_HABIT_ENTITY_TYPE ? launchContext.entityId : null;
+  const declared = launchContext?.operationId === 'HOME_HABIT_UPDATE' && launchContext.surface !== 'ASK_REFRESH' && action && habitId;
+  if (!declared || !action || !habitId) {
+    // A refresh must never start a confirmation; a typed message in the narrow grammar may.
+    if (launchContext?.surface === 'ASK_REFRESH') return habitWriteBoundary('Use the habit\'s buttons', 'Open a habit with Review, then choose what to do with it. Nothing has changed.', 'NOT_APPLICABLE', 'ASK_HOME_HABIT_NOT_DIRECTLY_ROUTABLE');
+    if (access.role === HouseholdRole.VIEWER) return habitWriteBoundary('A contributor or owner can change habits', 'Your role can view habits but not change them. Nothing has changed.', 'BLOCKED', 'ASK_PERMISSION_REQUIRED');
+    return typedHabitUpdateResult(propertyId, message);
+  }
+  if (access.role === HouseholdRole.VIEWER) return habitWriteBoundary('A contributor or owner can change habits', 'Your role can view habits but not change them. Nothing has changed.', 'BLOCKED', 'ASK_PERMISSION_REQUIRED');
+  const habit = await loadHabit(propertyId, habitId);
+  if (!habit) return habitWriteBoundary('This habit is no longer available', 'It may have been removed or replaced. Nothing has changed.', 'NOT_APPLICABLE', 'HOME_HABIT_NOT_FOUND');
+  if (!habitActionsAllowed(habit).includes(action)) return habitNotAvailable(habit);
+  return habitConfirmationResult(habit, action, launchContext?.sourceExecutionId ?? null);
 }
 
 registerCapabilityHandler('home-habits.update', async (envelope) => homeHabitUpdateResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.launchContext));

@@ -1,5 +1,6 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
 import { isPurchaseDateRequest } from './support/purchaseDateSeed';
+import { isHabitUpdateRequest } from './support/habitUpdateSeed';
 import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roomRenameSeed';
 import { WARRANTY_EDIT_NAMED_REQUEST, WARRANTY_FIELD_WRONG_REQUEST } from './support/warrantyUpdateSeed';
 import { parseInventoryAttributeFilter } from './support/inventoryAttributeFilter';
@@ -1853,6 +1854,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if (hvacDecisionStartPattern.test(message)) {
     return resolved('HVAC_DECISION_START', 0.96, 'DET_HVAC_DECISION_START_01');
+  }
+  // BICC-1D.n: a typed habit request that says "habit" ("Snooze the gutter cleaning habit", "Mark the filter habit done"); decided before the maintenance task rules, which would otherwise claim "mark ... done" and "add ... to my routine".
+  if (isHabitUpdateRequest(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('HOME_HABIT_UPDATE', 0.97, 'DET_HOME_HABIT_UPDATE_01');
   }
   // BICC-1D.n: a typed purchase-date request ("Set my purchase date to ...", "I bought the house on ...") opens the purchase-date form; decided before the generic correction and lookup rules.
   if (isPurchaseDateRequest(message) && !explicitCapabilityPattern.test(message)) {
