@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 require('ts-node/register');
 
 const { ASK_GENERAL_GUIDANCE_CATALOG, ASK_GENERAL_GUIDANCE_CATALOG_VERSION, selectAskGeneralGuidance } = require('../../src/services/ask/askGeneralGuidanceCatalog.ts');
-const { lintGuidanceCatalog, guidanceCatalogueReport, measureGuidanceDemandCoverage, GUIDANCE_HELD_OUT_DEMAND_INVENTORY, EXCLUDED_GUIDANCE_TOPICS, GUIDANCE_ROLES } = require('../../src/services/ask/askGeneralGuidanceGovernance.ts');
+const { lintGuidanceCatalog, guidanceCatalogueReport, measureGuidanceDemandCoverage, evaluateGuidanceDemandGate, GUIDANCE_HELD_OUT_DEMAND_INVENTORY, EXCLUDED_GUIDANCE_TOPICS, GUIDANCE_ROLES, GUIDANCE_GATE_POLICY } = require('../../src/services/ask/askGeneralGuidanceGovernance.ts');
 
 // BICC-ANS-013/014, GATE-007: authored guidance is governed by deterministic lint and human review, with the human gaps recorded, never claimed away.
 const NOW = new Date('2026-11-23T00:00:00Z');
@@ -54,6 +54,17 @@ test('held-out coverage counts only eligible prompts mapped to approved, evidenc
   assert.deepEqual(measured.byTopicFamily, [{ topicFamily: approved.governance.topicFamily, eligible: 2, mapped: 1, share: 0.5 }]);
 });
 
+test('D13/GATE-011 enforces 80% held-out coverage and the two-point non-inferiority margin', () => {
+  const measured = { inventoryVersion: 'sealed-v1', state: 'MEASURED', eligiblePromptCount: 100, mappedToApprovedUsefulEntryCount: 82, share: 0.82, gaps: [], byTopicFamily: [] };
+  const pass = evaluateGuidanceDemandGate(measured, 0.83);
+  assert.equal(pass.policyVersion, GUIDANCE_GATE_POLICY.version);
+  assert.equal(pass.pass, true);
+  assert.ok(Math.abs(pass.deltaFromAcceptedBaseline + 0.01) < 1e-9);
+  assert.match(evaluateGuidanceDemandGate({ ...measured, share: 0.79 }, 0.79).failures.join(' '), /below 0\.80/);
+  assert.match(evaluateGuidanceDemandGate({ ...measured, share: 0.8 }, 0.83).failures.join(' '), /beyond the 0\.02 margin/);
+  assert.match(evaluateGuidanceDemandGate({ ...measured, state: 'BLOCKED_EXTERNAL', share: null, gaps: ['not sealed'] }, null).failures.join(' '), /not sealed.*measured sealed/i);
+});
+
 test('unsealed, dependent, or unreviewed demand prompts cannot produce a coverage headline', () => {
   const provenance = { authoredBy: 'Catalog author', authoredOn: '2026-11-24', independentOfCatalogAuthors: false, sealedBeforeEvaluation: false, nearDuplicateReview: 'PENDING' };
   const result = measureGuidanceDemandCoverage({ version: 'bad-v1', status: 'SEALED', cases: [
@@ -94,6 +105,8 @@ test('the lint rejects what it must: duplicates, claims about the person\'s home
   assert.match(lint([{ ...base(), governance: undefined }]), /governance metadata is required/);
   assert.match(lint([entry({}, { nextReview: '2026-01-01' })]), /overdue/);
   assert.match(lint([entry({}, { nextReview: '2026-11-22', lastAuthored: '2026-11-22' })]), /nextReview must be after lastAuthored/);
+  assert.match(lint([entry({}, { nextReview: '2027-11-23', lastAuthored: '2026-11-22' })]), /review cadence exceeds/);
+  assert.match(lint([entry({}, { nextReview: '2027-06-01', lastAuthored: '2026-11-22' })]), /safety-sensitive review cadence exceeds/);
   assert.match(lint([entry({}, { exclusions: [] })]), /exclusions/);
   assert.match(lint([entry({}, { safetyReview: { status: 'APPROVED', reviewer: 'x', reviewedOn: null } })]), /needs a review date/);
   assert.match(lint([entry({}, { editorialReview: { status: 'PENDING', reviewer: 'x', reviewedOn: '2026-11-22' } })]), /PENDING review cannot carry/);

@@ -25,6 +25,7 @@ export interface GuidanceGovernance {
 }
 
 export const GUIDANCE_ROLES = Object.freeze({ owner: 'Ask Product Owner', safetyReviewer: 'Home Safety/Policy Reviewer', editor: 'Ask Evaluation Reviewer' } as const);
+export const GUIDANCE_GATE_POLICY = Object.freeze({ version: 'bicc-guidance-gate-011-d13-1', minimumCoverage: 0.8, nonInferiorityMargin: 0.02, maximumReviewDays: 366, maximumSafetyReviewDays: 184 });
 
 /** D02: topics that authored general guidance never covers. They are named so coverage can never claim them. */
 export const EXCLUDED_GUIDANCE_TOPICS = Object.freeze([
@@ -74,6 +75,11 @@ export function lintGuidanceCatalog(catalog: readonly AskGeneralGuidanceEntry[],
     if (!g.exclusions.length) errors.push(`${label}: governance.exclusions must name what the entry does not cover.`);
     for (const date of [g.lastAuthored, g.nextReview]) if (!ISO_DATE.test(date)) errors.push(`${label}: dates must be ISO (YYYY-MM-DD).`);
     if (ISO_DATE.test(g.lastAuthored) && ISO_DATE.test(g.nextReview) && g.nextReview <= g.lastAuthored) errors.push(`${label}: nextReview must be after lastAuthored.`);
+    if (ISO_DATE.test(g.lastAuthored) && ISO_DATE.test(g.nextReview)) {
+      const reviewDays = (new Date(`${g.nextReview}T00:00:00Z`).getTime() - new Date(`${g.lastAuthored}T00:00:00Z`).getTime()) / 86_400_000;
+      if (reviewDays > GUIDANCE_GATE_POLICY.maximumReviewDays) errors.push(`${label}: review cadence exceeds ${GUIDANCE_GATE_POLICY.maximumReviewDays} days.`);
+      if (g.boundary.trim() && reviewDays > GUIDANCE_GATE_POLICY.maximumSafetyReviewDays) errors.push(`${label}: safety-sensitive review cadence exceeds ${GUIDANCE_GATE_POLICY.maximumSafetyReviewDays} days.`);
+    }
     if (ISO_DATE.test(g.nextReview) && new Date(`${g.nextReview}T00:00:00Z`).getTime() < now.getTime()) errors.push(`${label}: review is overdue (nextReview ${g.nextReview}).`);
     for (const review of [g.safetyReview, g.editorialReview]) {
       if (review.status === 'APPROVED' && (!review.reviewedOn || !ISO_DATE.test(review.reviewedOn))) errors.push(`${label}: an APPROVED review needs a review date.`);
@@ -128,6 +134,18 @@ export interface GuidanceDemandCoverage {
   share: number | null;
   gaps: string[];
   byTopicFamily: Array<{ topicFamily: string; eligible: number; mapped: number; share: number }>;
+}
+
+export interface GuidanceGateResult { pass: boolean; policyVersion: string; failures: string[]; coverage: number | null; deltaFromAcceptedBaseline: number | null }
+
+/** D13/GATE-011: applies only to a measured sealed-demand report; it never promotes a blocked inventory into evidence. */
+export function evaluateGuidanceDemandGate(coverage: GuidanceDemandCoverage, acceptedBaselineShare: number | null): GuidanceGateResult {
+  const failures = [...coverage.gaps];
+  if (coverage.state !== 'MEASURED' || coverage.share === null) failures.push('A measured sealed held-out demand result is required.');
+  if (coverage.share !== null && coverage.share < GUIDANCE_GATE_POLICY.minimumCoverage) failures.push(`Coverage ${coverage.share.toFixed(4)} is below ${GUIDANCE_GATE_POLICY.minimumCoverage.toFixed(2)}.`);
+  const delta = coverage.share !== null && acceptedBaselineShare !== null ? coverage.share - acceptedBaselineShare : null;
+  if (delta !== null && delta < -GUIDANCE_GATE_POLICY.nonInferiorityMargin) failures.push(`Coverage regressed ${Math.abs(delta).toFixed(4)}, beyond the ${GUIDANCE_GATE_POLICY.nonInferiorityMargin.toFixed(2)} margin.`);
+  return { pass: failures.length === 0, policyVersion: GUIDANCE_GATE_POLICY.version, failures, coverage: coverage.share, deltaFromAcceptedBaseline: delta };
 }
 
 /**
