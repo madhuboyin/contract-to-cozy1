@@ -37,6 +37,25 @@
   "BUYER_PLAN_STATUS": [
    "how is my home purchase going"
   ],
+  "BUYER_TASK_COMPLETE": [
+   "check off the appraisal task",
+   "complete the lender document item",
+   "i finished the walkthrough task",
+   "mark my closing task done",
+   "tick off the homeowners insurance task"
+  ],
+  "BUYER_TASK_CREATE": [
+   "add a closing task to get the survey done",
+   "add a task to my closing checklist",
+   "add custom closing task",
+   "new closing task call the utilities"
+  ],
+  "BUYER_TASK_UPDATE": [
+   "move the appraisal task to friday",
+   "push the survey task out a week",
+   "reassign the title task to my agent",
+   "reschedule my closing task"
+  ],
   "BUYER_WALKTHROUGH_READINESS": [
    "prepare me for the walkthrough",
    "walkthrough checklist"

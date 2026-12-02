@@ -30,6 +30,7 @@ import { BuyerClosingDisclosureService } from '../../buyerClosingDisclosure.serv
 import { BuyerClosingDayService } from '../../buyerClosingDay.service';
 import { PROFESSIONAL_CLOSE_ACTION_ID, PROFESSIONAL_CLOSE_ENTITY_TYPE, PROFESSIONAL_CLOSE_MESSAGE } from '../support/buyerProfessionalCloseCommand';
 import { BuyerContractService } from '../../buyerContract.service';
+import { buyerTaskSubjectFromMessage, buyerTaskTitleFromMessage, buyerTaskUpdateActionFromMessage, matchBuyerTask } from '../support/buyerTaskSeed';
 import { buyerPlanContextProvider } from '../../skills/context/buyerPlanContext.provider';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
@@ -492,7 +493,7 @@ async function buyerTaskCompleteResult(userId: string, propertyId: string, messa
   }
   const matched = launchedTaskId
     ? openTasks.find((task) => task.id === launchedTaskId)!
-    : maintenanceCompletionMatch(message, openTasks) ?? (openTasks.length === 1 ? openTasks[0] : null);
+    : matchBuyerTask(buyerTaskSubjectFromMessage(message), openTasks);
   if (!matched) {
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'BUYER_TASK_SELECTION_REQUIRED',
@@ -545,14 +546,7 @@ async function buyerTaskCompleteResult(userId: string, propertyId: string, messa
 }
 
 export function extractBuyerTaskTitle(message: string): string | null {
-  let text = message.trim().replace(/[.!?\s]+$/, '');
-  // "add a closing task to schedule the final walkthrough", "create a closing plan task for the title search", "add a closing task: confirm insurance"
-  text = text.replace(/^\s*(?:please\s+)?(?:add|create)\s+(?:a\s+|an\s+|another\s+)?(?:buyer|closing)(?:\s+plan)?\s+(?:task|checklist item)\b\s*(?:(?:to|for|called|named|titled)\b|[:\-\u2013])?\s*/i, '');
-  text = text.replace(/^\s*(?:please\s+)?(?:add|create)\s+(?:a\s+|an\s+)?/i, '');
-  text = text.replace(/\s+(?:to|as)\s+(?:my|the)\s*(?:buyer plan|closing plan)(?:\s+task)?\s*$/i, '');
-  text = text.replace(/^\s*the\s+/i, '').trim();
-  if (text.length < 3 || text.length > 160) return null;
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return buyerTaskTitleFromMessage(message);
 }
 
 async function buyerTaskCreateResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
@@ -639,8 +633,7 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
     prisma.householdMember.findMany({ where: { propertyId }, include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } } }),
   ]);
   const openTasks = allTasks.filter((task) => !['COMPLETED', 'CANCELLED'].includes(task.status) && task.applicability !== 'NOT_APPLICABLE');
-  const subject = maintenanceUpdateSubject(message);
-  const matched = maintenanceCompletionMatch(subject, openTasks) ?? (openTasks.length === 1 ? openTasks[0] : null);
+  const matched = matchBuyerTask(buyerTaskSubjectFromMessage(message), openTasks);
   if (!matched) {
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'BUYER_TASK_SELECTION_REQUIRED',
@@ -655,10 +648,18 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
       }], suggestions: [],
     };
   }
-  const action = maintenanceUpdateAction(message);
+  const action = buyerTaskUpdateActionFromMessage(message);
+  if (!action) {
+    return {
+      status: 'NEEDS_CLARIFICATION', reasonCode: 'BUYER_TASK_UPDATE_VALUE_REQUIRED',
+      ...durableFreeTextClarification('BUYER_TASK_UPDATE', `What should change for ${matched.title}?`),
+      blocks: [{ type: 'SUMMARY', id: 'buyer-task-update-value', title: `What should change for ${matched.title}?`, body: 'Ask can reschedule it (include a date such as 2026-10-15) or assign or unassign it. Nothing has changed.', tone: 'CAUTION', actions: [] }],
+      suggestions: [],
+    };
+  }
   const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { timezone: true } });
   const dueDate = extractMaintenanceDueDate(message, new Date(), safeTimezone(property?.timezone));
-  const assigneeText = message.match(/\b(?:assign|reassign)\b.{0,20}\bto\s+([^,.;]+)/i)?.[1]?.trim().toLowerCase();
+  const assigneeText = message.match(/\b(?:assign|reassign)\b.{0,40}\bto\s+([^,;]+?)[.!?]*\s*$/i)?.[1]?.trim().toLowerCase();
   const assignee = (action === 'ASSIGN' && assigneeText)
     ? members.find((member) => [member.user.email, member.user.firstName, `${member.user.firstName ?? ''} ${member.user.lastName ?? ''}`.trim()]
       .some((value) => value?.toLowerCase() === assigneeText || value?.toLowerCase().includes(assigneeText)))
