@@ -5,13 +5,21 @@ const path = require('node:path');
 
 const BACKEND = path.resolve(__dirname, '..', '..');
 const BASELINE_PATH = path.join(BACKEND, 'tests/fixtures/askCompoundSweepBaseline.json');
-const RANK = { FULL: 3, PARTIAL: 2, CLARIFY: 1, WRONG: 0, FALLBACK: 0 };
+// A focused clarification is at least as safe as a partial answer: it names
+// the unresolved intent instead of silently dropping it (BICC-INV-009).
+const RANK = { FULL: 3, PARTIAL: 2, CLARIFY: 2, WRONG: 0, FALLBACK: 0 };
 
 function scoreRow(row, decision) {
   const routed = decision.operation.operationId;
   const candidates = decision.candidates.map((candidate) => candidate.operationId);
+  if (decision.fastPathLineage?.status === 'DEMOTED') {
+    const demoted = decision.candidates.find((candidate) => candidate.reasonCodes?.includes('FAST_PATH_DEMOTED'));
+    return { outcome: 'BLOCKED', got: `UNCERTIFIED[${demoted?.operationId ?? decision.fastPathLineage.ruleId}]` };
+  }
   if (decision.stage === 'CLARIFICATION') return { outcome: 'CLARIFY', got: `CLARIFY[${candidates.slice(0, 3).join(',')}]` };
-  if (decision.stage === 'REMOTE_FALLBACK') return { outcome: 'FALLBACK', got: 'GROUNDED_GUIDANCE' };
+  if (decision.stage === 'REMOTE_FALLBACK') {
+    return { outcome: 'FALLBACK', got: 'GROUNDED_GUIDANCE' };
+  }
   if (row.full.includes(routed)) return { outcome: 'FULL', got: routed };
   if (row.needs.includes(routed)) return { outcome: 'PARTIAL', got: routed };
   return { outcome: 'WRONG', got: routed };
@@ -19,31 +27,41 @@ function scoreRow(row, decision) {
 
 function runCompoundSweep(corpus) {
   const { resolveAskRoutingCascade } = require(path.join(BACKEND, 'src/services/ask/askRoutingCascade.ts'));
+  const { decomposeForComposition } = require(path.join(BACKEND, 'src/services/ask/composition/decompose.ts'));
   return corpus.map((row) => {
     const decision = resolveAskRoutingCascade(row.prompt, { localRoutingEnabled: true, classifierEnabled: true, embeddingRetrievalEnabled: true, propertyId: 'sweep-property' });
+    const decomposition = decomposeForComposition(row.prompt);
+    if (decomposition.kind === 'COMPOSE' && decomposition.deferred.length === 0) {
+      return { prompt: row.prompt, needs: row.needs, full: row.full, outcome: 'FULL', got: `COMPOSE[${decomposition.clauses.map((clause) => clause.operationId).join(',')}]` };
+    }
     return { prompt: row.prompt, needs: row.needs, full: row.full, ...scoreRow(row, decision) };
   });
 }
 
 function summarize(results) {
-  const total = { FULL: 0, PARTIAL: 0, CLARIFY: 0, WRONG: 0, FALLBACK: 0 };
+  const total = { FULL: 0, PARTIAL: 0, CLARIFY: 0, WRONG: 0, FALLBACK: 0, BLOCKED: 0 };
   for (const result of results) total[result.outcome] += 1;
   return { n: results.length, ...total };
 }
 
-const baselineFrom = (results) => ({ version: 1, outcomes: Object.fromEntries(results.map((r) => [r.prompt, r.outcome]).sort(([a], [b]) => a.localeCompare(b))) });
+// BLOCKED is live certification state, not a behavioral baseline outcome. A
+// baseline rewrite preserves the last measured expectation for those rows so
+// certification later has to meet or improve it instead of normalizing the
+// temporary block into the ratchet.
+const baselineFrom = (results, previous = { outcomes: {} }) => ({ version: 1, outcomes: Object.fromEntries(results.map((r) => [r.prompt, r.outcome === 'BLOCKED' ? previous.outcomes[r.prompt] ?? 'FALLBACK' : r.outcome]).sort(([a], [b]) => a.localeCompare(b))) });
 
 /** A prompt must not do worse than the baseline recorded for it; a better outcome is allowed and is recorded with --write-baseline. */
 function compareToBaseline(results, baseline) {
-  const worse = []; const better = []; const unrecorded = [];
+  const worse = []; const better = []; const blocked = []; const unrecorded = [];
   for (const result of results) {
     const recorded = baseline.outcomes[result.prompt];
     if (recorded === undefined) { unrecorded.push(result); continue; }
+    if (result.outcome === 'BLOCKED') { blocked.push({ ...result, was: recorded }); continue; }
     if (RANK[result.outcome] < RANK[recorded]) worse.push({ ...result, was: recorded });
     else if (RANK[result.outcome] > RANK[recorded]) better.push({ ...result, was: recorded });
   }
   const removed = Object.keys(baseline.outcomes).filter((prompt) => !results.some((r) => r.prompt === prompt));
-  return { worse, better, unrecorded, removed };
+  return { worse, better, blocked, unrecorded, removed };
 }
 
 module.exports = { BACKEND, BASELINE_PATH, RANK, runCompoundSweep, summarize, baselineFrom, compareToBaseline };

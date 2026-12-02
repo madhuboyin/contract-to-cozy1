@@ -62,7 +62,12 @@ export async function reconcileActivationCaptureForSessionRead<T extends { sessi
 
 // BICC-D42: the stored buyer mode of the caller's own conversation, so the client can show it again on reopen.
 export async function getAskSessionLifecycleMode(userId: string, sessionId: string): Promise<'PROSPECTIVE_BUYER' | null> {
-  const session = await prisma.askSession.findFirst({ where: { id: sessionId, userId }, select: { lifecycleMode: true } });
+  const session = await prisma.askSession.findFirst({ where: { id: sessionId, userId }, select: { lifecycleMode: true, propertyId: true } });
+  // Session ownership is historical; it must not reveal even session-level
+  // context for a home the caller can no longer access. This mirrors the
+  // execution-history gate and prevents a revoked member from learning that
+  // the old conversation was in a particular lifecycle mode.
+  if (session?.propertyId && !(await resolvePropertyAccess(userId, session.propertyId))) return null;
   return session?.lifecycleMode === 'PROSPECTIVE_BUYER' ? 'PROSPECTIVE_BUYER' : null;
 }
 

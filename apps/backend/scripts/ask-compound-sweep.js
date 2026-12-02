@@ -15,7 +15,7 @@ const args = process.argv.slice(2);
 const results = runCompoundSweep(corpus);
 const total = summarize(results);
 console.log(`Ask compound sweep: ${total.n} prompts`);
-console.log(`  full ${total.FULL}  partial ${total.PARTIAL}  clarify ${total.CLARIFY}  wrong ${total.WRONG}  fallback ${total.FALLBACK}\n`);
+console.log(`  full ${total.FULL}  partial ${total.PARTIAL}  clarify ${total.CLARIFY}  wrong ${total.WRONG}  fallback ${total.FALLBACK}  blocked ${total.BLOCKED}\n`);
 if (!args.includes('--check') && !args.includes('--write-baseline')) {
   for (const r of results) console.log(`${r.outcome.padEnd(8)} ${r.got.padEnd(34)} ${r.prompt.slice(0, 90)}`);
 }
@@ -23,13 +23,14 @@ const baseline = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASEL
 const diff = compareToBaseline(results, baseline);
 if (args.includes('--write-baseline')) {
   if (diff.worse.length && !args.includes('--force')) { console.error(`Refusing: ${diff.worse.length} prompt(s) do worse than recorded.`); process.exit(1); }
-  fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(baselineFrom(results), null, 2)}\n`);
+  fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(baselineFrom(results, baseline), null, 2)}\n`);
   console.log(`Baseline written: ${path.relative(BACKEND, BASELINE_PATH)}`);
 }
 if (args.includes('--check')) {
   for (const r of diff.worse) console.log(`  WORSE      ${r.was} -> ${r.outcome}  ${r.prompt}`);
+  for (const r of diff.blocked) console.log(`  BLOCKED    ${r.was} -> ${r.got}  ${r.prompt}`);
   for (const r of diff.better) console.log(`  BETTER     ${r.was} -> ${r.outcome}  ${r.prompt}  (record with --write-baseline)`);
   for (const r of diff.unrecorded) console.log(`  UNRECORDED ${r.prompt}`);
   if (diff.worse.length || diff.unrecorded.length || diff.removed.length) process.exit(1);
-  console.log('No regression against the compound baseline.');
+  console.log(`No regression against the compound baseline. ${diff.blocked.length} prompt(s) remain blocked pending fast-path certification.`);
 }
