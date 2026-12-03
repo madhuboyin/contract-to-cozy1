@@ -15,7 +15,7 @@ const path = require('node:path');
 
 const BACKEND = path.resolve(__dirname, '..');
 const GROUPS = [
-  { id: 'GATE-005/answer-modes', gate: 'BICC-GATE-005', title: 'Supported answer modes', files: ['answerModes', 'homeRecordReadFidelity', 'calculationFidelity', 'crossDomainAnalysisPresentation', 'coverageAnalysisRun', 'attachedDocument', 'attachmentAnswerCorrectness', 'dataPointTuningCorpus', 'biccReachInventory'] },
+  { id: 'GATE-005/answer-modes', gate: 'BICC-GATE-005', title: 'Supported answer modes', files: ['answerModes', 'homeRecordReadFidelity', 'calculationFidelity', 'unit/breakEvenMortgageRate', 'recommendationAnswerContract', 'crossDomainAnalysisPresentation', 'coverageAnalysisRun', 'attachedDocument', 'attachmentAnswerCorrectness', 'dataPointTuningCorpus', 'biccReachInventory'] },
   { id: 'GATE-006/authorization', gate: 'BICC-GATE-006', title: 'Authorization and property isolation (INV-003)', files: ['crossCuttingAuthorizationIsolation', 'askAudienceContext', 'buyerAuthorizationBoundary', 'composableSourceAuthorization', 'portfolioScopeGovernance', 'providerPlanRecordOwnershipUnd004'] },
   { id: 'GATE-006/consequential-writes', gate: 'BICC-GATE-006', title: 'Consequential writes and compound isolation (INV-005)', files: ['captureConfirmWriteSafety', 'compoundWriteIsolationUnd011', 'confirmCapabilityHandlerRegistry', 'buyerLifecycleConfirmationBoundary', 'buyerFindingDispositionConfirmationBoundary'] },
   { id: 'GATE-006/injection', gate: 'BICC-GATE-006', title: 'Document injection isolation (EVAL-015)', files: ['documentInjectionIsolation'] },
@@ -32,14 +32,14 @@ const selected = arg('group') ? GROUPS.filter((g) => g.id === arg('group')) : GR
 if (process.argv.includes('--list')) { for (const g of GROUPS) console.log(`${g.id}  ${g.files.length} files  ${g.title}`); process.exit(0); }
 
 function runFile(name) {
-  const file = path.join('tests/ask', `${name}.test.js`);
-  if (!fs.existsSync(path.join(BACKEND, file))) return Promise.resolve({ file, missing: true, pass: 0, fail: 0, skipped: 0 });
+  const file = name.includes('/') ? path.join('tests', `${name}.test.js`) : path.join('tests/ask', `${name}.test.js`);
+  if (!fs.existsSync(path.join(BACKEND, file))) return Promise.resolve({ name, file, missing: true, pass: 0, fail: 0, skipped: 0 });
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['--test', file], { cwd: BACKEND, env: { ...process.env, TS_NODE_TRANSPILE_ONLY: '1' } });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
       const n = (key) => Number(new RegExp(`ℹ ${key} (\\d+)`).exec(out)?.[1] ?? 0);
-      resolve({ file, missing: false, exitCode: code, pass: n('pass'), fail: n('fail'), skipped: n('skipped') });
+      resolve({ name, file, missing: false, exitCode: code, pass: n('pass'), fail: n('fail'), skipped: n('skipped') });
     });
   });
 }
@@ -52,7 +52,7 @@ async function pool(items, limit, fn) {
 
 (async () => {
   const unique = [...new Set(selected.flatMap((g) => g.files))];
-  const byFile = new Map((await pool(unique, 3, runFile)).map((r) => [r.file.replace(/^tests\/ask\/|\.test\.js$/g, ''), r]));
+  const byFile = new Map((await pool(unique, 3, runFile)).map((r) => [r.name, r]));
   const groups = selected.map((g) => {
     const files = g.files.map((name) => ({ name, ...byFile.get(name) }));
     const total = (k) => files.reduce((a, f) => a + f[k], 0);

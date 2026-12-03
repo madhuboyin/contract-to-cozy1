@@ -6,7 +6,7 @@ Scope: `DETERMINISTIC_REGRESSION_AGGREGATE`. NONE: revealed, team-authored fixtu
 
 | Group | Gate | Pass | Fail | Result |
 |---|---|---|---|---|
-| Supported answer modes | BICC-GATE-005 | 1242 | 0 | deterministic checks pass |
+| Supported answer modes | BICC-GATE-005 | 1253 | 0 | deterministic checks pass |
 | Authorization and property isolation (INV-003) | BICC-GATE-006 | 47 | 0 | deterministic checks pass |
 | Consequential writes and compound isolation (INV-005) | BICC-GATE-006 | 32 | 0 | deterministic checks pass |
 | Document injection isolation (EVAL-015) | BICC-GATE-006 | 7 | 0 | deterministic checks pass |

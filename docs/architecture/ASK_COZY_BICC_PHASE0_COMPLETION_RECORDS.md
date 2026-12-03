@@ -37,12 +37,28 @@ No gate is currently recorded `PASS`. This is intentional: BICC-D22/D26 leave in
 | Code revision | Recorded by the batch commit. |
 | Files changed | `attachedDocument.ts`, `createAskExecution.ts`, `attachedDocument.test.js`, `ask-bicc-aggregate-report.js`, generated aggregate report, gate registry/matrix, and requirement ledger. |
 | Authority trace | The request-scoped `AbortSignal` now passes from `createAskExecution` into the deterministic attachment reader. Object retrieval and PDF extraction race the same stop signal as other Ask reads; cancellation is rethrown as the normal Ask cancellation type, and the reader rechecks the signal before liveness and analysis-state transitions. |
-| Tests/checks | Attachment/server cancellation: 20 pass, 0 fail. Backend typecheck passes. The expanded deterministic aggregate passes 1,242 supported-mode checks and all zero-tolerance groups: authorization 47, writes 32, injection 7, emergency 11, fair housing 9, evaluator reports 17, transport/composition 77, attachment lifecycle 49, inline actions 34; zero failures. |
+| Tests/checks | Attachment/server cancellation: 20 pass, 0 fail. Backend typecheck passes. The expanded deterministic aggregate passes 1,253 supported-mode checks and all zero-tolerance groups: authorization 47, writes 32, injection 7, emergency 11, fair housing 9, evaluator reports 17, transport/composition 77, attachment lifecycle 49, inline actions 34; zero failures. |
 | Evaluation | `DETERMINISTIC_REGRESSION_AGGREGATE`; all fixtures are revealed and team-authored. Failed broad legacy suites encountered while selecting evidence were not waived or counted; the aggregate includes focused suites that directly exercise each stated contract. |
 | Gate result | `BICC-GATE-005` and `BICC-GATE-006` move from `NOT_RUN` to `BLOCKED_EXTERNAL`, not `PASS`. Their engineering aggregates are complete; sealed held-out results and independent review remain absent. |
 | Inline-action evidence | The aggregate executes the shared suggested-action seams plus focused coverage and record-detail no-desktop-link suites. |
 | Not run | No browser, live database, provider, or external service. |
-| Remaining discrepancy | `BreakEvenService.compute` is still not executed end to end; the pure arithmetic and canonical finance presentation paths are covered. External certification evidence remains unavailable. |
+| Remaining discrepancy | At this batch boundary, `BreakEvenService.compute` was not yet part of the aggregate; Batch 3 adds its real dependency-harness suite. External certification evidence remains unavailable. |
+
+### Batch 3 — Current-state normalization and final engineering reconciliation (2026-12-03)
+
+| Field | Record |
+|---|---|
+| Slice | All plan slices; focused reconciliation for `BICC-1C.1` and `BICC-GATE-004B1` |
+| Requirements | Plan §§6–7, `BICC-ANS-001`–`011`, `BICC-GATE-004B1`, `BICC-GATE-005` |
+| Code revision | Recorded by the batch commit. |
+| Files changed | Aggregate runner/report, gate registry/matrix, requirement ledger, implementation plan, and new normalized closure ledger. |
+| Authority trace | The aggregate runner can execute both Ask and unit suites. The real `BreakEvenService.compute` dependency harness exercises property lookup, canonical mortgage resolution, ownership-cost projection, financial assumptions, debt math, projection, break-even, sensitivity, disclosures, and next-action selection. Recommendation-mode contracts and canonical analysis presentation are included separately. |
+| Tests/checks | Final aggregate: supported modes 1,253 pass/0 fail; every zero-tolerance group remains green. Gate-registry validation and backend typecheck are run in the final batch validation. |
+| Evaluation | Revealed deterministic regression aggregate only. The normalized closure ledger records each slice as complete, implemented static, partial, externally blocked, or deferred without upgrading any gate to `PASS`. |
+| Gate result | `BICC-GATE-004B1` moves from `NOT_RUN` to `PARTIAL`. `BICC-GATE-005` remains `BLOCKED_EXTERNAL`. No gate is `PASS`. |
+| Inline-action evidence | Covered by the Batch 2 aggregate; unchanged. |
+| Not run | Browser/device timing, live database, external providers, independent human review, and sealed certification shards. |
+| Remaining discrepancy | Only the explicit external/runtime dependencies listed in `ASK_COZY_BICC_IMPLEMENTATION_CLOSURE.md`; they cannot be manufactured from repository evidence. |
 
 ### Environment-independent aggregate evaluation contracts — 2026-11-30
 

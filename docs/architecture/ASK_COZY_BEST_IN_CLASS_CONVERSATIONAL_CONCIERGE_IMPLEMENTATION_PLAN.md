@@ -587,6 +587,8 @@ This table is the authoritative initial assignment for every in-scope BICC requi
 
 ## 6. Per-slice completion record
 
+The normalized current state is maintained in [`ASK_COZY_BICC_IMPLEMENTATION_CLOSURE.md`](ASK_COZY_BICC_IMPLEMENTATION_CLOSURE.md). The chronological completion log remains historical evidence; when an older statement is superseded, the normalized ledger and machine-checkable gate registry control the current status.
+
 Every completed slice shall append or update a record containing:
 
 | Field | Required content |
