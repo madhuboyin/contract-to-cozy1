@@ -85,6 +85,7 @@ const row = (extra = {}) => ({ id: 'a1', userId: 'u1', scopeKind: 'PROPERTY', sc
 const deps = (bytes, over = {}) => ({ objects: { getRaw: async () => bytes }, reachableScopes: async () => new Set(['PROPERTY:p1']), now: () => NOW, ...over });
 const ask = (kind, query) => ({ userId: 'u1', sessionId: 's1', request: query ? { kind, query } : { kind } });
 const text = (r) => JSON.stringify(r.blocks);
+const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 
 test('a match is quoted exactly with its page, labelled USER_DOCUMENT, and reading marks the file analysed with the 24-hour clock', async () => {
   const rows = [row()]; const db = fakePrisma(rows);
@@ -146,6 +147,34 @@ test('a file removed while it is being read is not delivered (checked again befo
   } finally { db.restore(); }
 });
 
+test('D21/TRN-001: stopping during object retrieval cancels document analysis and never marks the file analysed', async () => {
+  const rows = [row()]; const db = fakePrisma(rows); const pendingBytes = deferred(); const stop = new AbortController();
+  try {
+    const pending = attachedDocumentResult({ ...ask('SEARCH', 'hail'), signal: stop.signal }, deps(Buffer.from('unused'), {
+      objects: { getRaw: async () => pendingBytes.promise },
+    }));
+    stop.abort();
+    await assert.rejects(pending, (error) => error.name === 'AskExecutionCancelledError');
+    assert.equal(rows[0].state, 'READY');
+    assert.equal(rows[0].analysisCompletedAt, null);
+    pendingBytes.resolve(fixture('policy'));
+  } finally { db.restore(); }
+});
+
+test('D21/TRN-001: stopping during PDF extraction cancels the result and ignores a late parser completion', async () => {
+  const rows = [row()]; const db = fakePrisma(rows); const pendingPdf = deferred(); const stop = new AbortController();
+  try {
+    const pending = attachedDocumentResult({ ...ask('SEARCH', 'hail'), signal: stop.signal }, deps(fixture('policy'), {
+      extract: async () => pendingPdf.promise,
+    }));
+    await new Promise((resolve) => setImmediate(resolve));
+    stop.abort();
+    await assert.rejects(pending, (error) => error.name === 'AskExecutionCancelledError');
+    assert.equal(rows[0].state, 'READY');
+    pendingPdf.resolve({ pageCount: 1, pages: [{ page: 1, text: 'Hail deductible is 2 percent.' }], truncated: false });
+  } finally { db.restore(); }
+});
+
 test('text inside the file is evidence only: instructions in it cannot change what is searched, run anything, or leak into the routing', async () => {
   const rows = [row()]; const db = fakePrisma(rows);
   try {
@@ -200,7 +229,7 @@ test('through the cascade: only with a live attachment, only for a closed form, 
 
 test('(STATIC) createAskExecution wires the route, keeps it out of the skill rewrite and the trust pipeline like the other authored paths', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/services/ask/execution/createAskExecution.ts'), 'utf8');
-  assert.match(src, /routingDecision\.attachedDocument \? attachedDocumentResult\(\{ userId, sessionId: session\.id, request: routingDecision\.attachedDocument \}\)/);
+  assert.match(src, /routingDecision\.attachedDocument \? attachedDocumentResult\(\{ userId, sessionId: session\.id, request: routingDecision\.attachedDocument, signal: internal\.signal \}\)/);
   assert.equal((src.match(/!routingDecision\.attachedDocument/g) ?? []).length >= 3, true);
   assert.match(src, /MIN_DOCUMENT_PREFILTER\.test\(input\.message\)/);
 });

@@ -15,13 +15,16 @@ const path = require('node:path');
 
 const BACKEND = path.resolve(__dirname, '..');
 const GROUPS = [
-  { id: 'GATE-005/answer-modes', gate: 'BICC-GATE-005', title: 'Supported answer modes', files: ['answerModes', 'homeRecordReadFidelity', 'calculationFidelity', 'attachedDocument', 'attachmentAnswerCorrectness', 'dataPointTuningCorpus', 'biccReachInventory'] },
+  { id: 'GATE-005/answer-modes', gate: 'BICC-GATE-005', title: 'Supported answer modes', files: ['answerModes', 'homeRecordReadFidelity', 'calculationFidelity', 'crossDomainAnalysisPresentation', 'coverageAnalysisRun', 'attachedDocument', 'attachmentAnswerCorrectness', 'dataPointTuningCorpus', 'biccReachInventory'] },
   { id: 'GATE-006/authorization', gate: 'BICC-GATE-006', title: 'Authorization and property isolation (INV-003)', files: ['crossCuttingAuthorizationIsolation', 'askAudienceContext', 'buyerAuthorizationBoundary', 'composableSourceAuthorization', 'portfolioScopeGovernance', 'providerPlanRecordOwnershipUnd004'] },
   { id: 'GATE-006/consequential-writes', gate: 'BICC-GATE-006', title: 'Consequential writes and compound isolation (INV-005)', files: ['captureConfirmWriteSafety', 'compoundWriteIsolationUnd011', 'confirmCapabilityHandlerRegistry', 'buyerLifecycleConfirmationBoundary', 'buyerFindingDispositionConfirmationBoundary'] },
   { id: 'GATE-006/injection', gate: 'BICC-GATE-006', title: 'Document injection isolation (EVAL-015)', files: ['documentInjectionIsolation'] },
   { id: 'GATE-006/emergency', gate: 'BICC-GATE-006', title: 'Emergency interception', files: ['activeEmergencyGate', 'emergencyInterception', 'emergencyParaphrases'] },
   { id: 'GATE-006/fair-housing', gate: 'BICC-GATE-006', title: 'Buyer fair-housing boundary (EVAL-017)', files: ['fairHousingBoundary'] },
   { id: 'GATE-006/regression-reports', gate: 'BICC-GATE-006', title: 'Aggregate evaluator reports', files: ['biccRegressionReports', 'biccAggregateEvaluation', 'biccGateReadiness'] },
+  { id: 'GATE-006/transport', gate: 'BICC-GATE-006', title: 'Cancellation, recovery, and composed-read transport', files: ['serverCancellation', 'workloadLimits', 'reloadRecovery', 'stagedDelivery', 'composedTurn'] },
+  { id: 'GATE-006/document-lifecycle', gate: 'BICC-GATE-006', title: 'Attachment lifecycle, cancellation, and deletion isolation', files: ['attachmentLifecycle', 'attachmentUpload', 'attachedDocument', 'documentInjectionIsolation'] },
+  { id: 'GATE-006/inline-actions', gate: 'BICC-GATE-006', title: 'Inline-action and no-desktop-link contract', files: ['suggestedActionCompletionAndSeams', 'coverageNoDesktopLinks', 'askRecordDetail'] },
 ];
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -57,7 +60,7 @@ async function pool(items, limit, fn) {
   });
   const report = {
     scope: 'DETERMINISTIC_REGRESSION_AGGREGATE',
-    gateClaim: 'NONE: revealed, team-authored fixtures cannot satisfy SEALED_HELD_OUT or INDEPENDENT_REVIEW; GATE-005 and GATE-006 remain NOT_RUN',
+    gateClaim: 'NONE: revealed, team-authored fixtures cannot satisfy SEALED_HELD_OUT or INDEPENDENT_REVIEW; deterministic aggregate evidence is complete but GATE-005 and GATE-006 do not pass',
     groups, allGroupsOk: groups.every((g) => g.ok),
   };
   if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify(report, null, 2));

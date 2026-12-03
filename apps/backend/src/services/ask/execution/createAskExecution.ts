@@ -871,7 +871,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         ))
         : routingDecision.fairHousing ? Promise.resolve(fairHousingResult(routingDecision.fairHousing))
         : routingDecision.buyerGuidance ? Promise.resolve(buyerGuidanceResult(routingDecision.buyerGuidance))
-        : routingDecision.attachedDocument ? attachedDocumentResult({ userId, sessionId: session.id, request: routingDecision.attachedDocument })
+        : routingDecision.attachedDocument ? attachedDocumentResult({ userId, sessionId: session.id, request: routingDecision.attachedDocument, signal: internal.signal })
         : routingDecision.socialTurn ? Promise.resolve(socialTurnResult(routingDecision.socialTurn))
         : withSavedPreferenceUsage(shouldUseSavedPreferences(routingMessage), () => executeOperation({ userId, sessionId: session.id, executionId: execution.id, message: routingMessage, propertyId: executionPropertyId, operation, launchContext: effectiveLaunchContext, continuationCursor: followUp.continuationCursor, suppliedInput: followUp.suppliedInput, deferSemanticValidation: true }, skillTelemetryTrace)),
       controls.executionTimeoutMs,

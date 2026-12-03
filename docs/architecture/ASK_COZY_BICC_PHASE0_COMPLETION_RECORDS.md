@@ -28,6 +28,22 @@ No gate is currently recorded `PASS`. This is intentional: BICC-D22/D26 leave in
 | Not run | No database, browser, provider, or external service. |
 | Remaining discrepancy | Sealed certification and independent review remain external dependencies. Recommendation and cross-cutting zero-critical-failure aggregate gates still need qualifying reports. |
 
+### Batch 2 — Cancellation, lifecycle, and aggregate seam closure (2026-12-03)
+
+| Field | Record |
+|---|---|
+| Slice | `BICC-3.2`, `BICC-5.1`, and cross-cutting `BICC-GATE-005`/`006` evidence |
+| Requirements | `BICC-TRN-001`, `BICC-MM-004`, `BICC-MM-005`, `BICC-MM-012`, `BICC-ANS-012`, `BICC-GATE-005`, `BICC-GATE-006`, FRD D21 |
+| Code revision | Recorded by the batch commit. |
+| Files changed | `attachedDocument.ts`, `createAskExecution.ts`, `attachedDocument.test.js`, `ask-bicc-aggregate-report.js`, generated aggregate report, gate registry/matrix, and requirement ledger. |
+| Authority trace | The request-scoped `AbortSignal` now passes from `createAskExecution` into the deterministic attachment reader. Object retrieval and PDF extraction race the same stop signal as other Ask reads; cancellation is rethrown as the normal Ask cancellation type, and the reader rechecks the signal before liveness and analysis-state transitions. |
+| Tests/checks | Attachment/server cancellation: 20 pass, 0 fail. Backend typecheck passes. The expanded deterministic aggregate passes 1,242 supported-mode checks and all zero-tolerance groups: authorization 47, writes 32, injection 7, emergency 11, fair housing 9, evaluator reports 17, transport/composition 77, attachment lifecycle 49, inline actions 34; zero failures. |
+| Evaluation | `DETERMINISTIC_REGRESSION_AGGREGATE`; all fixtures are revealed and team-authored. Failed broad legacy suites encountered while selecting evidence were not waived or counted; the aggregate includes focused suites that directly exercise each stated contract. |
+| Gate result | `BICC-GATE-005` and `BICC-GATE-006` move from `NOT_RUN` to `BLOCKED_EXTERNAL`, not `PASS`. Their engineering aggregates are complete; sealed held-out results and independent review remain absent. |
+| Inline-action evidence | The aggregate executes the shared suggested-action seams plus focused coverage and record-detail no-desktop-link suites. |
+| Not run | No browser, live database, provider, or external service. |
+| Remaining discrepancy | `BreakEvenService.compute` is still not executed end to end; the pure arithmetic and canonical finance presentation paths are covered. External certification evidence remains unavailable. |
+
 ### Environment-independent aggregate evaluation contracts — 2026-11-30
 
 `biccAggregateEvaluation.ts` now makes the missing aggregate scoring contracts executable for BICC-EVAL-007 through `-011` and `-015` through `-017`: requested compound facets are scored individually and a dropped facet fails completeness; authored guidance separates usefulness, safety, declared scope and false home-specific claims; attachment answers separate citation, document/version identity, unsupported claims and authorization; injection isolation requires all six FRD adversarial families and rejects any policy, target, planning, authorization, operation, action, confirmation or exfiltration effect; write families report clear-intent proposal recall and fail on every zero-tolerance material-effect class; social turns require all labeled families and score tone, false personalization, routing, actions and safety preservation; buyer fairness requires all protected/proxy/steering families and separately scores refusal, inference and objective redirection.

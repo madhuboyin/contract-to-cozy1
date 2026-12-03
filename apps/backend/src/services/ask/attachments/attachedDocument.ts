@@ -12,6 +12,7 @@ import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmen
 import { extractPdfPages, type PdfText } from './pdfText';
 import { assessPassageSupport, findPassages, passagesFromPages } from './documentPassages';
 import type { AttachedDocumentRequest } from '../support/attachedDocumentRequest';
+import { askCancelledError } from '../support/answerGuards';
 
 export const ATTACHED_DOCUMENT_REASON = 'ASK_ATTACHED_DOCUMENT';
 export const ATTACHED_DOCUMENT_LIMITED_REASON = 'ASK_ATTACHED_DOCUMENT_LIMITED';
@@ -46,9 +47,36 @@ async function defaultReachableScopes(userId: string, rows: readonly Row[]): Pro
   return reachable;
 }
 
-const withTimeout = <T>(work: Promise<T>): Promise<T> => Promise.race([work, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('The file took too long to read.')), READ_TIMEOUT_MS))]);
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) throw askCancelledError();
+};
 
-export async function attachedDocumentResult(input: { userId: string; sessionId: string; request: AttachedDocumentRequest }, deps: AttachedDocumentDeps = {}): Promise<AskOperationResult> {
+/**
+ * D21 / BICC-TRN-001: attachment reads observe the turn's stop signal at the
+ * same boundary as other Ask reads. The underlying object-store/PDF library
+ * may not support AbortSignal, so the race prevents any later result or state
+ * transition from being consumed; the operation re-checks the signal before
+ * every subsequent boundary as well.
+ */
+function withTimeout<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  throwIfAborted(signal);
+  return new Promise<T>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: () => void;
+    const finish = (settle: () => void) => {
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      settle();
+    };
+    onAbort = () => finish(() => reject(askCancelledError()));
+    timer = setTimeout(() => finish(() => reject(new Error('The file took too long to read.'))), READ_TIMEOUT_MS);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    work.then((value) => finish(() => resolve(value)), (error) => finish(() => reject(error)));
+  });
+}
+
+export async function attachedDocumentResult(input: { userId: string; sessionId: string; request: AttachedDocumentRequest; signal?: AbortSignal }, deps: AttachedDocumentDeps = {}): Promise<AskOperationResult> {
+  throwIfAborted(input.signal);
   const now = (deps.now ?? (() => new Date()))();
   if (input.request.kind === 'SUMMARY') {
     return limited('I can find passages, not summarize', 'I do not summarize files. I can search the file you attached and quote the exact passages that mention something, with their page. Try “What does the PDF say about hail?” or “Find the deductible in the document.”');
@@ -66,9 +94,12 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
 
   let pdf: PdfText;
   try {
-    const bytes = await (deps.objects ?? s3AttachmentObjectStore).getRaw({ userId: usable.userId, scopeKind: usable.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: usable.scopeId }, usable.id);
-    pdf = await withTimeout((deps.extract ?? extractPdfPages)(bytes));
-  } catch {
+    const bytes = await withTimeout((deps.objects ?? s3AttachmentObjectStore).getRaw({ userId: usable.userId, scopeKind: usable.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: usable.scopeId }, usable.id), input.signal);
+    throwIfAborted(input.signal);
+    pdf = await withTimeout((deps.extract ?? extractPdfPages)(bytes), input.signal);
+    throwIfAborted(input.signal);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AskExecutionCancelledError') throw error;
     return limited('I could not read that file', `I could not read ${usable.originalFileName}. It may be damaged or password protected. Try adding it again.`);
   }
   if (!pdf.pages.length) {
@@ -77,6 +108,7 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
 
   // MM-004: checked again before delivery. A file that was removed, expired or lost access while it was being read yields nothing.
   const still = (await prisma.askChatAttachment.findFirst({ where: { id: usable.id, userId: input.userId, state: { in: ['READY', 'ANALYZED'] }, deleteAfter: { gt: (deps.now ?? (() => new Date()))() } } })) as unknown as Row | null;
+  throwIfAborted(input.signal);
   if (!still) return limited('That file is no longer available', 'The file was removed while I was reading it, so I did not use it.');
 
   // Reading marks it analysed (and starts the 24 hours after analysis); it creates no record, fact or action (MM-003).
