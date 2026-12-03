@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { MessageCircle, Sparkles } from 'lucide-react';
 import { resolveRouteAskContext, type RouteAskContext } from '@/features/ask/routeContext';
 import { resolveDashboardBackHref } from '@/lib/navigation/backNavigation';
+import { beginAskOpenMeasurement } from '@/features/ask/interactionPerformance';
 
 // BICC-UX-007: the workspace is loaded only when the launcher opens, so non-Ask dashboard pages do not pay for it. The launch
 // context (question, surface, capability, back target, route context) lives in this component's state and survives the load.
@@ -89,6 +90,7 @@ export function AIChat() {
       setBackTo(resolveDashboardBackHref(requestedBackTo, currentLocation));
       // Only a plain open offers the page's starter; an open that already carries a question, surface or capability has its own purpose.
       setRouteContext(question || surface || capabilityId ? null : resolveRouteAskContext(window.location.pathname));
+      beginAskOpenMeasurement();
       setIsOpen(true);
     };
     window.addEventListener('cozy-chat-open', open);
@@ -123,7 +125,7 @@ export function AIChat() {
         <button
           type="button"
           ref={triggerRef}
-          onClick={() => { setInitialQuestion(''); setLaunchSurface(''); setLaunchCapabilityId(''); setBackTo(`${window.location.pathname}${window.location.search}${window.location.hash}`); setRouteContext(resolveRouteAskContext(window.location.pathname)); setIsOpen(true); }}
+          onClick={() => { setInitialQuestion(''); setLaunchSurface(''); setLaunchCapabilityId(''); setBackTo(`${window.location.pathname}${window.location.search}${window.location.hash}`); setRouteContext(resolveRouteAskContext(window.location.pathname)); beginAskOpenMeasurement(); setIsOpen(true); }}
           aria-label="Open Ask Cozy"
           className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-4 z-40 flex h-14 items-center gap-2 rounded-full bg-teal-700 px-5 font-semibold text-white shadow-[0_18px_45px_-15px_rgba(15,118,110,0.8)] transition hover:bg-teal-800 lg:bottom-6 lg:right-6"
         >

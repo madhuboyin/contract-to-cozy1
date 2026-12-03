@@ -63,12 +63,18 @@ import { ExploreDisclosure, ExploreFocusedView, ExploreRailGroup } from './works
 import { useExploreWithCozy } from './workspace/useExploreWithCozy';
 import { discoveryClaimFor } from '@/features/ask/exploreTelemetry';
 import { useMeasuredElementHeight } from './workspace/useMeasuredElementHeight';
+import { completeAskOpenMeasurement } from '@/features/ask/interactionPerformance';
 // Re-exported for existing test imports; ./blocks/registry.tsx is the implementation.
 export { BlockView };
 // The history rail and the draft key moved to ./workspace/; re-exported for existing imports.
 export { ConversationHistoryNav } from './workspace/ConversationHistoryNav';
 export { draftStorageKey } from './workspace/support';
 export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, initialQuestion = '', initialSessionId = '', initialExecutionId = '', initialPropertyId = '', initialBackTo = '', initialBackLabel = 'Back to previous page', initialHistoryOpen = false, launchSurface = '', launchCapabilityId = '', launchRecord, routeContext = null }: { routeContext?: RouteAskContext | null; mode?: 'page' | 'panel'; onClose?: () => void; onPendingStateChange?: (pending: boolean) => void; initialQuestion?: string; initialSessionId?: string; initialExecutionId?: string; initialPropertyId?: string; initialBackTo?: string; initialBackLabel?: string; initialHistoryOpen?: boolean; launchSurface?: string; launchCapabilityId?: string; launchRecord?: { operationId: string; entityType: string; entityId: string; actionId?: string; decisionThreadId?: string; workItemId?: string; journeyId?: string; contextVersion?: string } }) {
+  useEffect(() => {
+    if (mode !== 'panel') return;
+    const frame = window.requestAnimationFrame(() => completeAskOpenMeasurement());
+    return () => window.cancelAnimationFrame(frame);
+  }, [mode]);
   const { accountName, accountEmail, loggingOut, handleLogout } = useAskAccount();
   const { selectedPropertyId, setSelectedPropertyId } = usePropertyContext();
   // A notification deep link carries the answer's property, but the globally-selected property

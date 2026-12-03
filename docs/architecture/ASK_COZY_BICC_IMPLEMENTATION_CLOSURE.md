@@ -34,7 +34,7 @@ This is the normalized current record. The chronological completion log remains 
 | `BICC-4.3` | Implemented static | Blocked externally where action certification applies | Candidate promotion, provenance, deduplication, confirmation, audit link/deletion, and buyer actions have focused evidence. |
 | `BICC-5.1` | Implemented static | Complete for repository evidence | Client/server cancellation, document abort propagation, reload/reconnect truth, workload limits, retry windows, latency classes, and composed cancellation are aggregated. |
 | `BICC-5.2` | Implemented static | Complete for repository evidence | Explicit preference memory, inspection/correction/deletion/bypass, and proactive-source/no-silent-write safeguards exist. |
-| `BICC-5.3` | Implemented static | Performance acceptance remains partial | Reviewed route starters, reauthorization, generic fallback, offline truth, lazy loading, and bundle measurement exist. Browser interaction timing has not been measured and the FRD defines no numeric interaction threshold. |
+| `BICC-5.3` | Implemented | Performance acceptance remains partial | Reviewed route starters, reauthorization, generic fallback, offline truth, lazy loading, reproducible bundle measurement, and browser-native open-to-interactive measurement exist. The bounded tab-local samples contain no prompt, route, property, entity, or account data. No browser sample set has been recorded and the FRD defines no numeric interaction threshold. |
 
 ## Current gate summary
 
@@ -51,6 +51,6 @@ The deterministic aggregate is [`ASK_COZY_BICC_AGGREGATE_REPORT.md`](ASK_COZY_BI
 1. Name independent Ask and Home Safety reviewers and author untouched sealed shards under the FRD contamination rules.
 2. Record provider product/tier/region/retention/training/deletion facts and purpose-specific approvals before enabling real-homeowner provider flows.
 3. Complete editorial, evidence-source, and safety review of the authored guidance catalogue and freeze the reviewed demand taxonomy.
-4. Measure browser interaction timing only when an environment exists and a numeric acceptance budget is authoritative.
+4. Record and evaluate the implemented browser interaction timing when an environment exists and a numeric acceptance budget is authoritative.
 
 These are real completion dependencies. The repository must continue to report them as missing rather than manufacturing approvals, reviewers, sealed results, or runtime measurements.

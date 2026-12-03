@@ -656,6 +656,12 @@ Ask had no offline handling: a send while offline ran the request, failed and sh
 
 **Not met.** The FRD gives no numeric bundle or interaction budget, so there is nothing to pass or fail against; the 227 KB gzip workspace is large for a first open on a slow connection and is the obvious next target. Interaction budgets (time to a usable composer after open, input latency) need a browser and were not measured. UX-007 stays PARTIAL.
 
+### BICC-UX-007 browser interaction measurement plumbing (2026-12-03)
+
+`features/ask/interactionPerformance.ts` now starts a browser Performance mark at either launcher path (button or `cozy-chat-open`) and completes the `ask-cozy:open-to-interactive` measure on the first animation frame after the lazy workspace mounts. It retains at most 100 samples in tab-local session storage and emits a same-page event for an authorized collector. A sample contains only the metric name, duration and measurement timestamp—never prompt text, route, account, property, entity or other identity. Corrupt rows and negative or non-finite durations are discarded, and missing start marks produce no invented measurement.
+
+**Evidence.** `interactionPerformance.test.ts` passes 3/3 and frontend TypeScript validation passes. The tests verify the exact mark boundary, two-decimal duration recording, tab-local report shape, missing-start behavior, and rejection of invalid or identity-bearing rows. No browser was started under the repository validation policy, so no timing distribution or pass/fail conclusion is claimed. The engineering measurement gap is closed; UX-007 remains `PARTIAL` only because the FRD has no numeric interaction threshold and no real browser sample set exists.
+
 ### BICC-1D.n write family: MAINTENANCE_TASK_UPDATE (2026-12-01)
 
 First write family measured. `tests/fixtures/writeFamilies/maintenanceTaskUpdateCorpus.js` holds 24 clear requests (reschedule, priority, cost, recurrence, assign, unassign, snooze, resume reminders, cancel, reopen, remove), 6 ambiguous and 10 non-update requests; labels were written from the family's documented capabilities before the router was run, and the corpus is revealed and team-authored (tuning evidence only). `tests/ask/writeFamilyMaintenanceTaskUpdate.test.js` (9 tests) scores two layers separately.
