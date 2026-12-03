@@ -25,7 +25,7 @@ Routes: `CERTIFIED_FAST_PATH` executes deterministically; `PROVISIONAL_READ` may
 |---|---|---|
 | `REACHABLE` | 107 | 100.0% |
 
-Data points with no independent tuning question (`askBasicQuestions.json`): **83** of 107.
+Data points with no independent tuning question (`askBasicQuestions.json`): **0** of 107.
 Data points with no canonical reader: **0**.
 
 ## 3. Missing-target list

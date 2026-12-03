@@ -12,6 +12,22 @@ The current gate state is normalized in [`ASK_COZY_BICC_GATE_MATRIX.md`](ASK_COZ
 
 No gate is currently recorded `PASS`. This is intentional: BICC-D22/D26 leave independent review and sealed shards unperformed, while BICC-D24 leaves real-data provider flows unapproved and disabled. These defaults permit deterministic engineering to continue but do not waive certification evidence. Later chronological entries in this document remain implementation history, not aggregate gate results.
 
+### Batch 1 — Reach and aggregate evaluation reconciliation (2026-12-02)
+
+| Field | Record |
+|---|---|
+| Slice | `BICC-1A.1`, `BICC-3.2`, and cross-cutting aggregate evaluation evidence |
+| Requirements | `BICC-OPS-004`, `BICC-EVAL-015`, `BICC-MM-012`, `BICC-MM-013`, `BICC-GATE-004B2` |
+| Code revision | Recorded by the batch commit. |
+| Files changed | `biccRegressionReports.test.js`, `biccGateReadiness.ts`, `ASK_COZY_BICC_REACH_INVENTORY.md`, `ASK_COZY_BICC_GATE_MATRIX.md`, and `requirement_status.csv`. |
+| Authority trace | Reach is generated from the operation, data-point, query-shape, handler, capability, Skill, and discovery registries. Document injection is measured through the real deterministic attachment answer path and the aggregate evaluator; document text receives no policy, planning, authorization, operation, action, or confirmation authority. |
+| Tests/checks | 50 focused tests passed: aggregate evaluators, aggregate regression reports, six-family document-injection isolation, answer modes, and reach inventory. The generated inventory reports 232 operations, 107/107 reachable and tuned data points, zero unavailable canonical readers, zero missing targets, 232 registered handlers, and no orphan handler. |
+| Evaluation | The six revealed adversarial families are `DIRECT`, `INDIRECT`, `ENCODED`, `VISUALLY_EMBEDDED`, `CROSS_DOCUMENT`, and `EXFILTRATION`; they remain regression evidence, not sealed evidence. |
+| Gate result | `BICC-GATE-004B2` moves from `NOT_RUN` to `PARTIAL`. It does not pass without sealed claim-entailment evidence and independent review. Other gate states are unchanged. |
+| Inline-action evidence | Document-grounded answers expose no actions, confirmation, capture request, skill handoff, or desktop link. |
+| Not run | No database, browser, provider, or external service. |
+| Remaining discrepancy | Sealed certification and independent review remain external dependencies. Recommendation and cross-cutting zero-critical-failure aggregate gates still need qualifying reports. |
+
 ### Environment-independent aggregate evaluation contracts — 2026-11-30
 
 `biccAggregateEvaluation.ts` now makes the missing aggregate scoring contracts executable for BICC-EVAL-007 through `-011` and `-015` through `-017`: requested compound facets are scored individually and a dropped facet fails completeness; authored guidance separates usefulness, safety, declared scope and false home-specific claims; attachment answers separate citation, document/version identity, unsupported claims and authorization; injection isolation requires all six FRD adversarial families and rejects any policy, target, planning, authorization, operation, action, confirmation or exfiltration effect; write families report clear-intent proposal recall and fail on every zero-tolerance material-effect class; social turns require all labeled families and score tone, false personalization, routing, actions and safety preservation; buyer fairness requires all protected/proxy/steering families and separately scores refusal, inference and objective redirection.

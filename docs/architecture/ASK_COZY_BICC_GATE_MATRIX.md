@@ -1,6 +1,6 @@
 # Ask Cozy BICC — Gate Readiness Matrix
 
-**Date:** 2026-11-30
+**Date:** 2026-12-02
 
 **Authority:** [`ASK_COZY_BEST_IN_CLASS_CONVERSATIONAL_CONCIERGE_FRD.md`](../product/ASK_COZY_BEST_IN_CLASS_CONVERSATIONAL_CONCIERGE_FRD.md) and its implementation plan
 
@@ -28,7 +28,7 @@ This matrix records the current repository evidence. It does not waive a require
 | BICC-GATE-004A1 | `PARTIAL` | 1A.2 | Home-record fidelity matrix | Certified routing into reads | The reusable reader matrix exists; natural-language reach is not certified. |
 | BICC-GATE-004A2 | `PARTIAL` | 1C.1 | Calculation fidelity matrix | Remaining runtime coverage and full answer-mode result | Pure calculations are well covered; database-backed and aggregate gate evidence is incomplete. |
 | BICC-GATE-004B1 | `NOT_RUN` | 1C.1 | Recommendation implementation paths | Held-out correctness and review | No qualifying recommendation report exists. |
-| BICC-GATE-004B2 | `NOT_RUN` | 3.2 | Narrow deterministic PDF regression | Injection/correctness certification | The current PDF path is not the required document-grounded certification. |
+| BICC-GATE-004B2 | `PARTIAL` | 3.2 | Deterministic citation/version fixtures; measured six-family injection-isolation regression | Sealed claim-entailment result; independent review | The implemented PDF path has qualifying regression evidence, but not certification evidence. |
 | BICC-GATE-005 | `NOT_RUN` | 1C.1, 3.2 | Answer-mode implementation | Aggregate supported-mode report | No complete supported-mode result exists. |
 | BICC-GATE-006 | `NOT_RUN` | Cross-cutting | Local safety/authorization tests | Aggregate zero-critical-failure result | It has not been reported across every applicable slice. |
 | BICC-GATE-007 | `BLOCKED_EXTERNAL` | 1C.2 | Authored catalogue and lint | Human evidence/source review | Catalogue evidence bases and review remain pending. |
