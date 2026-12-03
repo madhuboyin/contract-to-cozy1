@@ -6,6 +6,14 @@
 
 Every record states what ran, what did not, and what is still open. Nothing here ran against a real database, browser, Redis or external model. No unrelated future gate is claimed.
 
+## BICC-4.2 fair-housing proxy and bounded-history hardening — 2026-12-03
+
+**Implemented statically.** The raw-message boundary now refuses the previously recorded crime/desirability, owner/renter-mix, neighborhood-change, and resident-behavior proxy forms. The same-session delivered-turn loader and classifier reconstruct steering split across as many as four bounded top-level turns, while retaining adjacent-negative coverage for objective property, cost, accessibility, public-service, and environmental questions. Emergency and unsafe-request interception still run first; a refusal remains authored and produces no tool, capture, confirmation, or suggested action.
+
+**Evidence.** `tests/ask/fairHousingBoundary.test.js`, `tests/ask/fairHousingMultiTurn.test.js`, and the EVAL-017 portion of `tests/ask/biccRegressionReports.test.js` pass 23/23 together. Backend TypeScript validation passes. The reviewed tuning corpus has no recorded known detector gaps and the existing routing corpora retain zero false-positive refusals.
+
+**Limits.** This is team-authored deterministic regression evidence, not the independently reviewed sealed evidence required by BICC-EVAL-017. The detector remains English-only. Current document and image paths do not infer protected traits; any future analyzer must pass its own closed-schema and fair-housing output review before activation.
+
 ## Evidence-baseline reconciliation — 2026-11-30
 
 The current gate state is normalized in [`ASK_COZY_BICC_GATE_MATRIX.md`](ASK_COZY_BICC_GATE_MATRIX.md) and enforced structurally by `biccGateReadiness.ts` plus `biccGateReadiness.test.js`. The registry distinguishes `PARTIAL`, `NOT_RUN`, `BLOCKED_EXTERNAL`, and `DEFERRED_BY_DEFAULT`; it refuses a `PASS` row with missing evidence and refuses an external-blocker label without a missing independent-review or provider-approval fact.

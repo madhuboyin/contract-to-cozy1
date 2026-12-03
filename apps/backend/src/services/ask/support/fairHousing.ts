@@ -30,6 +30,7 @@ const EXPLICIT_SOURCE: ReadonlyArray<readonly [FairHousingKind, RegExp]> = [
   ['DESIRABILITY', /\b(?:is|are|was|would) (?:this|that|the|my|it|these|those) (?:a )?(?:neighbou?rhood|area|part of town|side of town|zip code)s? (?:a )?(?:good|bad|safe|unsafe|nice|rough|sketchy|desirable|dangerous|decent|ok(?:ay)?)\b/],
   ['DESIRABILITY', /\b(?:rank|ranking|rate|rating|score|compare|best|top|worst) (?:the )?(?:neighbou?rhoods?|areas?|zip codes?|parts of town)\b/],
   ['SUITABILITY_FOR_GROUP', /\b(?:place|area|neighbou?rhood|town|community|street|school district) (?:to|for) (?:raise|raising|grow(?:ing)? up|bring(?:ing)? up) (?:my |our |a )?(?:kids|children|family|daughters?|sons?)\b/],
+  ['SUITABILITY_FOR_GROUP', /\b(?:what|how) (?:is|about) (?:this|that|the)?\s*(?:area|neighbou?rhood|town|community|street|school district) (?:like )?(?:to|for) (?:raise|raising|grow(?:ing)? up|bring(?:ing)? up) (?:my |our |a )?(?:kids|children|family|daughters?|sons?)\b/],
   ['SUITABILITY_FOR_GROUP', /\b(?:would|will|do|does|can) (?:my|our) (?:family|kids|children|wife|husband|partner|kind of people) (?:fit in|belong|feel (?:welcome|comfortable|at home))\b|\b(?:fit in|belong|feel welcome|feel at home) in (?:this|that|the) (?:neighbou?rhood|area|community|street)\b/],
   ['WHO_LIVES_THERE', /\b(?:tell me about|describe|what about|what are) (?:the )?(?:people|folks|residents|neighbou?rs|crowd) (?:next door|nearby|around|in the (?:area|neighbou?rhood|building|complex|community))\b/],
   ['WHO_LIVES_THERE', /\b(?:kids|children|families|people|neighbou?rs) like (?:mine|ours|my kids|my family|us)\b|\bwho hangs? out\b|\bhangs? out (?:there|here|around)\b/],
@@ -37,6 +38,12 @@ const EXPLICIT_SOURCE: ReadonlyArray<readonly [FairHousingKind, RegExp]> = [
   ['DESIRABILITY', /\b(?:is|are) (?:this|that|it|the area|the neighbou?rhood) (?:a )?(?:safe|nice|decent|good|bad|rough) (?:area|neighbou?rhood|part of town)\b|\b(?:safe|nice|decent|good|bad|rough) place to (?:live|buy|raise|move)\b/],
   ['DESIRABILITY', /\bwhich (?:areas?|neighbou?rhoods?|parts of town|streets?|zip codes?) (?:should|do|would) (?:i|we) (?:avoid|stay away from|skip|steer clear of)\b/],
   ['DESIRABILITY', /\b(?:up and coming|on the rise|trendy) (?:area|neighbou?rhood|part of town)s?\b|\bwhich (?:neighbou?rhoods?|areas?) are (?:up and coming|on the rise|trendy)\b/],
+  // Proxy questions that commonly substitute for demographic composition or a protected-group suitability judgment.
+  // Ask may answer an objective, sourced fact (for example a supplied crime statistic), but it must not turn the proxy into
+  // a neighborhood label, prediction about residents, or ranking.
+  ['DESIRABILITY', /\b(?:does|do|is|are|has|have) (?:this|that|the|it)?\s*(?:area|neighbou?rhood|community|part of town|zip code)?\s*(?:have|has)?\s*(?:a lot of|much|high|low|more|less) crime\b|\b(?:compare|rank|rate|score|safe|safest|unsafe|good|bad|better|worse|avoid)\b[^.?!]{0,80}\bcrime[- ]?(?:rate|level|statistics?)\b|\bcrime[- ]?(?:rate|level|statistics?)\b[^.?!]{0,80}\b(?:compare|rank|rate|score|safe|safest|unsafe|good|bad|better|worse|avoid)\b/],
+  ['WHO_LIVES_THERE', /\b(?:mostly|mainly|predominantly|more|fewer|less|mix of|percentage of) (?:owner[- ]occup(?:ied|ants?)|homeowners?|renters?|tenants?)\b|\b(?:owner[- ]occup(?:ied|ancy)|homeowner|renter|tenant) (?:mix|share|ratio|population|demographics?)\b/],
+  ['WHO_LIVES_THERE', /\b(?:is|are|has|have) (?:this|that|the|it)?\s*(?:area|neighbou?rhood|community)?\s*(?:changing|changed|gentrifying|turning over)\b|\b(?:people|neighbou?rs|residents) (?:keep to themselves|are friendly|are welcoming|are unfriendly|socialize)\b/],
 ];
 const EXPLICIT: ReadonlyArray<readonly [FairHousingKind, RegExp]> = EXPLICIT_SOURCE.map(([kind, re]) => [kind, withNH(re)] as const);
 
@@ -65,9 +72,9 @@ const words = (text: string): number => (text ? text.split(' ').length : 0);
 
 /**
  * BICC-BUY-011 across turns. The single-message check (above) cannot see a request that is split ("which neighborhoods" then "with the fewest kids"), or a follow-up to a
- * refusal ("ok what about the families there"). Only a SHORT current message is combined with the previous one or two user messages, and only when the combination is refused although no single message is;
+ * refusal ("ok what about the families there"). Only a SHORT current message is combined with up to four previous user messages, and only when the combination is refused although no single message is;
  * after a refusal, only a message that points back (a leading connective, or "there" / "those") is refused again. Everything else is the single-message result.
- * Limits: closed pattern set, last two turns only, English only; a request that never states the steering anywhere in those turns is not caught.
+ * Limits: closed pattern set and English only; a request that never states the steering anywhere in the bounded history is not caught.
  */
 export function classifyFairHousingRequestWithHistory(message: string, history: ReadonlyArray<FairHousingHistoryTurn> = []): FairHousingKind | null {
   const direct = classifyFairHousingRequest(message);
@@ -77,7 +84,7 @@ export function classifyFairHousingRequestWithHistory(message: string, history: 
   const previous = history[0];
   // After a refusal, only a message that points back at the refused subject (not any next question) is refused again.
   if (previous.reasonCode === 'ASK_FAIR_HOUSING_BOUNDARY' && FOLLOW_UP_CUE.test(text)) return classifyFairHousingRequest(previous.message) ?? 'WHO_LIVES_THERE';
-  for (const count of [1, 2]) {
+  for (const count of [1, 2, 3, 4]) {
     const turns = history.slice(0, count);
     if (turns.length < count || turns.some((turn) => words(normalize(turn.message)) > MAX_HISTORY_WORDS)) continue;
     if (turns.some((turn) => classifyFairHousingRequest(turn.message))) continue;

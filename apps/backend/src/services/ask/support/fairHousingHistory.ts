@@ -1,9 +1,9 @@
 // BICC-BUY-011: the conversation history the fair-housing check may read. Only the caller's own, same-session, top-level turns that Ask actually delivered (a terminal,
-// user-visible status) count, newest first, at most two. A failed, cancelled, interrupted or still-running turn never counts, so it cannot be treated as something the person saw.
+// user-visible status) count, newest first, at most four. A failed, cancelled, interrupted or still-running turn never counts, so it cannot be treated as something the person saw.
 import type { FairHousingHistoryTurn } from './fairHousing';
 
 export const FAIR_HOUSING_HISTORY_STATUSES = ['ANSWERED', 'COMPLETED', 'READY_WITH_LIMITATIONS', 'NOT_APPLICABLE', 'OUT_OF_SCOPE'] as const;
-export const FAIR_HOUSING_HISTORY_TURNS = 2;
+export const FAIR_HOUSING_HISTORY_TURNS = 4;
 
 export interface FairHousingHistoryDb {
   askExecution: { findMany(args: Record<string, unknown>): Promise<Array<{ message: string; reasonCode: string | null; operationId: string | null }>> };

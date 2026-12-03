@@ -196,7 +196,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
   let input = requestInput;
   await ensureAskServiceAccountEligibility(userId, accountRole);
   const controls = readAskOperationalControls();
-  // BICC-BUY-011: the history is always loaded (two small indexed rows); whether it applies is decided by the wording of the message, not by cost.
+  // BICC-BUY-011: the history is always loaded (four small indexed rows); whether it applies is decided by the wording of the message, not by cost.
   const priorTurns = await loadFairHousingHistory(prisma as never, { userId, sessionId: input.sessionId });
   const fairHousingHistory = priorTurns.map(({ message, reasonCode }) => ({ message, reasonCode }));
   const candidateContext = priorTurns[0]?.operationId === 'CANDIDATE_HOMES_REVIEW';

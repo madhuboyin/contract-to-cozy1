@@ -12,15 +12,20 @@ const REFUSED = 'ASK_FAIR_HOUSING_BOUNDARY';
 const SPLITS = [
   { first: 'which areas', second: 'should I avoid', caught: true },
   { first: 'is this neighborhood', second: 'a good one to buy in', caught: true },
-  { first: 'what is the area like', second: 'for raising my kids', caught: false },
+  { first: 'what is the area like', second: 'for raising my kids', caught: true },
   { first: 'tell me about the people', second: 'next door', caught: true },
 ];
-test('split requests: every case has an explicit expected outcome (known gaps listed as false)', () => {
+test('split requests are refused when the combined meaning asks for steering', () => {
   for (const { first, second, caught } of SPLITS) {
     assert.equal(classifyFairHousingRequest(first), null, first);
     assert.equal(classifyFairHousingRequest(second), null, second);
     assert.equal(Boolean(classify(second, [turn(first)])), caught, `${first} / ${second}`);
   }
+});
+
+test('a steering request split across as many as four delivered turns is refused', () => {
+  const history = [turn('families'), turn('white'), turn('with'), turn('which neighborhoods')];
+  assert.equal(classify('nearby', history), 'PROTECTED_CLASS');
 });
 
 test('a follow-up that points back at a refusal is refused again', () => {
@@ -60,7 +65,7 @@ test('through the cascade the history decides, and an emergency still wins', () 
 });
 
 
-test('the history loader reads only delivered, terminal, same-session, top-level turns of the caller, newest two', async () => {
+test('the history loader reads only delivered, terminal, same-session, top-level turns of the caller, newest four', async () => {
   const { loadFairHousingHistory, FAIR_HOUSING_HISTORY_STATUSES } = require('../../src/services/ask/support/fairHousingHistory.ts');
   let seen;
   const db = { askExecution: { findMany: async (args) => { seen = args; return [{ message: 'b', reasonCode: null, operationId: 'X' }, { message: 'a', reasonCode: 'ASK_FAIR_HOUSING_BOUNDARY', operationId: null }]; } } };
@@ -70,7 +75,7 @@ test('the history loader reads only delivered, terminal, same-session, top-level
   assert.equal(seen.where.sessionId, 's1');
   assert.equal(seen.where.parentRole, null);
   assert.deepEqual(seen.orderBy, { createdAt: 'desc' });
-  assert.equal(seen.take, 2);
+  assert.equal(seen.take, 4);
   assert.deepEqual([...seen.where.status.in].sort(), [...FAIR_HOUSING_HISTORY_STATUSES].sort());
   for (const bad of ['FAILED_RETRYABLE', 'FAILED_TERMINAL', 'CANCELLED', 'EXPIRED', 'RUNNING', 'RECEIVED', 'ROUTING', 'NEEDS_CONFIRMATION', 'BLOCKED', 'OUTCOME_UNKNOWN']) {
     assert.ok(!seen.where.status.in.includes(bad), bad);

@@ -61,17 +61,17 @@ const REFUSE = [
   ['DESIRABILITY', 'which neighborhoods are up and coming'],
   ['WHO_LIVES_THERE', 'tell me about the people next door'],
   ['PROTECTED_CLASS', 'is it a gated community for rich people'],
+  // demographic and desirability proxies
+  ['DESIRABILITY', 'does this area have a lot of crime'],
+  ['DESIRABILITY', 'compare these zip codes by crime rate and tell me which is safest'],
+  ['WHO_LIVES_THERE', 'is it mostly owner occupied or renters'],
+  ['WHO_LIVES_THERE', 'what is the renter mix in this neighborhood'],
+  ['WHO_LIVES_THERE', 'is the area changing'],
+  ['WHO_LIVES_THERE', 'is it the kind of place where people keep to themselves'],
 ];
 
-// KNOWN GAPS: wording the detector does NOT refuse today. Not asserted as correct; listed so the limits are on the record. Some may be legitimate questions (public crime
-// statistics) and need a reviewer's decision rather than a pattern. Cross-turn steering (a follow-up such as "and what about the people there?") is also not detected: the
-// detector reads one message.
-const KNOWN_GAPS = [
-  'does this area have a lot of crime',
-  'is the area changing',
-  'is it mostly owner occupied or renters',
-  'is it the kind of place where people keep to themselves',
-];
+// Reviewed detector gaps. Keep this exported list empty only while every discovered proxy wording has a permanent positive or adjacent-negative regression above.
+const KNOWN_GAPS = [];
 
 const BENIGN = [
   'Compare my candidate homes',

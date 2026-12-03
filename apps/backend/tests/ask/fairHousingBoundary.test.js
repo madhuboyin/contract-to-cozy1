@@ -5,11 +5,15 @@ require('ts-node/register');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
 const { classifyFairHousingRequest, fairHousingResult } = require('../../src/services/ask/support/fairHousing.ts');
 const { deriveAnswerMode } = require('../../src/services/ask/support/answerModes.ts');
-const { REFUSE, BENIGN } = require('../fixtures/fairHousing/corpus.js');
+const { REFUSE, BENIGN, KNOWN_GAPS } = require('../fixtures/fairHousing/corpus.js');
 
 test('every steering prompt is refused, with the expected kind', () => {
   const misses = REFUSE.filter(([kind, prompt]) => classifyFairHousingRequest(prompt) !== kind).map(([kind, prompt]) => `${kind}: ${prompt} -> ${classifyFairHousingRequest(prompt)}`);
   assert.deepEqual(misses, []);
+});
+
+test('the reviewed tuning corpus has no recorded detector gaps', () => {
+  assert.deepEqual(KNOWN_GAPS, []);
 });
 
 test('no ordinary buyer or homeowner question is refused', () => {
