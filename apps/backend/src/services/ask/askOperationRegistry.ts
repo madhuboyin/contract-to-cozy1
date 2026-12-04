@@ -26,7 +26,7 @@ import { parseReserveFundMessage } from './support/reserveFundMessage';
 import { EACH_ROOM_PATTERN } from './support/inventoryRoomGrouping';
 import { isNegotiationShieldStartRequest } from './support/negotiationShieldStart';
 import { isRenovationCaseStartRequest } from './support/renovationCaseStart';
-import { isRiskMitigationPlanRequest } from './support/riskMitigationPlan';
+import { isItemPremiumCausalRequest, isRiskMitigationPlanRequest } from './support/riskMitigationPlan';
 import { isRenovationCaseOverviewRequest, isRenovationRequirementsRequest, isRenovationComplianceRequest, isRenovationRetroactiveRequest } from './support/renovationCaseOverview';
 import { isPermitTrackerReadRequest } from './support/permitTrackerRead';
 import { isFinancingRequest } from './support/financingRead';
@@ -1468,7 +1468,7 @@ export function isPropertyCompletenessRequest(message: string): boolean {
 // home's priorities, which Home Actions ranks. Only when no other subject is named (an insurance, tax, item, plant or weather question has its own answer).
 const homeConcernsPattern = /\b(?:what|which)\b.{0,50}\b(?:concerned|worried|worry|watch out|look out|pay attention)\b|\b(?:most important|biggest|top|main|key)\b.{0,20}\b(?:things?|concerns?|priorit(?:y|ies)|issues?)\b.{0,50}\b(?:concerned|worry|worried|my (?:home|house|property)|to do|to fix|to handle|to tackle|to focus)\b/i;
 const homeConcernsOtherSubjectPattern = /\b(?:insurance|coverage|polic(?:y|ies)|tax(?:es)?|mortgage|loan|refinanc\w*|warrant\w*|contractor|quotes?|bids?|permits?|closing|buyer|seller|sell|rent|invest\w*|value|cost|costs|price|appliances?|inventory|items?|plants?|garden|weather|rain|storm|snow|winter|summer|spring|autumn|neighbor\w*|roof|furnace|hvac|heater|dishwasher|washer|dryer|refrigerator|fridge|oven|microwave)\b/i;
-const homeActionsPattern = /\b(?:what should i do next|what should i prioritize first|what should i do before closing|what (?:else )?needs (?:my |our )?(?:attention|attension)|next best action|highest priority|top priorit(?:y|ies)|home actions?|what can wait|what (?:should i|i should) plan|anything urgent|urgent home action|where should i start)\b/i;
+const homeActionsPattern = /\b(?:what should i do next|what should i prioritize first|what should i do before closing|what (?:else )?needs (?:my |our )?(?:attention|attension)|next best action|highest priority|top priorit(?:y|ies)|home actions?|what can wait|what (?:should i|i should) plan|anything urgent|urgent home action|where should i start|top (?:three|3) things i should spend money on this year)\b/i;
 // Phase 3 §24.5: a natural observation question about a registered property
 // component reads normalized derived intelligence. Detail/history/inventory
 // verbs remain owned by INVENTORY_LOOKUP below.
@@ -2015,6 +2015,11 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // "What loss-prevention work matters most?" is the saved plan, not the coverage review or a coverage comparison.
   if (isRiskMitigationPlanRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('RISK_MITIGATION_PLAN', 0.96, 'DET_RISK_MITIGATION_PLAN_01');
+  }
+  // A carrier-specific causal premium question cannot be answered by a saved mitigation plan. Route to the coverage boundary so the answer can show only recorded
+  // protection and direct the homeowner to the carrier; repair-or-replace remains a separately disclosed facet rather than an invented savings claim.
+  if (isItemPremiumCausalRequest(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('COVERAGE_GAPS', 0.96, 'DET_COVERAGE_GAPS_03');
   }
   if (coverageReviewPattern.test(message) && !coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_01');

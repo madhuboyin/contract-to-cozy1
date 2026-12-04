@@ -6,6 +6,14 @@
 
 Every record states what ran, what did not, and what is still open. Nothing here ran against a real database, browser, Redis or external model. No unrelated future gate is claimed.
 
+## BICC-2.2 / INV-009 compound wrong-route and fallback closure — 2026-12-03
+
+**Implemented statically.** The compound tuning sweep no longer has a live wrong route or generic fallback. “Top three things I should spend money on” now enters the governed Home Actions lineage rather than authored fallback. An item-replacement question about changing an insurance premium no longer reads the saved risk-mitigation plan; it enters the recorded-coverage boundary, which cannot invent a carrier credit or savings claim. Both paths remain demoted without sealed fast-path evidence. Existing clarification outcomes remain explicit rather than silently choosing a facet.
+
+**Evidence.** `tests/ask/compoundSweepRatchet.test.js` and `tests/ask/fastPathRuleManifest.test.js` pass 9/9. `scripts/ask-compound-sweep.js --check` reports 33 prompts: 2 full compositions, 4 clarifications, 0 wrong, 0 fallback, and 27 blocked. Backend TypeScript validation passes. Generated rule and adjacency manifests were refreshed and verified current.
+
+**Limits.** The labels after `BLOCKED` in the diagnostic output show the prior recorded baseline outcome; they do not describe a live executed answer. The 27 blocked prompts require independently reviewed sealed fast-path certification and are not activated by this change. Four focused clarifications remain safe disclosed non-answers, not full compound coverage.
+
 ## BICC-4.1 / BUY-006 candidate inspection and disclosure evidence — 2026-12-03
 
 **Implemented statically.** The deterministic attached-PDF path now makes its existing candidate scope explicit in the answer contract. It reauthorizes the caller's candidate workspace before retrieval, reads the candidate object-store namespace, quotes exact passages with page identity, labels the immutable attachment and candidate workspace separately, and states that the observed document text is not an inferred defect, risk, diagnosis, recommendation, or seller obligation. Inspection and disclosure decisions retain the inspector/agent/attorney/professional-review boundary. Reading creates no canonical fact, candidate finding, proposal, confirmation, or suggested action.

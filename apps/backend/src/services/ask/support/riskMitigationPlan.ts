@@ -8,7 +8,11 @@
 
 /** "What loss-prevention work matters most?", "show my risk mitigation plan", "what are my premium risk drivers". Narrow: names the plan or the work. */
 const RISK_PLAN_PATTERN = /\b(?:loss[- ]prevention|risk[- ]mitigation|mitigation (?:plan|steps?|work)|premium (?:risk )?drivers?|reduce (?:my )?(?:insurance|loss|claim) risk)\b/i;
-export const isRiskMitigationPlanRequest = (message: string) => RISK_PLAN_PATTERN.test(message);
+// A causal question about whether replacing one item changes a premium is not a request for the saved mitigation plan. It needs the item decision and recorded
+// coverage boundaries (or a carrier), so the plan route must not claim it merely because the message contains "premium" and "risk" vocabulary.
+const ITEM_PREMIUM_CAUSAL = /\b(?:replace|replacing|repair|repairing|upgrade|upgrading)\b.{0,45}\b(?:lower|reduce|change|affect|impact|raise|increase)\b.{0,30}\b(?:insurance )?premium\b/i;
+export const isItemPremiumCausalRequest = (message: string) => ITEM_PREMIUM_CAUSAL.test(message);
+export const isRiskMitigationPlanRequest = (message: string) => RISK_PLAN_PATTERN.test(message) && !isItemPremiumCausalRequest(message);
 export const RISK_MITIGATION_PLAN_MESSAGE = 'What loss-prevention work matters most?';
 
 export type RiskSeverity = 'LOW' | 'MEDIUM' | 'HIGH';

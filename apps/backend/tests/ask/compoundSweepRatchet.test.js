@@ -37,6 +37,14 @@ test('compound ratchet: composed reads are measured through composition and unce
   assert.ok(RANK.FULL > RANK.PARTIAL && RANK.CLARIFY === RANK.PARTIAL && summarize(results).n === corpus.length);
 });
 
+test('compound sweep has no wrong route or generic fallback; unresolved deterministic paths stay visibly blocked or clarify', () => {
+  const results = runCompoundSweep(corpus);
+  assert.deepEqual(results.filter((row) => row.outcome === 'WRONG' || row.outcome === 'FALLBACK'), []);
+  const by = (text) => results.find((row) => row.prompt.startsWith(text));
+  assert.match(by('What are the top three things').got, /^UNCERTIFIED\[(?:DET_)?HOME_ACTIONS/);
+  assert.match(by('Would replacing the roof').got, /^UNCERTIFIED\[(?:DET_)?COVERAGE_GAPS/);
+});
+
 test('a baseline rewrite never normalizes a temporary certification block', () => {
   const previous = { outcomes: { 'blocked prompt': 'FULL' } };
   assert.deepEqual(baselineFrom([{ prompt: 'blocked prompt', outcome: 'BLOCKED' }, { prompt: 'new result', outcome: 'CLARIFY' }], previous), {
