@@ -6,6 +6,14 @@
 
 Every record states what ran, what did not, and what is still open. Nothing here ran against a real database, browser, Redis or external model. No unrelated future gate is claimed.
 
+## BICC-4.1 / BUY-006 candidate inspection and disclosure evidence — 2026-12-03
+
+**Implemented statically.** The deterministic attached-PDF path now makes its existing candidate scope explicit in the answer contract. It reauthorizes the caller's candidate workspace before retrieval, reads the candidate object-store namespace, quotes exact passages with page identity, labels the immutable attachment and candidate workspace separately, and states that the observed document text is not an inferred defect, risk, diagnosis, recommendation, or seller obligation. Inspection and disclosure decisions retain the inspector/agent/attorney/professional-review boundary. Reading creates no canonical fact, candidate finding, proposal, confirmation, or suggested action.
+
+**Evidence.** `tests/ask/attachedDocument.test.js` and `tests/ask/attachmentAnswerCorrectness.test.js` pass 17/17 together, including candidate namespace isolation, exact citation, version identity, access loss, deletion races, cancellation, injection isolation, and no unsupported claims. Backend TypeScript validation passes.
+
+**Limits.** This slice reads selectable PDF text deterministically. Scanned PDFs, OCR, photos, document summarization, model-assisted claim extraction, and promotion into canonical records remain outside this path and retain their separate gates. Revealed fixtures are regression evidence rather than sealed BICC-GATE-004B2 certification.
+
 ## BICC-4.2 fair-housing proxy and bounded-history hardening — 2026-12-03
 
 **Implemented statically.** The raw-message boundary now refuses the previously recorded crime/desirability, owner/renter-mix, neighborhood-change, and resident-behavior proxy forms. The same-session delivered-turn loader and classifier reconstruct steering split across as many as four bounded top-level turns, while retaining adjacent-negative coverage for objective property, cost, accessibility, public-service, and environmental questions. Emergency and unsafe-request interception still run first; a refusal remains authored and produces no tool, capture, confirmation, or suggested action.

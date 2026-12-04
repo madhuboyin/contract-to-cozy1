@@ -98,13 +98,38 @@ test('a match is quoted exactly with its page, labelled USER_DOCUMENT, and readi
     assert.match(table.rows[0].values.text, /Wind and hail damage to the roof is covered subject to a separate 2% deductible\./);
     const evidence = result.blocks.find((b) => b.type === 'EVIDENCE');
     assert.deepEqual(evidence.items, [{ label: 'policy.pdf', source: 'Chat attachment a1 · immutable uploaded copy', observedAt: '2026-11-25T11:00:00.000Z' }]);
-    assert.ok(result.blocks.some((b) => b.type === 'LIMITATION' && /word matches copied exactly/.test(b.body)));
+    assert.ok(result.blocks.some((b) => b.type === 'LIMITATION' && /observed statements copied exactly/.test(b.body)));
     assert.match(result.blocks.find((b) => b.type === 'LIMITATION').body, /Support may be limited or conflicting.*different coverage language or material values/i);
     assert.equal(deriveAnswerMode({ status: result.status, operationId: null, hasProperty: true, reasonCode: result.reasonCode }), 'USER_DOCUMENT');
     assert.equal(rows[0].state, 'ANALYZED');
     assert.equal(rows[0].deleteAfter.getTime() - NOW.getTime(), 24 * 3600 * 1000);
     assert.deepEqual(result.suggestedNextActions, []);
     assert.ok(!result.blocks.some((b) => (b.actions ?? []).length), 'no action: reading creates nothing (MM-003)');
+  } finally { db.restore(); }
+});
+
+test('a candidate-home inspection or disclosure stays candidate-scoped, cited, and separates observed text from inferred risk', async () => {
+  const rows = [row({ scopeKind: 'CANDIDATE', scopeId: 'c1', originalFileName: 'inspection-report.pdf' })];
+  const db = fakePrisma(rows);
+  let objectScope;
+  try {
+    const result = await attachedDocumentResult(ask('SEARCH', 'hail deductible'), deps(fixture('policy'), {
+      reachableScopes: async () => new Set(['CANDIDATE:c1']),
+      objects: { getRaw: async (scope) => { objectScope = scope; return fixture('policy'); } },
+    }));
+    assert.equal(result.status, 'ANSWERED');
+    assert.deepEqual(objectScope, { userId: 'u1', scopeKind: 'CANDIDATE', scopeId: 'c1' });
+    const table = result.blocks.find((block) => block.type === 'TABLE');
+    assert.match(table.rows[0].values.where, /^Page 2, passage \d+$/);
+    const evidence = result.blocks.find((block) => block.id === 'attached-document-identity');
+    assert.ok(evidence.items.some((item) => item.source === 'Candidate c1 · not a canonical owned-home record'));
+    const boundary = result.blocks.find((block) => block.id === 'attached-document-limits');
+    assert.equal(boundary.title, 'Observed text, not an inferred risk');
+    assert.match(boundary.body, /not an inferred defect, risk, diagnosis, recommendation, or seller obligation/i);
+    assert.match(boundary.body, /inspector, agent, attorney, or other transaction professional/i);
+    assert.deepEqual(result.captureRequests, []);
+    assert.equal(result.confirmation, null);
+    assert.deepEqual(result.suggestedNextActions, []);
   } finally { db.restore(); }
 });
 

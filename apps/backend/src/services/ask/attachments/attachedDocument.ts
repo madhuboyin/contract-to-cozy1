@@ -123,7 +123,8 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
   const supportWarning = support.reasons.length
     ? ` Support may be ${support.incomplete ? 'incomplete' : 'limited'}${support.conflicting ? ' or conflicting' : ''}: ${support.reasons.join(' ')}`
     : ' I found no visible conflict among these excerpts, but lexical matching cannot establish that the document is complete or internally consistent.';
-  const limits = `These are word matches copied exactly from ${usable.originalFileName}; I did not interpret them, and wording I did not match may also be in the file. Check anything important against the original.${pdf.truncated ? ` Only the first ${pdf.pages.length} pages with text were read.` : ''}${supportWarning}`;
+  const candidateScope = usable.scopeKind === 'CANDIDATE';
+  const limits = `These are observed statements copied exactly from ${usable.originalFileName}; they are not an inferred defect, risk, diagnosis, recommendation, or seller obligation. I did not interpret them, and wording I did not match may also be in the file. Check anything important against the original and review inspection or disclosure decisions with the appropriate inspector, agent, attorney, or other transaction professional.${pdf.truncated ? ` Only the first ${pdf.pages.length} pages with text were read.` : ''}${supportWarning}`;
   if (!matches.length) {
     const result = limited(`Nothing about “${query.slice(0, 80)}” found`, `I did not find those words in ${usable.originalFileName}. The file may use different wording; try another word for it. ${limits}`);
     return result;
@@ -133,8 +134,11 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
     blocks: [
       ...quote('attached-document-passages', `${matches.length === 1 ? 'One passage' : `${matches.length} passages`} about “${query.slice(0, 80)}” in ${usable.originalFileName}`, 'Each passage is quoted exactly and names its page.',
         matches.map((m) => ({ id: m.id, values: { where: `Page ${m.page}, passage ${m.index}`, text: m.text } }))),
-      { type: 'EVIDENCE', id: 'attached-document-identity', title: 'Document copy used', items: [{ label: usable.originalFileName, source: `Chat attachment ${usable.id} · immutable uploaded copy`, observedAt: usable.uploadedAt.toISOString() }] },
-      { type: 'LIMITATION', id: 'attached-document-limits', title: 'What this is', body: limits, severity: 'INFO' },
+      { type: 'EVIDENCE', id: 'attached-document-identity', title: 'Document copy used', items: [
+        { label: usable.originalFileName, source: `Chat attachment ${usable.id} · immutable uploaded copy`, observedAt: usable.uploadedAt.toISOString() },
+        ...(candidateScope ? [{ label: 'Candidate-home workspace', source: `Candidate ${usable.scopeId} · not a canonical owned-home record`, observedAt: usable.uploadedAt.toISOString() }] : []),
+      ] },
+      { type: 'LIMITATION', id: 'attached-document-limits', title: 'Observed text, not an inferred risk', body: limits, severity: 'INFO' },
     ] as unknown as AskPresentationBlock[],
   };
 }
