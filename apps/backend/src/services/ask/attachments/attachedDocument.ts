@@ -1,7 +1,7 @@
 // BICC-3.2 (deterministic slice): answers a question about a PDF attached to this conversation by quoting the matching passages with their page. No model reads the file and
 // nothing is inferred: the passages are exact slices of the file's own text layer, found by the words of the question (MM-006, MM-012). Scope, owner and liveness are checked
-// before the file is read and again before the answer is delivered (MM-004); reading never creates a record, a fact or an action (MM-003). A photo or a scanned PDF has no text
-// layer, and the answer says so instead of guessing.
+// before the file is read and again before the answer is delivered (MM-004); reading never creates a record, a fact or an action (MM-003). Scanned PDFs use bounded local OCR and
+// are labelled as recognized text rather than exact source text.
 import { prisma } from '../../../lib/prisma';
 import { resolvePropertyAccess } from '../../propertyAccess.service';
 import { candidatePropertyService } from '../buyer/candidateProperty.service';
@@ -10,6 +10,7 @@ import type { AskPresentationBlock } from '../../../productFramework/ask/ask.con
 import { canRetrieve, deleteAfter as deleteAfterFor, attachmentScopeKey, type AttachmentState } from './attachmentLifecycle';
 import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmentObjectStore.s3';
 import { extractPdfPages, type PdfText } from './pdfText';
+import { extractScannedPdfPages } from './scannedPdfOcr';
 import { assessPassageSupport, findPassages, passagesFromPages } from './documentPassages';
 import type { AttachedDocumentRequest } from '../support/attachedDocumentRequest';
 import { askCancelledError } from '../support/answerGuards';
@@ -17,11 +18,12 @@ import { analyzeAuthorizedImage, configuredImageObservationProvider, type ImageO
 
 export const ATTACHED_DOCUMENT_REASON = 'ASK_ATTACHED_DOCUMENT';
 export const ATTACHED_DOCUMENT_LIMITED_REASON = 'ASK_ATTACHED_DOCUMENT_LIMITED';
-const READ_TIMEOUT_MS = 20_000;
+const READ_TIMEOUT_MS = 30_000;
 
 export interface AttachedDocumentDeps {
   objects?: Pick<AttachmentObjectStore, 'getRaw'>;
   extract?: (bytes: Buffer) => Promise<PdfText>;
+  ocrExtract?: (bytes: Buffer, signal?: AbortSignal) => Promise<PdfText>;
   reachableScopes?: (userId: string) => Promise<ReadonlySet<string>>;
   now?: () => Date;
   imageProvider?: ImageObservationProvider | null;
@@ -29,9 +31,9 @@ export interface AttachedDocumentDeps {
 
 type Row = { id: string; userId: string; scopeKind: string; scopeId: string; state: string; originalFileName: string; detectedMimeType: string | null; analysisCompletedAt: Date | null; uploadedAt: Date; deleteAfter: Date };
 
-const quote = (id: string, title: string, body: string, rows: Array<{ id: string; values: Record<string, string> }>): AskPresentationBlock[] => ([
+const quote = (id: string, title: string, body: string, rows: Array<{ id: string; values: Record<string, string> }>, ocr = false): AskPresentationBlock[] => ([
   { type: 'SUMMARY', id: 'attached-document-summary', title, body, tone: 'DEFAULT', actions: [] },
-  { type: 'TABLE', id, title: 'Exact text from the file', columns: [{ key: 'where', label: 'Where' }, { key: 'text', label: 'Exact text' }], rows },
+  { type: 'TABLE', id, title: ocr ? 'OCR-recognized text from the scan' : 'Exact text from the file', columns: [{ key: 'where', label: 'Where' }, { key: 'text', label: ocr ? 'Recognized text' : 'Exact text' }], rows },
 ] as unknown as AskPresentationBlock[]);
 
 const limited = (title: string, body: string): AskOperationResult => ({
@@ -118,14 +120,13 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
     const bytes = await withTimeout((deps.objects ?? s3AttachmentObjectStore).getRaw({ userId: usable.userId, scopeKind: usable.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: usable.scopeId }, usable.id), input.signal);
     throwIfAborted(input.signal);
     pdf = await withTimeout((deps.extract ?? extractPdfPages)(bytes), input.signal);
+    if (!pdf.pages.length) pdf = await withTimeout((deps.ocrExtract ?? extractScannedPdfPages)(bytes, input.signal), input.signal);
     throwIfAborted(input.signal);
   } catch (error) {
     if (error instanceof Error && error.name === 'AskExecutionCancelledError') throw error;
     return limited('I could not read that file', `I could not read ${usable.originalFileName}. It may be damaged or password protected. Try adding it again.`);
   }
-  if (!pdf.pages.length) {
-    return limited('This PDF has no text I can read', `${usable.originalFileName} has no selectable text, which usually means it is a scan or a photo of a page. Reading scanned pages is not available yet.`);
-  }
+  if (!pdf.pages.length) return limited('This PDF has no text I can read', `${usable.originalFileName} produced no readable selectable or OCR text. Try a clearer scan or a PDF exported with a text layer.`);
 
   // MM-004: checked again before delivery. A file that was removed, expired or lost access while it was being read yields nothing.
   const still = (await prisma.askChatAttachment.findFirst({ where: { id: usable.id, userId: input.userId, state: { in: ['READY', 'ANALYZED'] }, deleteAfter: { gt: (deps.now ?? (() => new Date()))() } } })) as unknown as Row | null;
@@ -139,13 +140,14 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
   }
 
   const query = (input.request as { query: string }).query;
+  const ocr = pdf.sourceKind === 'OCR';
   const matches = findPassages(passagesFromPages(pdf.pages), query);
   const support = assessPassageSupport(query, matches, pdf.truncated);
   const supportWarning = support.reasons.length
     ? ` Support may be ${support.incomplete ? 'incomplete' : 'limited'}${support.conflicting ? ' or conflicting' : ''}: ${support.reasons.join(' ')}`
     : ' I found no visible conflict among these excerpts, but lexical matching cannot establish that the document is complete or internally consistent.';
   const candidateScope = usable.scopeKind === 'CANDIDATE';
-  const limits = `These are observed statements copied exactly from ${usable.originalFileName}; they are not an inferred defect, risk, diagnosis, recommendation, or seller obligation. I did not interpret them, and wording I did not match may also be in the file. Check anything important against the original and review inspection or disclosure decisions with the appropriate inspector, agent, attorney, or other transaction professional.${pdf.truncated ? ` Only the first ${pdf.pages.length} pages with text were read.` : ''}${supportWarning}`;
+  const limits = `These are ${ocr ? 'statements recognized by local OCR from' : 'observed statements copied exactly from'} ${usable.originalFileName}; they are not an inferred defect, risk, diagnosis, recommendation, or seller obligation.${ocr ? ' OCR can misread characters, numbers, punctuation, and columns; verify every excerpt against the page image.' : ' I did not interpret them.'} Wording I did not match may also be in the file. Check anything important against the original and review inspection or disclosure decisions with the appropriate inspector, agent, attorney, or other transaction professional.${pdf.truncated ? ` Only the first ${pdf.pages.length} pages with text were read.` : ''}${supportWarning}`;
   if (!matches.length) {
     const result = limited(`Nothing about “${query.slice(0, 80)}” found`, `I did not find those words in ${usable.originalFileName}. The file may use different wording; try another word for it. ${limits}`);
     return result;
@@ -153,8 +155,8 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
   return {
     status: 'ANSWERED', reasonCode: ATTACHED_DOCUMENT_REASON, captureRequests: [], clarification: null, confirmation: null, suggestions: [], suggestedNextActions: [], suggestedNextActionsGoverned: true, suppressSkillHandoff: true,
     blocks: [
-      ...quote('attached-document-passages', `${matches.length === 1 ? 'One passage' : `${matches.length} passages`} about “${query.slice(0, 80)}” in ${usable.originalFileName}`, 'Each passage is quoted exactly and names its page.',
-        matches.map((m) => ({ id: m.id, values: { where: `Page ${m.page}, passage ${m.index}`, text: m.text } }))),
+      ...quote('attached-document-passages', `${matches.length === 1 ? 'One passage' : `${matches.length} passages`} about “${query.slice(0, 80)}” in ${usable.originalFileName}`, ocr ? 'Each passage is locally recognized OCR text and names its page; verify it against the scan.' : 'Each passage is quoted exactly and names its page.',
+        matches.map((m) => ({ id: m.id, values: { where: `Page ${m.page}, passage ${m.index}`, text: m.text } })), ocr),
       { type: 'EVIDENCE', id: 'attached-document-identity', title: 'Document copy used', items: [
         { label: usable.originalFileName, source: `Chat attachment ${usable.id} · immutable uploaded copy`, observedAt: usable.uploadedAt.toISOString() },
         ...(candidateScope ? [{ label: 'Candidate-home workspace', source: `Candidate ${usable.scopeId} · not a canonical owned-home record`, observedAt: usable.uploadedAt.toISOString() }] : []),

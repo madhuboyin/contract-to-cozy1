@@ -1,11 +1,11 @@
-// BICC-3.2 (deterministic slice): the text of a PDF, page by page, read from the file's own text layer. No model, no OCR and no network: a scanned PDF or a photo has no
-// text layer, so it yields nothing and the caller says so. Bounded in pages and characters so one file cannot hold the process.
+// BICC-3.2: selectable PDF text, page by page. Scanned-PDF OCR is a separate
+// bounded adapter so callers can preserve the stronger TEXT_LAYER provenance.
 export const PDF_MAX_PAGES = 60;
 export const PDF_MAX_CHARS_PER_PAGE = 20_000;
 export const PDF_MAX_TOTAL_CHARS = 300_000;
 
 export interface PdfPage { page: number; text: string }
-export interface PdfText { pages: PdfPage[]; pageCount: number; truncated: boolean }
+export interface PdfText { pages: PdfPage[]; pageCount: number; truncated: boolean; sourceKind?: 'TEXT_LAYER' | 'OCR' }
 
 const clean = (text: string): string => text.replace(/\u0000/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
@@ -36,5 +36,5 @@ export async function extractPdfPages(buffer: Buffer): Promise<PdfText> {
     total += text.length;
     if (text) pages.push({ page: index + 1, text });
   });
-  return { pages, pageCount: parsed.numpages, truncated };
+  return { pages, pageCount: parsed.numpages, truncated, sourceKind: 'TEXT_LAYER' };
 }

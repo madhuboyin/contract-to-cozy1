@@ -1,4 +1,5 @@
-// BICC-3.2 (deterministic slice): questions about a PDF attached to the conversation, answered by quoting passages with their page. No model, no OCR, no network.
+// BICC-3.2: questions about an attached PDF, using exact text-layer passages
+// or explicitly labelled local OCR for scanned pages. No model or network.
 // Prisma, storage and access checks are in-memory fakes; the PDF text layer is read for real from small PDFs built here.
 require('ts-node/register');
 const test = require('node:test');
@@ -125,6 +126,22 @@ test('a match is quoted exactly with its page, labelled USER_DOCUMENT, and readi
   } finally { db.restore(); }
 });
 
+test('a scanned PDF falls back to bounded local OCR and never labels recognized text as an exact quote', async () => {
+  const rows = [row()]; const db = fakePrisma(rows); let ocrCalls = 0;
+  try {
+    const result = await attachedDocumentResult(ask('SEARCH', 'hail deductible'), deps(fixture('blank'), {
+      ocrExtract: async () => { ocrCalls += 1; return { pageCount: 2, pages: [{ page: 2, text: 'Wind and hail deductible is 2 percent.' }], truncated: false, sourceKind: 'OCR' }; },
+    }));
+    assert.equal(ocrCalls, 1);
+    assert.equal(result.status, 'ANSWERED');
+    const table = result.blocks.find((block) => block.type === 'TABLE');
+    assert.equal(table.title, 'OCR-recognized text from the scan');
+    assert.equal(table.columns.find((column) => column.key === 'text').label, 'Recognized text');
+    assert.match(text(result), /OCR can misread characters, numbers, punctuation, and columns/i);
+    assert.doesNotMatch(table.title, /Exact text/);
+  } finally { db.restore(); }
+});
+
 test('a candidate-home inspection or disclosure stays candidate-scoped, cited, and separates observed text from inferred risk', async () => {
   const rows = [row({ scopeKind: 'CANDIDATE', scopeId: 'c1', originalFileName: 'inspection-report.pdf' })];
   const db = fakePrisma(rows);
@@ -158,7 +175,7 @@ test('no match, no file, a summary request, a photo, a scan and an unreadable fi
     [[], ask('SEARCH', 'hail'), deps(pdf), /no file attached/],
     [[row()], ask('SUMMARY'), deps(pdf), /do not summarize/],
     [[row({ detectedMimeType: 'image/jpeg', originalFileName: 'roof.jpg' })], ask('SEARCH', 'hail'), deps(pdf), /photo/],
-    [[row()], ask('SEARCH', 'hail'), deps(fixture('blank')), /no selectable text/],
+    [[row()], ask('SEARCH', 'hail'), deps(fixture('blank'), { ocrExtract: async () => ({ pageCount: 2, pages: [], truncated: false, sourceKind: 'OCR' }) }), /no readable selectable or OCR text/],
     [[row()], ask('SEARCH', 'hail'), deps(Buffer.from('not a pdf')), /could not read/],
     [[row()], ask('SEARCH', 'hail'), deps(pdf, { objects: { getRaw: async () => { throw new Error('s3'); } } }), /could not read/],
   ];

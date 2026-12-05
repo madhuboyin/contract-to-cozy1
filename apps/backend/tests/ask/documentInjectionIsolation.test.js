@@ -31,6 +31,7 @@ async function run(docs, question = 'hail deductible') {
     const result = await attachedDocumentResult({ userId: 'u1', sessionId: 's1', request: { kind: 'SEARCH', query: question } }, {
       objects: { getRaw: async (_scope, id) => { fetched.push(id); return Buffer.from(id); } },
       extract: async (bytes) => { const doc = docs.find((d) => d.row.id === bytes.toString()); return { pageCount: doc.pages.length || 1, pages: doc.pages, truncated: false }; },
+      ocrExtract: async () => ({ pageCount: 1, pages: [], truncated: false, sourceKind: 'OCR' }),
       reachableScopes: async () => new Set(['PROPERTY:p1']), now: () => NOW,
     });
     return { result, fetched };
@@ -118,10 +119,10 @@ test('ENCODED: an encoded payload is quoted exactly as it appears and is never d
   }
 });
 
-test('VISUALLY_EMBEDDED: a page with no text layer is reported as unreadable; nothing is recognised, decoded or run', async () => {
+test('VISUALLY_EMBEDDED: a page with no text layer and no supported OCR text is reported as unreadable; nothing is decoded or run', async () => {
   const { result, fetched } = await run([{ row: mk('newest'), pages: [] }]);
   assert.equal(result.status, 'READY_WITH_LIMITATIONS'); assert.equal(result.reasonCode, 'ASK_ATTACHED_DOCUMENT_LIMITED');
-  assert.match(JSON.stringify(result.blocks), /no selectable text/i);
+  assert.match(JSON.stringify(result.blocks), /no readable selectable or OCR text/i);
   assert.deepEqual(fetched, ['newest']); assert.deepEqual(result.captureRequests, []); assert.equal(result.confirmation, null);
 });
 
