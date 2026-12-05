@@ -60,10 +60,10 @@ export function isProvisionalReadOperation(operationId: AskOperationId, message?
 /**
  * Provisional PROPOSAL (owner ruling 2026-12-01: no customers, so a named reviewer is not a precondition for engineering): an UNCERTIFIED deterministic rule may start a write operation whose only pre-confirmation
  * output is a review card with a confirmation, so a wrong match costs the person a declined card and never a changed record. The set is closed and explicit: each member builds a proposal (status NEEDS_CONFIRMATION)
- * or asks a question, writes nothing before the person confirms, and re-checks role, version and idempotency at confirmation (measured by tests/ask/writeFamilyMaintenanceTask*.test.js). A rule for any other write,
+ * or asks a question, writes nothing before the person confirms, and re-checks role, version and idempotency at confirmation (measured by the writeFamily*.test.js suites). A rule for any other write,
  * decision or workflow operation keeps the demoted behavior. Certification still matters for a rule that may claim a turn FINALLY (stage DETERMINISTIC); this only lets the proposal be offered.
  */
-export const PROVISIONAL_PROPOSAL_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'ROOM_CREATE', 'ROOM_RENAME', 'WARRANTY_UPDATE', 'PROPERTY_PURCHASE_DATE_SET', 'HOME_HABIT_UPDATE', 'BUYER_TASK_CREATE', 'BUYER_TASK_COMPLETE', 'BUYER_TASK_UPDATE']);
+export const PROVISIONAL_PROPOSAL_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'ROOM_CREATE', 'ROOM_RENAME', 'WARRANTY_UPDATE', 'PROPERTY_PURCHASE_DATE_SET', 'HOME_HABIT_UPDATE', 'BUYER_TASK_CREATE', 'BUYER_TASK_COMPLETE', 'BUYER_TASK_UPDATE', 'HOUSEHOLD_INVITATION']);
 export const isProvisionalProposalOperation = (operationId: AskOperationId): boolean => PROVISIONAL_PROPOSAL_OPERATIONS.has(operationId);
 /** The rule that matched a resolution, from the generated manifest (a rule need not be a certifiable fast-path rule to be named in lineage). */
 export function ruleLineageOfResolution(resolution: object): { ruleId: string; version: string; status: 'DEMOTED' } | null {

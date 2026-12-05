@@ -14,7 +14,7 @@ const fresh = require('../fixtures/writeFamilies/maintenanceTaskFreshPhrasings.j
 
 const OPTIONS = { localRoutingEnabled: true, classifierEnabled: true, embeddingRetrievalEnabled: true, propertyId: 'p1' };
 const PHRASINGS = { MAINTENANCE_TASK_CREATE: fresh.CREATE, MAINTENANCE_TASK_COMPLETE: fresh.COMPLETE, MAINTENANCE_TASK_UPDATE: fresh.UPDATE, INVENTORY_ITEM_CREATE: fresh.INVENTORY, ROOM_CREATE: fresh.ROOM, ROOM_RENAME: fresh.ROOM_RENAME,
-  WARRANTY_UPDATE: fresh.WARRANTY_UPDATE, PROPERTY_PURCHASE_DATE_SET: fresh.PURCHASE_DATE, HOME_HABIT_UPDATE: fresh.HOME_HABIT, BUYER_TASK_CREATE: fresh.BUYER_TASK_CREATE, BUYER_TASK_COMPLETE: fresh.BUYER_TASK_COMPLETE, BUYER_TASK_UPDATE: fresh.BUYER_TASK_UPDATE };
+  WARRANTY_UPDATE: fresh.WARRANTY_UPDATE, PROPERTY_PURCHASE_DATE_SET: fresh.PURCHASE_DATE, HOME_HABIT_UPDATE: fresh.HOME_HABIT, BUYER_TASK_CREATE: fresh.BUYER_TASK_CREATE, BUYER_TASK_COMPLETE: fresh.BUYER_TASK_COMPLETE, BUYER_TASK_UPDATE: fresh.BUYER_TASK_UPDATE, HOUSEHOLD_INVITATION: fresh.HOUSEHOLD_INVITATION };
 
 test('every operation an uncertified rule may start is a confirmation-gated command with a role floor', () => {
   for (const operationId of PROVISIONAL_PROPOSAL_OPERATIONS) {
