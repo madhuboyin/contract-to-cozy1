@@ -226,7 +226,7 @@ export const PROVIDER_BOUNDARY_REGISTER: readonly ProviderBoundaryEntry[] = Obje
     transmits: { documentText: false, images: true, addresses: false, identifiers: false, homeFacts: false },
     minimization: 'One already-authorized attachment image, its attachment id/version/hash, and a fixed closed-schema prompt. No address, account identity, conversation history, home facts, or other attachment is sent.',
     outputAuthority: 'Observation/urgency candidates only; no diagnosis or recommendation authority.',
-    control: { flags: ['ASK_VISION_ANALYSIS_ENABLED', 'ASK_VISION_ANALYSIS_KILL_SWITCH'], defaultState: 'off; requires the enable flag, kill switch off, and a configured Gemini credential' },
+    control: { flags: ['ASK_VISION_ANALYSIS_ENABLED', 'ASK_VISION_ANALYSIS_KILL_SWITCH', 'ASK_VISION_PROVIDER_TERMS_RECORDED', 'ASK_VISION_HOMEOWNER_IMAGE_APPROVED'], defaultState: 'off; requires the enable flag, kill switch off, recorded provider terms, homeowner-image approval, and a configured Gemini credential' },
     failureBehavior: 'Schema or provenance rejection fails closed.',
     evaluationGate: 'BICC-GATE-004B2 subset; BICC-GATE-002 for safety-sensitive urgency',
     disposition: 'Implemented behind a flow-specific default-off flag. D32 permits pre-launch owner/seeded use; before real-user onboarding the exact provider terms and purpose approval must be recorded or the flow remains off.',

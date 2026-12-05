@@ -27,3 +27,24 @@ test('provider configuration is fail closed when no Gemini credential exists', (
   const previous = process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_KEY;
   try { assert.equal(configuredImageObservationProvider(), null); } finally { if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous; }
 });
+
+test('provider configuration fails closed until provider terms and homeowner-image approval flags are explicitly enabled', () => {
+  const keys = ['ASK_VISION_ANALYSIS_ENABLED', 'ASK_VISION_ANALYSIS_KILL_SWITCH', 'ASK_VISION_PROVIDER_TERMS_RECORDED', 'ASK_VISION_HOMEOWNER_IMAGE_APPROVED', 'GEMINI_API_KEY'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  try {
+    process.env.ASK_VISION_ANALYSIS_ENABLED = 'true';
+    process.env.ASK_VISION_ANALYSIS_KILL_SWITCH = 'false';
+    process.env.GEMINI_API_KEY = 'test-key';
+    delete process.env.ASK_VISION_PROVIDER_TERMS_RECORDED;
+    delete process.env.ASK_VISION_HOMEOWNER_IMAGE_APPROVED;
+    assert.equal(configuredImageObservationProvider(), null);
+    process.env.ASK_VISION_PROVIDER_TERMS_RECORDED = 'true';
+    assert.equal(configuredImageObservationProvider(), null);
+    process.env.ASK_VISION_HOMEOWNER_IMAGE_APPROVED = 'true';
+    assert.equal(typeof configuredImageObservationProvider(), 'function');
+    process.env.ASK_VISION_ANALYSIS_KILL_SWITCH = 'true';
+    assert.equal(configuredImageObservationProvider(), null);
+  } finally {
+    for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+  }
+});

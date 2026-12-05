@@ -46,3 +46,19 @@ it('shows source/status and requires explicit resolution or deletion', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Delete scenario' }));
   await waitFor(() => expect(mocked.deleteAskCandidateScenario).toHaveBeenCalledWith('candidate-1', 's1'));
 });
+
+it('saves structured financing inputs on a scenario when entered', async () => {
+  mocked.createAskCandidateScenario.mockResolvedValue({ success: true, data: { id: 's2' } });
+  render(<CandidateEvidencePanel home={home} onBack={jest.fn()} />);
+  expect(await screen.findByText('No scenarios saved.')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Scenario name'), { target: { value: '20% down at 6.5%' } });
+  fireEvent.change(screen.getByLabelText('Offer price (USD, optional)'), { target: { value: '525000' } });
+  fireEvent.change(screen.getByLabelText('Down payment % (optional)'), { target: { value: '20' } });
+  fireEvent.change(screen.getByLabelText('Interest rate % (optional)'), { target: { value: '6.5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add scenario' }));
+  await waitFor(() => expect(mocked.createAskCandidateScenario).toHaveBeenCalledWith('candidate-1', {
+    label: '20% down at 6.5%',
+    inputs: { offerPriceUsd: 525000, downPaymentPercent: 20, interestRatePercent: 6.5 },
+    notes: null,
+  }));
+});

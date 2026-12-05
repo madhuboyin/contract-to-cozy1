@@ -15,7 +15,12 @@ urgency must be ROUTINE, SOON, URGENT, or EMERGENCY. limitations may contain onl
 Describe only visible conditions. Do not diagnose a cause, recommend an action, estimate cost, identify people or infer protected traits. Return [] when nothing in the closed list is supportable.`;
 
 export function configuredImageObservationProvider(): ImageObservationProvider | null {
-  if (process.env.ASK_VISION_ANALYSIS_ENABLED !== 'true' || process.env.ASK_VISION_ANALYSIS_KILL_SWITCH === 'true') return null;
+  if (
+    process.env.ASK_VISION_ANALYSIS_ENABLED !== 'true'
+    || process.env.ASK_VISION_ANALYSIS_KILL_SWITCH === 'true'
+    || process.env.ASK_VISION_PROVIDER_TERMS_RECORDED !== 'true'
+    || process.env.ASK_VISION_HOMEOWNER_IMAGE_APPROVED !== 'true'
+  ) return null;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   const ai = new GoogleGenAI({ apiKey });

@@ -14,9 +14,11 @@ interface Pending { key: string; file: File; error: string | null; busy: boolean
  * MM-001/002: add a photo or PDF to this conversation only. It shows the file's preview, type and size, its state, and lets the person remove it or retry a failed upload.
  * It is kept for a day at most and is not saved to Home Records unless the person separately reviews and confirms promotion. Nothing is read until the person asks.
  */
-export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded = false }: { propertyId: string | undefined; sessionId?: string; disabled?: boolean; embedded?: boolean }) {
+export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean }) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<ChatAttachment[] | null>(null);
+  const [candidates, setCandidates] = useState<Array<{ id: string; label: string }>>([]);
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string>(candidateId ?? '');
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -34,17 +36,37 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
       if (!response.success || !response.data) throw new Error(response.message || 'Your files could not be loaded.');
       setFiles(response.data.attachments); setError(null);
     } catch (caught) { setFiles([]); setError(caught instanceof Error ? caught.message : 'Your files could not be loaded.'); }
-  }, [sessionId]);
+    if (!propertyId && !candidateId && buyerMode && typeof api.listAskCandidates === 'function') {
+      try {
+        const res = await api.listAskCandidates();
+        const active = res.success && res.data
+          ? res.data.candidates.map((c) => ({ id: c.id, label: c.label }))
+          : [];
+        setCandidates(active);
+        setSelectedCandidateId((current) => (current && active.some((c) => c.id === current) ? current : active[0]?.id ?? ''));
+      } catch { setCandidates([]); }
+    }
+  }, [sessionId, propertyId, candidateId, buyerMode]);
 
   useEffect(() => { if (open) void load(); else { setFiles(null); setStatus(null); setError(null); } }, [open, load]);
   useEffect(() => () => { pending.forEach((item) => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!propertyId) return null;
+  const activeScope: { kind: 'PROPERTY' | 'CANDIDATE'; id: string } | null = propertyId
+    ? { kind: 'PROPERTY', id: propertyId }
+    : (candidateId || selectedCandidateId)
+      ? { kind: 'CANDIDATE', id: candidateId ?? selectedCandidateId }
+      : null;
+
+  if (!propertyId && !candidateId && !buyerMode) return null;
 
   const send = async (item: Pending) => {
+    if (!activeScope) {
+      setPending((current) => current.map((p) => (p.key === item.key ? { ...p, busy: false, error: 'Add or select a candidate home first before attaching a file.' } : p)));
+      return;
+    }
     setPending((current) => current.map((p) => (p.key === item.key ? { ...p, busy: true, error: null } : p)));
     try {
-      const response = await api.uploadAskAttachment(item.file, { kind: 'PROPERTY', id: propertyId }, sessionId);
+      const response = await api.uploadAskAttachment(item.file, activeScope, sessionId);
       if (!response.success) throw new Error(response.message || 'The file could not be added. Try again.');
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
       setPending((current) => current.filter((p) => p.key !== item.key));
@@ -98,7 +120,19 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
           onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
           onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
           <DialogTitle>Files in this conversation</DialogTitle>
-          <DialogDescription className="text-sm text-slate-600">A photo or PDF you want to ask about. It stays in this conversation and is removed automatically within a day unless you separately review and save a canonical copy to Home Records. Nothing is read until you ask. For a PDF with selectable text, try “What does the PDF say about hail?” or “Find the deductible in the document.” Photos and scanned pages cannot be read yet.</DialogDescription>
+          <DialogDescription className="text-sm text-slate-600">A photo or PDF you want to ask about. It stays in this conversation and is removed automatically within a day unless you separately review and save a canonical copy to Home Records. Nothing is read until you ask. For a PDF (selectable text or scanned pages via bounded local OCR), try “What does the PDF say about hail?” or “Find the deductible in the document.” Photo review is available when visual analysis is enabled.</DialogDescription>
+          {!propertyId && !candidateId && buyerMode && (
+            candidates.length > 0 ? (
+              <label className="block text-sm font-medium text-slate-800">
+                Candidate home for new files
+                <select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={selectedCandidateId} onChange={(event) => setSelectedCandidateId(event.target.value)}>
+                  {candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+                </select>
+              </label>
+            ) : (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Add a candidate home in “Homes I’m considering” first so this file stays scoped to that home.</p>
+            )
+          )}
           <p role="status" aria-live="polite" className="min-h-5 text-sm text-emerald-900">{status}</p>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
           <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 empty:hidden" aria-label="Files">
@@ -120,7 +154,7 @@ export function ComposerAttachButton({ propertyId, sessionId, disabled, embedded
                   <span className="block text-slate-600">{typeLabel(file.type)} · {formatFileSize(file.sizeBytes)} · {stateLabel(file.state)}</span>
                   <span className="block text-xs text-slate-500">{expiresLabel(file.deleteAfter)}</span></span>
                 <span className="flex flex-wrap gap-2">
-                  {!file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setPromotionTitle(file.fileName.replace(/\.[^.]+$/, '')); setRecordType(''); }}>Save to Home Records</button>}
+                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setPromotionTitle(file.fileName.replace(/\.[^.]+$/, '')); setRecordType(''); }}>Save to Home Records</button>}
                   <button type="button" className={BUTTON} onClick={() => void remove(file)} aria-label={`Remove ${file.fileName}`}>Remove</button>
                 </span>
               </li>

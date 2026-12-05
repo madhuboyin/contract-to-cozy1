@@ -27,6 +27,11 @@ const RULES: RouteRule[] = [
     pattern: new RegExp(`^/dashboard/properties/${ID}/inventory/items/${ID}(?:/(?:replace-repair|coverage))?/?$`),
     build: (match) => ({ entityType: 'INVENTORY_ITEM', entityId: match[2], operationId: 'REPLACEMENT_GUIDANCE', label: 'this item', starterQuestion: 'Should I repair or replace this item?' }),
   },
+  {
+    // /dashboard/properties/:propertyId/projects/:projectId (server pairs PROJECT_RECORD + PROJECT_TRACKER_PROJECTS).
+    pattern: new RegExp(`^/dashboard/properties/${ID}/projects/${ID}/?$`),
+    build: (match) => (match[2] === 'new' ? null : { entityType: 'PROJECT_RECORD', entityId: match[2], operationId: 'PROJECT_TRACKER_PROJECTS', label: 'this project', starterQuestion: 'Review this tracked project.' }),
+  },
 ];
 
 /** The context for a pathname, or null for any route that is not a reviewed pattern (the panel then stays generic). */

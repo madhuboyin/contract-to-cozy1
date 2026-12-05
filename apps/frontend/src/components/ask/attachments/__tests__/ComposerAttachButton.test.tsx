@@ -107,4 +107,19 @@ describe('ComposerAttachButton', () => {
     await waitFor(() => expect(mocked.promoteAskAttachment).toHaveBeenCalledWith('att1', { confirmed: true, title: 'policy', recordType: 'WARRANTY', sensitivity: 'STANDARD', visibility: 'HOUSEHOLD' }));
     expect(await screen.findByText(/saved to Home Records/)).toBeInTheDocument();
   });
+
+  it('allows prospective buyers to attach files to a candidate home and hides Home Records promotion for candidate files', async () => {
+    const candidateFile = { ...stored, id: 'att-cand-1', scopeKind: 'CANDIDATE', scopeId: 'cand-1', fileName: 'disclosure.pdf' };
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [candidateFile] } });
+    mocked.uploadAskAttachment.mockResolvedValue({ success: true, data: candidateFile });
+    render(<ComposerAttachButton propertyId={undefined} candidateId="cand-1" sessionId="s1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ask about a photo or PDF' }));
+    await screen.findByText('Files in this conversation');
+    expect(screen.getByText(/bounded local OCR/)).toBeInTheDocument();
+    expect(await screen.findByText('disclosure.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save to Home Records' })).toBeNull();
+    const file = new File(['%PDF-1.4'], 'inspection.pdf', { type: 'application/pdf' });
+    pick(file);
+    await waitFor(() => expect(mocked.uploadAskAttachment).toHaveBeenCalledWith(file, { kind: 'CANDIDATE', id: 'cand-1' }, 's1'));
+  });
 });

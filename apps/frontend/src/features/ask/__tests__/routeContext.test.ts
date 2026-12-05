@@ -21,4 +21,10 @@ describe('resolveRouteAskContext', () => {
     expect(a?.entityId).toBe('item-aaaaaa');
     expect(b).toMatchObject({ propertyId: 'prop_67890', entityId: 'item-bbbbbb' });
   });
+  it('parses the home and project id from a reviewed project detail route and ignores /projects/new', () => {
+    expect(resolveRouteAskContext('/dashboard/properties/prop_12345/projects/proj-98765')).toMatchObject({
+      propertyId: 'prop_12345', entityType: 'PROJECT_RECORD', entityId: 'proj-98765', operationId: 'PROJECT_TRACKER_PROJECTS', label: 'this project',
+    });
+    expect(resolveRouteAskContext('/dashboard/properties/prop_12345/projects/new')).toBeNull();
+  });
 });
