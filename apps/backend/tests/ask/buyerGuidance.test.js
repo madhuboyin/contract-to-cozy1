@@ -4,9 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('ts-node/register');
 require('../../src/services/ask/askRuntimeBootstrap.ts');
+require('../../src/services/ask/handlers/buyerGuidance.handler.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
 const { classifyBuyerRequest, buyerGuidanceResult } = require('../../src/services/ask/support/buyerGuidance.ts');
 const { classifyFairHousingRequest } = require('../../src/services/ask/support/fairHousing.ts');
+const { resolveAskOperation, ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
+const { capabilityInvoke } = require('../../src/services/ask/capabilityHandlerRegistry.ts');
+const { conformRealPath } = require('./support/realPathContract');
 
 const YES = {
   STEPS: ['What are the steps to buying a house?', 'how does buying a home work', 'What is the process of buying a home', 'walk me through buying a house', 'how does the home buying process work'],
@@ -76,4 +80,24 @@ test('"what should I offer" declines to name a price and says why, and offers th
 
 test('INTRO is still the introduction', () => {
   assert.equal(buyerGuidanceResult('INTRO').reasonCode, 'ASK_BUYER_INTRO');
+});
+
+test('open-ended buyer planning has a registered property-less operation with authored fallback copy', async () => {
+  const prompts = ['Help me plan my home search', 'What should a first-time buyer be thinking about?', 'I have questions about becoming a homeowner'];
+  for (const message of prompts) assert.equal(resolveAskOperation(message).operationId, 'BUYER_GUIDANCE', message);
+  const definition = ASK_OPERATION_DEFINITIONS.BUYER_GUIDANCE;
+  assert.equal(definition.requiresProperty, false);
+  assert.equal(definition.adapterKey, 'buyer.guidance');
+  const result = await capabilityInvoke('BUYER_GUIDANCE', { userId: 'buyer-1', propertyId: null, message: prompts[0] });
+  assert.deepEqual([result.status, result.reasonCode], ['ANSWERED', 'ASK_BUYER_GUIDANCE']);
+  assert.match(result.blocks[0].body, /without guessing about a particular home/);
+  assert.deepEqual([result.confirmation, result.captureRequests, result.blocks[0].actions], [null, [], []]);
+  const steps = await capabilityInvoke('BUYER_GUIDANCE', { userId: 'buyer-1', propertyId: null, message: 'What are the steps?' });
+  conformRealPath('BUYER_GUIDANCE', { general: result, steps }, __filename);
+});
+
+test('the open-ended operation rule does not swallow specific, consequential, homeowner, or steering requests', () => {
+  for (const message of NO) assert.notEqual(resolveAskOperation(message).operationId, 'BUYER_GUIDANCE', message);
+  assert.notEqual(resolveAskOperation('Which neighborhood has the best families?').operationId, 'BUYER_GUIDANCE');
+  assert.notEqual(resolveAskOperation('Schedule an inspection for Friday').operationId, 'BUYER_GUIDANCE');
 });

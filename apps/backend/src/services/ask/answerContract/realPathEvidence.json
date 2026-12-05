@@ -1,6 +1,17 @@
 {
  "version": 1,
  "operations": {
+  "BUYER_GUIDANCE": {
+   "test": "tests/ask/buyerGuidance.test.js",
+   "variants": [
+    "general",
+    "steps"
+   ],
+   "observedBlocks": [
+    "SUMMARY:buyer-guidance-general",
+    "SUMMARY:buyer-guidance-steps"
+   ]
+  },
   "HOME_STATUS_BOARD": {
    "test": "tests/ask/realPath.homeStatusBoard.test.js",
    "variants": [

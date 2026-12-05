@@ -286,6 +286,11 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
    "Show my maintenance tasks"
   ]
  },
+ "BUYER_GUIDANCE": {
+  "INSPECTION_REPORTS": [
+   "What does my inspection report say?"
+  ]
+ },
  "PROPERTY_BRIEFS_LIST": {
   "HOME_TIMELINE_EVENTS": [
    "Show my home timeline"

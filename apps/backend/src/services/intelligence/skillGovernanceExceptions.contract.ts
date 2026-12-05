@@ -282,6 +282,15 @@ register(['CANDIDATE_HOMES_REVIEW'], {
   removalCondition: REMOVAL_CONDITION,
 }, adapterOwner);
 
+register(['BUYER_GUIDANCE'], {
+  classification: 'TEMPORARY_GAP',
+  reason: 'Message-routable, property-less authored buyer guidance (BICC-BUY-001). It has no owning Skill, calls no model, reads no record and writes nothing; a buyer Skill that owns it is the intended home.',
+  governingReference: 'ASK_COZY_BEST_IN_CLASS_CONVERSATIONAL_CONCIERGE_FRD.md BICC-BUY-001; ' + COVERAGE_MATRIX,
+  allowedEntryPaths: ['MESSAGE_ROUTING', 'DETERMINISTIC_TYPED_ROUTE'],
+  equivalentControls: ['CAPABILITY_GUARD'],
+  removalCondition: REMOVAL_CONDITION,
+}, adapterOwner);
+
 // The same reads that no deterministic typed pattern reaches: only fuzzy/semantic message routing resolves them.
 register([
   'CLAIM_CHECKLIST_VIEW',

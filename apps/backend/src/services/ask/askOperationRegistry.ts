@@ -303,6 +303,7 @@ export type AskOperationId =
   | 'MATERIAL_SPECS_LIST'
   | 'PROPERTY_BRIEFS_LIST'
   | 'CANDIDATE_HOMES_REVIEW'
+  | 'BUYER_GUIDANCE'
   | 'PROPERTY_BRIEF_COMMAND'
   | 'GUIDANCE_JOURNEYS_LIST'
   | 'GUIDANCE_JOURNEY_CONTINUE'
@@ -866,6 +867,7 @@ export const ASK_OPERATION_DEFINITIONS: Readonly<Record<AskOperationId, AskOpera
   // FRD v1.63: reads listPropertyBriefs, the call GET /properties/:id/property-briefs makes for the Property Brief page.
   // BICC-4.1 (FRD D03/D09): a buyer's own candidate homes, read-only and scoped to the person, not a property (a candidate is not a Property), so no property is required. The VIEWER floor applies only when a property happens to be selected.
   CANDIDATE_HOMES_REVIEW: definition('CANDIDATE_HOMES_REVIEW', 'RECORD_QUERY', false, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'candidate-homes.review', ['SUMMARY', 'TABLE', 'LIMITATION', 'EMPTY_STATE']),
+  BUYER_GUIDANCE: definition('BUYER_GUIDANCE', 'STATUS_SUMMARY', false, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'buyer.guidance', ['SUMMARY', 'LIMITATION']),
   PROPERTY_BRIEFS_LIST: definition('PROPERTY_BRIEFS_LIST', 'RECORD_QUERY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'property-brief.briefs', ['SUMMARY', 'GROUPED_LIST', 'BOUNDARY']),
   PROPERTY_BRIEF_COMMAND: definition('PROPERTY_BRIEF_COMMAND', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'property-brief.command', ['SUMMARY', 'WORKFLOW_PROGRESS']),
   MATERIAL_SPECS_LIST: definition('MATERIAL_SPECS_LIST', 'RECORD_QUERY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'material-specs.list', ['SUMMARY', 'GROUPED_LIST', 'LIMITATION', 'BOUNDARY']),
@@ -1709,6 +1711,8 @@ const missingFieldFilterWording = /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:
 // A request to change settings is a command, not the settings overview.
 const settingsChangeWording = /^\s*(?:please\s+)?(?:change|update|set|turn|enable|disable|edit|switch)\b/i;
 const capabilityPattern = /\b(tool|something available|what can help|do you have(?!.{0,30}\babout\b)|help me with|refinanc|sell.*rent|compare.{0,40}(?:quotes?|bids?|proposals?|estimates?)|organize.{0,40}(?:records?|documents?|paperwork)|track.{0,40}(?:permits?|projects?)|plan.{0,40}(?:renovation|remodel|replacement)|savings?|rebates?|monitor)\b/i;
+// BICC-BUY-001: explicit, open-ended purchase-planning language only. Specific home, document, deadline, action, price, neighborhood, or repair questions continue through their ordinary routes and safety boundaries.
+const openBuyerGuidancePattern = /^(?:(?:can you |please )?help me (?:figure out |organize |plan |understand )?(?:how to approach |my |a )?(?:first )?(?:home (?:search|purchase|buying journey)|buying (?:a |my first )?home)|what should (?:a |i as a )?first[- ]time (?:home )?buyer (?:be thinking about|know|ask)|i (?:have questions about|am considering) (?:becoming a homeowner|buying (?:a |my first )?home)(?: and (?:do not|don't) know what to ask yet)?)\??$/i;
 
 /** A question frame (what/when/who/which/how much/how old/tell me) about "my"/"the" something; the detail itself is decided by the reviewed catalogue, not by this pattern. */
 const dataPointQuestionPattern = /^\s*(?:what(?:'s|s)?|when(?:'s)?|who|which|how (?:much|old|long|many|big|large)|tell me|show me)\b.*\b(?:my|our|the|i|we)\b/i;
@@ -2225,5 +2229,6 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (!compoundCapabilityFilterPattern.test(message) && ((dataPointQuestionPattern.test(message) && (resolveDataPoint(message) || resolveDataPointsMulti(message).length >= 2)) || isDataPointQuery(message))) {
     return resolved('DATA_POINT_READ', 0.9, 'DET_DATA_POINT_READ_03');
   }
+  if (openBuyerGuidancePattern.test(message.trim())) return resolved('BUYER_GUIDANCE', 0.9, 'DET_BUYER_GUIDANCE_01');
   return resolved('GROUNDED_GUIDANCE', 0.55, 'DET_GROUNDED_GUIDANCE_01');
 }

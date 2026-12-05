@@ -6,12 +6,12 @@ import type { AskOperationResult } from '../askOperationRegistry';
 import type { AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { buyerIntroResult, isBuyerIntro } from './buyerIntro';
 
-export type BuyerGuidanceKind = 'INTRO' | 'STEPS' | 'WHAT_TO_CHECK' | 'COSTS' | 'INSPECTION' | 'OFFER_PRICE' | 'NEEDS_HOME';
+export type BuyerGuidanceKind = 'INTRO' | 'GENERAL' | 'STEPS' | 'WHAT_TO_CHECK' | 'COSTS' | 'INSPECTION' | 'OFFER_PRICE' | 'NEEDS_HOME';
 
 const normalize = (message: string): string => message.toLowerCase().normalize('NFKC').replace(/[’]/g, "'").replace(/[^a-z0-9'\s]/g, ' ').replace(/\s+/g, ' ').trim();
 const HOME = '(?:a |your |my |our )?(?:first |new )?(?:house|home|property|condo|townhouse)';
 
-type TopicKind = Exclude<BuyerGuidanceKind, 'INTRO' | 'NEEDS_HOME'>;
+type TopicKind = Exclude<BuyerGuidanceKind, 'INTRO' | 'GENERAL' | 'NEEDS_HOME'>;
 const TOPICS: ReadonlyArray<readonly [TopicKind, readonly RegExp[]]> = [
   ['OFFER_PRICE', [
     new RegExp(`^(?:what(?: is|'s)|what would be) (?:a |the )?(?:good|fair|right|smart|reasonable) (?:price|amount|number) to offer(?: on| for)? ${HOME}$`),
@@ -79,7 +79,15 @@ export function classifyBuyerRequest(message: string, options: { buyerMode?: boo
 }
 
 const CHECK_WITH = 'Rules and timelines differ by state and by contract, so confirm the details with your agent, attorney and lender.';
-const GUIDANCE: Readonly<Record<TopicKind | 'NEEDS_HOME', { title: string; body: string }>> = {
+const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: string; body: string }>> = {
+  GENERAL: {
+    title: 'Planning a home purchase',
+    body: [
+      'I can help you organize a purchase without guessing about a particular home: compare homes you add, keep scenarios and findings, review candidate documents with page citations, and estimate cash to close or monthly ownership from numbers you enter.',
+      'For open-ended planning, start with your budget and financing range, the location and home features that matter to you, inspection and disclosure review, title and insurance questions, and the deadlines in your offer and contract. Confirm market, contract, legal, tax and lending details with the licensed professionals responsible for them in your area.',
+      'Use “Homes I’m considering” to add a candidate. Ask a more specific question whenever you are ready—for example, how inspections work, which costs to plan for, or how your saved homes compare.',
+    ].join('\n\n'),
+  },
   STEPS: {
     title: 'How buying a home usually works',
     body: [

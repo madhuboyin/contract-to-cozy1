@@ -20,7 +20,7 @@ test('every message-routable operation is in the manifest, and nothing else is',
 });
 test('runtime consumes only code-path-certified contracts and rejects scan-only or undeclared variants', () => {
   const certified = manifest.operations.filter((operation) => operation.evidenceTier === 'CODE_PATH_CONTRACT');
-  assert.deepEqual(operationAnswerContractCoverage(), { covered: certified.length, total: manifest.operationCount });
+  assert.deepEqual(operationAnswerContractCoverage(), { covered: certified.length, total: manifest.operationCount, sourceScanOnly: manifest.operations.filter((operation) => operation.evidenceTier === 'SOURCE_SCAN_ONLY').length });
   const operation = certified[0];
   const declaration = operation.emittedBlockIds.find((candidate) => operation.allowedBlockTypes.includes(candidate.slice(0, candidate.indexOf(':'))));
   const separator = declaration.indexOf(':');

@@ -2250,10 +2250,21 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   ]
  },
  {
+  "id": "DET_BUYER_GUIDANCE_01",
+  "operationId": "BUYER_GUIDANCE",
+  "confidence": 0.9,
+  "order": 163,
+  "hash": "731803f612e5796c",
+  "condition": "openBuyerGuidancePattern.test(message.trim())",
+  "references": [
+   "askOperationRegistry.ts:openBuyerGuidancePattern"
+  ]
+ },
+ {
   "id": "DET_GROUNDED_GUIDANCE_01",
   "operationId": "GROUNDED_GUIDANCE",
   "confidence": 0.55,
-  "order": 163,
+  "order": 164,
   "hash": "a32c61a5d6574186",
   "condition": "",
   "references": []

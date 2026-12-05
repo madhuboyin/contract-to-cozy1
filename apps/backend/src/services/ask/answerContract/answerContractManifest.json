@@ -1,7 +1,7 @@
 {
  "version": 2,
  "generatedBy": "scripts/ask-answer-contract-manifest.js",
- "operationCount": 125,
+ "operationCount": 126,
  "operations": [
   {
    "operationId": "APPLIANCE_FAILURE_RISK",
@@ -642,6 +642,32 @@
    "contract": null,
    "evidenceTier": "SOURCE_SCAN_ONLY",
    "attribution": "SHARED_FILE"
+  },
+  {
+   "operationId": "BUYER_GUIDANCE",
+   "adapterKey": "buyer.guidance",
+   "handlerFiles": [
+    "handlers/buyerGuidance.handler.ts"
+   ],
+   "allowedBlockTypes": [
+    "LIMITATION",
+    "SUMMARY"
+   ],
+   "emittedBlockIds": [
+    "SUMMARY:buyer-guidance-general",
+    "SUMMARY:buyer-guidance-steps"
+   ],
+   "typedContract": null,
+   "contract": null,
+   "evidenceTier": "CODE_PATH_CONTRACT",
+   "realPath": {
+    "test": "tests/ask/buyerGuidance.test.js",
+    "variants": [
+     "general",
+     "steps"
+    ]
+   },
+   "attribution": "EXCLUSIVE_FILE"
   },
   {
    "operationId": "BUYER_INSPECTION_REVIEW",

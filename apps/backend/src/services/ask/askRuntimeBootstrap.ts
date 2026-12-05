@@ -76,6 +76,7 @@ export const ASK_HANDLER_MANIFEST: readonly AskHandlerManifestEntry[] = [
   { id: 'handlers/maintenanceEvidenceAttach.handler', load: () => require('./handlers/maintenanceEvidenceAttach.handler') },
   { id: 'handlers/propertyBrief.handler', load: () => require('./handlers/propertyBrief.handler') },
   { id: 'handlers/candidateHomes.handler', load: () => require('./handlers/candidateHomes.handler') },
+  { id: 'handlers/buyerGuidance.handler', load: () => require('./handlers/buyerGuidance.handler') },
   { id: 'handlers/propertyBriefCommands.handler', load: () => require('./handlers/propertyBriefCommands.handler') },
   { id: 'handlers/homeTimeline.handler', load: () => require('./handlers/homeTimeline.handler') },
   { id: 'handlers/materialSpecs.handler', load: () => require('./handlers/materialSpecs.handler') },
