@@ -1,6 +1,6 @@
 # Ask Cozy Best-in-Class Conversational Concierge — Implementation Plan
 
-**Status:** Draft v0.9; FRD defaults active, owner review optional; implementation slices and acceptance plan, not a delivery claim
+**Status:** Repository implementation complete as of 2026-12-05; activation/certification dependencies remain. Current evidence is normalized in [`ASK_COZY_BICC_IMPLEMENTATION_CLOSURE.md`](ASK_COZY_BICC_IMPLEMENTATION_CLOSURE.md).
 
 **Date:** 2026-11-22
 
