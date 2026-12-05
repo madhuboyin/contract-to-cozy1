@@ -97,7 +97,8 @@ test('a tile opens the live room detail inline, with its corrections', async () 
   await waitFor(() => expect(within(detail).getByText('Oven Range')).toBeInTheDocument());
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(within(detail).getByText('Dishwasher')).toBeInTheDocument();
-  expect(within(detail).getByRole('link', { name: /Open full room record/ })).toHaveAttribute('href', '/dashboard/properties/home/rooms/kitchen');
+  // Ask never links to a desktop page (owner rule 2026-10-10).
+  expect(within(detail).queryByRole('link')).not.toBeInTheDocument();
   expect(mockedGetRoomInsights).toHaveBeenCalledWith('home', 'kitchen');
   fireEvent.click(within(detail).getByRole('button', { name: /Rename room/ }));
   expect(onItemAction).toHaveBeenCalledWith('INVENTORY_ROOM', 'kitchen', 'Rename this room.', 'ROOM_RENAME', 'MUTATE_RECORD');

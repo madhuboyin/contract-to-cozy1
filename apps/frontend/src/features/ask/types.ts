@@ -63,6 +63,9 @@ export interface AskGroupedListItemAction {
   actionId?: string;
 }
 
+/** The trailing launch arguments for an action that declares an id; nothing extra for one that does not. */
+export const declaredActionArgs = (action: { actionId?: string }): [] | [undefined, string] => (action.actionId ? [undefined, action.actionId] : []);
+
 // ACT-001 FILTER_RESULT: a declared, clickable filter chip.
 export interface AskGroupedListFilter {
   id: string;

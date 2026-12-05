@@ -129,7 +129,10 @@ export async function assertProjectComplianceDecisionsApplicable(
     throw new APIError(
       decision.status === 'NOT_APPLICABLE'
         ? 'This action is not applicable to the current property and work context.'
-        : 'Complete the required property context before starting this work.',
+        : decision.reasonCodes?.some((code) => /RESPONSIBILITY/.test(code))
+          // Name the missing fact and the sentence that captures it; the record's completeness score does not cover it.
+          ? 'First record who is responsible for this part of the home (you, your HOA or your landlord). Ask "Fill in the missing maintenance responsibility details.", then try again.'
+          : 'Complete the required property context before starting this work.',
       409,
       responsibilityConflict
         ? 'WORK_RESPONSIBILITY_CONFLICT'

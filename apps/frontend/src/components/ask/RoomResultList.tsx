@@ -47,7 +47,7 @@ function roomInventoryItem(item: RoomInsightsDTO['items'][number], canManage: bo
   };
 }
 
-function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onAction, onAccessLost, onClose, fullRecord }: {
+function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onAction, onAccessLost, onClose }: {
   roomId: string;
   expectedPropertyId?: string;
   fallbackItem: Item;
@@ -55,7 +55,6 @@ function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onActi
   onAction?: RoomItemActionHandler;
   onAccessLost: () => void;
   onClose: () => void;
-  fullRecord?: ReactNode;
 }) {
   const [room, setRoom] = useState<RoomInsightsDTO | null>(null);
   const [detailItem, setDetailItem] = useState<InventoryAskItem | null>(null);
@@ -134,7 +133,6 @@ function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onActi
           className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
           onClick={() => onAction(fallbackItem.entityType, fallbackItem.id, action.message, action.operationId, action.interactionType)}>{action.label}<span className="sr-only"> for {room.room.name}</span></button>)}
       </div>}
-      {fullRecord && <div className="mt-3 text-xs font-medium text-slate-500">{fullRecord}</div>}
     </>}
   </aside>;
 }
@@ -169,8 +167,7 @@ export function RoomResultList({ block, propertyId, disabled, onAction, onAccess
   const allRooms = block.sections.flatMap((section) => section.items);
   const total = block.sections.reduce((sum, section) => sum + section.count, 0);
   const focused = block.presentation?.pattern === 'ROOM_MAP' && block.presentation.focused === true;
-  const roomDetail = (roomId: string, item: Item) => <RoomDetail key={roomId} roomId={roomId} expectedPropertyId={propertyId} fallbackItem={item} disabled={disabled} onAction={onAction} onAccessLost={onAccessLost} onClose={closeDetail}
-    fullRecord={propertyId ? link(`/dashboard/properties/${encodeURIComponent(propertyId)}/rooms/${encodeURIComponent(roomId)}`, <>Open full room record<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>) : undefined} />;
+  const roomDetail = (roomId: string, item: Item) => <RoomDetail key={roomId} roomId={roomId} expectedPropertyId={propertyId} fallbackItem={item} disabled={disabled} onAction={onAction} onAccessLost={onAccessLost} onClose={closeDetail} />;
 
   return <section className={cn('overflow-hidden', focused ? '' : 'rounded-2xl border border-slate-200 bg-white')} data-display-pattern={layout === 'MAP' ? 'room_map' : undefined}>
     {!focused && <div className="border-b border-slate-100 p-4">

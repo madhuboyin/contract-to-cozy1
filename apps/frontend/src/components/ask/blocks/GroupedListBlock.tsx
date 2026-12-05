@@ -2,6 +2,7 @@
 
 import { useContext, useState, type ComponentType } from 'react';
 import type { AskCollectionDescriptor, AskListRecordKind, AskPresentationBlock } from '@/features/ask/types';
+import { declaredActionArgs } from '@/features/ask/types';
 import { cn } from '@/lib/utils';
 import { formatLegacyAskMaintenanceItem } from '@/features/ask/presentationCompatibility';
 import { resolveGroupedListView, type GroupedListPresentationPreference } from '@/features/ask/adaptivePresentation';
@@ -82,7 +83,7 @@ function ItemActionRow({ item, disabled, onItemAction, className }: {
   const ordered = [...actions.filter((action) => action.style === 'PRIMARY'), ...actions.filter((action) => action.style !== 'PRIMARY')];
   const inline = ordered.slice(0, MAX_INLINE_ITEM_ACTIONS);
   const overflow = ordered.slice(MAX_INLINE_ITEM_ACTIONS);
-  const run = (action: (typeof actions)[number]) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, undefined, action.actionId);
+  const run = (action: (typeof actions)[number]) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action));
   return (
     <div className={cn('mt-3 flex flex-wrap items-center gap-2', className)}>
       {inline.map((action) => <button key={action.id} type="button" disabled={disabled} onClick={() => run(action)} className={itemActionClass(action.style)}>{action.label}</button>)}
@@ -165,7 +166,7 @@ function MaintenanceTemplateCatalogue({ block, disabled, onItemAction }: {
                           {category && <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{category}</span>}
                           {!ready && item.status && <span className={cn('rounded-md px-2 py-1 text-[11px] font-semibold', alreadyAdded ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>{item.status}</span>}
                         </div>
-                        {action && <button type="button" disabled={disabled} onClick={() => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, undefined, action.actionId)} className="min-h-9 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-teal-800 disabled:opacity-50">{action.label}</button>}
+                        {action && <button type="button" disabled={disabled} onClick={() => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action))} className="min-h-9 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-teal-800 disabled:opacity-50">{action.label}</button>}
                       </div>
                     </li>
                   );
@@ -260,7 +261,7 @@ function OwnershipCostNotificationsBlock({ block, disabled, onItemAction }: {
                   aria-checked={enabled}
                   aria-label={`${item.title}: ${action.label}`}
                   disabled={disabled}
-                  onClick={() => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, undefined, action.actionId)}
+                  onClick={() => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action))}
                   className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', enabled ? 'bg-teal-700' : 'bg-slate-300')}
                 >
                   <span className={cn('absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform', enabled ? 'left-6' : 'left-1')} />
@@ -285,7 +286,7 @@ function HomeUpgradePlannerList({ block, disabled, onItemAction }: {
   const run = (
     item: Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>['sections'][number]['items'][number],
     action: NonNullable<Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>['sections'][number]['items'][number]['actions']>[number],
-  ) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, undefined, action.actionId);
+  ) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action));
   const optionRow = (item: (typeof activeSections)[number]['items'][number], archivedRow = false) => {
     const attributes = Object.fromEntries((item.attributes ?? []).map((attribute) => [attribute.label, attribute.value]));
     const actions = item.actions ?? [];
@@ -713,11 +714,11 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                         )}
                         {visibleStatus && <span data-item-status={visibleStatus.toLowerCase()} className={cn('rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide', impactLevel === 'HIGH' ? 'border border-amber-200 bg-amber-100/80 text-amber-900' : impactLevel === 'MEDIUM' ? 'border border-teal-200 bg-teal-50 text-teal-800' : impactLevel === 'LOW' ? 'border border-slate-200 bg-slate-100 text-slate-600' : 'bg-white text-slate-500')}>{visibleStatus}</span>}
                         {inlineDenseActions.length > 0 && <div className={cn('flex items-center gap-1.5', homeWorkItemList && 'mt-1 basis-full border-t border-slate-100 pt-2 sm:mt-0 sm:basis-auto sm:border-t-0 sm:pt-0')} data-home-work-item-actions={homeWorkItemList ? '' : undefined}>
-                          {inlineDenseActions.map((itemAction) => <button key={itemAction.id} type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, undefined, itemAction.actionId)} className={cn('min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50', itemAction.style === 'PRIMARY' ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}>{itemAction.label}</button>)}
+                          {inlineDenseActions.map((itemAction) => <button key={itemAction.id} type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, ...declaredActionArgs(itemAction))} className={cn('min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50', itemAction.style === 'PRIMARY' ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}>{itemAction.label}</button>)}
                           {overflowDenseActions.length > 0 && <details className="relative">
                             <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">More</summary>
                             <div className="absolute right-0 z-10 mt-1 min-w-36 space-y-1 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
-                              {overflowDenseActions.map((itemAction) => <button key={itemAction.id} type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, undefined, itemAction.actionId)} className="block min-h-8 w-full rounded-md px-2.5 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{itemAction.label}</button>)}
+                              {overflowDenseActions.map((itemAction) => <button key={itemAction.id} type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, ...declaredActionArgs(itemAction))} className="block min-h-8 w-full rounded-md px-2.5 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{itemAction.label}</button>)}
                             </div>
                           </details>}
                         </div>}
@@ -815,11 +816,11 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                     )}
                     {dominantProjectAction && (
                       <div className="mt-3 flex items-center gap-2" data-project-record-actions="">
-                        <button type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, dominantProjectAction.message, dominantProjectAction.operationId, dominantProjectAction.interactionType, undefined, dominantProjectAction.actionId)} className={cn('min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50', dominantProjectAction.style === 'PRIMARY' ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}>{dominantProjectAction.label}</button>
+                        <button type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, dominantProjectAction.message, dominantProjectAction.operationId, dominantProjectAction.interactionType, ...declaredActionArgs(dominantProjectAction))} className={cn('min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50', dominantProjectAction.style === 'PRIMARY' ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}>{dominantProjectAction.label}</button>
                         {overflowProjectActions.length > 0 && <details className="relative">
                           <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">More actions</summary>
                           <div className="absolute right-0 z-10 mt-1 min-w-40 space-y-1 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
-                            {overflowProjectActions.map((itemAction) => <button key={itemAction.id} type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, undefined, itemAction.actionId)} className="block min-h-8 w-full rounded-md px-2.5 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{itemAction.label}</button>)}
+                            {overflowProjectActions.map((itemAction) => <button key={itemAction.id} type="button" disabled={itemActionsDisabled} onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, ...declaredActionArgs(itemAction))} className="block min-h-8 w-full rounded-md px-2.5 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{itemAction.label}</button>)}
                           </div>
                         </details>}
                       </div>

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AskCollectionDescriptor, AskGroupedListItem, AskPresentationBlock } from '@/features/ask/types';
+import { declaredActionArgs } from '@/features/ask/types';
 import type { ItemActionHandler } from './PatternParts';
 import { CollectionStatusNote } from './CollectionStatusNote';
 
@@ -798,8 +799,7 @@ export function StatusAccordionView({
                                   action.message,
                                   action.operationId,
                                   action.interactionType,
-                                  undefined,
-                                  action.actionId,
+                                  ...declaredActionArgs(action),
                                 )
                               }
                               className={cn(

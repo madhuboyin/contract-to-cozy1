@@ -326,7 +326,7 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
           <ChevronDown className={cn('ml-1 h-4 w-4 transition-transform', showAll && 'rotate-180')} aria-hidden="true" />
         </button>
       )}
-      {block.truncated && <p className="mt-3 text-xs text-slate-500">More ranked items exist than are shown here. Ask “What else needs my attention?” to continue.</p>}
+      {block.truncated && <p className="mt-3 text-xs text-slate-500">More ranked items exist than are shown here.</p>}
     </section>
   );
 };

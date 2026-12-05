@@ -1129,9 +1129,7 @@ export class DoNothingSimulatorService {
       {
         code: 'AGING_REPAIR_COST',
         title: 'Aging item repair acceleration',
-        detail: `Aging systems contribute an additional ${Math.round(agingImpactMin / 100)}-${Math.round(
-          agingImpactMax / 100
-        )} USD in expected repair pressure.`,
+        detail: `Aging systems contribute an additional ${dollarRange(agingImpactMin, agingImpactMax)} in expected repair pressure.`,
         severity: criticalEolItems.length > 0 ? 'HIGH' : nearEolItems.length > 0 ? 'MEDIUM' : 'LOW',
         relatedPerils: ['OTHER'],
       },
@@ -1167,9 +1165,7 @@ export class DoNothingSimulatorService {
       topCostDriversRaw.push({
         code: 'WATER_MAJOR_EVENT',
         title: 'Potential major water event cost',
-        detail: `A single severe water event can add roughly ${Math.round(majorEventCost.min / 100)}-${Math.round(
-          majorEventCost.max / 100
-        )} USD.`,
+        detail: `A single severe water event can add roughly ${dollarRange(majorEventCost.min, majorEventCost.max)}.`,
         severity: 'HIGH',
         relatedPerils: ['WATER'],
       });
@@ -1179,9 +1175,7 @@ export class DoNothingSimulatorService {
       topCostDriversRaw.push({
         code: 'COVERAGE_GAP_COST',
         title: 'Coverage gap spillover risk',
-        detail: `Known coverage gaps add an estimated ${Math.round(coverageGapImpactMin / 100)}-${Math.round(
-          coverageGapImpactMax / 100
-        )} USD of avoidable downside.`,
+        detail: `Known coverage gaps add an estimated ${dollarRange(coverageGapImpactMin, coverageGapImpactMax)} of avoidable downside.`,
         severity: coverageGapImpactMax > 120000 ? 'HIGH' : 'MEDIUM',
         relatedPerils: ['OTHER'],
       });
@@ -1191,7 +1185,7 @@ export class DoNothingSimulatorService {
       topCostDriversRaw.push({
         code: 'SAVINGS_REALIZATION_BUFFER',
         title: 'Realized savings offsets some downside',
-        detail: `Shared savings realization (~${Math.round(savingsRealizationAnnual)} USD/year) lowers projected net downside exposure.`,
+        detail: `Shared savings realization (~$${Math.round(savingsRealizationAnnual).toLocaleString('en-US')} a year) lowers projected net downside exposure.`,
         severity: 'LOW',
         relatedPerils: ['OTHER'],
       });
@@ -1356,7 +1350,7 @@ export class DoNothingSimulatorService {
         label: 'Shared savings realization signal applied',
         detail:
           savingsRealizationAnnual !== null && savingsRealizationAnnual > 0
-            ? `Savings realization offset applied at ~${Math.round(savingsRealizationAnnual)} USD/year.`
+            ? `Savings realization offset applied at ~$${Math.round(savingsRealizationAnnual).toLocaleString('en-US')} a year.`
             : 'No active savings realization signal offset applied.',
         impact:
           savingsRealizationAnnual !== null && savingsRealizationAnnual > 0
@@ -1371,7 +1365,7 @@ export class DoNothingSimulatorService {
       {
         label: 'Deductible strategy impact modeled',
         detail: `Strategy set to ${mergedOverrides.deductibleStrategy}${
-          deductibleCents !== undefined ? ` with effective deductible ~${Math.round(deductibleCents / 100)} USD.` : '.'
+          deductibleCents !== undefined ? ` with effective deductible ~$${Math.round(deductibleCents / 100).toLocaleString('en-US')}.` : '.'
         }`,
         impact: mergedOverrides.deductibleStrategy === 'LOWER' ? 'POSITIVE' : mergedOverrides.deductibleStrategy === 'RAISE' ? 'NEGATIVE' : 'NEUTRAL',
       },
@@ -1419,10 +1413,8 @@ export class DoNothingSimulatorService {
           ? DoNothingSimulationConfidence.MEDIUM
           : DoNothingSimulationConfidence.LOW;
 
-    const summary = `Over ${horizonMonths} months, doing nothing is projected to increase risk by ${riskScoreDelta} points and add about ${Math.round(
-      expectedCostDeltaCentsMin / 100
-    )}-${Math.round(expectedCostDeltaCentsMax / 100)} USD in downside exposure. Focus first on ${
-      nextSteps[0]?.title?.toLowerCase() ?? 'one critical maintenance action'
+    const summary = `Over ${horizonMonths} months, doing nothing is projected to increase risk by ${riskScoreDelta} points and add about ${dollarRange(expectedCostDeltaCentsMin, expectedCostDeltaCentsMax)} in downside exposure. First step: ${
+      (nextSteps[0]?.title ?? 'Complete one critical maintenance action').replace(/\.$/, '')
     }.`;
 
     const inputsSnapshot = {

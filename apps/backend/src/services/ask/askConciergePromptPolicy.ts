@@ -80,7 +80,8 @@ export function selectInventoryDecisionCandidate(
 
 export function inventoryDecisionQuestion(itemName: string): string {
   const safeName = itemName.trim().replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
-  const conversationalName = /^[A-Z][a-z]/.test(safeName)
+  // Lower the first letter only when no later word is capitalised: "Washer Dryer" stays as recorded, never "washer Dryer".
+  const conversationalName = /^[A-Z][a-z]/.test(safeName) && !/\s[A-Z]/.test(safeName)
     ? `${safeName[0].toLowerCase()}${safeName.slice(1)}`
     : safeName;
   return conversationalName
