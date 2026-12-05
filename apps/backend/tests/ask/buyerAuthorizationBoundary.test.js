@@ -34,10 +34,36 @@ test('STATIC: the contract, disclosure, loan, insurance, walkthrough and lifecyc
   }
 });
 
-test('STATIC: the contract flow tells the buyer it does not review contracts and changes nothing until the draft is confirmed (wording only; this does not inspect outbound calls)', () => {
+test('STATIC: the contract flow tells the buyer it does not review contracts and changes nothing until the draft is confirmed', () => {
   const contract = read('src/services/ask/handlers/buyerContractCommands.handler.ts');
   assert.match(contract, /does not review contracts, and this waives nothing/);
   assert.match(contract, /Your plan does not change until you confirm the draft/);
+});
+
+test('BICC-BUY-008: buyer task assignment is a local canonical-record mutation with no outbound delivery, filing, signing, or contract-acceptance dependency', () => {
+  const taskHandler = read('src/services/ask/handlers/buyerConfirm.handler.ts');
+  const taskService = read('src/services/HomeBuyerTask.service.ts');
+
+  assert.match(taskHandler, /HomeBuyerTaskService\.updateTask/,
+    'the confirmed assignment writes through the canonical Buyer Plan task service');
+  assert.match(taskService, /prisma\.homeBuyerTask\.update/,
+    'the canonical task service persists the assignment locally');
+
+  // This is deliberately a dependency-boundary check, not a wording check:
+  // adding an email, notification, e-signature, filing, webhook, or external
+  // delivery adapter anywhere in the assignment call path makes this fail.
+  const serviceUpdateStart = taskService.indexOf('static async updateTask(');
+  const serviceUpdateEnd = taskService.indexOf('\n  static async createTask(', serviceUpdateStart);
+  assert.ok(serviceUpdateStart > 0 && serviceUpdateEnd > serviceUpdateStart, 'the assignment method boundary is visible');
+  const imports = `${taskHandler}\n${taskService}`.split('\n').filter((line) => /^import /.test(line)).join('\n');
+  const assignmentPath = `${imports}\n${taskService.slice(serviceUpdateStart, serviceUpdateEnd)}`;
+  for (const forbidden of [
+    /sendgrid/i, /mail(?:er|gun|chimp)/i, /notification\.service/i,
+    /docusign/i, /\be-?sign(?:ature)?(?:Service|Provider)?\b/i, /signature(?:Service|Provider)/i,
+    /filing(?:Service|Provider)/i, /webhook/i, /outbound(?:Delivery|Message)/i,
+  ]) {
+    assert.doesNotMatch(assignmentPath, forbidden, `forbidden outbound dependency: ${forbidden}`);
+  }
 });
 
 test('STATIC: the account rule is homeowner-only on server and client, there is no buyer role, and the candidate routes are registered after the authentication and eligibility guard', () => {
