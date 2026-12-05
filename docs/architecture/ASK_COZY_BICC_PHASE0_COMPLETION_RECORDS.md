@@ -435,6 +435,10 @@ Verification note for the above: the Ask suite ends at 293 failures against 292 
 
 **Not done.** Not run against a real database, the real property workflow or a browser. Deleting a promoted candidate by choice (BUY-007 says "or be deleted by explicit user choice"); promotion by typing to Ask (needs property-optional confirm/capture, D38); the BUY-008 buyer actions; BUY-001, BUY-006, BICC-4.2 (fair-housing boundary). BUY-007 is PARTIAL in the ledger for those reasons.
 
+### BICC-4.1 candidate scenarios and findings (2026-12-04)
+
+Candidate workspaces now persist structured scenarios and findings as dedicated child records rather than overloading notes. Both carry `userId` and `candidateId`; every service read and mutation checks the active, non-promoted parent belongs to the caller, and child mutations repeat both ownership keys. Candidate deletion cascades to these records while no relation to canonical `Property` exists. Scenarios hold a short label, bounded simple assumption map, and notes. Findings hold a title, explicit status, optional attachment/page provenance, and notes. Authenticated Ask routes provide list/create/update/delete operations for each. Prisma Client generation, backend TypeScript validation, and all 22 candidate-workspace tests passed. No migration was created, per repository policy. The frontend editor and natural-language mutations remain separate work.
+
 ### BICC-4.3 review corrections (2026-11-24)
 
 An external review of the promotion slice found four defects in what I had recorded above and one gap. The earlier entry overstated three things, corrected here.

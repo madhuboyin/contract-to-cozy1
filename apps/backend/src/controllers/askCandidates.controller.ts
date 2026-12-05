@@ -3,7 +3,7 @@
 import type { NextFunction, Response } from 'express';
 import type { AuthRequest } from '../types/auth.types';
 import { APIError } from '../middleware/error.middleware';
-import { candidatePropertyService, type CandidateInput, type CandidatePatch } from '../services/ask/buyer/candidateProperty.service';
+import { candidatePropertyService, type CandidateFindingInput, type CandidateInput, type CandidatePatch, type CandidateScenarioInput } from '../services/ask/buyer/candidateProperty.service';
 import { candidatePromotionService } from '../services/ask/buyer/candidatePromotion.service';
 import { candidateComparisonStateService } from '../services/ask/buyer/candidateComparisonState.service';
 import { buyerCostBreakdown, compareCandidates, COMPARISON_DIMENSIONS, type CandidateFacts } from '../services/ask/buyer/candidateComparison';
@@ -99,3 +99,12 @@ export async function saveAskCandidateComparison(req: AuthRequest, res: Response
 export async function clearAskCandidateComparison(req: AuthRequest, res: Response, next: NextFunction) {
   try { await candidateComparisonStateService.clear(need(req)); return res.json({ success: true, data: { comparison: null } }); } catch (error) { return next(error); }
 }
+
+export async function listAskCandidateScenarios(req: AuthRequest, res: Response, next: NextFunction) { try { return res.json({ success: true, data: { scenarios: await candidatePropertyService.listScenarios(need(req), req.params.candidateId) } }); } catch (error) { return next(error); } }
+export async function createAskCandidateScenario(req: AuthRequest, res: Response, next: NextFunction) { try { return res.status(201).json({ success: true, data: await candidatePropertyService.createScenario(need(req), req.params.candidateId, body(req) as CandidateScenarioInput) }); } catch (error) { return next(error); } }
+export async function updateAskCandidateScenario(req: AuthRequest, res: Response, next: NextFunction) { try { return res.json({ success: true, data: await candidatePropertyService.updateScenario(need(req), req.params.candidateId, req.params.scenarioId, body(req) as unknown as CandidateScenarioInput) }); } catch (error) { return next(error); } }
+export async function deleteAskCandidateScenario(req: AuthRequest, res: Response, next: NextFunction) { try { await candidatePropertyService.removeScenario(need(req), req.params.candidateId, req.params.scenarioId); return res.json({ success: true, data: { deleted: true } }); } catch (error) { return next(error); } }
+export async function listAskCandidateFindings(req: AuthRequest, res: Response, next: NextFunction) { try { return res.json({ success: true, data: { findings: await candidatePropertyService.listFindings(need(req), req.params.candidateId) } }); } catch (error) { return next(error); } }
+export async function createAskCandidateFinding(req: AuthRequest, res: Response, next: NextFunction) { try { return res.status(201).json({ success: true, data: await candidatePropertyService.createFinding(need(req), req.params.candidateId, body(req) as unknown as CandidateFindingInput) }); } catch (error) { return next(error); } }
+export async function updateAskCandidateFinding(req: AuthRequest, res: Response, next: NextFunction) { try { return res.json({ success: true, data: await candidatePropertyService.updateFinding(need(req), req.params.candidateId, req.params.findingId, body(req) as unknown as CandidateFindingInput) }); } catch (error) { return next(error); } }
+export async function deleteAskCandidateFinding(req: AuthRequest, res: Response, next: NextFunction) { try { await candidatePropertyService.removeFinding(need(req), req.params.candidateId, req.params.findingId); return res.json({ success: true, data: { deleted: true } }); } catch (error) { return next(error); } }

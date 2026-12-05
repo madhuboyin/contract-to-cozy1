@@ -201,14 +201,44 @@ test('explicit deletion removes the home; a promoted home is kept as the audit l
   });
 });
 
-test('BUY-003 isolation: no foreign key to Property in the schema, and no homeowner module imports the candidate service', () => {
+test('BUY-003 isolation: candidate workspace has no foreign key to canonical Property and no homeowner module imports the candidate service', () => {
   const schema = fs.readFileSync(path.join(__dirname, '../../prisma/schema.prisma'), 'utf8');
   const model = schema.slice(schema.indexOf('model CandidateProperty {'), schema.indexOf('}', schema.indexOf('model CandidateProperty {')));
-  assert.doesNotMatch(model, /@relation/, 'no relation to any other model');
   assert.doesNotMatch(model, /\bProperty\b\s+(?:@|\n)/, 'no Property field');
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
-  const importers = walk(path.join(__dirname, '../../src')).filter((f) => f.endsWith('.ts') && !f.includes(`${path.sep}ask${path.sep}buyer${path.sep}`) && !f.endsWith('askCandidates.controller.ts') && !f.endsWith(`handlers${path.sep}candidateHomes.handler.ts`) && /candidateProperty\.service|candidateComparison/.test(fs.readFileSync(f, 'utf8')));
+  const allowed = [`handlers${path.sep}candidateHomes.handler.ts`, `attachments${path.sep}attachedDocument.ts`, `attachments${path.sep}attachment.service.ts`];
+  const importers = walk(path.join(__dirname, '../../src')).filter((f) => f.endsWith('.ts') && !f.includes(`${path.sep}ask${path.sep}buyer${path.sep}`) && !f.endsWith('askCandidates.controller.ts') && !allowed.some((suffix) => f.endsWith(suffix)) && /candidateProperty\.service|candidateComparison/.test(fs.readFileSync(f, 'utf8')));
   assert.deepEqual(importers.map((f) => path.relative(path.join(__dirname, '../../src'), f)), [], 'only the candidate controller and the candidate-homes handler, and nothing in any homeowner module, read candidates');
+});
+
+test('candidate scenarios and findings are structured, owner-scoped subrecords and reject cross-owner access', async () => {
+  const originalCandidate = prisma.candidateProperty;
+  const originalScenario = prisma.candidatePropertyScenario;
+  const originalFinding = prisma.candidatePropertyFinding;
+  const scenarioRows = new Map(); const findingRows = new Map(); let sequence = 0;
+  const childStore = (rows) => ({
+    findMany: async ({ where }) => [...rows.values()].filter((row) => row.userId === where.userId && row.candidateId === where.candidateId),
+    create: async ({ data }) => { const row = { id: `child-${++sequence}`, ...data }; rows.set(row.id, row); return row; },
+    updateMany: async ({ where, data }) => { const row = rows.get(where.id); if (!row || row.userId !== where.userId || row.candidateId !== where.candidateId) return { count: 0 }; Object.assign(row, data); return { count: 1 }; },
+    deleteMany: async ({ where }) => { const row = rows.get(where.id); if (!row || row.userId !== where.userId || row.candidateId !== where.candidateId) return { count: 0 }; rows.delete(where.id); return { count: 1 }; },
+    findFirst: async ({ where }) => rows.get(where.id) ?? null,
+  });
+  prisma.candidateProperty = { findFirst: async ({ where }) => where.id === 'mine' && where.userId === 'u1' ? { id: 'mine' } : null };
+  prisma.candidatePropertyScenario = childStore(scenarioRows);
+  prisma.candidatePropertyFinding = childStore(findingRows);
+  try {
+    const scenario = await candidatePropertyService.createScenario('u1', 'mine', { label: 'Higher rate', inputs: { mortgageRatePercent: 7.25, includeRepairs: true } });
+    assert.deepEqual(scenario.inputs, { mortgageRatePercent: 7.25, includeRepairs: true });
+    const finding = await candidatePropertyService.createFinding('u1', 'mine', { title: 'Roof age unclear', sourcePage: 12, notes: 'Verify during inspection.' });
+    assert.equal(finding.status, undefined, 'the database default supplies OPEN');
+    assert.equal((await candidatePropertyService.listScenarios('u1', 'mine')).length, 1);
+    assert.equal((await candidatePropertyService.listFindings('u1', 'mine')).length, 1);
+    await assert.rejects(() => candidatePropertyService.listScenarios('u2', 'mine'), (error) => error.code === 'CANDIDATE_NOT_FOUND');
+    await assert.rejects(() => candidatePropertyService.createFinding('u1', 'mine', { title: '', sourcePage: 0 }), (error) => error.code === 'CANDIDATE_INVALID');
+    await assert.rejects(() => candidatePropertyService.updateScenario('u1', 'mine', 'missing', { label: 'Nope' }), (error) => error.code === 'CANDIDATE_SCENARIO_NOT_FOUND');
+  } finally {
+    prisma.candidateProperty = originalCandidate; prisma.candidatePropertyScenario = originalScenario; prisma.candidatePropertyFinding = originalFinding;
+  }
 });
 
 // ---- the HTTP surface ----

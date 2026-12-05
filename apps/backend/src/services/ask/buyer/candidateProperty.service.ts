@@ -12,6 +12,8 @@ const TEXT_FIELDS = ['addressLine', 'city', 'state', 'postalCode', 'listingUrl',
 export type CandidateInput = { label: string } & Partial<Record<CandidateFactField, number | null>> & Partial<Record<typeof TEXT_FIELDS[number], string | null>>;
 export type CandidatePatch = Partial<CandidateInput>;
 export type FactSource = 'USER_ENTERED' | 'LISTING';
+export type CandidateScenarioInput = { label: string; inputs?: Record<string, string | number | boolean | null>; notes?: string | null };
+export type CandidateFindingInput = { title: string; status?: 'OPEN' | 'RESOLVED' | 'DISMISSED'; sourceAttachmentId?: string | null; sourcePage?: number | null; notes?: string | null };
 
 const invalid = (message: string, code = 'CANDIDATE_INVALID') => new APIError(message, 400, code);
 const RANGES: Partial<Record<CandidateFactField, [number, number]>> = {
@@ -55,6 +57,35 @@ export function nextProvenance(existing: unknown, input: CandidatePatch, source:
 }
 
 const publicSelect = undefined; // every column of the owner's own row is returned to the owner
+
+const shortText = (value: unknown, name: string, limit: number): string => {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > limit) throw invalid(`${name} is required and must be ${limit} characters or fewer.`);
+  return value.trim();
+};
+const optionalNotes = (value: unknown): string | null | undefined => {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string' || value.length > 2000) throw invalid('Notes must be 2,000 characters or fewer.');
+  return value.trim() || null;
+};
+const scenarioData = (input: CandidateScenarioInput) => {
+  const values = input.inputs ?? {};
+  if (!values || typeof values !== 'object' || Array.isArray(values) || Object.keys(values).length > 40) throw invalid('Scenario inputs must be a small set of named assumptions.');
+  for (const [key, value] of Object.entries(values)) {
+    if (!key.trim() || key.length > 80 || (!['string', 'number', 'boolean'].includes(typeof value) && value !== null) || (typeof value === 'number' && !Number.isFinite(value))) throw invalid('Each scenario assumption needs a short name and a simple value.');
+  }
+  return { label: shortText(input.label, 'Scenario name', 120), inputs: values, notes: optionalNotes(input.notes) };
+};
+const findingData = (input: CandidateFindingInput) => {
+  if (input.status !== undefined && !['OPEN', 'RESOLVED', 'DISMISSED'].includes(input.status)) throw invalid('Choose a valid finding status.');
+  if (input.sourceAttachmentId !== undefined && input.sourceAttachmentId !== null && (typeof input.sourceAttachmentId !== 'string' || input.sourceAttachmentId.length > 120)) throw invalid('The finding source is invalid.');
+  if (input.sourcePage !== undefined && input.sourcePage !== null && (!Number.isInteger(input.sourcePage) || input.sourcePage < 1 || input.sourcePage > 100000)) throw invalid('The source page must be a positive whole number.');
+  return { title: shortText(input.title, 'Finding title', 200), ...(input.status ? { status: input.status } : {}), sourceAttachmentId: input.sourceAttachmentId ?? null, sourcePage: input.sourcePage ?? null, notes: optionalNotes(input.notes) };
+};
+
+async function requireEditableCandidate(userId: string, candidateId: string): Promise<void> {
+  const candidate = await prisma.candidateProperty.findFirst({ where: { id: candidateId, userId, status: { not: 'PROMOTED' } }, select: { id: true } });
+  if (!candidate) throw new APIError('That home was not found.', 404, 'CANDIDATE_NOT_FOUND');
+}
 
 export const candidatePropertyService = {
   async create(userId: string, input: CandidateInput, source: FactSource = 'USER_ENTERED', now: Date = new Date()) {
@@ -107,5 +138,44 @@ export const candidatePropertyService = {
   async removeAll(userId: string) {
     const result = await prisma.candidateProperty.deleteMany({ where: { userId, status: { not: 'PROMOTED' } } });
     return result.count;
+  },
+
+  async listScenarios(userId: string, candidateId: string) {
+    await requireEditableCandidate(userId, candidateId);
+    return prisma.candidatePropertyScenario.findMany({ where: { userId, candidateId }, orderBy: { updatedAt: 'desc' }, take: 50 });
+  },
+  async createScenario(userId: string, candidateId: string, input: CandidateScenarioInput) {
+    await requireEditableCandidate(userId, candidateId);
+    return prisma.candidatePropertyScenario.create({ data: { userId, candidateId, ...scenarioData(input) } });
+  },
+  async updateScenario(userId: string, candidateId: string, scenarioId: string, input: CandidateScenarioInput) {
+    await requireEditableCandidate(userId, candidateId);
+    const result = await prisma.candidatePropertyScenario.updateMany({ where: { id: scenarioId, userId, candidateId }, data: scenarioData(input) });
+    if (result.count !== 1) throw new APIError('That scenario was not found.', 404, 'CANDIDATE_SCENARIO_NOT_FOUND');
+    return prisma.candidatePropertyScenario.findFirst({ where: { id: scenarioId, userId, candidateId } });
+  },
+  async removeScenario(userId: string, candidateId: string, scenarioId: string) {
+    await requireEditableCandidate(userId, candidateId);
+    const result = await prisma.candidatePropertyScenario.deleteMany({ where: { id: scenarioId, userId, candidateId } });
+    if (result.count !== 1) throw new APIError('That scenario was not found.', 404, 'CANDIDATE_SCENARIO_NOT_FOUND');
+  },
+  async listFindings(userId: string, candidateId: string) {
+    await requireEditableCandidate(userId, candidateId);
+    return prisma.candidatePropertyFinding.findMany({ where: { userId, candidateId }, orderBy: { updatedAt: 'desc' }, take: 100 });
+  },
+  async createFinding(userId: string, candidateId: string, input: CandidateFindingInput) {
+    await requireEditableCandidate(userId, candidateId);
+    return prisma.candidatePropertyFinding.create({ data: { userId, candidateId, ...findingData(input) } });
+  },
+  async updateFinding(userId: string, candidateId: string, findingId: string, input: CandidateFindingInput) {
+    await requireEditableCandidate(userId, candidateId);
+    const result = await prisma.candidatePropertyFinding.updateMany({ where: { id: findingId, userId, candidateId }, data: findingData(input) });
+    if (result.count !== 1) throw new APIError('That finding was not found.', 404, 'CANDIDATE_FINDING_NOT_FOUND');
+    return prisma.candidatePropertyFinding.findFirst({ where: { id: findingId, userId, candidateId } });
+  },
+  async removeFinding(userId: string, candidateId: string, findingId: string) {
+    await requireEditableCandidate(userId, candidateId);
+    const result = await prisma.candidatePropertyFinding.deleteMany({ where: { id: findingId, userId, candidateId } });
+    if (result.count !== 1) throw new APIError('That finding was not found.', 404, 'CANDIDATE_FINDING_NOT_FOUND');
   },
 };

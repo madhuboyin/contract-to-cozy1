@@ -24601,8 +24601,50 @@ model CandidateProperty {
   promotionReservedAt         DateTime?
   createdAt                   DateTime                @default(now())
   updatedAt                   DateTime                @updatedAt
+  scenarios                   CandidatePropertyScenario[]
+  findings                    CandidatePropertyFinding[]
 
   @@index([userId, status])
+}
+
+enum CandidateFindingStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+/// A buyer-authored what-if attached only to a candidate home. Inputs are assumptions,
+/// never canonical Property facts, and are returned only through owner-scoped Ask routes.
+model CandidatePropertyScenario {
+  id          String            @id @default(uuid())
+  candidateId String
+  userId      String
+  label       String
+  inputs      Json              @default("{}")
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  candidate   CandidateProperty @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([userId, candidateId, updatedAt(sort: Desc)])
+}
+
+/// A buyer-authored or document-grounded concern attached to a candidate home. Source
+/// metadata stays explicit so an observation is not presented as a verified home fact.
+model CandidatePropertyFinding {
+  id                 String                 @id @default(uuid())
+  candidateId        String
+  userId             String
+  title              String
+  status             CandidateFindingStatus @default(OPEN)
+  sourceAttachmentId String?
+  sourcePage          Int?
+  notes               String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  candidate           CandidateProperty      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([userId, candidateId, status, updatedAt(sort: Desc)])
 }
 
 /// BICC-BUY-002: the buyer's one saved comparison (which of their own candidate homes, and which things to compare). Per person, no Property, never read by any
