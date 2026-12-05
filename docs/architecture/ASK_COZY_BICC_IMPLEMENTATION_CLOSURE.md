@@ -14,7 +14,7 @@ This is the normalized current record. The chronological completion log remains 
 | `BICC-0.2` | Implemented | Blocked externally | Provider register, call-site scan, serializers, and captured-payload tests exist. Provider terms and purpose-specific real-data approvals are unrecorded. |
 | `BICC-0.3` | Complete | Complete | Model-backed result synthesis, flag, provider method, call sites, and metrics were removed. |
 | `BICC-0.5` | Implemented static | Not a certification gate | Cancellation UX, copy, persisted feedback, mobile controls, headings, lazy load, offline disclosure, and voice state have focused tests. No browser/device run was performed. |
-| `BICC-1A.1` | Complete | Complete for inventory | Generated inventory: 232 operations/handlers, 107 reachable and tuned data points, zero unavailable readers, zero missing targets, and explicit query-shape/boundary classifications. |
+| `BICC-1A.1` | Complete | Complete for inventory | Generated inventory: 233 operations/handlers, 107 reachable and tuned data points, zero unavailable readers, zero missing targets, and explicit query-shape/boundary classifications. |
 | `BICC-1A.2` | Implemented | Blocked externally | Home-record fidelity and natural-language tuning reach exist. Routing/entity certification needs sealed prompts and independent review. |
 | `BICC-1A.3` | Implemented static | Blocked externally where held-out accuracy applies | Focused clarification, loop limits, property boundaries, and bounded recovery exist. |
 | `BICC-1S` | Implemented | Blocked externally | Emergency regression corpus is green; safety certification needs an independent safety reviewer and sealed corpus. |

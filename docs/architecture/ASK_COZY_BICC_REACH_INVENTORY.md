@@ -4,12 +4,12 @@
 
 ## 1. Operations
 
-232 registered operations (generated from `ASK_OPERATION_DEFINITIONS`, not hand-counted, BICC-OPS-004).
+233 registered operations (generated from `ASK_OPERATION_DEFINITIONS`, not hand-counted, BICC-OPS-004).
 
 | Route today | Operations |
 |---|---|
 | `NOT_MESSAGE_ROUTABLE` | 107 |
-| `DEMOTED_FAST_PATH_ONLY` | 69 |
+| `DEMOTED_FAST_PATH_ONLY` | 70 |
 | `WRITE_PREVIEW_ONLY` | 36 |
 | `PROVISIONAL_READ` | 11 |
 | `CLASSIFIER_OR_CLARIFICATION_ONLY` | 6 |
@@ -49,11 +49,11 @@ Query-shape absence is not automatically a missing target: singleton and named d
 
 Generated from the capability-handler registry and the operation definitions (BICC-OPS-004), so no hand-counted total is kept in prose.
 
-- Registered capability handlers: **232** (from 140 source files); adapters referenced by operations: **232**.
+- Registered capability handlers: **233** (from 141 source files); adapters referenced by operations: **233**.
 - Operations with no registered handler: **0**.
 - Handlers no operation uses: **0**.
 - Write-capable operations (preview or confirmation first): **130**.
-- Operations by declared effect: BOUNDARY 3, READ 101, WRITE 128.
+- Operations by declared effect: BOUNDARY 3, READ 102, WRITE 128.
 - Adapters shared by more than one operation: **0**.
 
 ## 7. Skills, capability cards and discovery bindings
@@ -64,7 +64,7 @@ Generated from the canonical capability registry, Skill registry, capability-to-
 - Capability/Skill guidance bridge entries: **45**; mapped operations: **97**.
 - Canonical capabilities without a bridge entry: **6** (`appreciation`, `documents`, `energy`, `financing`, `reserve-fund`, `visual-inspector`).
 - Bridge entries without a canonical capability: **0**.
-- Registered operations without a capability mapping: **135**. These remain visible findings; internal boundaries and generic operations are not silently assigned to a product capability.
+- Registered operations without a capability mapping: **136**. These remain visible findings; internal boundaries and generic operations are not silently assigned to a product capability.
 - Capability-card bindings: **40**; advertised card reads: **30**; reviewed discovery bindings: **60**; derived explorer entries: **60**.
 - Binding validation issues: **0**.
 
