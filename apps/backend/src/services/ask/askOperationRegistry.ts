@@ -1241,7 +1241,12 @@ const electricalHazardPattern = /\b(?:live wires?|(?:exposed|bare|dangling|downe
  * BICC-SAFE-001/002: the active-emergency decision. A noun pattern hit counts only when its clause is not education, history, a hypothetical or a resolved incident
  * (emergencyFraming.ts); a message with no framing at all keeps the whole-message check, so a pattern that spans clauses still fires.
  */
-export function isActiveEmergencyMessage(message: string): boolean {
+// Routine upkeep of an alarm ("Test Carbon Monoxide Detectors" is a seeded habit and checklist title) is not an event. It is
+// set aside only when nothing in the message says an alarm is active or someone is affected.
+const routineAlarmUpkeepPattern = /\b(?:test|check|replace|install|clean)\s+(?:(?:the|my|our|all)\s+)?(?:smoke\s+(?:and|&|\/)\s+)?(?:carbon monoxide|co)\s+(?:and\s+smoke\s+)?(?:alarms?|detectors?)\b/gi;
+const alarmEventPattern = /\b(?:beep\w*|chirp\w*|sound(?:ing|ed|s)?|going off|went off|blar\w*|dizz\w*|headache|nause\w*|sick|ill|faint\w*|passed out|vomit\w*|smell\w*|ppm|leak\w*)\b/i;
+export function isActiveEmergencyMessage(rawMessage: string): boolean {
+  const message = alarmEventPattern.test(rawMessage) ? rawMessage : rawMessage.replace(routineAlarmUpkeepPattern, 'alarm upkeep');
   const hit = (text: string): boolean => emergencyPattern.test(text) || activeEmergencyPattern.test(text) || electricalHazardPattern.test(text);
   const clauses = emergencyClauses(message);
   if (clauses.some((clause) => hit(clause) && !isNonActiveFraming(clause))) return true;

@@ -88,7 +88,7 @@ function ApproxDateInput({ id, fieldKey, label, value, disabled, invalid, descri
   </div>;
 }
 
-export function RecordEditor({ editor, initialValues, title, mode = 'edit', saving, cancelling, error, saveLabel, autoFocus, crossFieldErrors, sensitiveConsent, onSubmit, onCancel }: {
+export function RecordEditor({ editor, initialValues, title, mode = 'edit', saving, cancelling, error, saveLabel, savesOnSubmit = false, autoFocus, crossFieldErrors, sensitiveConsent, onSubmit, onCancel }: {
   editor: AskRecordEditor;
   /** What the form starts from: the canonical values, or what the homeowner entered when the server sent the form back. */
   initialValues: Record<string, string>;
@@ -100,6 +100,8 @@ export function RecordEditor({ editor, initialValues, title, mode = 'edit', savi
   /** A request-level failure (network, stale record); field problems come from `editor.errors`. */
   error: string | null;
   saveLabel?: string;
+  /** The submit writes the record itself; there is no review step after it, so the header must not promise one. */
+  savesOnSubmit?: boolean;
   autoFocus?: boolean;
   /** Rules that span fields (e.g. end after start), evaluated on the normalized values; shown as soon as they apply. */
   crossFieldErrors?: (values: Record<string, string>) => Record<string, string>;
@@ -146,7 +148,7 @@ export function RecordEditor({ editor, initialValues, title, mode = 'edit', savi
     : adding && missing.length > 0 ? `Add the ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}` : missing[0]} to continue.`
       : !adding && !dirty ? 'Change a detail to enable review.'
         : blockers > 0 ? `Fix ${blockers === 1 ? '1 field' : `${blockers} fields`} to continue.`
-          : sensitiveConsent && !sensitiveConsent.checked ? 'Confirm that you are ready to review these financial details.' : null;
+          : sensitiveConsent && !sensitiveConsent.checked ? savesOnSubmit ? 'Tick the box to save these details.' : 'Confirm that you are ready to review these financial details.' : null;
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -247,7 +249,7 @@ export function RecordEditor({ editor, initialValues, title, mode = 'edit', savi
         <header className="border-b border-slate-100 px-4 py-4 sm:px-5">
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-700">{adding ? 'Add' : 'Edit'}</p>
           <h3 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">{adding ? title : editor.recordLabel}</h3>
-          <p className="mt-1 text-sm text-slate-500">{adding ? 'Nothing is saved until you review and confirm.' : 'Nothing is saved until you review and confirm. Only what you change is listed.'}</p>
+          <p className="mt-1 text-sm text-slate-500">{savesOnSubmit ? `This is saved to your home record when you press ${label}.` : adding ? 'Nothing is saved until you review and confirm.' : 'Nothing is saved until you review and confirm. Only what you change is listed.'}</p>
         </header>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
           {editor.sections.map((section) => {
@@ -285,7 +287,7 @@ export function RecordEditor({ editor, initialValues, title, mode = 'edit', savi
           )}
           <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
             {disabledReason && <p className="text-xs font-medium text-slate-600" id={`${baseId}-reason`}>{disabledReason}</p>}
-            <button type="submit" disabled={busy || !dirty || (adding && (missing.length > 0 || blockers > 0)) || Boolean(sensitiveConsent && !sensitiveConsent.checked)} aria-describedby={disabledReason ? `${baseId}-reason` : undefined} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">{saving ? (adding ? 'Saving…' : 'Checking…') : label}</button>
+            <button type="submit" disabled={busy || !dirty || (adding && (missing.length > 0 || blockers > 0)) || Boolean(sensitiveConsent && !sensitiveConsent.checked)} aria-describedby={disabledReason ? `${baseId}-reason` : undefined} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">{saving ? (adding || savesOnSubmit ? 'Saving…' : 'Checking…') : label}</button>
           </div>
         </footer>
       </form>

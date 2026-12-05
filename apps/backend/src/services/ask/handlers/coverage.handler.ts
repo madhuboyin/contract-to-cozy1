@@ -128,14 +128,15 @@ async function coverageResult(userId: string, propertyId: string, message: strin
     }];
   });
 
-  const unclearCount = allItems.filter((item) => item.group === 'COVERAGE_UNCLEAR').length;
+  // A one-item review states that item's counts, not the whole home's.
+  const unclearCount = scopedItems.filter((item) => item.group === 'COVERAGE_UNCLEAR').length;
   const focusedUnclearCount = focused.filter((item) => item.group === 'COVERAGE_UNCLEAR').length;
-  const confirmedGapCount = allItems.filter((item) => item.group === 'NO_COVERAGE' || item.group === 'EXPIRED').length;
+  const confirmedGapCount = scopedItems.filter((item) => item.group === 'NO_COVERAGE' || item.group === 'EXPIRED').length;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'coverage-summary',
     title: focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
-    body: allItems.length
-      ? `${confirmedGapCount} confirmed missing or expired, ${unclearCount} unclear, and ${allItems.filter((item) => item.group === 'EVIDENCE_MISSING').length} missing supporting evidence. Unknown records remain separate from confirmed gaps.`
+    body: scopedItems.length
+      ? `${confirmedGapCount} confirmed missing or expired, ${unclearCount} unclear, and ${scopedItems.filter((item) => item.group === 'EVIDENCE_MISSING').length} missing supporting evidence. Unknown records remain separate from confirmed gaps.`
       : 'No material item-level issue is surfaced from the recorded inventory, policies, warranties, responsibilities, and evidence. This is a record review—not a guarantee that every loss is covered.',
     tone: confirmedGapCount || unclearCount ? 'CAUTION' : focused.length ? 'DEFAULT' : 'POSITIVE',
     // The result below is already the canonical coverage review. Corrections

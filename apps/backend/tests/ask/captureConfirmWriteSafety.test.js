@@ -201,7 +201,7 @@ test('confirmCaptureEvent\'s correction branch recovers from a concurrent P2002 
 test('confirmAskExecution\'s shared expire-on-conflict catch only overwrites an execution still in RUNNING, and re-reads current state instead of assuming its own EXPIRED write won', () => {
   const idx = orchestratorSource.indexOf('export async function confirmAskExecution(');
   assert.ok(idx > 0);
-  const conflictCatchIdx = orchestratorSource.indexOf('This changed before it could be confirmed', idx);
+  const conflictCatchIdx = orchestratorSource.indexOf("id: 'confirmation-conflict'", idx);
   assert.ok(conflictCatchIdx > 0);
   // ASK_COZY_INTERACTION_MODEL_UI_FRD RES-001: widened from +900 after
   // preservedExecutionHistory(...) (history-preservation policy applied to

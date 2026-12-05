@@ -963,7 +963,7 @@ test('submitAskCapture\'s idempotency-replay branch never reroutes a capture-edi
     "execution.operationId === 'CAPTURE_FACT_CONFIRM' || execution.operationId === 'CAPTURE_EVENT_CONFIRM' || execution.operationId === 'CAPTURE_WARRANTY_CONFIRM'",
     previousCaptureIdx,
   );
-  const resolveIdx = orchestratorSource.indexOf('resolveAskOperation(execution.message)', previousCaptureIdx);
+  const resolveIdx = orchestratorSource.indexOf('ownAskOperation(execution)', previousCaptureIdx);
   assert.ok(guardIdx > previousCaptureIdx, 'expected a capture-edit guard inside the previousCapture (idempotency replay) branch');
   assert.ok(guardIdx < resolveIdx, 'expected the capture-edit guard to come BEFORE the resolveAskOperation reroute, so it returns first for these three operations');
   const guardBlock = orchestratorSource.slice(guardIdx, resolveIdx);

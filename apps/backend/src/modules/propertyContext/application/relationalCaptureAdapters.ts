@@ -200,7 +200,7 @@ export async function resolveRelationalCaptureSchema(
           orderBy: [{ expiryDate: 'desc' }, { createdAt: 'asc' }],
         }),
         prisma.warranty.findMany({
-          where: { propertyId, startDate: { lte: today }, expiryDate: { gte: today } },
+          where: { propertyId, scopeKind: WarrantyScopeKind.ITEM_SPECIFIC, startDate: { lte: today }, expiryDate: { gte: today } },
           select: { id: true, providerName: true, policyNumber: true },
           orderBy: [{ expiryDate: 'desc' }, { createdAt: 'asc' }],
         }),

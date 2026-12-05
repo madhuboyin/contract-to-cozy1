@@ -798,6 +798,8 @@ export function StatusAccordionView({
                                   action.message,
                                   action.operationId,
                                   action.interactionType,
+                                  undefined,
+                                  action.actionId,
                                 )
                               }
                               className={cn(

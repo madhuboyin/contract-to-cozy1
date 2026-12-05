@@ -887,7 +887,7 @@ export function roomRenameConfirmation(room: { id: string; name: string }, field
   return {
     confirmationId: `room-${field === 'name' ? 'rename' : `correct-${field}`}-${room.id}-${version}`, version,
     title: field === 'name' ? `Rename "${room.name}"?` : `Change the ${meta.label} of "${room.name}"?`,
-    description: 'This writes through the canonical inventory service, the same record the Rooms page edits, and refreshes dependent coverage analysis.',
+    description: 'This updates the room and refreshes related coverage analysis.',
     fields: [{ label: 'Room', value: room.name }, ...(field === 'name' ? [{ label: 'Current name', value: room.name }] : [{ label: 'Field', value: meta.label }, { label: 'Current value', value: roomFieldDisplay(field, current) }])],
     editableFields: [{
       key: 'value', label: field === 'name' ? 'New room name' : `New ${meta.label}`, type: meta.kind, value: proposed ?? '',
@@ -1040,7 +1040,7 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
     confirmation: {
       confirmationId: `room-create-${createHash('sha256').update(`${propertyId}:${suppliedInput.name}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add the room "${suppliedInput.name}"?`,
-      description: 'This adds the room through the canonical inventory service, the same record the Rooms page edits, and refreshes dependent coverage analysis.',
+      description: 'This adds the room to your home record and refreshes related coverage analysis.',
       fields: [
         { label: 'Room name', value: suppliedInput.name }, { label: 'Type', value: roomTypeLabel(suppliedInput.type) },
         ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor level', value: String(suppliedInput.floorLevel) }] : []),

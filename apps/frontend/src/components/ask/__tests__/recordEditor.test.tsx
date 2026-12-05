@@ -199,8 +199,8 @@ test('item insurance coverage submits the relational update with normalized edit
   fireEvent.change(screen.getByLabelText(/^Annual premium/), { target: { value: '1200' } });
   fireEvent.change(screen.getByLabelText(/^Policy start date/), { target: { value: '2026-01-01' } });
   fireEvent.change(screen.getByLabelText(/^Policy expiry date/), { target: { value: '2027-01-01' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'I’m ready to review this coverage information.' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Continue to review' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'I want to save this coverage information.' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save coverage' }));
   await waitFor(() => expect(api.submitAskCapture).toHaveBeenCalledTimes(1));
   expect((api.submitAskCapture as jest.Mock).mock.calls[0][1]).toMatchObject({
     sensitiveDataConfirmed: true,

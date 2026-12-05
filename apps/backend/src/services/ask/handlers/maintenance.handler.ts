@@ -327,7 +327,7 @@ export async function maintenanceTaskCreateResult(
             { label: 'Low', value: MaintenanceTaskPriority.LOW }, { label: 'Medium', value: MaintenanceTaskPriority.MEDIUM },
             { label: 'High', value: MaintenanceTaskPriority.HIGH }, { label: 'Urgent', value: MaintenanceTaskPriority.URGENT },
           ] } },
-          { key: 'nextDueDate', label: 'Due date', prompt: 'When is it due? (YYYY-MM-DD)', helpText: 'Optional', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 10 } },
+          { key: 'nextDueDate', label: 'Due date', prompt: 'When is it due?', helpText: 'Optional', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
           { key: 'isRecurring', label: 'Does this repeat?', prompt: 'Does it repeat?', required: true, inputSchema: { type: 'BOOLEAN', trueLabel: 'Recurring', falseLabel: 'One-time' } },
           { key: 'frequency', label: 'Repeat', prompt: 'How often?', required: true, when: { fieldKey: 'isRecurring', operator: 'EQUALS', value: true }, inputSchema: { type: 'SINGLE_SELECT', options: [
             { label: 'Daily', value: RecurrenceFrequency.DAILY }, { label: 'Weekly', value: RecurrenceFrequency.WEEKLY },
@@ -337,7 +337,8 @@ export async function maintenanceTaskCreateResult(
           { key: 'estimatedCostUsd', label: 'Estimated cost', prompt: 'Roughly what will it cost?', helpText: 'Optional', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
           { key: 'description', label: 'Notes', prompt: 'Anything to note about it?', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 1000 } },
         ] },
-        currentAnswer, allowNotSure: false, sensitivity: 'STANDARD',
+        currentAnswer: typeof currentAnswer.nextDueDate === 'string' ? { ...currentAnswer, nextDueDate: { precision: 'EXACT_DATE', value: currentAnswer.nextDueDate } } : currentAnswer,
+        allowNotSure: false, sensitivity: 'STANDARD',
         destinationLabel: 'Used to prepare this task; nothing is saved until you confirm', confirmationText: null,
         expectedContextVersion: workflowVersion,
       }],
@@ -373,13 +374,14 @@ export async function maintenanceTaskCreateResult(
       confirmationId: `maintenance-task-${propertyId}-${confirmationVersion}`,
       version: confirmationVersion,
       title: 'Create this maintenance task?',
-      description: 'This adds one pending task to the selected home’s canonical Maintenance record.',
+      description: 'This adds one pending task to this home’s maintenance.',
       fields: [
         { label: 'Task', value: parsed.data.title },
         { label: 'Priority', value: parsed.data.priority.toLowerCase().replace(/_/g, ' ') },
         { label: 'Due', value: parsed.data.nextDueDate ?? 'Not scheduled' },
         { label: 'Estimated cost', value: parsed.data.estimatedCostUsd == null ? 'Not recorded' : maintenanceMoney(parsed.data.estimatedCostUsd) ?? 'Not recorded' },
         { label: 'Recurrence', value: parsed.data.isRecurring && parsed.data.frequency ? parsed.data.frequency.toLowerCase().replace(/_/g, ' ') : 'One-time' },
+        ...(parsed.data.description ? [{ label: 'Notes', value: parsed.data.description }] : []),
         ...(linkedStepId ? [{ label: 'Guided journey step', value: `${stepLabel} (this task will be linked to it; the step stays open until the task is completed with evidence)` }] : []),
         ...(journeyStepId && !linkedStepId ? [{ label: 'Guided journey step', value: 'That step is no longer open, so this task will not be linked to it.' }] : []),
       ],
@@ -603,7 +605,7 @@ export async function maintenanceTaskCompleteResult(
       confirmationId: `maintenance-complete-${selected.id}-${confirmationVersion}`,
       version: confirmationVersion,
       title: 'Mark this maintenance task complete?',
-      description: 'This records completion in the canonical Maintenance record and runs its registered downstream reconciliation.',
+      description: 'This records the task as completed and updates related plans.',
       fields: [
         { label: 'Task', value: selected.title },
         { label: 'Current status', value: selected.status.toLowerCase().replace(/_/g, ' ') },
@@ -793,7 +795,7 @@ export async function maintenanceTaskUpdateResult(userId: string, propertyId: st
       confirmationId: `maintenance-update-${match.id}-1`, version: 1, title: `${actionLabel.charAt(0).toUpperCase()}${actionLabel.slice(1)} ${match.title}?`,
       description: action === 'DELETE'
         ? 'This permanently deletes the task from the shared Maintenance record. It cannot be undone.'
-        : 'This command writes through the canonical Maintenance service and preserves downstream reconciliation.',
+        : 'This updates your maintenance task and related plans.',
       // MAINT-006: reschedule must show current vs. proposed date, plus any
       // recurrence consequence -- a task holds one mutable nextDueDate (no
       // separate occurrence record, see FRD §18's MAINT-007 resolution), so

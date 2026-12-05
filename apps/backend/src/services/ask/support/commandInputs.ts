@@ -23,7 +23,8 @@ export const MaintenanceTaskWorkflowInputSchema = z.object({
   }),
   description: z.string().trim().max(1000).optional(),
   priority: z.nativeEnum(MaintenanceTaskPriority).default(MaintenanceTaskPriority.MEDIUM),
-  nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  // The form's date control sends { precision, value }; the stored pending write holds the plain day.
+  nextDueDate: z.preprocess((value) => (value && typeof value === 'object' ? (value as { value?: unknown }).value : value), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
   estimatedCostUsd: z.number().min(0).max(10_000_000).optional(),
   isRecurring: z.boolean().default(false),
   frequency: z.nativeEnum(RecurrenceFrequency).optional(),
@@ -116,6 +117,14 @@ export const InventoryItemCorrectionInputSchema = z.object({
 
 export const optionalShortText = (max: number) => z.string().trim().max(max).nullish().transform((value) => (value ? value : null));
 
+// Capture sends { precision, value }; the pending write stores the parsed string and confirm parses it again, so both
+// shapes must be accepted.
+const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const storedOrAnsweredDate = z.union([
+  dayString,
+  z.object({ precision: z.literal('EXACT_DATE'), value: dayString }).strict().transform((value) => value.value),
+]).nullish().transform((value) => value ?? null);
+
 export const InventoryCreateInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.enum(INVENTORY_CATEGORY_VALUES),
@@ -124,8 +133,8 @@ export const InventoryCreateInputSchema = z.object({
   model: optionalShortText(80),
   condition: z.nativeEnum(InventoryItemCondition).nullish().transform((value) => value ?? InventoryItemCondition.UNKNOWN),
   serialNo: optionalShortText(160),
-  purchasedOn: z.object({ precision: z.literal('EXACT_DATE'), value: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().transform((value) => value.value).nullish().transform((value) => value ?? null),
-  lastServicedOn: z.object({ precision: z.literal('EXACT_DATE'), value: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().transform((value) => value.value).nullish().transform((value) => value ?? null),
+  purchasedOn: storedOrAnsweredDate,
+  lastServicedOn: storedOrAnsweredDate,
   purchaseCostUsd: z.number().min(0).max(10_000_000).nullish().transform((value) => value ?? null),
   replacementCostUsd: z.number().min(0).max(10_000_000).nullish().transform((value) => value ?? null),
   notes: optionalShortText(2000),

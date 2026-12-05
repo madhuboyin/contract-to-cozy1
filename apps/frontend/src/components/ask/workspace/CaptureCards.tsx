@@ -458,7 +458,17 @@ export function InlineCaptureCard({
   });
   const [saving, setSaving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [idempotencyKey] = useState(newId);
+  // One key per distinct answer: a retry of the same answer replays safely, while the next step of a multi-step form
+  // (same card, different answer) is a new submission rather than an idempotency conflict.
+  const answerKeys = useRef(new Map<string, string>());
+  const idempotencyKeyFor = (answer: unknown): string => {
+    const signature = JSON.stringify([request.requirementId, request.expectedContextVersion, answer]);
+    const existing = answerKeys.current.get(signature);
+    if (existing) return existing;
+    const next = newId();
+    answerKeys.current.set(signature, next);
+    return next;
+  };
   const [dismissed, setDismissed] = useState(false);
   const [sensitiveDataConfirmed, setSensitiveDataConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -494,7 +504,7 @@ export function InlineCaptureCard({
           requirementId: request.requirementId,
           captureKey: request.captureKey,
           expectedContextVersion: request.expectedContextVersion,
-          idempotencyKey,
+          idempotencyKey: idempotencyKeyFor(answer),
           answer,
           sensitiveDataConfirmed: request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY' ? sensitiveDataConfirmed : undefined,
         });
@@ -752,12 +762,13 @@ export function InlineCaptureCard({
     setSaving(true);
     setError(null);
     try {
+      const answer = skipping ? { $skip: true } : schema.type === 'RELATIONAL_UPDATE' ? { mode: 'UPDATE', entityId: schema.entityId, values: override ?? values } : override ?? values;
       const response = await api.submitAskCapture(executionId, {
         requirementId: request.requirementId,
         captureKey: request.captureKey,
         expectedContextVersion: request.expectedContextVersion,
-        idempotencyKey,
-        answer: skipping ? { $skip: true } : schema.type === 'RELATIONAL_UPDATE' ? { mode: 'UPDATE', entityId: schema.entityId, values: override ?? values } : override ?? values,
+        idempotencyKey: idempotencyKeyFor(answer),
+        answer,
         sensitiveDataConfirmed: !skipping && (request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY') ? sensitiveDataConfirmed : undefined,
       });
       if (!response.success || !response.data) throw new Error(response.message || 'Could not save this home detail.');
@@ -843,7 +854,7 @@ export function InlineCaptureCard({
     }));
     const coverageEditor: AskRecordEditor = {
       recordLabel: request.title,
-      saveLabel: 'Continue to review',
+      saveLabel: 'Save coverage',
       sections: [
         { id: 'source', title: 'Coverage source' },
         { id: 'insurance', title: 'Insurance policy' },
@@ -852,8 +863,8 @@ export function InlineCaptureCard({
       fields: editorFields,
       original: asStrings(schema.currentValues),
     };
-    return <RecordEditor mode="edit" saveLabel={coverageEditor.saveLabel} editor={coverageEditor} initialValues={asStrings(values)} title={request.title} saving={saving} cancelling={cancelling} error={error} autoFocus={autoFocus}
-      crossFieldErrors={coverageDateOrder} sensitiveConsent={{ checked: sensitiveDataConfirmed, label: 'I’m ready to review this coverage information.', onChange: setSensitiveDataConfirmed }}
+    return <RecordEditor mode="edit" savesOnSubmit saveLabel={coverageEditor.saveLabel} editor={coverageEditor} initialValues={asStrings(values)} title={request.title} saving={saving} cancelling={cancelling} error={error} autoFocus={autoFocus}
+      crossFieldErrors={coverageDateOrder} sensitiveConsent={{ checked: sensitiveDataConfirmed, label: 'I want to save this coverage information.', onChange: setSensitiveDataConfirmed }}
       onSubmit={(entered) => void save(null, false, entered)} onCancel={() => void cancelContinuityWorkflow()} />;
   }
 

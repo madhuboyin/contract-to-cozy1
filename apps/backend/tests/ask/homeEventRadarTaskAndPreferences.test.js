@@ -347,7 +347,7 @@ test('an idempotent replay of a radar form returns the stored execution instead 
   const start = orchestratorSource.indexOf('export async function submitAskCapture(');
   const replay = orchestratorSource.indexOf('if (previousCapture) {', start);
   const guard = orchestratorSource.indexOf("execution.operationId === 'HOME_EVENT_RADAR_TASK' || execution.operationId === 'HOME_EVENT_RADAR_PREFERENCES'", replay);
-  assert.ok(guard > replay && guard < orchestratorSource.indexOf('resolveAskOperation(execution.message)', replay));
+  assert.ok(guard > replay && guard < orchestratorSource.indexOf('ownAskOperation(execution)', replay));
 });
 
 // homeEventRadar batch of the handler sweep (docs/product/ASK_COZY_ALL_TOOLS_PARITY_IMPLEMENTATION.md): Ask links to no desktop Home Event

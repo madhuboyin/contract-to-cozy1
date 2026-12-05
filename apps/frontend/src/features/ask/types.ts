@@ -59,6 +59,8 @@ export interface AskGroupedListItemAction {
   /** When the action acts on something other than its row (a work row's request, a saved row's own list entry). */
   entityType?: string;
   entityId?: string;
+  /** Sent back on press; some commands only accept their declared action. */
+  actionId?: string;
 }
 
 // ACT-001 FILTER_RESULT: a declared, clickable filter chip.

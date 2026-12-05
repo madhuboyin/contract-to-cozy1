@@ -25,7 +25,7 @@ import { prisma } from '../../../lib/prisma';
 
 const boundary = (title: string, body: string, status: 'BLOCKED' | 'NOT_APPLICABLE', reasonCode: string): AskOperationResult => ({
   status, reasonCode,
-  blocks: [{ type: 'BOUNDARY', id: 'coverage-analysis-run-boundary', title, body, severity: 'INFO', suggestions: ['Show my guided journeys'] }],
+  blocks: [{ type: 'SUMMARY', id: 'coverage-analysis-run-boundary', title, body, tone: 'CAUTION', actions: [] }],
   suggestions: [],
 });
 const writeError = (message: string, code: string) => Object.assign(new Error(message), { code });

@@ -118,7 +118,7 @@ export function inventoryCalmCopy(counts: {
     { label: `${lifecycleCount} near end of life`, tone: lifecycleCount > 0 ? 'CAUTION' : 'DEFAULT' },
   ];
   return shownCount < matchCount
-    ? { headline, supportLine: `Showing the first ${shownCount}. Each row reflects the canonical inventory record.`, chips }
+    ? { headline, supportLine: `Showing the first ${shownCount}. Each row reflects your inventory record.`, chips }
     : { headline, chips };
 }
 
@@ -488,7 +488,7 @@ async function inventoryLookupCore(
     title: selectedItem ? `Here is what the Home Record contains for ${selectedItem.name}` : `${matches.length} inventory records match this request`,
     body: selectedItem
       ? `${inventoryMissingFacts(selectedItem).length ? `${inventoryMissingFacts(selectedItem).length} important detail${inventoryMissingFacts(selectedItem).length === 1 ? ' is' : 's are'} still missing.` : 'The core identity, lifecycle, document, and coverage fields checked by Ask are present.'} Unknown fields remain unknown and are not inferred by a model.`
-      : `${shown.length === matches.length ? 'All matching records are shown.' : `Showing the first ${shown.length}.`} Each row reflects the canonical inventory record.${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`,
+      : `${shown.length === matches.length ? 'All matching records are shown.' : `Showing the first ${shown.length}.`} Each row reflects your inventory record.${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`,
     tone: selectedItem && inventoryMissingFacts(selectedItem).length ? 'CAUTION' : 'DEFAULT',
     // I-1: the calm anatomy for a list: a counted headline and chips. A single item keeps its own title and body (the calm answer shows
     // an undeclared summary as title plus plain text, so nothing is dropped). The full-record link also rides on the list (below).
@@ -821,7 +821,7 @@ export async function inventoryEditResult(userId: string, propertyId: string, it
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_ITEM_EDIT_CONFIRMATION_REQUIRED', contextVersion: descriptor.version,
     parameters: { inventoryCompletion: { itemId: item.id, corrections }, inventoryCorrectionContextVersion: descriptor.version, sourceExecutionId: sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'inventory-edit-review', title: `Review ${changes.length === 1 ? 'this change' : `these ${changes.length} changes`}`, body: 'No inventory record has changed yet. Only what you changed is listed.', tone: 'DEFAULT', actions: [] }],
-    confirmation: { confirmationId: `inventory-edit-${item.id}-1`, version: 1, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to ${item.name}?`, description: 'This updates the canonical inventory record and refreshes dependent analyses.', fields: [{ label: 'Item', value: item.name }, ...changes.map((change) => ({ label: change.label, value: `${change.before} → ${change.after}` }))], editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the shared home inventory record.', expiresAt: expiresAt.toISOString() },
+    confirmation: { confirmationId: `inventory-edit-${item.id}-1`, version: 1, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to ${item.name}?`, description: 'This updates your inventory record and refreshes related analyses.', fields: [{ label: 'Item', value: item.name }, ...changes.map((change) => ({ label: change.label, value: `${change.before} → ${change.after}` }))], editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the shared home inventory record.', expiresAt: expiresAt.toISOString() },
     captureRequests: [await inventoryEditCaptureRequest(item as unknown as Record<string, unknown> & typeof item, values)], suggestions: [],
   };
 }
@@ -854,7 +854,7 @@ export async function inventoryCompleteDetailsResult(userId: string, propertyId:
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_ITEM_COMPLETE_DETAILS_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { inventoryCompletion: { itemId: item.id, corrections }, inventoryCorrectionContextVersion: contextVersion, sourceExecutionId: sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'inventory-complete-review', title: `Review ${item.name} details`, body: 'Confirm these updates together. Coverage remains a separate linked-record review.', tone: 'DEFAULT', actions: [] }],
-    confirmation: { confirmationId: `inventory-complete-${item.id}-1`, version: 1, title: `Save ${item.name} details?`, description: 'This updates the canonical inventory item and refreshes dependent analyses.', fields: [{ label: 'Item', value: item.name }, ...corrections.map(({ field, value }) => ({ label: INVENTORY_CORRECTION_FIELDS[field].label, value: inventoryFieldDisplay(field, value) }))], editableFields: [], confirmLabel: 'Save details', consentText: 'I authorize these updates to the shared home inventory record.', expiresAt: expiresAt.toISOString() },
+    confirmation: { confirmationId: `inventory-complete-${item.id}-1`, version: 1, title: `Save ${item.name} details?`, description: 'This updates the item in your inventory and refreshes related analyses.', fields: [{ label: 'Item', value: item.name }, ...corrections.map(({ field, value }) => ({ label: INVENTORY_CORRECTION_FIELDS[field].label, value: inventoryFieldDisplay(field, value) }))], editableFields: [], confirmLabel: 'Save details', consentText: 'I authorize these updates to the shared home inventory record.', expiresAt: expiresAt.toISOString() },
     suggestions: [],
   };
 }
@@ -1114,7 +1114,7 @@ export function inventoryCorrectionConfirmation(item: { id: string; name: string
   const meta = INVENTORY_CORRECTION_FIELDS[field];
   return {
     confirmationId: `inventory-correct-${item.id}-${version}`, version, title: `Correct ${meta.label} for ${item.name}?`,
-    description: 'This writes through the canonical inventory service, the same record the Inventory page edits, and refreshes dependent coverage and replace-or-repair analysis.',
+    description: 'This updates your inventory record and refreshes related coverage and repair-or-replace analysis.',
     fields: [{ label: 'Item', value: item.name }, { label: 'Field', value: meta.label }, { label: 'Current value', value: inventoryFieldDisplay(field, current, dynamicOptions) }],
     editableFields: [{
       key: 'value', label: `Corrected ${meta.label}`, type: meta.kind, value: proposed ?? '',
@@ -1357,7 +1357,7 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
     confirmation: {
       confirmationId: `inventory-create-${createHash('sha256').update(`${propertyId}:${suppliedInput.name}:${suppliedInput.category}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add "${suppliedInput.name}" to your inventory?`,
-      description: 'This adds the item through the canonical inventory service, the same record the Inventory page edits, and refreshes dependent coverage analysis.',
+      description: 'This adds the item to your inventory and refreshes related coverage analysis.',
       fields: [
         { label: 'Item name', value: suppliedInput.name }, { label: 'Category', value: inventoryCategoryLabel(suppliedInput.category) }, { label: 'Room', value: roomName },
         ...(suppliedInput.brand ? [{ label: 'Brand', value: suppliedInput.brand }] : []),

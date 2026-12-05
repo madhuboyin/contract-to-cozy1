@@ -115,6 +115,8 @@ const OPERATION_BOUNDARIES: Partial<Record<AskOperationId, ReadonlySet<string>>>
 };
 
 const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<string>>>> = {
+  // Continuity plan receipts offer "Review my plan".
+  HOME_DIGITAL_WILL_CREATE: new Set(['home-digital-will-review']),
   // An own-vs-rent analysis offers "Add comparable rent" / "Adjust assumptions": the governed Sell / Hold / Rent assumptions command (reviewed and confirmed before it saves anything).
   DATA_POINT_READ: new Set(['sell-hold-rent-edit-assumptions']),
   // A completed task linked to an open journey step offers to attach evidence; a step with no linked task offers to create one for it.

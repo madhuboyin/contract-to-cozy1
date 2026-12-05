@@ -316,7 +316,7 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
     status: 'COMPLETED', reasonCode: 'INVENTORY_ITEM_CORRECTED', contextVersion: inventoryItemContextVersion(updated),
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `inventory-corrected-${item.id}`, title: 'Inventory record updated', status: 'COMPLETED',
-      description: 'The canonical inventory record was updated and dependent analyses were marked for refresh.',
+      description: 'Your inventory record was updated and related analyses will refresh.',
       details: [{ label: 'Item', value: item.name }, { label: 'Field', value: meta.label }, { label: 'Previous value', value: alreadyApplied ? 'Already corrected' : inventoryFieldDisplay(field, previous, dynamicOptions) }, { label: 'New value', value: inventoryFieldDisplay(field, normalized, dynamicOptions) }],
       actions: [inventoryViewItemAction(item.name)],
     }],
@@ -328,7 +328,7 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
   if (refresh.attemptedAndFailed) {
     result.blocks.push({
       type: 'LIMITATION', id: `inventory-refresh-failed-${item.id}`, severity: 'CAUTION', title: 'Saved; view could not refresh',
-      body: 'This correction was saved to the canonical inventory record. The result you were viewing could not refresh automatically -- ask "Show my home inventory" to see its current state.',
+      body: 'This correction was saved to your inventory record. The result you were viewing could not refresh automatically -- ask "Show my home inventory" to see its current state.',
     });
   }
   return { result, artifactType: 'INVENTORY_ITEM', artifactId: item.id, refreshedExecutions: refresh.refreshedExecutions };
@@ -424,7 +424,7 @@ async function confirmHomeEventVisibility(ctx: ConfirmCapabilityContext): Promis
     status: 'COMPLETED', reasonCode: 'HOME_EVENT_VISIBILITY_CHANGED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `home-event-visibility-${current.id}`, title: alreadyApplied ? 'Visibility already set' : 'Visibility changed', status: 'COMPLETED',
-      description: 'The canonical timeline event was updated in place.',
+      description: 'The timeline event was updated.',
       details: [{ label: 'Event', value: current.title }, { label: 'Previous visibility', value: alreadyApplied ? 'Already set' : HOME_EVENT_VISIBILITY_LABELS[current.visibility] ?? current.visibility }, { label: 'New visibility', value: HOME_EVENT_VISIBILITY_LABELS[proposed] ?? proposed }],
       actions: [receiptFollowUpAction('TIMELINE')],
     }],
@@ -434,7 +434,7 @@ async function confirmHomeEventVisibility(ctx: ConfirmCapabilityContext): Promis
   if (refresh.attemptedAndFailed) {
     result.blocks.push({
       type: 'LIMITATION', id: `home-event-visibility-refresh-failed-${current.id}`, severity: 'CAUTION', title: 'Saved; view could not refresh',
-      body: 'This visibility change was saved to the canonical timeline event. The result you were viewing could not refresh automatically -- ask "Show my home timeline" to see its current state.',
+      body: 'This visibility change was saved to the timeline event. The result you were viewing could not refresh automatically -- ask "Show my home timeline" to see its current state.',
     });
   }
   return { result, artifactType: 'HOME_EVENT', artifactId: current.id, refreshedExecutions: refresh.refreshedExecutions };
@@ -497,7 +497,7 @@ async function confirmHomeEventUpdate(ctx: ConfirmCapabilityContext): Promise<Co
       status: 'COMPLETED', reasonCode: 'HOME_EVENT_UPDATED',
       blocks: [{
         type: 'WORKFLOW_PROGRESS', id: `home-event-updated-${row.id}`, title: alreadyApplied ? 'Visibility already set' : 'Event updated', status: 'COMPLETED',
-        description: 'The canonical timeline event was updated in place; no new revision was created.',
+        description: 'The timeline event was updated; no new revision was created.',
         details: [{ label: 'Event', value: row.title }, ...(alreadyApplied ? [{ label: 'Changes', value: 'Already saved' }] : changed.map((change) => ({ label: change.label, value: `${change.before} \u2192 ${change.after}` })))],
         actions: [receiptFollowUpAction('TIMELINE')],
       }],
@@ -638,7 +638,7 @@ async function confirmRoomRename(ctx: ConfirmCapabilityContext): Promise<Confirm
     status: 'COMPLETED', reasonCode: renamed ? 'ROOM_RENAMED' : 'ROOM_CORRECTED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `room-${renamed ? 'renamed' : 'corrected'}-${room.id}`, title: renamed ? 'Room renamed' : 'Room updated', status: 'COMPLETED',
-      description: 'The canonical room record was updated and dependent coverage analysis was marked for refresh.',
+      description: 'The room was updated and related coverage analysis will refresh.',
       details: renamed
         ? [{ label: 'Previous name', value: alreadyApplied ? 'Already renamed' : room.name }, { label: 'New name', value: proposed }]
         : [{ label: 'Room', value: room.name }, { label: 'Field', value: meta.label }, { label: 'Previous value', value: alreadyApplied ? 'Already corrected' : roomFieldDisplay(field, previous) }, { label: 'New value', value: roomFieldDisplay(field, proposed) }],
@@ -651,7 +651,7 @@ async function confirmRoomRename(ctx: ConfirmCapabilityContext): Promise<Confirm
   if (refresh.attemptedAndFailed) {
     result.blocks.push({
       type: 'LIMITATION', id: `room-refresh-failed-${room.id}`, severity: 'CAUTION', title: 'Saved; view could not refresh',
-      body: `This ${renamed ? 'rename' : 'correction'} was saved to the canonical room record. The result you were viewing could not refresh automatically -- ask "Show my rooms" to see its current state.`,
+      body: `This ${renamed ? 'rename' : 'correction'} was saved to the room record. The result you were viewing could not refresh automatically -- ask "Show my rooms" to see its current state.`,
     });
   }
   return { result, artifactType: 'INVENTORY_ROOM', artifactId: room.id, refreshedExecutions: refresh.refreshedExecutions };

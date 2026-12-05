@@ -63,7 +63,7 @@ test('chips come from the same counts, and only a non-zero problem count is a ca
 });
 
 test('a truncated result says how many are shown; a complete one adds no support line', () => {
-  assert.equal(inventoryCalmCopy(counts({ matchCount: 30, shownCount: 12, missingCount: 1 })).supportLine, 'Showing the first 12. Each row reflects the canonical inventory record.');
+  assert.equal(inventoryCalmCopy(counts({ matchCount: 30, shownCount: 12, missingCount: 1 })).supportLine, 'Showing the first 12. Each row reflects your inventory record.');
   assert.equal(inventoryCalmCopy(counts({ matchCount: 3, shownCount: 3 })).supportLine, undefined);
   for (const value of [inventoryCalmCopy(counts({ matchCount: 30, shownCount: 12 })), inventoryCalmCopy(counts({ matchCount: 3, shownCount: 3 }))]) {
     assert.ok(value.headline.length <= 200 && (value.supportLine ?? '').length <= 240);

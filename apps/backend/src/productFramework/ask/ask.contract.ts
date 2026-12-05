@@ -190,6 +190,8 @@ const GroupedListItemActionSchema = z.object({
   // targets the row: its `entityType` and its id.
   entityType: z.string().trim().min(1).max(120).optional(),
   entityId: z.string().trim().min(1).max(160).optional(),
+  // The declared action a command checks on launch (e.g. item coverage analysis). Must survive parsing, or the press is refused.
+  actionId: z.string().trim().min(1).max(160).optional(),
   // SUGGESTED_NEXT_ACTIONS plan §7.3: the registered outcome this rich action performs. Optional and additive: an action that
   // declares it publishes its semantic identity to response finalization, which then suppresses an equivalent compact action.
   outcomeKey: z.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).optional(),

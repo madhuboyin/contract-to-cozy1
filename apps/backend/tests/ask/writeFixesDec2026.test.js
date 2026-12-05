@@ -1,0 +1,40 @@
+require('ts-node').register({ transpileOnly: true });
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { InventoryCreateInputSchema } = require('../../src/services/ask/support/commandInputs');
+const { confirmationFailureCopy } = require('../../src/services/ask/execution/confirmationFailureCopy');
+const { isActiveEmergencyMessage } = require('../../src/services/ask/askOperationRegistry');
+const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract');
+
+test('an item with dates survives the second parse at confirm', () => {
+  const date = { precision: 'EXACT_DATE', value: '2025-01-15' };
+  const first = InventoryCreateInputSchema.parse({ name: 'Dehumidifier', category: 'APPLIANCE', roomId: 'r1', purchasedOn: date, lastServicedOn: date });
+  const second = InventoryCreateInputSchema.parse(first);
+  assert.equal(second.purchasedOn, '2025-01-15');
+  assert.equal(second.lastServicedOn, '2025-01-15');
+});
+
+test('a database error is never shown, and "changed" is only said for a conflict', () => {
+  class PrismaClientValidationError extends Error {}
+  const hidden = confirmationFailureCopy(new PrismaClientValidationError('Invalid `prisma.x.upsert()` invocation'));
+  assert.equal(hidden.title, 'This was not saved');
+  assert.doesNotMatch(hidden.description, /prisma/i);
+  const conflict = confirmationFailureCopy(Object.assign(new Error('The plan changed.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' }));
+  assert.deepEqual([conflict.title, conflict.description], ['This changed before it could be confirmed', 'The plan changed.']);
+});
+
+test('routine alarm upkeep is not an emergency; an alarm event or symptom still is', () => {
+  assert.equal(isActiveEmergencyMessage('Review the home habit "Test Carbon Monoxide Detectors".'), false);
+  assert.equal(isActiveEmergencyMessage('My carbon monoxide detector is beeping'), true);
+  assert.equal(isActiveEmergencyMessage('Test the carbon monoxide detector, I feel dizzy'), true);
+  assert.equal(isActiveEmergencyMessage('there is carbon monoxide in the house'), true);
+});
+
+test('a list row action keeps its declared actionId', () => {
+  const block = AskPresentationBlockSchema.parse({
+    type: 'GROUPED_LIST', id: 'g', title: 'Coverage', filters: [],
+    sections: [{ id: 's', title: 'No coverage', count: 1, items: [{ id: 'i1', title: 'Microwave', entityType: 'INVENTORY_ITEM', meta: [], href: null,
+      actions: [{ id: 'coverage-item-analysis', label: 'Is coverage worth it?', message: 'Check whether coverage is worth it for this item.', interactionType: 'MUTATE_RECORD', operationId: 'COVERAGE_ANALYSIS_RUN', actionId: 'coverage-item-analysis' }] }] }],
+  });
+  assert.equal(block.sections[0].items[0].actions[0].actionId, 'coverage-item-analysis');
+});

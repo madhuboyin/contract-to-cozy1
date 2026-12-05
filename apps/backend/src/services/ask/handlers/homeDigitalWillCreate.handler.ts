@@ -10,6 +10,8 @@ import { HomeDigitalWillService, type DigitalWillDTO } from '../../homeDigitalWi
 const CREATE_MESSAGE = 'Create my home continuity plan';
 const PUBLISH_MESSAGE = 'Publish my home continuity plan';
 const METADATA_MESSAGE = 'Edit my home continuity plan details';
+const sentenceCase = (value: string): string => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
+
 export const HOME_DIGITAL_WILL_METADATA_CAPTURE_KEY = 'HOME_DIGITAL_WILL_METADATA_INPUTS';
 export const HOME_DIGITAL_WILL_EDITOR_CAPTURE_KEY = 'HOME_DIGITAL_WILL_EDITOR_INPUTS';
 export const HomeDigitalWillMetadataInputSchema = z.object({
@@ -269,7 +271,7 @@ async function confirmHomeDigitalWillCreate(ctx: ConfirmCapabilityContext): Prom
     const expected = typeof ctx.parameters.homeDigitalWillMetadataContextVersion === 'string' ? ctx.parameters.homeDigitalWillMetadataContextVersion : null;
     if (expected !== sha(`home-digital-will-metadata:${current.id}:${current.updatedAt.toISOString()}`)) throw Object.assign(new Error('The plan changed while this form was open. Open Edit details again.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
     const plan = await service.updateWill(current.id, ctx.userId, { title: values.data.title, status: values.data.status, readiness: values.data.readiness, lastReviewedAt: values.data.lastReviewedAt ? new Date(`${values.data.lastReviewedAt}T12:00:00.000Z`).toISOString() : null });
-    const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'HOME_DIGITAL_WILL_METADATA_UPDATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `home-digital-will-metadata-updated-${plan.id}`, title: 'Plan details updated', status: 'COMPLETED', description: 'The Home Continuity Plan metadata was saved. The plan was not published and nobody was notified.', details: [{ label: 'Title', value: plan.title }, { label: 'Status', value: plan.status }, { label: 'Readiness', value: plan.readiness }], actions: [{ id: 'home-digital-will-review', label: 'Review my plan', interactionType: 'START_WORKFLOW', message: 'Show my home continuity plan', operationId: 'HOME_DIGITAL_WILL', style: 'PRIMARY' }] }], suggestions: [] };
+    const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'HOME_DIGITAL_WILL_METADATA_UPDATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `home-digital-will-metadata-updated-${plan.id}`, title: 'Plan details updated', status: 'COMPLETED', description: 'The Home Continuity Plan details were saved. The plan was not published and nobody was notified.', details: [{ label: 'Title', value: plan.title }, { label: 'Status', value: sentenceCase(plan.status) }, { label: 'Readiness', value: sentenceCase(plan.readiness) }], actions: [{ id: 'home-digital-will-review', label: 'Review my plan', interactionType: 'START_WORKFLOW', message: 'Show my home continuity plan', operationId: 'HOME_DIGITAL_WILL', style: 'PRIMARY' }] }], suggestions: [] };
     const refresh = await reconcileAskExecutionSideEffects(ctx.userId, ctx.execution, ctx.parameters);
     return { result, artifactType: 'HOME_DIGITAL_WILL', artifactId: plan.id, refreshedExecutions: refresh.refreshedExecutions };
   }

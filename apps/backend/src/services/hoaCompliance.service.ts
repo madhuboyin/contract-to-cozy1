@@ -33,11 +33,11 @@ class HoaComplianceService {
       notes: payload.notes,
     };
 
-    return prisma.hoaAssociation.upsert({
-      where: { propertyId },
-      create: { propertyId, ...data },
-      update: data,
-    });
+    // Not an upsert: Prisma validates the create branch even when it would update, so a partial change (no name) failed.
+    const existing = await prisma.hoaAssociation.findUnique({ where: { propertyId }, select: { id: true } });
+    if (existing) return prisma.hoaAssociation.update({ where: { propertyId }, data });
+    if (!data.name) throw new APIError('Enter the association name.', 400, 'HOA_NAME_REQUIRED');
+    return prisma.hoaAssociation.create({ data: { propertyId, ...data } });
   }
 
   // ── Approval Records ──────────────────────────────────────────────────────

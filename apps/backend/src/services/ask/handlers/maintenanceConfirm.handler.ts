@@ -415,7 +415,7 @@ export async function editMaintenanceTaskUpdateConfirmation(
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const newConfirmation = {
     confirmationId: `maintenance-update-${task.id}-${nextVersion}`, version: nextVersion, title: `Reschedule ${task.title}?`,
-    description: 'This command writes through the canonical Maintenance service and preserves downstream reconciliation.',
+    description: 'This updates your maintenance task and related plans.',
     fields: [
       { label: 'Task', value: task.title }, { label: 'Action', value: 'reschedule' },
       { label: 'Current due date', value: humanDate(task.nextDueDate) ?? 'Not scheduled' },

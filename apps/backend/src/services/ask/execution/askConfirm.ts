@@ -3,6 +3,7 @@
 // re-exports the names below so existing imports keep working.
 import { finalizeRecoveryActions, restartAfterExpiryCandidates, reviewCurrentInventoryItemCandidates } from '../suggestedActions/recoveryCandidates';
 import { mergeConfirmedParameters } from './mergeConfirmedParameters';
+import { confirmationFailureCopy, savedWithoutDetailsReceipt } from './confirmationFailureCopy';
 import { finalizeSuggestedNextActions } from '../suggestedActions/finalizeSuggestedNextActions';
 import { loadCompletedSuggestedActionKeyHashes, loadRecentCompletedMessages } from '../suggestedActions/suggestedNextActionHistory';
 import { isSettledForCompletion, recordSelectedSuggestedActionCompletion } from '../suggestedActions/suggestedActionCompletion';
@@ -339,9 +340,9 @@ export async function confirmAskExecution(userId: string, executionId: string, i
     // already used for confirmation expiry, so the homeowner has an actual
     // way forward instead of a permanently wedged execution.
     const errorCode = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
-    const description = error instanceof Error && error.message
-      ? error.message
-      : 'This could not be completed because the underlying record changed. No action was performed.';
+    const failure = confirmationFailureCopy(error);
+    const description = failure.description;
+    if (!failure.fromError) logger.error({ err: error, executionId: execution.id, operationId: execution.operationId }, 'Ask confirmation failed');
     // Code review finding (2026-09-12): this used to be an unconditional
     // tx.askExecution.update(...) -- if a CONCURRENT confirm attempt for
     // this same execution.id (a lease-reclaim retry, per the "Timeout /
@@ -373,13 +374,13 @@ export async function confirmAskExecution(userId: string, executionId: string, i
           status: 'EXPIRED', reasonCode: errorCode ?? 'ASK_CONFIRMATION_CONFLICT', completedAt: new Date(),
           resultJson: asInputJson({
             schemaVersion: ASK_RESPONSE_SCHEMA_VERSION,
-            blocks: [{ type: 'WORKFLOW_PROGRESS', id: 'confirmation-conflict', title: 'This changed before it could be confirmed', status: 'EXPIRED', description, details: [], actions: [] }],
+            blocks: [{ type: 'WORKFLOW_PROGRESS', id: 'confirmation-conflict', title: failure.title, status: 'EXPIRED', description, details: [], actions: [] }],
             captureRequests: [], confirmation: null, clarification: null, suggestions: [], suggestedNextActions: reviewActions,
             // External review's specific example: the conflict handling
             // correctly blocks the stale write, but was replacing resultJson
             // wholesale, discarding the original response and continuation
             // identity the homeowner had already been looking at.
-            ...preservedExecutionHistory(execution.resultJson, [{ type: 'WORKFLOW_PROGRESS', id: 'confirmation-conflict', title: 'This changed before it could be confirmed', status: 'EXPIRED', description: 'No action was performed.', details: [], actions: [] }]),
+            ...preservedExecutionHistory(execution.resultJson, [{ type: 'WORKFLOW_PROGRESS', id: 'confirmation-conflict', title: failure.title, status: 'EXPIRED', description: 'No action was performed.', details: [], actions: [] }]),
           }),
         },
       });
@@ -418,7 +419,13 @@ export async function confirmAskExecution(userId: string, executionId: string, i
     householdRole: access.role,
     result,
   });
-  result = confirmedValidation.result;
+  // The write above already committed, so a blocked receipt must never be reported as "nothing was changed".
+  if (confirmedValidation.result.status === 'FAILED_RETRYABLE' && result.status !== 'FAILED_RETRYABLE') {
+    logger.error({ executionId: execution.id, operationId: confirmedOperationId, reasonCodes: confirmedValidation.trust.reasonCodes }, '[ASK] A completed write produced a receipt that failed validation');
+    result = savedWithoutDetailsReceipt(result);
+  } else {
+    result = confirmedValidation.result;
+  }
   recordAskAnswerTrustMetrics(confirmedOperationId, confirmedValidation);
   assertSkillResultBlocksAllowed(confirmedOperationId, result);
   try {

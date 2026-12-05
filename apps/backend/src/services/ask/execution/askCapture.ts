@@ -18,7 +18,7 @@ import { ASK_RESPONSE_SCHEMA_VERSION, type AskExecutionResponse, type AskPresent
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
 import { askInlineCapturesTotal } from '../../../lib/metrics';
 import { PropertyMaintenanceTaskService } from '../../PropertyMaintenanceTask.service';
-import { ASK_OPERATION_DEFINITIONS, resolveAskOperation, type AskOperationId, type AskOperationResult } from '../askOperationRegistry';
+import { ASK_OPERATION_DEFINITIONS, getAskOperationDefinition, type AskOperationId, type AskOperationResolution, type AskOperationResult } from '../askOperationRegistry';
 import { getAskDomainCommandByOperation } from '../askDomainCommandRegistry';
 import { operationalUnavailableResult, registerCapabilityHandler, skillRuntimeUnavailableReason } from '../capabilityHandlerRegistry';
 import { assertCoverageConflictFree } from '../../coverageConflict.service';
@@ -356,6 +356,12 @@ async function submitNextActionMissingFactCapture(
   return mapPersistedExecution(saved, await propertySummary(propertyId));
 }
 
+// A capture continues the operation that asked for it. Routing the stored message text again could pick another operation
+// (a row action such as "Update the coverage information for X" is not a routable sentence).
+const ownAskOperation = (execution: { operationId: string | null }): AskOperationResolution => ({
+  ...getAskOperationDefinition(execution.operationId as AskOperationId), confidence: 1,
+});
+
 /**
  * Most capture branches call a domain handler directly instead of executeOperation, so their result reaches persistence without the shared
  * finalizer: no governed next actions, and any candidates the handler attached were silently dropped. Run the finalizer for those results
@@ -482,8 +488,11 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
       askInlineCapturesTotal.inc({ operation: execution.operationId, outcome: 'RESUMED' });
       return mapPersistedExecution(execution, await propertySummary(execution.propertyId));
     }
-    const operation = resolveAskOperation(execution.message);
-    const replayed = await executeOperation({ userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation });
+    const operation = ownAskOperation(execution);
+    const replayItemId = (execution.parametersJson as { inventoryItemId?: unknown } | null)?.inventoryItemId;
+    const replayed = await executeOperation({ userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
+      ...(execution.operationId === 'COVERAGE_GAPS' && typeof replayItemId === 'string' ? { launchContext: { surface: 'ASK_CAPTURE', entityType: 'INVENTORY_ITEM', entityId: replayItemId } } : {}),
+    });
     const resumed = await prisma.askExecution.update({
       where: { id: execution.id },
       data: {
@@ -541,7 +550,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({ userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation });
     canonicalOwner = 'PropertyContext';
   } else if (execution.operationId === 'SAVINGS_OPPORTUNITIES') {
@@ -557,7 +566,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
@@ -575,7 +584,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
@@ -603,7 +612,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
@@ -621,7 +630,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
@@ -674,7 +683,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
     }
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     const focusedHomeActionId = typeof homeActionsParameters.focusedHomeActionId === 'string' ? homeActionsParameters.focusedHomeActionId : null;
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
@@ -713,9 +722,10 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
+      launchContext: { surface: 'ASK_CAPTURE', entityType: 'INVENTORY_ITEM', entityId: parameters.inventoryItemId },
     });
     canonicalOwner = 'InventoryItem';
   } else if (execution.operationId === 'SELL_HOLD_RENT_ANALYSIS') {
@@ -731,7 +741,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
@@ -2689,7 +2699,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     captureId = capture.captureId;
     capturedContextVersion = capture.contextVersion;
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
@@ -2777,7 +2787,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
         data: { contextVersion: capturedContextVersion },
       });
     }
-    const operation = resolveAskOperation(execution.message);
+    const operation = ownAskOperation(execution);
     result = await executeOperation({
       userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation,
     });
