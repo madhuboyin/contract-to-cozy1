@@ -39,6 +39,11 @@ export async function confirmAskExecution(userId: string, executionId: string, i
     (error as Error & { code?: string }).code = 'ASK_EXECUTION_NOT_FOUND';
     throw error;
   }
+  // Reauthorize before touching the session, entering property-specific context,
+  // or returning an idempotent completed result. A user who lost access after
+  // the original confirmation must not recover the stored result through a
+  // retry, even though the underlying command is correctly not replayed.
+  const access = await ensurePropertyAccess(userId, execution.propertyId);
   await prisma.askSession.update({ where: { id: execution.sessionId }, data: { lastActiveAt: new Date() } });
   await enterAskPropertyTimezoneContext(execution.propertyId);
   const bindingExpiry = await expireIfSkillBindingChanged(execution);
@@ -109,7 +114,6 @@ export async function confirmAskExecution(userId: string, executionId: string, i
       return { ...mapPersistedExecution(execution, await propertySummary(execution.propertyId), refreshedExecutions), reconciliation: { staleExecutionIds, markedElsewhere } };
     }
   }
-  const access = await ensurePropertyAccess(userId, execution.propertyId);
   const command = getAskDomainCommandByOperation(execution.operationId ?? '');
   const recoveringClaim = previous?.status === 'CLAIMED' && (execution.status === 'RUNNING' || execution.status === 'OUTCOME_UNKNOWN');
   if (!command || (execution.status !== 'NEEDS_CONFIRMATION' && !recoveringClaim)) {

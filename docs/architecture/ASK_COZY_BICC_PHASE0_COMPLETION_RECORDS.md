@@ -776,3 +776,11 @@ Fourth family, measured on its own. A typed "add an item" request opens a seeded
 
 **Evidence and limits.** `crossCuttingAuthorizationIsolation.test.js` passes 4/4; `compoundSweepRatchet.test.js` passes 3/3; `ask-compound-sweep.js --check` exits zero and prints every blocker. The broader source-authorization test process retains a pre-existing open handle and was stopped rather than claimed as executed. No database, server or browser was run. INV-003, INV-007, INV-008 and INV-009 remain PARTIAL because the full all-family GATE-006/property-switch/replay matrix and fast-path certification are not complete.
 
+### BICC-INV-007/-008 stored-execution replay closure (2026-12-05)
+
+The cross-cutting matrix now covers every interactive stored-execution boundary rather than only read and continuation. Confirmation, confirmation editing, cancellation, direct result retrieval, and continuation all reauthorize against the immutable `execution.propertyId`; none accepts a client-selected replacement property. Session history continues to label and filter each result by its own persisted property identity, and composed results reauthorize every source.
+
+The expanded check found a disclosure-order defect in completed-confirmation retries: the idempotent replay branch returned the stored completed result before `ensurePropertyAccess`. The command itself could not run twice, but a person whose access had since been revoked could still recover the prior result. `confirmAskExecution` now resolves current property access immediately after loading the owner-scoped execution, before updating session activity, entering property context, reading confirmation-receipt state, or returning any completed result. This ordering applies uniformly to every confirmation-required operation because all registered domain commands pass through this single confirmation boundary.
+
+**Evidence and limits.** `crossCuttingAuthorizationIsolation.test.js` passes 6/6 and backend TypeScript passes. These are environment-independent source/behavior checks; no database, server, or browser was started. The repository implementation of BICC-INV-007 and BICC-INV-008 is complete for stored Ask results, proposals, and actions. GATE-006 remains externally blocked because a repository-authored matrix is not a sealed independently reviewed zero-tolerance result.
+
