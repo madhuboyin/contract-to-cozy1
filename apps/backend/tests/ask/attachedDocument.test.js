@@ -65,8 +65,25 @@ test('only closed question forms about the attached file are recognised', () => 
   assert.deepEqual(search('Does the document mention flood coverage?'), { kind: 'SEARCH', query: 'flood coverage' });
   assert.deepEqual(search('search the attached file for roof age'), { kind: 'SEARCH', query: 'roof age' });
   assert.deepEqual(search('Summarize the PDF'), { kind: 'SUMMARY' });
+  assert.deepEqual(search('Review the attached photo'), { kind: 'IMAGE_REVIEW' });
+  assert.deepEqual(search('What do you see in this image?'), { kind: 'IMAGE_REVIEW' });
   assert.deepEqual(search('what does the policy say'), { kind: 'SUMMARY' });
   for (const m of ['what is my deductible', 'show my maintenance tasks', 'what does the roof say about hail', 'find a plumber', 'tell me about hail', 'is the pool covered', '']) assert.equal(search(m), null, m);
+});
+
+test('an authorized photo reaches the bounded provider, verifies identity and renders no provider prose or actions', async () => {
+  const bytes = Buffer.from('photo-bytes');
+  const rows = [row({ detectedMimeType: 'image/jpeg', originalFileName: 'roof.jpg' })]; const db = fakePrisma(rows);
+  const hash = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+  try {
+    const result = await attachedDocumentResult(ask('IMAGE_REVIEW'), deps(bytes, { imageProvider: async (source) => [{ imageId: source.id, version: source.version, contentHash: hash, region: { x: 0.1, y: 0.2, width: 0.4, height: 0.3 }, observation: 'SCORCH_MARKS', urgency: 'URGENT', confidence: 0.8, limitations: [] }] }));
+    assert.equal(result.reasonCode, 'ASK_ATTACHED_IMAGE');
+    assert.equal(result.status, 'READY_WITH_LIMITATIONS');
+    assert.deepEqual(result.blocks.map((block) => block.id), ['image-urgent', 'image-observations', 'image-limits']);
+    assert.doesNotMatch(text(result), /diagnosis from provider|replace|cost|\$/i);
+    assert.deepEqual(result.captureRequests, []); assert.equal(result.confirmation, null); assert.deepEqual(result.suggestedNextActions, []);
+    assert.equal(rows[0].state, 'ANALYZED');
+  } finally { db.restore(); }
 });
 
 // ---- the answer, with fakes ----

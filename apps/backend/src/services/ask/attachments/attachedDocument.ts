@@ -13,6 +13,7 @@ import { extractPdfPages, type PdfText } from './pdfText';
 import { assessPassageSupport, findPassages, passagesFromPages } from './documentPassages';
 import type { AttachedDocumentRequest } from '../support/attachedDocumentRequest';
 import { askCancelledError } from '../support/answerGuards';
+import { analyzeAuthorizedImage, configuredImageObservationProvider, type ImageObservationProvider } from './imageAnalyzer';
 
 export const ATTACHED_DOCUMENT_REASON = 'ASK_ATTACHED_DOCUMENT';
 export const ATTACHED_DOCUMENT_LIMITED_REASON = 'ASK_ATTACHED_DOCUMENT_LIMITED';
@@ -23,6 +24,7 @@ export interface AttachedDocumentDeps {
   extract?: (bytes: Buffer) => Promise<PdfText>;
   reachableScopes?: (userId: string) => Promise<ReadonlySet<string>>;
   now?: () => Date;
+  imageProvider?: ImageObservationProvider | null;
 }
 
 type Row = { id: string; userId: string; scopeKind: string; scopeId: string; state: string; originalFileName: string; detectedMimeType: string | null; analysisCompletedAt: Date | null; uploadedAt: Date; deleteAfter: Date };
@@ -88,8 +90,27 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
   const reachable = await (deps.reachableScopes ? deps.reachableScopes(input.userId) : defaultReachableScopes(input.userId, rows));
   const usable = rows.find((row) => canRetrieve({ userId: row.userId, scopeKind: row.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: row.scopeId, state: row.state as AttachmentState }, { userId: input.userId, reachableScopes: reachable }));
   if (!usable) return limited('That file is no longer available', 'You no longer have access to the home this file was added to, so I cannot read it.');
-  if (usable.detectedMimeType !== 'application/pdf') {
+  if (input.request.kind !== 'IMAGE_REVIEW' && usable.detectedMimeType !== 'application/pdf') {
     return limited('I can only read PDF text right now', `${usable.originalFileName} is a photo. Reading text in photos is not available yet, so I cannot answer from it. A PDF with selectable text works.`);
+  }
+
+  if (input.request.kind === 'IMAGE_REVIEW') {
+    if (!usable.detectedMimeType?.startsWith('image/')) return limited('That attachment is not a photo', `${usable.originalFileName} is not an image. Ask me to find exact passages if it is a PDF with selectable text.`);
+    const provider = deps.imageProvider === undefined ? configuredImageObservationProvider() : deps.imageProvider;
+    if (!provider) return limited('Photo review is not configured', 'I cannot safely review this photo right now. The visual-analysis provider is not configured, so I did not guess from the image.');
+    try {
+      const bytes = await withTimeout((deps.objects ?? s3AttachmentObjectStore).getRaw({ userId: usable.userId, scopeKind: usable.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: usable.scopeId }, usable.id), input.signal);
+      const analyzed = await withTimeout(analyzeAuthorizedImage({ id: usable.id, version: usable.uploadedAt.toISOString(), mimeType: usable.detectedMimeType, bytes }, provider), input.signal);
+      const still = await prisma.askChatAttachment.findFirst({ where: { id: usable.id, userId: input.userId, state: { in: ['READY', 'ANALYZED'] }, deleteAfter: { gt: (deps.now ?? (() => new Date()))() } } });
+      throwIfAborted(input.signal);
+      if (!still) return limited('That photo is no longer available', 'The photo was removed while I was reviewing it, so I did not use the analysis.');
+      if (!analyzed.blocks.length) return limited('I could not make a supported observation', 'The photo did not produce a visible observation that passed the closed confidence and provenance checks. Try a clearer, well-lit photo that shows the full area.');
+      if (usable.state === 'READY') { const completed = (deps.now ?? (() => new Date()))(); await prisma.askChatAttachment.updateMany({ where: { id: usable.id, userId: input.userId, state: 'READY' }, data: { state: 'ANALYZED', analysisCompletedAt: completed, deleteAfter: deleteAfterFor({ state: 'ANALYZED', uploadedAt: usable.uploadedAt, analysisCompletedAt: completed }) } }); }
+      return { status: analyzed.verification.escalate ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: 'ASK_ATTACHED_IMAGE', blocks: analyzed.blocks, captureRequests: [], clarification: null, confirmation: null, suggestions: [], suggestedNextActions: [], suggestedNextActionsGoverned: true, suppressSkillHandoff: true };
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AskExecutionCancelledError') throw error;
+      return limited('I could not safely review that photo', 'The photo analysis failed or returned an invalid result. I did not use it or create any home record.');
+    }
   }
 
   let pdf: PdfText;

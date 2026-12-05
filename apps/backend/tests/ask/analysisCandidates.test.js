@@ -124,10 +124,10 @@ test('image rendering is fixed copy: an emergency leads with the safety boundary
   assert.deepEqual(renderImageObservations(verifyImageObservations([], IMAGE)), []);
 });
 
-test('the contract is inert: nothing in the application imports it yet, so no analyzer or provider can reach it by accident', () => {
+test('only the bounded image analyzer imports the candidate contract', () => {
   const root = path.join(__dirname, '../../src');
   const hits = [];
   const walk = (dir) => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name); if (entry.isDirectory()) walk(full); else if (/\.ts$/.test(entry.name) && !full.endsWith('analysisCandidates.ts') && /analysisCandidates/.test(fs.readFileSync(full, 'utf8'))) hits.push(full); } };
   walk(root);
-  assert.deepEqual(hits, []);
+  assert.deepEqual(hits.map((file) => path.relative(root, file)), ['services/ask/attachments/imageAnalyzer.ts']);
 });

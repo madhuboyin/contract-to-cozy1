@@ -83,7 +83,7 @@ test('the validator rejects inherited approvals, an approval without evidence, a
 
 test('no flow is approved for real homeowner data today, so each live path is listed as lacking an approval', () => {
   assert.ok(PROVIDER_BOUNDARY_REGISTER.every((entry) => entry.realHomeownerData === 'NOT_APPROVED'));
-  assert.deepEqual(flowsLackingRealDataApproval().sort(), ['CAPTURE_EXTRACTION', 'GUIDANCE_ADVISOR_STRATEGIC_TAKE', 'REMOTE_FALLBACK_TYPED_CLAIM_SELECTION', 'SEMANTIC_REQUEST_PLAN', 'SEMANTIC_STAGED_UNDERSTANDING']);
+  assert.deepEqual(flowsLackingRealDataApproval().sort(), ['CAPTURE_EXTRACTION', 'GUIDANCE_ADVISOR_STRATEGIC_TAKE', 'REMOTE_FALLBACK_TYPED_CLAIM_SELECTION', 'SEMANTIC_REQUEST_PLAN', 'SEMANTIC_STAGED_UNDERSTANDING', 'VISION_OBSERVATION_EXTRACTION']);
 });
 
 // BICC-OPS-007: captured-payload evidence. The provider client is replaced, the real serializer runs, and the outbound request
@@ -185,6 +185,8 @@ test('every Ask-controlled real-data model flow is off by default, and the deplo
   assert.equal(resolveDefaultSemanticProviderPolicy(approvals).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
   assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true' }).approvalStatus, 'APPROVED_FOR_STRUCTURED_PLANNING');
   assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_UNDERSTANDING_PLANNER_KILL_SWITCH: 'true' }).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
+  const { configuredImageObservationProvider } = require('../../src/services/ask/attachments/imageAnalyzer.ts');
+  assert.equal(configuredImageObservationProvider(), null, 'VISION_OBSERVATION_EXTRACTION');
   const configmap = fs.readFileSync(path.resolve(backendRoot, '../../infrastructure/kubernetes/base/configmap.yaml'), 'utf8');
   for (const flag of ['ASK_REMOTE_GENERATION_ENABLED', 'ASK_CONVERSATIONAL_CAPTURE_ENABLED', 'ASK_UNDERSTANDING_PLANNER_ENABLED', 'ASK_SEMANTIC_PROVIDER_APPROVED']) {
     const line = configmap.split('\n').find((entry) => new RegExp(`^\\s*${flag}:`).test(entry));

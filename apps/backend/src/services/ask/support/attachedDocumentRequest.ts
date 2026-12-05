@@ -5,13 +5,14 @@ const DOC = '(?:pdf|document|doc|file|attachment|paperwork|policy|report|stateme
 const THE = "(?:the|this|that|my|our|the attached|the uploaded|this attached|this uploaded|my attached|my uploaded|attached|uploaded)";
 const THING = `${THE} ${DOC}`;
 
-export type AttachedDocumentRequest = { kind: 'SEARCH'; query: string } | { kind: 'SUMMARY' };
+export type AttachedDocumentRequest = { kind: 'SEARCH'; query: string } | { kind: 'SUMMARY' } | { kind: 'IMAGE_REVIEW' };
 
-export const MIN_DOCUMENT_PREFILTER = /\b(?:pdf|document|doc|file|attachment|attached|uploaded|paperwork|policy|report|statement|letter|contract|quote|estimate|invoice|receipt|warranty)\b/i;
+export const MIN_DOCUMENT_PREFILTER = /\b(?:pdf|document|doc|file|attachment|attached|uploaded|photo|picture|image|paperwork|policy|report|statement|letter|contract|quote|estimate|invoice|receipt|warranty)\b/i;
 
 export function classifyAttachedDocumentRequest(message: string): AttachedDocumentRequest | null {
   const text = normalize(message);
   if (!text || text.split(' ').length > 30) return null;
+  if (/^(?:please )?(?:review|check|look at|analy[sz]e|what (?:do you see|is visible) in|what does) (?:the|this|that|my|our|the attached|the uploaded|this attached|this uploaded|my attached|my uploaded|attached|uploaded) (?:photo|picture|image)(?: show)?$/.test(text)) return { kind: 'IMAGE_REVIEW' };
   if (new RegExp(`^(?:please )?(?:summari[sz]e|give me a summary of|what(?:'s| is) in|what does) ${THING}(?: say)?$`).test(text) || new RegExp(`^(?:please )?(?:summari[sz]e|give me a summary of) ${THING}.{0,40}$`).test(text)) return { kind: 'SUMMARY' };
   const forms: RegExp[] = [
     new RegExp(`^what does ${THING} say about (.+)$`),
