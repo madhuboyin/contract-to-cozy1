@@ -1106,6 +1106,13 @@ class APIClient {
   async deleteAskCandidate(id: string): Promise<APIResponse<{ deleted: boolean }>> {
     return this.request(`/api/ask/candidates/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
+  async listAskCandidateScenarios(id: string): Promise<APIResponse<{ scenarios: import('@/features/ask/candidateHomes').CandidateScenario[] }>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/scenarios`); }
+  async createAskCandidateScenario(id: string, payload: { label: string; inputs?: Record<string, string | number | boolean | null>; notes?: string | null }): Promise<APIResponse<import('@/features/ask/candidateHomes').CandidateScenario>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/scenarios`, { method: 'POST', body: payload }); }
+  async deleteAskCandidateScenario(id: string, scenarioId: string): Promise<APIResponse<{ deleted: boolean }>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/scenarios/${encodeURIComponent(scenarioId)}`, { method: 'DELETE' }); }
+  async listAskCandidateFindings(id: string): Promise<APIResponse<{ findings: import('@/features/ask/candidateHomes').CandidateFinding[] }>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/findings`); }
+  async createAskCandidateFinding(id: string, payload: { title: string; sourcePage?: number | null; notes?: string | null }): Promise<APIResponse<import('@/features/ask/candidateHomes').CandidateFinding>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/findings`, { method: 'POST', body: payload }); }
+  async updateAskCandidateFinding(id: string, findingId: string, payload: { title: string; status: 'OPEN' | 'RESOLVED' | 'DISMISSED'; sourceAttachmentId?: string | null; sourcePage?: number | null; notes?: string | null }): Promise<APIResponse<import('@/features/ask/candidateHomes').CandidateFinding>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/findings/${encodeURIComponent(findingId)}`, { method: 'PUT', body: payload }); }
+  async deleteAskCandidateFinding(id: string, findingId: string): Promise<APIResponse<{ deleted: boolean }>> { return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/findings/${encodeURIComponent(findingId)}`, { method: 'DELETE' }); }
   // BICC-4.3: explicit two-step promotion of a candidate to an under-contract home.
   async reviewAskCandidatePromotion(id: string): Promise<APIResponse<import('@/features/ask/candidatePromotion').PromotionReview>> {
     return this.request(`/api/ask/candidates/${encodeURIComponent(id)}/promotion`);

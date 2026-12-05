@@ -5,13 +5,14 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { api } from '@/lib/api/client';
 import { CandidatePromotionPanel } from './CandidatePromotionPanel';
 import { CandidateComparisonPicker } from './CandidateComparisonPicker';
+import { CandidateEvidencePanel } from './CandidateEvidencePanel';
 import { CANDIDATE_FIELDS, changedFields, homeSummaryLine, parseCandidateForm, toForm, type CandidateForm, type CandidateHome, type FormIssues } from '@/features/ask/candidateHomes';
 
 const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50';
 const PRIMARY = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-950 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50';
 const GROUP_TITLES: Record<string, string> = { HOME: 'The home', LISTING: 'What the listing says', COSTS: 'Costs you know or expect', FINANCING: 'Your financing for this home' };
 
-type View = { kind: 'LIST' } | { kind: 'FORM'; home: CandidateHome | null } | { kind: 'REMOVE'; home: CandidateHome } | { kind: 'PROMOTE'; home: CandidateHome } | { kind: 'DELETE_RECORD'; home: CandidateHome };
+type View = { kind: 'LIST' } | { kind: 'FORM'; home: CandidateHome | null } | { kind: 'REMOVE'; home: CandidateHome } | { kind: 'PROMOTE'; home: CandidateHome } | { kind: 'DELETE_RECORD'; home: CandidateHome } | { kind: 'EVIDENCE'; home: CandidateHome };
 
 /**
  * The buyer's own candidate homes (BICC-4.1), kept inside Ask. Add a home, change what you entered, or remove it; nothing is saved until Save, a blank field means
@@ -103,7 +104,7 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, returnFocu
         onCloseAutoFocus={(event) => { if (returnFocusRef?.current) { event.preventDefault(); returnFocusRef.current.focus(); } }}
       >
         <DialogTitle ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-slate-950 focus:outline-none">
-          {view.kind === 'FORM' ? (view.home ? 'Change this home' : 'Add a home you are considering') : 'Homes I’m considering'}
+          {view.kind === 'FORM' ? (view.home ? 'Change this home' : 'Add a home you are considering') : view.kind === 'EVIDENCE' ? `${view.home.label}: scenarios and findings` : 'Homes I’m considering'}
         </DialogTitle>
         <DialogDescription className="text-sm text-slate-600">
           Your own list, kept apart from your home records. Leave a field blank if you do not know it: it is shown as “not entered”, never as zero. Nothing is saved until you choose Save.
@@ -121,6 +122,7 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, returnFocu
                   <li key={home.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                     <span className="min-w-0 flex-1 text-sm font-medium text-slate-900">{homeSummaryLine(home)}</span>
                     <span className="flex gap-2">
+                      <button type="button" className={BUTTON} onClick={() => { setStatus(null); setView({ kind: 'EVIDENCE', home }); }} aria-label={`Scenarios and findings for ${home.label}`}>Scenarios &amp; findings</button>
                       <button type="button" className={BUTTON} onClick={() => { setStatus(null); setView({ kind: 'PROMOTE', home }); }} aria-label={`Under contract on ${home.label}`}>Under contract?</button>
                       <button type="button" className={BUTTON} onClick={() => startForm(home)} aria-label={`Change ${home.label}`}>Change</button>
                       <button type="button" className={BUTTON} onClick={() => { setStatus(null); setView({ kind: 'REMOVE', home }); }} aria-label={`Remove ${home.label}`}>Remove</button>
@@ -157,6 +159,8 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, returnFocu
             onDone={(result) => { void load(); backToList(result.linkedExisting ? `Linked ${view.home.label} to your existing home.` : `${view.home.label} is now in your homes as under contract.`); }}
           />
         )}
+
+        {view.kind === 'EVIDENCE' && <CandidateEvidencePanel home={view.home} onBack={() => backToList()} />}
 
         {view.kind === 'DELETE_RECORD' && (
           <div className="space-y-3">

@@ -7,6 +7,8 @@ export interface CandidateHome {
   annualPropertyTaxCents?: number | null; annualInsuranceCents?: number | null; hoaMonthlyCents?: number | null; monthlyUtilitiesCents?: number | null; oneTimeWorkEstimateCents?: number | null;
   downPaymentPercent?: number | null; mortgageRatePercent?: number | null; mortgageTermMonths?: number | null; closingCostPercent?: number | null;
 }
+export interface CandidateScenario { id: string; candidateId: string; label: string; inputs: Record<string, string | number | boolean | null>; notes?: string | null }
+export interface CandidateFinding { id: string; candidateId: string; title: string; status: 'OPEN' | 'RESOLVED' | 'DISMISSED'; sourceAttachmentId?: string | null; sourcePage?: number | null; notes?: string | null }
 
 export type CandidateFieldKind = 'text' | 'dollars' | 'percent' | 'whole' | 'decimal' | 'years';
 export interface CandidateFieldSpec { key: keyof Omit<CandidateHome, 'id'>; label: string; kind: CandidateFieldKind; group: 'HOME' | 'LISTING' | 'COSTS' | 'FINANCING'; required?: boolean; help?: string; min?: number; max?: number }
