@@ -171,6 +171,9 @@ export function allowedResultBlocksForOperation(operationId: AskOperationId): As
   return resolveEffectiveSkillOperationPolicy(skill.id, operationId, 'ASK')?.allowedResultBlocks ?? [];
 }
 
+/** Disclosures the platform appends to every estimate or recommendation (BICC-ANS-006/007). */
+const PLATFORM_DISCLOSURE_BLOCK_IDS: ReadonlySet<string> = new Set(['estimate-disclosure', 'recommendation-disclosure']);
+
 export function assertSkillResultBlocksAllowed(operationId: AskOperationId, result: AskOperationResult, trace?: SkillExecutionTimingTrace): void {
   const skill = getSkillForOperation(operationId);
   const startedAt = process.hrtime.bigint();
@@ -186,7 +189,7 @@ export function assertSkillResultBlocksAllowed(operationId: AskOperationId, resu
     const answerShaped = ['ANSWERED', 'COMPLETED', 'READY_WITH_LIMITATIONS'].includes(result.status);
     if (!answerShaped) return;
     const allowedResultBlocks = allowedResultBlocksForOperation(operationId);
-    const disallowedBlock = result.blocks.find((block) => block.type !== 'BOUNDARY' && block.type !== 'ERROR_STATE' && !allowedResultBlocks.includes(block.type));
+    const disallowedBlock = result.blocks.find((block) => block.type !== 'BOUNDARY' && block.type !== 'ERROR_STATE' && !PLATFORM_DISCLOSURE_BLOCK_IDS.has(block.id) && !allowedResultBlocks.includes(block.type));
     if (disallowedBlock) {
       status = 'unsupported_block';
       throw new Error(`Ask adapter returned undeclared block type ${disallowedBlock.type}.`);

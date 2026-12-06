@@ -1,4 +1,5 @@
 import { ASK_SHARED_LEXICON_VERSION, ASK_SHARED_SEMANTIC_LEXICON, type GeneratedSemanticLexeme } from '../sharedSemanticLexicon';
+import { withoutRoutineAlarmUpkeep } from '../../askOperationRegistry';
 import { singleGreaterThanAmountCents } from '../amountComparison';
 import {
   ASK_SEMANTIC_PLAN_VERSION,
@@ -1535,7 +1536,8 @@ export function parseCrossDomainSemanticRequest(
   }
 
   // Stage 0 emergency safety boundary (§6.2)
-  if (EMERGENCY_SAFETY_PATTERNS.some((pattern) => pattern.test(rawText))) {
+  const safetyText = withoutRoutineAlarmUpkeep(rawText);
+  if (EMERGENCY_SAFETY_PATTERNS.some((pattern) => pattern.test(safetyText))) {
     return { plan: buildEmptyPlan('BOUNDARY', rawText), clarification: null, overflowFacets: [], requiresUnambiguousCoordination: false };
   }
 

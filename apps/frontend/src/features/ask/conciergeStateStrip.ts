@@ -66,6 +66,9 @@ const prompt = (
   operationId: string,
 ): AskCapabilityPrompt => ({ id, categoryId, categoryLabel, question, context: { operationId } });
 
+/** The server sends at most this many changes (askConcierge). */
+const HOME_CHANGE_FEED_LIMIT = 3;
+
 export function buildConciergeStateStrip(view: ConciergeHomeView): ConciergeStateStrip {
   const notes: string[] = [];
   const chips: StripChip[] = [];
@@ -127,7 +130,7 @@ export function buildConciergeStateStrip(view: ConciergeHomeView): ConciergeStat
       const reasons = [`${important.length === 1 ? 'A change' : `${important.length} changes`} in the last ${view.changes.windowDays} days ${important.length === 1 ? 'was' : 'were'} marked ${urgent ? 'urgent or important' : 'important'}.`];
       if (detected) reasons.push(`The latest was detected ${detected}${effective ? ` and takes effect ${effective}` : ''}.`);
       chips.push({
-        id: 'strip-changes', label: `${important.length} important ${plural(important.length, 'change', 'changes')}`, detail: newest.summary, explanation: { reasons }, tone: urgent ? 'CRITICAL' : 'CAUTION', source: 'DISCOVERY',
+        id: 'strip-changes', label: `${important.length}${view.changes.items.length >= HOME_CHANGE_FEED_LIMIT ? '+' : ''} important ${plural(important.length, 'change', 'changes')}`, detail: newest.summary, explanation: { reasons }, tone: urgent ? 'CRITICAL' : 'CAUTION', source: 'DISCOVERY',
         prompt: prompt('strip-changes', 'What changed around my home lately?', 'UNDERSTAND', 'Understand', 'HOME_CHANGE_SUMMARY'),
       });
     }

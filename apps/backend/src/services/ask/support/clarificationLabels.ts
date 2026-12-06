@@ -19,6 +19,14 @@ const LABEL_OVERRIDES: Readonly<Partial<Record<AskOperationId, string>>> = Objec
   INCIDENT_CONTINUATION: 'Follow up on a home incident or insurance claim',
   CLAIM_FILE: 'Start an insurance or warranty claim',
   CLAIM_TRANSITION: 'Update the status of a recorded claim',
+  PROPERTY_SUMMARY: 'Review my home record and what is missing',
+  HOME_RECORD_EXPORT: 'Export my home record as a PDF',
+  HOME_DIGITAL_WILL: 'Review my home continuity plan',
+  HOME_STATUS_BOARD: 'Check the condition of appliances and systems',
+  HOME_ACTIONS: 'See what needs attention first',
+  COVERAGE_COMPARISON_STATUS: 'Compare my policy with other quotes',
+  COVERAGE_REVIEW_STATUS: 'Questions to ask about my policy',
+  COVERAGE_GAPS: 'Review insurance and warranty gaps',
   // The capital timeline accepts a 5-year or 10-year horizon (parseCapitalTimelineHorizonRequest); the upkeep budget is a yearly view.
   SELLER_PREP_CHECKLIST: 'get the home ready to sell (seller-prep checklist)',
   HOME_UPGRADE_SCENARIOS: 'see my saved upgrade options and what they would cost and save',
@@ -29,7 +37,15 @@ export function clarificationLabelFor(operationId: AskOperationId, language: Ask
   const override = LABEL_OVERRIDES[operationId];
   if (override) return override;
   const definition = getAskOperationDefinition(operationId);
-  return definition.semantic.languagePacks[language]?.supportedJobs[0] ?? definition.semantic.supportedJobs[0];
+  return withinOptionLabelLimit(definition.semantic.languagePacks[language]?.supportedJobs[0] ?? definition.semantic.supportedJobs[0]);
+}
+
+/** The response contract rejects a longer option label, which makes the whole saved answer undisplayable. */
+const OPTION_LABEL_LIMIT = 160;
+function withinOptionLabelLimit(label: string): string {
+  if (label.length <= OPTION_LABEL_LIMIT) return label;
+  const cut = label.slice(0, OPTION_LABEL_LIMIT - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : cut.length).replace(/[,;:]$/, '')}…`;
 }
 
 export const UPGRADE_OBJECTIVE_REASON = 'UPGRADE_OBJECTIVE_UNKNOWN';

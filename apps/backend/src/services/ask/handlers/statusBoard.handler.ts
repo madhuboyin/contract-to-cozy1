@@ -118,7 +118,7 @@ export function statusBoardFromView(view: StatusBoardView, propertyId: string, c
     body: hidden.only
       ? (total ? 'These items are kept off the board and out of its counts. Open one to show it again.' : 'Every item is on the board.')
       : total
-      ? `${statusBoardLead({ items, actionNeeded: count('ACTION_NEEDED'), monitor: count('MONITOR'), good: count('GOOD'), unknown: unknownCount, total, truncated })} These ratings reflect recorded condition; the Appliance Oracle estimates risk from age, so the two can differ.`
+      ? `${statusBoardLead({ items, actionNeeded: count('ACTION_NEEDED'), monitor: count('MONITOR'), good: count('GOOD'), unknown: unknownCount, total, truncated })} The Appliance Oracle estimates failure risk from age alone, so the two can differ.`
       : canChange
         ? 'The Status Board tracks appliances and systems recorded in Inventory. If you have recorded some, refresh the board to bring them in; otherwise add them there to see their condition here.'
         : 'The Status Board tracks appliances and systems recorded in Inventory. Add them there to see their condition here.',

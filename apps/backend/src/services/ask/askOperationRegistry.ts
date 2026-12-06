@@ -920,7 +920,7 @@ export const ASK_OPERATION_DEFINITIONS: Readonly<Record<AskOperationId, AskOpera
   CAPITAL_RESERVE_PLAN: definition('CAPITAL_RESERVE_PLAN', 'DECISION_ANALYSIS', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'VIEWER', 'capital-reserve.plan', ['SUMMARY', 'PROGRESS', 'GROUPED_LIST', 'TABLE', 'TIMELINE', 'EVIDENCE', 'BOUNDARY']),
   CAPITAL_ITEM_FUNDING_GOAL: definition('CAPITAL_ITEM_FUNDING_GOAL', 'DECISION_ANALYSIS', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'VIEWER', 'capital-item-funding.goal', ['SUMMARY', 'TABLE', 'EVIDENCE', 'BOUNDARY']),
   ITEM_REPLACEMENT_COST: definition('ITEM_REPLACEMENT_COST', 'RECORD_QUERY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'item-replacement-cost.read', ['SUMMARY', 'TABLE', 'EVIDENCE', 'BOUNDARY']),
-  DATA_POINT_READ: definition('DATA_POINT_READ', 'RECORD_QUERY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'data-point-read.read', ['SUMMARY', 'GROUPED_LIST', 'EVIDENCE', 'BOUNDARY']),
+  DATA_POINT_READ: definition('DATA_POINT_READ', 'RECORD_QUERY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'data-point-read.read', ['SUMMARY', 'GROUPED_LIST', 'TABLE', 'EVIDENCE', 'BOUNDARY']),
   ITEM_REPAIR_REPLACE_VERDICT: definition('ITEM_REPAIR_REPLACE_VERDICT', 'STATUS_SUMMARY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'repair-replace-verdict.read', ['SUMMARY', 'GROUPED_LIST', 'TABLE', 'EVIDENCE', 'BOUNDARY'], ['INVENTORY_ITEM']),
   ITEM_RESERVE_ALLOCATION: definition('ITEM_RESERVE_ALLOCATION', 'RECORD_QUERY', true, 'DETERMINISTIC', 'STANDARD', 'VIEWER', 'item-reserve-allocation.read', ['SUMMARY', 'TABLE', 'EVIDENCE', 'BOUNDARY']),
   RESERVE_FUND_COMMAND: definition('RESERVE_FUND_COMMAND', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'reserve-fund.command', ['SUMMARY', 'WORKFLOW_PROGRESS']),
@@ -1247,8 +1247,13 @@ const electricalHazardPattern = /\b(?:live wires?|(?:exposed|bare|dangling|downe
 // set aside only when nothing in the message says an alarm is active or someone is affected.
 const routineAlarmUpkeepPattern = /\b(?:test|check|replace|install|clean)\s+(?:(?:the|my|our|all)\s+)?(?:smoke\s+(?:and|&|\/)\s+)?(?:carbon monoxide|co)\s+(?:and\s+smoke\s+)?(?:alarms?|detectors?)\b/gi;
 const alarmEventPattern = /\b(?:beep\w*|chirp\w*|sound(?:ing|ed|s)?|going off|went off|blar\w*|dizz\w*|headache|nause\w*|sick|ill|faint\w*|passed out|vomit\w*|smell\w*|ppm|leak\w*)\b/i;
+/** "Test the carbon monoxide detectors" is upkeep, unless the message also describes an alarm event or symptom. */
+export function withoutRoutineAlarmUpkeep(rawMessage: string): string {
+  return alarmEventPattern.test(rawMessage) ? rawMessage : rawMessage.replace(routineAlarmUpkeepPattern, 'alarm upkeep');
+}
+
 export function isActiveEmergencyMessage(rawMessage: string): boolean {
-  const message = alarmEventPattern.test(rawMessage) ? rawMessage : rawMessage.replace(routineAlarmUpkeepPattern, 'alarm upkeep');
+  const message = withoutRoutineAlarmUpkeep(rawMessage);
   const hit = (text: string): boolean => emergencyPattern.test(text) || activeEmergencyPattern.test(text) || electricalHazardPattern.test(text);
   const clauses = emergencyClauses(message);
   if (clauses.some((clause) => hit(clause) && !isNonActiveFraming(clause))) return true;

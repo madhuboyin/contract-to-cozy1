@@ -277,6 +277,8 @@ async function invokeGuarded(
         ...(coordinationReading ? { coordinationReading } : {}),
       });
       if (!sliceExecution.subjectUnresolved) return withDerivedCollectionDescriptors(sliceExecution.operationResult);
+      const replacement = registry.get('inventory.replacement');
+      if (replacement) return withDerivedCollectionDescriptors(await replacement(envelope, deps));
     }
 
     if (!isExplicitForcedOperation && operationId === 'GROUNDED_GUIDANCE') {

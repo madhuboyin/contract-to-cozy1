@@ -54,3 +54,24 @@ test('"important" is said only of changes marked important or urgent', () => {
   assert.equal(recentChangesTitle(['IMPORTANT', 'URGENT', 'ROUTINE']), '3 recent changes from the last 30 days, 2 marked important');
   assert.equal(recentChangesTitle(['ROUTINE']), '1 recent change from the last 30 days');
 });
+
+test('the platform disclosure does not fail the skill block check, and long option labels fit the contract', () => {
+  const { assertSkillResultBlocksAllowed } = require('../../src/services/ask/support/answerGuards');
+  const { enforceEstimateAnswerContract, ESTIMATE_OPERATION_IDS } = require('../../src/services/ask/support/estimateAnswerContract');
+  const { enforceRecommendationAnswerContract, RECOMMENDATION_OPERATION_IDS } = require('../../src/services/ask/support/recommendationAnswerContract');
+  for (const operationId of [...ESTIMATE_OPERATION_IDS, ...RECOMMENDATION_OPERATION_IDS]) {
+    const base = { status: 'ANSWERED', reasonCode: 'X', blocks: [], suggestions: [] };
+    const result = enforceRecommendationAnswerContract(enforceEstimateAnswerContract(base, operationId), operationId);
+    assert.ok(result.blocks.length > 0, operationId);
+    assert.doesNotThrow(() => assertSkillResultBlocksAllowed(operationId, result), operationId);
+  }
+  const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry');
+  const { clarificationLabelFor } = require('../../src/services/ask/support/clarificationLabels');
+  for (const operationId of Object.keys(ASK_OPERATION_DEFINITIONS)) assert.ok(clarificationLabelFor(operationId).length <= 160, operationId);
+});
+
+test('routine carbon monoxide upkeep is not an emergency in the cross-domain safety stage either', () => {
+  const { parseCrossDomainSemanticRequest } = require('../../src/services/ask/semantic/crossDomain/crossDomainPlanBuilder');
+  assert.notEqual(parseCrossDomainSemanticRequest('Review the home habit "Test Carbon Monoxide Detectors".').plan.outcome, 'BOUNDARY');
+  assert.equal(parseCrossDomainSemanticRequest('My carbon monoxide alarm is going off').plan.outcome, 'BOUNDARY');
+});

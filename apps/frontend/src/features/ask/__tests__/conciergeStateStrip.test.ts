@@ -53,7 +53,8 @@ describe('buildConciergeStateStrip', () => {
       { id: '3', source: 'Radar', summary: 's', materiality: 'URGENT' as const, detectedAt: 'd', effectiveAt: null },
     ] };
     const chip = buildConciergeStateStrip(view({ changes })).chips.find((entry) => entry.id === 'strip-changes');
-    expect(chip?.label).toBe('2 important changes');
+    // The server sends at most three changes, so a full list means there may be more.
+    expect(chip?.label).toBe('2+ important changes');
     expect(chip?.tone).toBe('CRITICAL');
     expect(chip?.prompt.question).toBe('What changed around my home lately?');
     expect(chip?.prompt.context?.operationId).toBe('HOME_CHANGE_SUMMARY');

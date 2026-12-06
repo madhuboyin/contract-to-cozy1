@@ -6,7 +6,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "EMERGENCY_BOUNDARY",
   "confidence": 1,
   "order": 0,
-  "hash": "5f4f5dc84b7d45f2",
+  "hash": "8eb224979c1c6e79",
   "condition": "isActiveEmergencyMessage(message)",
   "references": [
    "askOperationRegistry.ts:activeEmergencyPattern",
@@ -15,6 +15,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
    "askOperationRegistry.ts:emergencyPattern",
    "askOperationRegistry.ts:isActiveEmergencyMessage",
    "askOperationRegistry.ts:routineAlarmUpkeepPattern",
+   "askOperationRegistry.ts:withoutRoutineAlarmUpkeep",
    "support/emergencyFraming.ts:CONDITIONAL",
    "support/emergencyFraming.ts:EDUCATIONAL",
    "support/emergencyFraming.ts:HISTORICAL",

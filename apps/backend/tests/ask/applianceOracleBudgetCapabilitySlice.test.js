@@ -70,7 +70,7 @@ test('Appliance Oracle: lifespan bars labelled with the Oracle\'s risk level, no
   assert.deepEqual(result.blocks.map((block) => `${block.type}:${block.id}`), ['SUMMARY:appliance-oracle-summary', 'LIFESPAN:appliance-oracle-items', 'BOUNDARY:appliance-oracle-boundary']);
   const [summary, lifespan] = result.blocks;
   assert.equal(summary.title, '2 appliances analysed');
-  assert.equal(summary.body, '1 critical and 0 high risk. Replacing those would cost an estimated $800. This risk is estimated from each appliance’s age; the Status Board rates recorded condition, so the two can differ. Replacement model suggestions are not currently available in Ask.');
+  assert.equal(summary.body, '1 critical and 0 high risk. Replacing those would cost an estimated $800. This risk is estimated from each appliance’s age alone; the Status Board also weighs warranty and maintenance, so the two can differ. Replacement model suggestions are not currently available in Ask.');
   assert.equal(summary.tone, 'CAUTION');
   assert.deepEqual(summary.actions, [], 'Ask links to no Appliance Oracle page');
   assert.match(lifespan.basis, /purchase date/);
