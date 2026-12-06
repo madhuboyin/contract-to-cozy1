@@ -5,6 +5,16 @@ import { Loader2, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import type { AskPreferenceCategory, AskPreferenceMemory, AskPreferenceMemoryItem } from '@/features/ask/types';
 
+const ALL_CATEGORIES: readonly AskPreferenceCategory[] = [
+  'COMMUNICATION',
+  'DIY_HIRE',
+  'BUDGET_THRESHOLD',
+  'PLANNING_HORIZON',
+  'PREFERRED_VENDOR',
+  'ACCESSIBILITY',
+  'RISK_TOLERANCE',
+];
+
 const CATEGORY_LABELS: Record<AskPreferenceCategory, string> = {
   DIY_HIRE: 'DIY vs. hire a pro',
   BUDGET_THRESHOLD: 'Budget threshold',
@@ -15,10 +25,22 @@ const CATEGORY_LABELS: Record<AskPreferenceCategory, string> = {
   RISK_TOLERANCE: 'Risk tolerance',
 };
 
+type CommunicationStyle = 'CONCISE' | 'STANDARD' | 'DETAILED';
+type DiyPreference = 'DIY' | 'HIRE' | 'ASK_EACH_TIME';
+type AccessibilityNeed = 'LARGE_TEXT' | 'SCREEN_READER' | 'REDUCED_MOTION' | 'HIGH_CONTRAST' | 'PLAIN_LANGUAGE' | 'KEYBOARD_ONLY';
+type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
 function formatPreferenceValue(item: AskPreferenceMemoryItem): string {
-  const entries = Object.entries(item.valueJson ?? {});
+  const v = item.valueJson ?? {};
+  if (item.category === 'BUDGET_THRESHOLD' && typeof v.maxAmountCents === 'number') {
+    return `$${Math.round(v.maxAmountCents / 100).toLocaleString('en-US')} USD`;
+  }
+  if (item.category === 'PLANNING_HORIZON' && typeof v.months === 'number') {
+    return `${v.months} months`;
+  }
+  const entries = Object.entries(v);
   if (!entries.length) return 'Saved';
-  return entries.map(([k, v]) => `${k}: ${String(v)}`).join(', ');
+  return entries.map(([k, val]) => `${k}: ${String(val)}`).join(', ');
 }
 
 export function PreferenceMemoryDialog({
@@ -35,8 +57,14 @@ export function PreferenceMemoryDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<AskPreferenceCategory>('COMMUNICATION');
-  const [styleValue, setStyleValue] = useState<'CONCISE' | 'STANDARD' | 'DETAILED'>('CONCISE');
-  const [diyValue, setDiyValue] = useState<'DIY' | 'HIRE' | 'ASK_EACH_TIME'>('ASK_EACH_TIME');
+  const [styleValue, setStyleValue] = useState<CommunicationStyle>('CONCISE');
+  const [diyValue, setDiyValue] = useState<DiyPreference>('ASK_EACH_TIME');
+  const [budgetDollars, setBudgetDollars] = useState('1500');
+  const [horizonMonths, setHorizonMonths] = useState('36');
+  const [vendorName, setVendorName] = useState('');
+  const [vendorTrade, setVendorTrade] = useState('');
+  const [accessibilityNeed, setAccessibilityNeed] = useState<AccessibilityNeed>('PLAIN_LANGUAGE');
+  const [riskLevel, setRiskLevel] = useState<RiskLevel>('MEDIUM');
   const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +85,50 @@ export function PreferenceMemoryDialog({
 
   if (!open) return null;
 
+  function loadItemForEdit(item: AskPreferenceMemoryItem) {
+    setCategory(item.category);
+    setEditingId(item.id);
+    const v = item.valueJson ?? {};
+    if (item.category === 'COMMUNICATION' && typeof v.style === 'string') setStyleValue(v.style as CommunicationStyle);
+    if (item.category === 'DIY_HIRE' && typeof v.preference === 'string') setDiyValue(v.preference as DiyPreference);
+    if (item.category === 'BUDGET_THRESHOLD' && typeof v.maxAmountCents === 'number') setBudgetDollars(String(Math.round(v.maxAmountCents / 100)));
+    if (item.category === 'PLANNING_HORIZON' && typeof v.months === 'number') setHorizonMonths(String(v.months));
+    if (item.category === 'PREFERRED_VENDOR') {
+      setVendorName(typeof v.name === 'string' ? v.name : '');
+      setVendorTrade(typeof v.trade === 'string' ? v.trade : '');
+    }
+    if (item.category === 'ACCESSIBILITY' && typeof v.need === 'string') setAccessibilityNeed(v.need as AccessibilityNeed);
+    if (item.category === 'RISK_TOLERANCE' && typeof v.level === 'string') setRiskLevel(v.level as RiskLevel);
+  }
+
+  function buildPayloadValue(): { ok: true; value: Record<string, unknown> } | { ok: false; message: string } {
+    switch (category) {
+      case 'COMMUNICATION': return { ok: true, value: { style: styleValue } };
+      case 'DIY_HIRE': return { ok: true, value: { preference: diyValue } };
+      case 'BUDGET_THRESHOLD': {
+        const dollars = Number(budgetDollars);
+        if (!Number.isFinite(dollars) || dollars < 0 || dollars > 10_000_000) return { ok: false, message: 'Enter a valid dollar threshold.' };
+        return { ok: true, value: { maxAmountCents: Math.round(dollars * 100), currency: 'USD' } };
+      }
+      case 'PLANNING_HORIZON': {
+        const months = Number(horizonMonths);
+        if (!Number.isInteger(months) || months < 1 || months > 600) return { ok: false, message: 'Enter a planning horizon between 1 and 600 months.' };
+        return { ok: true, value: { months } };
+      }
+      case 'PREFERRED_VENDOR': {
+        const name = vendorName.trim();
+        if (!name) return { ok: false, message: 'Enter a vendor name.' };
+        const trade = vendorTrade.trim();
+        return { ok: true, value: trade ? { name, trade } : { name } };
+      }
+      case 'ACCESSIBILITY': return { ok: true, value: { need: accessibilityNeed } };
+      case 'RISK_TOLERANCE': {
+        if (!editingId && !propertyId) return { ok: false, message: 'Select a home first to save an owner-scoped risk tolerance.' };
+        return { ok: true, value: { level: riskLevel } };
+      }
+    }
+  }
+
   async function toggleEnabled() {
     setBusy(true);
     setError(null);
@@ -74,12 +146,16 @@ export function PreferenceMemoryDialog({
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
+    const built = buildPayloadValue();
+    if (!built.ok) {
+      setError(built.message);
+      return;
+    }
     setBusy(true);
     setError(null);
-    const value: Record<string, unknown> = category === 'DIY_HIRE' ? { preference: diyValue } : { style: styleValue };
     try {
       if (editingId) {
-        const res = await api.updateAskPreference(editingId, value);
+        const res = await api.updateAskPreference(editingId, built.value);
         if (res.success && res.data?.item) {
           setMemory((prev) => ({
             ...prev,
@@ -90,9 +166,10 @@ export function PreferenceMemoryDialog({
           setError('Could not update preference.');
         }
       } else {
-        const res = await api.saveAskPreference({ category, value, propertyId: propertyId ?? null, explicitConsent: true });
+        const res = await api.saveAskPreference({ category, value: built.value, propertyId: propertyId ?? null, explicitConsent: true });
         if (res.success && res.data?.item) {
           setMemory((prev) => ({ enabled: true, items: [res.data.item, ...prev.items] }));
+          if (category === 'PREFERRED_VENDOR') { setVendorName(''); setVendorTrade(''); }
         } else {
           setError('Could not save preference.');
         }
@@ -146,7 +223,7 @@ export function PreferenceMemoryDialog({
         </div>
 
         <p className="mt-1.5 text-xs leading-5 text-slate-600">
-          Preferences are opt-in, disclosed when used, and never overwrite your home records. You can pause, edit, or delete them at any time.
+          Preferences are opt-in, disclosed only when applied to an answer, and never overwrite your home records. You can pause, edit, or delete them at any time.
         </p>
 
         <div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
@@ -165,27 +242,67 @@ export function PreferenceMemoryDialog({
           <p className="text-xs font-semibold text-slate-700">{editingId ? 'Edit saved preference' : 'Add an explicit preference'}</p>
           <div className="flex flex-wrap gap-2">
             <select aria-label="Preference category" value={category} disabled={Boolean(editingId) || busy} onChange={(e) => setCategory(e.target.value as AskPreferenceCategory)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
-              <option value="COMMUNICATION">{CATEGORY_LABELS.COMMUNICATION}</option>
-              <option value="DIY_HIRE">{CATEGORY_LABELS.DIY_HIRE}</option>
+              {ALL_CATEGORIES.map((cat) => <option key={cat} value={cat}>{CATEGORY_LABELS[cat]}</option>)}
             </select>
-            {category === 'COMMUNICATION' ? (
-              <select aria-label="Communication style" value={styleValue} disabled={busy} onChange={(e) => setStyleValue(e.target.value as 'CONCISE' | 'STANDARD' | 'DETAILED')} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
+
+            {category === 'COMMUNICATION' && (
+              <select aria-label="Communication style" value={styleValue} disabled={busy} onChange={(e) => setStyleValue(e.target.value as CommunicationStyle)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
                 <option value="CONCISE">Concise</option>
                 <option value="STANDARD">Standard</option>
                 <option value="DETAILED">Detailed</option>
               </select>
-            ) : (
-              <select aria-label="DIY preference" value={diyValue} disabled={busy} onChange={(e) => setDiyValue(e.target.value as 'DIY' | 'HIRE' | 'ASK_EACH_TIME')} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
+            )}
+
+            {category === 'DIY_HIRE' && (
+              <select aria-label="DIY preference" value={diyValue} disabled={busy} onChange={(e) => setDiyValue(e.target.value as DiyPreference)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
                 <option value="DIY">Prefer DIY</option>
                 <option value="HIRE">Prefer hiring a pro</option>
                 <option value="ASK_EACH_TIME">Ask each time</option>
               </select>
             )}
+
+            {category === 'BUDGET_THRESHOLD' && (
+              <input aria-label="Budget threshold in USD" type="number" min={0} step={50} value={budgetDollars} disabled={busy} onChange={(e) => setBudgetDollars(e.target.value)} placeholder="Max USD" className="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900" />
+            )}
+
+            {category === 'PLANNING_HORIZON' && (
+              <input aria-label="Planning horizon in months" type="number" min={1} max={600} value={horizonMonths} disabled={busy} onChange={(e) => setHorizonMonths(e.target.value)} placeholder="Months" className="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900" />
+            )}
+
+            {category === 'PREFERRED_VENDOR' && (
+              <>
+                <input aria-label="Preferred vendor name" type="text" value={vendorName} disabled={busy} onChange={(e) => setVendorName(e.target.value)} placeholder="Vendor name" className="w-36 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900" />
+                <input aria-label="Vendor trade" type="text" value={vendorTrade} disabled={busy} onChange={(e) => setVendorTrade(e.target.value)} placeholder="Trade (optional)" className="w-32 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900" />
+              </>
+            )}
+
+            {category === 'ACCESSIBILITY' && (
+              <select aria-label="Accessibility need" value={accessibilityNeed} disabled={busy} onChange={(e) => setAccessibilityNeed(e.target.value as AccessibilityNeed)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
+                <option value="PLAIN_LANGUAGE">Plain language</option>
+                <option value="LARGE_TEXT">Large text</option>
+                <option value="SCREEN_READER">Screen reader</option>
+                <option value="REDUCED_MOTION">Reduced motion</option>
+                <option value="HIGH_CONTRAST">High contrast</option>
+                <option value="KEYBOARD_ONLY">Keyboard only</option>
+              </select>
+            )}
+
+            {category === 'RISK_TOLERANCE' && (
+              <select aria-label="Risk tolerance level" value={riskLevel} disabled={busy} onChange={(e) => setRiskLevel(e.target.value as RiskLevel)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900">
+                <option value="LOW">Low (conservative)</option>
+                <option value="MEDIUM">Medium (balanced)</option>
+                <option value="HIGH">High</option>
+              </select>
+            )}
+
             <button type="submit" disabled={busy} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50">
               {editingId ? 'Save change' : 'Save preference'}
             </button>
             {editingId && <button type="button" onClick={() => setEditingId(null)} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100">Cancel</button>}
           </div>
+          {category === 'RISK_TOLERANCE' && !propertyId && !editingId && (
+            <p className="text-[11px] text-amber-800">Risk tolerance requires a selected home with owner access.</p>
+          )}
         </form>
 
         <div className="mt-4">
@@ -210,11 +327,9 @@ export function PreferenceMemoryDialog({
                     <p className="truncate text-slate-600">{formatPreferenceValue(item)}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    {(item.category === 'COMMUNICATION' || item.category === 'DIY_HIRE') && (
-                      <button type="button" disabled={busy} onClick={() => { setCategory(item.category); setEditingId(item.id); }} className="rounded-md px-2 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50">
-                        Edit
-                      </button>
-                    )}
+                    <button type="button" disabled={busy} onClick={() => loadItemForEdit(item)} className="rounded-md px-2 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50">
+                      Edit
+                    </button>
                     <button type="button" aria-label={`Delete ${CATEGORY_LABELS[item.category] ?? item.category}`} disabled={busy} onClick={() => void handleDelete(item.id)} className="rounded-md p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700">
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

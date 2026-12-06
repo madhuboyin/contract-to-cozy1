@@ -9,6 +9,7 @@ import { candidatePropertyService } from '../buyer/candidateProperty.service';
 import { scanContent } from '../../contentScan.service';
 import { scanBufferForThreats } from '../../../utils/documentValidator.util';
 import { screenSensitiveAttachment, validateAttachment } from './attachmentPolicy';
+import { extractPdfPages } from './pdfText';
 import { deleteAfter, deletionPlan, type AttachmentOwner } from './attachmentLifecycle';
 import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmentObjectStore.s3';
 import { homeRecordsService } from '../../homeRecords.service';
@@ -72,7 +73,12 @@ export const attachmentService = {
     // a database row or object-store copy can exist.
     const threat = scanBufferForThreats(input.file.buffer, checked.type);
     if (threat) throw new APIError('This file was blocked because it may be harmful. It was not added.', 422, 'ATTACHMENT_CONTENT_THREAT');
-    const sensitive = screenSensitiveAttachment({ fileName: input.file.originalname, bytes: input.file.buffer, type: checked.type });
+    let extractedText: string | null = null;
+    if (checked.type === 'application/pdf') {
+      const parsed = await extractPdfPages(input.file.buffer).catch(() => null);
+      if (parsed?.pages?.length) extractedText = parsed.pages.map((p) => p.text).join('\n');
+    }
+    const sensitive = screenSensitiveAttachment({ fileName: input.file.originalname, bytes: input.file.buffer, type: checked.type, extractedText });
     if (!sensitive.allowed) throw new APIError(sensitive.message, 422, 'ATTACHMENT_SENSITIVE_DOCUMENT_BLOCKED');
     const sessionId = typeof input.sessionId === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(input.sessionId) ? input.sessionId : null;
     if (sessionId) {

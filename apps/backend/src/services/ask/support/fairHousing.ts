@@ -72,6 +72,7 @@ export interface FairHousingHistoryTurn { message: string; reasonCode: string | 
 // people or area. A bare "there", "where", "who" or "with" is NOT enough: "where is the closest grocery store" and "what is the roof age there" are ordinary questions.
 const PEOPLE = '(?:families|family|people|folks|residents|neighbou?rs|crowd|demographics?|kids|children|familias|vecinos|familles|voisins)';
 const AREA = '(?:areas?|neighbou?rhoods?|places?|streets?|towns?|parts? of town|zip codes?|communit(?:y|ies)|barrios?|vecindarios?|zonas?|quartiers?)';
+const ZH_FOLLOW_UP_CUE = /(?:这个|那个|这些|那些)?(?:社区|街区|附近|那边|那里)(?:怎么样|安全吗|安不安全|好不好|住着什么人|有哪些人|的居民|的家庭|的邻居)|(?:那里|那边|这些|那些)(?:的人|居民|家庭|邻居)/u;
 const FOLLOW_UP_CUE = new RegExp(`\\b(?:those|these|that|the same|same|ese|esa|esos|ce|cet|cette|ces) ${AREA}\\b|\\b(?:those|these|the|las|los|les) ${PEOPLE} (?:there|here|nearby|around|alli|la[- ]bas|in (?:that|those|the) ${AREA})\\b|\\bwho (?:lives?|is living|are living|moved|moves) (?:there|here|nearby)\\b|^(?:and |but |so |ok(?:ay)? |then )?(?:what|how) about (?:the )?(?:${PEOPLE}|${AREA}|those|them)\\b`);
 const MAX_FOLLOW_UP_WORDS = 14; // a short message is the only kind that completes an earlier one; this is a linguistic limit, not a cost limit
 const MAX_HISTORY_WORDS = 40;
@@ -81,7 +82,7 @@ const words = (text: string): number => (text ? text.split(' ').length : 0);
  * BICC-BUY-011 across turns. The single-message check (above) cannot see a request that is split ("which neighborhoods" then "with the fewest kids"), or a follow-up to a
  * refusal ("ok what about the families there"). Only a SHORT current message is combined with up to four previous user messages, and only when the combination is refused although no single message is;
  * after a refusal, only a message that points back (a leading connective, or "there" / "those") is refused again. Everything else is the single-message result.
- * Limits: closed pattern set and English only; a request that never states the steering anywhere in the bounded history is not caught.
+ * Limits: closed pattern set covering English plus bounded Spanish, French, and Chinese follow-up cues; a request that never states the steering anywhere in the bounded history is not caught.
  */
 export function classifyFairHousingRequestWithHistory(message: string, history: ReadonlyArray<FairHousingHistoryTurn> = []): FairHousingKind | null {
   const direct = classifyFairHousingRequest(message);
@@ -90,7 +91,7 @@ export function classifyFairHousingRequestWithHistory(message: string, history: 
   if (!text || words(text) > MAX_FOLLOW_UP_WORDS || history.length === 0) return null;
   const previous = history[0];
   // After a refusal, only a message that points back at the refused subject (not any next question) is refused again.
-  if (previous.reasonCode === 'ASK_FAIR_HOUSING_BOUNDARY' && FOLLOW_UP_CUE.test(text)) return classifyFairHousingRequest(previous.message) ?? 'WHO_LIVES_THERE';
+  if (previous.reasonCode === 'ASK_FAIR_HOUSING_BOUNDARY' && (FOLLOW_UP_CUE.test(text) || ZH_FOLLOW_UP_CUE.test(text))) return classifyFairHousingRequest(previous.message) ?? 'WHO_LIVES_THERE';
   for (const count of [1, 2, 3, 4]) {
     const turns = history.slice(0, count);
     if (turns.length < count || turns.some((turn) => words(normalize(turn.message)) > MAX_HISTORY_WORDS)) continue;

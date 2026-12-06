@@ -65,8 +65,8 @@ export function validateAttachment(input: { declaredMimeType: string; bytes: Uin
 }
 
 export type SensitiveDocumentScreeningResult =
-  | { allowed: true }
-  | { allowed: false; category: 'GOVERNMENT_ID' | 'SSN_OR_TAX' | 'FINANCIAL_ACCOUNT'; message: string };
+  | { allowed: true; classification: 'ALLOWED' }
+  | { allowed: false; classification: 'PROHIBITED' | 'UNCERTAIN'; category: 'GOVERNMENT_ID' | 'SSN_OR_TAX' | 'FINANCIAL_ACCOUNT' | 'UNREADABLE_OR_ENCRYPTED'; message: string };
 
 const SENSITIVE_FILENAME_PATTERNS: ReadonlyArray<{ category: 'GOVERNMENT_ID' | 'SSN_OR_TAX' | 'FINANCIAL_ACCOUNT'; pattern: RegExp }> = [
   { category: 'GOVERNMENT_ID', pattern: /\b(?:passport|driver.?s?.?licen[cs]e|state.?id|national.?id|green.?card|birth.?cert)\b/i },
@@ -80,32 +80,34 @@ const SENSITIVE_CONTENT_PATTERNS: ReadonlyArray<{ category: 'GOVERNMENT_ID' | 'S
   { category: 'FINANCIAL_ACCOUNT', pattern: /\b(?:routing|aba)\s*(?:no|number|#)?\s*[:#]?\s*\d{9}\b|\b(?:account\s*(?:no|number|#)\s*[:#]?\s*\d{8,17})\b/i },
 ];
 
+const PROHIBITED_MESSAGE = 'This file appears to contain sensitive personal, tax, or financial-account information that cannot be uploaded to Ask chat. Keep it outside Ask or redact sensitive numbers first.';
+const UNCERTAIN_ENCRYPTED_MESSAGE = 'This PDF is password-protected or encrypted, so Ask cannot screen it safely. Remove password protection or export a plain copy and try again.';
+
 /**
- * BICC-D04 deterministic sensitive-document screening: fails closed on prohibited identity,
- * tax, or financial-account documents without revealing any matched sensitive content.
+ * BICC-D04 deterministic sensitive-document screening: checks filenames, rejects encrypted
+ * PDFs fail-closed as UNCERTAIN, and screens extracted PDF text (plus raw bytes fallback)
+ * without revealing any matched sensitive content.
  */
-export function screenSensitiveAttachment(input: { fileName: string; bytes: Uint8Array; type: AttachmentType }): SensitiveDocumentScreeningResult {
+export function screenSensitiveAttachment(input: { fileName: string; bytes: Uint8Array; type: AttachmentType; extractedText?: string | null }): SensitiveDocumentScreeningResult {
   const name = input.fileName || '';
   for (const rule of SENSITIVE_FILENAME_PATTERNS) {
     if (rule.pattern.test(name)) {
-      return {
-        allowed: false,
-        category: rule.category,
-        message: 'This file appears to contain sensitive personal, tax, or financial-account information that cannot be uploaded to Ask chat. Keep it outside Ask or redact sensitive numbers first.',
-      };
+      return { allowed: false, classification: 'PROHIBITED', category: rule.category, message: PROHIBITED_MESSAGE };
     }
   }
   if (input.type === 'application/pdf') {
-    const sample = Buffer.from(input.bytes.subarray(0, Math.min(input.bytes.length, 256 * 1024))).toString('latin1');
+    const rawText = Buffer.from(input.bytes).toString('latin1');
+    if (/\/Encrypt\b/.test(rawText)) {
+      return { allowed: false, classification: 'UNCERTAIN', category: 'UNREADABLE_OR_ENCRYPTED', message: UNCERTAIN_ENCRYPTED_MESSAGE };
+    }
+    const textToScreen = input.extractedText && input.extractedText.trim().length > 0
+      ? input.extractedText
+      : rawText;
     for (const rule of SENSITIVE_CONTENT_PATTERNS) {
-      if (rule.pattern.test(sample)) {
-        return {
-          allowed: false,
-          category: rule.category,
-          message: 'This file appears to contain sensitive personal, tax, or financial-account information that cannot be uploaded to Ask chat. Keep it outside Ask or redact sensitive numbers first.',
-        };
+      if (rule.pattern.test(textToScreen)) {
+        return { allowed: false, classification: 'PROHIBITED', category: rule.category, message: PROHIBITED_MESSAGE };
       }
     }
   }
-  return { allowed: true };
+  return { allowed: true, classification: 'ALLOWED' };
 }

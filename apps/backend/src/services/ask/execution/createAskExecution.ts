@@ -70,6 +70,8 @@ import { resolveSuggestedActionSelection, type SuggestedActionResolution, type S
 import { gateUncertifiedCommandPreview } from '../semantic/containment/commandPreviewAdmission';
 import { bindActiveAskExecutionId } from '../transport/activeAbortRegistry';
 import { getActiveAskPreferences } from '../preferenceMemory.service';
+import { applySavedPreferencesToResult } from '../support/applySavedPreferences';
+import { withRegenerationLink } from '../support/regeneration';
 import { shouldUseSavedPreferences, withSavedPreferenceUsage } from '../preferenceUsageContext';
 import { deriveAnswerMode } from '../support/answerModes';
 import { classifyAskOperationalOutcome } from '../governance/askOperationalGovernance';
@@ -188,6 +190,8 @@ export interface CreateAskExecutionInternal {
   composition?: { parentExecutionId: string; expiresAt: Date | null };
   /** Aborted when the person stops the request (the browser closed the connection). Only cancellable work observes it (BICC-TRN-001). */
   signal?: AbortSignal;
+  /** BICC-CTX-006: when regenerating a settled read, binds lineage atomically at creation time. */
+  regenerationOfExecutionId?: string;
 }
 
 export async function createAskExecution(userId: string, requestInput: CreateAskExecutionRequest, accountRole?: AskAccountRole, internal: CreateAskExecutionInternal = {}): Promise<AskExecutionResponse> {
@@ -322,6 +326,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
       // this same-named AskExecutionEvent.eventType below.
       status: 'RECEIVED',
       expiresAt,
+      ...(internal.regenerationOfExecutionId ? { parametersJson: asInputJson(withRegenerationLink(null, internal.regenerationOfExecutionId)) } : {}),
       ...(internal.composition ? { parentExecutionId: internal.composition.parentExecutionId, parentRole: 'COMPONENT' } : {}),
     },
   }).catch((error: unknown) => {
@@ -878,31 +883,13 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         : routingDecision.socialTurn ? Promise.resolve(socialTurnResult(routingDecision.socialTurn))
         : withSavedPreferenceUsage(shouldUseSavedPreferences(routingMessage), async () => {
           const opResult = await executeOperation({ userId, sessionId: session.id, executionId: execution.id, message: routingMessage, propertyId: executionPropertyId, operation, launchContext: effectiveLaunchContext, continuationCursor: followUp.continuationCursor, suppliedInput: followUp.suppliedInput, deferSemanticValidation: true }, skillTelemetryTrace);
-          if (opResult.status !== 'ANSWERED' && opResult.status !== 'READY_WITH_LIMITATIONS') return opResult;
           const activePrefs = await getActiveAskPreferences(userId, executionPropertyId ?? null).catch(() => []);
-          if (!activePrefs.length) return opResult;
-          const existingKeys = new Set(opResult.blocks.filter((b): b is Extract<typeof b, { type: 'PREFERENCE_REFERENCE' }> => b.type === 'PREFERENCE_REFERENCE').map((b) => b.preferenceKey));
-          const prefBlocks = activePrefs
-            .filter((pref) => !existingKeys.has(pref.category))
-            .slice(0, 3)
-            .map((pref) => {
-              const label = pref.category.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
-              const detail = typeof pref.valueJson === 'object' && pref.valueJson !== null
-                ? Object.entries(pref.valueJson as Record<string, unknown>).map(([k, v]) => `${k}: ${String(v)}`).join(', ')
-                : String(pref.valueJson);
-              return {
-                type: 'PREFERENCE_REFERENCE' as const,
-                id: `ask-pref-${pref.id}`,
-                title: `Saved preference: ${label}`,
-                preferenceKey: pref.category,
-                summary: `${label} (${detail})`,
-                visibility: 'PRIVATE' as const,
-                confirmedAt: (pref.consentedAt ?? pref.updatedAt).toISOString(),
-                expiresAt: null,
-                withoutPreferenceQuestion: `${routingMessage.slice(0, 260)} (ignore my saved preferences)`,
-              };
-            });
-          return prefBlocks.length ? { ...opResult, blocks: [...opResult.blocks, ...prefBlocks] } : opResult;
+          return applySavedPreferencesToResult({
+            operationId: operation.operationId,
+            routingMessage,
+            result: opResult,
+            activePreferences: activePrefs,
+          }).result;
         }),
       controls.executionTimeoutMs,
       // Only cancellable work observes a stop: a write-capable operation is never raced against it, so committed canonical work finishes and
@@ -995,7 +982,12 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         reasonCode: result.reasonCode,
         contextVersion: result.contextVersion,
         // Slots (composition FRD §8): typed values only, on the session's own execution, so the next elliptical follow-up can resolve against them.
-        parametersJson: (() => { const slots = sanitizeSlots({ ...extractSlots(input.message), ...(slotFollowUp?.kind === 'RESOLVED' ? slotFollowUp.slots : {}) }); return result.parameters || Object.keys(slots).length ? asInputJson({ ...(result.parameters ?? {}), ...(Object.keys(slots).length ? { slots } : {}) }) : undefined; })(),
+        parametersJson: (() => {
+          const slots = sanitizeSlots({ ...extractSlots(input.message), ...(slotFollowUp?.kind === 'RESOLVED' ? slotFollowUp.slots : {}) });
+          const base = result.parameters || Object.keys(slots).length ? { ...(result.parameters ?? {}), ...(Object.keys(slots).length ? { slots } : {}) } : null;
+          if (internal.regenerationOfExecutionId) return asInputJson(withRegenerationLink(base, internal.regenerationOfExecutionId));
+          return base ? asInputJson(base) : undefined;
+        })(),
         // RES-003/MAINT-003: only a bare filter refinement (not entity/
         // pagination/specialist/monitor continuations, which are legitimate
         // separate answers) is marked so the frontend can update the prior

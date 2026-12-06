@@ -1,5 +1,6 @@
 import { askWorkloadGate, selectWorkloadClasses, workloadRefusalMessage } from '../services/ask/transport/workloadLimits';
 import { abortActiveAskExecution, registerActiveAskAbort } from '../services/ask/transport/activeAbortRegistry';
+import { readAskOperationalControls } from '../config/askOperationalControls';
 import { prisma } from '../lib/prisma';
 import { askWorkloadRefusalsTotal } from '../lib/metrics';
 import { loadAskTargetSelection } from '../services/ask/askTargetSelectors';
@@ -52,9 +53,45 @@ export function requestStopSignal(res: Response, activeContext?: { userId: strin
   };
 }
 
-async function resolveExecutionPropertyScope(userId: string, executionId: string): Promise<string | null> {
-  const row = await prisma.askExecution.findFirst({ where: { id: executionId, userId }, select: { propertyId: true } }).catch(() => null);
-  return row?.propertyId ?? null;
+async function hasLiveSessionAttachment(userId: string, sessionId?: string | null): Promise<boolean> {
+  if (!sessionId) return false;
+  const count = await prisma.askChatAttachment.count({
+    where: { userId, sessionId, state: { in: ['READY', 'ANALYZED'] }, deleteAfter: { gt: new Date() } },
+  }).catch(() => 0);
+  return count > 0;
+}
+
+function mayUseRuntimeModel(hasAttachments: boolean): boolean {
+  const controls = readAskOperationalControls();
+  const visionEnabled = hasAttachments
+    && process.env.ASK_VISION_ANALYSIS_ENABLED === 'true'
+    && process.env.ASK_VISION_ANALYSIS_KILL_SWITCH !== 'true'
+    && process.env.ASK_VISION_PROVIDER_TERMS_RECORDED === 'true'
+    && process.env.ASK_VISION_HOMEOWNER_IMAGE_APPROVED === 'true';
+  return Boolean(
+    controls.understandingPlannerEnabled
+    || controls.askConversationalCaptureEnabled
+    || controls.remoteGenerationEnabled
+    || visionEnabled,
+  );
+}
+
+function isMultiClauseRequest(message: string): boolean {
+  return /\b(?:and also|and what|and how|and are|and do|as well as)\b|[?;].{8,}[?]/i.test(message);
+}
+
+async function resolveExecutionWorkloadContext(userId: string, executionId: string): Promise<{ propertyId: string | null; hasAttachments: boolean; isExpensive: boolean }> {
+  const row = await prisma.askExecution.findFirst({
+    where: { id: executionId, userId },
+    select: { propertyId: true, sessionId: true, assemblyVersion: true, message: true },
+  }).catch(() => null);
+  if (!row) return { propertyId: null, hasAttachments: false, isExpensive: false };
+  const hasAttachments = await hasLiveSessionAttachment(userId, row.sessionId);
+  return {
+    propertyId: row.propertyId ?? null,
+    hasAttachments,
+    isExpensive: hasAttachments || row.assemblyVersion != null || isMultiClauseRequest(row.message),
+  };
 }
 
 export async function postAskExecution(req: AuthRequest, res: Response, next: NextFunction) {
@@ -67,8 +104,11 @@ export async function postAskExecution(req: AuthRequest, res: Response, next: Ne
     // the signal; committed work finishes and a reload shows its true state.
     // BICC-TRN-005/006: a per-identity and per-home concurrency limit. A refusal happens BEFORE anything is created, so the client's draft and client request id stay
     // reusable, and it names the exact wait (Retry-After and the body) instead of failing with a generic error.
+    const hasAttachments = await hasLiveSessionAttachment(user.userId, parsed.data.sessionId ?? null);
     const workloadClasses = selectWorkloadClasses({
-      hasAttachments: /\b(?:pdf|photo|image|picture|document|attachment|attached|upload|file)\b/i.test(parsed.data.message),
+      hasAttachments,
+      mayUseModel: mayUseRuntimeModel(hasAttachments),
+      isExpensive: hasAttachments || isMultiClauseRequest(parsed.data.message),
     });
     const slot = askWorkloadGate.acquireMany(workloadClasses, user.userId, parsed.data.propertyId ?? null);
     if (!slot.granted) {
@@ -103,8 +143,16 @@ export async function postAskExecutionRetry(req: AuthRequest, res: Response, nex
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RetryAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The retry request is invalid.', details: input.error.flatten() } });
-    const scopeId = await resolveExecutionPropertyScope(user.userId, req.params.executionId);
-    const slot = askWorkloadGate.acquireMany(selectWorkloadClasses(), user.userId, scopeId);
+    const ctx = await resolveExecutionWorkloadContext(user.userId, req.params.executionId);
+    const slot = askWorkloadGate.acquireMany(
+      selectWorkloadClasses({
+        hasAttachments: ctx.hasAttachments,
+        mayUseModel: mayUseRuntimeModel(ctx.hasAttachments),
+        isExpensive: ctx.isExpensive,
+      }),
+      user.userId,
+      ctx.propertyId,
+    );
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
@@ -133,8 +181,16 @@ export async function postAskExecutionRegenerate(req: AuthRequest, res: Response
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RegenerateAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The regenerate request is invalid.', details: input.error.flatten() } });
-    const scopeId = await resolveExecutionPropertyScope(user.userId, req.params.executionId);
-    const slot = askWorkloadGate.acquireMany(selectWorkloadClasses(), user.userId, scopeId);
+    const ctx = await resolveExecutionWorkloadContext(user.userId, req.params.executionId);
+    const slot = askWorkloadGate.acquireMany(
+      selectWorkloadClasses({
+        hasAttachments: ctx.hasAttachments,
+        mayUseModel: mayUseRuntimeModel(ctx.hasAttachments),
+        isExpensive: ctx.isExpensive,
+      }),
+      user.userId,
+      ctx.propertyId,
+    );
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });

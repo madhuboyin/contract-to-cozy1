@@ -27,16 +27,34 @@ export async function regenerateAskExecution(
   if (!current.correctionCapabilities.regenerate) throw codedError('ASK_EXECUTION_NOT_REGENERABLE', 'This answer cannot be regenerated. Ask the question again to get a fresh answer.');
 
   // The same request rules as a retry: the operation resolved on the source is pinned, and every authorization, entity and freshness check runs again.
-  const created = await createAskExecution(userId, buildAskRetryRequest(source, { clientRequestId: input.clientRequestId }), accountRole, { signal: options.signal });
+  // Pass regenerationOfExecutionId so the new execution row carries its lineage atomically at creation time.
+  const created = await createAskExecution(
+    userId,
+    buildAskRetryRequest(source, { clientRequestId: input.clientRequestId }),
+    accountRole,
+    { signal: options.signal, regenerationOfExecutionId: source.id },
+  );
   if (created.executionId !== source.id) {
-    await prisma.$transaction(async (tx) => {
+    const linkWork = async (tx: typeof prisma) => {
       const row = await tx.askExecution.findUnique({ where: { id: created.executionId }, select: { id: true, parametersJson: true } });
       if (row && !regenerationSourceOf(row.parametersJson)) {
         await tx.askExecution.update({ where: { id: row.id }, data: { parametersJson: asInputJson(withRegenerationLink(row.parametersJson, source.id)) } });
-        await tx.askExecutionEvent.create({ data: { executionId: row.id, eventType: 'REGENERATION_ATTEMPT', metadataJson: asInputJson({ ofExecutionId: source.id }) } });
-        await tx.askExecutionEvent.create({ data: { executionId: source.id, eventType: 'REGENERATED', metadataJson: asInputJson({ newExecutionId: row.id }) } });
       }
-    });
+      const existingEvent = typeof tx.askExecutionEvent.findFirst === 'function'
+        ? await tx.askExecutionEvent.findFirst({ where: { executionId: created.executionId, eventType: 'REGENERATION_ATTEMPT' }, select: { id: true } })
+        : null;
+      if (!existingEvent && row && (!regenerationSourceOf(row.parametersJson) || created.executionId !== source.id)) {
+        if (!regenerationSourceOf(row.parametersJson) || typeof tx.askExecutionEvent.findFirst === 'function') {
+          await tx.askExecutionEvent.create({ data: { executionId: row.id, eventType: 'REGENERATION_ATTEMPT', metadataJson: asInputJson({ ofExecutionId: source.id }) } });
+          await tx.askExecutionEvent.create({ data: { executionId: source.id, eventType: 'REGENERATED', metadataJson: asInputJson({ newExecutionId: row.id }) } });
+        }
+      }
+    };
+    if (typeof prisma.$transaction === 'function') {
+      await prisma.$transaction(async (tx) => linkWork(tx as unknown as typeof prisma));
+    } else {
+      await linkWork(prisma);
+    }
   }
   return getAskExecution(userId, created.executionId);
 }

@@ -47,23 +47,30 @@ function harness(rows) {
   const table = new Map(rows.map((r) => [r.id, { ...r }]));
   const events = []; const created = [];
   const originals = {
-    findFirst: prisma.askExecution.findFirst, findUnique: prisma.askExecution.findUnique, update: prisma.askExecution.update, event: prisma.askExecutionEvent.create,
+    findFirst: prisma.askExecution.findFirst, findUnique: prisma.askExecution.findUnique, update: prisma.askExecution.update, event: prisma.askExecutionEvent.create, eventFindFirst: prisma.askExecutionEvent.findFirst, transaction: prisma.$transaction,
     create: create.createAskExecution, get: sessions.getAskExecution,
   };
   prisma.askExecution.findFirst = async ({ where }) => { const r = table.get(where.id); return r && r.userId === where.userId ? { ...r } : null; };
   prisma.askExecution.findUnique = async ({ where }) => { const r = table.get(where.id); return r ? { ...r } : null; };
   prisma.askExecution.update = async ({ where, data }) => { Object.assign(table.get(where.id), data); return { ...table.get(where.id) }; };
   prisma.askExecutionEvent.create = async ({ data }) => { events.push(data); return data; };
+  prisma.askExecutionEvent.findFirst = async ({ where }) => events.find((e) => e.executionId === where.executionId && e.eventType === where.eventType) ?? null;
+  prisma.$transaction = async (fn) => fn(prisma);
   create.createAskExecution = async (userId, request, role, internal) => {
     created.push({ userId, request, internal });
     const existing = [...table.values()].find((r) => r.clientRequestId === request.clientRequestId);
     if (existing) return { executionId: existing.id };
     const id = `exec-${table.size + 1}`;
-    table.set(id, row({ id, clientRequestId: request.clientRequestId, createdAt: new Date() }));
+    table.set(id, row({
+      id,
+      clientRequestId: request.clientRequestId,
+      createdAt: new Date(),
+      ...(internal?.regenerationOfExecutionId ? { parametersJson: withRegenerationLink(null, internal.regenerationOfExecutionId) } : {}),
+    }));
     return { executionId: id };
   };
   sessions.getAskExecution = async (userId, id) => mapPersistedExecution(table.get(id), null);
-  const restore = () => { prisma.askExecution.findFirst = originals.findFirst; prisma.askExecution.findUnique = originals.findUnique; prisma.askExecution.update = originals.update; prisma.askExecutionEvent.create = originals.event; create.createAskExecution = originals.create; sessions.getAskExecution = originals.get; };
+  const restore = () => { prisma.askExecution.findFirst = originals.findFirst; prisma.askExecution.findUnique = originals.findUnique; prisma.askExecution.update = originals.update; prisma.askExecutionEvent.create = originals.event; prisma.askExecutionEvent.findFirst = originals.eventFindFirst; prisma.$transaction = originals.transaction; create.createAskExecution = originals.create; sessions.getAskExecution = originals.get; };
   return { table, events, created, restore };
 }
 

@@ -107,8 +107,8 @@ test('retry and regeneration hold property-scoped execution capacity and release
   const retry = source.slice(source.indexOf('export async function postAskExecutionRetry'), source.indexOf('export async function postAskExecutionRegenerate'));
   const regenerate = source.slice(source.indexOf('export async function postAskExecutionRegenerate'), source.indexOf('export async function postAskConfirmation'));
   for (const [name, body] of [['retry', retry], ['regenerate', regenerate]]) {
-    assert.match(body, /resolveExecutionPropertyScope\(/, `${name} resolves property scope for workload accounting`);
-    assert.match(body, /askWorkloadGate\.acquireMany\(selectWorkloadClasses\(\), user\.userId, scopeId\)/, `${name} acquires scoped execution capacity`);
+    assert.match(body, /resolveExecutionWorkloadContext\(/, `${name} resolves property scope and workload context`);
+    assert.match(body, /askWorkloadGate\.acquireMany\([\s\S]{0,200}selectWorkloadClasses\([\s\S]{0,200}ctx\.propertyId/, `${name} acquires scoped workload-aware capacity`);
     assert.match(body, /ASK_CAPACITY_EXCEEDED[\s\S]*draftPreserved: true/, `${name} returns a recoverable refusal`);
     assert.match(body, /finally \{ releaseStop\?\.\(\); releaseSlot\?\.\(\); \}/, `${name} releases request and capacity`);
   }
