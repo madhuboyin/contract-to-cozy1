@@ -13,12 +13,37 @@ import { classifyAskCandidates, normalizeAskMessage, retrieveAskOperationCandida
 import { ASK_DEFAULT_LANGUAGE, requireCertifiedAskLanguage, type AskLanguageCode } from './askLanguageRegistry';
 import type { AskConfidenceBand } from './askTrust.contract';
 import { resolveAskEntityState, type AskEntityResolutionResult } from './askEntityResolution';
+import { isWriteCapableOperation } from './support/writeCapability';
 import { fastPathRuleForResolution, isProvisionalProposalOperation, isProvisionalReadOperation, ruleLineageOfResolution } from './fastPath/fastPathCertificates';
 
 // "Which upgrades are worth doing" says nothing about what they are for. Worth depends on the goal, so the homeowner picks one rather than Ask guessing.
 const UPGRADE_OBJECTIVE_PATTERN = /\b(?:which|what)\b.{0,12}\b(?:upgrades?|improvements?|renovations?|projects?)\b.{0,30}\b(?:worth (?:doing|it|making)|best to (?:do|make))\b|\b(?:upgrades?|improvements?|renovations?)\b.{0,12}\bworth (?:doing|it|making)\b/i;
 const UPGRADE_OBJECTIVE_OPERATIONS: readonly AskOperationId[] = ['SELLER_PREP_CHECKLIST', 'HOME_UPGRADE_SCENARIOS', 'APPLIANCE_FAILURE_RISK'];
 const HOME_VALUE_GROWTH_PATTERN = /\b(?:increase|raise|boost|grow|improve|add to|maximi[sz]e)\b.{0,25}\b(?:home|house|property)\b.{0,12}\bvalue\b|\b(?:increase|raise|boost|grow|improve|maximi[sz]e)\b.{0,12}\bvalue\b.{0,12}\b(?:home|house|property)\b|\b(?:home|house|property)\s+value\b.{0,20}\b(?:increase|go up|rise|grow|improve)\b|\b(?:improvements?|upgrades?|renovations?|projects?)\b.{0,25}\b(?:add|increase|raise|boost)\b.{0,15}\bvalue\b|\bhow much\b.{0,12}\bvalue\b.{0,15}\b(?:does|do|will|would|can)\b.{0,40}\b(?:add|increase|bring)\b|\b(?:does|do|will|would|can)\b.{0,12}\b(?:a |an |the |new )?(?:new )?(?:roof|kitchen|bath(?:room)?s?|remodel\w*|renovat\w*|deck|pool|flooring|paint\w*|landscap\w*|windows?|garage|basement|addition|solar|fence|patio|hvac|furnace)\b.{0,25}\b(?:add|increase|raise|boost)\b.{0,12}\b(?:any |some )?(?:value|resale)\b/i;
+
+// A clear leader needs a real score, a real gap to the next option, and to be a read that changes nothing. A costly decision (high materiality) must also be a high-confidence match.
+const CLEAR_LEADER_MINIMUM_SCORE = 0.55;
+const CLEAR_LEADER_MINIMUM_GAP = 0.12;
+function clearLeader<T extends { operationId: AskOperationId; score: number; confidenceBand?: string }>(retrieved: readonly T[]): T | null {
+  const ranked = [...retrieved].sort((left, right) => right.score - left.score);
+  const [top, next] = ranked;
+  if (!top || top.score < CLEAR_LEADER_MINIMUM_SCORE || (next && top.score - next.score < CLEAR_LEADER_MINIMUM_GAP)) return null;
+  const definition = ASK_OPERATION_DEFINITIONS[top.operationId];
+  if (!definition || !definition.messageRoutable || definition.safetyClass.endsWith('_BOUNDARY') || definition.semantic.effect !== 'READ' || isWriteCapableOperation(top.operationId)) return null;
+  if (top.confidenceBand !== 'HIGH' && definition.semantic.materiality === 'HIGH') return null;
+  return top;
+}
+const PLAUSIBLE_OPTION_RATIO = 0.8;
+const ACTION_WORDS = /\b(?:create|add|update|change|edit|delete|remove|cancel|save|set|mark|complete|finish|start|file|record|log|unlink|abandon|forget|reschedule|archive|share|export|send|submit|approve|accept|decline|dismiss|skip)\b/i;
+// A question with no action word is not offered a change ("unlink", "abandon", "forget") as one of the things it might mean.
+function withoutUnaskedChanges<T extends { operationId: AskOperationId }>(candidates: readonly T[], message: string): T[] {
+  return ACTION_WORDS.test(message) ? [...candidates] : candidates.filter((candidate) => !isWriteCapableOperation(candidate.operationId));
+}
+function candidatesNearTheBest<T extends { confidence: number; operationId: AskOperationId }>(candidates: readonly T[], message: string, keepChanges = false): T[] {
+  const readable = keepChanges ? [...candidates] : withoutUnaskedChanges(candidates, message);
+  const best = Math.max(0, ...readable.map((candidate) => candidate.confidence));
+  return readable.filter((candidate) => candidate.confidence >= best * PLAUSIBLE_OPTION_RATIO);
+}
 
 const TYPED_STARTER_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['SEASONAL_HOME_CARE']);
 
@@ -304,8 +329,21 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
     return candidates.length < 2 ? notMatched : { language, operation: fallback, stage: 'CLARIFICATION', candidates, requiresClarification: true, entityResolution: null, fastPathLineage: lineage };
   }
   if (classification.outcome === 'AMBIGUOUS' || classification.outcome === 'MULTI_INTENT') {
-    if (candidates.length < 2) return notMatched;
-    return { language, operation: fallback, stage: 'CLARIFICATION', candidates, requiresClarification: true, entityResolution: null, fastPathLineage: lineage };
+    // One option clearly ahead of the rest, and a harmless read: answer it instead of asking. If the answer does not hold up, the delivery gate and "did you mean" still follow.
+    const leader = classification.outcome === 'AMBIGUOUS' && !demotedRule && !ambiguityOperationIds.length ? clearLeader(retrieved) : null;
+    if (leader) {
+      return {
+        language, operation: resolution(leader.operationId, leader.score), stage: 'LOCAL_CLASSIFIER',
+        candidates: candidates.map((candidate) => candidate.operationId === leader.operationId ? { ...candidate, reasonCodes: [...(candidate.reasonCodes ?? []), 'CLEAR_LEADER'] } : candidate),
+        requiresClarification: false,
+        entityResolution: resolveAskEntityState({ message, operationId: leader.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: getAskOperationDefinition(leader.operationId).requiresProperty }),
+        fastPathLineage: lineage,
+      };
+    }
+    // The options offered are the ones that plausibly fit: a card of three near-random tools is worse than answering from the general guidance.
+    const plausible = candidatesNearTheBest(candidates, message, ambiguityOperationIds.length > 0);
+    if (plausible.length < 2) return notMatched;
+    return { language, operation: fallback, stage: 'CLARIFICATION', candidates: plausible, requiresClarification: true, entityResolution: null, fastPathLineage: lineage };
   }
   if (classification.outcome === 'RESOLVED' && classification.selectedOperationId) {
     // FR-FAST-3/7: demotion cannot be bypassed by immediately relabelling the
@@ -315,8 +353,9 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
     const selected = retrieved.find((candidate) => candidate.operationId === classification.selectedOperationId)!;
     const definition = getAskOperationDefinition(selected.operationId);
     if (selected.confidenceBand !== 'HIGH' && (definition.semantic.materiality === 'HIGH' || definition.semantic.effect === 'WRITE')) {
-      if (candidates.length < 2) return notMatched;
-      return { language, operation: fallback, stage: 'CLARIFICATION', candidates, requiresClarification: true, entityResolution: null, fastPathLineage: lineage };
+      const plausibleOptions = candidatesNearTheBest(candidates, message, ambiguityOperationIds.length > 0);
+      if (plausibleOptions.length < 2) return notMatched;
+      return { language, operation: fallback, stage: 'CLARIFICATION', candidates: plausibleOptions, requiresClarification: true, entityResolution: null, fastPathLineage: lineage };
     }
     return { language, operation: resolution(selected.operationId, selected.score), stage: 'LOCAL_CLASSIFIER', candidates, requiresClarification: false, entityResolution: resolveAskEntityState({ message, operationId: selected.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: definition.requiresProperty }), fastPathLineage: lineage };
   }

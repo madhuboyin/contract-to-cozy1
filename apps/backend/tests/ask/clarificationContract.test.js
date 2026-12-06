@@ -70,7 +70,8 @@ test('PRODUCER routing clarification (createAskExecution): every card the routin
     cards += 1;
     assert.deepEqual(codes(routingClarificationResult(decision)), [], message);
   }
-  assert.ok(cards >= 10, `the fixtures must actually produce cards (got ${cards})`);
+  // Fewer cards than before on purpose: a clear leader is answered and a card needs two plausible options. Some must still be produced.
+  assert.ok(cards >= 3, `the fixtures must actually produce cards (got ${cards})`);
 });
 
 test('PRODUCER did-you-mean and free-text clarifications satisfy the contract', () => {

@@ -1271,6 +1271,14 @@ const outOfScopePattern = /\b(python|javascript|typescript|coding interview|vide
 const maintenancePattern = /\b(maintenance|maintain|task|tasks|overdue|due soon|what(?:'s| is) due|completed work|pending work|service history|what did (?:i|we) complete|work (?:i |we )?(?:completed|finished)|what should (?:i|we) do before (?:winter|spring|summer|fall|autumn))\b/i;
 // General climate-region seasonal guidance. This intentionally excludes the homeowner's recorded checklist/task language, which remains
 // MAINTENANCE_STATUS. The canonical starters must also work when typed or resent without their original discovery launch context.
+// Plain-English phrasings of common reads. Each names its subject ("my home", "I need to replace"), so none can be read as another job.
+const homeValueQuestionPattern = /\b(?:how much (?:is|would|will) (?:my|our) (?:home|house|place|property) (?:be )?worth|what(?:['’]s| is|s) (?:my|our) (?:home|house|place|property)(?:['’]s)? (?:worth|value)|what is (?:my|our) (?:home|house|place|property) worth|what(?:['’]s| is) the (?:current )?value of (?:my|our) (?:home|house|place|property))\b/i;
+const fixFirstQuestionPattern = /\bwhat (?:should|do|can) (?:i|we) (?:fix|tackle|handle|deal with|do) first\b|\bwhat (?:needs|needs my) (?:attention|work) (?:first|most)\b|\bwhat(?:['’]s| is) (?:the )?most urgent\b/i;
+const biggestCostQuestionPattern = /\bwhat (?:costs|is costing) (?:me|us) the most\b|\bwhat(?:['’]s| is) (?:my|our) (?:biggest|largest|highest) (?:cost|expense)s?\b|\bwhere (?:is|does) (?:my|our) money (?:go|going)\b|\bhow much (?:does it|will it) cost (?:me |us )?to (?:run|own|maintain|keep up|keep) (?:my|our|the) (?:home|house)\b/i;
+const replaceSoonQuestionPattern = /\bwhat (?:will|do|might|should) (?:i|we) (?:need|have) to (?:replace|renew|swap out)(?: (?:soon|next|this year|in the next \w+ years?))\b|\bwhat(?:['’]s| is) (?:about|going|likely) to (?:break|fail|wear out|die|need replac\w+)\b|\bwhich of (?:my|our) (?:things|items|appliances|systems) (?:are|is) (?:about|going|likely) to (?:break|fail|wear out|die)\b|\bhow long (?:until|before) (?:my|our) [\w ]{2,30} (?:dies|fails|breaks|wears out|needs replac\w+)\b/i;
+const homeSafeQuestionPattern = /\bis (?:my|our) (?:home|house) (?:safe|secure|healthy)\b|\bany(?:thing)? (?:safety )?(?:hazards|dangers|risks) (?:in|at|around) (?:my|our) (?:home|house)\b|\banything (?:i|we) should(?: be)? (?:worried|concerned) about (?:in|with) (?:my|our) (?:home|house)\b/i;
+const inspectorFindingsQuestionPattern = /\bwhat did (?:the|my|our) (?:home )?inspector (?:find|say|flag|note|report)\b(?!.{0,40}\b(?:report|this|that|these)\b)|\bwhat (?:was|were) (?:found|flagged|noted) (?:in|on|during) (?:the|my|our) (?:home )?inspection\b/i;
+const beforeSellingQuestionPattern = /\bwhat (?:do|should) (?:i|we) (?:need|have) to (?:do|fix|prepare|get ready|handle) before (?:i|we) (?:sell|list)\b|\bwhat do (?:i|we) need before (?:i|we) (?:sell|list)\b/i;
 const seasonalHomeCarePattern = /\b(?:home care for (?:this|the current|next|the next|coming|upcoming) season|what home care should (?:i|we) do (?:for |in )?(?:this|the current|next|the next|coming|upcoming) season|what should (?:i|we) do to get ready for (?:the )?(?:next|coming|upcoming) season|(?:how (?:do|should) (?:i|we)|what should (?:i|we) do to) prepare (?:my |our |the )?home for (?:the )?(?:next|coming|upcoming) season|get(?:ting)? ready for (?:the )?(?:next|coming|upcoming) season)\b/i;
 // HOME_BASICS_GUIDE stays out of fuzzy retrieval (it is a stored starter's typed launch), but its two canonical starters typed by hand, and
 // the same questions worded closely, reach it: otherwise the typed starter text fell into a multi-way clarification.
@@ -2194,6 +2202,27 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if ((homeActionsPattern.test(message) || (homeConcernsPattern.test(message) && !homeConcernsOtherSubjectPattern.test(message))) && !explicitCapabilityPattern.test(message) && !maintenancePattern.test(message)) {
     return resolved('HOME_ACTIONS', 0.96, 'DET_HOME_ACTIONS_01');
+  }
+  if (homeValueQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('FINANCING_OVERVIEW', 0.9, 'DET_FINANCING_OVERVIEW_02');
+  }
+  if (fixFirstQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('HOME_ACTIONS', 0.9, 'DET_HOME_ACTIONS_02');
+  }
+  if (biggestCostQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('OWNERSHIP_COSTS', 0.9, 'DET_OWNERSHIP_COSTS_02');
+  }
+  if (replaceSoonQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('APPLIANCE_FAILURE_RISK', 0.9, 'DET_APPLIANCE_FAILURE_RISK_02');
+  }
+  if (homeSafeQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('HOME_ACTIONS', 0.9, 'DET_HOME_ACTIONS_03');
+  }
+  if (inspectorFindingsQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('INSPECTION_FINDINGS', 0.9, 'DET_INSPECTION_FINDINGS_02');
+  }
+  if (beforeSellingQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('SELLER_PREP_CHECKLIST', 0.9, 'DET_SELLER_PREP_CHECKLIST_03');
   }
   if (seasonalHomeCarePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('SEASONAL_HOME_CARE', 0.98, 'DET_SEASONAL_HOME_CARE_01');
