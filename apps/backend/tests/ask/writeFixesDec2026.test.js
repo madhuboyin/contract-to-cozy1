@@ -97,3 +97,11 @@ test('the unsupported-language and several-homes replies keep their block throug
     assert.deepEqual(validateAskAnswerTrust({ question: 'q', operationId: 'OUT_OF_SCOPE_BOUNDARY', result, propertyId: 'p1' }).result.blocks.map((b) => b.id), [id]);
   }
 });
+
+test('"what big expenses are coming in the next 5 years" is the capital reserve plan', () => {
+  const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry');
+  for (const prompt of ['What big expenses are coming in the next 5 years?', 'What major repairs are coming over the next ten years?']) {
+    assert.equal(resolveAskOperation(prompt).operationId, 'CAPITAL_RESERVE_PLAN', prompt);
+  }
+  assert.notEqual(resolveAskOperation('What costs do I have this year?').operationId, 'CAPITAL_RESERVE_PLAN');
+});
