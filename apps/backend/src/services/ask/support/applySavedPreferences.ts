@@ -148,8 +148,12 @@ export function applySavedPreferencesToResult(input: {
       const name = typeof val.name === 'string' ? val.name.trim() : '';
       const trade = typeof val.trade === 'string' ? val.trade.trim() : '';
       if (name) {
-        blocks = appendToPrimarySummary(blocks, `Saved preferred vendor${trade ? ` (${trade})` : ''}: ${name}.`);
-        applied.push({ pref, summary: `Preferred vendor: ${name}${trade ? ` (${trade})` : ''}` });
+        const contextText = `${routingMessage} ${blocks.map((b) => ('body' in b && typeof b.body === 'string' ? b.body : '')).join(' ')}`.toLowerCase();
+        const tradeMatches = !trade || contextText.includes(trade.toLowerCase());
+        if (tradeMatches) {
+          blocks = appendToPrimarySummary(blocks, `Saved preferred vendor${trade ? ` (${trade})` : ''}: ${name}.`);
+          applied.push({ pref, summary: `Preferred vendor: ${name}${trade ? ` (${trade})` : ''}` });
+        }
       }
       continue;
     }

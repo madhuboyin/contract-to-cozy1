@@ -81,14 +81,21 @@ const SENSITIVE_CONTENT_PATTERNS: ReadonlyArray<{ category: 'GOVERNMENT_ID' | 'S
 ];
 
 const PROHIBITED_MESSAGE = 'This file appears to contain sensitive personal, tax, or financial-account information that cannot be uploaded to Ask chat. Keep it outside Ask or redact sensitive numbers first.';
-const UNCERTAIN_ENCRYPTED_MESSAGE = 'This PDF is password-protected or encrypted, so Ask cannot screen it safely. Remove password protection or export a plain copy and try again.';
+const UNCERTAIN_ENCRYPTED_MESSAGE = 'This PDF is password-protected, corrupted, or could not be screened safely. Export a plain readable copy and try again.';
 
 /**
- * BICC-D04 deterministic sensitive-document screening: checks filenames, rejects encrypted
- * PDFs fail-closed as UNCERTAIN, and screens extracted PDF text (plus raw bytes fallback)
- * without revealing any matched sensitive content.
+ * BICC-D04 deterministic sensitive-document screening: checks filenames, rejects encrypted,
+ * corrupt/parse-failed, or unscreenable scanned PDFs fail-closed as UNCERTAIN, and screens
+ * extracted text (PDF text layer or OCR) without revealing any matched sensitive content.
  */
-export function screenSensitiveAttachment(input: { fileName: string; bytes: Uint8Array; type: AttachmentType; extractedText?: string | null }): SensitiveDocumentScreeningResult {
+export function screenSensitiveAttachment(input: {
+  fileName: string;
+  bytes: Uint8Array;
+  type: AttachmentType;
+  extractedText?: string | null;
+  parseFailed?: boolean;
+  ocrAttempted?: boolean;
+}): SensitiveDocumentScreeningResult {
   const name = input.fileName || '';
   for (const rule of SENSITIVE_FILENAME_PATTERNS) {
     if (rule.pattern.test(name)) {
@@ -97,14 +104,22 @@ export function screenSensitiveAttachment(input: { fileName: string; bytes: Uint
   }
   if (input.type === 'application/pdf') {
     const rawText = Buffer.from(input.bytes).toString('latin1');
-    if (/\/Encrypt\b/.test(rawText)) {
+    if (/\/Encrypt\b/.test(rawText) || input.parseFailed) {
       return { allowed: false, classification: 'UNCERTAIN', category: 'UNREADABLE_OR_ENCRYPTED', message: UNCERTAIN_ENCRYPTED_MESSAGE };
     }
-    const textToScreen = input.extractedText && input.extractedText.trim().length > 0
-      ? input.extractedText
-      : rawText;
+    const hasExtracted = Boolean(input.extractedText && input.extractedText.trim().length > 0);
+    if (input.ocrAttempted && !hasExtracted) {
+      return { allowed: false, classification: 'UNCERTAIN', category: 'UNREADABLE_OR_ENCRYPTED', message: UNCERTAIN_ENCRYPTED_MESSAGE };
+    }
+    const textToScreen = hasExtracted ? (input.extractedText as string) : rawText;
     for (const rule of SENSITIVE_CONTENT_PATTERNS) {
       if (rule.pattern.test(textToScreen)) {
+        return { allowed: false, classification: 'PROHIBITED', category: rule.category, message: PROHIBITED_MESSAGE };
+      }
+    }
+  } else if (input.extractedText && input.extractedText.trim().length > 0) {
+    for (const rule of SENSITIVE_CONTENT_PATTERNS) {
+      if (rule.pattern.test(input.extractedText)) {
         return { allowed: false, classification: 'PROHIBITED', category: rule.category, message: PROHIBITED_MESSAGE };
       }
     }

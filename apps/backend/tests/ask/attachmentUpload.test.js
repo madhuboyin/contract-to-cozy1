@@ -33,7 +33,7 @@ function fake() {
   };
   return { rows, sessions, events, objects, restore() { prisma.askChatAttachment = orig.a; prisma.askSession = orig.s; } };
 }
-const deps = (f, over = {}) => ({ objects: f.objects, scan: async () => ({ status: 'CLEAN' }), propertyRole: async (u, p) => (p === 'p1' ? 'OWNER' : p === 'pv' ? 'VIEWER' : null), candidateExists: async (u, c) => c === 'c1' && u === 'u1', now: () => new Date('2026-11-25T12:00:00Z'), ...over });
+const deps = (f, over = {}) => ({ objects: f.objects, scan: async () => ({ status: 'CLEAN' }), extractPdf: async () => ({ pages: [{ page: 1, text: 'Home inspection summary.' }], pageCount: 1, truncated: false, sourceKind: 'TEXT_LAYER' }), propertyRole: async (u, p) => (p === 'p1' ? 'OWNER' : p === 'pv' ? 'VIEWER' : null), candidateExists: async (u, c) => c === 'c1' && u === 'u1', now: () => new Date('2026-11-25T12:00:00Z'), ...over });
 const file = (buffer, name = 'a.pdf', mimetype = 'application/pdf') => ({ originalname: name, mimetype, buffer });
 const up = (f, o = {}, d = {}) => attachmentService.upload('u1', { scopeKind: 'PROPERTY', scopeId: 'p1', file: file(PDF), ...o }, deps(f, d));
 

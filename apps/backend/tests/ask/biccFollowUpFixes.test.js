@@ -30,11 +30,11 @@ test('saved preferences are applied and disclosed ONLY when they govern the oper
   assert.deepEqual(unrelated.appliedCategories, []);
   assert.equal(unrelated.result.blocks.some((b) => b.type === 'PREFERENCE_REFERENCE'), false);
 
-  // Related operation (MAINTENANCE_STATUS): both preferences apply, modify the summary, and emit PREFERENCE_REFERENCE.
+  // Related operation (MAINTENANCE_STATUS) mentioning HVAC: both preferences apply.
   const related = applySavedPreferencesToResult({
     operationId: 'MAINTENANCE_STATUS',
-    routingMessage: 'What maintenance is due?',
-    result: summaryResult('Two tasks are pending.'),
+    routingMessage: 'What HVAC maintenance is due?',
+    result: summaryResult('Two HVAC tasks are pending.'),
     activePreferences: prefs,
   });
   assert.deepEqual(related.appliedCategories, ['DIY_HIRE', 'PREFERRED_VENDOR']);
@@ -42,6 +42,16 @@ test('saved preferences are applied and disclosed ONLY when they govern the oper
   assert.match(related.result.blocks[0].body, /Acme HVAC/);
   const refs = related.result.blocks.filter((b) => b.type === 'PREFERENCE_REFERENCE');
   assert.equal(refs.length, 2);
+
+  // Unrelated trade (plumbing task with HVAC preferred vendor): DIY_HIRE applies, HVAC vendor does NOT.
+  const wrongTrade = applySavedPreferencesToResult({
+    operationId: 'MAINTENANCE_STATUS',
+    routingMessage: 'What plumbing maintenance is due?',
+    result: summaryResult('Fix kitchen sink trap.'),
+    activePreferences: prefs,
+  });
+  assert.deepEqual(wrongTrade.appliedCategories, ['DIY_HIRE']);
+  assert.doesNotMatch(wrongTrade.result.blocks[0].body, /Acme HVAC/);
 });
 
 test('BUDGET_THRESHOLD flags figures above the saved threshold and CONCISE condenses verbose summaries', () => {
@@ -60,7 +70,7 @@ test('BUDGET_THRESHOLD flags figures above the saved threshold and CONCISE conde
   assert.match(out.result.blocks[0].body, /exceed your saved \$1,500 threshold/);
 });
 
-test('D04 screening fails closed on encrypted PDFs and screens extracted PDF text', () => {
+test('D04 screening fails closed on encrypted, parse-failed, or unscreenable scanned PDFs and screens extracted PDF text', () => {
   const encrypted = screenSensitiveAttachment({
     fileName: 'scan.pdf',
     bytes: Buffer.from('%PDF-1.7\n1 0 obj << /Encrypt 2 0 R >> endobj'),
@@ -68,6 +78,25 @@ test('D04 screening fails closed on encrypted PDFs and screens extracted PDF tex
   });
   assert.equal(encrypted.allowed, false);
   assert.equal(encrypted.classification, 'UNCERTAIN');
+
+  const parseFailed = screenSensitiveAttachment({
+    fileName: 'corrupt.pdf',
+    bytes: Buffer.from('%PDF-1.7\ngarbage'),
+    type: 'application/pdf',
+    parseFailed: true,
+  });
+  assert.equal(parseFailed.allowed, false);
+  assert.equal(parseFailed.classification, 'UNCERTAIN');
+
+  const unscreenableScan = screenSensitiveAttachment({
+    fileName: 'document.pdf',
+    bytes: Buffer.from('%PDF-1.7\nimage-only-stream'),
+    type: 'application/pdf',
+    ocrAttempted: true,
+    extractedText: null,
+  });
+  assert.equal(unscreenableScan.allowed, false);
+  assert.equal(unscreenableScan.classification, 'UNCERTAIN');
 
   const compressedText = screenSensitiveAttachment({
     fileName: 'scan.pdf',
