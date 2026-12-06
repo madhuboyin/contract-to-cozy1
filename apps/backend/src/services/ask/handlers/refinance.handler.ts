@@ -693,7 +693,8 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   }
   blocks.push({
     type: 'EVIDENCE', id: 'break-even-evidence', title: 'Sources used',
-    items: dto.meta.dataSources.map((source) => ({ label: source, source: 'Break-Even', observedAt: dto.meta.generatedAt })),
+    // A source label can carry an internal constant (the ownership-cost lens, OPERATING_EXPENSE), which the answer check rightly refuses to show.
+    items: dto.meta.dataSources.map((source) => ({ label: source.replace(/\b[A-Z]{3,}(?:_[A-Z0-9]+)+\b/g, (token) => token.toLowerCase().replace(/_/g, ' ')), source: 'Break-Even', observedAt: dto.meta.generatedAt })),
   }, {
     type: 'BOUNDARY', id: 'break-even-boundary', title: 'Planning projection, not an appraisal or financial advice',
     body: 'Appreciation and cost growth are modeled assumptions. Actual value, taxes, insurance, maintenance and selling costs will differ; an appraisal or a professional can tell you what the home is worth today.',

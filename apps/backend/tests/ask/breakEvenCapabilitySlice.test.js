@@ -219,3 +219,11 @@ test('several service disclosures are one note per line, so the limitation can r
   const result = breakEvenAnalysisFromDto(dto({ meta: { ...dto().meta, notes: ['First note.', 'Second note.', '  '] } }), 'p1');
   assert.equal(result.blocks.find((block) => block.type === 'LIMITATION').body, 'First note.\nSecond note.');
 });
+
+test('a source label carrying an internal constant is shown in plain words and the answer passes the trust check', () => {
+  const result = breakEvenAnalysisFromDto(dto({ meta: { ...dto().meta, dataSources: ['Ownership-cost lens: OPERATING_EXPENSE', 'Property latest appraisal'] } }), 'p1');
+  const labels = result.blocks.find((block) => block.id === 'break-even-evidence').items.map((item) => item.label);
+  assert.equal(labels[0], 'Ownership-cost lens: operating expense');
+  const { result: validated } = validateAskAnswerTrust({ question: 'Show my home break-even analysis.', operationId: 'BREAK_EVEN_ANALYSIS', result, propertyId: 'p1' });
+  assert.notEqual(validated.reasonCode, 'ASK_ANSWER_TRUST_FAILED');
+});
