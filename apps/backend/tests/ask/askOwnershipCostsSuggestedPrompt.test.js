@@ -82,7 +82,7 @@ test('canonical ownership-cost outcomes pass initial and clarified trust', () =>
           [completedAskAuthoritativeSourceEvidence('OWNERSHIP_COSTS')],
         ),
       });
-      assert.equal(validation.semantic.outcome, 'PASS');
+      assert.equal(validation.semantic, null, 'a homeowner-confirmed operation skips the relevance score');
       assert.equal(validation.result.status, status);
     }
   }

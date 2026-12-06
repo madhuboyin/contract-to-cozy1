@@ -383,7 +383,9 @@ export function validateAskAnswerTrustPipeline(input: {
   provisionalRead?: boolean;
 }): { result: AskOperationResult; trust: AskAnswerTrustResult; semantic: AskSemanticAnswerRelevanceResult | null; repaired: boolean } {
   const deterministic = validateAskAnswerTrust(input);
-  if (!input.semanticEnabled || (input.routedDeterministically && isAskHonestLimitationResult(deterministic.result))) return { ...deterministic, semantic: null };
+  // A matched routing rule or a homeowner-chosen operation already decided which operation answers; the relevance score only second-guesses a guess, so it does not run
+  // (owner ruling 2026-12-05: with it, correctly routed answers such as "What needs my attention?" were withheld). The structural trust checks above still ran.
+  if (!input.semanticEnabled || input.routedDeterministically || input.operationConfirmedByUser) return { ...deterministic, semantic: null };
   const semantic = validateAskSemanticAnswerRelevance({
     question: input.question,
     operationId: input.operationId,

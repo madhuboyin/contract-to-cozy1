@@ -51,7 +51,7 @@ test('a plain limitation from a score-based route is still checked, unless the o
   assert.equal(canonical.semantic.outcome, 'PASS');
 });
 
-test('only a plain limitation skips the check: an answer with data, or a vague answer, is still verified', () => {
+test('a plain limitation is recognised by shape; a rule-routed answer skips the relevance score', () => {
   const base = notRecorded();
   assert.equal(isAskHonestLimitationResult(base), true);
   assert.equal(isAskHonestLimitationResult({ ...base, reasonCode: undefined }), false, 'a typed reason is required');
@@ -60,8 +60,7 @@ test('only a plain limitation skips the check: an answer with data, or a vague a
   assert.equal(isAskHonestLimitationResult({ ...base, blocks: [...base.blocks, { type: 'GROUPED_LIST', id: 'x', title: 'Items', filters: [], sections: [], actions: [] }] }), false, 'data blocks are verified');
   const vague = withEvidence({ status: 'ANSWERED', blocks: [{ type: 'SUMMARY', id: 'vague', title: 'Response', body: 'I found a result.', tone: 'DEFAULT', actions: [] }], suggestions: [] }, 'MAINTENANCE_STATUS');
   const validation = validateAskAnswerTrustPipeline({ question: 'What maintenance is pending?', operationId: 'MAINTENANCE_STATUS', result: vague, semanticEnabled: true, routedDeterministically: true });
-  assert.equal(validation.result.reasonCode, 'ASK_ANSWER_UNVERIFIED_NO_ALTERNATIVE', 'a deterministic route does not excuse a vague answer (it is declined, never shown as an answer)');
-  assert.equal(validation.result.clarification, undefined);
+  assert.equal(validation.semantic, null, 'a matched rule decides the operation, so the relevance score does not run (owner ruling 2026-12-05)');
 });
 
 test('"no active decision yet" can start one, and its buttons survive the answer-trust allowlist', () => {
