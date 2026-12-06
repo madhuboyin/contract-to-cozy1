@@ -224,6 +224,7 @@ import { validateDecisionThreadTransitionContract } from './services/decisionPla
 import { validateHomeIntelligenceGraphEdges } from './services/decisionPlatform/homeIntelligenceGraph';
 import { validateIntelligenceRegistries } from './services/intelligence';
 import { warnAboutDiyTemplateRevisionState } from './services/diyTemplateRevisionStartupCheck';
+import { prewarmFhfaDataset } from './services/appreciationIndex.service';
 import { assertDiyCompletionEventTypeAvailable } from './services/diyCompletionStartupCheck';
 import { validateEnvelopeRegistry } from './services/intelligenceEnvelope';
 import {
@@ -804,6 +805,8 @@ async function startServer(): Promise<void> {
   logger.info(`📚 API Docs: http://localhost:${PORT}/api/docs`);
   // Warn (never block) if the DIY template revision backfill has not been run; see docs/operations/DIY_TEMPLATE_REVISIONS_ROLLOUT.md.
   void warnAboutDiyTemplateRevisionState();
+  // The national home-price data is large; load it now so Break-Even never waits for it.
+  prewarmFhfaDataset((error) => logger.warn({ err: error }, 'FHFA home-price pre-warm failed; Break-Even will use its bounded first-load fallback'));
   if (isEmailVerificationDisabled()) {
     logger.warn(
       { configKey: APP_CONFIG_KEYS.disableEmailVerification },

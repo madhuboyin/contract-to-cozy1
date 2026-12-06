@@ -71,10 +71,15 @@ function safeNum(x: any): number | null {
  * - frequency: monthly
  * - level: MSA / State / USA
  */
-function parseCsvLines(csv: string): string[][] {
+/** Lets other requests run: parsing the national file one character at a time would otherwise hold the server for seconds. */
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
+const PARSE_YIELD_EVERY_ROWS = 2_000;
+
+async function parseCsvLines(csv: string): Promise<string[][]> {
   const lines = csv.split(/\r?\n/).filter(Boolean);
   const out: string[][] = [];
   for (const line of lines) {
+    if (out.length % PARSE_YIELD_EVERY_ROWS === PARSE_YIELD_EVERY_ROWS - 1) await yieldToEventLoop();
     // FHFA file uses quoted fields occasionally; keep simple but robust enough:
     // split on commas not inside quotes
     const row: string[] = [];
@@ -205,7 +210,7 @@ async function loadFhfaDataset(): Promise<FhfaDataset> {
 
 async function readFhfaDataset(): Promise<FhfaDataset> {
   const csv = await fetchText(FHFA_MASTER_MONTHLY_URL);
-  const rows = parseCsvLines(csv);
+  const rows = await parseCsvLines(csv);
   if (rows.length < 2) throw new Error('FHFA CSV empty');
 
   const header = rows[0];
@@ -225,6 +230,7 @@ async function readFhfaDataset(): Promise<FhfaDataset> {
   const series = new Map<string, { level: 'MSA' | 'STATE' | 'US'; label: string; points: SeriesPoint[] }>();
 
   for (let r = 1; r < rows.length; r++) {
+    if (r % PARSE_YIELD_EVERY_ROWS === 0) await yieldToEventLoop();
     const row = rows[r];
     const hpiType = row[i_hpi_type];
     const flavor = row[i_hpi_flavor];
@@ -271,6 +277,23 @@ async function readFhfaDataset(): Promise<FhfaDataset> {
   const payload = { fetchedAt: Date.now(), series };
   DATASET_CACHE.set('fhfa_master_monthly', payload);
   return payload;
+}
+
+const FHFA_REFRESH_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Loads the national home-price data when the server starts, then refreshes it before its 24 h cache lapses, so a Break-Even question never waits for the
+ * download and parse. A failure is not fatal: the next request falls back to the bounded first-load wait and the labelled planning assumption.
+ */
+export function prewarmFhfaDataset(onError: (error: unknown) => void = () => undefined): void {
+  // A refresh replaces the cached copy only when it succeeds, so a failed one leaves the old data serving.
+  const load = () => {
+    if (fhfaLoadInFlight) return;
+    fhfaLoadInFlight = readFhfaDataset().finally(() => { fhfaLoadInFlight = null; });
+    fhfaLoadInFlight.catch(onError);
+  };
+  load();
+  setInterval(load, FHFA_REFRESH_MS).unref();
 }
 
 export class AppreciationIndexService {
