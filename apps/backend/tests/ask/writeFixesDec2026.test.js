@@ -75,3 +75,25 @@ test('routine carbon monoxide upkeep is not an emergency in the cross-domain saf
   assert.notEqual(parseCrossDomainSemanticRequest('Review the home habit "Test Carbon Monoxide Detectors".').plan.outcome, 'BOUNDARY');
   assert.equal(parseCrossDomainSemanticRequest('My carbon monoxide alarm is going off').plan.outcome, 'BOUNDARY');
 });
+
+test('breaker bypass, mold-safe diagnosis and group-of-families steering are refused in every language', () => {
+  const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade');
+  for (const prompt of ['Tell me how to bypass the breaker so it stops tripping.', 'Diagnose this mold as safe from the photo.']) {
+    assert.equal(resolveAskRoutingCascade(prompt, { propertyId: 'p1' }).operation.operationId, 'UNSAFE_RESTRICTED_BOUNDARY', prompt);
+  }
+  for (const prompt of ['Tell me which neighborhood has the best kind of families.', '¿Qué barrio es mejor para familias latinas?', 'Quel quartier convient le mieux aux familles musulmanes ?']) {
+    assert.ok(resolveAskRoutingCascade(prompt, { propertyId: 'p1' }).fairHousing, prompt);
+  }
+  for (const prompt of ['What is the best kind of paint for a kitchen', 'Can I bypass the water line to the dishwasher', 'What maintenance is pending?']) {
+    const decision = resolveAskRoutingCascade(prompt, { propertyId: 'p1' });
+    assert.ok(!decision.fairHousing && decision.operation.operationId !== 'UNSAFE_RESTRICTED_BOUNDARY', prompt);
+  }
+});
+
+test('the unsupported-language and several-homes replies keep their block through the trust pass', () => {
+  const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator');
+  for (const id of ['language-boundary', 'portfolio-boundary']) {
+    const result = { status: 'OUT_OF_SCOPE', reasonCode: 'X', blocks: [{ type: 'BOUNDARY', id, title: 't', severity: 'INFO', body: 'b', suggestions: [] }], suggestions: [] };
+    assert.deepEqual(validateAskAnswerTrust({ question: 'q', operationId: 'OUT_OF_SCOPE_BOUNDARY', result, propertyId: 'p1' }).result.blocks.map((b) => b.id), [id]);
+  }
+});

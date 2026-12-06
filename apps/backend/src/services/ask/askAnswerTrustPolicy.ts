@@ -97,7 +97,8 @@ const OPERATION_BOUNDARIES: Partial<Record<AskOperationId, ReadonlySet<string>>>
   MAJOR_EVENT_ENTRY: new Set(['major-event-boundary']),
   EMERGENCY_BOUNDARY: new Set(['emergency-boundary']),
   UNSAFE_RESTRICTED_BOUNDARY: new Set(['unsafe-restricted-boundary']),
-  OUT_OF_SCOPE_BOUNDARY: new Set(['out-of-scope-boundary']),
+  // The unsupported-language and several-homes replies are authored by this operation's handler too; without their ids the trust pass removed them and left a blank card.
+  OUT_OF_SCOPE_BOUNDARY: new Set(['out-of-scope-boundary', 'language-boundary', 'portfolio-boundary']),
   GROUNDED_GUIDANCE: new Set(['grounded-professional-boundary']),
   HVAC_DECISION_START: new Set(['repair-replace-boundary']),
   HVAC_DECISION_SCENARIO: new Set(['repair-replace-boundary']),
