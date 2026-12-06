@@ -398,7 +398,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   PERMIT_TRACKER_STATUS: new Set(['permit-tracker-add', 'permit-tracker-edit', 'permit-tracker-remove', 'permit-fetch-records', 'permit-flags-scan', 'permit-flag-add', 'permit-flag-research', 'permit-flag-remediate', 'permit-inspection-add', 'permit-inspection-update', 'permit-inspection-remove', 'permit-flag-resolve', 'permit-official-status', 'permit-fetch-status', 'permit-disclosure-export', 'permit-disclosure-status']),
   COMMUNITY_UPDATES: new Set(['community-show-all', 'community-show-events', 'community-show-alerts', 'community-show-trash']),
   // The comparison answer offers Start a comparison / Record my decision, and the review answer offers Review my coverage, to a contributor or owner.
-  COVERAGE_COMPARISON_STATUS: new Set(['coverage-start-comparison', 'coverage-record-decision', 'coverage-add-quote']),
+  COVERAGE_COMPARISON_STATUS: new Set(['coverage-start-comparison', 'coverage-record-decision', 'coverage-add-quote', 'coverage-policy-upload']),
   COVERAGE_REVIEW_STATUS: new Set(['coverage-generate-review', 'coverage-analysis-run-property', 'insurance-policy-add', 'coverage-policy-upload', 'coverage-review-pending-facts']),
   // Confirm / Reject on a policy fact read from a declarations page; the confirmation card still follows.
   DOCUMENT_PROMOTION_REVIEW: new Set(['document-promotion-confirm', 'document-promotion-reject']),

@@ -74,7 +74,7 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
     // home's canonical owner profile, so widening this later needs no backend change. Refreshing before the upload would only repeat the same answer.
     actions: canGenerate && pendingFactCount > 0
       ? [{ id: COVERAGE_PENDING_FACTS_ACTION_ID, label: `Confirm ${pendingFactCount === 1 ? 'the detail' : `${pendingFactCount} details`} from your policy`, interactionType: 'START_WORKFLOW' as const, message: 'Show document facts waiting for review', operationId: 'DOCUMENT_PROMOTION_REVIEW' as const, style: 'PRIMARY' as const }, ...generate.map((action) => ({ ...action, style: 'SECONDARY' as const }))]
-      : canAddPolicy && !review.policyTerm && review.overallState !== 'CONFLICTED'
+      : canAddPolicy && read.isCurrent && !review.policyTerm && review.overallState !== 'CONFLICTED'
       ? [{ id: COVERAGE_POLICY_UPLOAD_ACTION_ID, label: 'Upload a declarations page', interactionType: 'OPEN_FILE_INTAKE' as const, intakeKind: 'INSURANCE_POLICY' as const, style: 'PRIMARY' as const }, ...generate.map((action) => ({ ...action, style: 'SECONDARY' as const }))]
       : generate,
   }];
@@ -83,7 +83,9 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
   } else if (questions.length) {
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'coverage-review-questions', title: 'Questions to review',
-      description: 'Each rests on a fact confirmed on your policy; what is missing is listed with it.',
+      description: !review.policyTerm ? 'No confirmed policy details back these yet; what is missing is listed with each.'
+        : read.isCurrent ? 'Each rests on a fact confirmed on your policy; what is missing is listed with it.'
+          : 'These come from an earlier version of your policy facts. Refresh the review to check them again.',
       sections: [{
         id: 'coverage-review-questions-all', title: 'Questions', count: questions.length,
         items: questions.map((question) => {
@@ -94,7 +96,7 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
             meta: [question.questionType === 'GENERAL' ? 'General question' : 'About a confirmed fact', ...(missing.length ? [`Missing: ${missing.join(', ')}`] : []), question.professionalBoundary].slice(0, 4),
             status: null, href: null,
             // With no policy term on file the question asks for the policy itself; Ask's own Add flow is the way to supply it (home-record owner only).
-            ...(canAddPolicy && question.plainLanguageQuestion === ADD_POLICY_TERM_QUESTION ? { actions: [addPolicyAction()] } : {}),
+            ...(canAddPolicy && read.isCurrent && question.plainLanguageQuestion === ADD_POLICY_TERM_QUESTION ? { actions: [addPolicyAction()] } : {}),
           };
         }),
       }],

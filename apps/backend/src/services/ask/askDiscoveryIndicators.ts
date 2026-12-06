@@ -66,7 +66,7 @@ export async function loadAskDiscoveryIndicators(
       const feed = await input.feed;
       const ids = attentionActionIds(feed.actions);
       const suppressed = ids.length ? await getSuppressedHomeActionIds({ userId, propertyId, homeActionIds: ids }) : new Set<string>();
-      return { label: 'need attention', value: countAttentionActions(feed.actions, suppressed), sourceVersion: `${HOME_CARE_INDICATOR_SOURCE}@${feed.generatedAt}`, freshness: 'CURRENT' as const };
+      return { label: 'now or soon', value: countAttentionActions(feed.actions, suppressed), sourceVersion: `${HOME_CARE_INDICATOR_SOURCE}@${feed.generatedAt}`, freshness: 'CURRENT' as const };
     }),
     omit('DIY_PROJECTS', async () => ({
       label: 'active', value: await diyService.countActiveProjects(propertyId), sourceVersion: DIY_INDICATOR_SOURCE, freshness: 'CURRENT' as const,

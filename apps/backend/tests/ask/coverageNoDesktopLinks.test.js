@@ -59,12 +59,12 @@ test('a viewer sees coverage records without mutation controls', async () => {
   assert.equal(row.actions, undefined);
 });
 
-test('with no verified policy the comparison says adding one is not available in Ask, and links nowhere', async () => {
+test('with no verified policy the comparison offers the owner the declarations upload, and links nowhere', async () => {
   comparisonService.findCoverageComparison = async () => ({ state: 'BASELINE_REQUIRED' });
   const result = await capabilityInvoke('COVERAGE_COMPARISON_STATUS', { userId: 'u1', propertyId: 'p1', message: 'Should I switch my home insurance?' }, access());
   assert.equal(result.reasonCode, 'COVERAGE_COMPARISON_BASELINE_REQUIRED');
-  assert.deepEqual(result.blocks[0].actions, []);
-  assert.match(result.blocks[0].body, /not currently available in Ask/);
+  assert.deepEqual(result.blocks[0].actions.map((action) => [action.id, action.intakeKind]), [['coverage-policy-upload', 'INSURANCE_POLICY']]);
+  assert.match(result.blocks[0].body, /Upload your declarations page/);
   assert.equal(JSON.stringify(result).includes('/dashboard/'), false);
 });
 

@@ -180,6 +180,7 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
         : `${report.criticalCount} critical and ${report.highRiskCount} high risk.`,
       unlinkedForDocuments ? `${unlinkedForDocuments} appliance${unlinkedForDocuments === 1 ? ' has' : 's have'} no inventory record linked, so documents could not be checked for ${unlinkedForDocuments === 1 ? 'it' : 'them'}.` : null,
       report.criticalCount + report.highRiskCount ? `Replacing those would cost an estimated ${wholeDollars(report.estimatedTotalCost)}.` : null,
+      'This risk is estimated from each appliance’s age; the Status Board rates recorded condition, so the two can differ.',
       'Replacement model suggestions are not currently available in Ask.',
     ].filter(Boolean).join(' '),
     tone: report.criticalCount + report.highRiskCount ? 'CAUTION' : 'DEFAULT',

@@ -682,7 +682,7 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
   }
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'home-change-summary',
-    title: `${changeBlocks.length} important change${changeBlocks.length === 1 ? '' : 's'} from the last 30 days`,
+    title: recentChangesTitle(changeBlocks.map((block) => (block as { materiality?: string }).materiality)),
     body: 'These are recent updates that may affect your home, priorities, or recommendations. For older recorded repairs, improvements, purchases, inspections, and claims, use Home Timeline.',
     tone: 'DEFAULT', actions: [],
   }, ...changeBlocks];
@@ -692,6 +692,15 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
     blocks,
     suggestions: [],
   };
+}
+
+/** "Important" is said only of changes marked important or urgent, the same ones the home screen counts. */
+export function recentChangesTitle(materialities: ReadonlyArray<string | undefined>): string {
+  const total = materialities.length;
+  const important = materialities.filter((value) => value === 'IMPORTANT' || value === 'URGENT').length;
+  const noun = total === 1 ? 'change' : 'changes';
+  if (important === total) return `${total} important ${noun} from the last 30 days`;
+  return `${total} recent ${noun} from the last 30 days${important ? `, ${important} marked important` : ''}`;
 }
 
 function emergencyResult(): AskOperationResult {

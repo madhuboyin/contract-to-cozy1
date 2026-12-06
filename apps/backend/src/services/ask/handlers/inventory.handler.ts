@@ -119,7 +119,7 @@ export function inventoryCalmCopy(counts: {
   ];
   return shownCount < matchCount
     ? { headline, supportLine: `Showing the first ${shownCount}. Each row reflects your inventory record.`, chips }
-    : { headline, chips };
+    : missingCount > 0 ? { headline, supportLine: 'These are details on individual items. Home record completeness is scored separately.', chips } : { headline, chips };
 }
 
 // ACUI I-2 (FRD v1.122): Inventory filters as a governed refinement. Same continuity model as Maintenance and Buyer Deadlines: a

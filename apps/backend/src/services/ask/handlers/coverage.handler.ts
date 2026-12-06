@@ -291,9 +291,13 @@ async function coverageComparisonStatusResult(userId: string, propertyId: string
         type: 'SUMMARY',
         id: 'coverage-comparison-baseline-required',
         title: 'No verified policy on file yet',
-        body: 'Coverage comparison needs a verified current insurance policy term before it can compare anything against it. Adding and verifying a policy is not currently available in Ask.',
+        body: isOwner
+          ? 'Coverage comparison needs a confirmed current policy before it can compare anything against it. Upload your declarations page, confirm the details read from it, then compare again.'
+          : 'Coverage comparison needs a confirmed current policy before it can compare anything against it. The home record’s owner can upload the declarations page.',
         tone: 'DEFAULT',
-        actions: [],
+        actions: isOwner
+          ? [{ id: 'coverage-policy-upload', label: 'Upload a declarations page', interactionType: 'OPEN_FILE_INTAKE' as const, intakeKind: 'INSURANCE_POLICY' as const, style: 'PRIMARY' as const }]
+          : [],
       }],
       suggestions: [],
     };

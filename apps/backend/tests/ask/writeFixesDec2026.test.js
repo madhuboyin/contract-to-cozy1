@@ -47,3 +47,10 @@ test('a repair-or-replace question that names no recorded item is not answered a
   assert.deepEqual([...vague.activeEntityIds], []);
   assert.equal(run('should I repair or replace my furnace').status, 'ANSWERED');
 });
+
+test('"important" is said only of changes marked important or urgent', () => {
+  const { recentChangesTitle } = require('../../src/services/ask/handlers/miscHandlers.handler');
+  assert.equal(recentChangesTitle(['IMPORTANT', 'URGENT']), '2 important changes from the last 30 days');
+  assert.equal(recentChangesTitle(['IMPORTANT', 'URGENT', 'ROUTINE']), '3 recent changes from the last 30 days, 2 marked important');
+  assert.equal(recentChangesTitle(['ROUTINE']), '1 recent change from the last 30 days');
+});

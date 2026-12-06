@@ -7,14 +7,14 @@
 
 ## Fix status (December 5, 2026)
 
-Commits `f3988f4a`, `64da6b8c`, `45ed9d80` (F3 is in `297412d0`). Checked by unit tests, typecheck and a frontend build only: nothing was run in a browser or against a database after fixing, and production changes only on the next deploy.
+Fix commits: `f3988f4a`, `64da6b8c`, `45ed9d80`, the follow-up commit that added this table, plus `297412d0` (F3) and `e35ff58f` (F4, F10, F12 and part of F11), which were made separately. Checked by unit tests, typecheck and a frontend build only: nothing was run in a browser or against a database after fixing, and production changes only on the next deploy.
 
 | Status | Findings |
 |---|---|
-| Fixed | F3, F11, F14, F15, W1, W2, W4, W5, W7, W9, W10, W11, W12 |
-| Partly fixed | W3 (the message now names the missing fact), W8 (wording, task notes, estimated cost; layout points open), W13 (rename prefill kept: it is deliberate) |
-| Open, needs production logs | F1, F2, F4, F13 (F1/F2/F4 cause not diagnosed) |
-| Open | F5, F6, F7, F8, F9, F10, F12, F16, F17, F18, W6 |
+| Fixed | F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F14, F15, W1, W2, W4, W5, W6, W7, W9, W10, W11, W12 |
+| Partly fixed | W3 (the message now names the missing fact), W8 (task drawer footer size open), W13 (rename prefill kept: it is deliberate) |
+| Open, needs production logs or a live look | F1, F2, F13 |
+| Not changed | F16 ("Main" is the home's saved name), F17 (tools are offered and say they have no data), F18 (monitoring source health, not application code) |
 
 ## Summary
 

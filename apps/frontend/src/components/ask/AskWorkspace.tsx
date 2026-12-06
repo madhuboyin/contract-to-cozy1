@@ -217,6 +217,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   useEffect(() => {
     if (loading && conversationScrollRef.current) conversationScrollRef.current.scrollTo({ top: conversationScrollRef.current.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [loading]);
+  const justUpdatedStatus = executions.find((execution) => execution.executionId === justUpdatedExecutionId)?.status;
   useEffect(() => {
     if (!justUpdatedExecutionId || loading) return;
     const timeout = window.setTimeout(() => {
@@ -227,7 +228,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
       if (target && container) container.scrollTo({ top: container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - 16, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }, 50);
     return () => window.clearTimeout(timeout);
-  }, [justUpdatedExecutionId, loading]);
+  }, [justUpdatedExecutionId, justUpdatedStatus, loading]); // the status too: a form that becomes a review keeps its id
   useEffect(() => { if (mode === 'panel') window.setTimeout(() => textareaRef.current?.focus(), 80); }, [mode]);
   useEffect(() => {
     const textarea = textareaRef.current;
