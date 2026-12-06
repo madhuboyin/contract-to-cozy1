@@ -10,6 +10,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { APIError } from '../../../middleware/error.middleware';
+import { InventoryService } from '../../inventory.service';
 import { COVERAGE_CHECK_STEP_KEYS, COVERAGE_CHECK_TOOL_KEY, coverageScopeForBinding, resolveCoverageCheckBinding, runCoverageAnalysisWithEffects } from '../../coverageAnalysisOperations';
 import { GUIDANCE_STEP_REFUSAL_TEXT, launchedGuidanceStepId, resolveGuidanceStepBinding } from '../support/guidanceStepBinding';
 import {
@@ -53,8 +54,14 @@ const PLANNING_LABELS: Record<string, string> = {
   ACTIVE_PROTECTION_RECORDED: 'Protection is already recorded for this item', REPLACEMENT_HORIZON_SHORT: 'It may be replaced soon, so coverage has little time to pay off', COMPARE_COST_INPUTS: 'Compare the plan\'s cost with the numbers below',
 };
 interface ItemRow { id: string; name: string; coverageState: string; updatedAt: Date }
+// coverageState is derived from the item, its coverage records and responsibilities; it is not a column.
 async function loadItem(propertyId: string, itemId: string): Promise<ItemRow | null> {
-  return (prisma as any).inventoryItem.findFirst({ where: { id: itemId, propertyId }, select: { id: true, name: true, coverageState: true, updatedAt: true } });
+  try {
+    return await new InventoryService().getItem(propertyId, itemId);
+  } catch (error) {
+    if (error instanceof APIError && error.code === 'ITEM_NOT_FOUND') return null;
+    throw error;
+  }
 }
 async function itemRunVersion(propertyId: string, item: ItemRow): Promise<string> {
   const latest = await (prisma as any).coverageAnalysis.findFirst({ where: { propertyId, inventoryItemId: item.id }, orderBy: { computedAt: 'desc' }, select: { id: true } });

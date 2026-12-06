@@ -12,8 +12,8 @@ A browser retest after deploying `bf05edbf` showed that several items earlier ma
 | Status | Findings |
 |---|---|
 | Confirmed in the browser after deploy | F15, W1, W2, W9 (F5, F8 wording visible) |
-| Fixed in `27258379`, not yet retested | F1 (estimate and recommendation answers), F2 (long-label "can't be displayed" only), F6, F7, F11, W11 |
-| Still failing after the retest, not fixed | F2 (typed sentences asking what was meant), F4, F10 (only some labels reworded), W8 scroll, W12, Claims and Emergency Help "can't be displayed" |
+| Fixed in `27258379`, not yet retested | F1 (estimate and recommendation answers), F2 (long-label "can't be displayed" only), F6, F7, F11, W11; W12 fixed after its production log, not yet retested |
+| Still failing after the retest, not fixed | F2 (typed sentences asking what was meant), F4, F10 (only some labels reworded), W8 scroll, Claims and Emergency Help "can't be displayed" |
 | Fixed in code, not retested | F3, F9, F12, F14, W3 (partly), W4, W5, W6, W7, W10, W13 (partly) |
 | Open | F13 |
 | Not changed | F16, F17, F18 |

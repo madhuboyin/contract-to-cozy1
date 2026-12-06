@@ -238,7 +238,10 @@ test('item coverage comparison (FRD v1.492): the form, a review of exactly the n
   const s = require('../../src/services/ask/support/coverageAnalysisRun.ts');
   const { itemAnalysisResult } = require('../../src/services/ask/handlers/coverageAnalysisRun.handler.ts');
   let item = { id: 'item-1', name: 'Water heater', coverageState: 'MISSING', updatedAt: new Date('2026-10-01T00:00:00Z') };
-  prisma.inventoryItem = { findFirst: async (args) => (args.where.id === item.id ? item : null) };
+  InventoryService.prototype.getItem = async function (_propertyId, itemId) {
+    if (itemId !== item.id) throw new APIError('Inventory item not found', 404, 'ITEM_NOT_FOUND');
+    return item;
+  };
   prisma.coverageAnalysis = { findFirst: async () => null };
   CoverageIntelligenceService.prototype.runItemAnalysis = async function (...args) { runs.push(['item', ...args]); return { ...ANALYSIS, id: 'an-item', warranty: { expectedNetImpactUsd: -120, expectedAnnualRepairRiskUsd: 180, breakEvenMonths: 18.4, planningState: 'COMPARE_COST_INPUTS' } }; };
   const own = (over = {}) => ({ surface: 'ASK_PAGE', operationId: OP, actionId: s.COVERAGE_ITEM_ANALYSIS_ACTION_ID, entityType: 'INVENTORY_ITEM', entityId: 'item-1', ...over });
