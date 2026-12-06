@@ -30,7 +30,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "UNSAFE_RESTRICTED_BOUNDARY",
   "confidence": 0.99,
   "order": 1,
-  "hash": "1a38606435319371",
+  "hash": "137d9e682f541a3e",
   "condition": "unsafeRestrictedPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:unsafeRestrictedPattern"
@@ -693,22 +693,35 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   ]
  },
  {
+  "id": "DET_REPLACEMENT_GUIDANCE_04",
+  "operationId": "REPLACEMENT_GUIDANCE",
+  "confidence": 0.9,
+  "order": 53,
+  "hash": "ff5b11b7747fa7cf",
+  "condition": "undecidedChoiceTaskPattern.test(message) && /\\b(?:repair|replac\\w*)\\b/i.test(message) && !explicitCapabilityPattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:explicitCapabilityPattern",
+   "askOperationRegistry.ts:undecidedChoiceTaskPattern"
+  ]
+ },
+ {
   "id": "DET_MAINTENANCE_TASK_CREATE_02",
   "operationId": "MAINTENANCE_TASK_CREATE",
   "confidence": 0.97,
-  "order": 53,
-  "hash": "ae0d70cd72b09585",
-  "condition": "maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message)",
+  "order": 54,
+  "hash": "4f7bdd7eb884ce94",
+  "condition": "maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message) && !undecidedChoiceTaskPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
-   "askOperationRegistry.ts:maintenanceTaskCreateShapePattern"
+   "askOperationRegistry.ts:maintenanceTaskCreateShapePattern",
+   "askOperationRegistry.ts:undecidedChoiceTaskPattern"
   ]
  },
  {
   "id": "DET_INVENTORY_ITEM_CREATE_01",
   "operationId": "INVENTORY_ITEM_CREATE",
   "confidence": 0.97,
-  "order": 54,
+  "order": 55,
   "hash": "96d7411978a8a627",
   "condition": "inventoryCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
@@ -721,7 +734,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MAINTENANCE_TASK_COMPLETE_01",
   "operationId": "MAINTENANCE_TASK_COMPLETE",
   "confidence": 0.97,
-  "order": 55,
+  "order": 56,
   "hash": "04df5b35f738593e",
   "condition": "(maintenanceCompletePattern.test(message) || maintenanceCompletePassivePattern.test(message)) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -734,7 +747,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MAINTENANCE_TASK_UPDATE_01",
   "operationId": "MAINTENANCE_TASK_UPDATE",
   "confidence": 0.97,
-  "order": 56,
+  "order": 57,
   "hash": "570f618a7345836c",
   "condition": "(maintenanceUpdatePattern.test(message) || maintenanceCostEditPattern.test(message)) && !remindMeToPattern.test(message) && !hypothetical...",
   "references": [
@@ -748,7 +761,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_GUIDANCE_JOURNEY_CREATE_01",
   "operationId": "GUIDANCE_JOURNEY_CREATE",
   "confidence": 0.97,
-  "order": 57,
+  "order": 58,
   "hash": "22137463dd3db580",
   "condition": "guidanceJourneyCreatePattern.test(message)",
   "references": [
@@ -759,7 +772,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NEGOTIATION_SHIELD_CASE_START_01",
   "operationId": "NEGOTIATION_SHIELD_CASE_START",
   "confidence": 0.96,
-  "order": 58,
+  "order": 59,
   "hash": "232943cfd8d52c7e",
   "condition": "isNegotiationShieldStartRequest(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -772,7 +785,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NEGOTIATION_SHIELD_CASES_01",
   "operationId": "NEGOTIATION_SHIELD_CASES",
   "confidence": 0.96,
-  "order": 59,
+  "order": 60,
   "hash": "1ead01300d2f5ecb",
   "condition": "negotiationShieldNamedPattern.test(message) && !negotiationShieldCreatePattern.test(message)",
   "references": [
@@ -784,7 +797,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_QUOTE_COMPARISON_REVIEW_01",
   "operationId": "QUOTE_COMPARISON_REVIEW",
   "confidence": 0.97,
-  "order": 60,
+  "order": 61,
   "hash": "38b3f5a510faa5fc",
   "condition": "quoteComparisonReviewPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\\bcan you help me\\b/i.test(message) && !quote...",
   "references": [
@@ -797,7 +810,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_DEADLINE_MONITOR_01",
   "operationId": "HOME_DEADLINE_MONITOR",
   "confidence": 0.97,
-  "order": 61,
+  "order": 62,
   "hash": "27f0bf5b1ffe6e3b",
   "condition": "homeDeadlineMonitorPattern.test(message) && !(dataPointQuestionPattern.test(message) && isDataPointDetailQuestion(message))",
   "references": [
@@ -816,7 +829,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROPERTY_TAX_APPEAL_READINESS_01",
   "operationId": "PROPERTY_TAX_APPEAL_READINESS",
   "confidence": 0.98,
-  "order": 62,
+  "order": 63,
   "hash": "7b41eaf916a33114",
   "condition": "propertyTaxAppealPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -828,7 +841,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_ITEM_RESERVE_ALLOCATION_01",
   "operationId": "ITEM_RESERVE_ALLOCATION",
   "confidence": 0.96,
-  "order": 63,
+  "order": 64,
   "hash": "8e03a5f970819105",
   "condition": "isItemReserveAllocationMessage(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -857,7 +870,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_CAPITAL_ITEM_FUNDING_GOAL_01",
   "operationId": "CAPITAL_ITEM_FUNDING_GOAL",
   "confidence": 0.97,
-  "order": 64,
+  "order": 65,
   "hash": "55f5fcce7634333f",
   "condition": "isItemFundingGoalMessage(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -888,7 +901,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_ITEM_REPLACEMENT_COST_01",
   "operationId": "ITEM_REPLACEMENT_COST",
   "confidence": 0.95,
-  "order": 65,
+  "order": 66,
   "hash": "f2bf00ebc5f59b4d",
   "condition": "isItemCostMessage(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -909,8 +922,8 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_CAPITAL_RESERVE_PLAN_01",
   "operationId": "CAPITAL_RESERVE_PLAN",
   "confidence": 0.97,
-  "order": 66,
-  "hash": "b4667263226c48ac",
+  "order": 67,
+  "hash": "4962a81593e3d619",
   "condition": "capitalReservePattern.test(message) && !explicitCapabilityPattern.test(message) && !(dataPointQuestionPattern.test(message) && isReserveF...",
   "references": [
    "askOperationRegistry.ts:capitalReservePattern",
@@ -929,7 +942,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_APPLIANCE_FAILURE_RISK_01",
   "operationId": "APPLIANCE_FAILURE_RISK",
   "confidence": 0.96,
-  "order": 67,
+  "order": 68,
   "hash": "b9eb77181c6e0312",
   "condition": "applianceFailureRiskPattern.test(message) && !applianceFailureRiskOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(mes...",
   "references": [
@@ -942,7 +955,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MAINTENANCE_BUDGET_FORECAST_01",
   "operationId": "MAINTENANCE_BUDGET_FORECAST",
   "confidence": 0.96,
-  "order": 68,
+  "order": 69,
   "hash": "96dcac5a2560194f",
   "condition": "(maintenanceBudgetPattern.test(message) || (maintenanceBudgetWordingPattern.test(message) && !multiYearHorizonPattern.test(message))) && ...",
   "references": [
@@ -957,7 +970,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DO_NOTHING_SIMULATION_01",
   "operationId": "DO_NOTHING_SIMULATION",
   "confidence": 0.96,
-  "order": 69,
+  "order": 70,
   "hash": "d509d9065d86d47d",
   "condition": "doNothingPattern.test(message) && !doNothingOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -970,7 +983,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PRICE_FINALIZATIONS_LIST_01",
   "operationId": "PRICE_FINALIZATIONS_LIST",
   "confidence": 0.96,
-  "order": 70,
+  "order": 71,
   "hash": "214d88ad955d559c",
   "condition": "priceFinalizationsPattern.test(message) && !priceFinalizationsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -983,7 +996,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOA_COMPLIANCE_STATUS_01",
   "operationId": "HOA_COMPLIANCE_STATUS",
   "confidence": 0.96,
-  "order": 71,
+  "order": 72,
   "hash": "b8352f4f10dd2f07",
   "condition": "hoaCompliancePattern.test(message) && !hoaComplianceOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -996,7 +1009,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_RENOVATION_CASE_START_01",
   "operationId": "RENOVATION_CASE_START",
   "confidence": 0.96,
-  "order": 72,
+  "order": 73,
   "hash": "b3ce6a2ddf5d9fe8",
   "condition": "isRenovationCaseStartRequest(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1009,7 +1022,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_FINANCING_OVERVIEW_01",
   "operationId": "FINANCING_OVERVIEW",
   "confidence": 0.96,
-  "order": 73,
+  "order": 74,
   "hash": "a3938634a427c3e8",
   "condition": "isFinancingRequest(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1023,7 +1036,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROJECT_TRACKER_PROJECTS_02",
   "operationId": "PROJECT_TRACKER_PROJECTS",
   "confidence": 0.96,
-  "order": 74,
+  "order": 75,
   "hash": "f56a17fbb1dc58ac",
   "condition": "parseProjectPermitFilter(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1040,7 +1053,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PERMIT_TRACKER_STATUS_01",
   "operationId": "PERMIT_TRACKER_STATUS",
   "confidence": 0.96,
-  "order": 75,
+  "order": 76,
   "hash": "b9afd321d7921832",
   "condition": "isPermitTrackerReadRequest(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1053,7 +1066,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_RENOVATION_PERMIT_READINESS_01",
   "operationId": "RENOVATION_PERMIT_READINESS",
   "confidence": 0.97,
-  "order": 76,
+  "order": 77,
   "hash": "2db2f13238e5c6c1",
   "condition": "(renovationPermitPattern.test(message) || isRenovationCaseOverviewRequest(message) || isRenovationRequirementsRequest(message) || isRenov...",
   "references": [
@@ -1073,7 +1086,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SELLER_PREP_ITEM_DECISION_01",
   "operationId": "SELLER_PREP_ITEM_DECISION",
   "confidence": 0.97,
-  "order": 77,
+  "order": 78,
   "hash": "10cbdba68033ba63",
   "condition": "sellerPrepItemDecisionPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1085,7 +1098,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SELLER_PREP_CHECKLIST_01",
   "operationId": "SELLER_PREP_CHECKLIST",
   "confidence": 0.97,
-  "order": 78,
+  "order": 79,
   "hash": "4c9c7ad17e9be815",
   "condition": "sellerPrepChecklistPattern.test(message) && !explicitCapabilityPattern.test(message) && !(dataPointQuestionPattern.test(message) && isSal...",
   "references": [
@@ -1105,7 +1118,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SELLER_PREP_CHECKLIST_02",
   "operationId": "SELLER_PREP_CHECKLIST",
   "confidence": 0.95,
-  "order": 79,
+  "order": 80,
   "hash": "1412d143e6d2406b",
   "condition": "sellUpgradeValuePattern.test(message) && sellWordPattern.test(message) && !holdOrRentWordPattern.test(message) && !itemAttributeWriteInte...",
   "references": [
@@ -1120,7 +1133,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MAJOR_EVENT_ENTRY_01",
   "operationId": "MAJOR_EVENT_ENTRY",
   "confidence": 0.96,
-  "order": 80,
+  "order": 81,
   "hash": "5ab77aec4d44a305",
   "condition": "majorEventPattern.test(message)",
   "references": [
@@ -1131,19 +1144,20 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MAINTENANCE_TASK_CREATE_01",
   "operationId": "MAINTENANCE_TASK_CREATE",
   "confidence": 0.97,
-  "order": 81,
-  "hash": "c5250921eda520c5",
-  "condition": "maintenanceCreatePattern.test(message) && !explicitCapabilityPattern.test(message)",
+  "order": 82,
+  "hash": "7fe25969e556c0fc",
+  "condition": "maintenanceCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !undecidedChoiceTaskPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
-   "askOperationRegistry.ts:maintenanceCreatePattern"
+   "askOperationRegistry.ts:maintenanceCreatePattern",
+   "askOperationRegistry.ts:undecidedChoiceTaskPattern"
   ]
  },
  {
   "id": "DET_MAINTENANCE_FORECAST_01",
   "operationId": "MAINTENANCE_FORECAST",
   "confidence": 0.96,
-  "order": 82,
+  "order": 83,
   "hash": "d4ae215818388155",
   "condition": "maintenanceForecastPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1155,7 +1169,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_RISK_MITIGATION_PLAN_01",
   "operationId": "RISK_MITIGATION_PLAN",
   "confidence": 0.96,
-  "order": 83,
+  "order": 84,
   "hash": "dc4188d1be2092ad",
   "condition": "isRiskMitigationPlanRequest(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1170,7 +1184,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COVERAGE_GAPS_03",
   "operationId": "COVERAGE_GAPS",
   "confidence": 0.96,
-  "order": 84,
+  "order": 85,
   "hash": "914bea538570a165",
   "condition": "isItemPremiumCausalRequest(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1183,7 +1197,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COVERAGE_REVIEW_STATUS_01",
   "operationId": "COVERAGE_REVIEW_STATUS",
   "confidence": 0.96,
-  "order": 85,
+  "order": 86,
   "hash": "4bf3c3f31df7fe56",
   "condition": "coverageReviewPattern.test(message) && !coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1196,7 +1210,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COVERAGE_COMPARISON_STATUS_01",
   "operationId": "COVERAGE_COMPARISON_STATUS",
   "confidence": 0.96,
-  "order": 86,
+  "order": 87,
   "hash": "3b74276bc604e7d3",
   "condition": "coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1208,7 +1222,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DATA_POINT_READ_01",
   "operationId": "DATA_POINT_READ",
   "confidence": 0.93,
-  "order": 87,
+  "order": 88,
   "hash": "947423562a603b6d",
   "condition": "isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1246,7 +1260,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DATA_POINT_READ_02",
   "operationId": "DATA_POINT_READ",
   "confidence": 0.93,
-  "order": 88,
+  "order": 89,
   "hash": "c2ce2e73c03e9d09",
   "condition": "dataPointQuestionPattern.test(message) && isDataPointOnlyQuestion(message) && !compoundCapabilityFilterPattern.test(message) && !explicit...",
   "references": [
@@ -1272,7 +1286,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_WARRANTY_LOOKUP_01",
   "operationId": "WARRANTY_LOOKUP",
   "confidence": 0.96,
-  "order": 89,
+  "order": 90,
   "hash": "5f6ddc44ad2a5654",
   "condition": "warrantyLookupPattern.test(message) && !warrantyLookupOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1285,7 +1299,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COVERAGE_GAPS_01",
   "operationId": "COVERAGE_GAPS",
   "confidence": 0.96,
-  "order": 90,
+  "order": 91,
   "hash": "0cddd99e0329a300",
   "condition": "insurancePoliciesPattern.test(message) && !insurancePoliciesOtherIntentPattern.test(message) && !/\\bdocuments?\\b/i.test(message)",
   "references": [
@@ -1297,7 +1311,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COVERAGE_GAPS_02",
   "operationId": "COVERAGE_GAPS",
   "confidence": 0.96,
-  "order": 91,
+  "order": 92,
   "hash": "add4ef3c222d2a7a",
   "condition": "coveragePattern.test(message)",
   "references": [
@@ -1308,7 +1322,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_CLAIM_TRANSITION_01",
   "operationId": "CLAIM_TRANSITION",
   "confidence": 0.98,
-  "order": 92,
+  "order": 93,
   "hash": "0720eca9ccbe210b",
   "condition": "claimTransitionPattern.test(message) && !claimOutcomeQuestionPattern.test(message)",
   "references": [
@@ -1320,7 +1334,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_CLAIM_FILE_01",
   "operationId": "CLAIM_FILE",
   "confidence": 0.98,
-  "order": 93,
+  "order": 94,
   "hash": "6816f0b5cd83a1a5",
   "condition": "claimFilePattern.test(message) && !/^\\s*(?:when|what|how|who|which)\\b.*\\b(?:did|have|had) (?:i|we) (?:file|filed|submit|submitted|start|s...",
   "references": [
@@ -1331,7 +1345,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INCIDENT_CONTINUATION_01",
   "operationId": "INCIDENT_CONTINUATION",
   "confidence": 0.97,
-  "order": 94,
+  "order": 95,
   "hash": "94f0165e9e10067b",
   "condition": "incidentContinuationPattern.test(message)",
   "references": [
@@ -1342,7 +1356,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INCIDENT_CLAIM_STATUS_01",
   "operationId": "INCIDENT_CLAIM_STATUS",
   "confidence": 0.95,
-  "order": 95,
+  "order": 96,
   "hash": "63753f11ae50984a",
   "condition": "incidentClaimStatusPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1354,7 +1368,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INSPECTION_FINDING_UPDATE_01",
   "operationId": "INSPECTION_FINDING_UPDATE",
   "confidence": 0.98,
-  "order": 96,
+  "order": 97,
   "hash": "e788dd067b353d87",
   "condition": "inspectionFindingUpdatePattern.test(message)",
   "references": [
@@ -1365,7 +1379,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INSPECTION_FINDINGS_01",
   "operationId": "INSPECTION_FINDINGS",
   "confidence": 0.96,
-  "order": 97,
+  "order": 98,
   "hash": "ef79d750b4d11c1f",
   "condition": "inspectionFindingsPattern.test(message)",
   "references": [
@@ -1376,7 +1390,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INSPECTION_REPORTS_01",
   "operationId": "INSPECTION_REPORTS",
   "confidence": 0.95,
-  "order": 98,
+  "order": 99,
   "hash": "2e502d8ab985a84d",
   "condition": "inspectionReportsPattern.test(message) && !/\\b(?:findings?|issues?|what(?:'s| is) in)\\b/i.test(message)",
   "references": [
@@ -1387,7 +1401,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_WORK_ITEMS_01",
   "operationId": "HOME_WORK_ITEMS",
   "confidence": 0.95,
-  "order": 99,
+  "order": 100,
   "hash": "5b52b96e66dddbcf",
   "condition": "homeWorkItemsPattern.test(message)",
   "references": [
@@ -1398,7 +1412,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NOTIFICATION_SETTINGS_COMMAND_01",
   "operationId": "NOTIFICATION_SETTINGS_COMMAND",
   "confidence": 0.96,
-  "order": 100,
+  "order": 101,
   "hash": "3b9efa6255f8f063",
   "condition": "isNotificationSettingsCommandRequest(message)",
   "references": [
@@ -1416,7 +1430,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NOTIFICATION_SETTINGS_OVERVIEW_01",
   "operationId": "NOTIFICATION_SETTINGS_OVERVIEW",
   "confidence": 0.96,
-  "order": 101,
+  "order": 102,
   "hash": "cd419394fae5033a",
   "condition": "isNotificationSettingsOverviewRequest(message) && !settingsChangeWording.test(message)",
   "references": [
@@ -1428,7 +1442,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NOTIFICATIONS_OVERVIEW_01",
   "operationId": "NOTIFICATIONS_OVERVIEW",
   "confidence": 0.95,
-  "order": 102,
+  "order": 103,
   "hash": "a6a6f8577d89fe23",
   "condition": "isNotificationsOverviewRequest(message)",
   "references": [
@@ -1440,7 +1454,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_WORK_OVERVIEW_01",
   "operationId": "WORK_OVERVIEW",
   "confidence": 0.95,
-  "order": 103,
+  "order": 104,
   "hash": "901c5db78e15abf7",
   "condition": "workOverviewPattern.test(message)",
   "references": [
@@ -1451,7 +1465,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SAVED_RESULTS_01",
   "operationId": "SAVED_RESULTS",
   "confidence": 0.95,
-  "order": 104,
+  "order": 105,
   "hash": "fb14432c4c3d99e7",
   "condition": "savedResultsPattern.test(message)",
   "references": [
@@ -1462,7 +1476,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_RECALL_MATCH_UPDATE_01",
   "operationId": "RECALL_MATCH_UPDATE",
   "confidence": 0.98,
-  "order": 105,
+  "order": 106,
   "hash": "4d0e91ebe43de558",
   "condition": "recallMatchUpdatePattern.test(message)",
   "references": [
@@ -1473,7 +1487,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_RECALL_REVIEW_01",
   "operationId": "RECALL_REVIEW",
   "confidence": 0.96,
-  "order": 106,
+  "order": 107,
   "hash": "16b49180999170b7",
   "condition": "recallReviewPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1485,7 +1499,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DOCUMENT_PROMOTION_CONFIRM_01",
   "operationId": "DOCUMENT_PROMOTION_CONFIRM",
   "confidence": 0.98,
-  "order": 107,
+  "order": 108,
   "hash": "b814d4853be58598",
   "condition": "documentPromotionConfirmPattern.test(message)",
   "references": [
@@ -1496,7 +1510,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DOCUMENT_PROMOTION_REVIEW_01",
   "operationId": "DOCUMENT_PROMOTION_REVIEW",
   "confidence": 0.96,
-  "order": 108,
+  "order": 109,
   "hash": "001bd843171f9da3",
   "condition": "documentPromotionReviewPattern.test(message)",
   "references": [
@@ -1507,7 +1521,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DOCUMENT_LOOKUP_01",
   "operationId": "DOCUMENT_LOOKUP",
   "confidence": 0.95,
-  "order": 109,
+  "order": 110,
   "hash": "0523aaa41f1d1564",
   "condition": "documentLookupPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1519,7 +1533,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_OPERATIONAL_WORK_UPDATE_01",
   "operationId": "OPERATIONAL_WORK_UPDATE",
   "confidence": 0.98,
-  "order": 110,
+  "order": 111,
   "hash": "320f6d2490a319d5",
   "condition": "operationalWorkUpdatePattern.test(message)",
   "references": [
@@ -1530,7 +1544,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DIY_PROJECTS_01",
   "operationId": "DIY_PROJECTS",
   "confidence": 0.96,
-  "order": 111,
+  "order": 112,
   "hash": "f996679a356440de",
   "condition": "(diyProjectsBrowseWordingPattern.test(message) || (diyProjectsPattern.test(message) && !diyProjectsOtherIntentPattern.test(message))) && ...",
   "references": [
@@ -1544,7 +1558,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_GUIDANCE_JOURNEYS_LIST_01",
   "operationId": "GUIDANCE_JOURNEYS_LIST",
   "confidence": 0.96,
-  "order": 112,
+  "order": 113,
   "hash": "66f7ce6ca11d0a65",
   "condition": "guidanceJourneysPattern.test(message) && !guidanceJourneysOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1557,7 +1571,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROPERTY_BRIEFS_LIST_01",
   "operationId": "PROPERTY_BRIEFS_LIST",
   "confidence": 0.96,
-  "order": 113,
+  "order": 114,
   "hash": "592e13af45133edd",
   "condition": "propertyBriefsPattern.test(message) && !propertyBriefsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1570,7 +1584,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MATERIAL_SPECS_LIST_01",
   "operationId": "MATERIAL_SPECS_LIST",
   "confidence": 0.96,
-  "order": 114,
+  "order": 115,
   "hash": "7ba6aefae118347f",
   "condition": "(materialSpecsPattern.test(message) || materialSpecsRoomColourPattern.test(message)) && !materialSpecsOtherIntentPattern.test(message) &&...",
   "references": [
@@ -1585,7 +1599,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_TIMELINE_EVENTS_01",
   "operationId": "HOME_TIMELINE_EVENTS",
   "confidence": 0.96,
-  "order": 115,
+  "order": 116,
   "hash": "0c2e825d02267749",
   "condition": "homeTimelinePattern.test(message) && !homeTimelineOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1598,7 +1612,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SERVICE_PRICE_CHECKS_01",
   "operationId": "SERVICE_PRICE_CHECKS",
   "confidence": 0.96,
-  "order": 116,
+  "order": 117,
   "hash": "d7e758f223b53fbd",
   "condition": "servicePriceChecksPattern.test(message) && !servicePriceChecksOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1611,7 +1625,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROJECT_TRACKER_PROJECTS_01",
   "operationId": "PROJECT_TRACKER_PROJECTS",
   "confidence": 0.96,
-  "order": 117,
+  "order": 118,
   "hash": "8d16a81de43e8633",
   "condition": "trackedProjectsPattern.test(message) && !trackedProjectsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1624,7 +1638,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_UPGRADE_SCENARIOS_01",
   "operationId": "HOME_UPGRADE_SCENARIOS",
   "confidence": 0.96,
-  "order": 118,
+  "order": 119,
   "hash": "24859e969844897f",
   "condition": "homeUpgradeScenariosPattern.test(message) && !homeUpgradeScenariosOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(mes...",
   "references": [
@@ -1637,7 +1651,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NEGOTIATION_SHIELD_CASES_02",
   "operationId": "NEGOTIATION_SHIELD_CASES",
   "confidence": 0.96,
-  "order": 119,
+  "order": 120,
   "hash": "102486fb637bd987",
   "condition": "negotiationShieldCasesPattern.test(message) && !negotiationShieldOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(mess...",
   "references": [
@@ -1650,7 +1664,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_ROOM_PLANT_RECOMMENDATIONS_01",
   "operationId": "ROOM_PLANT_RECOMMENDATIONS",
   "confidence": 0.98,
-  "order": 120,
+  "order": 121,
   "hash": "33568f2a8ed02d04",
   "condition": "roomPlantRecommendationPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1662,7 +1676,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PLANT_CARE_OUTLOOK_01",
   "operationId": "PLANT_CARE_OUTLOOK",
   "confidence": 0.96,
-  "order": 121,
+  "order": 122,
   "hash": "fd1407494ad4c4e4",
   "condition": "plantCareOutlookPattern.test(message) && !plantCareOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1675,7 +1689,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_DIGITAL_WILL_01",
   "operationId": "HOME_DIGITAL_WILL",
   "confidence": 0.96,
-  "order": 122,
+  "order": 123,
   "hash": "eee3dd02bf067516",
   "condition": "homeDigitalWillPattern.test(message) && !homeDigitalWillOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1688,7 +1702,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_HABITS_01",
   "operationId": "HOME_HABITS",
   "confidence": 0.96,
-  "order": 123,
+  "order": 124,
   "hash": "bbb841e7265a668c",
   "condition": "homeHabitsPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1700,7 +1714,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_BRIEFING_VIEW_01",
   "operationId": "HOME_BRIEFING_VIEW",
   "confidence": 0.96,
-  "order": 124,
+  "order": 125,
   "hash": "a7bffe39ce81204c",
   "condition": "homeBriefingPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1712,7 +1726,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_STATUS_BOARD_01",
   "operationId": "HOME_STATUS_BOARD",
   "confidence": 0.96,
-  "order": 125,
+  "order": 126,
   "hash": "f691043e4ad559f0",
   "condition": "homeStatusBoardPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1724,7 +1738,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PAST_HAZARD_EXPOSURE_01",
   "operationId": "PAST_HAZARD_EXPOSURE",
   "confidence": 0.96,
-  "order": 126,
+  "order": 127,
   "hash": "6df4149d1aa3ccec",
   "condition": "pastHazardExposurePattern.test(message) && !pastHazardOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1737,7 +1751,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_ENVIRONMENT_REPORT_01",
   "operationId": "ENVIRONMENT_REPORT",
   "confidence": 0.96,
-  "order": 127,
+  "order": 128,
   "hash": "2483542ee5c0f790",
   "condition": "environmentReportPattern.test(message) && !environmentReportOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1750,7 +1764,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_NEIGHBORHOOD_CHANGE_FEED_01",
   "operationId": "NEIGHBORHOOD_CHANGE_FEED",
   "confidence": 0.96,
-  "order": 128,
+  "order": 129,
   "hash": "f4e969ee1c0bf671",
   "condition": "neighborhoodChangePattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1763,7 +1777,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_BREAK_EVEN_ANALYSIS_01",
   "operationId": "BREAK_EVEN_ANALYSIS",
   "confidence": 0.96,
-  "order": 129,
+  "order": 130,
   "hash": "684d7d8fa0829c03",
   "condition": "breakEvenAnalysisPattern.test(message) && !breakEvenOtherSensePattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1776,7 +1790,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SAVINGS_OPPORTUNITIES_01",
   "operationId": "SAVINGS_OPPORTUNITIES",
   "confidence": 0.97,
-  "order": 130,
+  "order": 131,
   "hash": "1e99a24e73d6b61d",
   "condition": "savingsOpportunitiesPattern.test(message)",
   "references": [
@@ -1787,7 +1801,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_OWNERSHIP_COSTS_01",
   "operationId": "OWNERSHIP_COSTS",
   "confidence": 0.97,
-  "order": 131,
+  "order": 132,
   "hash": "6bac0a9e5980ef9a",
   "condition": "(ownershipCostsPattern.test(message) || ownershipExpensesPattern.test(message)) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1800,7 +1814,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_EVENT_RADAR_FEED_01",
   "operationId": "HOME_EVENT_RADAR_FEED",
   "confidence": 0.96,
-  "order": 132,
+  "order": 133,
   "hash": "615dcf0512787e23",
   "condition": "homeEventRadarFeedPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1812,7 +1826,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INTELLIGENCE_ENVELOPE_QUERY_01",
   "operationId": "INTELLIGENCE_ENVELOPE_QUERY",
   "confidence": 0.96,
-  "order": 133,
+  "order": 134,
   "hash": "773775667106cdd1",
   "condition": "scopedEnvelopeObservationPattern.test(message)",
   "references": [
@@ -1823,7 +1837,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROPERTY_SUMMARY_01",
   "operationId": "PROPERTY_SUMMARY",
   "confidence": 0.96,
-  "order": 134,
+  "order": 135,
   "hash": "de4ab71ceb53ac0a",
   "condition": "propertyFactQuestionPattern.test(message) && !propertyFactOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -1836,7 +1850,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_02",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.96,
-  "order": 135,
+  "order": 136,
   "hash": "d3b3e3f2ee123450",
   "condition": "(roomContentsPattern.test(message) || (EACH_ROOM_PATTERN.test(message) && roomItemWordsPattern.test(message))) && !roomContentsOtherInten...",
   "references": [
@@ -1852,7 +1866,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_03",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.96,
-  "order": 136,
+  "order": 137,
   "hash": "b299f65389492e35",
   "condition": "itemHistoryPattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !repair...",
   "references": [
@@ -1868,7 +1882,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_04",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.96,
-  "order": 137,
+  "order": 138,
   "hash": "671cd05799572885",
   "condition": "inventoryLookupPattern.test(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message) && !re...",
   "references": [
@@ -1883,7 +1897,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_06",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.95,
-  "order": 138,
+  "order": 139,
   "hash": "bc3d0534b0078178",
   "condition": "inventoryPresencePattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
@@ -1897,7 +1911,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_07",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.95,
-  "order": 139,
+  "order": 140,
   "hash": "2b8f8927bc805264",
   "condition": "inventoryListAllPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
@@ -1910,7 +1924,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_08",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.95,
-  "order": 140,
+  "order": 141,
   "hash": "3effed17c9a02b5f",
   "condition": "inventoryItemRecordPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
@@ -1924,7 +1938,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_09",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.95,
-  "order": 141,
+  "order": 142,
   "hash": "40f3bdbfdc55acf8",
   "condition": "inventoryNeedsDetailsPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
@@ -1937,7 +1951,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_10",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.94,
-  "order": 142,
+  "order": 143,
   "hash": "0b3075faf9fbdc31",
   "condition": "inventoryAttributeQuestionPattern.test(message) && parseInventoryAttributeFilter(message) && !explicitCapabilityPattern.test(message) && ...",
   "references": [
@@ -1953,7 +1967,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_11",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.94,
-  "order": 143,
+  "order": 144,
   "hash": "dc9d488b999db7f3",
   "condition": "inventoryTradeCategoryPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)",
   "references": [
@@ -1966,7 +1980,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROPERTY_CONTEXT_AREA_CAPTURE_01",
   "operationId": "PROPERTY_CONTEXT_AREA_CAPTURE",
   "confidence": 1,
-  "order": 144,
+  "order": 145,
   "hash": "77684f8305dac521",
   "condition": "propertyAreaCaptureCommandPattern.test(message)",
   "references": [
@@ -1977,7 +1991,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_PROPERTY_SUMMARY_02",
   "operationId": "PROPERTY_SUMMARY",
   "confidence": 0.96,
-  "order": 145,
+  "order": 146,
   "hash": "2f5c5e470050b58b",
   "condition": "(propertySummaryPattern.test(message) || roomSummaryPattern.test(message) || isPropertyCompletenessRequest(message)) && !explicitCapabili...",
   "references": [
@@ -1992,7 +2006,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_ACTIONS_01",
   "operationId": "HOME_ACTIONS",
   "confidence": 0.96,
-  "order": 146,
+  "order": 147,
   "hash": "c38e95626fe55208",
   "condition": "(homeActionsPattern.test(message) || (homeConcernsPattern.test(message) && !homeConcernsOtherSubjectPattern.test(message))) && !explicitC...",
   "references": [
@@ -2007,8 +2021,8 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SEASONAL_HOME_CARE_01",
   "operationId": "SEASONAL_HOME_CARE",
   "confidence": 0.98,
-  "order": 147,
-  "hash": "13d3e9ce80619152",
+  "order": 148,
+  "hash": "39264b0ab64ef308",
   "condition": "seasonalHomeCarePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
@@ -2020,7 +2034,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_BASICS_GUIDE_01",
   "operationId": "HOME_BASICS_GUIDE",
   "confidence": 0.97,
-  "order": 148,
+  "order": 149,
   "hash": "a72619823b85993d",
   "condition": "homeBasicsGuidePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -2033,7 +2047,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_MAINTENANCE_STATUS_01",
   "operationId": "MAINTENANCE_STATUS",
   "confidence": 0.94,
-  "order": 149,
+  "order": 150,
   "hash": "fc4d7c864a3c01b6",
   "condition": "maintenancePattern.test(message) && !maintenanceBudgetWordingPattern.test(message) && !snoozeDeferWording.test(message) && !explicitCapab...",
   "references": [
@@ -2047,7 +2061,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOME_CHANGE_SUMMARY_01",
   "operationId": "HOME_CHANGE_SUMMARY",
   "confidence": 0.9,
-  "order": 150,
+  "order": 151,
   "hash": "9012f761a3f90171",
   "condition": "homeChangeSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\\b(?:decision|inspection)\\b/i.test(message)",
   "references": [
@@ -2059,7 +2073,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_REPLACEMENT_GUIDANCE_01",
   "operationId": "REPLACEMENT_GUIDANCE",
   "confidence": 0.95,
-  "order": 151,
+  "order": 152,
   "hash": "085a78eec60e1efc",
   "condition": "itemKeepOrReplacePattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -2073,7 +2087,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_REPLACEMENT_GUIDANCE_02",
   "operationId": "REPLACEMENT_GUIDANCE",
   "confidence": 0.96,
-  "order": 152,
+  "order": 153,
   "hash": "beeecd69ec716982",
   "condition": "replacementPattern.test(message)",
   "references": [
@@ -2084,7 +2098,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_REPLACEMENT_GUIDANCE_03",
   "operationId": "REPLACEMENT_GUIDANCE",
   "confidence": 0.95,
-  "order": 153,
+  "order": 154,
   "hash": "66630f3a11e637cb",
   "condition": "itemReplacementCostPattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -2099,7 +2113,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_INVENTORY_LOOKUP_05",
   "operationId": "INVENTORY_LOOKUP",
   "confidence": 0.96,
-  "order": 154,
+  "order": 155,
   "hash": "6f95f09c87063038",
   "condition": "itemAttributePattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !repa...",
   "references": [
@@ -2116,7 +2130,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_REFINANCE_RATE_MONITOR_01",
   "operationId": "REFINANCE_RATE_MONITOR",
   "confidence": 0.98,
-  "order": 155,
+  "order": 156,
   "hash": "d2b3dff27841ab92",
   "condition": "refinanceMonitorPattern.test(message)",
   "references": [
@@ -2127,7 +2141,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_REFINANCE_ANALYSIS_01",
   "operationId": "REFINANCE_ANALYSIS",
   "confidence": 0.97,
-  "order": 156,
+  "order": 157,
   "hash": "31b7c2ce36ca5db2",
   "condition": "refinanceAnalysisPattern.test(message)",
   "references": [
@@ -2138,7 +2152,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_SELL_HOLD_RENT_ANALYSIS_01",
   "operationId": "SELL_HOLD_RENT_ANALYSIS",
   "confidence": 0.96,
-  "order": 157,
+  "order": 158,
   "hash": "9cc66fc683cecc9c",
   "condition": "sellHoldRentAnalysisPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\\bdisclos\\w*\\b/i.test(message)",
   "references": [
@@ -2150,7 +2164,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOUSEHOLD_INVITATION_01",
   "operationId": "HOUSEHOLD_INVITATION",
   "confidence": 0.98,
-  "order": 158,
+  "order": 159,
   "hash": "0f63ca5c0dbaca68",
   "condition": "householdInvitationPattern.test(message)",
   "references": [
@@ -2161,7 +2175,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_HOUSEHOLD_ACCESS_SUMMARY_01",
   "operationId": "HOUSEHOLD_ACCESS_SUMMARY",
   "confidence": 0.96,
-  "order": 159,
+  "order": 160,
   "hash": "09ddabc2ec8d0dc3",
   "condition": "householdAccessSummaryPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -2173,7 +2187,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_CAPABILITY_DISCOVERY_01",
   "operationId": "CAPABILITY_DISCOVERY",
   "confidence": 0.88,
-  "order": 160,
+  "order": 161,
   "hash": "8d5db5f6c952b04f",
   "condition": "explicitCapabilityPattern.test(message) || capabilityPattern.test(message)",
   "references": [
@@ -2185,7 +2199,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COMMUNITY_UPDATES_01",
   "operationId": "COMMUNITY_UPDATES",
   "confidence": 0.95,
-  "order": 161,
+  "order": 162,
   "hash": "ea67f9e0ceeb3083",
   "condition": "communityPattern.test(message) && !communityOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -2198,7 +2212,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DATA_POINT_READ_03",
   "operationId": "DATA_POINT_READ",
   "confidence": 0.9,
-  "order": 162,
+  "order": 163,
   "hash": "617854ba029d2fc3",
   "condition": "!compoundCapabilityFilterPattern.test(message) && ((dataPointQuestionPattern.test(message) && (resolveDataPoint(message) || resolveDataPo...",
   "references": [
@@ -2256,7 +2270,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_BUYER_GUIDANCE_01",
   "operationId": "BUYER_GUIDANCE",
   "confidence": 0.9,
-  "order": 163,
+  "order": 164,
   "hash": "731803f612e5796c",
   "condition": "openBuyerGuidancePattern.test(message.trim())",
   "references": [
@@ -2267,7 +2281,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_GROUNDED_GUIDANCE_01",
   "operationId": "GROUNDED_GUIDANCE",
   "confidence": 0.55,
-  "order": 164,
+  "order": 165,
   "hash": "a32c61a5d6574186",
   "condition": "",
   "references": []

@@ -20,6 +20,8 @@ const UPGRADE_OBJECTIVE_PATTERN = /\b(?:which|what)\b.{0,12}\b(?:upgrades?|impro
 const UPGRADE_OBJECTIVE_OPERATIONS: readonly AskOperationId[] = ['SELLER_PREP_CHECKLIST', 'HOME_UPGRADE_SCENARIOS', 'APPLIANCE_FAILURE_RISK'];
 const HOME_VALUE_GROWTH_PATTERN = /\b(?:increase|raise|boost|grow|improve|add to|maximi[sz]e)\b.{0,25}\b(?:home|house|property)\b.{0,12}\bvalue\b|\b(?:increase|raise|boost|grow|improve|maximi[sz]e)\b.{0,12}\bvalue\b.{0,12}\b(?:home|house|property)\b|\b(?:home|house|property)\s+value\b.{0,20}\b(?:increase|go up|rise|grow|improve)\b|\b(?:improvements?|upgrades?|renovations?|projects?)\b.{0,25}\b(?:add|increase|raise|boost)\b.{0,15}\bvalue\b|\bhow much\b.{0,12}\bvalue\b.{0,15}\b(?:does|do|will|would|can)\b.{0,40}\b(?:add|increase|bring)\b|\b(?:does|do|will|would|can)\b.{0,12}\b(?:a |an |the |new )?(?:new )?(?:roof|kitchen|bath(?:room)?s?|remodel\w*|renovat\w*|deck|pool|flooring|paint\w*|landscap\w*|windows?|garage|basement|addition|solar|fence|patio|hvac|furnace)\b.{0,25}\b(?:add|increase|raise|boost)\b.{0,12}\b(?:any |some )?(?:value|resale)\b/i;
 
+const TYPED_STARTER_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['SEASONAL_HOME_CARE']);
+
 // Small talk about the person, not the home ("how is my day going", "how are you", "thanks"). Short whole-message phrases only. The local classifier read
 // "how is my day going" as the Home Record export status at 0.46; with nothing to match, it stays with the fallback, which answers honestly that the home
 // record has nothing on it.
@@ -152,6 +154,11 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
   // A matched rule claims the request. Certification was dropped (owner ruling 2026-12-05): with no rule certified, most typed requests ended in "which did you mean?".
   if (directRule && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
     return { language, operation: direct, stage: 'DETERMINISTIC', candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'HIGH', reasonCodes: ['FAST_PATH_RULE'] }], requiresClarification: false, entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }), fastPathLineage: { ruleId: directRule.id, version: directRule.version, status: directRule.status === 'CERTIFIED' ? 'CERTIFIED' : 'DEMOTED' } };
+  }
+  // Seasonal home care is a launch-only operation, so no rule governs it, yet the same question typed by hand ("What home care should I do this season?")
+  // is one the registry matches on purpose. It is a static, data-independent read: claim the turn instead of asking "which did you mean?".
+  if (!directRule && TYPED_STARTER_OPERATIONS.has(direct.operationId) && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
+    return { language, operation: direct, stage: 'DETERMINISTIC', candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'HIGH', reasonCodes: ['TYPED_STARTER'] }], requiresClarification: false, entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }) };
   }
   // Provisional read execution: the rule is not certified, so it may not CLAIM the turn, but a harmless read it matched may be tried and then judged by the delivery gate. A rule that selects a write, a decision or anything else
   // keeps the demoted behaviour below.

@@ -1271,11 +1271,13 @@ const outOfScopePattern = /\b(python|javascript|typescript|coding interview|vide
 const maintenancePattern = /\b(maintenance|maintain|task|tasks|overdue|due soon|what(?:'s| is) due|completed work|pending work|service history|what did (?:i|we) complete|work (?:i |we )?(?:completed|finished)|what should (?:i|we) do before (?:winter|spring|summer|fall|autumn))\b/i;
 // General climate-region seasonal guidance. This intentionally excludes the homeowner's recorded checklist/task language, which remains
 // MAINTENANCE_STATUS. The canonical starters must also work when typed or resent without their original discovery launch context.
-const seasonalHomeCarePattern = /\b(?:what home care should (?:i|we) do (?:for |in )?(?:this|the current|next|the next|coming|upcoming) season|what should (?:i|we) do to get ready for (?:the )?(?:next|coming|upcoming) season|(?:how (?:do|should) (?:i|we)|what should (?:i|we) do to) prepare (?:my |our |the )?home for (?:the )?(?:next|coming|upcoming) season|get(?:ting)? ready for (?:the )?(?:next|coming|upcoming) season)\b/i;
+const seasonalHomeCarePattern = /\b(?:home care for (?:this|the current|next|the next|coming|upcoming) season|what home care should (?:i|we) do (?:for |in )?(?:this|the current|next|the next|coming|upcoming) season|what should (?:i|we) do to get ready for (?:the )?(?:next|coming|upcoming) season|(?:how (?:do|should) (?:i|we)|what should (?:i|we) do to) prepare (?:my |our |the )?home for (?:the )?(?:next|coming|upcoming) season|get(?:ting)? ready for (?:the )?(?:next|coming|upcoming) season)\b/i;
 // HOME_BASICS_GUIDE stays out of fuzzy retrieval (it is a stored starter's typed launch), but its two canonical starters typed by hand, and
 // the same questions worded closely, reach it: otherwise the typed starter text fell into a multi-way clarification.
 const homeBasicsGuidePattern = /\b(?:what (?:home )?safety basics (?:should|do) (?:i|we) (?:know|need to know)|what (?:should|do) (?:i|we) (?:check|need to check|look at) (?:around|in|at) (?:my|our|the) (?:home|house)(?: (?:each|every) month| monthly)|what (?:should|do) (?:i|we) (?:need to )?(?:check|look at) (?:each month|every month|monthly)(?: (?:around|in) (?:my|our|the) (?:home|house))?|(?:start|begin|do|run) (?:my|our|the) (?:monthly|month['’]s) (?:home )?(?:walkthrough|walk-through|check|inspection|routine)|(?:start|begin|do|run) this month['’]s (?:home )?(?:walkthrough|walk-through|check|inspection)|(?:a )?simple monthly (?:home )?routine(?: for (?:my|our|the) (?:home|house))?)\b/i;
 const seasonalHomeCareRecordedIntentPattern = /\b(?:checklist|recorded|pending|completed|overdue|my tasks|our tasks|task status)\b/i;
+// "...then create a task for the option I choose": the task depends on a choice not yet made, so it is not a request to open a task now.
+const undecidedChoiceTaskPattern = /\b(?:for|on|with) (?:the )?(?:option|choice|one|approach|path|plan)\b.{0,15}\b(?:i|we)\b.{0,10}\b(?:choose|pick|select|decide on|go with|prefer)\b/i;
 const maintenanceCreatePattern = /\b(?:create|add|schedule|set up)\b.{0,80}\b(?:maintenance(?: task)?|tasks?|gutter (?:cleaning|inspection)|clean(?:ing)? (?:the )?gutters?|filter change|(?:hvac|furnace|boiler|roof|water heater) (?:service|inspection|cleaning|repair|replacement))\b|\b(?:remind me to|put on my maintenance list)\b|\bnew\s+(?:maintenance\s+)?task\b|\bput\b.{0,60}\b(?:cleaning|inspection|service|filter|gutters?|maintenance)\b.{0,30}\bon (?:my|the) (?:maintenance |to-?do |task )?list\b/i;
 // Deliberately checked before the very broad maintenancePattern below
 // (which matches on the bare word "maintenance"/"task" alone and would
@@ -1919,7 +1921,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (ROOM_CREATE_REQUEST.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('ROOM_CREATE', 0.97, 'DET_ROOM_CREATE_01');
   }
-  if (maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if (undecidedChoiceTaskPattern.test(message) && /\b(?:repair|replac\w*)\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('REPLACEMENT_GUIDANCE', 0.9, 'DET_REPLACEMENT_GUIDANCE_04');
+  }
+  if (maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message) && !undecidedChoiceTaskPattern.test(message)) {
     return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_02');
   }
   if (inventoryCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
@@ -2022,7 +2027,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (majorEventPattern.test(message)) {
     return resolved('MAJOR_EVENT_ENTRY', 0.96, 'DET_MAJOR_EVENT_ENTRY_01');
   }
-  if (maintenanceCreatePattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if (maintenanceCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !undecidedChoiceTaskPattern.test(message)) {
     return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_01');
   }
   if (maintenanceForecastPattern.test(message) && !explicitCapabilityPattern.test(message)) {

@@ -108,6 +108,22 @@ function filterEffectiveMessage(prior: { operationId: string | null; message: st
     : filterMessage;
 }
 
+const WHICH_OF_THOSE_PATTERN = /^\s*which of (?:those|these|them)\b\s*(.{3,80}?)\s*[?.!]*\s*$/i;
+const ASSUMPTIONS_FOLLOWUP_PATTERN = /^\s*(?:what|which) (?:assumptions|inputs|numbers|figures|rates)(?: did you (?:use|assume)| (?:are|were) (?:used|behind (?:this|that|it)))\s*[?.!]*\s*$/i;
+const ASSUMPTIONS_TOPIC: Readonly<Record<string, string>> = { OWNERSHIP_COSTS: 'the ownership costs', BREAK_EVEN_ANALYSIS: 'the break-even analysis', CAPITAL_RESERVE_PLAN: 'the reserve plan' };
+
+/**
+ * A short question about the answer just shown ("Which of those have warranties?", "What assumptions did you use?") restated so the routing rules see what it is about.
+ * Only for the operations named here; anything else is left to the other follow-up rules. The question the homeowner sees is unchanged.
+ */
+export function restateFollowUpAboutPriorAnswer(message: string, priorOperationId: string | null): string | null {
+  if (!priorOperationId) return null;
+  const which = WHICH_OF_THOSE_PATTERN.exec(message);
+  if (which && priorOperationId === 'INVENTORY_LOOKUP') return `Which of my appliances ${which[1].trim()}?`;
+  if (ASSUMPTIONS_FOLLOWUP_PATTERN.test(message) && ASSUMPTIONS_TOPIC[priorOperationId]) return `What assumptions did you use for ${ASSUMPTIONS_TOPIC[priorOperationId]}?`;
+  return null;
+}
+
 /** The "Only show ..." form of a conversational narrowing, or null when the message is not one for this prior list. */
 export function conversationalFilterAsOnlyShow(message: string, priorOperationId: string): string | null {
   const lead = CONVERSATIONAL_FILTER_LEAD.exec(message);
@@ -386,6 +402,8 @@ export async function resolveAskFollowUpMessage(input: {
   }
   const prior = await findRecentPriorExecution(input.sessionId, input.propertyId, input.declaredSourceExecutionId);
   if (!prior || !prior.operationId) return fallback;
+  const restated = restateFollowUpAboutPriorAnswer(input.message, prior.operationId);
+  if (restated) return { effectiveMessage: restated, forcedOperationId: null, sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false };
 
   if (entityMatch) {
     // BICC-CTX-002: "complete it" resolves by the entity's CANONICAL id when the prior answer named exactly one maintenance task and the conversation summary
