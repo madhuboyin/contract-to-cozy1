@@ -7,14 +7,16 @@
 
 ## Fix status (December 5, 2026)
 
-Fix commits: `f3988f4a`, `64da6b8c`, `45ed9d80`, the follow-up commit that added this table, plus `297412d0` (F3) and `e35ff58f` (F4, F10, F12 and part of F11), which were made separately. Checked by unit tests, typecheck and a frontend build only: nothing was run in a browser or against a database after fixing, and production changes only on the next deploy.
+A browser retest after deploying `bf05edbf` showed that several items earlier marked fixed were not. `27258379` addresses causes found in that retest and in production logs; it has not been deployed or retested.
 
 | Status | Findings |
 |---|---|
-| Fixed | F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F14, F15, W1, W2, W4, W5, W6, W7, W9, W10, W11, W12 |
-| Partly fixed | W3 (the message now names the missing fact), W8 (task drawer footer size open), W13 (rename prefill kept: it is deliberate) |
-| Open, needs production logs or a live look | F1, F2, F13 |
-| Not changed | F16 ("Main" is the home's saved name), F17 (tools are offered and say they have no data), F18 (monitoring source health, not application code) |
+| Confirmed in the browser after deploy | F15, W1, W2, W9 (F5, F8 wording visible) |
+| Fixed in `27258379`, not yet retested | F1 (estimate and recommendation answers), F2 (long-label "can't be displayed" only), F6, F7, F11, W11 |
+| Still failing after the retest, not fixed | F2 (typed sentences asking what was meant), F4, F10 (only some labels reworded), W8 scroll, W12, Claims and Emergency Help "can't be displayed" |
+| Fixed in code, not retested | F3, F9, F12, F14, W3 (partly), W4, W5, W6, W7, W10, W13 (partly) |
+| Open | F13 |
+| Not changed | F16, F17, F18 |
 
 ## Summary
 
