@@ -27,4 +27,21 @@ describe('resolveRouteAskContext', () => {
     });
     expect(resolveRouteAskContext('/dashboard/properties/prop_12345/projects/new')).toBeNull();
   });
+  it('parses reviewed claim, warranty, maintenance, and document detail routes and ignores /new', () => {
+    expect(resolveRouteAskContext('/dashboard/properties/prop_12345/claims/claim-98765')).toMatchObject({
+      propertyId: 'prop_12345', entityType: 'CLAIM', entityId: 'claim-98765', operationId: 'INCIDENT_CLAIM_STATUS', label: 'this claim',
+    });
+    expect(resolveRouteAskContext('/dashboard/properties/prop_12345/warranties/warr-98765')).toMatchObject({
+      propertyId: 'prop_12345', entityType: 'WARRANTY', entityId: 'warr-98765', operationId: 'WARRANTY_LOOKUP', label: 'this warranty',
+    });
+    expect(resolveRouteAskContext('/dashboard/properties/prop_12345/maintenance/task-98765')).toMatchObject({
+      propertyId: 'prop_12345', entityType: 'MAINTENANCE_TASK', entityId: 'task-98765', operationId: 'MAINTENANCE_STATUS', label: 'this maintenance task',
+    });
+    expect(resolveRouteAskContext('/dashboard/properties/prop_12345/documents/doc-98765')).toMatchObject({
+      propertyId: 'prop_12345', entityType: 'DOCUMENT', entityId: 'doc-98765', operationId: 'DOCUMENT_LOOKUP', label: 'this document',
+    });
+    for (const seg of ['claims', 'warranties', 'maintenance', 'documents']) {
+      expect(resolveRouteAskContext(`/dashboard/properties/prop_12345/${seg}/new`)).toBeNull();
+    }
+  });
 });

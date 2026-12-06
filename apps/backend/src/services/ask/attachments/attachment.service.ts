@@ -10,8 +10,8 @@ import { scanContent } from '../../contentScan.service';
 import { scanBufferForThreats } from '../../../utils/documentValidator.util';
 import { screenSensitiveAttachment, validateAttachment } from './attachmentPolicy';
 import { extractPdfPages, type PdfText } from './pdfText';
-import { extractScannedPdfPages } from './scannedPdfOcr';
-import { deleteAfter, deletionPlan, type AttachmentOwner } from './attachmentLifecycle';
+import { extractImageOcrText, extractScannedPdfPages } from './scannedPdfOcr';
+import { buildExpiredAttachmentExcerpt, deleteAfter, deletionPlan, type AttachmentInvalidationReason, type AttachmentOwner, type ExpiredAttachmentExcerpt } from './attachmentLifecycle';
 import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmentObjectStore.s3';
 import { homeRecordsService } from '../../homeRecords.service';
 import type { HouseholdRole, PropertyRecordSensitivity, PropertyRecordType, PropertyRecordVisibility } from '@prisma/client';
@@ -40,6 +40,7 @@ export interface AttachmentDeps {
   candidateExists?: (userId: string, candidateId: string) => Promise<boolean>;
   extractPdf?: (bytes: Buffer) => Promise<PdfText>;
   ocrPdf?: (bytes: Buffer) => Promise<PdfText>;
+  ocrImage?: (bytes: Buffer) => Promise<string>;
   now?: () => Date;
   /** HEIC/HEIF are not converted yet, so they are rejected with a recovery path (MM-002). */
   canConvertHeic?: boolean;
@@ -96,6 +97,10 @@ export const attachmentService = {
       } catch {
         parseFailed = true;
       }
+    } else if (checked.type === 'image/jpeg' || checked.type === 'image/png') {
+      // BICC-D04: bounded local OCR on uploaded images so ID/tax/bank photos fail closed;
+      // clean home maintenance photos with no recognizable text remain allowed.
+      extractedText = await (deps.ocrImage ?? extractImageOcrText)(input.file.buffer).catch(() => null);
     }
     const sensitive = screenSensitiveAttachment({
       fileName: input.file.originalname,
@@ -160,6 +165,40 @@ export const attachmentService = {
     }
     await prisma.askChatAttachment.updateMany({ where: { id, userId, state: { in: [...LIVE] } }, data: { state: 'DELETED', endedAt: new Date(), endedReason: 'USER_REMOVED' } });
     return { deleted: true };
+  },
+
+  /**
+   * BICC-MM-005: invalidates a live chat attachment when replaced or when its source visibility changes,
+   * removing all derived copies and returning a minimized expired-excerpt record with recovery guidance.
+   */
+  async invalidate(
+    userId: string,
+    id: string,
+    reason: Extract<AttachmentInvalidationReason, 'REPLACED' | 'VISIBILITY_CHANGED'>,
+    deps: AttachmentDeps = {},
+  ): Promise<{ invalidated: boolean; excerpt: ExpiredAttachmentExcerpt | null }> {
+    const row = await prisma.askChatAttachment.findFirst({ where: { id, userId, state: { in: [...LIVE] } } });
+    if (!row) return { invalidated: false, excerpt: null };
+    const now = (deps.now ?? (() => new Date()))();
+    const objects = deps.objects ?? s3AttachmentObjectStore;
+    const owner: AttachmentOwner = { userId, scopeKind: row.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: row.scopeId };
+    await objects.deleteCopies({ ...owner, id: row.id, sessionId: row.sessionId, state: row.state as 'READY', deleteAfter: row.deleteAfter }, deletionPlan()).catch(() => undefined);
+    await prisma.askChatAttachment.updateMany({
+      where: { id: row.id, userId, state: { in: [...LIVE] } },
+      data: { state: 'DELETED', endedAt: now, endedReason: reason },
+    });
+    return {
+      invalidated: true,
+      excerpt: buildExpiredAttachmentExcerpt({
+        id: row.id,
+        originalFileName: row.originalFileName,
+        scopeKind: owner.scopeKind,
+        scopeId: owner.scopeId,
+        endedReason: reason,
+        endedAt: now,
+        promotedRecordId: row.promotedRecordId ?? null,
+      }),
+    };
   },
 
   /** A separately confirmed copy into governed Home Records. Expiring the chat row never deletes the canonical record. */

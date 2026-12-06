@@ -26,6 +26,15 @@ const ENTITIES = {
   HomeBuyerChecklist: { delegate: 'homeBuyerChecklist', mode: 'SINGLETON', build: (id, field, value, property) => ({ id, propertyId: property, status: 'ACTIVE', [field]: value }) },
   PropertyTaxBillRecord: { delegate: 'propertyTaxBillRecord', mode: 'LATEST_TAX_YEAR', build: (id, field, value, property, label, year = 2025) => ({ id, propertyId: property, taxYear: year, status: 'ACTIVE', supersededById: null, observedAt: new Date(`${year}-06-01T00:00:00Z`), confidence: 'HIGH', sourceType: 'OFFICIAL_SOURCE', [field]: value }) },
   PropertyTaxAssessmentRecord: { delegate: 'propertyTaxAssessmentRecord', mode: 'LATEST_TAX_YEAR', build: (id, field, value, property, label, year = 2025) => ({ id, propertyId: property, taxYear: year, status: 'ACTIVE', supersededById: null, observedAt: new Date(`${year}-06-01T00:00:00Z`), confidence: 'HIGH', sourceType: 'OFFICIAL_SOURCE', [field]: value }) },
+  Claim: { delegate: 'claim', mode: 'NAMED', label: 'Roof storm', other: 'Pipe leak', build: (id, field, value, property, label) => ({ id, propertyId: property, title: label, type: 'WEATHER_DAMAGE', status: 'IN_PROGRESS', [field]: value }) },
+  PropertyRecord: { delegate: 'propertyRecord', mode: 'NAMED', label: 'Roof deed', other: 'HVAC manual', build: (id, field, value, property, label) => ({ id, propertyId: property, title: label, lifecycleStatus: 'ACTIVE', trashedAt: null, visibility: 'HOUSEHOLD', sensitivity: 'STANDARD', [field]: value }) },
+  HomeBuyerTask: { delegate: 'homeBuyerTask', mode: 'RELATION_CHILD', label: 'Final walkthrough', other: 'Loan lock', parentTables: (property) => ({ homeBuyerChecklist: [{ id: `chk-${property}`, propertyId: property, status: 'ACTIVE' }] }), build: (id, field, value, property, label) => ({ id, checklistId: `chk-${property}`, title: label, status: 'IN_PROGRESS', applicability: 'APPLICABLE', priority: 1, [field]: value }) },
+  BuyerJourneyMilestone: { delegate: 'buyerJourneyMilestone', mode: 'RELATION_CHILD', label: 'Inspection', other: 'Appraisal', parentTables: (property) => ({ homeBuyerChecklist: [{ id: `chk-${property}`, propertyId: property, status: 'ACTIVE' }] }), build: (id, field, value, property) => ({ id, checklistId: `chk-${property}`, type: 'INSPECTION', status: 'IN_PROGRESS', [field]: value }) },
+  SaleReadinessItem: { delegate: 'saleReadinessItem', mode: 'RELATION_CHILD', label: 'Paint trim', other: 'Stage living room', parentTables: (property) => ({ propertySaleCase: [{ id: `sale-${property}`, propertyId: property, status: 'ACTIVE' }] }), build: (id, field, value, property, label) => ({ id, saleCaseId: `sale-${property}`, title: label, status: 'IN_PROGRESS', [field]: value }) },
+  PropertyRecordVersion: { delegate: 'propertyRecordVersion', mode: 'RECORD_VERSION', label: 'Roof deed', other: 'HVAC manual', parentTables: (property) => ({ propertyRecord: [{ id: `rec-${property}`, propertyId: property, title: 'Roof deed', currentVersionId: 'r1', lifecycleStatus: 'ACTIVE', trashedAt: null, visibility: 'HOUSEHOLD', sensitivity: 'STANDARD' }] }), build: (id, field, value, property) => ({ id, recordId: `rec-${property}`, versionNumber: 1, [field]: value }) },
+  ClaimChecklistItem: { delegate: 'claimChecklistItem', mode: 'CLAIM_CHILD', label: 'Roof storm step 1', other: 'Pipe leak step 2', parentTables: (property) => ({ claim: [{ id: `clm-${property}`, propertyId: property, title: 'Roof storm', type: 'WEATHER_DAMAGE', status: 'IN_PROGRESS' }] }), build: (id, field, value, property) => ({ id, claimId: `clm-${property}`, orderIndex: 0, [field]: value }) },
+  ClaimTimelineEvent: { delegate: 'claimTimelineEvent', mode: 'CLAIM_CHILD', label: 'Roof storm inspection event', other: 'Pipe leak event', parentTables: (property) => ({ claim: [{ id: `clm-${property}`, propertyId: property, title: 'Roof storm', type: 'WEATHER_DAMAGE', status: 'IN_PROGRESS' }] }), build: (id, field, value, property) => ({ id, claimId: `clm-${property}`, type: 'INSPECTION', [field]: value }) },
+  ClaimDocument: { delegate: 'claimDocument', mode: 'CLAIM_CHILD', label: 'Roof storm estimate document', other: 'Pipe leak photo', parentTables: (property) => ({ claim: [{ id: `clm-${property}`, propertyId: property, title: 'Roof storm', type: 'WEATHER_DAMAGE', status: 'IN_PROGRESS' }], propertyRecord: [{ id: `doc-${property}`, propertyId: property, title: 'Estimate', lifecycleStatus: 'ACTIVE', trashedAt: null, visibility: 'HOUSEHOLD', sensitivity: 'STANDARD' }] }), build: (id, field, value, property) => ({ id, claimId: `clm-${property}`, documentId: `doc-${property}`, type: 'ESTIMATE', [field]: value }) },
 };
 
 // A typical stored value for each family, and the exact string the homeowner must see (derived by hand, not by calling the formatter).
@@ -75,10 +84,13 @@ function installDatabase(tables) {
 // ---------------- case builders ----------------
 const cases = [];
 const add = (id, partition, description, run) => cases.push({ id, partition, description, run });
-const nameQuestion = (entity, label) => (ENTITIES[entity].mode === 'NAMED' ? `Tell me about the ${label.toLowerCase()}` : 'Tell me about my home');
+const nameQuestion = (entity, label) => (['NAMED', 'RELATION_CHILD', 'RECORD_VERSION', 'CLAIM_CHILD'].includes(ENTITIES[entity].mode) ? `Tell me about the ${label.toLowerCase()}` : 'Tell me about my home');
 const rowFor = (point, value, property = P1, label, id = 'r1', year) => ENTITIES[point.entity].build(id, point.field, value, property, label ?? ENTITIES[point.entity].label, year);
 const run = async (tables, point, message, role = 'OWNER', property = P1) => { const db = installDatabase(tables); try { const result = await readDataPoint(property, role, point, message); return { result, seen: db.seen }; } finally { db.restore(); } };
-const tableOf = (point, rows) => ({ [ENTITIES[point.entity].delegate]: rows });
+const tableOf = (point, rows, property = P1) => ({
+  ...(ENTITIES[point.entity].parentTables ? ENTITIES[point.entity].parentTables(property) : {}),
+  [ENTITIES[point.entity].delegate]: rows,
+});
 
 for (const point of points) {
   const entity = ENTITIES[point.entity]; const sample = sampleFor(point); const label = entity.label;
@@ -135,7 +147,12 @@ for (const [entityName, entity] of Object.entries(ENTITIES)) {
     const mine = rowFor(point, sample.value, P1, entity.label, 'mine'); const theirs = rowFor(point, 'FOREIGN', P2, entity.label, 'theirs');
     const { result, seen } = await run(tableOf(point, [theirs, mine]), point, nameQuestion(entityName, entity.label));
     assert(result.rows.every((r) => r.id !== 'theirs' && r.value !== 'FOREIGN'), 'a foreign record leaked');
-    const scoped = entityName === 'Property' ? seen.every((q) => q.args.where.id === P1) : seen.every((q) => q.args.where.propertyId === P1);
+    const isParentChild = ['RELATION_CHILD', 'RECORD_VERSION', 'CLAIM_CHILD'].includes(entity.mode);
+    const scoped = entityName === 'Property'
+      ? seen.every((q) => q.args.where.id === P1)
+      : isParentChild
+        ? seen.length >= 1 && seen[0].args.where.propertyId === P1
+        : seen.every((q) => q.args.where.propertyId === P1);
     assert(scoped, 'every query is scoped to the authorised property');
   });
   add(`select:${entityName}`, 'AUTHORIZATION', `${entityName}: the query selects only reviewed columns`, async () => {
@@ -144,9 +161,11 @@ for (const [entityName, entity] of Object.entries(ENTITIES)) {
     for (const query of seen) {
       const columns = Object.keys(query.args.select ?? {});
       for (const banned of BANNED_COLUMNS) assert(!columns.includes(banned), `selected ${banned}`);
-      assert(columns.includes(point.field), `the requested field ${point.field} is selected`);
-      assert(READABLE_FIELDS[entityName].includes(point.field), 'the field is in the reviewed list');
     }
+    const targetQuery = seen.find((q) => q.delegate === entity.delegate) ?? seen[seen.length - 1];
+    const targetColumns = Object.keys(targetQuery.args.select ?? {});
+    assert(targetColumns.includes(point.field), `the requested field ${point.field} is selected`);
+    assert(READABLE_FIELDS[entityName].includes(point.field), 'the field is in the reviewed list');
     assert(seen.every((q) => Number.isInteger(q.args.take) || entity.mode !== 'NAMED'), 'a named read has a hard row cap');
   });
   add(`branch:${entityName}`, 'FORMULA_BRANCH', `${entityName}: the ${entity.mode} read branch returns the one record the property has`, async () => {
@@ -155,7 +174,8 @@ for (const [entityName, entity] of Object.entries(ENTITIES)) {
   });
   if (entity.mode !== 'NAMED') add(`no-record:${entityName}`, 'MISSING_DATA', `${entityName}: a property with no record says ITEM_NOT_FOUND`, async () => {
     const { result } = await run(tableOf(point, []), point, nameQuestion(entityName, entity.label));
-    assert(result.status === 'ITEM_NOT_FOUND' && result.rows.length === 0, result.status);
+    const expectedEmpty = entity.mode === 'RECORD_VERSION' ? ['ITEM_NOT_FOUND', 'NOT_RECORDED'] : ['ITEM_NOT_FOUND'];
+    assert(expectedEmpty.includes(result.status), result.status);
   });
 }
 

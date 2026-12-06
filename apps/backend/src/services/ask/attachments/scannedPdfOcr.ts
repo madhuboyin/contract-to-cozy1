@@ -56,3 +56,22 @@ export async function extractScannedPdfPages(buffer: Buffer, signal?: AbortSigna
     await document.destroy();
   }
 }
+
+/**
+ * Local, bounded OCR for an uploaded image (JPEG/PNG) used by BICC-D04 upload-time
+ * sensitive-document screening. Makes no network or model call and returns empty
+ * string when the image has no recognizable text (e.g. a home maintenance photo).
+ */
+export async function extractImageOcrText(buffer: Buffer, signal?: AbortSignal): Promise<string> {
+  aborted(signal);
+  let worker: OcrWorker | null = null;
+  try {
+    worker = await createWorker();
+    aborted(signal);
+    const result = await worker.recognize(buffer);
+    aborted(signal);
+    return clean(String(result.data?.text ?? '')).slice(0, OCR_MAX_CHARS_PER_PAGE);
+  } finally {
+    if (worker) await worker.terminate();
+  }
+}

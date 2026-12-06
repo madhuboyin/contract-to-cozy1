@@ -150,4 +150,13 @@ export function workloadRefusalMessage(refusal: WorkloadRefusal): string {
   return `${who} Your question is kept, so nothing is lost. Try again in about ${wait}.`;
 }
 
-export const askWorkloadGate = new AskWorkloadGate();
+import { tryCreateRedisWorkloadStore } from './redisWorkloadStore';
+
+export const askWorkloadGate = new AskWorkloadGate(
+  workloadLimitsFromEnv(),
+  (() => {
+    const users = tryCreateRedisWorkloadStore('ask:workload:user:');
+    const scopes = tryCreateRedisWorkloadStore('ask:workload:scope:');
+    return users && scopes ? { users, scopes } : undefined;
+  })(),
+);

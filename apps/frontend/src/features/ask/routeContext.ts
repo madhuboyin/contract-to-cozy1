@@ -32,6 +32,26 @@ const RULES: RouteRule[] = [
     pattern: new RegExp(`^/dashboard/properties/${ID}/projects/${ID}/?$`),
     build: (match) => (match[2] === 'new' ? null : { entityType: 'PROJECT_RECORD', entityId: match[2], operationId: 'PROJECT_TRACKER_PROJECTS', label: 'this project', starterQuestion: 'Review this tracked project.' }),
   },
+  {
+    // /dashboard/properties/:propertyId/claims/:claimId (server pairs CLAIM + INCIDENT_CLAIM_STATUS).
+    pattern: new RegExp(`^/dashboard/properties/${ID}/claims/${ID}/?$`),
+    build: (match) => (match[2] === 'new' ? null : { entityType: 'CLAIM', entityId: match[2], operationId: 'INCIDENT_CLAIM_STATUS', label: 'this claim', starterQuestion: 'What is the status of this claim?' }),
+  },
+  {
+    // /dashboard/properties/:propertyId/warranties/:warrantyId (server pairs WARRANTY + WARRANTY_LOOKUP).
+    pattern: new RegExp(`^/dashboard/properties/${ID}/warranties/${ID}/?$`),
+    build: (match) => (match[2] === 'new' ? null : { entityType: 'WARRANTY', entityId: match[2], operationId: 'WARRANTY_LOOKUP', label: 'this warranty', starterQuestion: 'Check coverage and expiration for this warranty.' }),
+  },
+  {
+    // /dashboard/properties/:propertyId/maintenance/:taskId (server pairs MAINTENANCE_TASK + MAINTENANCE_STATUS).
+    pattern: new RegExp(`^/dashboard/properties/${ID}/maintenance/${ID}/?$`),
+    build: (match) => (match[2] === 'new' ? null : { entityType: 'MAINTENANCE_TASK', entityId: match[2], operationId: 'MAINTENANCE_STATUS', label: 'this maintenance task', starterQuestion: 'Review details for this maintenance task.' }),
+  },
+  {
+    // /dashboard/properties/:propertyId/documents/:documentId (server pairs DOCUMENT + DOCUMENT_LOOKUP).
+    pattern: new RegExp(`^/dashboard/properties/${ID}/documents/${ID}/?$`),
+    build: (match) => (match[2] === 'new' ? null : { entityType: 'DOCUMENT', entityId: match[2], operationId: 'DOCUMENT_LOOKUP', label: 'this document', starterQuestion: 'Show details for this document.' }),
+  },
 ];
 
 /** The context for a pathname, or null for any route that is not a reviewed pattern (the panel then stays generic). */

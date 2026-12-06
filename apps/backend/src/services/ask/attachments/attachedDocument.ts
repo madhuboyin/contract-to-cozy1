@@ -88,7 +88,19 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
   const rows = (await prisma.askChatAttachment.findMany({
     where: { userId: input.userId, sessionId: input.sessionId, state: { in: ['READY', 'ANALYZED'] }, deleteAfter: { gt: now } }, orderBy: { uploadedAt: 'desc' }, take: 5,
   })) as unknown as Row[];
-  if (!rows.length) return limited('No file in this conversation', 'There is no file attached to this conversation right now. Files are removed within a day. Use the photo and PDF button beside the message box to add one.');
+  if (!rows.length) {
+    const expired = await prisma.askChatAttachment.findFirst({
+      where: { userId: input.userId, sessionId: input.sessionId, state: { in: ['EXPIRED', 'DELETED'] } },
+      orderBy: { uploadedAt: 'desc' },
+    }).catch(() => null);
+    if (expired) {
+      return limited(
+        'That file is no longer available — re-upload or promote',
+        `${expired.originalFileName} expired or was invalidated (${expired.endedReason ?? 'EXPIRED'}). Re-upload the file to ask about it again, or promote future files to Home Records to keep a canonical copy.`,
+      );
+    }
+    return limited('No file in this conversation', 'There is no file attached to this conversation right now. Files are removed within a day. Use the photo and PDF button beside the message box to add one.');
+  }
   const reachable = await (deps.reachableScopes ? deps.reachableScopes(input.userId) : defaultReachableScopes(input.userId, rows));
   const usable = rows.find((row) => canRetrieve({ userId: row.userId, scopeKind: row.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: row.scopeId, state: row.state as AttachmentState }, { userId: input.userId, reachableScopes: reachable }));
   if (!usable) return limited('That file is no longer available', 'You no longer have access to the home this file was added to, so I cannot read it.');

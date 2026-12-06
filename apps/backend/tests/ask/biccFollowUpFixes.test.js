@@ -123,3 +123,72 @@ test('fair-housing history detection catches Chinese follow-up cues after a refu
   ]);
   assert.equal(kind, 'DESIRABILITY');
 });
+
+test('MM-005 expired attachment excerpt carries re-upload or promote label with zero content', () => {
+  const { buildExpiredAttachmentExcerpt, canRetrieve } = require('../../src/services/ask/attachments/attachmentLifecycle.ts');
+  const excerpt = buildExpiredAttachmentExcerpt({
+    id: 'att-9',
+    originalFileName: 'policy.pdf',
+    scopeKind: 'PROPERTY',
+    scopeId: 'prop-1',
+    endedReason: 'REPLACED',
+    endedAt: new Date('2026-12-06T00:00:00Z'),
+    promotedRecordId: null,
+  });
+  assert.match(excerpt.recoveryLabel, /re-upload or promote/i);
+  assert.equal(canRetrieve({ userId: 'u1', scopeKind: 'PROPERTY', scopeId: 'prop-1', state: 'READY', invalidatedAt: new Date() }, { userId: 'u1', reachableScopes: new Set(['PROPERTY:prop-1']) }), false);
+});
+
+test('DOCUMENT_EVIDENCE_EXTRACTION verifies verbatim chunks and rejects ungrounded claims', async () => {
+  const { extractAuthorizedDocumentEvidence } = require('../../src/services/ask/attachments/documentEvidenceExtractor.ts');
+  const { sha256 } = require('../../src/services/ask/attachments/analysisCandidates.ts');
+  const chunkText = 'Wind and hail deductible is $2,500 per occurrence.';
+  const chunk = { documentId: 'doc-1', version: 'v1', page: 2, chunkId: 'c1', index: 1, text: chunkText, contentHash: sha256(chunkText) };
+  const res = await extractAuthorizedDocumentEvidence(
+    { question: 'What is the deductible?', chunks: [chunk] },
+    'policy.pdf',
+    async () => [{
+      kind: 'CLAIM', claimType: 'DEDUCTIBLE', documentId: 'doc-1', version: 'v1', page: 2, chunkId: 'c1',
+      start: 0, end: chunkText.length, quote: chunkText, contentHash: chunk.contentHash, confidence: 0.95, limitations: [],
+    }],
+  );
+  assert.equal(res.verification.accepted.length, 1);
+  assert.equal(res.blocks.length, 1);
+});
+
+test('EVALUATION_JUDGE rejects real homeowner payloads before calling provider (OPS-009)', async () => {
+  const { scoreSyntheticAnswerEntailment, EvaluatorBoundaryError } = require('../../src/services/ask/semantic/evaluation/offlineEvaluationJudge.ts');
+  let called = false;
+  await assert.rejects(
+    scoreSyntheticAnswerEntailment({
+      payload: { id: 'm1', provenance: 'REAL_HOMEOWNER', text: 'The roof is 10 years old.' },
+      answerText: 'The roof is 10 years old.',
+      evidenceSummary: 'Roof age: 10 years.',
+      scorerContract: { scorerVersion: 'v1', modelVersion: 'gemini-2.5-flash', promptVersion: 'p1', schemaVersion: 's1', calibratedOn: '2026-12-01', calibrationExpiresOn: '2027-06-01', humanLabeledExamples: 120, minPerSafetyClass: 25, agreementRate: 0.95, missedSafetyCriticalPositives: 0 },
+    }, async () => { called = true; return []; }),
+    (err) => err instanceof EvaluatorBoundaryError,
+  );
+  assert.equal(called, false);
+});
+
+test('RedisBackedWorkloadLimitStore coordinates counts with Redis-like client', () => {
+  const { RedisBackedWorkloadLimitStore } = require('../../src/services/ask/transport/redisWorkloadStore.ts');
+  const ops = [];
+  const fakeRedis = {
+    incr: async (k) => { ops.push(['incr', k]); return 1; },
+    decr: async (k) => { ops.push(['decr', k]); return 0; },
+    expire: async (k, s) => { ops.push(['expire', k, s]); return 1; },
+    get: async () => '0',
+  };
+  const store = new RedisBackedWorkloadLimitStore(fakeRedis, 'test:');
+  assert.equal(store.increment('EXECUTION:u1'), 1);
+  assert.equal(store.get('EXECUTION:u1'), 1);
+  assert.equal(store.decrement('EXECUTION:u1'), 0);
+  assert.ok(ops.some(([op, key]) => op === 'incr' && key === 'test:EXECUTION:u1'));
+});
+
+test('homeRecordReadFidelity covers 100% of DATA_POINT_DEFINITIONS with zero uncovered entities', () => {
+  const { uncoveredEntities, uncoveredPointIds } = require('./fidelity/homeRecordReadFidelity.js');
+  assert.deepEqual(uncoveredEntities, []);
+  assert.deepEqual(uncoveredPointIds, []);
+});

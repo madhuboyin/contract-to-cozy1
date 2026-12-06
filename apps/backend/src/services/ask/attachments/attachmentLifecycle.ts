@@ -63,11 +63,54 @@ export interface AttachmentOwner { userId: string; scopeKind: 'PROPERTY' | 'CAND
 export interface AttachmentReader { userId: string; /** The homes and candidates the reader may reach right now. */ reachableScopes: ReadonlySet<string> }
 const scopeKey = (scopeKind: string, scopeId: string) => `${scopeKind}:${scopeId}`;
 
+export type AttachmentInvalidationReason = 'USER_REMOVED' | 'REPLACED' | 'VISIBILITY_CHANGED' | 'ACCESS_LOST' | 'EXPIRED';
+
+/**
+ * BICC-MM-005: minimized record shown after an unpromoted chat copy expires or is invalidated.
+ * Contains no raw document text or binary bytes — only identity, timing, and the recovery label.
+ */
+export interface ExpiredAttachmentExcerpt {
+  attachmentId: string;
+  fileName: string;
+  scopeKind: 'PROPERTY' | 'CANDIDATE';
+  scopeId: string;
+  endedReason: AttachmentInvalidationReason;
+  endedAt: string;
+  promotedRecordId: string | null;
+  recoveryLabel: string;
+}
+
+export function buildExpiredAttachmentExcerpt(input: {
+  id: string;
+  originalFileName: string;
+  scopeKind: 'PROPERTY' | 'CANDIDATE';
+  scopeId: string;
+  endedReason?: AttachmentInvalidationReason | null;
+  endedAt: Date;
+  promotedRecordId?: string | null;
+}): ExpiredAttachmentExcerpt {
+  const reason: AttachmentInvalidationReason = input.endedReason ?? 'EXPIRED';
+  const recoveryLabel = input.promotedRecordId
+    ? 'Chat copy expired — canonical Home Record remains available.'
+    : 'Expired or invalidated — re-upload or promote to Home Records to keep a copy.';
+  return {
+    attachmentId: input.id,
+    fileName: input.originalFileName,
+    scopeKind: input.scopeKind,
+    scopeId: input.scopeId,
+    endedReason: reason,
+    endedAt: input.endedAt.toISOString(),
+    promotedRecordId: input.promotedRecordId ?? null,
+    recoveryLabel,
+  };
+}
+
 /**
  * MM-004: retrievable only by its owner, only while its scope is still reachable, and only while it is live. Checked before retrieval and again before delivery. A
- * deleted, expired or access-lost attachment yields nothing, so stale content cannot be returned (MM-005).
+ * deleted, expired, replaced, visibility-changed, or access-lost attachment yields nothing, so stale content cannot be returned (MM-005).
  */
-export function canRetrieve(attachment: AttachmentOwner & { state: AttachmentState }, reader: AttachmentReader): boolean {
+export function canRetrieve(attachment: AttachmentOwner & { state: AttachmentState; invalidatedAt?: Date | null }, reader: AttachmentReader): boolean {
+  if (attachment.invalidatedAt) return false;
   if (TERMINAL_STATES.has(attachment.state)) return false;
   if (attachment.state !== 'ANALYZED' && attachment.state !== 'READY' && attachment.state !== 'PROMOTED') return false;
   return attachment.userId === reader.userId && reader.reachableScopes.has(scopeKey(attachment.scopeKind, attachment.scopeId));

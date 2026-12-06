@@ -187,6 +187,8 @@ async function dataPointQueryResult(propertyId: string, role: string, plan: Quer
   });
   const queryResult: AskOperationResult = {
     status: limited ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: limited ? 'DATA_POINT_QUERY_PARTIAL' : undefined,
+    // BICC-ANS-005: exact COUNT/SUM/AVG over canonical home records with no missing inputs is an authoritative CALCULATION.
+    ...(plan.shape === 'AGGREGATE' && !limited ? { calculationProvenance: 'AUTHORITATIVE_ONLY' as const } : {}),
     // A count, total, ranking or filter changes when ANY record is added, removed, edited or stops matching, which per-row sources cannot detect. It is therefore a snapshot as of `asOf`, and is NOT composable: a composite
     // never reuses it (describeSources returns null for it); asking again re-runs the plan.
     parameters: { sources, dataPointQuery: { snapshot: true, shape: plan.shape, template: t.id, asOf }, semanticExecutionReceipt: queryReceipt },
