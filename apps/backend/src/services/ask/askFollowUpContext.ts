@@ -112,6 +112,9 @@ const WHICH_OF_THOSE_PATTERN = /^\s*which of (?:those|these|them)\b\s*(.{3,80}?)
 const ASSUMPTIONS_FOLLOWUP_PATTERN = /^\s*(?:what|which) (?:assumptions|inputs|numbers|figures|rates)(?: did you (?:use|assume)| (?:are|were) (?:used|behind (?:this|that|it)))\s*[?.!]*\s*$/i;
 const ASSUMPTIONS_TOPIC: Readonly<Record<string, string>> = { OWNERSHIP_COSTS: 'the ownership costs', BREAK_EVEN_ANALYSIS: 'the break-even analysis', CAPITAL_RESERVE_PLAN: 'the reserve plan' };
 
+/** The wording the follow-up reader must not skip past before it looks at the previous answer. */
+export const isQuestionAboutPriorAnswer = (message: string): boolean => WHICH_OF_THOSE_PATTERN.test(message) || ASSUMPTIONS_FOLLOWUP_PATTERN.test(message);
+
 /**
  * A short question about the answer just shown ("Which of those have warranties?", "What assumptions did you use?") restated so the routing rules see what it is about.
  * Only for the operations named here; anything else is left to the other follow-up rules. The question the homeowner sees is unchanged.
@@ -390,8 +393,9 @@ export async function resolveAskFollowUpMessage(input: {
   const isSpecialistContinuation = SPECIALIST_CONTINUATION_PATTERN.test(input.message);
   const isMonitorVagueFollowup = MONITOR_VAGUE_FOLLOWUP_PATTERN.test(input.message);
   const isSellHoldRentVagueFollowup = SELL_HOLD_RENT_VAGUE_FOLLOWUP_PATTERN.test(input.message);
+  const isAboutPriorAnswer = isQuestionAboutPriorAnswer(input.message);
   const isConversationalFilterLead = CONVERSATIONAL_FILTER_LEAD.test(input.message);
-  if (!entityMatch && !isFilterContinuation && !isConversationalFilterLead && !isEnvelopePagination && !isSpecialistContinuation && !isMonitorVagueFollowup && !isSellHoldRentVagueFollowup) return fallback;
+  if (!entityMatch && !isFilterContinuation && !isConversationalFilterLead && !isEnvelopePagination && !isSpecialistContinuation && !isMonitorVagueFollowup && !isSellHoldRentVagueFollowup && !isAboutPriorAnswer) return fallback;
 
   // BICC-CTX-001/003: the structured conversation summary gates continuation. A declared control is pinned to one specific execution and bypasses it; an
   // ordinary follow-up does not continue from a result that belongs to a home the person has since left.

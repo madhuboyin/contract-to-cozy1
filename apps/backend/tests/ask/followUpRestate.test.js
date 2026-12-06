@@ -20,3 +20,10 @@ test('"What assumptions did you use?" names the answer it follows', () => {
   assert.equal(restateFollowUpAboutPriorAnswer('What assumptions did you use?', 'WARRANTY_LOOKUP'), null);
   assert.equal(restateFollowUpAboutPriorAnswer('What is the weather?', 'OWNERSHIP_COSTS'), null);
 });
+
+test('the follow-up reader looks at the previous answer for these questions (it returned early for them before)', () => {
+  const { isQuestionAboutPriorAnswer } = require('../../src/services/ask/askFollowUpContext.ts');
+  assert.equal(isQuestionAboutPriorAnswer('Which of those have warranties?'), true);
+  assert.equal(isQuestionAboutPriorAnswer('What assumptions did you use?'), true);
+  assert.equal(isQuestionAboutPriorAnswer('Show my claims.'), false);
+});
