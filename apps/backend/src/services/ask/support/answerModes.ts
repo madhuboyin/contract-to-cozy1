@@ -20,7 +20,13 @@ export const ESTIMATE_OPERATIONS: ReadonlySet<string> = ESTIMATE_OPERATION_IDS;
 const UNAVAILABLE_STATUSES = new Set(['UNAVAILABLE', 'OUT_OF_SCOPE', 'BLOCKED', 'NOT_APPLICABLE', 'EXPIRED', 'FAILED_RETRYABLE', 'FAILED_TERMINAL', 'CANCELLED']);
 const SETTLED_STATUSES = new Set(['ANSWERED', 'READY_WITH_LIMITATIONS', 'COMPLETED']);
 
-export function deriveAnswerMode(input: { status: string; operationId: AskOperationId | null; hasProperty: boolean; reasonCode?: string | null }): AnswerMode | null {
+export function deriveAnswerMode(input: {
+  status: string;
+  operationId: AskOperationId | null;
+  hasProperty: boolean;
+  reasonCode?: string | null;
+  calculationProvenance?: 'AUTHORITATIVE_ONLY' | 'ASSUMED_OR_INFERRED' | null;
+}): AnswerMode | null {
   // A social reply (BICC-UX-010) states nothing about the home, so it declares no mode: labelling "hello" as a home record would be false.
   if (input.reasonCode === 'ASK_SOCIAL_TURN') return null;
   // A fair-housing refusal (BICC-BUY-011) is a boundary, not missing data, so it must not read as an unavailable record.
@@ -33,6 +39,11 @@ export function deriveAnswerMode(input: { status: string; operationId: AskOperat
   if (UNAVAILABLE_STATUSES.has(input.status)) return 'UNAVAILABLE';
   if (!SETTLED_STATUSES.has(input.status) || !input.operationId) return null;
   const definition = getAskOperationDefinition(input.operationId);
+  // BICC-ANS-005: CALCULATION applies only when the operation explicitly declares authoritative or user-supplied inputs with no assumed/inferred defaults.
+  if (definition.family !== 'COMMAND' && definition.family !== 'UNSAFE_OR_RESTRICTED' && definition.family !== 'OUT_OF_SCOPE'
+    && (input.calculationProvenance === 'AUTHORITATIVE_ONLY' || input.reasonCode === 'ASK_AUTHORITATIVE_CALCULATION')) {
+    return 'CALCULATION';
+  }
   // An explicitly declared estimate wins over its family: a plan built on assumed inputs discloses its uncertainty rather than reading as a bare recommendation.
   if (definition.family !== 'COMMAND' && ESTIMATE_OPERATIONS.has(input.operationId)) return 'ESTIMATE';
   switch (definition.family) {

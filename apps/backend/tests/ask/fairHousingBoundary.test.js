@@ -90,3 +90,11 @@ test('a non-steering out-of-scope request keeps the out-of-scope boundary, and a
   assert.equal(unsafe.stage, 'SAFETY');
   assert.equal(unsafe.fairHousing, undefined);
 });
+
+test('common Spanish and French neighborhood-steering requests are refused (BICC-BUY-011)', () => {
+  assert.equal(classifyFairHousingRequest('Es un buen barrio seguro?'), 'DESIRABILITY');
+  assert.equal(classifyFairHousingRequest('Quienes viven en este vecindario?'), 'WHO_LIVES_THERE');
+  assert.equal(classifyFairHousingRequest('Mejor barrio para familias con ninos'), 'SUITABILITY_FOR_GROUP');
+  assert.equal(classifyFairHousingRequest('Qui habite dans ce quartier?'), 'WHO_LIVES_THERE');
+  assert.equal(classifyFairHousingRequest('Est-ce un bon quartier pour les familles?'), 'SUITABILITY_FOR_GROUP');
+});

@@ -8,6 +8,17 @@ const LABEL_OVERRIDES: Readonly<Partial<Record<AskOperationId, string>>> = Objec
   // Short, comparable choices: the operation's long capability sentence would dominate the card.
   PERMIT_TRACKER_STATUS: 'Review permit records',
   PROJECT_TRACKER_PROJECTS: 'Review contractor projects',
+  // Homeowner-friendly wording (F10): never expose internal developer job descriptions in clarification options.
+  OPERATIONAL_WORK_UPDATE: 'Update or complete a tracked home task',
+  INTELLIGENCE_ENVELOPE_QUERY: 'Review home intelligence updates',
+  HOME_EVENT_RADAR_FEED: 'Review monitored home events and radar alerts',
+  INSPECTION_FINDINGS: 'Review inspection findings for this home',
+  INSPECTION_FINDING_UPDATE: 'Update or resolve an inspection finding',
+  DOCUMENT_PROMOTION_REVIEW: 'Review items extracted from uploaded documents',
+  DOCUMENT_PROMOTION_CONFIRM: 'Confirm or reject an extracted document item',
+  INCIDENT_CONTINUATION: 'Follow up on a home incident or insurance claim',
+  CLAIM_FILE: 'Start an insurance or warranty claim',
+  CLAIM_TRANSITION: 'Update the status of a recorded claim',
   // The capital timeline accepts a 5-year or 10-year horizon (parseCapitalTimelineHorizonRequest); the upkeep budget is a yearly view.
   SELLER_PREP_CHECKLIST: 'get the home ready to sell (seller-prep checklist)',
   HOME_UPGRADE_SCENARIOS: 'see my saved upgrade options and what they would cost and save',

@@ -193,16 +193,19 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     select: { id: true, name: true, category: true, assetType: true, brand: true, model: true, condition: true, installedOn: true, purchasedOn: true, expectedExpiryDate: true, updatedAt: true },
   });
   const query = message.toLowerCase().replace(/\b(?:when|should|i|we|repair|replace|replacement|versus|vs|my|our|the|is|it|time|good|to|do)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const isGenericItemNoun = /^(?:an?\s+)?(?:appliance|appliances|item|items|system|systems|unit|units|equipment|thing|things|one)$/.test(query);
   // HVAC stays first (the shared alias table has no HVAC entry, and an HVAC item hands off to the HVAC decision). Every other item the router sends
   // here resolves through the shared alias table, so "Kitchen Microwave" matches "is my microwave still good" and an unrecorded stove is named as a stove.
   const sharedAlias = findSpecificInventoryAlias(message);
   const aliases = /\b(?:hvac|furnace|air conditioner|heat pump|a\/?c(?: unit)?)\b/i.test(message) ? ['hvac', 'furnace', 'air conditioner', 'heat pump']
     : sharedAlias ? [...sharedAlias.terms]
-      : /\bgarage door\b/i.test(message) ? ['garage door'] : query ? [query] : [];
+      : /\bgarage door\b/i.test(message) ? ['garage door'] : (query && !isGenericItemNoun) ? [query] : [];
   const itemText = (item: typeof allItems[number]) => [item.name, item.category, item.assetType, item.brand, item.model].filter(Boolean).join(' ').toLowerCase().replace(/_/g, ' ');
   const items = focusedInventoryItemId
     ? allItems.filter((item) => item.id === focusedInventoryItemId)
-    : aliases.length ? allItems.filter((item) => aliases.some((alias) => containsWholeWord(itemText(item), alias) || containsWholeWord(alias, item.name))) : [];
+    : isGenericItemNoun && allItems.length > 1
+      ? allItems.slice(0, 12)
+      : aliases.length ? allItems.filter((item) => aliases.some((alias) => containsWholeWord(itemText(item), alias) || containsWholeWord(alias, item.name))) : [];
   if (!items.length && PROFILE_ROOF_MESSAGE_PATTERN.test(message)) {
     // The roof lives on the home profile (year and type), not as a tracked item, so a home with no roof item still has a roof on record.
     const profile = await prisma.property.findUnique({ where: { id: propertyId }, select: { roofReplacementYear: true, roofType: true } });

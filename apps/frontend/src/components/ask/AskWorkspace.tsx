@@ -319,7 +319,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const inlineApi: AskInlineApi = { launch: launchInline, openExecution };
 
 
-  const visiblePendingWork = pendingWork.filter((item) => item.execution.sessionId !== sessionId);
+  const visiblePendingWork = pendingWork.filter((item) => item.execution.sessionId !== sessionId && item.execution.status !== 'NEEDS_CLARIFICATION');
   const visibleRecentSessions = recentSessions.filter((item) => item.sessionId !== sessionId && (effectiveHistoryScope === 'ALL_HOMES' || item.property.id === selectedPropertyId));
   const latestExecution = executions.at(-1);
   const continuityWorkflowActive = Boolean(latestExecution?.captureRequests.some((request) => request.captureKey === 'HOME_DIGITAL_WILL_EDITOR_INPUTS' || request.captureKey === 'HOME_DIGITAL_WILL_METADATA_INPUTS'));

@@ -113,7 +113,7 @@ export const PROVIDER_BOUNDARY_REGISTER: readonly ProviderBoundaryEntry[] = Obje
     transmits: { documentText: false, images: false, addresses: false, identifiers: false, homeFacts: false },
     minimization: 'Input is the minimized text plus eligible domain/catalogue ids and character-offset spans; output is schema-validated and offsets are checked against the minimized text.',
     outputAuthority: 'Validated semantic plan proposals only; the deterministic validators and handlers remain authoritative.',
-    control: { flags: ['ASK_UNDERSTANDING_PLANNER_ENABLED', 'ASK_UNDERSTANDING_PLANNER_KILL_SWITCH', 'ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED', 'ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED', 'ASK_SEMANTIC_PROVIDER_APPROVED'], defaultState: 'off: inherits the semantic-planner controls through resolveDefaultSemanticProviderPolicy (owner decision 2026-11-22)' },
+    control: { flags: ['ASK_UNDERSTANDING_PLANNER_ENABLED', 'ASK_UNDERSTANDING_PLANNER_KILL_SWITCH', 'ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED', 'ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED', 'ASK_SEMANTIC_PROVIDER_APPROVED', 'ASK_SEMANTIC_CERTIFIED_STRATA'], defaultState: 'off: inherits the semantic-planner controls and requires at least one certified stratum through resolveDefaultSemanticProviderPolicy' },
     failureBehavior: 'ProviderSchemaValidationError and timeouts fail closed to the deterministic path.',
     evaluationGate: 'BICC-GATE-001/003/010 for an approved stratum (BICC-1B.2); semantic evaluation harness',
     disposition: 'Inherits the semantic-planner controls; enabled only with the planner on, kill switch off, provider terms recorded, homeowner-text approval and a certified stratum (BICC-1B.2).',
@@ -122,7 +122,6 @@ export const PROVIDER_BOUNDARY_REGISTER: readonly ProviderBoundaryEntry[] = Obje
     providerTerms: unrecordedTerms(GOOGLE_GEMINI, FAST_MODEL),
     openItems: [
       'Owner records provider terms and a real-homeowner-data approval for this exact flow.',
-      'The per-stratum certification check is not yet enforced in code; it arrives with BICC-1B.2.',
     ],
   },
   {

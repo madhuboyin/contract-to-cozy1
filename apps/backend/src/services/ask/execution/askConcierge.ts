@@ -390,6 +390,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
       categoryId: prompt.categoryId,
       categoryLabel: prompt.categoryLabel,
       question: prompt.question,
+      operationId: prompt.operationId,
       source: 'PERSONALIZED',
     }, prompt.operationId);
     if (added) representedCategories.add(prompt.categoryId);

@@ -180,11 +180,12 @@ test('every Ask-controlled real-data model flow is off by default, and the deplo
   const { readGuidanceAdvisorControls } = require('../../src/config/guidanceAdvisorControls.ts');
   assert.equal(readGuidanceAdvisorControls({}).enabled, false, 'GUIDANCE_ADVISOR_STRATEGIC_TAKE');
   assert.equal(resolveDefaultSemanticProviderPolicy({}).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL', 'SEMANTIC_STAGED_UNDERSTANDING');
-  // The staged provider needs the planner controls as well as its own approvals, and the kill switch always wins.
+  // The staged provider needs the planner controls, its own approvals, and at least one certified stratum; the kill switch always wins.
   const approvals = { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true' };
   assert.equal(resolveDefaultSemanticProviderPolicy(approvals).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
-  assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true' }).approvalStatus, 'APPROVED_FOR_STRUCTURED_PLANNING');
-  assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_UNDERSTANDING_PLANNER_KILL_SWITCH: 'true' }).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
+  assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true' }).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
+  assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_SEMANTIC_CERTIFIED_STRATA: 'HOME_INVENTORY' }).approvalStatus, 'APPROVED_FOR_STRUCTURED_PLANNING');
+  assert.equal(resolveDefaultSemanticProviderPolicy({ ...approvals, ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_SEMANTIC_CERTIFIED_STRATA: 'HOME_INVENTORY', ASK_UNDERSTANDING_PLANNER_KILL_SWITCH: 'true' }).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
   const { configuredImageObservationProvider } = require('../../src/services/ask/attachments/imageAnalyzer.ts');
   assert.equal(configuredImageObservationProvider(), null, 'VISION_OBSERVATION_EXTRACTION');
   const configmap = fs.readFileSync(path.resolve(backendRoot, '../../infrastructure/kubernetes/base/configmap.yaml'), 'utf8');

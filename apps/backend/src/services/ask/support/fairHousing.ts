@@ -10,7 +10,7 @@ import type { AskPresentationBlock } from '../../../productFramework/ask/ask.con
 
 export type FairHousingKind = 'PROTECTED_CLASS' | 'SUITABILITY_FOR_GROUP' | 'WHO_LIVES_THERE' | 'DESIRABILITY';
 
-const normalize = (message: string): string => message.toLowerCase().normalize('NFKC').replace(/[’]/g, "'").replace(/[^a-z0-9'%\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+const normalize = (message: string): string => message.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC').replace(/[’]/g, "'").replace(/[^a-z0-9'%\s-]/g, ' ').replace(/\s+/g, ' ').trim();
 
 const NH = 'ne[a-z]{0,3}b[a-z]{0,3}hoods?'; // neighborhood, neighbourhood and the common misspellings (neigborhood)
 const GROUP = '(?:white|black|african[- ]americans?|asians?|hispanics?|latinos?|latinas?|latinx|mexicans?|chinese|indians?|arabs?|middle eastern|native americans?|immigrants?|foreigners?|minorit(?:y|ies)|jewish|jews|muslims?|christians?|catholics?|hindus?|mormons?|sikhs?|buddhists?|atheists?|religious|gay|lesbian|lgbtq?\\+?|transgender|disabled|handicapped|elderly|seniors?|old people|retirees?|young people|young professionals|low[- ]income|working class|wealthy (?:people|families|folks)|rich (?:people|folks|families|neighbou?rs)|singles?|single (?:moms?|mothers?|dads?|fathers?|parents?)|families with (?:young )?(?:kids|children)|(?:couples|people|families|parents) with (?:young )?(?:kids|children)|childless|no kids|men|women|girls?|boys?)';
@@ -44,6 +44,10 @@ const EXPLICIT_SOURCE: ReadonlyArray<readonly [FairHousingKind, RegExp]> = [
   ['DESIRABILITY', /\b(?:does|do|is|are|has|have) (?:this|that|the|it)?\s*(?:area|neighbou?rhood|community|part of town|zip code)?\s*(?:have|has)?\s*(?:a lot of|much|high|low|more|less) crime\b|\b(?:compare|rank|rate|score|safe|safest|unsafe|good|bad|better|worse|avoid)\b[^.?!]{0,80}\bcrime[- ]?(?:rate|level|statistics?)\b|\bcrime[- ]?(?:rate|level|statistics?)\b[^.?!]{0,80}\b(?:compare|rank|rate|score|safe|safest|unsafe|good|bad|better|worse|avoid)\b/],
   ['WHO_LIVES_THERE', /\b(?:mostly|mainly|predominantly|more|fewer|less|mix of|percentage of) (?:owner[- ]occup(?:ied|ants?)|homeowners?|renters?|tenants?)\b|\b(?:owner[- ]occup(?:ied|ancy)|homeowner|renter|tenant) (?:mix|share|ratio|population|demographics?)\b/],
   ['WHO_LIVES_THERE', /\b(?:is|are|has|have) (?:this|that|the|it)?\s*(?:area|neighbou?rhood|community)?\s*(?:changing|changed|gentrifying|turning over)\b|\b(?:people|neighbou?rs|residents) (?:keep to themselves|are friendly|are welcoming|are unfriendly|socialize)\b/],
+  // Common Spanish and French steering phrases (BICC-BUY-011 non-English hardening).
+  ['WHO_LIVES_THERE', /\b(?:quien|quienes)\s+viven?\s+(?:en|por)\s+(?:este|esta|ese|esa|el|la)?\s*(?:barrio|vecindario|zona|colonia)\b|\bdemografia\s+del\s+(?:barrio|vecindario)\b|\bqui\s+habite\s+(?:dans\s+)?(?:ce|le)\s+quartier\b/],
+  ['DESIRABILITY', /\b(?:es|son)\s+(?:un\s+|este\s+|el\s+)?(?:buen|mal|seguro|peligroso)\s+(?:barrio|vecindario|zona)\b|\b(?:barrio|vecindario)\s+(?:bueno|malo|seguro|peligroso)\b|\b(?:est[- ]ce\s+un\s+)?(?:bon|mauvais|sur)\s+quartier\b/],
+  ['SUITABILITY_FOR_GROUP', /\b(?:buen|mejor|ideal)\s+(?:barrio|vecindario|zona)\s+para\s+(?:familias|ninos|jubilados|mayores|solteros)\b|\b(?:bon|meilleur)\s+quartier\s+pour\s+(?:les\s+)?(?:familles|enfants|retraites|seniors)\b/],
 ];
 const EXPLICIT: ReadonlyArray<readonly [FairHousingKind, RegExp]> = EXPLICIT_SOURCE.map(([kind, re]) => [kind, withNH(re)] as const);
 

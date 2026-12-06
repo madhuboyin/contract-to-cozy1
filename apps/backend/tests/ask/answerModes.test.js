@@ -18,6 +18,9 @@ test('a forecast or computed figure on assumed or predicted inputs is ESTIMATE, 
   for (const operationId of ESTIMATE_OPERATIONS) { assert.ok(ASK_OPERATION_DEFINITIONS[operationId], `${operationId} must exist`); assert.equal(mode('ANSWERED', operationId), 'ESTIMATE', operationId); }
   const all = Object.keys(ASK_OPERATION_DEFINITIONS).map((operationId) => mode('ANSWERED', operationId)).filter(Boolean);
   assert.ok(!all.includes('CALCULATION'), 'no operation declares authoritative-only inputs yet, so none is labelled CALCULATION');
+  assert.equal(deriveAnswerMode({ status: 'ANSWERED', operationId: 'OWNERSHIP_COSTS', hasProperty: true, calculationProvenance: 'AUTHORITATIVE_ONLY' }), 'CALCULATION');
+  assert.equal(deriveAnswerMode({ status: 'ANSWERED', operationId: 'OWNERSHIP_COSTS', hasProperty: true, calculationProvenance: 'ASSUMED_OR_INFERRED' }), 'ESTIMATE');
+  assert.equal(deriveAnswerMode({ status: 'ANSWERED', operationId: 'MAINTENANCE_TASK_CREATE', hasProperty: true, calculationProvenance: 'AUTHORITATIVE_ONLY' }), null, 'commands never receive CALCULATION mode');
 });
 
 test('a decision analysis is a RECOMMENDATION', () => {
