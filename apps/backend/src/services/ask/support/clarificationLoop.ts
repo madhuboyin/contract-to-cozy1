@@ -35,7 +35,7 @@ export function sameIntentOverlap(previous: string, current: string): number {
 }
 
 export const SAME_INTENT_THRESHOLD = 0.5;
-const CLARIFICATION_REASONS = new Set(['ASK_ROUTING_AMBIGUOUS', 'ASK_SKILL_AMBIGUOUS']);
+const CLARIFICATION_REASONS = new Set(['ASK_ROUTING_AMBIGUOUS', 'ASK_SKILL_AMBIGUOUS', 'ASK_UNANSWERED_DID_YOU_MEAN']);
 
 /** True when the operation may be answered on a best interpretation: a plain read with no write, no high materiality and no boundary. */
 export function mayAssumeInterpretation(operationId: AskOperationId): boolean {

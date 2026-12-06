@@ -63,3 +63,49 @@ export function validateAttachment(input: { declaredMimeType: string; bytes: Uin
   }
   return { ok: true, type, needsConversion: false };
 }
+
+export type SensitiveDocumentScreeningResult =
+  | { allowed: true }
+  | { allowed: false; category: 'GOVERNMENT_ID' | 'SSN_OR_TAX' | 'FINANCIAL_ACCOUNT'; message: string };
+
+const SENSITIVE_FILENAME_PATTERNS: ReadonlyArray<{ category: 'GOVERNMENT_ID' | 'SSN_OR_TAX' | 'FINANCIAL_ACCOUNT'; pattern: RegExp }> = [
+  { category: 'GOVERNMENT_ID', pattern: /\b(?:passport|driver.?s?.?licen[cs]e|state.?id|national.?id|green.?card|birth.?cert)\b/i },
+  { category: 'SSN_OR_TAX', pattern: /\b(?:ssn|social.?security|w-?2|1099|form.?1040|tax.?return)\b/i },
+  { category: 'FINANCIAL_ACCOUNT', pattern: /\b(?:bank.?statement|routing.?number|credit.?card|debit.?card|voided.?check)\b/i },
+];
+
+const SENSITIVE_CONTENT_PATTERNS: ReadonlyArray<{ category: 'GOVERNMENT_ID' | 'SSN_OR_TAX' | 'FINANCIAL_ACCOUNT'; pattern: RegExp }> = [
+  { category: 'SSN_OR_TAX', pattern: /\b\d{3}-\d{2}-\d{4}\b|\bsocial security number\b|\bform\s+w-?2\b|\bform\s+1040\b/i },
+  { category: 'GOVERNMENT_ID', pattern: /\bpassport\s*(?:no|number|#)\b|\bdriver.?s?\s+licen[cs]e\s*(?:no|number|#)\b/i },
+  { category: 'FINANCIAL_ACCOUNT', pattern: /\b(?:routing|aba)\s*(?:no|number|#)?\s*[:#]?\s*\d{9}\b|\b(?:account\s*(?:no|number|#)\s*[:#]?\s*\d{8,17})\b/i },
+];
+
+/**
+ * BICC-D04 deterministic sensitive-document screening: fails closed on prohibited identity,
+ * tax, or financial-account documents without revealing any matched sensitive content.
+ */
+export function screenSensitiveAttachment(input: { fileName: string; bytes: Uint8Array; type: AttachmentType }): SensitiveDocumentScreeningResult {
+  const name = input.fileName || '';
+  for (const rule of SENSITIVE_FILENAME_PATTERNS) {
+    if (rule.pattern.test(name)) {
+      return {
+        allowed: false,
+        category: rule.category,
+        message: 'This file appears to contain sensitive personal, tax, or financial-account information that cannot be uploaded to Ask chat. Keep it outside Ask or redact sensitive numbers first.',
+      };
+    }
+  }
+  if (input.type === 'application/pdf') {
+    const sample = Buffer.from(input.bytes.subarray(0, Math.min(input.bytes.length, 256 * 1024))).toString('latin1');
+    for (const rule of SENSITIVE_CONTENT_PATTERNS) {
+      if (rule.pattern.test(sample)) {
+        return {
+          allowed: false,
+          category: rule.category,
+          message: 'This file appears to contain sensitive personal, tax, or financial-account information that cannot be uploaded to Ask chat. Keep it outside Ask or redact sensitive numbers first.',
+        };
+      }
+    }
+  }
+  return { allowed: true };
+}

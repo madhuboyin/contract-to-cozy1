@@ -29,12 +29,14 @@ export async function regenerateAskExecution(
   // The same request rules as a retry: the operation resolved on the source is pinned, and every authorization, entity and freshness check runs again.
   const created = await createAskExecution(userId, buildAskRetryRequest(source, { clientRequestId: input.clientRequestId }), accountRole, { signal: options.signal });
   if (created.executionId !== source.id) {
-    const row = await prisma.askExecution.findUnique({ where: { id: created.executionId }, select: { id: true, parametersJson: true } });
-    if (row && !regenerationSourceOf(row.parametersJson)) {
-      await prisma.askExecution.update({ where: { id: row.id }, data: { parametersJson: asInputJson(withRegenerationLink(row.parametersJson, source.id)) } });
-      await prisma.askExecutionEvent.create({ data: { executionId: row.id, eventType: 'REGENERATION_ATTEMPT', metadataJson: asInputJson({ ofExecutionId: source.id }) } });
-      await prisma.askExecutionEvent.create({ data: { executionId: source.id, eventType: 'REGENERATED', metadataJson: asInputJson({ newExecutionId: row.id }) } });
-    }
+    await prisma.$transaction(async (tx) => {
+      const row = await tx.askExecution.findUnique({ where: { id: created.executionId }, select: { id: true, parametersJson: true } });
+      if (row && !regenerationSourceOf(row.parametersJson)) {
+        await tx.askExecution.update({ where: { id: row.id }, data: { parametersJson: asInputJson(withRegenerationLink(row.parametersJson, source.id)) } });
+        await tx.askExecutionEvent.create({ data: { executionId: row.id, eventType: 'REGENERATION_ATTEMPT', metadataJson: asInputJson({ ofExecutionId: source.id }) } });
+        await tx.askExecutionEvent.create({ data: { executionId: source.id, eventType: 'REGENERATED', metadataJson: asInputJson({ newExecutionId: row.id }) } });
+      }
+    });
   }
   return getAskExecution(userId, created.executionId);
 }

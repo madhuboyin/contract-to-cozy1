@@ -8,7 +8,7 @@ import { resolvePropertyAccess } from '../../propertyAccess.service';
 import { candidatePropertyService } from '../buyer/candidateProperty.service';
 import { scanContent } from '../../contentScan.service';
 import { scanBufferForThreats } from '../../../utils/documentValidator.util';
-import { validateAttachment } from './attachmentPolicy';
+import { screenSensitiveAttachment, validateAttachment } from './attachmentPolicy';
 import { deleteAfter, deletionPlan, type AttachmentOwner } from './attachmentLifecycle';
 import { s3AttachmentObjectStore, type AttachmentObjectStore } from './attachmentObjectStore.s3';
 import { homeRecordsService } from '../../homeRecords.service';
@@ -72,6 +72,8 @@ export const attachmentService = {
     // a database row or object-store copy can exist.
     const threat = scanBufferForThreats(input.file.buffer, checked.type);
     if (threat) throw new APIError('This file was blocked because it may be harmful. It was not added.', 422, 'ATTACHMENT_CONTENT_THREAT');
+    const sensitive = screenSensitiveAttachment({ fileName: input.file.originalname, bytes: input.file.buffer, type: checked.type });
+    if (!sensitive.allowed) throw new APIError(sensitive.message, 422, 'ATTACHMENT_SENSITIVE_DOCUMENT_BLOCKED');
     const sessionId = typeof input.sessionId === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(input.sessionId) ? input.sessionId : null;
     if (sessionId) {
       const session = await prisma.askSession.findFirst({ where: { id: sessionId, userId }, select: { id: true } });

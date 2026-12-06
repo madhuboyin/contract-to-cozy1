@@ -102,7 +102,7 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
     if (!provider) return limited('Photo review is not configured', 'I cannot safely review this photo right now. The visual-analysis provider is not configured, so I did not guess from the image.');
     try {
       const bytes = await withTimeout((deps.objects ?? s3AttachmentObjectStore).getRaw({ userId: usable.userId, scopeKind: usable.scopeKind === 'CANDIDATE' ? 'CANDIDATE' : 'PROPERTY', scopeId: usable.scopeId }, usable.id), input.signal);
-      const analyzed = await withTimeout(analyzeAuthorizedImage({ id: usable.id, version: usable.uploadedAt.toISOString(), mimeType: usable.detectedMimeType, bytes }, provider), input.signal);
+      const analyzed = await withTimeout(analyzeAuthorizedImage({ id: usable.id, version: usable.uploadedAt.toISOString(), mimeType: usable.detectedMimeType, bytes }, provider, input.signal), input.signal);
       const still = await prisma.askChatAttachment.findFirst({ where: { id: usable.id, userId: input.userId, state: { in: ['READY', 'ANALYZED'] }, deleteAfter: { gt: (deps.now ?? (() => new Date()))() } } });
       throwIfAborted(input.signal);
       if (!still) return limited('That photo is no longer available', 'The photo was removed while I was reviewing it, so I did not use the analysis.');

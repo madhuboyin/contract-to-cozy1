@@ -37,14 +37,60 @@ export function workloadLimitsFromEnv(env: Record<string, string | undefined> = 
   return out;
 }
 
+export interface WorkloadLimitStore {
+  get(key: string): number;
+  increment(key: string): number;
+  decrement(key: string): number;
+}
+
+class InMemoryWorkloadLimitStore implements WorkloadLimitStore {
+  private readonly counts = new Map<string, number>();
+  get(key: string): number { return this.counts.get(key) ?? 0; }
+  increment(key: string): number {
+    const next = (this.counts.get(key) ?? 0) + 1;
+    this.counts.set(key, next);
+    return next;
+  }
+  decrement(key: string): number {
+    const next = (this.counts.get(key) ?? 1) - 1;
+    if (next <= 0) { this.counts.delete(key); return 0; }
+    this.counts.set(key, next);
+    return next;
+  }
+}
+
+export interface SelectWorkloadClassesInput {
+  hasAttachments?: boolean;
+  mayUseModel?: boolean;
+  isExpensive?: boolean;
+}
+
+/**
+ * Selects only the workload classes a request may actually consume so ordinary
+ * deterministic reads are not throttled by attachment or expensive-operation caps.
+ */
+export function selectWorkloadClasses(input: SelectWorkloadClassesInput = {}): WorkloadClass[] {
+  const classes: WorkloadClass[] = ['EXECUTION'];
+  if (input.mayUseModel) classes.push('MODEL_CALL');
+  if (input.hasAttachments) classes.push('ATTACHMENT_ANALYSIS');
+  if (input.isExpensive) classes.push('EXPENSIVE_OPERATION');
+  return classes;
+}
+
 export class AskWorkloadGate {
-  private readonly users = new Map<string, number>();
-  private readonly scopes = new Map<string, number>();
-  constructor(private readonly limits: Record<WorkloadClass, WorkloadLimit> = workloadLimitsFromEnv()) {}
+  private readonly users: WorkloadLimitStore;
+  private readonly scopes: WorkloadLimitStore;
+  constructor(
+    private readonly limits: Record<WorkloadClass, WorkloadLimit> = workloadLimitsFromEnv(),
+    stores?: { users?: WorkloadLimitStore; scopes?: WorkloadLimitStore },
+  ) {
+    this.users = stores?.users ?? new InMemoryWorkloadLimitStore();
+    this.scopes = stores?.scopes ?? new InMemoryWorkloadLimitStore();
+  }
 
   /** In-flight units now, for tests and metrics. */
   inFlight(workloadClass: WorkloadClass, userId: string, scopeId?: string | null): { user: number; scope: number } {
-    return { user: this.users.get(`${workloadClass}:${userId}`) ?? 0, scope: scopeId ? this.scopes.get(`${workloadClass}:${scopeId}`) ?? 0 : 0 };
+    return { user: this.users.get(`${workloadClass}:${userId}`), scope: scopeId ? this.scopes.get(`${workloadClass}:${scopeId}`) : 0 };
   }
 
   /** Takes one unit, or refuses without taking anything. The returned release is idempotent, so a double release can never free another caller's unit. */
@@ -52,19 +98,18 @@ export class AskWorkloadGate {
     const limit = this.limits[workloadClass];
     const userKey = `${workloadClass}:${userId}`;
     const scopeKey = scopeId ? `${workloadClass}:${scopeId}` : null;
-    if ((this.users.get(userKey) ?? 0) >= limit.perUser) return { granted: false, reason: 'USER_LIMIT', workloadClass, retryAfterSeconds: limit.retryAfterSeconds };
-    if (scopeKey && (this.scopes.get(scopeKey) ?? 0) >= limit.perScope) return { granted: false, reason: 'SCOPE_LIMIT', workloadClass, retryAfterSeconds: limit.retryAfterSeconds };
-    this.users.set(userKey, (this.users.get(userKey) ?? 0) + 1);
-    if (scopeKey) this.scopes.set(scopeKey, (this.scopes.get(scopeKey) ?? 0) + 1);
+    if (this.users.get(userKey) >= limit.perUser) return { granted: false, reason: 'USER_LIMIT', workloadClass, retryAfterSeconds: limit.retryAfterSeconds };
+    if (scopeKey && this.scopes.get(scopeKey) >= limit.perScope) return { granted: false, reason: 'SCOPE_LIMIT', workloadClass, retryAfterSeconds: limit.retryAfterSeconds };
+    this.users.increment(userKey);
+    if (scopeKey) this.scopes.increment(scopeKey);
     let released = false;
     return {
       granted: true,
       release: () => {
         if (released) return;
         released = true;
-        const drop = (map: Map<string, number>, key: string) => { const next = (map.get(key) ?? 1) - 1; if (next <= 0) map.delete(key); else map.set(key, next); };
-        drop(this.users, userKey);
-        if (scopeKey) drop(this.scopes, scopeKey);
+        this.users.decrement(userKey);
+        if (scopeKey) this.scopes.decrement(scopeKey);
       },
     };
   }

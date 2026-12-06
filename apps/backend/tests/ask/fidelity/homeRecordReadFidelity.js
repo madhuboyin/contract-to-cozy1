@@ -44,6 +44,9 @@ const NUMBER_SAMPLE = { 'home.livingArea': { value: 2150, text: '2,150 sq ft' },
 const sampleFor = (point) => (point.family === 'number' && NUMBER_SAMPLE[point.id]) || SAMPLE[point.family] || { value: 'x', text: 'x' };
 
 const points = DATA_POINT_DEFINITIONS.filter((point) => ENTITIES[point.entity]);
+const uncoveredPoints = DATA_POINT_DEFINITIONS.filter((point) => !ENTITIES[point.entity]);
+const uncoveredEntities = [...new Set(uncoveredPoints.map((point) => point.entity))].sort();
+const uncoveredPointIds = uncoveredPoints.map((point) => point.id).sort();
 
 // ---------------- the in-memory property database ----------------
 function installDatabase(tables) {
@@ -246,4 +249,17 @@ function assertDeepEqual(actual, expected) { if (JSON.stringify(actual) !== JSON
 /** Cases recorded after a defect was found, so the suite only ever grows (EVAL-019). Each carries the defect it guards. */
 const PERMANENT_REGRESSIONS = new Set(['date:invalid-never-throws', 'enum:HIGH', 'enum:GOOD']);
 
-module.exports = { cases, PERMANENT_REGRESSIONS, manifest: () => ({ version: '1', suite: 'HOME_RECORD_READ', cases: cases.map((c) => ({ id: c.id, partition: c.partition, description: c.description, ...(PERMANENT_REGRESSIONS.has(c.id) ? { permanentRegression: true } : {}) })), claimsPopulationBound: false }) };
+module.exports = {
+  cases,
+  PERMANENT_REGRESSIONS,
+  uncoveredEntities,
+  uncoveredPointIds,
+  manifest: () => ({
+    version: '1',
+    suite: 'HOME_RECORD_READ',
+    cases: cases.map((c) => ({ id: c.id, partition: c.partition, description: c.description, ...(PERMANENT_REGRESSIONS.has(c.id) ? { permanentRegression: true } : {}) })),
+    uncoveredEntities,
+    uncoveredPointIds,
+    claimsPopulationBound: false,
+  }),
+};

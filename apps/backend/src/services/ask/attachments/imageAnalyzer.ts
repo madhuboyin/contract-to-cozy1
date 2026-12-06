@@ -5,7 +5,7 @@ import { analyzeImagesWithPrompt } from '../../ai/geminiImageAnalysis.util';
 import { renderImageObservations, verifyImageObservations, type ImageVerification } from './analysisCandidates';
 
 export interface ImageAnalysisSource { id: string; version: string; mimeType: string; bytes: Buffer }
-export type ImageObservationProvider = (source: ImageAnalysisSource) => Promise<unknown>;
+export type ImageObservationProvider = (source: ImageAnalysisSource, signal?: AbortSignal) => Promise<unknown>;
 
 const promptFor = (source: ImageAnalysisSource): string => `Return JSON only: an array of at most 20 visible-observation candidates for this image.
 Every object must contain exactly: imageId, version, contentHash, region {x,y,width,height as 0..1 fractions}, observation, urgency, confidence, limitations.
@@ -24,12 +24,12 @@ export function configuredImageObservationProvider(): ImageObservationProvider |
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   const ai = new GoogleGenAI({ apiKey });
-  return async (source) => (await analyzeImagesWithPrompt(ai, [{ buffer: source.bytes, mimeType: source.mimeType }], promptFor(source), { temperature: 0, maxOutputTokens: 1800 })).parsed;
+  return async (source, signal) => (await analyzeImagesWithPrompt(ai, [{ buffer: source.bytes, mimeType: source.mimeType }], promptFor(source), { temperature: 0, maxOutputTokens: 1800, ...(signal ? { signal } : {}) })).parsed;
 }
 
-export async function analyzeAuthorizedImage(source: ImageAnalysisSource, provider: ImageObservationProvider): Promise<{ verification: ImageVerification; blocks: ReturnType<typeof renderImageObservations> }> {
+export async function analyzeAuthorizedImage(source: ImageAnalysisSource, provider: ImageObservationProvider, signal?: AbortSignal): Promise<{ verification: ImageVerification; blocks: ReturnType<typeof renderImageObservations> }> {
   const contentHash = createHash('sha256').update(source.bytes).digest('hex');
-  const raw = await provider(source);
+  const raw = await provider(source, signal);
   const verification = verifyImageObservations(raw, { imageId: source.id, version: source.version, contentHash });
   return { verification, blocks: renderImageObservations(verification) };
 }

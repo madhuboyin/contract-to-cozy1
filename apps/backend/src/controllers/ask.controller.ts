@@ -1,4 +1,6 @@
-import { askWorkloadGate, workloadRefusalMessage } from '../services/ask/transport/workloadLimits';
+import { askWorkloadGate, selectWorkloadClasses, workloadRefusalMessage } from '../services/ask/transport/workloadLimits';
+import { abortActiveAskExecution, registerActiveAskAbort } from '../services/ask/transport/activeAbortRegistry';
+import { prisma } from '../lib/prisma';
 import { askWorkloadRefusalsTotal } from '../lib/metrics';
 import { loadAskTargetSelection } from '../services/ask/askTargetSelectors';
 import type { NextFunction, Response } from 'express';
@@ -36,11 +38,23 @@ function sendAskDependencyError(res: Response, error: unknown): Response | null 
  * An AbortSignal that fires when the client closes the connection before the response has finished. `release` detaches the listener once the
  * handler has its result, so a normal close after the response never aborts anything.
  */
-export function requestStopSignal(res: Response): { signal: AbortSignal; release: () => void } {
+export function requestStopSignal(res: Response, activeContext?: { userId: string; executionId?: string | null }): { signal: AbortSignal; release: () => void } {
   const controller = new AbortController();
   const onClose = () => { if (!res.writableFinished) controller.abort(); };
   res.once('close', onClose);
-  return { signal: controller.signal, release: () => res.off('close', onClose) };
+  const unregister = activeContext ? registerActiveAskAbort(activeContext.userId, controller, activeContext.executionId) : null;
+  return {
+    signal: controller.signal,
+    release: () => {
+      res.off('close', onClose);
+      unregister?.();
+    },
+  };
+}
+
+async function resolveExecutionPropertyScope(userId: string, executionId: string): Promise<string | null> {
+  const row = await prisma.askExecution.findFirst({ where: { id: executionId, userId }, select: { propertyId: true } }).catch(() => null);
+  return row?.propertyId ?? null;
 }
 
 export async function postAskExecution(req: AuthRequest, res: Response, next: NextFunction) {
@@ -53,16 +67,16 @@ export async function postAskExecution(req: AuthRequest, res: Response, next: Ne
     // the signal; committed work finishes and a reload shows its true state.
     // BICC-TRN-005/006: a per-identity and per-home concurrency limit. A refusal happens BEFORE anything is created, so the client's draft and client request id stay
     // reusable, and it names the exact wait (Retry-After and the body) instead of failing with a generic error.
-    // Reserve the complete possible resource envelope before routing starts.
-    // This deliberately prefers a conservative refusal over creating an
-    // execution that later stalls at a nested capacity boundary.
-    const slot = askWorkloadGate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], user.userId, parsed.data.propertyId ?? null);
+    const workloadClasses = selectWorkloadClasses({
+      hasAttachments: /\b(?:pdf|photo|image|picture|document|attachment|attached|upload|file)\b/i.test(parsed.data.message),
+    });
+    const slot = askWorkloadGate.acquireMany(workloadClasses, user.userId, parsed.data.propertyId ?? null);
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason });
       res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
     }
-    const stop = requestStopSignal(res);
+    const stop = requestStopSignal(res, { userId: user.userId });
     try {
       const execution = await createAskExecution(user.userId, parsed.data, user.role, { signal: stop.signal });
       return res.status(201).json({ success: true, data: execution });
@@ -89,13 +103,14 @@ export async function postAskExecutionRetry(req: AuthRequest, res: Response, nex
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RetryAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The retry request is invalid.', details: input.error.flatten() } });
-    const slot = askWorkloadGate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], user.userId, null);
+    const scopeId = await resolveExecutionPropertyScope(user.userId, req.params.executionId);
+    const slot = askWorkloadGate.acquireMany(selectWorkloadClasses(), user.userId, scopeId);
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
     }
     releaseSlot = slot.release;
-    const stop = requestStopSignal(res);
+    const stop = requestStopSignal(res, { userId: user.userId, executionId: req.params.executionId });
     releaseStop = stop.release;
     const retried = await retryAskExecution(user.userId, req.params.executionId, input.data, user.role, { signal: stop.signal });
     return res.status(201).json({ success: true, data: retried });
@@ -118,13 +133,14 @@ export async function postAskExecutionRegenerate(req: AuthRequest, res: Response
     if (!user) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const input = RegenerateAskExecutionSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The regenerate request is invalid.', details: input.error.flatten() } });
-    const slot = askWorkloadGate.acquireMany(['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'], user.userId, null);
+    const scopeId = await resolveExecutionPropertyScope(user.userId, req.params.executionId);
+    const slot = askWorkloadGate.acquireMany(selectWorkloadClasses(), user.userId, scopeId);
     if (!slot.granted) {
       askWorkloadRefusalsTotal.inc({ workload_class: slot.workloadClass, reason: slot.reason }); res.setHeader('Retry-After', String(slot.retryAfterSeconds));
       return res.status(429).json({ success: false, error: { code: 'ASK_CAPACITY_EXCEEDED', message: workloadRefusalMessage(slot), retryAfterSeconds: slot.retryAfterSeconds, draftPreserved: true } });
     }
     releaseSlot = slot.release;
-    const stop = requestStopSignal(res);
+    const stop = requestStopSignal(res, { userId: user.userId, executionId: req.params.executionId });
     releaseStop = stop.release;
     const regenerated = await regenerateAskExecution(user.userId, req.params.executionId, input.data, user.role, { signal: stop.signal });
     return res.status(201).json({ success: true, data: regenerated });
@@ -244,6 +260,8 @@ export async function postAskCancellation(req: AuthRequest, res: Response, next:
   try {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
+    // BICC-TRN-001: abort any in-flight work bound to this execution before updating persisted state.
+    abortActiveAskExecution(userId, req.params.executionId);
     return res.json({ success: true, data: await cancelAskExecution(userId, req.params.executionId) });
   } catch (error) {
     return next(error);

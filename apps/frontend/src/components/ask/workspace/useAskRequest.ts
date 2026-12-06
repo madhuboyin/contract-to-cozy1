@@ -167,6 +167,10 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
 
   const retryExecution = async (execution: AskExecutionResponse) => {
     if (!sessionId || loading) return;
+    if (isBrowserOffline()) {
+      setError('You appear to be offline. Reconnect to try again.');
+      return;
+    }
     const requestedSessionId = sessionId;
     const requestKey = resultRequestKey(execution);
     const requestToken = requests.current.begin(requestKey);
@@ -199,6 +203,10 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
   // and the new attempt carries its own feedback.
   const regenerateExecution = async (execution: AskExecutionResponse) => {
     if (!sessionId || loading) return;
+    if (isBrowserOffline()) {
+      setError('You appear to be offline. Reconnect to regenerate this answer.');
+      return;
+    }
     const requestedSessionId = sessionId;
     const requestKey = `${requestedSessionId}:regenerate:${execution.executionId}`;
     const requestToken = requests.current.begin(requestKey);

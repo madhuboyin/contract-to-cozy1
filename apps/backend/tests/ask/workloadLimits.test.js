@@ -95,22 +95,35 @@ test('the refusal sentence says what happened, that the question is kept, and th
 test('the controller refuses before creating anything, names the wait in Retry-After and the body, and always releases the slot', () => {
   const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/controllers/ask.controller.ts'), 'utf8');
   const body = source.slice(source.indexOf('export async function postAskExecution('), source.indexOf('export async function postAskExecutionRetry'));
-  assert.ok(body.indexOf('askWorkloadGate.acquireMany') > 0 && body.indexOf('askWorkloadGate.acquireMany') < body.indexOf('createAskExecution('), 'the complete resource envelope is reserved before any execution is created');
-  for (const workloadClass of ['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION']) assert.match(body, new RegExp(`'${workloadClass}'`));
+  assert.ok(body.indexOf('askWorkloadGate.acquireMany') > 0 && body.indexOf('askWorkloadGate.acquireMany') < body.indexOf('createAskExecution('), 'workload capacity is reserved before any execution is created');
+  assert.match(body, /selectWorkloadClasses\(/, 'uses workload-aware class selection instead of unconditionally reserving every class');
   assert.match(body, /status\(429\)[\s\S]{0,260}ASK_CAPACITY_EXCEEDED[\s\S]{0,200}retryAfterSeconds[\s\S]{0,80}draftPreserved: true/);
   assert.match(body, /setHeader\('Retry-After'/);
   assert.match(body, /finally \{[\s\S]{0,80}stop\.release\(\);[\s\S]{0,40}slot\.release\(\);/);
 });
 
-test('retry and regeneration also hold execution capacity and release it on every exit', () => {
+test('retry and regeneration hold property-scoped execution capacity and release it on every exit', () => {
   const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/controllers/ask.controller.ts'), 'utf8');
   const retry = source.slice(source.indexOf('export async function postAskExecutionRetry'), source.indexOf('export async function postAskExecutionRegenerate'));
   const regenerate = source.slice(source.indexOf('export async function postAskExecutionRegenerate'), source.indexOf('export async function postAskConfirmation'));
   for (const [name, body] of [['retry', retry], ['regenerate', regenerate]]) {
-    assert.match(body, /askWorkloadGate\.acquireMany\(\['EXECUTION', 'MODEL_CALL', 'ATTACHMENT_ANALYSIS', 'EXPENSIVE_OPERATION'\]/, `${name} acquires the complete capacity envelope`);
+    assert.match(body, /resolveExecutionPropertyScope\(/, `${name} resolves property scope for workload accounting`);
+    assert.match(body, /askWorkloadGate\.acquireMany\(selectWorkloadClasses\(\), user\.userId, scopeId\)/, `${name} acquires scoped execution capacity`);
     assert.match(body, /ASK_CAPACITY_EXCEEDED[\s\S]*draftPreserved: true/, `${name} returns a recoverable refusal`);
     assert.match(body, /finally \{ releaseStop\?\.\(\); releaseSlot\?\.\(\); \}/, `${name} releases request and capacity`);
   }
+});
+
+test('explicit cancellation aborts any active in-flight controller for that execution', () => {
+  const { registerActiveAskAbort, bindActiveAskExecutionId, abortActiveAskExecution } = require('../../src/services/ask/transport/activeAbortRegistry.ts');
+  const controller = new AbortController();
+  const release = registerActiveAskAbort('u1', controller);
+  bindActiveAskExecutionId(controller.signal, 'u1', 'exec-1');
+  assert.equal(controller.signal.aborted, false);
+  assert.equal(abortActiveAskExecution('u2', 'exec-1'), false, 'cannot abort another user');
+  assert.equal(abortActiveAskExecution('u1', 'exec-1'), true);
+  assert.equal(controller.signal.aborted, true);
+  release();
 });
 
 test('each turn lands in exactly one latency class, in order of precedence', () => {

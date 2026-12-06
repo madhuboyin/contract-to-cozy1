@@ -12,25 +12,27 @@ import type { AskExecutionResponse } from '../../../productFramework/ask/ask.con
 
 export const isStoredComposite = (execution: Pick<AskExecution, 'assemblyVersion' | 'parentExecutionId'>): boolean => execution.assemblyVersion != null && !execution.parentExecutionId;
 
-export async function refreshStoredComposite(userId: string, execution: AskExecution): Promise<AskExecutionResponse> {
+export async function refreshStoredComposite(userId: string, execution: AskExecution, options: { signal?: AbortSignal } = {}): Promise<AskExecutionResponse> {
   const controls = readAskOperationalControls();
   const propertyId = execution.propertyId!;
   const refreshed = await refreshComposedTurn({
     db: prisma as never, userId, parent: execution, message: execution.message, sessionId: execution.sessionId, propertyId,
     createChild: createAskExecution, executionTimeoutMs: controls.executionTimeoutMs,
     loadAuthorizationView: () => buildAuthorizationView(userId, propertyId, controls),
+    ...(options.signal ? { signal: options.signal } : {}),
   });
   return mapPersistedExecution(refreshed, await propertySummary(propertyId));
 }
 
 /** A manual retry of an interrupted composed parent continues the SAME parent (attempt set kept), so it is one answer, not a second composite. */
-export async function recoverStoredComposite(userId: string, execution: AskExecution, accountRole?: AskAccountRole): Promise<AskExecutionResponse> {
+export async function recoverStoredComposite(userId: string, execution: AskExecution, accountRole?: AskAccountRole, options: { signal?: AbortSignal } = {}): Promise<AskExecutionResponse> {
   const controls = readAskOperationalControls();
   const propertyId = execution.propertyId!;
   const recovered = await recoverComposedTurn({
     db: prisma as never, userId, accountRole, parent: execution, message: execution.message, sessionId: execution.sessionId, propertyId,
     createChild: createAskExecution, executionTimeoutMs: controls.executionTimeoutMs,
     loadAuthorizationView: () => buildAuthorizationView(userId, propertyId, controls),
+    ...(options.signal ? { signal: options.signal } : {}),
   });
   return mapPersistedExecution(recovered, await propertySummary(propertyId));
 }
@@ -39,13 +41,14 @@ export async function recoverStoredComposite(userId: string, execution: AskExecu
 export const hasExhaustedComponent = (execution: AskExecution): boolean => isStoredComposite(execution) && exhaustedComponentKeys(execution).length > 0;
 
 /** Manual retry of exhausted components on the SAME parent. Returns null when the family is too near expiration: the caller says "ask again". */
-export async function retryStoredCompositeComponents(userId: string, execution: AskExecution, accountRole: AskAccountRole | undefined, requestKey: string): Promise<AskExecutionResponse | null> {
+export async function retryStoredCompositeComponents(userId: string, execution: AskExecution, accountRole: AskAccountRole | undefined, requestKey: string, options: { signal?: AbortSignal } = {}): Promise<AskExecutionResponse | null> {
   const controls = readAskOperationalControls();
   const propertyId = execution.propertyId!;
   const retried = await retryExhaustedComposedTurn({
     db: prisma as never, userId, accountRole, requestKey, parent: execution, message: execution.message, sessionId: execution.sessionId, propertyId,
     createChild: createAskExecution, executionTimeoutMs: controls.executionTimeoutMs,
     loadAuthorizationView: () => buildAuthorizationView(userId, propertyId, controls),
+    ...(options.signal ? { signal: options.signal } : {}),
   });
   return retried === 'TOO_NEAR_EXPIRATION' ? null : mapPersistedExecution(retried, await propertySummary(propertyId));
 }

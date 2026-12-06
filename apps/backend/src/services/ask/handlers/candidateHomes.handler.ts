@@ -48,6 +48,7 @@ export async function candidateHomesReviewResult(userId: string, message: string
     };
   }
 
+  const scenarioAndFindingBlocks = await buildScenarioAndFindingBlocks(userId, rows);
   if (rows.length === 1) {
     const cost = buyerCostBreakdown(rows[0]);
     const hasCalculatedCost = cost.estimatedCashToClose.cents !== null || cost.estimatedMonthlyOwnership.cents !== null;
@@ -57,6 +58,7 @@ export async function candidateHomesReviewResult(userId: string, message: string
       blocks: [
         { type: 'SUMMARY', id: 'candidate-homes-summary', title: `You have one home added: ${rows[0].label}`, body: 'Add a second home with the “Homes I’m considering” button beside the message box and I can compare them. Here is what its cost looks like from the numbers you entered.', tone: 'DEFAULT', actions: [] },
         costTable([rows[0]], [cost]),
+        ...scenarioAndFindingBlocks,
         { type: 'LIMITATION', id: 'candidate-homes-cost-limit', title: 'These are estimates', body: BUYER_COST_DISCLAIMER, severity: 'INFO' },
       ] as AskPresentationBlock[],
     };
@@ -82,9 +84,46 @@ export async function candidateHomesReviewResult(userId: string, message: string
       { type: 'SUMMARY', id: 'candidate-homes-summary', title: `Comparing ${rows.length} homes`, body: `Side by side on ${comparison.rows.map((r) => r.label.toLowerCase()).join(', ')}. "Lowest" is marked only where every home has a value. I do not pick a winner: you chose what matters.${usingSaved ? ` This is your saved comparison (${rows.length} of ${everyHome.length} homes); change it from “Homes I’m considering”.` : ''}`, tone: 'DEFAULT', actions: [] },
       { type: 'TABLE', id: 'candidate-homes-compare', title: 'Your homes side by side', columns, rows: tableRows } as AskPresentationBlock,
       costTable(rows, costs),
+      ...scenarioAndFindingBlocks,
       { type: 'LIMITATION', id: 'candidate-homes-limits', title: 'What these numbers are', body: `${comparison.disclosure} ${BUYER_COST_DISCLAIMER}`, severity: anyGap ? 'CAUTION' : 'INFO' },
     ] as AskPresentationBlock[],
   };
+}
+
+async function buildScenarioAndFindingBlocks(userId: string, homes: readonly CandidateFacts[]): Promise<AskPresentationBlock[]> {
+  if (!candidatePropertyService.listScenarios || !candidatePropertyService.listFindings) return [];
+  const entries = await Promise.all(
+    homes.map(async (home) => {
+      const [scenarios, findings] = await Promise.all([
+        candidatePropertyService.listScenarios(userId, home.id).catch(() => []),
+        candidatePropertyService.listFindings(userId, home.id).catch(() => []),
+      ]);
+      return { home, scenarios, findings };
+    }),
+  );
+  const rows = entries
+    .filter((entry) => entry.scenarios.length > 0 || entry.findings.length > 0)
+    .map((entry) => ({
+      id: `candidate-details-${entry.home.id}`,
+      values: {
+        home: entry.home.label,
+        scenarios: entry.scenarios.length ? entry.scenarios.map((s: { label: string }) => s.label).slice(0, 3).join(', ') : 'None saved',
+        findings: entry.findings.length ? entry.findings.map((f: { title: string; status: string }) => `${f.title} (${f.status.toLowerCase()})`).slice(0, 3).join(', ') : 'None recorded',
+      },
+    }));
+  if (!rows.length) return [];
+  return [{
+    type: 'TABLE',
+    id: 'candidate-homes-scenarios-findings',
+    title: 'Saved scenarios and inspection findings',
+    columns: [
+      { key: 'home', label: 'Home' },
+      { key: 'scenarios', label: 'Saved scenarios' },
+      { key: 'findings', label: 'Recorded findings' },
+    ],
+    rows,
+    actions: [],
+  } as AskPresentationBlock];
 }
 
 function costTable(homes: readonly CandidateFacts[], costs: ReturnType<typeof buyerCostBreakdown>[]): AskPresentationBlock {

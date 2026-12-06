@@ -333,7 +333,7 @@ export function buildContinuationChecks(userId: string): ContinuationChecks {
       if (entityType === 'CLAIM') return new Set((await prisma.claim.findMany({ where: { id: { in: idList }, propertyId }, select: { id: true } })).map((row) => row.id));
       if (entityType === 'DOCUMENT') return new Set((await prisma.document.findMany({ where: { id: { in: idList }, propertyId }, select: { id: true } })).map((row) => row.id));
       if (entityType === 'INSURANCE_POLICY') return new Set((await prisma.insurancePolicy.findMany({ where: { id: { in: idList }, propertyId }, select: { id: true } })).map((row) => row.id));
-      return new Set(ids); // a type the checks do not know is assumed to exist
+      return new Set<string>(); // BICC-CTX-003: fail closed when an entity type has no live existence check
     },
     expiredExecutionIds: async (ids) => new Set((await prisma.askExecution.findMany({ where: { id: { in: [...ids] }, userId, status: 'EXPIRED' }, select: { id: true } })).map((row) => row.id)),
   };

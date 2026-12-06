@@ -17,6 +17,7 @@ export interface AnalyzeImagesOptions {
   model?: string;
   temperature?: number;
   maxOutputTokens?: number;
+  signal?: AbortSignal;
 }
 
 export interface AnalyzeImagesResult<T = unknown> {
@@ -41,6 +42,12 @@ export async function analyzeImagesWithPrompt<T = unknown>(
     },
   }));
 
+  if (opts.signal?.aborted) {
+    const err = new Error('Image analysis aborted.');
+    err.name = 'AbortError';
+    throw err;
+  }
+
   const model = opts.model ?? resolveGovernedAIModel('FAST');
   const response = await executeGovernedAIRequest({
     routeId: 'ai:image-analysis', model, structuredOutputRequired: true, structuredOutputConfigured: true,
@@ -56,6 +63,7 @@ export async function analyzeImagesWithPrompt<T = unknown>(
       maxOutputTokens: opts.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       temperature: opts.temperature ?? DEFAULT_TEMPERATURE,
       responseMimeType: 'application/json',
+      ...(opts.signal ? { abortSignal: opts.signal } : {}),
     },
   }), });
 

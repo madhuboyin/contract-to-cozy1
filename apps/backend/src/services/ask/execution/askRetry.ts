@@ -80,9 +80,9 @@ export async function retryAskExecution(
     const composite = await import('./refreshComposite');
     // FR-PER-10: a retry request already applied (or in flight) under this clientRequestId returns the parent as it stands, never a second reservation.
     if (composite.hasStoredRetryRequest(source, input.clientRequestId)) return composite.currentStoredComposite(userId, source);
-    if (source.status === 'FAILED_RETRYABLE') return composite.recoverStoredComposite(userId, source, accountRole);
+    if (source.status === 'FAILED_RETRYABLE') return composite.recoverStoredComposite(userId, source, accountRole, options);
     if (composite.hasExhaustedComponent(source)) {
-      const retried = await composite.retryStoredCompositeComponents(userId, source, accountRole, input.clientRequestId);
+      const retried = await composite.retryStoredCompositeComponents(userId, source, accountRole, input.clientRequestId, options);
       if (retried) return retried;
       const error = new Error('This answer is too close to expiring to retry. Ask the question again.');
       (error as Error & { code?: string }).code = 'ASK_EXECUTION_NOT_RETRYABLE';

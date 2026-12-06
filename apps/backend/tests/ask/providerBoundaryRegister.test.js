@@ -39,7 +39,7 @@ test('every model call site under the Ask paths is registered, and every registe
   const registeredFiles = new Set(PROVIDER_BOUNDARY_REGISTER.flatMap((entry) => entry.callSites));
   const askFiles = [...walk(path.join(backendRoot, 'src/services/ask')), path.join(backendRoot, 'src/services/gemini.service.ts'), path.join(backendRoot, 'src/services/groundedAsk.service.ts'), path.join(backendRoot, 'src/services/guidanceEngine/guidanceAdvisor.service.ts')];
   const callers = askFiles
-    .filter((file) => /\.models\.generateContent\(|\.chats\.create\(|\bexecuteGovernedAIRequest\s*[<(]/.test(fs.readFileSync(file, 'utf8')))
+    .filter((file) => /\.models\.generateContent\(|\.chats\.create\(|\bexecuteGovernedAIRequest\s*[<(]|\banalyzeImagesWithPrompt\s*[<(]|\bnew\s+GoogleGenAI\s*\(/.test(fs.readFileSync(file, 'utf8')))
     .map((file) => path.relative(backendRoot, file).split(path.sep).join('/'))
     // The governed request wrapper itself and its definitions are the boundary, not a caller.
     .filter((file) => !file.endsWith('aiRequest.ts'));
@@ -209,4 +209,22 @@ test('with remote generation off no provider is passed and nothing is selected',
   const { selectAndRenderAskRemoteFallbackClaims } = require('../../src/services/ask/askRemoteFallbackTypedClaims.ts');
   const rendered = await selectAndRenderAskRemoteFallbackClaims({ question: 'How old is my roof?', facts: [{ key: 'roof.age', value: '12', source: 'USER', observedAt: '2026-01-01', confidence: 1 }], provider: null });
   assert.deepEqual(rendered, []);
+});
+
+test('VISION_OBSERVATION_EXTRACTION forwards only the authorized image and closed-schema prompt (OPS-007)', async () => {
+  const { analyzeAuthorizedImage } = require('../../src/services/ask/attachments/imageAnalyzer.ts');
+  const captured = [];
+  const signal = new AbortController().signal;
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+  const res = await analyzeAuthorizedImage(
+    { id: 'att-1', version: '2026-12-01T00:00:00.000Z', mimeType: 'image/jpeg', bytes },
+    async (source, forwardedSignal) => {
+      captured.push({ keys: Object.keys(source).sort(), id: source.id, mimeType: source.mimeType, signalForwarded: forwardedSignal === signal });
+      return [];
+    },
+    signal,
+  );
+  assert.equal(captured.length, 1);
+  assert.deepEqual(captured[0], { keys: ['bytes', 'id', 'mimeType', 'version'], id: 'att-1', mimeType: 'image/jpeg', signalForwarded: true });
+  assert.deepEqual(res.blocks, []);
 });

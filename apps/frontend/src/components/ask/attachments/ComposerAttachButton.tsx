@@ -26,6 +26,8 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
   const [promoting, setPromoting] = useState<ChatAttachment | null>(null);
   const [promotionTitle, setPromotionTitle] = useState('');
   const [recordType, setRecordType] = useState('');
+  const [sensitivity, setSensitivity] = useState<'STANDARD' | 'PERSONAL' | 'FINANCIAL' | 'INSURANCE' | 'CLAIM' | 'SECURITY' | 'LEGAL'>('STANDARD');
+  const [visibility, setVisibility] = useState<'HOUSEHOLD' | 'OWNER_ONLY'>('HOUSEHOLD');
   const opener = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -100,7 +102,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
   const promote = async () => {
     if (!promoting || !recordType || !promotionTitle.trim()) return;
     try {
-      const response = await api.promoteAskAttachment(promoting.id, { confirmed: true, title: promotionTitle.trim(), recordType, sensitivity: 'STANDARD', visibility: 'HOUSEHOLD' });
+      const response = await api.promoteAskAttachment(promoting.id, { confirmed: true, title: promotionTitle.trim(), recordType, sensitivity, visibility });
       if (!response.success) throw new Error(response.message || 'The file could not be saved to Home Records.');
       setStatus(`${promoting.fileName} saved to Home Records. Its chat copy will still be removed on schedule.`);
       setPromoting(null); setPromotionTitle(''); setRecordType(''); await load();
@@ -154,7 +156,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
                   <span className="block text-slate-600">{typeLabel(file.type)} · {formatFileSize(file.sizeBytes)} · {stateLabel(file.state)}</span>
                   <span className="block text-xs text-slate-500">{expiresLabel(file.deleteAfter)}</span></span>
                 <span className="flex flex-wrap gap-2">
-                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setPromotionTitle(file.fileName.replace(/\.[^.]+$/, '')); setRecordType(''); }}>Save to Home Records</button>}
+                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setPromotionTitle(file.fileName.replace(/\.[^.]+$/, '')); setRecordType(''); setSensitivity('STANDARD'); setVisibility('HOUSEHOLD'); }}>Save to Home Records</button>}
                   <button type="button" className={BUTTON} onClick={() => void remove(file)} aria-label={`Remove ${file.fileName}`}>Remove</button>
                 </span>
               </li>
@@ -166,7 +168,10 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
               <p className="text-xs text-slate-600">This creates a separate Home Record visible to your household. Removing the chat copy later will not remove that record.</p>
               <label className="block text-sm font-medium text-slate-800">Title<input className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={promotionTitle} onChange={(event) => setPromotionTitle(event.target.value)} /></label>
               <label className="block text-sm font-medium text-slate-800">Document type<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={recordType} onChange={(event) => setRecordType(event.target.value)}><option value="">Choose a type</option><option value="WARRANTY">Warranty</option><option value="RECEIPT">Receipt</option><option value="INSPECTION_REPORT">Inspection report</option><option value="INVOICE">Invoice</option><option value="CONTRACT">Contract</option><option value="PERMIT">Permit</option><option value="INSURANCE_POLICY">Insurance policy</option><option value="PHOTO">Photo</option><option value="OTHER">Other</option></select></label>
-              <p className="text-xs text-slate-600">Sensitivity: Standard · Visibility: Household</p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-sm font-medium text-slate-800">Sensitivity<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={sensitivity} onChange={(event) => setSensitivity(event.target.value as typeof sensitivity)}><option value="STANDARD">Standard</option><option value="PERSONAL">Personal</option><option value="FINANCIAL">Financial</option><option value="INSURANCE">Insurance</option><option value="CLAIM">Claim</option><option value="SECURITY">Security</option><option value="LEGAL">Legal</option></select></label>
+                <label className="block text-sm font-medium text-slate-800">Visibility<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="HOUSEHOLD">Household</option><option value="OWNER_ONLY">Owner only</option></select></label>
+              </div>
               <div className="flex gap-2"><button type="button" className={BUTTON} disabled={!recordType || !promotionTitle.trim()} onClick={() => void promote()}>Confirm and save</button><button type="button" className={BUTTON} onClick={() => setPromoting(null)}>Cancel</button></div>
             </section>
           )}

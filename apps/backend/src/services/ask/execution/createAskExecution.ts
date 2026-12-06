@@ -68,6 +68,8 @@ import { declinedCompositionNote, slotRevalidationQuestion, typedAnswerCoversWho
 import { resolvePropertyAccess } from '../../propertyAccess.service';
 import { resolveSuggestedActionSelection, type SuggestedActionResolution, type SuggestedActionRejectionReason } from '../suggestedActions/suggestedNextActionSelection';
 import { gateUncertifiedCommandPreview } from '../semantic/containment/commandPreviewAdmission';
+import { bindActiveAskExecutionId } from '../transport/activeAbortRegistry';
+import { getActiveAskPreferences } from '../preferenceMemory.service';
 import { shouldUseSavedPreferences, withSavedPreferenceUsage } from '../preferenceUsageContext';
 import { deriveAnswerMode } from '../support/answerModes';
 import { classifyAskOperationalOutcome } from '../governance/askOperationalGovernance';
@@ -333,6 +335,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     if (!winner) throw new Error('Ask execution could not be created.');
     return mapPersistedExecution(await reclaimOrphanedRunningExecution(winner), await propertySummary(safetyFirstDecision.stage === 'SAFETY' ? null : winner.propertyId));
   }
+  bindActiveAskExecutionId(internal.signal, userId, execution.id);
   await prisma.askExecutionEvent.create({ data: { executionId: execution.id, eventType: 'RECEIVED', metadataJson: asInputJson({ surface: input.launchContext?.surface ?? 'unknown' }) } });
   // Composition FRD Phase 2b: a typed two-part question whose parts are both composable reads is answered as ONE response made of two component turns. Only an
   // ordinary typed question qualifies (no declared operation, no selected suggestion, not itself a component); every other turn is unchanged. A message the
@@ -873,7 +876,34 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         : routingDecision.buyerGuidance ? Promise.resolve(buyerGuidanceResult(routingDecision.buyerGuidance))
         : routingDecision.attachedDocument ? attachedDocumentResult({ userId, sessionId: session.id, request: routingDecision.attachedDocument, signal: internal.signal })
         : routingDecision.socialTurn ? Promise.resolve(socialTurnResult(routingDecision.socialTurn))
-        : withSavedPreferenceUsage(shouldUseSavedPreferences(routingMessage), () => executeOperation({ userId, sessionId: session.id, executionId: execution.id, message: routingMessage, propertyId: executionPropertyId, operation, launchContext: effectiveLaunchContext, continuationCursor: followUp.continuationCursor, suppliedInput: followUp.suppliedInput, deferSemanticValidation: true }, skillTelemetryTrace)),
+        : withSavedPreferenceUsage(shouldUseSavedPreferences(routingMessage), async () => {
+          const opResult = await executeOperation({ userId, sessionId: session.id, executionId: execution.id, message: routingMessage, propertyId: executionPropertyId, operation, launchContext: effectiveLaunchContext, continuationCursor: followUp.continuationCursor, suppliedInput: followUp.suppliedInput, deferSemanticValidation: true }, skillTelemetryTrace);
+          if (opResult.status !== 'ANSWERED' && opResult.status !== 'READY_WITH_LIMITATIONS') return opResult;
+          const activePrefs = await getActiveAskPreferences(userId, executionPropertyId ?? null).catch(() => []);
+          if (!activePrefs.length) return opResult;
+          const existingKeys = new Set(opResult.blocks.filter((b): b is Extract<typeof b, { type: 'PREFERENCE_REFERENCE' }> => b.type === 'PREFERENCE_REFERENCE').map((b) => b.preferenceKey));
+          const prefBlocks = activePrefs
+            .filter((pref) => !existingKeys.has(pref.category))
+            .slice(0, 3)
+            .map((pref) => {
+              const label = pref.category.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+              const detail = typeof pref.valueJson === 'object' && pref.valueJson !== null
+                ? Object.entries(pref.valueJson as Record<string, unknown>).map(([k, v]) => `${k}: ${String(v)}`).join(', ')
+                : String(pref.valueJson);
+              return {
+                type: 'PREFERENCE_REFERENCE' as const,
+                id: `ask-pref-${pref.id}`,
+                title: `Saved preference: ${label}`,
+                preferenceKey: pref.category,
+                summary: `${label} (${detail})`,
+                visibility: 'PRIVATE' as const,
+                confirmedAt: (pref.consentedAt ?? pref.updatedAt).toISOString(),
+                expiresAt: null,
+                withoutPreferenceQuestion: `${routingMessage.slice(0, 260)} (ignore my saved preferences)`,
+              };
+            });
+          return prefBlocks.length ? { ...opResult, blocks: [...opResult.blocks, ...prefBlocks] } : opResult;
+        }),
       controls.executionTimeoutMs,
       // Only cancellable work observes a stop: a write-capable operation is never raced against it, so committed canonical work finishes and
       // a reload shows its true final state (BICC-TRN-001). A stop before the work starts, or during a read, ends the turn as CANCELLED.

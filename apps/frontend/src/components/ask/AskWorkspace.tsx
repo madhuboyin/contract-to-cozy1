@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronsLeft, History, Loader2, Maximize2, RefreshCw, Send, Sparkles, Square, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronsLeft, History, Loader2, Maximize2, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { prefersReducedMotion } from '@/features/ask/adaptivePresentation';
 import { usePropertyContext } from '@/lib/property/PropertyContext';
@@ -11,6 +11,7 @@ import { ComposerIntakeButton } from './intake/ComposerIntakeButton';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AskIntakeDialog } from './intake/AskIntakeDialog';
 import { CandidateHomesDialog } from './candidates/CandidateHomesDialog';
+import { PreferenceMemoryDialog } from './PreferenceMemoryDialog';
 import { useBuyerMode } from './workspace/useBuyerMode';
 import { ComposerAttachButton } from './attachments/ComposerAttachButton';
 import { ComposerCandidatesButton } from './candidates/ComposerCandidatesButton';
@@ -98,6 +99,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const intakeOpenerRef = useRef<HTMLElement | null>(null);
   // BICC-4.1: the buyer's own candidate homes (a dialog inside Ask; not a property and not a home record).
   const [candidatesOpen, setCandidatesOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const candidatesOpenerRef = useRef<HTMLElement | null>(null);
   const [lifecycleMode, setLifecycleMode] = useBuyerMode(sessionId);
   const intakeSourceExecutionRef = useRef<AskExecutionResponse | null>(null);
@@ -429,6 +431,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   return (
     <AskInlineContext.Provider value={inlineApi}>
     <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onCompare={() => void ask('Compare my candidate homes')} />
+    <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
     <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} />
     <div data-ask-layout={mode === 'page' ? 'full-window' : 'panel'} onDragOver={(event) => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer?.files?.length) return; event.preventDefault(); if (!loading) seedFileIntake(event.dataTransfer.files, null); }} className={cn('flex min-h-0 flex-col', mode === 'page' ? 'h-full bg-white' : 'h-full bg-slate-50', calm && 'ask-calm')}>
       {/* Safe-area padding only changes anything on the mobile full-screen
@@ -440,6 +443,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
       <header className={cn('flex items-center justify-between border-b border-slate-200 bg-white', calm && mode === 'page' && 'hidden', mode === 'page' ? (calm ? 'min-h-12 px-4 sm:px-6' : 'min-h-16 px-4 sm:px-6') : 'px-4 py-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-5')}>
         <div className="min-w-0"><div className="flex items-center gap-3"><span className={cn('grid place-items-center bg-teal-700 text-white', mode === 'page' ? (calm ? 'h-8 w-8 rounded-xl' : 'h-9 w-9 rounded-xl lg:hidden') : 'h-9 w-9 rounded-xl')}><Sparkles className="h-4 w-4" /></span><div>{mode === 'page' ? <h1 className="text-lg font-semibold tracking-tight text-slate-950">Ask Cozy</h1> : <h2 className="font-semibold text-slate-950">Ask Cozy</h2>}{!calm && <p className="truncate text-xs text-slate-500">{scopeLabel}</p>}</div></div></div>
         <div className="flex items-center gap-1">
+          {!askUnavailable && <button type="button" aria-label="Ask Cozy preferences" onClick={() => setPreferencesOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{!calm && <span className="hidden md:inline">Preferences</span>}</button>}
           {selectedPropertyId && <IntelligenceRefreshStatus propertyId={selectedPropertyId} compact={calm} />}
           {mode === 'page' && !askUnavailable && <button type="button" aria-label="Open conversation history" onClick={() => setHistoryDrawerOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 lg:hidden"><History className="h-4 w-4" /><span className="hidden sm:inline">Conversations</span></button>}
           {mode === 'page' && executions.length > 0 && !askUnavailable && <><button type="button" aria-label="New Ask Cozy session" onClick={startNewSession} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 lg:hidden"><Sparkles className="h-4 w-4" /><span className="hidden sm:inline">New conversation</span></button><button type="button" aria-label="Delete current conversation" onClick={() => setConfirmClear(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><Trash2 className="h-4 w-4" />{!calm && <span className="hidden md:inline">Delete</span>}</button></>}
@@ -506,7 +510,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
       <div role="region" aria-label="Conversation" ref={conversationScrollRef} style={{ scrollPaddingBottom: composerMeasure.height ? composerMeasure.height + 16 : undefined }} onScroll={(event) => { const node = event.currentTarget; setShowJumpToLatest(node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight); }} data-ask-scroll-container="" data-composer-measured-height={composerMeasure.height || undefined} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', calm && mode === 'page' && 'bg-[#faf9f6]', mode === 'page' ? (calm ? 'px-4 pb-6 pt-5 sm:px-6 lg:px-10 lg:pt-8' : 'px-4 pb-8 pt-8 sm:px-6 lg:px-10 lg:pt-12') : 'px-4 py-5 sm:px-5')}>
         {explore.focus && <ExploreFocusedView topics={explore.state.topics} topicId={explore.focus} busy={loading || !sessionId} onSelectTopic={explore.openFrom('FOCUSED_VIEW')} onStart={explore.start} onClose={explore.close} onStartersVisible={explore.startersVisible} selector={explore.selector} onChooseTarget={explore.chooseTarget} onCancelSelector={explore.cancelSelector} onRetrySelector={explore.retrySelector} />}
         <div className={explore.focus ? 'hidden' : 'contents'}>
-        {calm && mode === 'page' && <h1 className="sr-only hidden lg:block">Ask Cozy</h1>}
+        {calm && mode === 'page' && <h1 className="sr-only">Ask Cozy</h1>}
         {historyLoading ? <div className="flex h-32 items-center justify-center text-sm text-slate-500"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading conversation</div> : askUnavailable ? (
           <section className="mx-auto mt-6 max-w-2xl rounded-3xl border border-amber-200 bg-amber-50/80 px-5 py-8 text-center sm:px-8" role="status" aria-labelledby="ask-paused-title">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-amber-700 shadow-sm"><AlertTriangle className="h-5 w-5" /></span>
@@ -518,7 +522,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
           </section>
         ) : showLanding ? (
           <div className={cn('mx-auto w-full', calm ? 'max-w-[1140px] sm:pt-[2vh]' : 'max-w-4xl')}>
-            {mode === 'panel' && routeContext && !routeContextDismissed && routeContext.propertyId === selectedPropertyId && <RouteContextStarter context={routeContext} disabled={loading} onDismiss={() => setRouteContextDismissed(true)} onStart={(context) => { setRouteContextDismissed(true); void ask(context.starterQuestion, undefined, { entityType: context.entityType, entityId: context.entityId, operationId: context.operationId }); }} />}
+            {mode === 'panel' && routeContext && !routeContextDismissed && routeContext.propertyId === selectedPropertyId && <RouteContextStarter context={routeContext} disabled={loading || !online} onDismiss={() => setRouteContextDismissed(true)} onStart={(context) => { setRouteContextDismissed(true); void ask(context.starterQuestion, undefined, { entityType: context.entityType, entityId: context.entityId, operationId: context.operationId }); }} />}
             {/* The date, the address and the subhead are gone: the address is in the property selector and the placeholder, and the one line
                 below is the state of the home. The composer is the centre of the page. */}
             {calm ? <h2 className="mb-7 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-[#17231d] sm:mb-9 sm:text-[32px]" data-calm-headline={landingOpening ? 'state' : 'generic'}>{landingOpening ?? 'How can I help with your home?'}</h2>
