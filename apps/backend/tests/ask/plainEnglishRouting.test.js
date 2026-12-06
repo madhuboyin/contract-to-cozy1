@@ -29,3 +29,24 @@ test('a question is never offered a change it did not ask for, and a card needs 
   assert.equal(decision.requiresClarification, false);
   assert.notEqual(decision.stage, 'CLARIFICATION');
 });
+
+test('second round of plain-English questions reach their tool', () => {
+  const expected = {
+    'tell me what to do about my old furnace': 'REPLACEMENT_GUIDANCE',
+    'do I have enough saved for emergencies': 'CAPITAL_RESERVE_PLAN',
+    'what happens if I ignore my roof': 'DO_NOTHING_SIMULATION',
+    "what's the plan for my gutters": 'MAINTENANCE_STATUS',
+    'what are my biggest risks': 'RISK_MITIGATION_PLAN',
+    'do I have flood coverage': 'COVERAGE_GAPS',
+    'what is covered if my pipes burst': 'COVERAGE_GAPS',
+    'what projects should I do myself': 'DIY_PROJECTS',
+    'can you help me understand my home': 'PROPERTY_SUMMARY',
+    'what should I know about my house': 'PROPERTY_SUMMARY',
+    "show me everything that's wrong": 'HOME_ACTIONS',
+  };
+  for (const [message, operationId] of Object.entries(expected)) {
+    const decision = resolveAskRoutingCascade(message);
+    assert.equal(decision.operation.operationId, operationId, message);
+    assert.equal(decision.requiresClarification, false, message);
+  }
+});

@@ -105,5 +105,6 @@ export function offerDidYouMean(input: {
 }): AskOperationResult | null {
   if (input.routingDecision.stage !== 'REMOTE_FALLBACK' || !isAskUnansweredFallbackResult(input.operationId, input.result)) return null;
   const options = didYouMeanOptions(input.routingDecision.candidates, new Set(input.eligibleOperationIds), input.message);
-  return options.length ? buildDidYouMeanResult(options, input.routingDecision.language, input.now) : null;
+  // One suggestion is a guess, not a choice: it falls through to general guidance instead of asking.
+  return options.length >= 2 ? buildDidYouMeanResult(options, input.routingDecision.language, input.now) : null;
 }
