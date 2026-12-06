@@ -177,10 +177,33 @@ function pickMetroCandidate(
   return null;
 }
 
-async function loadFhfaDataset() {
+type FhfaDataset = NonNullable<ReturnType<typeof DATASET_CACHE.get>>;
+let fhfaLoadInFlight: Promise<FhfaDataset> | null = null;
+
+/** The first caller on a cold process waits at most this long; the download and parse keep going so the next call is served from the cache. */
+export const FHFA_FIRST_LOAD_WAIT_MS = 6_000;
+
+async function loadFhfaDataset(): Promise<FhfaDataset> {
   const cached = DATASET_CACHE.get('fhfa_master_monthly');
   if (cached) return cached;
+  // The full national CSV is large; on a small server its download and parse can outlast a whole Ask turn (15 s), which showed as "Ask timed out" for Break-Even.
+  // One shared load, bounded wait: a slow first load fails this call (callers fall back to a labelled planning assumption) instead of failing the turn.
+  if (!fhfaLoadInFlight) {
+    fhfaLoadInFlight = readFhfaDataset().finally(() => { fhfaLoadInFlight = null; });
+    fhfaLoadInFlight.catch(() => undefined);
+  }
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      fhfaLoadInFlight,
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('FHFA dataset is still loading')), FHFA_FIRST_LOAD_WAIT_MS); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
+async function readFhfaDataset(): Promise<FhfaDataset> {
   const csv = await fetchText(FHFA_MASTER_MONTHLY_URL);
   const rows = parseCsvLines(csv);
   if (rows.length < 2) throw new Error('FHFA CSV empty');
