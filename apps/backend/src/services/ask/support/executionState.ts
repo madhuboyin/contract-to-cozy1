@@ -1,5 +1,5 @@
 // Ask handler support: executionState. Moved out of askHandlerSupport.ts unchanged (FRD v1.110); that file re-exports these modules.
-import { answerAsOfFromBlocks, compositeFreshnessOf, deriveAnswerMode, facetModesOf } from './answerModes';
+import { answerAsOfFromBlocks, compositeFreshnessOf, deriveAnswerMode, facetModesOf, readCalculationProvenance } from './answerModes';
 import { canRegenerate, regenerationSourceOf } from './regeneration';
 import { staleMarkerFor } from './askReconciliation';
 import { ASK_RESPONSE_SCHEMA_VERSION, AskExecutionResponseSchema, AskPresentationBlockSchema, SuggestedNextActionsStatusSchema, type AskExecutionResponse, type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
@@ -192,7 +192,7 @@ export function mapPersistedExecution(execution: {
   // A composed answer keeps each facet's own mode (ANS-002); the response-level mode is then not asserted (it would collapse them).
   const facetModes = facetModesOf((stored as { composite?: unknown }).composite);
   const compositeFreshness = facetModes.length ? compositeFreshnessOf((stored as { composite?: unknown }).composite) : null;
-  const answerMode = facetModes.length ? null : deriveAnswerMode({ status: execution.status, operationId, hasProperty: Boolean(execution.propertyId), reasonCode: execution.reasonCode });
+  const answerMode = facetModes.length ? null : deriveAnswerMode({ status: execution.status, operationId, hasProperty: Boolean(execution.propertyId), reasonCode: execution.reasonCode, calculationProvenance: readCalculationProvenance(stored) });
   const answerAsOf = answerMode === 'HOME_RECORD' ? answerAsOfFromBlocks(stored.blocks) : null;
   const storedFamily = typeof (stored as { presentationFamily?: unknown }).presentationFamily === 'string' ? (stored as { presentationFamily: string }).presentationFamily : null;
   const storedBlocks = Array.isArray(stored.blocks) ? stored.blocks as Array<Record<string, unknown> & { type: string }> : null;

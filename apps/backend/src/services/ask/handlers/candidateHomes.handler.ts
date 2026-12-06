@@ -50,8 +50,10 @@ export async function candidateHomesReviewResult(userId: string, message: string
 
   if (rows.length === 1) {
     const cost = buyerCostBreakdown(rows[0]);
+    const hasCalculatedCost = cost.estimatedCashToClose.cents !== null || cost.estimatedMonthlyOwnership.cents !== null;
     return {
       status: 'READY_WITH_LIMITATIONS', reasonCode: 'CANDIDATE_HOMES_ONE', suggestions: [],
+      ...(hasCalculatedCost ? { calculationProvenance: 'AUTHORITATIVE_ONLY' as const } : {}),
       blocks: [
         { type: 'SUMMARY', id: 'candidate-homes-summary', title: `You have one home added: ${rows[0].label}`, body: 'Add a second home with the “Homes I’m considering” button beside the message box and I can compare them. Here is what its cost looks like from the numbers you entered.', tone: 'DEFAULT', actions: [] },
         costTable([rows[0]], [cost]),
@@ -71,9 +73,11 @@ export async function candidateHomesReviewResult(userId: string, message: string
     values: Object.fromEntries([['item', row.label], ...row.cells.map((cell) => [cell.candidateId, `${format(row.unit, cell.value)}${cell.isBest ? ' (lowest)' : ''}`])]),
   }));
   const costs = rows.map((home) => buyerCostBreakdown(home));
+  const hasCalculatedCost = costs.some((cost) => cost.estimatedCashToClose.cents !== null || cost.estimatedMonthlyOwnership.cents !== null);
   const anyGap = comparison.rows.some((row) => !row.fullyComparable);
   return {
     status: anyGap ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: anyGap ? 'CANDIDATE_HOMES_PARTIAL' : 'CANDIDATE_HOMES_COMPARED', suggestions: [],
+    ...(hasCalculatedCost ? { calculationProvenance: 'AUTHORITATIVE_ONLY' as const } : {}),
     blocks: [
       { type: 'SUMMARY', id: 'candidate-homes-summary', title: `Comparing ${rows.length} homes`, body: `Side by side on ${comparison.rows.map((r) => r.label.toLowerCase()).join(', ')}. "Lowest" is marked only where every home has a value. I do not pick a winner: you chose what matters.${usingSaved ? ` This is your saved comparison (${rows.length} of ${everyHome.length} homes); change it from “Homes I’m considering”.` : ''}`, tone: 'DEFAULT', actions: [] },
       { type: 'TABLE', id: 'candidate-homes-compare', title: 'Your homes side by side', columns, rows: tableRows } as AskPresentationBlock,

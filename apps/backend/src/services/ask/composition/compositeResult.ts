@@ -28,6 +28,7 @@ export interface ComponentOutcome {
   /** FR-PER-15(f): which component this is and why this attempt was selected, persisted with the winning assembly. */
   componentKey?: string;
   selectionReason?: string | null;
+  calculationProvenance?: 'AUTHORITATIVE_ONLY' | 'ASSUMED_OR_INFERRED' | null;
 }
 
 export interface CompositeSection {
@@ -48,6 +49,7 @@ export interface CompositeSection {
   /** FR-PER-15(f): the component identity and the selection reason (LOWEST_SUCCESSFUL, EXPLICIT_REFRESH or ONLY_TERMINAL_LIMITED) of the selected attempt `executionId`. */
   componentKey: string | null;
   selectionReason: string | null;
+  calculationProvenance?: 'AUTHORITATIVE_ONLY' | 'ASSUMED_OR_INFERRED' | null;
 }
 
 export interface ActionRef { id: string; sectionIndex: number; operationId?: string; primary: boolean }
@@ -233,7 +235,7 @@ export interface AssembleInput { outcomes: readonly ComponentOutcome[]; dated: b
 export function assembleComposite(input: AssembleInput): CompositeResult {
   const sections: CompositeSection[] = input.outcomes.map((o) => ({
     clause: o.clause, operationId: o.operationId, executionId: o.executionId, attempt: o.attempt, status: o.status, reasonCode: o.reasonCode,
-    blocks: o.blocks, blocksHash: hashBlocks(o.blocks), provenance: provenanceOf(o.blocks), quantities: o.quantities, sources: o.sources ?? null, componentKey: o.componentKey ?? null, selectionReason: o.selectionReason ?? null,
+    blocks: o.blocks, blocksHash: hashBlocks(o.blocks), provenance: provenanceOf(o.blocks), quantities: o.quantities, sources: o.sources ?? null, componentKey: o.componentKey ?? null, selectionReason: o.selectionReason ?? null, ...(o.calculationProvenance ? { calculationProvenance: o.calculationProvenance } : {}),
   }));
   const states = input.outcomes.map((o) => componentStateOf(o.status));
   const notAnswered = [...(input.notAnswered ?? [])];

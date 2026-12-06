@@ -13,6 +13,13 @@ import { ESTIMATE_OPERATION_IDS } from './estimateAnswerContract';
 
 export const ANSWER_MODES = ['HOME_RECORD', 'USER_DOCUMENT', 'CALCULATION', 'ESTIMATE', 'RECOMMENDATION', 'GENERAL_GUIDANCE', 'UNAVAILABLE'] as const;
 export type AnswerMode = typeof ANSWER_MODES[number];
+export type CalculationProvenance = 'AUTHORITATIVE_ONLY' | 'ASSUMED_OR_INFERRED';
+
+export function readCalculationProvenance(value: unknown): CalculationProvenance | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = (value as { calculationProvenance?: unknown }).calculationProvenance;
+  return raw === 'AUTHORITATIVE_ONLY' || raw === 'ASSUMED_OR_INFERRED' ? raw : null;
+}
 
 /** Operations whose result is a forecast, projection or computed figure that rests on assumed, inferred or predicted inputs (ANS-006). */
 export const ESTIMATE_OPERATIONS: ReadonlySet<string> = ESTIMATE_OPERATION_IDS;
@@ -117,7 +124,15 @@ export function facetModesOf(composite: unknown): FacetMode[] {
     const entry = section as { operationId?: unknown; status?: unknown; reasonCode?: unknown; clause?: unknown; provenance?: unknown };
     if (typeof entry?.operationId !== 'string' || typeof entry.status !== 'string') return;
     let mode: AnswerMode | null = null;
-    try { mode = deriveAnswerMode({ status: entry.status, operationId: entry.operationId as AskOperationId, hasProperty: true, reasonCode: typeof entry.reasonCode === 'string' ? entry.reasonCode : null }); } catch { mode = null; }
+    try {
+      mode = deriveAnswerMode({
+        status: entry.status,
+        operationId: entry.operationId as AskOperationId,
+        hasProperty: true,
+        reasonCode: typeof entry.reasonCode === 'string' ? entry.reasonCode : null,
+        calculationProvenance: readCalculationProvenance(entry),
+      });
+    } catch { mode = null; }
     modes.push({ blockIdPrefix: `s${index + 1}-`, operationId: entry.operationId, mode, clause: typeof entry.clause === 'string' ? entry.clause.slice(0, 200) : '', asOf: facetAsOf(entry.provenance) });
   });
   return modes;

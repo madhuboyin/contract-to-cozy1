@@ -699,6 +699,8 @@ export interface AskOperationResult {
    * behaviour; `null` declines any follow-up; a nomination must match an allowlisted definition.
    */
   followUp?: AskFollowUpNomination | null;
+  /** BICC-ANS-005: declared input provenance when a handler computes deterministic figures strictly from authoritative or user-supplied inputs. */
+  calculationProvenance?: 'AUTHORITATIVE_ONLY' | 'ASSUMED_OR_INFERRED' | null;
   parameters?: Record<string, unknown>;
 }
 

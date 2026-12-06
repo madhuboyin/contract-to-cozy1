@@ -184,17 +184,45 @@ test('Track P enforces deterministic-first short-circuit, dual-producer reconcil
     // The three approvals without the planner controls are not enough (owner decision 2026-11-22), and the kill switch always wins.
     { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true' },
     { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true', ASK_UNDERSTANDING_PLANNER_ENABLED: 'true' },
-    { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true', ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_SEMANTIC_CERTIFIED_STRATA: 'HOME_INVENTORY', ASK_UNDERSTANDING_PLANNER_KILL_SWITCH: 'true' },
+    { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true', ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_SEMANTIC_CERTIFIED_STRATA: 'typo.domain' },
+    { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true', ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_SEMANTIC_CERTIFIED_STRATA: 'domain.safety_boundary' },
+    { ASK_SEMANTIC_PROVIDER_APPROVED: 'true', ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true', ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true', ASK_UNDERSTANDING_PLANNER_ENABLED: 'true', ASK_SEMANTIC_CERTIFIED_STRATA: 'domain.inventory', ASK_UNDERSTANDING_PLANNER_KILL_SWITCH: 'true' },
   ]) {
     assert.equal(resolveDefaultSemanticProviderPolicy(env).approvalStatus, 'UNRESOLVED_OWNER_APPROVAL');
   }
-  assert.equal(resolveDefaultSemanticProviderPolicy({
+  const certifiedPolicy = resolveDefaultSemanticProviderPolicy({
     ASK_SEMANTIC_PROVIDER_APPROVED: 'true',
     ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED: 'true',
     ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED: 'true',
     ASK_UNDERSTANDING_PLANNER_ENABLED: 'true',
-    ASK_SEMANTIC_CERTIFIED_STRATA: 'HOME_INVENTORY',
-  }).approvalStatus, 'APPROVED_FOR_STRUCTURED_PLANNING');
+    ASK_SEMANTIC_CERTIFIED_STRATA: 'domain.inventory',
+  });
+  assert.equal(certifiedPolicy.approvalStatus, 'APPROVED_FOR_STRUCTURED_PLANNING');
+  assert.deepEqual(certifiedPolicy.certifiedDomains, ['domain.inventory']);
+  // Runtime per-stratum enforcement: an external provider only receives certified domains and fails closed on an uncertified domain proposal.
+  let seenEligibleDomains = null;
+  let stage2Called = false;
+  const uncertifiedBlocked = await executeTwoStageProviderRetrieval({
+    rawText: 'Show my open insurance claim',
+    policy: certifiedPolicy,
+    provider: {
+      providerId: 'test-external',
+      version: '1',
+      isExternalNetworkProvider: true,
+      runStageOne: async (stage1Input) => {
+        seenEligibleDomains = stage1Input.eligibleDomainIds;
+        return { mode: 'FLAT_DOMAIN_LIST', domainIds: ['domain.claims'], latencyMs: 1, estimatedCostUsd: 0.0001 };
+      },
+      runStageTwo: async () => {
+        stage2Called = true;
+        return { proposals: [], latencyMs: 1, estimatedCostUsd: 0.0001 };
+      },
+    },
+  });
+  assert.deepEqual(seenEligibleDomains, ['domain.inventory']);
+  assert.equal(stage2Called, false);
+  assert.equal(uncertifiedBlocked.status, 'PROVIDER_UNAVAILABLE');
+  assert.match(uncertifiedBlocked.failureReason ?? '', /^UNCERTIFIED_STRATUM:domain\.claims/);
   const geminiBlocked = await executeTwoStageProviderRetrieval({
     rawText: detPrompt,
     provider: new GeminiSemanticUnderstandingProvider(),

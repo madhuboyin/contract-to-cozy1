@@ -974,7 +974,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         // at this point), so continuesExecutionId is a fresh assignment
         // from this turn's own follow-up resolution, not a preserved value
         // -- only originalResponse comes from the shared history policy.
-        resultJson: asInputJson({ schemaVersion: ASK_RESPONSE_SCHEMA_VERSION, blocks: result.blocks, captureRequests: result.captureRequests ?? [], confirmation: result.confirmation ?? null, clarification: result.clarification ?? null, suggestions: result.suggestions, suggestedNextActionsGoverned: result.suggestedNextActionsGoverned === true, suggestedNextActionsStatus: result.suggestedNextActionsStatus, suggestedNextActions: result.suggestedNextActions ?? [], skillHandoff: result.skillHandoff ?? null, continuesExecutionId: followUp.isFilterRefinement ? followUp.sourceExecutionId : null, originalResponse: preservedExecutionHistory(execution.resultJson, result.blocks).originalResponse }),
+        resultJson: asInputJson({ schemaVersion: ASK_RESPONSE_SCHEMA_VERSION, blocks: result.blocks, captureRequests: result.captureRequests ?? [], confirmation: result.confirmation ?? null, clarification: result.clarification ?? null, suggestions: result.suggestions, suggestedNextActionsGoverned: result.suggestedNextActionsGoverned === true, suggestedNextActionsStatus: result.suggestedNextActionsStatus, suggestedNextActions: result.suggestedNextActions ?? [], skillHandoff: result.skillHandoff ?? null, ...(result.calculationProvenance ? { calculationProvenance: result.calculationProvenance } : {}), continuesExecutionId: followUp.isFilterRefinement ? followUp.sourceExecutionId : null, originalResponse: preservedExecutionHistory(execution.resultJson, result.blocks).originalResponse }),
         completedAt,
       },
     });
@@ -1018,7 +1018,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
         modelPlanned: latencyFlags.modelPlanned,
         attachedDocument: Boolean(routingDecision.attachedDocument),
         routingStage: routingDecision.stage,
-        answerMode: deriveAnswerMode({ status: result.status, operationId: operation.operationId, hasProperty: Boolean(executionPropertyId), reasonCode: result.reasonCode }),
+        answerMode: deriveAnswerMode({ status: result.status, operationId: operation.operationId, hasProperty: Boolean(executionPropertyId), reasonCode: result.reasonCode, calculationProvenance: result.calculationProvenance ?? null }),
       }),
       status: result.status,
     });

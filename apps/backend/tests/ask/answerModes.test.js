@@ -51,6 +51,10 @@ test('the execution response carries the mode', () => {
   const row = { id: 'e', userId: 'u', sessionId: 's', message: 'q', status: 'ANSWERED', reasonCode: null, propertyId: null, operationId: 'MAINTENANCE_FORECAST', operationVersion: '1', intentFamily: 'STATUS_SUMMARY', contextVersion: null, resultJson: { schemaVersion: '1.0', blocks: [{ type: 'SUMMARY', id: 'x', title: 't', body: 'b', tone: 'DEFAULT', actions: [] }], captureRequests: [], confirmation: null, clarification: null, suggestions: [] }, launchContextJson: null, parametersJson: null, createdAt: new Date(), updatedAt: new Date() };
   assert.equal(mapPersistedExecution(row, null).answerMode, 'ESTIMATE');
   assert.equal(mapPersistedExecution({ ...row, status: 'FAILED_RETRYABLE' }, null).answerMode, 'UNAVAILABLE');
+  const calcRow = { ...row, operationId: 'CANDIDATE_HOMES_REVIEW', intentFamily: 'RECORD_QUERY', resultJson: { ...row.resultJson, calculationProvenance: 'AUTHORITATIVE_ONLY' } };
+  assert.equal(mapPersistedExecution(calcRow, null).answerMode, 'CALCULATION');
+  const composed = facetModesOf({ sections: [{ operationId: 'INVENTORY_LOOKUP', status: 'ANSWERED', clause: 'a' }, { operationId: 'CANDIDATE_HOMES_REVIEW', status: 'ANSWERED', clause: 'b', calculationProvenance: 'AUTHORITATIVE_ONLY' }] });
+  assert.deepEqual(composed.map((m) => m.mode), ['HOME_RECORD', 'CALCULATION']);
 });
 
 test('the execution response carries the authorization-aware composite freshness range', () => {

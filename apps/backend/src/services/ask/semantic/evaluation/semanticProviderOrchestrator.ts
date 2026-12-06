@@ -60,7 +60,13 @@ export interface SemanticProviderPolicy {
   readonly approvalStatus: SemanticProviderApprovalStatus;
   readonly recordedDecisionNote: string;
   readonly budgets: SemanticProviderBudgets;
+  /** Canonical Section-5 domains explicitly certified for model-assisted planning (BICC-1B.2); empty means no stratum is certified. */
+  readonly certifiedDomains?: readonly SemanticDomainId[];
 }
+
+export const CERTIFIABLE_SEMANTIC_DOMAINS: ReadonlySet<SemanticDomainId> = new Set(
+  ASK_SEMANTIC_DOMAINS.map((d) => d.domainId).filter((id) => id !== 'domain.safety_boundary'),
+);
 
 export function resolveDefaultSemanticProviderPolicy(
   env: NodeJS.ProcessEnv = process.env,
@@ -69,24 +75,35 @@ export function resolveDefaultSemanticProviderPolicy(
   const providerTermsRecorded = env.ASK_UNDERSTANDING_PROVIDER_TERMS_RECORDED === 'true';
   const homeownerTextApproved = env.ASK_UNDERSTANDING_HOMEOWNER_TEXT_APPROVED === 'true';
   // Owner decision 2026-11-22: the staged provider inherits the semantic-planner controls (planner flag on and kill switch off) rather
-  // than carrying an independent default-on control, and requires at least one explicitly certified stratum (BICC-1B.2).
+  // than carrying an independent default-on control, and requires valid canonical certified strata (BICC-1B.2).
   const plannerEnabled = readAskOperationalControls(env).understandingPlannerEnabled;
-  const certifiedStrata = (env.ASK_SEMANTIC_CERTIFIED_STRATA ?? '').split(',').map((item) => item.trim()).filter(Boolean);
-  const stratumCertified = certifiedStrata.length > 0;
+  const rawStrata = (env.ASK_SEMANTIC_CERTIFIED_STRATA ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+  const certifiedDomains: SemanticDomainId[] = [];
+  const invalidStrata: string[] = [];
+  for (const token of rawStrata) {
+    if (CERTIFIABLE_SEMANTIC_DOMAINS.has(token as SemanticDomainId)) {
+      if (!certifiedDomains.includes(token as SemanticDomainId)) certifiedDomains.push(token as SemanticDomainId);
+    } else {
+      invalidStrata.push(token);
+    }
+  }
+  const stratumCertified = certifiedDomains.length > 0 && invalidStrata.length === 0;
   const approved = providerApproved && providerTermsRecorded && homeownerTextApproved && plannerEnabled && stratumCertified;
   const missingApprovals = [
     !plannerEnabled ? 'semantic planner enablement (planner flag on, kill switch off)' : null,
     !providerApproved ? 'semantic provider activation' : null,
     !providerTermsRecorded ? 'provider terms' : null,
     !homeownerTextApproved ? 'homeowner-text processing' : null,
-    !stratumCertified ? 'per-stratum certification (ASK_SEMANTIC_CERTIFIED_STRATA)' : null,
+    invalidStrata.length > 0 ? `valid canonical certified strata (rejected: ${invalidStrata.join(', ')})` : null,
+    invalidStrata.length === 0 && certifiedDomains.length === 0 ? 'per-stratum certification (ASK_SEMANTIC_CERTIFIED_STRATA)' : null,
   ].filter((value): value is string => Boolean(value));
   return {
     approvalStatus: approved ? 'APPROVED_FOR_STRUCTURED_PLANNING' : 'UNRESOLVED_OWNER_APPROVAL',
     recordedDecisionNote: approved
-      ? 'Structured planning is active with separate homeowner-text, provider-terms, and semantic-provider approvals plus configured Phase 6 budgets.'
+      ? `Structured planning is active for certified strata [${certifiedDomains.join(', ')}] with separate homeowner-text, provider-terms, and semantic-provider approvals plus configured Phase 6 budgets.`
       : `External structured planning is disabled; missing ${missingApprovals.join(', ')} approval. Deterministic waves execute standalone.`,
     budgets: { ...APPROVED_SEMANTIC_PROVIDER_BUDGETS },
+    certifiedDomains,
   };
 }
 
@@ -715,6 +732,25 @@ export async function executeTwoStageProviderRetrieval(input: {
     failureReason: params.failureReason,
   });
 
+  const enforceStrata = input.provider.isExternalNetworkProvider
+    || (Array.isArray(policy.certifiedDomains) && policy.certifiedDomains.length > 0);
+  const certifiedDomainList: readonly SemanticDomainId[] = (policy.certifiedDomains ?? [])
+    .filter((id): id is SemanticDomainId => CERTIFIABLE_SEMANTIC_DOMAINS.has(id));
+  if (input.provider.isExternalNetworkProvider && certifiedDomainList.length === 0) {
+    return buildFailureResult({
+      status: 'PROVIDER_UNAVAILABLE',
+      stageOneMode: null,
+      stage2CallCount: 0,
+      unionStage2Used: false,
+      estimatedCostUsd: 0,
+      failureReason: 'UNCERTIFIED_STRATUM:no_certified_semantic_domains',
+    });
+  }
+  const allowedDomains: readonly SemanticDomainId[] = enforceStrata
+    ? certifiedDomainList
+    : ASK_SEMANTIC_DOMAINS.map((d) => d.domainId);
+  const allowedDomainSet = new Set<SemanticDomainId>(allowedDomains);
+
   const stage1StartedAt = performance.now();
   let stage1: StageOneProviderOutput;
   try {
@@ -722,7 +758,7 @@ export async function executeTwoStageProviderRetrieval(input: {
       input.provider.runStageOne({
         minimizedText: envelope.minimizedText,
         unresolvedMinimizedSpans: input.unresolvedMinimizedSpans ?? [],
-        eligibleDomainIds: ASK_SEMANTIC_DOMAINS.map((d) => d.domainId),
+        eligibleDomainIds: allowedDomains,
         placeholderTokens: envelope.placeholders.map((p) => p.placeholder),
         timeoutMs: policy.budgets.maxStage1LatencyMs,
       }),
@@ -786,7 +822,20 @@ export async function executeTwoStageProviderRetrieval(input: {
         validatedUnionDomains.push(normalizedDomain);
       }
     }
-    const unionDomains = validatedUnionDomains.slice(0, maxAdmitted);
+    const certifiedUnionDomains = enforceStrata
+      ? validatedUnionDomains.filter((domainId) => allowedDomainSet.has(domainId))
+      : validatedUnionDomains;
+    if (enforceStrata && validatedUnionDomains.length > 0 && certifiedUnionDomains.length === 0) {
+      return buildFailureResult({
+        status: 'PROVIDER_UNAVAILABLE',
+        stageOneMode: 'FLAT_DOMAIN_LIST',
+        stage2CallCount: 0,
+        unionStage2Used: false,
+        estimatedCostUsd: stage1.estimatedCostUsd,
+        failureReason: `UNCERTIFIED_STRATUM:${validatedUnionDomains.join(',')}`,
+      });
+    }
+    const unionDomains = certifiedUnionDomains.slice(0, maxAdmitted);
     if (unionDomains.length === 0) {
       return {
         status: 'NONE_FITS',
@@ -966,6 +1015,12 @@ export async function executeTwoStageProviderRetrieval(input: {
     if (invalidDomainFailures.length > 0) {
       continue;
     }
+    const admittedDomainCandidates = enforceStrata
+      ? normalizedCandidates.filter((candidate) => allowedDomainSet.has(candidate.id))
+      : normalizedCandidates;
+    if (enforceStrata && normalizedCandidates.length > 0 && admittedDomainCandidates.length === 0) {
+      continue;
+    }
 
     const mapped = validateAndMapMinimizedSpanToRaw(pre.preliminarySpan, envelope);
     if (!mapped.ok) {
@@ -980,7 +1035,7 @@ export async function executeTwoStageProviderRetrieval(input: {
       stableFacetId,
       rawSpan: mapped.rawSpan,
       minimizedSpan: pre.preliminarySpan,
-      domainCandidates: normalizedCandidates,
+      domainCandidates: admittedDomainCandidates,
       dependsOnStableIds,
     });
   }
@@ -994,6 +1049,17 @@ export async function executeTwoStageProviderRetrieval(input: {
       estimatedCostUsd: stage1.estimatedCostUsd,
       spanFailures: [...minimizedSpanValidationFailures, ...invalidDomainFailures],
       failureReason: invalidDomainFailures.join('; '),
+    });
+  }
+
+  if (enforceStrata && stage1.facets.length > 0 && mappedPreliminary.length === 0 && minimizedSpanValidationFailures.length === 0) {
+    return buildFailureResult({
+      status: 'PROVIDER_UNAVAILABLE',
+      stageOneMode: 'FACET_SPANS',
+      stage2CallCount: 0,
+      unionStage2Used: false,
+      estimatedCostUsd: stage1.estimatedCostUsd,
+      failureReason: 'UNCERTIFIED_STRATUM:no_certified_facet_domains',
     });
   }
 

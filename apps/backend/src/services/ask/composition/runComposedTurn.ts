@@ -439,7 +439,9 @@ async function driveComposite(input: ComposedTurnInput & { clauses: ComposedClau
     const state = attempt ? componentStateOf(attempt.status, true) : 'FAILED';
     if (!attempt || (state !== 'ANSWERED' && state !== 'LIMITED')) return [];
     const row = childById.get(attempt.executionId);
-    return [{ clause: run.clause.clause, operationId: run.clause.operationId, executionId: attempt.executionId, attempt: attempt.number, status: attempt.status, reasonCode: row?.reasonCode ?? undefined, blocks: blocksOf(row), quantities: quantitiesOf(row?.parametersJson), sources: sourcesOf(run.clause.operationId, row), componentKey: run.key, selectionReason: selection.reason }];
+    const provenance = row?.resultJson && typeof row.resultJson === 'object' ? (row.resultJson as { calculationProvenance?: unknown }).calculationProvenance : null;
+    const calculationProvenance = provenance === 'AUTHORITATIVE_ONLY' || provenance === 'ASSUMED_OR_INFERRED' ? provenance : undefined;
+    return [{ clause: run.clause.clause, operationId: run.clause.operationId, executionId: attempt.executionId, attempt: attempt.number, status: attempt.status, reasonCode: row?.reasonCode ?? undefined, blocks: blocksOf(row), quantities: quantitiesOf(row?.parametersJson), sources: sourcesOf(run.clause.operationId, row), componentKey: run.key, selectionReason: selection.reason, ...(calculationProvenance ? { calculationProvenance } : {}) }];
   });
   // An independent clarification keeps its own focused question beside the answered section; it is not reported as a generic failure.
   const clarificationBlocks: AskPresentationBlock[] = [];
