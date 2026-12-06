@@ -92,3 +92,19 @@ test('the capability reads the three canonical calls and every block survives th
 test('the pattern helper is narrow: renovation readiness phrasing is not claimed', () => {
   for (const message of ['do I need a permit', 'permit required for a new fence', 'is my project ready, permits included']) assert.equal(read.isPermitTrackerReadRequest(message), false, message);
 });
+
+test('an owner or contributor view passes the response schema: the summary carries at most three actions and none are lost', () => {
+  const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
+  const permit = { id: 'p1', status: 'OPEN', category: 'ROOFING', permitNumber: '1', title: 'Roof', issueDate: null, finaledDate: null, expirationDate: null, contractorName: null, isVerified: false, hasOpenInspections: false };
+  for (const permits of [[], [permit]]) {
+    const result = permitTrackerFromView(permits, { totalPermits: permits.length, activePermits: permits.length, finaledPermits: 0, openFlags: 0 }, [], false, true, 'prop-1', []);
+    for (const block of result.blocks) {
+      const parsed = AskPresentationBlockSchema.safeParse(block);
+      assert.equal(parsed.success, true, `${block.id}: ${parsed.success ? '' : JSON.stringify(parsed.error.issues)}`);
+    }
+    const summary = result.blocks.find((block) => block.id === 'permit-tracker-summary');
+    assert.ok(summary.actions.length <= 3);
+    const list = result.blocks.find((block) => block.id === 'permit-tracker-permits');
+    if (list) assert.equal(summary.actions.length + list.actions.length, 5, 'every list-level action is still offered');
+  }
+});

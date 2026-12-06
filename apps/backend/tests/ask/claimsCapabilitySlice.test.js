@@ -152,3 +152,14 @@ test('the transition answers (choose a claim, not allowed, review) carry no page
   assert.deepEqual(review.blocks[0].actions, []);
   for (const result of [targetless, illegal, review]) assert.equal(JSON.stringify(result.blocks).includes('/dashboard/'), false);
 });
+
+test('a claims list that includes a draft claim passes the response schema (collection counts include the drafts)', async () => {
+  const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
+  for (const message of ['What is the status of my insurance claims?', 'Show my claims']) {
+    const result = await capabilityInvoke('INCIDENT_CLAIM_STATUS', { userId: 'u1', propertyId: 'p1', message });
+    const list = result.blocks.find((block) => block.id === 'incident-claim-list');
+    assert.ok(list.sections.some((section) => section.id === 'draft-claims'), `${message}: the fixture's draft claim is listed`);
+    const parsed = AskPresentationBlockSchema.safeParse(list);
+    assert.equal(parsed.success, true, `${message}: ${parsed.success ? '' : JSON.stringify(parsed.error.issues)}`);
+  }
+});

@@ -478,7 +478,7 @@ async function incidentClaimStatusResult(
       { type: 'GROUPED_LIST', filters: chips, id: 'incident-claim-list', title: emergencyFollowUp ? (claimsAllowed ? 'Recorded incident and claim follow-up' : 'Recorded incident follow-up') : claimFocus ? 'Claims' : incidentFocus ? 'Incidents' : 'Incidents and claims',
         description: emergencyFollowUp ? 'Select a record to review its details and available next steps. Filing with an insurer remains a separate provider action; live emergency troubleshooting is not available in Ask.' : undefined,
         sections,
-        collection: collectionDescriptor({ sourceTotal: totalRecords, fetchedCount: activeIncidents.length + resolvedIncidents.length + activeClaims.length + closedClaims.length, sections, nextPageAvailable: false }), actions: listActions },
+        collection: collectionDescriptor({ sourceTotal: totalRecords, fetchedCount: activeIncidents.length + resolvedIncidents.length + activeClaims.length + closedClaims.length + (wantDraft ? draftClaims.length : 0), sections, nextPageAvailable: false }), actions: listActions },
       {
         type: 'EVIDENCE', id: 'incident-claim-evidence', title: 'Record freshness',
         items: [

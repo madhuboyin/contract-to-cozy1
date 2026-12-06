@@ -58,13 +58,16 @@ export function permitTrackerFromView(permits: readonly PermitItem[], summary: P
     listExtra(EXTRA.FLAG_ADD, 'Record work I may not have a permit for', PERMIT_PROPERTY_ENTITY_TYPE, propertyId, 'QUIET'),
     listExtra(EXTRA.DISCLOSURE_EXPORT, 'Create a disclosure report', PERMIT_PROPERTY_ENTITY_TYPE, propertyId, 'QUIET'),
   ] : [];
+  // A summary carries at most three actions (response contract); the rest of the list-level actions sit on the permit list when there is one.
+  const summaryActions = [...addAction, ...listActions].slice(0, 3);
+  const overflowActions = [...addAction, ...listActions].slice(3);
   if (!permits.length && !flags.length) {
     return {
       status: 'ANSWERED', reasonCode: 'PERMIT_TRACKER_EMPTY',
       blocks: [{
         type: 'SUMMARY', id: 'permit-tracker-summary', title: 'No permits are recorded for this home',
         body: 'Nothing is recorded here, which is not the same as nothing having been permitted: records may exist with the permitting office that have not been added. '+(canChange ? 'Add one you know about.' : 'A contributor or owner can add one.'),
-        tone: 'DEFAULT', actions: [...addAction, ...listActions],
+        tone: 'DEFAULT', actions: summaryActions,
       }, BOUNDARY],
       suggestions: [],
     };
@@ -110,7 +113,7 @@ export function permitTrackerFromView(permits: readonly PermitItem[], summary: P
       openInspections ? `${openInspections} ${openInspections === 1 ? 'has' : 'have'} inspections still open.` : null,
       summary.openFlags ? 'Flags mark work that may have needed a permit and has no matching record.' : null,
     ].filter(Boolean).join(' '),
-    tone: summary.openFlags || openInspections ? 'CAUTION' : 'DEFAULT', actions: [...addAction, ...listActions],
+    tone: summary.openFlags || openInspections ? 'CAUTION' : 'DEFAULT', actions: summaryActions,
   }];
   if (hasMorePermits) {
     blocks.push({ type: 'LIMITATION', id: 'permit-tracker-limit', title: `Showing the first ${PERMIT_ASK_LIMIT}`, body: 'More permit records exist than are listed here.', severity: 'INFO' });
@@ -123,7 +126,7 @@ export function permitTrackerFromView(permits: readonly PermitItem[], summary: P
         ...(active.length ? [{ id: 'permit-tracker-active', title: 'Active', count: active.length, items: active.map(row) }] : []),
         ...(done.length ? [{ id: 'permit-tracker-closed', title: 'Closed out or no longer valid', count: done.length, items: done.map(row) }] : []),
       ],
-      actions: [],
+      actions: overflowActions,
     });
   }
   if (flags.length) {
