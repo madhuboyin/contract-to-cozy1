@@ -46,8 +46,8 @@ const gate = (question, result) => validateAskAnswerTrustPipeline({ question, op
 
 test('INCIDENT_CLAIM_STATUS is on the allowlist and started for plain status questions only', () => {
   assert.ok('INCIDENT_CLAIM_STATUS' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('INCIDENT_CLAIM_STATUS'), true);
-  for (const m of ['What is my claim status?', 'Show my claims', 'Do I have any open claims?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL', m); assert.equal(d.operation.operationId, 'INCIDENT_CLAIM_STATUS', m); }
-  for (const m of ['File a claim for my broken furnace', 'Mark this claim approved', 'How much will my claim pay out?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'INCIDENT_CLAIM_STATUS' && d.stage === 'PROVISIONAL', true, m); }
+  for (const m of ['What is my claim status?', 'Show my claims', 'Do I have any open claims?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'INCIDENT_CLAIM_STATUS', m); }
+  for (const m of ['File a claim for my broken furnace', 'Mark this claim approved', 'How much will my claim pay out?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'INCIDENT_CLAIM_STATUS' && d.stage === 'DETERMINISTIC', true, m); }
 });
 test('real claim answers are delivered for the scope asked', async () => {
   install();

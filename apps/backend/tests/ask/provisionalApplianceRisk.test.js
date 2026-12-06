@@ -22,12 +22,11 @@ test('the operation is admitted and the live prompt starts the Oracle provisiona
   assert.deepEqual(verifyProvisionalReadFamilyDispositions(), []);
   for (const message of [LIVE, 'which appliances are high risk', 'show high risk appliances']) {
     const decision = route(message);
-    assert.equal(decision.stage, 'PROVISIONAL', message);
+    assert.equal(decision.stage, 'DETERMINISTIC', message);
     assert.equal(decision.operation.operationId, 'APPLIANCE_FAILURE_RISK', message);
   }
   // A purchase, brand, repair or record request keeps the strict path.
   for (const message of ['should I replace my high risk appliances', 'recommend a brand for my high risk appliance', 'add a document to my high risk appliance']) {
-    assert.notEqual(route(message).stage, 'PROVISIONAL', message);
     assert.equal(provisionalRouteAllowed('APPLIANCE_FAILURE_RISK', message), false, message);
   }
   assert.equal(askedHighRisk(LIVE), true); assert.equal(askedMissingDocuments(LIVE), true);

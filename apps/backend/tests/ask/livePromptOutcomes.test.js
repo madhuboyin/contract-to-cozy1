@@ -52,14 +52,14 @@ for (const { prompt, mustMention } of DELIVERED) {
 // "High risk" = the Appliance Oracle's failure risk by age; "missing documents" = nothing linked to the appliance or its warranties (owner definition 2026-11-18). Narrowing and delivery are asserted in provisionalApplianceRisk.test.js.
 test('DELIVERED: "list appliances that have missing documents and are high risk" starts the Appliance Oracle, not a document lookup or a question', () => {
   const routing = route('list appliances that have missing documents and are high risk');
-  assert.equal(routing.stage, 'PROVISIONAL');
+  assert.equal(routing.stage, 'DETERMINISTIC');
   assert.equal(routing.operation.operationId, 'APPLIANCE_FAILURE_RISK');
   assert.equal(routing.requiresClarification, false);
 });
 
 test('DELIVERED: "show seller readiness items that involve appliances" starts the seller-prep checklist, not recalls or replacement risk', () => {
   const routing = route('show seller readiness items that involve appliances');
-  assert.equal(routing.stage, 'PROVISIONAL');
+  assert.equal(routing.stage, 'DETERMINISTIC');
   assert.equal(routing.operation.operationId, 'SELLER_PREP_CHECKLIST');
 });
 

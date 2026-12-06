@@ -13,7 +13,7 @@ import { classifyAskCandidates, normalizeAskMessage, retrieveAskOperationCandida
 import { ASK_DEFAULT_LANGUAGE, requireCertifiedAskLanguage, type AskLanguageCode } from './askLanguageRegistry';
 import type { AskConfidenceBand } from './askTrust.contract';
 import { resolveAskEntityState, type AskEntityResolutionResult } from './askEntityResolution';
-import { fastPathRuleForResolution, isFastPathCertified, isProvisionalProposalOperation, isProvisionalReadOperation, ruleLineageOfResolution } from './fastPath/fastPathCertificates';
+import { fastPathRuleForResolution, isProvisionalProposalOperation, isProvisionalReadOperation, ruleLineageOfResolution } from './fastPath/fastPathCertificates';
 
 // "Which upgrades are worth doing" says nothing about what they are for. Worth depends on the goal, so the homeowner picks one rather than Ask guessing.
 const UPGRADE_OBJECTIVE_PATTERN = /\b(?:which|what)\b.{0,12}\b(?:upgrades?|improvements?|renovations?|projects?)\b.{0,30}\b(?:worth (?:doing|it|making)|best to (?:do|make))\b|\b(?:upgrades?|improvements?|renovations?)\b.{0,12}\bworth (?:doing|it|making)\b/i;
@@ -149,11 +149,9 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
   if (socialTurn) {
     return { language, operation: direct, stage: 'REMOTE_FALLBACK', candidates: [], requiresClarification: false, entityResolution: null, socialTurn };
   }
-  if (direct.operationId !== 'GROUNDED_GUIDANCE') {
-    const rule = directRule;
-    if (rule && isFastPathCertified(rule.id)) {
-      return { language, operation: direct, stage: 'DETERMINISTIC', candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'HIGH', reasonCodes: ['FAST_PATH_CERTIFIED'] }], requiresClarification: false, entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }), fastPathLineage: { ruleId: rule.id, version: rule.version, status: 'CERTIFIED' } };
-    }
+  // A matched rule claims the request. Certification was dropped (owner ruling 2026-12-05): with no rule certified, most typed requests ended in "which did you mean?".
+  if (directRule && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
+    return { language, operation: direct, stage: 'DETERMINISTIC', candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'HIGH', reasonCodes: ['FAST_PATH_RULE'] }], requiresClarification: false, entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }), fastPathLineage: { ruleId: directRule.id, version: directRule.version, status: directRule.status === 'CERTIFIED' ? 'CERTIFIED' : 'DEMOTED' } };
   }
   // Provisional read execution: the rule is not certified, so it may not CLAIM the turn, but a harmless read it matched may be tried and then judged by the delivery gate. A rule that selects a write, a decision or anything else
   // keeps the demoted behaviour below.

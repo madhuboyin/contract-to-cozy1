@@ -31,8 +31,8 @@ const gate = (question, result) => validateAskAnswerTrustPipeline({ question, op
 
 test('PROPERTY_SUMMARY is on the allowlist and started for plain home questions only', () => {
   assert.ok('PROPERTY_SUMMARY' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('PROPERTY_SUMMARY'), true);
-  for (const m of ['Tell me about my home', 'How complete is my home record?', 'Browse my home record']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL', m); assert.equal(d.operation.operationId, 'PROPERTY_SUMMARY', m); }
-  for (const m of ['Update the year built of my home', 'Export my home record', 'What is my home worth?', 'show me intelligence signals for my property']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'PROPERTY_SUMMARY' && d.stage === 'PROVISIONAL', true, m); }
+  for (const m of ['Tell me about my home', 'How complete is my home record?', 'Browse my home record']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'PROPERTY_SUMMARY', m); }
+  for (const m of ['Update the year built of my home', 'Export my home record', 'What is my home worth?', 'show me intelligence signals for my property']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'PROPERTY_SUMMARY' && d.stage === 'DETERMINISTIC', true, m); }
 });
 test('real summary answers are delivered in the view asked for', async () => {
   for (const [q, role] of [['Tell me about my home', 'OWNER'], ['Tell me about my home', 'VIEWER'], ['How complete is my home record?', 'OWNER'], ['Browse my home record', 'OWNER']]) {

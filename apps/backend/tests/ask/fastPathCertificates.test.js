@@ -44,13 +44,13 @@ test('aggregate certification is a separate mandatory gate', () => {
   assert.equal(validateFastPathAggregate({ sealedFamilies: 100, failures: 0, incorrectUpperBound: 0.02, sealedSetId: '' }).length, 3);
 });
 
-test('an uncertified deterministic match cannot make a DETERMINISTIC final claim and carries lineage', () => {
+test('a matched deterministic rule claims the request and carries lineage (certification dropped 2026-12-05)', () => {
   const decision = resolveAskRoutingCascade('Show my insurance policies', { localRoutingEnabled: false });
-  assert.equal(decision.stage, 'REMOTE_FALLBACK');
-  assert.equal(decision.operation.operationId, 'GROUNDED_GUIDANCE');
+  assert.equal(decision.stage, 'DETERMINISTIC');
+  assert.notEqual(decision.operation.operationId, 'GROUNDED_GUIDANCE');
   assert.equal(decision.fastPathLineage.status, 'DEMOTED');
   assert.match(decision.fastPathLineage.ruleId, /^DET_/);
-  assert.ok(decision.candidates.some((candidate) => candidate.reasonCodes?.includes('FAST_PATH_DEMOTED')));
+  assert.ok(decision.candidates.some((candidate) => candidate.reasonCodes?.includes('FAST_PATH_RULE')));
   assert.equal(resolveAskRoutingCascade('My house is on fire').stage, 'SAFETY', 'safety interception is never demoted');
 });
 

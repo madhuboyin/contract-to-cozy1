@@ -17,8 +17,8 @@ const gate = (question, result) => validateAskAnswerTrustPipeline({ question, op
 
 test('WARRANTY_LOOKUP is on the allowlist and the cascade starts it for plain warranty questions only', () => {
   assert.ok('WARRANTY_LOOKUP' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('WARRANTY_LOOKUP'), true);
-  for (const m of ['Show my warranties', 'Which warranties expire within 60 days?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL', m); assert.equal(d.operation.operationId, 'WARRANTY_LOOKUP', m); }
-  for (const m of ['File a claim for my broken furnace', 'Add a warranty to my home record', 'Correct the expiry date on my warranty', 'Which items are missing warranty coverage?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'WARRANTY_LOOKUP' && d.stage === 'PROVISIONAL', true, m); }
+  for (const m of ['Show my warranties', 'Which warranties expire within 60 days?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'WARRANTY_LOOKUP', m); }
+  for (const m of ['File a claim for my broken furnace', 'Add a warranty to my home record', 'Correct the expiry date on my warranty', 'Which items are missing warranty coverage?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'WARRANTY_LOOKUP' && d.stage === 'DETERMINISTIC', true, m); }
 });
 test('real warranty answers are delivered in the view that was asked for', () => {
   for (const q of ['Show my warranties', 'Which warranties expire within 60 days?', 'Which warranties have expired?', 'What warranties do I have on my HVAC?']) {

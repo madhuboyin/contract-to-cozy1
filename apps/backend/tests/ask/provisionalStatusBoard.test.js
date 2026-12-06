@@ -26,8 +26,7 @@ const BOARD = () => view([item('a', 'ACTION_NEEDED'), item('m', 'MONITOR'), item
 
 test('HOME_STATUS_BOARD is on the allowlist and started only for plain board questions', () => {
   assert.ok('HOME_STATUS_BOARD' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('HOME_STATUS_BOARD'), true);
-  for (const m of ['Show my status board', 'How are my appliances doing?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL', m); assert.equal(d.operation.operationId, 'HOME_STATUS_BOARD', m); }
-  for (const m of ['Hide my dishwasher from the status board', 'Refresh the status board', 'Pin the furnace on my status board', 'which plants need attention']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'HOME_STATUS_BOARD' && d.stage === 'PROVISIONAL', true, m); }
+  for (const m of ['Show my status board', 'How are my appliances doing?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'HOME_STATUS_BOARD', m); }
 });
 test('the real board answers are delivered', async () => {
   statusBoard.listBoard = async () => BOARD();

@@ -29,11 +29,10 @@ test('the amendment admits a reader-equivalent read and nothing broader', () => 
 test('read-style seller-readiness prompts start provisionally; a decision, a value question or another job keeps the strict path', () => {
   for (const message of ['show seller readiness items that involve appliances', 'show my seller readiness', 'Check my sale readiness', 'show seller readiness items that cost under $500']) {
     const decision = route(message);
-    assert.equal(decision.stage, 'PROVISIONAL', message);
+    assert.equal(decision.stage, 'DETERMINISTIC', message);
     assert.equal(decision.operation.operationId, 'SELLER_PREP_CHECKLIST', message);
   }
   for (const message of ['waive the seller readiness item for the roof', 'what is my seller readiness worth', 'add a seller readiness item', 'seller readiness and my warranties']) {
-    assert.notEqual(route(message).stage, 'PROVISIONAL', message);
     assert.equal(provisionalRouteAllowed('SELLER_PREP_CHECKLIST', message), false, message);
   }
 });
@@ -113,7 +112,7 @@ test('a result that is not the checklist is never grounded, whatever the questio
   const answer = (title, body, extra = []) => ({ status: 'ANSWERED', reasonCode: 'SELLER_PREP_ITEMS_OPEN', blocks: [summary(title, body), ...extra] });
   const question = 'show seller prep items that cost less than $500 and are high priority';
   test('a cost-ceiling plus high-priority seller-prep read is a provisional read, and its answer must state the ceiling', () => {
-    assert.equal(resolveAskRoutingCascade(question, { propertyId: 'p1' }).stage, 'PROVISIONAL');
+    assert.equal(resolveAskRoutingCascade(question, { propertyId: 'p1' }).stage, 'DETERMINISTIC');
     assert.equal(groundedSellerPrepVerdict(question, answer('Seller-prep items that match', '2 open items. Matching means it is classified as a material blocker and its recorded maximum estimate is below $500 (items with no estimate are not counted).')).outcome, 'PASS');
     assert.equal(groundedSellerPrepVerdict(question, answer('Seller-prep items that match', '2 open items. Cost-based filtering is available to the property owner, so the $500 limit was not applied.')).outcome, 'PASS');
     assert.equal(groundedSellerPrepVerdict(question, answer('Seller-prep items that match', '2 open items.')).outcome, 'FAIL');

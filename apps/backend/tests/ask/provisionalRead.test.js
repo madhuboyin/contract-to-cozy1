@@ -29,7 +29,7 @@ test('nothing else changes: a write, a decision, a safety message, another read 
   for (const message of ['Show my insurance policies', 'Correct the model number of my dishwasher', 'What coverage gaps does my home have?']) assert.notEqual(route(message).stage, 'PROVISIONAL', message);
   // A maintenance task write is not a provisional READ; the only way an uncertified rule starts it is the separate, closed provisional-PROPOSAL route, which ends in a review card and a confirmation.
   const proposal = route('Add a task to clean the gutters');
-  assert.equal(proposal.stage, 'PROVISIONAL'); assert.deepEqual(proposal.candidates[0].reasonCodes, ['FAST_PATH_PROVISIONAL_PROPOSAL']); assert.equal(proposal.operation.operationId, 'MAINTENANCE_TASK_CREATE');
+  assert.equal(proposal.stage, 'DETERMINISTIC'); assert.deepEqual(proposal.candidates[0].reasonCodes, ['FAST_PATH_RULE']); assert.equal(proposal.operation.operationId, 'MAINTENANCE_TASK_CREATE');
   assert.equal(route('My house is on fire').stage, 'SAFETY');
   assert.notEqual(route('How much did I pay for my furnace?', { eligibleOperationIds: ['INVENTORY_LOOKUP'] }).stage, 'PROVISIONAL', 'an operation outside the eligible set is not tried');
 });

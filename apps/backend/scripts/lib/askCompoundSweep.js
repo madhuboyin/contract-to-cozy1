@@ -12,7 +12,8 @@ const RANK = { FULL: 3, PARTIAL: 2, CLARIFY: 2, WRONG: 0, FALLBACK: 0 };
 function scoreRow(row, decision) {
   const routed = decision.operation.operationId;
   const candidates = decision.candidates.map((candidate) => candidate.operationId);
-  if (decision.fastPathLineage?.status === 'DEMOTED') {
+  // A rule that matched claims the request (certification dropped 2026-12-05); only a demoted rule that could not claim it is blocked.
+  if (decision.fastPathLineage?.status === 'DEMOTED' && decision.stage !== 'DETERMINISTIC') {
     const demoted = decision.candidates.find((candidate) => candidate.reasonCodes?.includes('FAST_PATH_DEMOTED'));
     return { outcome: 'BLOCKED', got: `UNCERTIFIED[${demoted?.operationId ?? decision.fastPathLineage.ruleId}]` };
   }

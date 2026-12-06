@@ -15,8 +15,8 @@ const gate = (question, result) => validateAskAnswerTrustPipeline({ question, op
 
 test('SAVED_RESULTS is on the allowlist and started for plain saved questions only', () => {
   assert.ok('SAVED_RESULTS' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('SAVED_RESULTS'), true);
-  for (const m of ['Show my saved results', 'What have I saved?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL', m); assert.equal(d.operation.operationId, 'SAVED_RESULTS', m); }
-  for (const m of ['Archive my saved quote comparison', 'Delete my saved results']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'SAVED_RESULTS' && d.stage === 'PROVISIONAL', true, m); }
+  for (const m of ['Show my saved results', 'What have I saved?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'SAVED_RESULTS', m); }
+  for (const m of ['Archive my saved quote comparison', 'Delete my saved results']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'SAVED_RESULTS' && d.stage === 'DETERMINISTIC', true, m); }
 });
 test('real saved answers are delivered in the view asked for', () => {
   for (const q of ['Show my saved results', 'Show my archived saved results', 'Find my saved roof quotes']) {

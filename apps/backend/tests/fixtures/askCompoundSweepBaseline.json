@@ -22,7 +22,7 @@
     "Should I repair or replace my roof?": "FULL",
     "Should I replace my furnace now or wait three years, and how much would I save by waiting?": "FULL",
     "Show my capital plan for major replacements": "FULL",
-    "What are the top three things I should spend money on this year and what happens if I skip them?": "FALLBACK",
+    "What are the top three things I should spend money on this year and what happens if I skip them?": "PARTIAL",
     "What big expenses are coming in the next 5 years?": "CLARIFY",
     "What does it cost me per year to keep the house maintained, and how does that compare to my reserve contributions?": "CLARIFY",
     "What is my total cost of ownership next year including maintenance, insurance and property tax?": "FULL",
@@ -33,6 +33,6 @@
     "Which of my appliances are out of warranty and likely to fail in the next 2 years?": "PARTIAL",
     "Which of my systems are past their expected life and what would replacing them all cost?": "FULL",
     "Which warranties expire this year and which of those items are old enough to fail?": "PARTIAL",
-    "Would replacing the roof lower my insurance premium?": "WRONG"
+    "Would replacing the roof lower my insurance premium?": "PARTIAL"
   }
 }

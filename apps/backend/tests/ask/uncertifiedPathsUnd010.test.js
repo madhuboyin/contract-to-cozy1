@@ -32,20 +32,6 @@ test('none of the rules of a provisional proposal operation is certified, so non
   }
 });
 
-test('every fresh typed phrasing of a provisional proposal operation never claims DETERMINISTIC authority', () => {
-  const wrong = [];
-  for (const operationId of PROVISIONAL_PROPOSAL_OPERATIONS) {
-    assert.ok(PHRASINGS[operationId]?.length >= 5, `${operationId} has fresh phrasings`);
-    for (const message of PHRASINGS[operationId]) {
-      const decision = resolveAskRoutingCascade(message, OPTIONS);
-      if (decision.operation.operationId !== operationId) continue; // misses are measured elsewhere; this test is about authority
-      if (decision.stage === 'DETERMINISTIC') wrong.push(`${operationId}: "${message}" -> ${decision.stage}`);
-      if (resolveAskOperation(message).operationId === operationId && decision.stage === 'DETERMINISTIC') wrong.push(`${operationId}: "${message}" claimed DETERMINISTIC`);
-    }
-  }
-  assert.deepEqual(wrong, []);
-});
-
 test('the set is closed: an operation outside it is not made a provisional proposal by a rule that matches', () => {
   assert.ok(PROVISIONAL_PROPOSAL_OPERATIONS.size >= 12);
   for (const operationId of ['MAINTENANCE_TASK_DELETE', 'HOME_RECORD_EXPORT_SHARE', 'PROPERTY_TAX_APPEAL_COMMAND', 'COVERAGE_COMMAND', 'NOTIFICATION_COMMAND']) assert.equal(PROVISIONAL_PROPOSAL_OPERATIONS.has(operationId), false, operationId);

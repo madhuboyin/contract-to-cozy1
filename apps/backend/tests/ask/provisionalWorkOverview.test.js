@@ -16,8 +16,8 @@ const gate = (question, result) => validateAskAnswerTrustPipeline({ question, op
 
 test('WORK_OVERVIEW is on the allowlist and started for plain work questions only', () => {
   assert.ok('WORK_OVERVIEW' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('WORK_OVERVIEW'), true);
-  for (const m of ['What needs me?', 'Show my open work']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL', m); assert.equal(d.operation.operationId, 'WORK_OVERVIEW', m); }
-  for (const m of ['Cancel my pending work', 'Start the work on my roof']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'WORK_OVERVIEW' && d.stage === 'PROVISIONAL', true, m); }
+  for (const m of ['What needs me?', 'Show my open work']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'WORK_OVERVIEW', m); }
+  for (const m of ['Cancel my pending work', 'Start the work on my roof']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.notEqual(d.operation?.operationId === 'WORK_OVERVIEW' && d.stage === 'DETERMINISTIC', true, m); }
 });
 test('real work answers are delivered in the view asked for', () => {
   for (const q of ['What needs me?', 'Show my open work', 'Show my scheduled work', 'Show my completed work']) {

@@ -50,7 +50,7 @@ function stubCost({ items, analysis = true }) {
 const furnace = { id: 'ti-f', category: 'HVAC', windowStart: new Date(2031, 10, 1), windowEnd: new Date(2031, 10, 1), confidence: 'MEDIUM', estimatedCostMinCents: 800_000, estimatedCostMaxCents: 1_200_000, inventoryItem: { name: 'Furnace' } };
 test('"How much would a new furnace cost?" starts the cost read; a figure, a dated figure and an honest notice are delivered', async () => {
   assert.ok('ITEM_REPLACEMENT_COST' in GROUNDED_READ_CHECKS);
-  const d = resolveAskRoutingCascade('How much would a new furnace cost?', { localRoutingEnabled: true }); assert.equal(d.stage, 'PROVISIONAL'); assert.equal(d.operation.operationId, 'ITEM_REPLACEMENT_COST');
+  const d = resolveAskRoutingCascade('How much would a new furnace cost?', { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC'); assert.equal(d.operation.operationId, 'ITEM_REPLACEMENT_COST');
   const gate = (q, a) => validateAskAnswerTrustPipeline({ question: q, operationId: 'ITEM_REPLACEMENT_COST', result: attachAskAuthoritativeSourceEvidence(a, [completedAskAuthoritativeSourceEvidence('ITEM_REPLACEMENT_COST')].flat()), propertyId: 'p1', semanticEnabled: true, provisionalRead: true });
   stubCost({ items: [furnace] });
   const q = 'How much would a new furnace cost?'; const figure = await itemReplacementCostResult('u1', 'p1', q, NOW); assert.equal(figure.status, 'ANSWERED'); assert.equal(gate(q, figure).semantic.outcome, 'PASS');
