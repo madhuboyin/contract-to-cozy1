@@ -276,7 +276,7 @@ async function invokeGuarded(
         rawText: envelope.message,
         ...(coordinationReading ? { coordinationReading } : {}),
       });
-      return withDerivedCollectionDescriptors(sliceExecution.operationResult);
+      if (!sliceExecution.subjectUnresolved) return withDerivedCollectionDescriptors(sliceExecution.operationResult);
     }
 
     if (!isExplicitForcedOperation && operationId === 'GROUNDED_GUIDANCE') {

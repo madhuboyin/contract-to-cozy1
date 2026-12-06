@@ -102,6 +102,8 @@ export interface SliceExecutionResult {
   readonly redactedFields: readonly string[];
   readonly traversalDepthUsed: number;
   readonly activeEntityIds: readonly string[];
+  /** The request named no identifiable record, so this slice did not answer it. */
+  readonly subjectUnresolved?: boolean;
 }
 
 function buildItemCandidates(
@@ -587,7 +589,12 @@ function executeValidatedSlicePlan(input: {
       ? snapshot.items.find((item) => item.id === entityResolution.recordId)
       : boundSubjectItemId
         ? snapshot.items.find((item) => item.id === boundSubjectItemId)
-        : snapshot.items.find((item) => !restricted.has(item.id));
+        : undefined;
+    // No item was identified: never answer about whichever item happens to be first. The caller hands the request to the
+    // replacement handler, which asks which item or says it is not recorded.
+    if (!targetItem && !boundSubjectItemId && entityResolution?.outcome !== 'RESOLVED') {
+      return { ...buildBlockedResult(rawText, envelope, spanRoundTripOk, plan, entityResolution, 'Target item was not identified.'), subjectUnresolved: true };
+    }
     if (!targetItem || restricted.has(targetItem.id)) {
       return buildBlockedResult(rawText, envelope, spanRoundTripOk, plan, entityResolution, 'Target item is not accessible.');
     }

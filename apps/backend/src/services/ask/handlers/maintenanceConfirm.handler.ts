@@ -224,6 +224,7 @@ async function confirmMaintenanceTaskCreate(ctx: ConfirmCapabilityContext): Prom
           { label: 'Priority', value: task.priority.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase()) },
           { label: 'Due', value: task.nextDueDate ? humanDate(task.nextDueDate) ?? task.nextDueDate.toISOString() : 'Not scheduled' },
           { label: 'Recurrence', value: task.isRecurring && task.frequency ? task.frequency.toLowerCase().replace(/_/g, ' ') : 'One-time' },
+          ...(task.estimatedCost != null ? [{ label: 'Estimated cost', value: maintenanceMoney(task.estimatedCost) ?? 'Not recorded' }] : []),
           ...(journeyNote ? [{ label: 'Guided journey', value: journeyNote }] : []),
         ],
         actions: [receiptFollowUpAction('MAINTENANCE')],

@@ -38,3 +38,12 @@ test('a list row action keeps its declared actionId', () => {
   });
   assert.equal(block.sections[0].items[0].actions[0].actionId, 'coverage-item-analysis');
 });
+
+test('a repair-or-replace question that names no recorded item is not answered about the first item', () => {
+  const slice = require('../../src/services/ask/semantic/slice');
+  const run = (rawText) => slice.executeSemanticSlice({ rawText, snapshot: slice.SLICE_SEEDED_PROPERTY_SNAPSHOT, auth: slice.SLICE_OWNER_AUTH });
+  const vague = run('Should I repair or replace my appliance?');
+  assert.equal(vague.subjectUnresolved, true);
+  assert.deepEqual([...vague.activeEntityIds], []);
+  assert.equal(run('should I repair or replace my furnace').status, 'ANSWERED');
+});
