@@ -64,4 +64,7 @@ test('"what does it cost per year to keep the house maintained, and how does tha
   const outcome = decomposeForComposition('What does it cost me per year to keep the house maintained, and how does that compare to my reserve contributions?', {});
   assert.equal(outcome.kind, 'COMPOSE');
   assert.deepEqual(outcome.clauses.map((clause) => clause.operationId), ['MAINTENANCE_BUDGET_FORECAST', 'DATA_POINT_READ']);
+  // The data-point read refuses a question whose words the typed parser cannot place, so the rewritten part must parse cleanly.
+  const { unmatchedPhrases } = require('../../src/services/ask/support/unmatchedWords.ts');
+  assert.deepEqual(unmatchedPhrases(outcome.clauses[1].clause), []);
 });
