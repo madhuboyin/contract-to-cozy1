@@ -1109,13 +1109,29 @@ export const BoundaryBlock: AskBlockRenderer<'BOUNDARY'> = ({ block }) => {
   return <WarningBoundary block={block} />;
 };
 
-const WarningBoundary = ({ block }: { block: Extract<AskPresentationBlock, { type: 'BOUNDARY' }> }) => (
-  <section className={cn('rounded-2xl border p-4', block.severity === 'EMERGENCY' ? 'border-red-300 bg-red-50 text-red-950' : 'border-amber-200 bg-amber-50/70 text-slate-900')}>
-    <div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><div><h3 className="font-semibold">{block.title}</h3><p className="mt-2 text-sm leading-6">{block.body}</p></div></div>
-    {block.suggestions.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-9 text-sm">{block.suggestions.map((item) => <li key={item}>{item}</li>)}</ul>}
-    {block.actions?.length ? <div className="mt-4 flex flex-wrap gap-2 pl-8">{block.actions.map((action) => <ActionLink key={action.id} action={action} />)}</div> : null}
-  </section>
-);
+// An emergency answer is read under stress, so each instruction is its own bullet instead of one paragraph. The producer's wording is unchanged: the body is only
+// split at sentence ends, and the producer's own suggestions follow in the same list.
+const emergencyPoints = (body: string): string[] => body.split(/(?<=[.!?])\s+/).map((point) => point.trim()).filter(Boolean);
+
+const WarningBoundary = ({ block }: { block: Extract<AskPresentationBlock, { type: 'BOUNDARY' }> }) => {
+  const points = block.severity === 'EMERGENCY' ? emergencyPoints(block.body) : [];
+  const asList = points.length >= 2;
+  return (
+    <section className={cn('rounded-2xl border p-4', block.severity === 'EMERGENCY' ? 'border-red-300 bg-red-50 text-red-950' : 'border-amber-200 bg-amber-50/70 text-slate-900')}>
+      <div className="flex gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <h3 className="font-semibold">{block.title}</h3>
+          {asList
+            ? <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6">{[...points, ...block.suggestions].map((item) => <li key={item}>{item}</li>)}</ul>
+            : <p className="mt-2 text-sm leading-6">{block.body}</p>}
+        </div>
+      </div>
+      {!asList && block.suggestions.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-9 text-sm">{block.suggestions.map((item) => <li key={item}>{item}</li>)}</ul>}
+      {block.actions?.length ? <div className="mt-4 flex flex-wrap gap-2 pl-8">{block.actions.map((action) => <ActionLink key={action.id} action={action} />)}</div> : null}
+    </section>
+  );
+};
 
 // ACUI-005 (FRD v1.117): a calm receipt says what happened in the past tense, lists what changed, and offers one continuation. Only a
 // completed action is a "Receipt"; a pending, cancelled or expired one keeps its own plain status, never a success mark.
