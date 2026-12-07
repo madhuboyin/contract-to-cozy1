@@ -229,13 +229,14 @@ export const SELECTED_BASIC_READ_FAMILIES: readonly SelectedBasicReadFamily[] = 
     requestClass: 'DATA_QUERY',
     supportedProjections: ['DETAIL', 'LIST', 'COUNT'],
     supportedPolarities: ['POSITIVE'],
-    relationOrFieldOrJobId: 'field.tax_bill.tax_amount|field.reserve_fund.balance',
+    relationOrFieldOrJobId: 'field.tax_bill.tax_amount|field.reserve_fund.balance|field.reserve_fund.monthly_contribution',
     canonicalAdapterKey: 'data-point-read.read',
     falseDeclineCategory: null,
     selectionRationale: 'Safe canonical read over PropertyTaxBillRecord, PropertyTaxAssessmentRecord, and HomeReserveFund.',
     representativeExamples: [
       'what is my property tax amount',
       'show reserve fund balance',
+      'what is my monthly reserve contribution',
     ],
   },
   {

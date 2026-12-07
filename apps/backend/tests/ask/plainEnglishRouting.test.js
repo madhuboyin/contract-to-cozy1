@@ -68,3 +68,10 @@ test('"what does it cost per year to keep the house maintained, and how does tha
   const { unmatchedPhrases } = require('../../src/services/ask/support/unmatchedWords.ts');
   assert.deepEqual(unmatchedPhrases(outcome.clauses[1].clause), []);
 });
+
+test('the grammar agrees with a read of the monthly reserve contribution, so the composed part is run and not refused', () => {
+  const { dataPointReadGrammarAgreement } = require('../../src/services/ask/semantic/legacyGrammarAgreement.ts');
+  for (const q of ['What is my monthly reserve contribution?', 'What is my reserve contribution?', 'What is my reserve balance?']) {
+    assert.equal(dataPointReadGrammarAgreement(q, { prismaEntity: 'HomeReserveFund', projection: 'DETAIL' })?.outcome, 'AGREE', q);
+  }
+});

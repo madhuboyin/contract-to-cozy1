@@ -297,6 +297,7 @@ const FIELD_OWNER_ENTITY: Readonly<Record<string, string>> = Object.freeze({
   'field.insurance_policy.expiry_date': 'entity.insurance_policy',
   'field.tax_bill.tax_amount': 'entity.tax_bill',
   'field.reserve_fund.balance': 'entity.reserve_fund',
+  'field.reserve_fund.monthly_contribution': 'entity.reserve_fund',
   'field.buyer_task.due_date': 'entity.buyer_task',
 });
 

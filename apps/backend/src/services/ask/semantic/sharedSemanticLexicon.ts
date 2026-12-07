@@ -90,6 +90,7 @@ const BASIC_READ_REGISTRY_LEXEMES: readonly RegistryLexeme[] = [
   { role: 'FIELD', semanticId: 'field.insurance_policy.expiry_date', canonicalLabel: 'policy expiration date', reviewedAliases: ['policy expiry', 'insurance expires'] },
   { role: 'FIELD', semanticId: 'field.tax_bill.tax_amount', canonicalLabel: 'tax amount', reviewedAliases: ['tax bill amount', 'property tax amount', 'amount', 'how much', 'owe', 'total', 'paying'] },
   { role: 'FIELD', semanticId: 'field.reserve_fund.balance', canonicalLabel: 'reserve balance', reviewedAliases: ['reserve fund balance'] },
+  { role: 'FIELD', semanticId: 'field.reserve_fund.monthly_contribution', canonicalLabel: 'monthly reserve contribution', reviewedAliases: ['reserve contribution', 'reserve fund contribution', 'monthly contribution'] },
   { role: 'FIELD', semanticId: 'field.buyer_task.due_date', canonicalLabel: 'closing due date', reviewedAliases: ['buyer task due date', 'due', 'due date', 'deadline'] },
 
   { role: 'FIELD', semanticId: 'field.claim.status', canonicalLabel: 'status', reviewedAliases: [] },
