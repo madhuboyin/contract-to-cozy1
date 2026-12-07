@@ -130,6 +130,8 @@ test('gate: a section with undeclared sources fails closed even when its operati
   const composite = C.assembleComposite({ outcomes: outcomes({ ITEM_REPLACEMENT_COST: null }), dated: false });
   const out = await C.applyAuthorizationGate(composite, view({}));
   assert.deepEqual(out.redacted, ['ITEM_REPLACEMENT_COST']);
+  assert.equal(out.composite.notAnswered[0].reasonCode, 'NOT_COMBINABLE', 'a live count is not an access failure');
+  assert.doesNotMatch(out.composite.notAnswered[0].detail, /no longer available to you/);
 });
 
 test('gate: WITHHOLD_COMPOSITE (the property record is gone) withholds everything; every section redacted withholds too', async () => {

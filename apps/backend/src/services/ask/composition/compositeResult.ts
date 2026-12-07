@@ -315,7 +315,10 @@ export async function applyAuthorizationGate(composite: CompositeResult, view: A
     composite: {
       ...composite, sections: surviving, coverage: 'PARTIAL', status: 'READY_WITH_LIMITATIONS', answerFirst: buildAnswerFirst(surviving),
       basis: basis.lines.length || basis.notes.length ? basis : null, freshestAt, stalestAt,
-      notAnswered: [...composite.notAnswered, ...composite.sections.filter((s) => redacted.includes(s.operationId)).map((s) => ({ clause: s.clause, reasonCode: 'NOT_AUTHORIZED', detail: 'This part is no longer available to you.' }))],
+      notAnswered: [...composite.notAnswered, ...composite.sections.filter((s) => redacted.includes(s.operationId)).map((s) => (s.sources == null
+        // A live count, filter or ranking declares no records to keep fresh, so it is not combined. That is not an access problem and must not read as one.
+        ? { clause: s.clause, reasonCode: 'NOT_COMBINABLE', detail: 'This part is a live list or count, so I can’t combine it with the others. Ask it on its own.' }
+        : { clause: s.clause, reasonCode: 'NOT_AUTHORIZED', detail: 'This part is no longer available to you.' }))],
     },
   };
 }
