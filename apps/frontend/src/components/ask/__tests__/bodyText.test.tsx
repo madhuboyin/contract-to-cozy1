@@ -44,3 +44,9 @@ describe('calm footnote', () => {
     expect(single.container.querySelector('[data-calm-footnote] li')).toBeNull();
   });
 });
+
+describe('BodyText sentence ends', () => {
+  it('splits before a dollar amount or a number, as in "…lens. $1,200 is supported… estimated. 4 included categories…"', () => {
+    expect(splitSentences('$5,856 per year is included in the operating expense lens. $1,200 is supported by confirmed records and $4,656 is estimated. 4 included categories are still missing and not counted as zero.')).toHaveLength(3);
+  });
+});

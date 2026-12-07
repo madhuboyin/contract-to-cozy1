@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils';
 // is long enough to be hard to scan (at least MIN_SENTENCES sentences and MIN_CHARS characters). A body the producer already broke into lines is left alone.
 const MIN_SENTENCES = 3;
 const MIN_CHARS = 200;
-// A sentence ends at . ! or ? followed by a space and a capital, quote or bracket, except after a common abbreviation ("U.S. Department", "e.g. a roof").
-const SENTENCE_END = /(?<=[.!?])(?<!\b(?:U\.S|e\.g|i\.e|vs|Inc|Dr|St|No|approx)\.)\s+(?=[A-Z“"(‘'])/;
+// A sentence ends at . ! or ? followed by a space and a capital, digit, dollar sign, quote or bracket, except after a common abbreviation ("U.S. Department", "e.g. a roof").
+const SENTENCE_END = /(?<=[.!?])(?<!\b(?:U\.S|e\.g|i\.e|vs|Inc|Dr|St|No|approx)\.)\s+(?=[A-Z0-9$“"(‘'])/;
 
 export const splitSentences = (text: string): string[] => text.split(SENTENCE_END).map((part) => part.trim()).filter(Boolean);
 

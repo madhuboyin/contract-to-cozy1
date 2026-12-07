@@ -1,5 +1,6 @@
 'use client';
 
+import { BodyText } from './blocks/BodyText';
 import { ArrowLeft, CheckCircle2, Clock, Flower2, Home, Leaf, ListChecks, ListPlus, PlayCircle, Repeat, SkipForward, Snowflake, Sun, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AskAction, AskPresentationBlock } from '@/features/ask/types';
@@ -56,7 +57,7 @@ export function SeasonalIntroCard({ block }: { block: SummaryBlock }) {
       {Icon && <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl', tone)} aria-hidden="true"><Icon className="h-6 w-6" /></span>}
       <div className="min-w-0">
         <h3 className="font-display text-[22px] font-medium leading-snug tracking-[-0.01em] text-slate-950 sm:text-[26px]">{block.title}</h3>
-        {(block.supportLine || !block.bullets) && <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{block.supportLine || block.body}</p>}
+        {(block.supportLine || !block.bullets) && <BodyText className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700" body={block.supportLine || block.body} />}
         {block.bullets && <SummaryBullets bullets={block.bullets} />}
         {block.actions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{block.actions.map((action) => <ActionLink key={action.id} action={action} />)}</div>}
       </div>
@@ -72,7 +73,7 @@ export function SeasonalAboutCard({ block }: { block: Extract<AskPresentationBlo
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700" aria-hidden="true"><Home className="h-5 w-5" /></span>
       <div className="min-w-0">
         <h4 className="text-sm font-semibold text-slate-950">{block.title}</h4>
-        <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.body}</p>
+        <BodyText className="mt-0.5 text-xs leading-5 text-slate-600" body={block.body} />
       </div>
     </section>
   );
@@ -90,7 +91,7 @@ export function SeasonalNextSteps({ block }: { block: SummaryBlock }) {
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700" aria-hidden="true"><ListChecks className="h-5 w-5" /></span>
       <div className="min-w-0">
         <h4 id="seasonal-next-steps-heading" className="text-sm font-semibold text-slate-950">{block.title}</h4>
-        {block.body && <p className="mt-0.5 text-sm leading-5 text-slate-600">{block.body}</p>}
+        {block.body && <BodyText className="mt-0.5 text-sm leading-5 text-slate-600" body={block.body} />}
         {block.actions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{block.actions.map(action)}</div>}
       </div>
     </section>

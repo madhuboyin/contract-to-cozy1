@@ -119,10 +119,8 @@ function StatusBoardSummaryCard({ block }: { block: Extract<AskPresentationBlock
             )}
           </div>
           <h3 className="mt-1.5 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-1 text-sm font-medium leading-5 text-slate-700">
-            {primaryLead}
-            {secondaryDetail && <span className="sr-only"> {secondaryDetail}</span>}
-          </p>
+          <BodyText className="mt-1 text-sm font-medium leading-5 text-slate-700" body={primaryLead} />
+          {secondaryDetail && <span className="sr-only"> {secondaryDetail}</span>}
         </div>
         {block.actions.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
