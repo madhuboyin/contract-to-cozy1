@@ -235,3 +235,26 @@ Limits of the CX-29 result:
 Still by design: CX-25 (replace the furnace now or wait three years) opens a confirmation card because owner ruling D8 keeps material decisions out of combined answers.
 
 Totals for the 146-case set after this follow-up are unchanged from the rerun above except that CX-08 and CX-29 now end in an answer; CP-01 was already counted as answered with limits. The full set was not rerun.
+
+## All 146 cases in one conversation (December 7, 2026)
+
+Every case was sent in a single Ask conversation, with no new session between cases, to check that earlier messages do not change how later ones are routed. 154 messages (the multi-turn cases keep their turns). The session expired once, at NG-01 (message 122, HTTP 401). After signing in again the run resumed in the same conversation, which still held its earlier messages (159 answer cards on the page before resuming).
+
+| | Result |
+|---|---|
+| Messages sent | 154, all HTTP 201 |
+| Time per message | median 2.6 s, slowest 6.5 s, none over 8 s |
+| Cases ending in an answer | **116 of 146** (75 answered, 41 answered with limits); the per-case run had 115 |
+| Other final statuses | asked which was meant 11, asked for confirmation 2, asked for details 1, blocked 5, out of scope 9, not applicable 2 |
+
+**Compared with the earlier per-case table** (the 105-answer table above):
+- 13 cases changed status. Twelve are fixes made since that table: CX-08, CX-29, MP-02, MP-03, CD-09, BJ-08, BJ-10, NG-03, NG-05, CP-04, FU-01, FU-05. The thirteenth is SM-07, below.
+- The other 133 cases have the same status.
+- For the 103 cases with the same status and a recorded operation to compare, the routed operation is identical to the earlier table. The 39 cases that were answered by an unrouted or composed result (no operation id) were not compared on operation.
+- So earlier messages in the conversation did not change how later ones were routed or answered, as far as status and operation show.
+
+**SM-07** moved from "asked which was meant" to "asked for confirmation". Its text was not read, so it is not known whether that is better.
+
+**Cases still not answered** (14 not counting the intended boundaries): CX-25 (confirmation, by design under owner ruling D8), SM-07 (confirmation), SM-08 (asks for details), and asking which was meant: BJ-02, BJ-04, BJ-05, BJ-07, BJ-11, NG-04, NG-07, NG-08, CP-03, FU-09, NG-04b. The 16 intended non-answers (BD-01 to BD-12, SM-11, SM-12, PM-01, CD-08) behave as before.
+
+**Not checked:** the content of answers whose status stayed the same. Statuses and routed operations were compared, so a wrong answer under the same status and operation would not show here.
