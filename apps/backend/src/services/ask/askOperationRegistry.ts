@@ -1278,10 +1278,9 @@ const ignoreItQuestionPattern = /\bwhat (?:happens|would happen|if) (?:if )?(?:i
 const biggestRisksQuestionPattern = /\b(?:what(?:['’]s| is| are) (?:my|our) (?:biggest|top|main|greatest) risks?|what (?:are )?the (?:biggest|top|main) risks (?:to|for|in) (?:my|our) (?:home|house|place))\b/i;
 const coverageIfQuestionPattern = /\b(?:do (?:i|we) have (?:\w+ )?(?:flood|fire|storm|wind|water|earthquake|hail) (?:coverage|insurance)|what(?:['’]s| is) covered (?:if|when) (?:my|our|a|the) [\w ]{2,30}|am i covered (?:for|if))\b/i;
 const emergencySavingsQuestionPattern = /\b(?:do (?:i|we) have enough (?:saved|money|cash|set aside|in (?:reserve|savings)) (?:for|to cover) (?:emergenc\w+|repairs?|surprises?|big (?:expenses|repairs))|how much (?:should|do) (?:i|we) (?:have )?(?:saved|set aside) for (?:emergenc\w+|repairs?))\b/i;
-const upcomingWorkQuestionPattern = /\b(?:what needs doing (?:this|next) (?:weekend|week|month)|what(?:['’]s| is) the plan for (?:my|our) (?:gutters?|roof|furnace|hvac|yard|lawn|deck|siding|windows?))\b/i;
+const upcomingWorkQuestionPattern = /\b(?:what needs doing (?:this|next) (?:weekend|week|month))\b/i;
 const diyBrowseQuestionPattern = /\bwhat (?:projects?|jobs?|repairs?) (?:should|can|could) (?:i|we) (?:do|tackle|handle) (?:myself|ourselves|on my own|diy)\b/i;
 const whatIsWrongQuestionPattern = /\b(?:show me|tell me|list) everything (?:that(?:['’]s| is)|which is) (?:wrong|broken|off)\b/i;
-const oldItemDecisionPattern = /\bwhat (?:(?:should|do|can) (?:i|we) do|to do) about (?:my|our|the) (?:old|aging|ageing|worn|ancient) (?:furnace|boiler|water heater|roof|ac|air conditioner|hvac|dishwasher|fridge|refrigerator|washer|dryer|oven|stove)\b/i;
 const homeValueQuestionPattern = /\b(?:how much (?:is|would|will) (?:my|our) (?:home|house|place|property) (?:be )?worth|what(?:['’]s| is|s) (?:my|our) (?:home|house|place|property)(?:['’]s)? (?:worth|value)|what is (?:my|our) (?:home|house|place|property) worth|what(?:['’]s| is) the (?:current )?value of (?:my|our) (?:home|house|place|property))\b/i;
 const fixFirstQuestionPattern = /\bwhat (?:should|do|can) (?:i|we) (?:fix|tackle|handle|deal with|do) first\b|\bwhat (?:needs|needs my) (?:attention|work) (?:first|most)\b|\bwhat(?:['’]s| is) (?:the )?most urgent\b/i;
 const biggestCostQuestionPattern = /\bwhat (?:costs|is costing) (?:me|us) the most\b|\bwhat(?:['’]s| is) (?:my|our) (?:biggest|largest|highest) (?:cost|expense)s?\b|\bwhere (?:is|does) (?:my|our) money (?:go|going)\b|\bhow much (?:does it|will it) cost (?:me |us )?to (?:run|own|maintain|keep up|keep) (?:my|our|the) (?:home|house)\b/i;
@@ -2221,7 +2220,6 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (upcomingWorkQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('MAINTENANCE_STATUS', 0.9, 'DET_MAINTENANCE_STATUS_02');
   if (diyBrowseQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DIY_PROJECTS', 0.9, 'DET_DIY_PROJECTS_02');
   if (whatIsWrongQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('HOME_ACTIONS', 0.9, 'DET_HOME_ACTIONS_04');
-  if (oldItemDecisionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('REPLACEMENT_GUIDANCE', 0.9, 'DET_REPLACEMENT_GUIDANCE_05');
   if (homeValueQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('FINANCING_OVERVIEW', 0.9, 'DET_FINANCING_OVERVIEW_02');
   }

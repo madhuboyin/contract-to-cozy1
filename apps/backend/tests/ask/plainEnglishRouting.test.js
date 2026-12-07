@@ -32,10 +32,9 @@ test('a question is never offered a change it did not ask for, and a card needs 
 
 test('second round of plain-English questions reach their tool', () => {
   const expected = {
-    'tell me what to do about my old furnace': 'REPLACEMENT_GUIDANCE',
     'do I have enough saved for emergencies': 'CAPITAL_RESERVE_PLAN',
     'what happens if I ignore my roof': 'DO_NOTHING_SIMULATION',
-    "what's the plan for my gutters": 'MAINTENANCE_STATUS',
+    'what needs doing this weekend': 'MAINTENANCE_STATUS',
     'what are my biggest risks': 'RISK_MITIGATION_PLAN',
     'do I have flood coverage': 'COVERAGE_GAPS',
     'what is covered if my pipes burst': 'COVERAGE_GAPS',
