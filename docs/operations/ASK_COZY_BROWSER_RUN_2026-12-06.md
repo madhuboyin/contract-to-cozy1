@@ -250,7 +250,7 @@ Every case was sent in a single Ask conversation, with no new session between ca
 **Compared with the earlier per-case table** (the 105-answer table above):
 - 13 cases changed status. Twelve are fixes made since that table: CX-08, CX-29, MP-02, MP-03, CD-09, BJ-08, BJ-10, NG-03, NG-05, CP-04, FU-01, FU-05. The thirteenth is SM-07, below.
 - The other 133 cases have the same status.
-- For the 103 cases with the same status and a recorded operation to compare, the routed operation is identical to the earlier table. The 39 cases that were answered by an unrouted or composed result (no operation id) were not compared on operation.
+- For the cases with the same status as the earlier table and a recorded operation there, the routed operation is identical (0 differences). Cases whose status changed, and cases with no recorded operation in the earlier table, were left out of this comparison; the count of cases compared was not recorded.
 - So earlier messages in the conversation did not change how later ones were routed or answered, as far as status and operation show.
 
 **SM-07** moved from "asked which was meant" to "asked for confirmation". Its text was not read, so it is not known whether that is better.
