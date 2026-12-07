@@ -1656,6 +1656,8 @@ const applianceFailureRiskOtherIntentPattern = /\b(?:buy|recommend\w*|brand|mode
 const maintenanceBudgetWordingPattern = /\b(?:yearly|annual|monthly)\s+(?:maintenance|upkeep|repair)\s+(?:costs?|spend\w*|estimates?)\b|\b(?:budget|allocat\w*|set aside|put aside|afford)\b.{0,70}\b(?:maintenance|upkeep|repairs?)\b|\b(?:maintenance|upkeep|repairs?)\b.{0,40}\b(?:budget|allocation)\b|\b(?:should|need to|ought to|minimum|at least)\b.{0,20}\bspend\b.{0,40}\b(?:maintenance|upkeep|repairs?)\b/i;
 const multiYearHorizonPattern = /\b\d+\s*(?:-\s*)?(?:years?|yrs?)\b|\b(?:five|ten|several|many|multi)[- ]years?\b/i;
 const maintenanceBudgetPattern = /\bbudget planner\b|\b(?:home |house )?(?:maintenance|upkeep|repair) budget\b|\bbudget forecast\b|\bhow much (?:should|do|will) (?:i|we) (?:need to )?(?:budget|set aside|save)\b.{0,50}\b(?:maintenance|upkeep|repairs?)\b/i;
+// "what does it cost me per year to keep the house maintained": the yearly upkeep figure, the same read as the upkeep budget.
+const yearlyUpkeepCostPattern = /\bcost\b.{0,20}\b(?:per|a|each|every) year\b.{0,30}\b(?:keep|maintain)\w*\b.{0,25}\b(?:house|home|property)\b/i;
 const maintenanceBudgetOtherIntentPattern = /\b(?:create|add|log|record|change|update|set up|renovation|remodel|closing|mortgage)\b/i;
 // The latest saved Do-Nothing Simulator run: what putting off home upkeep could cost. One item's repair-or-replace timing
 // is REPLACEMENT_GUIDANCE; running, saving or editing a simulation is not this read.
@@ -2001,7 +2003,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (applianceFailureRiskPattern.test(message) && !applianceFailureRiskOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('APPLIANCE_FAILURE_RISK', 0.96, 'DET_APPLIANCE_FAILURE_RISK_01');
   }
-  if ((maintenanceBudgetPattern.test(message) || (maintenanceBudgetWordingPattern.test(message) && !multiYearHorizonPattern.test(message))) && !maintenanceBudgetOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((maintenanceBudgetPattern.test(message) || yearlyUpkeepCostPattern.test(message) || (maintenanceBudgetWordingPattern.test(message) && !multiYearHorizonPattern.test(message))) && !maintenanceBudgetOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('MAINTENANCE_BUDGET_FORECAST', 0.96, 'DET_MAINTENANCE_BUDGET_FORECAST_01');
   }
   if (doNothingPattern.test(message) && !doNothingOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {

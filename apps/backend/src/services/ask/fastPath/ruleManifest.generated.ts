@@ -956,14 +956,15 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "MAINTENANCE_BUDGET_FORECAST",
   "confidence": 0.96,
   "order": 69,
-  "hash": "96dcac5a2560194f",
-  "condition": "(maintenanceBudgetPattern.test(message) || (maintenanceBudgetWordingPattern.test(message) && !multiYearHorizonPattern.test(message))) && ...",
+  "hash": "4c8efd0a5ec6ecfb",
+  "condition": "(maintenanceBudgetPattern.test(message) || yearlyUpkeepCostPattern.test(message) || (maintenanceBudgetWordingPattern.test(message) && !mu...",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
    "askOperationRegistry.ts:maintenanceBudgetOtherIntentPattern",
    "askOperationRegistry.ts:maintenanceBudgetPattern",
    "askOperationRegistry.ts:maintenanceBudgetWordingPattern",
-   "askOperationRegistry.ts:multiYearHorizonPattern"
+   "askOperationRegistry.ts:multiYearHorizonPattern",
+   "askOperationRegistry.ts:yearlyUpkeepCostPattern"
   ]
  },
  {

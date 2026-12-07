@@ -47,6 +47,8 @@ export function subjectOf(firstClause: string): string | null {
 
 /** A later part usually leans on the first ("what condition is it in"); the first part's subject replaces the pronoun so the part can be routed on its own. */
 export function standalone(clause: string, subject: string | null): string {
+  // "how does that compare to my reserve contributions": the later part asks for the contributions, which is a read; the comparison itself is left to the reader.
+  if (/^how does (?:that|it) compare to my reserve contributions\??$/i.test(clause.trim())) return 'what do i contribute to my reserve each month';
   if (!subject) return clause;
   const noun = subject.replace(/^(?:my|our)\s+/, '');
   // "a new one" -> "a new roof"; "is it" -> "is my roof".

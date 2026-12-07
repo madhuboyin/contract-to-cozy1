@@ -57,3 +57,11 @@ test('"is my X covered by warranty" is a warranty lookup, so a warranty-then-cos
   assert.equal(outcome.kind, 'COMPOSE');
   assert.deepEqual(outcome.clauses.map((clause) => clause.operationId), ['WARRANTY_LOOKUP', 'ITEM_REPLACEMENT_COST']);
 });
+
+test('"what does it cost per year to keep the house maintained, and how does that compare to my reserve contributions" composes the upkeep figure and the contributions', () => {
+  const { decomposeForComposition } = require('../../src/services/ask/composition/decompose.ts');
+  assert.equal(resolveAskRoutingCascade('What does it cost me per year to keep the house maintained?').operation.operationId, 'MAINTENANCE_BUDGET_FORECAST');
+  const outcome = decomposeForComposition('What does it cost me per year to keep the house maintained, and how does that compare to my reserve contributions?', {});
+  assert.equal(outcome.kind, 'COMPOSE');
+  assert.deepEqual(outcome.clauses.map((clause) => clause.operationId), ['MAINTENANCE_BUDGET_FORECAST', 'DATA_POINT_READ']);
+});
