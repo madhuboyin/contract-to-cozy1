@@ -122,7 +122,7 @@ function StatusBoardSummaryCard({ block }: { block: Extract<AskPresentationBlock
           </p>
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -157,7 +157,7 @@ function BudgetForecastSummaryCard({ block }: { block: Extract<AskPresentationBl
           <p className="mt-0.5 text-xs font-medium leading-5 text-slate-600">{block.body}</p>
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -193,7 +193,7 @@ function SellHoldRentSummaryCard({ block }: { block: Extract<AskPresentationBloc
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-1">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -259,7 +259,7 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-1">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -286,7 +286,7 @@ function BreakEvenNextActionCard({ block }: { block: Extract<AskPresentationBloc
           <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.body}</p>
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -456,7 +456,7 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -482,7 +482,7 @@ function OwnershipCostRefreshCard({ block }: { block: Extract<AskPresentationBlo
           <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.body}</p>
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -535,7 +535,7 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -683,7 +683,7 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -833,7 +833,7 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -908,7 +908,7 @@ function SavingsSummaryCard({ block }: { block: Extract<AskPresentationBlock, { 
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
