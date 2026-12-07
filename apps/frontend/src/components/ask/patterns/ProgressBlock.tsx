@@ -69,7 +69,8 @@ export const ProgressBlock: AskBlockRenderer<'PROGRESS'> = ({ block, onItemActio
           <ul className={cn(isReserveFund ? 'grid grid-cols-1 gap-2 md:grid-cols-3' : 'space-y-2')}>
             {block.nextSteps.map((step) => (
               <li key={step.id} className={cn('flex flex-wrap gap-3 rounded-xl border border-slate-200 px-3 py-2.5', isReserveFund ? 'items-start bg-slate-50/70' : 'items-center')} data-ask-progress-step={step.id}>
-                <div className="min-w-0 flex-1">
+                {/* The text column keeps a readable width (basis-64); the action buttons, which carry the effect suffix and are wide, wrap below it instead of squeezing it. */}
+                <div className="min-w-0 flex-1 basis-64">
                   <p className="text-sm font-semibold text-slate-950">{step.title}</p>
                   {isReserveFund ? <>
                     {step.amountLabel && <p className="mt-1 text-sm font-semibold tabular-nums text-slate-800">{step.amountLabel}</p>}
