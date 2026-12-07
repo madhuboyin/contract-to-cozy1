@@ -68,3 +68,15 @@ test('the inventory read answers "how old is my roof" from the profile when no r
     assert.doesNotMatch(JSON.stringify(result), /home inventory/i);
   }
 });
+
+test('the profile-roof summary lists its facts as bullets, one per fact, and adds the repair note only when asked', () => {
+  const { profileRoofSummary } = require('../../src/services/ask/support/profileRoof.ts');
+  const roofDefault = { lifespanYears: 25, costMinCents: 800000, costMaxCents: 1500000 };
+  const asked = profileRoofSummary({ roofReplacementYear: 2019, roofType: 'SHINGLE', now: new Date('2026-12-07T12:00:00Z'), roofDefault, repairNote: false });
+  assert.deepEqual(asked.bullets.map((b) => b.label), ['Recorded', 'Expected life', 'Typical cost']);
+  assert.match(asked.bullets[0].body, /2019 \(shingle\)/);
+  assert.match(asked.bullets[1].body, /around 2044 \(about 18 years from now\)/);
+  assert.match(asked.bullets[2].body, /\$8,000 to \$15,000.*not a quote/);
+  const repair = profileRoofSummary({ roofReplacementYear: 2019, roofType: null, now: new Date('2026-12-07T12:00:00Z'), roofDefault, repairNote: true });
+  assert.deepEqual(repair.bullets.map((b) => b.label), ['Recorded', 'Expected life', 'Typical cost', 'Repair or replace']);
+});

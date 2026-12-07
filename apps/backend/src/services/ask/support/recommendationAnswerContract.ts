@@ -26,7 +26,14 @@ export function enforceRecommendationAnswerContract(result: AskOperationResult, 
     ...result,
     blocks: [...result.blocks, {
       type: 'LIMITATION', id: 'recommendation-disclosure', title: 'Recommendation basis and decision boundary', severity: 'INFO',
-      body: `Evidence used: ${evidenceText}. Assumptions: ${assumptionText}. Material uncertainty and tradeoffs remain in cost, timing, condition, risk tolerance, and facts that are missing or may change. This is decision support, not a guarantee. Use a qualified inspector, financial, tax, legal, insurance, or trade professional when the decision depends on their expertise or has material safety, legal, coverage, structural, or financial consequences.`,
+      // One point per line: the card shows a list, not a paragraph.
+      body: [
+        `Evidence used: ${evidenceText}.`,
+        `Assumptions: ${assumptionText}.`,
+        'Material uncertainty and tradeoffs remain in cost, timing, condition, risk tolerance, and facts that are missing or may change.',
+        'This is decision support, not a guarantee.',
+        'Use a qualified inspector, financial, tax, legal, insurance, or trade professional when the decision depends on their expertise or has material safety, legal, coverage, structural, or financial consequences.',
+      ].join('\n'),
     }],
   };
 }

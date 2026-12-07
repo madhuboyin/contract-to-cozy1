@@ -27,7 +27,13 @@ export function enforceEstimateAnswerContract(result: AskOperationResult, operat
     ...result,
     blocks: [...result.blocks, {
       type: 'LIMITATION', id: 'estimate-disclosure', title: 'Estimate assumptions and uncertainty',
-      body: `This is a planning estimate, not a quote. Material assumptions: ${assumptions}. Figures use a range when the underlying source provides one; otherwise a point estimate means a meaningful range was not available. Source and as-of dates are shown in the evidence above when recorded; an absent date means the source timing is unknown.`,
+      // One point per line: the card shows a list, not a paragraph.
+      body: [
+        'This is a planning estimate, not a quote.',
+        `Material assumptions: ${assumptions}.`,
+        'Figures use a range when the underlying source provides one; otherwise a point estimate means a meaningful range was not available.',
+        'Source and as-of dates are shown in the evidence above when recorded; an absent date means the source timing is unknown.',
+      ].join('\n'),
       severity: 'INFO',
     }],
   };

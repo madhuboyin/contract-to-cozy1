@@ -38,7 +38,7 @@ export function profileRoofTimelineItem(input: { roofReplacementYear: number; no
 const roofMoney = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 
 /** The roof as the home profile records it, in the words both the age question and the repair-or-replace question use. */
-export function profileRoofSummary(input: { roofReplacementYear: number; roofType: string | null; now: Date; roofDefault: RoofDefault; repairNote: boolean }): { title: string; body: string; tone: 'DEFAULT' | 'CAUTION' } {
+export function profileRoofSummary(input: { roofReplacementYear: number; roofType: string | null; now: Date; roofDefault: RoofDefault; repairNote: boolean }): { title: string; body: string; tone: 'DEFAULT' | 'CAUTION'; bullets: Array<{ label: string; body: string }> } {
   const { roofReplacementYear: year, roofDefault } = input;
   const thisYear = input.now.getFullYear();
   const age = Math.max(0, thisYear - year);
@@ -49,6 +49,13 @@ export function profileRoofSummary(input: { roofReplacementYear: number; roofTyp
     title: `Your roof is about ${age} year${age === 1 ? '' : 's'} old`,
     body: `Your home profile records the roof from ${year}${type ? ` (${type})` : ''}. A roof is planned to last about ${roofDefault.lifespanYears} years, so that points to around ${endYear}${left > 0 ? `, about ${left} year${left === 1 ? '' : 's'} from now` : ', which has already passed'}. A new roof typically costs about ${roofMoney(roofDefault.costMinCents)} to ${roofMoney(roofDefault.costMaxCents)} in today’s dollars; that is the planning default, not a quote, and the real price depends on size, pitch and material.${input.repairNote ? ' I can’t judge repair against replacement because that analysis works from a tracked item with its own condition and history.' : ''}`,
     tone: left <= 0 ? 'CAUTION' : 'DEFAULT',
+    // The same facts as the body, one per line, so the answer reads as a list and not a paragraph. The body stays for the readers that use it.
+    bullets: [
+      { label: 'Recorded', body: `Roof from ${year}${type ? ` (${type})` : ''}, from your home profile.` },
+      { label: 'Expected life', body: `Planned to last about ${roofDefault.lifespanYears} years, so around ${endYear}${left > 0 ? ` (about ${left} year${left === 1 ? '' : 's'} from now)` : ', which has already passed'}.` },
+      { label: 'Typical cost', body: `About ${roofMoney(roofDefault.costMinCents)} to ${roofMoney(roofDefault.costMaxCents)} in today’s dollars. This is the planning default, not a quote; the real price depends on size, pitch and material.` },
+      ...(input.repairNote ? [{ label: 'Repair or replace', body: 'I can’t judge repair against replacement here, because that analysis works from a tracked item with its own condition and history.' }] : []),
+    ],
   };
 }
 

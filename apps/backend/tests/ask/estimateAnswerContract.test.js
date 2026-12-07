@@ -44,3 +44,11 @@ test('the shared persistence finalizer appends the disclosure before storage', a
   const finalized = await finalizeSuggestedNextActionsWithReport({ result: base(), executionId: 'e', userId: 'u', sessionId: 's', propertyId: null, operationId: 'ITEM_REPLACEMENT_COST', message: 'cost?' }, { producers: [], nowMs: (() => { let n = 0; return () => ++n; })() });
   assert.ok(finalized.result.blocks.some((block) => block.id === 'estimate-disclosure'));
 });
+
+test('the estimate disclosure is one point per line, so the card shows a list and not a paragraph', () => {
+  const governed = enforceEstimateAnswerContract(base(), 'CAPITAL_ITEM_FUNDING_GOAL');
+  const lines = governed.blocks.at(-1).body.split('\n');
+  assert.equal(lines.length, 4);
+  assert.match(lines[0], /^This is a planning estimate, not a quote\.$/);
+  assert.match(lines[1], /^Material assumptions: /);
+});

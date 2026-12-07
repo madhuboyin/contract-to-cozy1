@@ -41,3 +41,12 @@ test('the contract is idempotent, leaves other modes alone, and runs in the pers
   const finalized = await finalizeSuggestedNextActionsWithReport({ result: base(), executionId: 'e', userId: 'u', sessionId: 's', propertyId: null, operationId: 'REPLACEMENT_GUIDANCE', message: 'repair?' }, { producers: [], nowMs: (() => { let n = 0; return () => ++n; })() });
   assert.ok(finalized.result.blocks.some((block) => block.id === 'recommendation-disclosure'));
 });
+
+test('the recommendation disclosure is one point per line, so the card shows a list and not a paragraph', () => {
+  const governed = enforceRecommendationAnswerContract({ status: 'ANSWERED', reasonCode: 'READY', blocks: [{ type: 'SUMMARY', id: 's', title: 'Recommendation', body: 'Consider repair.', tone: 'DEFAULT', actions: [] }], suggestions: [] }, 'REPLACEMENT_GUIDANCE');
+  const lines = governed.blocks.at(-1).body.split('\n');
+  assert.equal(lines.length, 5);
+  assert.match(lines[0], /^Evidence used: /);
+  assert.match(lines[1], /^Assumptions: /);
+  assert.match(lines[4], /^Use a qualified inspector/);
+});
