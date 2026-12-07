@@ -23,9 +23,11 @@ describe('emergency boundary', () => {
     expect(screen.getAllByRole('list')).toHaveLength(1);
   });
 
-  it('leaves a caution boundary as a paragraph', () => {
-    renderBlock(block({ severity: 'CAUTION', suggestions: [] }));
+  it('leaves a short caution boundary as a paragraph, and lists a long one', () => {
+    const { unmount } = renderBlock(block({ severity: 'CAUTION', suggestions: [], body: 'This is general guidance. It is not an assessment of your home.' }));
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
-    expect(screen.getByText(BODY)).toBeInTheDocument();
+    unmount();
+    renderBlock(block({ severity: 'CAUTION', suggestions: [] }));
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(5);
   });
 });

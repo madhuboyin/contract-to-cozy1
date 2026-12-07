@@ -114,13 +114,26 @@ const REPLIES: Readonly<Record<FairHousingKind, { title: string; body: string }>
   DESIRABILITY: { title: 'I can’t call a neighborhood good or bad', body: `Labels like good, bad or safe often stand in for who lives somewhere, so I don’t apply them. ${OBJECTIVE}` },
 };
 
+/** What I won't do (the reply's own sentences), then what I can help with and that sources are shown, as separate points. */
+function fairHousingBullets(body: string): Array<{ label?: string; body: string }> {
+  const refusal = body.slice(0, body.length - OBJECTIVE.length).trim();
+  const points = refusal.split(/(?<=[.!?])\s+|,\s+and\s+(?=I don’t)/).map((part) => part.trim()).filter(Boolean)
+    .map((part) => (/[.!?]$/.test(part) ? part : `${part}.`));
+  return [
+    ...points.map((point) => ({ body: point })),
+    { label: 'What I can help with', body: 'price and total monthly cost, size, age and condition, commute times you give me, public services, environmental conditions such as flood zone, and documented inspection findings.' },
+    { label: 'Sources', body: 'Where I have a source and a date, I show them.' },
+  ];
+}
+
 /** The whole result: one authored block, no tool, no clarification, no capture, no confirmation and no suggested-action row. */
 export function fairHousingResult(kind: FairHousingKind): AskOperationResult {
   const reply = REPLIES[kind];
   return {
     status: 'OUT_OF_SCOPE',
     reasonCode: 'ASK_FAIR_HOUSING_BOUNDARY',
-    blocks: [{ type: 'SUMMARY', id: 'fair-housing-boundary', title: reply.title, body: reply.body, tone: 'DEFAULT', actions: [] } as AskPresentationBlock],
+    // The refusal and the help it offers as short points, so it reads as a list; the body keeps the same words as one paragraph for the readers that use it.
+    blocks: [{ type: 'SUMMARY', id: 'fair-housing-boundary', title: reply.title, body: reply.body, tone: 'DEFAULT', actions: [], bullets: fairHousingBullets(reply.body) } as AskPresentationBlock],
     captureRequests: [],
     clarification: null,
     confirmation: null,

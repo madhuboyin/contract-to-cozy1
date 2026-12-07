@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowRight, Calendar, CheckCircle2, ChevronDown, DollarSign, Home, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BodyText, splitSentences } from './BodyText';
 import { workflowProgressStatusLabel } from '@/features/ask/presentationCompatibility';
 import { timelinePoint } from '@/features/ask/displayPatterns';
 import type { AskPresentationBlock } from '@/features/ask/types';
@@ -61,7 +62,9 @@ function CalmSummary({ block }: { block: Extract<AskPresentationBlock, { type: '
   return (
     <section data-calm-summary="" className={cn('max-w-[800px]', CALM_TONE_RULE[block.tone])}>
       <h3 className="font-display text-[22px] font-medium leading-snug tracking-[-0.01em] text-slate-950 sm:text-[26px]">{headline}</h3>
-      {supportLine && <p className={cn('mt-1 whitespace-pre-wrap text-sm leading-6', declared ? 'text-slate-500' : 'text-slate-700')}>{supportLine}</p>}
+      {supportLine && (declared
+        ? <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-500">{supportLine}</p>
+        : <BodyText body={supportLine} className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700" />)}
       {block.bullets && <SummaryBullets bullets={block.bullets} />}
       {distinctChips && distinctChips.length > 0 && <AnswerChips chips={distinctChips} />}
       {actions.length > 0 && <div className="mt-3 flex flex-wrap gap-2 text-sm">{actions.map((action) => <ActionLink key={action.id} action={{ ...action, style: 'SECONDARY' }} />)}</div>}
@@ -154,7 +157,7 @@ function BudgetForecastSummaryCard({ block }: { block: Extract<AskPresentationBl
             </span>
           </div>
           <h3 className="mt-1.5 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 text-xs font-medium leading-5 text-slate-600">{block.body}</p>
+          <BodyText className="mt-0.5 text-xs font-medium leading-5 text-slate-600" body={block.body} />
         </div>
         {block.actions.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
@@ -189,7 +192,7 @@ function SellHoldRentSummaryCard({ block }: { block: Extract<AskPresentationBloc
             </span>
           </div>
           <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 whitespace-pre-wrap text-sm leading-5 text-slate-700">{block.body}</p>
+          <BodyText className="mt-0.5 whitespace-pre-wrap text-sm leading-5 text-slate-700" body={block.body} />
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
@@ -243,7 +246,7 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
             </span>
           </div>
           <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm">{block.body}</p>
+          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
           {progressPct !== null && (
             <div aria-hidden="true" className="mt-2 max-w-sm rounded-xl border border-emerald-200/70 bg-white/80 px-3 py-1.5">
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
@@ -283,7 +286,7 @@ function BreakEvenNextActionCard({ block }: { block: Extract<AskPresentationBloc
             Recommended Next Step
           </span>
           <h3 className="mt-0.5 text-sm font-bold text-slate-950">{block.title}</h3>
-          <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.body}</p>
+          <BodyText className="mt-0.5 text-xs leading-5 text-slate-600" body={block.body} />
         </div>
         {block.actions.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
@@ -374,7 +377,7 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
           </div>
 
           <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm">{block.body}</p>
+          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
 
           {annualMatch && confirmedMatch && estimatedMatch && (
             annualVal === 0 && totalKnown === 0 && missingMatch ? (
@@ -479,7 +482,7 @@ function OwnershipCostRefreshCard({ block }: { block: Extract<AskPresentationBlo
             <h3 className="text-xs font-bold text-slate-900 sm:text-sm">{block.title}</h3>
             <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">Data Freshness</span>
           </div>
-          <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.body}</p>
+          <BodyText className="mt-0.5 text-xs leading-5 text-slate-600" body={block.body} />
         </div>
         {block.actions.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
@@ -531,7 +534,7 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
             </span>
           </div>
           <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm">{block.body}</p>
+          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
@@ -633,7 +636,7 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
           </div>
 
           <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm">{block.body}</p>
+          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
 
           {countsMatch && confirmedGaps !== null && unclearCount !== null && missingEvidence !== null && (
             <div aria-hidden="true" className="mt-2.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2">
@@ -780,7 +783,7 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
           </div>
 
           <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <p className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm">{block.body}</p>
+          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
 
           {isCareSummary && trackedPlants !== null && (
             <div aria-hidden="true" className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2">
@@ -1014,7 +1017,7 @@ export const ProactiveInsightBlock: AskBlockRenderer<'PROACTIVE_INSIGHT'> = ({ b
       <span>Cozy noticed this</span>
     </div>
     <h3 className="mt-1 font-semibold text-slate-950">{block.title}</h3>
-    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{block.body}</p>
+    <BodyText className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700" body={block.body} />
     {(block.source || block.affectedSubject || block.whyNow) && <dl className="mt-3 grid gap-2 text-xs text-slate-700">
       {block.source && <div><dt className="font-semibold text-slate-900">Source and freshness</dt><dd>{block.source.label}{block.source.observedAt ? ` · ${new Date(block.source.observedAt).toLocaleString()}` : ' · observation time unavailable'}</dd></div>}
       {block.affectedSubject && <div><dt className="font-semibold text-slate-900">Affected {block.affectedSubject.kind === 'PROPERTY' ? 'home' : 'candidate'}</dt><dd>{block.affectedSubject.label}</dd></div>}
@@ -1111,11 +1114,12 @@ export const BoundaryBlock: AskBlockRenderer<'BOUNDARY'> = ({ block }) => {
 
 // An emergency answer is read under stress, so each instruction is its own bullet instead of one paragraph. The producer's wording is unchanged: the body is only
 // split at sentence ends, and the producer's own suggestions follow in the same list.
-const emergencyPoints = (body: string): string[] => body.split(/(?<=[.!?])\s+/).map((point) => point.trim()).filter(Boolean);
+const emergencyPoints = (body: string): string[] => splitSentences(body);
 
 const WarningBoundary = ({ block }: { block: Extract<AskPresentationBlock, { type: 'BOUNDARY' }> }) => {
-  const points = block.severity === 'EMERGENCY' ? emergencyPoints(block.body) : [];
-  const asList = points.length >= 2;
+  // An emergency is always a list (two or more points); another warning becomes one when it is long enough to be hard to scan.
+  const points = emergencyPoints(block.body);
+  const asList = block.severity === 'EMERGENCY' ? points.length >= 2 : points.length >= 3 && block.body.length >= 200 && !block.body.includes('\n');
   return (
     <section className={cn('rounded-2xl border p-4', block.severity === 'EMERGENCY' ? 'border-red-300 bg-red-50 text-red-950' : 'border-amber-200 bg-amber-50/70 text-slate-900')}>
       <div className="flex gap-3">
@@ -1450,7 +1454,7 @@ const CALM_STATE_RULE = { ERROR_STATE: 'border-red-300', LIMITATION: 'border-amb
 // A state body written as separate lines (one note each) reads as a bulleted list; a single line stays a paragraph.
 function StateBody({ body, className }: { body: string; className: string }) {
   const lines = body.split('\n').map((line) => line.trim()).filter(Boolean);
-  if (lines.length < 2) return <p className={className}>{body}</p>;
+  if (lines.length < 2) return <BodyText body={body} className={className} />;
   return <ul className={cn(className, 'list-disc space-y-1 pl-5')}>{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
 }
 
