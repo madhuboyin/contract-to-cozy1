@@ -24,3 +24,23 @@ describe('BodyText', () => {
     expect(splitSentences('Ask the U.S. Department of Energy. It costs $1.5 million, e.g. a large roof. Done.')).toEqual(['Ask the U.S. Department of Energy.', 'It costs $1.5 million, e.g. a large roof.', 'Done.']);
   });
 });
+
+describe('calm footnote', () => {
+  const renderNote = async (body: string) => {
+    const { BoundaryBlock } = await import('../blocks/CoreBlocks');
+    const Block = BoundaryBlock as unknown as (props: { block: unknown }) => JSX.Element;
+    const { CalmChromeContext } = await import('../blocks/calmContext');
+    return render(<CalmChromeContext.Provider value><Block block={{ type: 'BOUNDARY', id: 'note', title: 'Planning figure—not a quote', body, severity: 'INFO', suggestions: [] }} /></CalmChromeContext.Provider>);
+  };
+
+  it('lists a footnote of two or more sentences under its lead, and keeps one sentence on one line', async () => {
+    const { container, unmount } = await renderNote('Actual prices depend on materials, labor, permits and when you do the work. The reserve ledger is self-reported and is not connected to a bank.');
+    const note = container.querySelector('[data-calm-footnote]');
+    expect(note?.querySelectorAll('li')).toHaveLength(2);
+    expect(note).toHaveTextContent('Planning figure—not a quote.');
+    expect(note).toHaveTextContent('not connected to a bank.');
+    unmount();
+    const single = await renderNote('Actual prices depend on materials and labor.');
+    expect(single.container.querySelector('[data-calm-footnote] li')).toBeNull();
+  });
+});

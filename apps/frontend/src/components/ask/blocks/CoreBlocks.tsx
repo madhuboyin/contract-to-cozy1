@@ -1107,6 +1107,16 @@ export const BoundaryBlock: AskBlockRenderer<'BOUNDARY'> = ({ block }) => {
   if (SEASONAL_ABOUT_BLOCK_IDS.has(block.id) && block.severity === 'INFO') return <SeasonalAboutCard block={block} />;
   if (PARTIAL_COVERAGE_BOUNDARY_IDS.has(block.id)) return <PartialCoverageBoundary block={block} />;
   if (calm && block.severity === 'INFO' && block.suggestions.length === 0 && !block.actions?.length) {
+    // A footnote of two or more sentences is a short list under its bold lead; a one-sentence footnote stays on one line.
+    const notePoints = block.body.includes('\n') ? [] : splitSentences(block.body);
+    if (notePoints.length >= 2) {
+      return (
+        <div data-calm-footnote="" className="text-xs leading-5 text-slate-500">
+          <p className="font-medium text-slate-600">{block.title}.</p>
+          <ul className="mt-0.5 list-disc space-y-0.5 pl-4">{notePoints.map((point, index) => <li key={`${index}-${point.slice(0, 24)}`}>{point}</li>)}</ul>
+        </div>
+      );
+    }
     return <p data-calm-footnote="" className="text-xs leading-5 text-slate-500"><span className="font-medium text-slate-600">{block.title}.</span> {block.body}</p>;
   }
   return <WarningBoundary block={block} />;

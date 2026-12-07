@@ -41,7 +41,11 @@ describe('calm Warranties answer', () => {
     const { container } = card(execution());
     expect(await screen.findByRole('heading', { name: '3 warranties: 1 active, 1 expiring within 60 days, 1 expired.' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'At a glance' })).toHaveTextContent('1 expire within 60 days');
-    expect(container.querySelector('[data-calm-footnote]')).toHaveTextContent('This reports the warranty information recorded in your Home Record. It does not determine whether a repair is covered or file a claim.');
+    // A two-sentence footnote is a short list, one point per sentence.
+    const footnote = container.querySelector('[data-calm-footnote]');
+    expect(footnote).toHaveTextContent('This reports the warranty information recorded in your Home Record.');
+    expect(footnote).toHaveTextContent('It does not determine whether a repair is covered or file a claim.');
+    expect(footnote?.querySelectorAll('li')).toHaveLength(2);
     expect(screen.getAllByText('Open Warranties')).toHaveLength(1);
   });
 
