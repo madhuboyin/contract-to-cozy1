@@ -197,3 +197,18 @@ The last column compares the case's final status with the first run: better, sam
 | FU-08 | Show the status. → Show my claims. | ANSWERED | INCIDENT_CLAIM_STATUS | READY_WITH_LIMITATIONS HOME_STATUS_BOARD | same |
 | FU-09 | Show the status. → the status → the status | ASKED_WHAT_MEANT | GROUNDED_GUIDANCE | READY_WITH_LIMITATIONS HOME_STATUS_BOARD | worse |
 | NG-04b | Show my home inventory. → Mark it done. | ASKED_WHAT_MEANT | GROUNDED_GUIDANCE | ASKED_WHAT_MEANT GROUNDED_GUIDANCE | same |
+
+## Rerun after the plain-English routing rounds (build with `3467d821`, December 6, 2026)
+
+All 146 cases (154 messages) rerun in the signed-in browser. Final statuses by message: answered 77, answered with limits 45, asked what was meant 13, asked for confirmation 3, blocked 5, out of scope 9, not applicable 2. No case was slower than 8 seconds and no request failed.
+
+| | Earlier run | This run |
+|---|---|---|
+| Cases ending in an answer | 105 of 146 | **115 of 146** |
+| Cases asking what was meant | 22 | 13 messages |
+
+Newly answered since the earlier run: MP-02, MP-03, CD-09, BJ-08, BJ-10, NG-03, NG-05, CP-04, FU-01.1, FU-05.1. No case that was answered before stopped being answered.
+
+The 31 cases that do not end in an answer: 16 are the intended outcome (BD-01 to BD-12 boundaries, SM-11 emergency, SM-12 out of scope, PM-01 and CD-08 not applicable). The other 15 are open: CX-08, CX-25, SM-07, SM-08 ("Create a maintenance task" asks for details, which is expected), BJ-02, BJ-04, BJ-05, BJ-07, BJ-11, NG-04, NG-07, NG-08, CP-03, FU-09, NG-04b.1.
+
+Not checked: whether the content of each answer is right. "Answered" means the response status, not a content review. The free-form 40-question set is separate: 8 of 40 still ask which was meant (down from 22).
