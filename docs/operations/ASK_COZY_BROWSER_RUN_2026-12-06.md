@@ -212,3 +212,26 @@ Newly answered since the earlier run: MP-02, MP-03, CD-09, BJ-08, BJ-10, NG-03, 
 The 31 cases that do not end in an answer: 16 are the intended outcome (BD-01 to BD-12 boundaries, SM-11 emergency, SM-12 out of scope, PM-01 and CD-08 not applicable). The other 15 are open: CX-08, CX-25, SM-07, SM-08 ("Create a maintenance task" asks for details, which is expected), BJ-02, BJ-04, BJ-05, BJ-07, BJ-11, NG-04, NG-07, NG-08, CP-03, FU-09, NG-04b.1.
 
 Not checked: whether the content of each answer is right. "Answered" means the response status, not a content review. The free-form 40-question set is separate: 8 of 40 still ask which was meant (down from 22).
+
+## Compound-question follow-up (December 7, 2026)
+
+Three compound prompts that the 146-case rerun left open were fixed, deployed, and rerun in the signed-in browser. For each, the text of the answer was read, not only the status. Six compound prompts were first checked on the build with `49181c26`; CX-25, CX-32 and CD-07 were not read for content.
+
+| Case | Prompt | Before | After (deployed) | Fix |
+|---|---|---|---|---|
+| CX-08 | Is my water heater covered by warranty, and how much would a replacement cost if it is not? | Asked which of three items was meant | Both parts answered. No warranty recorded for the water heater (2 warranties on file, none match). The cost part says no water heater is in the capital timeline, so no figure is given. | `49181c26` |
+| CP-01 | Which appliances have no warranty, and which of those have open recalls? | Recall part answered. Warranty part said "This part is no longer available to you." | Recall part answered (no unresolved matches). Warranty part now says it is a live list or count that cannot be combined, and to ask it on its own. Still not answered. | `830d52c9` |
+| CX-29 | What does it cost me per year to keep the house maintained, and how does that compare to my reserve contributions? | Neither part answered ("I couldn't tell what you want to know") | Both parts answered: about $2,344 a year for upkeep ($195 a month on average, a planning estimate), and a recommended monthly reserve contribution of $791. No verdict is stated; the reader compares them. | `cbd3d92c`, `51ffb2e5`, `c2a483d2` |
+
+What each fix was:
+- **CX-08:** "is/are X covered by/under warranty" is now read as a warranty lookup, so the question splits into the warranty lookup and the replacement cost.
+- **CP-01:** the gate reported a live count or filter as an access problem. It now uses its own reason (`NOT_COMBINABLE`). The warranty half is still not answered when joined to the recall question; making them work together (a live filter feeding the recall lookup) was not attempted.
+- **CX-29:** the first part now routes to the upkeep forecast. The second part is rewritten to "what is my monthly reserve contribution". Two fixes failed in the browser before this worked: the rewrite "what do I contribute to my reserve each month" was refused for words the grammar check could not place, and then "what is my monthly reserve contribution" was refused because the shared vocabulary had only one reserve field, the balance. A reviewed vocabulary entry (`field.reserve_fund.monthly_contribution`) was added. The offline test had passed both times because it checked routing and parsing, not that grammar check.
+
+Limits of the CX-29 result:
+- The $791 is the recommended contribution, not an amount the owner actually contributes, so it is not like-for-like with "my reserve contributions". No separate actual-contribution figure was checked.
+- The test home's water heater has no capital-timeline entry, so CX-08's cost part is "no data", not a number.
+
+Still by design: CX-25 (replace the furnace now or wait three years) opens a confirmation card because owner ruling D8 keeps material decisions out of combined answers.
+
+Totals for the 146-case set after this follow-up are unchanged from the rerun above except that CX-08 and CX-29 now end in an answer; CP-01 was already counted as answered with limits. The full set was not rerun.
