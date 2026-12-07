@@ -1287,7 +1287,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "WARRANTY_LOOKUP",
   "confidence": 0.96,
   "order": 90,
-  "hash": "5f6ddc44ad2a5654",
+  "hash": "1aacd4f06afd635f",
   "condition": "warrantyLookupPattern.test(message) && !warrantyLookupOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",

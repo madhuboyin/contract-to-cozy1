@@ -1406,6 +1406,7 @@ const warrantyLookupPattern = new RegExp([
   String.raw`\b(?:my|our)\b.{0,30}\bwarrant(?:y|ies)\b.{0,50}\b(?:still|active|valid|expire[sd]?|expiring|expiry|runs? out|ends?|left|remaining|recorded|on file|status|cover(?:s|ed|age details)?)\b`,
   String.raw`\bis (?:my|our|the)\b.{0,30}\bwarrant(?:y|ies)\b.{0,30}\b(?:still|active|valid|good|expired)\b`,
   String.raw`\bunder warranty\b`,
+  String.raw`\b(?:is|are|was|were)\b.{0,40}\bcovered (?:by|under) (?:a |the |my |our )?(?:\w+ )?warrant(?:y|ies)\b`,
   String.raw`\bdo (?:i|we)\b.{0,20}\b(?:have|got)\b.{0,30}\b(?:a |an |any )?(?:recorded )?warrant(?:y|ies)\b`,
   String.raw`\bwarrant(?:y|ies)\b.{0,40}\b(?:expir\w*|running out)\b`,
   String.raw`\b(?:expir\w*|expired)\b.{0,30}\bwarrant(?:y|ies)\b`,

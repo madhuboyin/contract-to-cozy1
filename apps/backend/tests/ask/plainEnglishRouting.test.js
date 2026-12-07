@@ -49,3 +49,11 @@ test('second round of plain-English questions reach their tool', () => {
     assert.equal(decision.requiresClarification, false, message);
   }
 });
+
+test('"is my X covered by warranty" is a warranty lookup, so a warranty-then-cost question composes into two answers', () => {
+  const { decomposeForComposition } = require('../../src/services/ask/composition/decompose.ts');
+  assert.equal(resolveAskRoutingCascade('Is my water heater covered by warranty?').operation.operationId, 'WARRANTY_LOOKUP');
+  const outcome = decomposeForComposition('Is my water heater covered by warranty, and how much would a replacement cost if it is not?', {});
+  assert.equal(outcome.kind, 'COMPOSE');
+  assert.deepEqual(outcome.clauses.map((clause) => clause.operationId), ['WARRANTY_LOOKUP', 'ITEM_REPLACEMENT_COST']);
+});
