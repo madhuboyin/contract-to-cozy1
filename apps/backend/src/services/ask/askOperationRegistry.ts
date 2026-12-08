@@ -1449,6 +1449,10 @@ const claimOutcomeQuestionPattern = /^\s*(?:did|has|have|had|was|were|is|are|doe
 const claimTransitionPattern = /\b(?:submit|advance|move|transition|approve|deny|close|reopen)\b.{0,80}\bclaim\b|\bclaim\b.{0,80}\b(?:submit|submitted|under review|approve|approved|deny|denied|close|closed)\b/i;
 const incidentContinuationPattern = /\b(?:emergency|incident)\b.{0,80}\b(?:over|contained|resolved|document|record|follow up|claim)\b|\b(?:document|record|follow up on)\b.{0,60}\b(?:emergency|incident)\b/i;
 const inspectionFindingUpdatePattern = /\b(?:accept|dismiss|resolve|close|track)\b.{0,80}\binspection (?:finding|issue)\b|\binspection (?:finding|issue)\b.{0,80}\b(?:accept|dismiss|resolve|close|track)\b|\b(?:mark|set|resolve|dismiss|accept|ignore|reject|close)\b.{0,50}\b(?:findings?|inspection (?:items?|issues?))\b|\b(?:i|we) (?:fixed|repaired|handled|took care of)\b.{0,30}\b(?:inspection (?:items?|issues?|findings?)|the finding)\b/i;
+// "Show findings from my inspection reports" reads the findings of the reports as a set; "compare my inspection reports" lines the reports up.
+const inspectionReportFindingsPattern = /\b(?:show|list|see|open|review)\b.{0,30}\bfindings?\b.{0,25}\binspection reports?\b/i;
+const inspectionReportCompareMessagePattern = /\bcompare\b.{0,25}\binspection reports?\b/i;
+const diyTemplateBrowsePattern = /\b(?:find|browse|show)\b.{0,20}\b(?:a )?(?:diy )?projects? (?:i can|to) (?:start|do|try)\b/i;
 const inspectionReportsPattern = /\b(?:show|list|review|which|what|see|open)\b.{0,50}\binspection reports?\b/i;
 // Work and Saved as conversations (FRD v1.1 §1.2): "what needs me", "show my work", "what's waiting", "show my saved results/reports".
 const workOverviewPattern = /\b(?:summari[sz]e|overview of)\b.{0,20}\b(?:all )?(?:the )?(?:work|tasks)\b|^\s*(?:what|which)(?:\s+(?:work|things?|items?))?\s+(?:needs?\s+me|(?:is|are)\s+waiting\s+on\s+me)\b|\b(?:what|which|show|list|see)\b.{0,30}\b(?:work|things?)\s+(?:that\s+needs?\s+me|i\s+need\s+to\s+(?:do|decide|answer))\b|\b(?:show|list|see|open)\s+(?:me\s+)?my\s+(?:open\s+|active\s+|scheduled\s+|completed\s+)?work\b(?!\s+items?\b|\s+list\b)/i;
@@ -1621,7 +1625,7 @@ const hvacDecisionOutcomeUnlinkPattern = new RegExp(
   'i',
 );
 const refinanceAnalysisPattern = /\b(is (?:it )?(?:a )?good (?:time|option).*refinanc(?:e|ing)|should i refinanc(?:e|ing)|is refinanc(?:ing|e) (?:now )?(?:worth|good|right)|ideal (?:interest )?rate.*refinanc(?:e|ing)|what rate.*refinanc(?:e|ing)|refinanc(?:e|ing).*(?:worth it|make sense|good option))\b/i;
-const refinanceMonitorPattern = /\bmonitor\b.{0,15}\b(?:interest|mortgage) rates?\b|\b(?:notify|alert|let me know|monitor|tell me).*(?:mortgage |refinanc(?:e|ing) )?rates?.*(?:below|under|drop|reach)|\brates?.*(?:below|under|drop|reach).*(?:notify|alert|let me know|monitor|tell me)\b/i;
+const refinanceMonitorPattern = /\bmonitor\b.{0,15}\b(?:interest|mortgage) rates?\b|\bmonitor\b.{0,15}\brefinanc(?:e|ing)\b.{0,15}\brates?\b|\b(?:notify|alert|let me know|monitor|tell me).*(?:mortgage |refinanc(?:e|ing) )?rates?.*(?:below|under|drop|reach)|\brates?.*(?:below|under|drop|reach).*(?:notify|alert|let me know|monitor|tell me)\b/i;
 // Ownership break-even: when appreciation catches up with cumulative ownership costs. Break-even in another sense
 // (a refinance, a solar or energy upgrade, a renovation or a replacement) belongs to those tools, not this one.
 // Reviewed local changes around the home (planning, development, zoning, infrastructure, land use, flood maps,
@@ -2031,6 +2035,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (isPermitTrackerReadRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('PERMIT_TRACKER_STATUS', 0.96, 'DET_PERMIT_TRACKER_STATUS_01');
   }
+  if (diyTemplateBrowsePattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('DIY_TEMPLATE_BROWSE', 0.95, 'DET_DIY_TEMPLATE_BROWSE_01');
+  }
   if ((renovationPermitPattern.test(message) || isRenovationCaseOverviewRequest(message) || isRenovationRequirementsRequest(message) || isRenovationComplianceRequest(message) || isRenovationRetroactiveRequest(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('RENOVATION_PERMIT_READINESS', 0.97, 'DET_RENOVATION_PERMIT_READINESS_01');
   }
@@ -2088,6 +2095,8 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (incidentClaimStatusPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('INCIDENT_CLAIM_STATUS', 0.95, 'DET_INCIDENT_CLAIM_STATUS_01');
   }
+  if (inspectionReportFindingsPattern.test(message)) return resolved('INSPECTION_REPORT_FINDINGS', 0.95, 'DET_INSPECTION_REPORT_FINDINGS_01');
+  if (inspectionReportCompareMessagePattern.test(message)) return resolved('INSPECTION_REPORT_COMPARE', 0.95, 'DET_INSPECTION_REPORT_COMPARE_01');
   if (inspectionFindingUpdatePattern.test(message)) return resolved('INSPECTION_FINDING_UPDATE', 0.98, 'DET_INSPECTION_FINDING_UPDATE_01');
   if (inspectionFindingsPattern.test(message)) return resolved('INSPECTION_FINDINGS', 0.96, 'DET_INSPECTION_FINDINGS_01');
   if (inspectionReportsPattern.test(message) && !/\b(?:findings?|issues?|what(?:'s| is) in)\b/i.test(message)) return resolved('INSPECTION_REPORTS', 0.95, 'DET_INSPECTION_REPORTS_01');

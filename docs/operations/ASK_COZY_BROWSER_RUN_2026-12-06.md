@@ -258,3 +258,27 @@ Every case was sent in a single Ask conversation, with no new session between ca
 **Cases still not answered** (14 not counting the intended boundaries): CX-25 (confirmation, by design under owner ruling D8), SM-07 (confirmation), SM-08 (asks for details), and asking which was meant: BJ-02, BJ-04, BJ-05, BJ-07, BJ-11, NG-04, NG-07, NG-08, CP-03, FU-09, NG-04b. The 16 intended non-answers (BD-01 to BD-12, SM-11, SM-12, PM-01, CD-08) behave as before.
 
 **Not checked:** the content of answers whose status stayed the same. Statuses and routed operations were compared, so a wrong answer under the same status and operation would not show here.
+
+## Prompt library run, all typeable prompts in one conversation (December 7, 2026)
+
+All typed and starter prompts of `ASK_COZY_BROWSER_TESTING_PROMPT_LIBRARY.md` (revision of 2026-12-07) were sent in one conversation on the deployed build: 119 cases, 121 messages (the seven follow-ups FU-01 to FU-07, FU-11, the two-turn social and notification cases, and the TYPE and STARTER table rows). The 14 ACTION rows, the 2 SELECTOR rows and the prose-only rows (preferences, attachments, accessibility, resilience, role gates) need a button, a selector or a second account and were not run. The session expired once (at MP-10) and was resumed in the same conversation after sign-in.
+
+Final status per case: 63 answered, 33 answered with limits, 12 asked which was meant, 3 not applicable, 2 needed context, 2 out of scope, 1 needed confirmation, 1 blocked, 1 failed retryable, 1 no response within 60 seconds. Of 103 prompts with a named operation, 82 reached it.
+
+Not counted as findings: the buyer-journey prompts (BJ-02 to BJ-11, BJ-14, BJ-19 to BJ-23) need a buyer account or buyer mode, which this conversation did not have; SM-07 ("Should I repair or replace my basement furnace?") is left as it is by owner decision.
+
+Findings and what was done (FRD revision 1.542):
+
+| Case | Prompt | Got | Fix |
+|---|---|---|---|
+| MP-06 | Find a project I can start | `RENOVATION_PERMIT_READINESS` | New typed rule to `DIY_TEMPLATE_BROWSE`, claimed as a typed starter |
+| MP-15 | Show findings from my inspection reports. | guidance, clarification | New rule to `INSPECTION_REPORT_FINDINGS` |
+| MP-16 | Compare my inspection reports. | `DATA_POINT_READ` | New rule to `INSPECTION_REPORT_COMPARE` |
+| PM-16 | Monitor refinance rates for this home. | `CAPABILITY_DISCOVERY` | Monitor pattern accepts "refinance rates" |
+| SC-11 | Set a funding goal for replacing my furnace. | guidance, clarification | "funding goal" counts as saving wording |
+| SC-13 | Show the reserve allocation for my furnace. | `INVENTORY_LOOKUP` | "reserve allocation" is allocation wording |
+| FU-04 / FU-05 | What is due first? / What assumptions did you use? | no response (60 s) / retryable error | Not diagnosed; FU-05 followed the FU-04 timeout |
+
+Also reported by the owner during this run: every button carried an effect suffix ("· reads current records", "· updates a home record after confirmation"). Removed at the source (see FRD 1.542). Confirmed in this run: "What's new?" (NT-01) and the notification settings prompt (NT-05) reach their operations.
+
+Not re-run in a browser after these fixes.

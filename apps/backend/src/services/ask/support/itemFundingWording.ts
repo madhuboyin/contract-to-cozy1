@@ -32,7 +32,7 @@ export function selectFundingItems<T extends { name: string; category: string }>
 
 // Words that ask for an amount to put aside. "Capital", "reserve", "fund" and "budget" also name the plan read ("show my capital plan"), so they count only
 // when the homeowner has named a date.
-const STRONG_SAVING_WORDING = /\b(?:sav(?:e|ed|ing|ings)|set(?:ting)? aside|put(?:ting)? aside|afford|contribut\w+|how much (?:do|would|will|should) (?:i|we) need|how much (?:money|cash) (?:do|would|will) (?:i|we) need)\b|\benough\b.{0,40}\b(?:reserves?|fund|saved|savings)\b/i;
+const STRONG_SAVING_WORDING = /\b(?:funding goals?|sav(?:e|ed|ing|ings)|set(?:ting)? aside|put(?:ting)? aside|afford|contribut\w+|how much (?:do|would|will|should) (?:i|we) need|how much (?:money|cash) (?:do|would|will) (?:i|we) need)\b|\benough\b.{0,40}\b(?:reserves?|fund|saved|savings)\b/i;
 const WEAK_SAVING_WORDING = /\b(?:capital|fund(?:ing|ed)?|reserves?|budget(?:ing)?)\b/i;
 const COST_WORDING = /\b(?:cost|price|how much)\b/i;
 const REPLACE_WORDING = /\b(?:replac\w*|new|install\w*|rebuild|re-?roof\w*|enough|cover|afford)\b/i;
@@ -79,5 +79,5 @@ export function isItemReserveAllocationMessage(message: string): boolean {
   // "set aside" is the subject here, not a verb that sets something.
   const withoutSetAside = message.replace(/\bset aside\b/gi, 'allocated');
   if (OTHER_INTENT.test(message) || WRITE_INTENT.test(withoutSetAside) || WOULD_NEED.test(message) || parseTargetDate(message) != null) return false;
-  return ALLOCATION_WORDING.test(message) && namedFundingTerms(message).length > 0;
+  return (ALLOCATION_WORDING.test(message) || /\b(?:reserve|fund) allocations?\b/i.test(message)) && namedFundingTerms(message).length > 0;
 }

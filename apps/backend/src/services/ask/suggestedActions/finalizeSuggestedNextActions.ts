@@ -51,7 +51,6 @@ import { isReviewedCompleteActionSurface } from './operationSpecificContinuation
 import { hasBlockingCaptureRequests } from './optionalNextActionCapture';
 import { enforceUnavailableAnswerContract } from '../support/unavailableAnswerContract';
 import { enforceEstimateAnswerContract } from '../support/estimateAnswerContract';
-import { discloseActionEffects } from '../support/actionEffectDisclosure';
 import { enforceRecommendationAnswerContract } from '../support/recommendationAnswerContract';
 
 const RECOVERY_STATUSES: ReadonlySet<string> = new Set([
@@ -232,7 +231,7 @@ export async function finalizeSuggestedNextActionsWithReport(
                   : { state: 'READY' as const, shownCount, expectedCount: 4, reasonCodes: [] };
     report.durationMs = nowMs() - startedAt;
     askSuggestedActionsPipelineDurationSeconds.observe({ mode }, report.durationMs / 1000);
-    return { result: discloseActionEffects({ ...result, suggestedNextActionsStatus }), report };
+    return { result: { ...result, suggestedNextActionsStatus }, report };
   };
 
   // 1. Nominations, each producer isolated and budget-checked (nonessential producers are the first to go).
