@@ -664,7 +664,7 @@ function OwnershipCostCategoriesBlock({
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
         {offersChoice && hasControls && (
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs" role="group" aria-label={`View ${block.title}`}>
+          <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
                 key={mode}
@@ -672,8 +672,10 @@ function OwnershipCostCategoriesBlock({
                 aria-pressed={preference === mode}
                 onClick={() => setPreference(mode)}
                 className={cn(
-                  'min-h-8 rounded-lg px-2.5 text-xs font-semibold transition-colors',
-                  preference === mode ? 'bg-teal-700 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50',
+                  'min-h-8 rounded-lg px-2.5 text-xs font-medium transition-all',
+                  preference === mode
+                    ? 'bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 hover:text-slate-950',
                 )}
               >
                 {mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}
@@ -697,7 +699,7 @@ function OwnershipCostCategoriesBlock({
                     return (
                       <div
                         key={row.id}
-                        className="rounded-xl border border-slate-200/80 bg-slate-50/55 px-3 py-2 transition-colors hover:border-teal-200 hover:bg-white"
+                        className="rounded-xl border border-slate-200/75 bg-slate-50/45 px-3.5 py-2.5 transition-colors hover:border-teal-200/80 hover:bg-white"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -820,7 +822,7 @@ function OwnershipCostPeriodsBlock({
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
         {offersChoice && hasControls && (
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs" role="group" aria-label={`View ${block.title}`}>
+          <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
                 key={mode}
@@ -828,8 +830,10 @@ function OwnershipCostPeriodsBlock({
                 aria-pressed={preference === mode}
                 onClick={() => setPreference(mode)}
                 className={cn(
-                  'min-h-8 rounded-lg px-2.5 text-xs font-semibold transition-colors',
-                  preference === mode ? 'bg-teal-700 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50',
+                  'min-h-8 rounded-lg px-2.5 text-xs font-medium transition-all',
+                  preference === mode
+                    ? 'bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 hover:text-slate-950',
                 )}
               >
                 {mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}

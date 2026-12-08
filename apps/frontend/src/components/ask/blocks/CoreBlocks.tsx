@@ -243,8 +243,8 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
               {isCaution ? 'Beyond Horizon' : 'Crossover Projected'}
             </span>
           </div>
-          <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
+          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
           {progressPct !== null && (
             <div aria-hidden="true" className="mt-2 max-w-sm rounded-xl border border-emerald-200/70 bg-white/80 px-3 py-1.5">
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
@@ -339,10 +339,10 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
     <section
       data-ownership-costs-summary={block.id}
       className={cn(
-        'relative w-full rounded-2xl border px-4 py-3 shadow-2xs sm:px-5',
+        'relative w-full rounded-2xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:px-5',
         isCaution
-          ? 'border-amber-200/90 bg-gradient-to-r from-amber-50/85 via-white to-teal-50/30'
-          : 'border-emerald-200/90 bg-gradient-to-r from-emerald-50/75 via-white to-teal-50/40',
+          ? 'border-amber-200/85 bg-gradient-to-br from-amber-50/55 via-white to-white'
+          : 'border-emerald-200/85 bg-gradient-to-br from-emerald-50/45 via-white to-white',
       )}
     >
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
@@ -374,8 +374,8 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
             )}
           </div>
 
-          <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
+          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {annualMatch && confirmedMatch && estimatedMatch && (
             annualVal === 0 && totalKnown === 0 && missingMatch ? (
@@ -393,37 +393,37 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
                 </span>
               </div>
             ) : (
-              <div aria-hidden="true" className="mt-2.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2">
-                <div className="grid grid-cols-3 gap-2">
+              <div aria-hidden="true" className="mt-3 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2.5 shadow-2xs">
+                <div className="grid grid-cols-3 gap-3 divide-x divide-slate-100">
                   <div>
                     <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Annual Total</span>
-                    <span className="mt-0.5 block text-xs font-extrabold tabular-nums text-slate-950 sm:text-sm">{annualMatch[1]}/yr</span>
+                    <span className="mt-0.5 block text-sm font-extrabold tabular-nums text-slate-950 sm:text-base">{annualMatch[1]}/yr</span>
                   </div>
-                  <div>
+                  <div className="pl-3">
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                       Confirmed / Observed
                     </span>
-                    <span className="mt-0.5 block text-xs font-extrabold tabular-nums text-emerald-900 sm:text-sm">
+                    <span className="mt-0.5 block text-sm font-extrabold tabular-nums text-emerald-900 sm:text-base">
                       {confirmedMatch[1]}
                       {confirmedPct !== null && <span className="ml-1 text-[11px] font-semibold text-emerald-700">({confirmedPct}%)</span>}
                     </span>
                   </div>
-                  <div>
+                  <div className="pl-3">
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                       Estimated
                     </span>
-                    <span className="mt-0.5 block text-xs font-extrabold tabular-nums text-amber-900 sm:text-sm">
+                    <span className="mt-0.5 block text-sm font-extrabold tabular-nums text-amber-900 sm:text-base">
                       {estimatedMatch[1]}
                       {estimatedPct !== null && <span className="ml-1 text-[11px] font-semibold text-amber-700">({estimatedPct}%)</span>}
                     </span>
                   </div>
                 </div>
                 {confirmedPct !== null && annualVal && annualVal > 0 && (
-                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className="bg-emerald-600 transition-all" style={{ width: `${confirmedPct}%` }} />
-                    <div className="bg-amber-400 transition-all" style={{ width: `${estimatedPct ?? 0}%` }} />
+                  <div className="mt-2 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="rounded-l-full bg-emerald-600 transition-all" style={{ width: `${confirmedPct}%` }} />
+                    <div className="rounded-r-full bg-amber-400 transition-all" style={{ width: `${estimatedPct ?? 0}%` }} />
                   </div>
                 )}
               </div>
@@ -531,8 +531,8 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
               {isCaution ? 'Above Expected Range' : isPositive ? 'Within Expected Range' : 'Quote Benchmark'}
             </span>
           </div>
-          <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
+          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
@@ -633,8 +633,8 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
             )}
           </div>
 
-          <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
+          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {countsMatch && confirmedGaps !== null && unclearCount !== null && missingEvidence !== null && (
             <div aria-hidden="true" className="mt-2.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2">
@@ -780,8 +780,8 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
             </span>
           </div>
 
-          <h3 className="mt-1 text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>
-          <BodyText className="mt-0.5 whitespace-pre-wrap text-xs leading-5 text-slate-700 sm:text-sm" body={block.body} />
+          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {isCareSummary && trackedPlants !== null && (
             <div aria-hidden="true" className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2">

@@ -19,9 +19,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { AskPresentationBlock } from '@/features/ask/types';
-import { ActionLink } from './blocks/context';
+import { collectActionEffects, splitActionEffect } from '@/features/ask/actionLabel';
+import type { AskAction, AskPresentationBlock } from '@/features/ask/types';
+import { ActionLink, AskBlockActionContext } from './blocks/context';
 import type { AskBlockRenderer } from './blocks/types';
+import { useContext } from 'react';
 
 type GroupedListBlockType = Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>;
 type GroupedItem = GroupedListBlockType['sections'][number]['items'][number];
@@ -69,14 +71,57 @@ export function resolveOwnershipCategoryIcon(keyOrTitle: string): LucideIcon {
 
 function resolveMissingCategoryDescription(item: GroupedItem): string {
   const raw = item.description?.trim() ?? '';
-  if (!raw || /^No usable current amount is recorded\.?$/i.test(raw)) {
+  const isBareLabelFragment = raw.length > 0 && !/[.!?]$/.test(raw) && raw.split(/\s+/).length <= 3;
+  if (!raw || /^No usable current amount is recorded\.?$/i.test(raw) || isBareLabelFragment) {
     return (
       MISSING_CATEGORY_HINTS[item.id] ??
       MISSING_TITLE_HINTS[item.title] ??
-      'Add or review your current record to include this category in your ownership cost total.'
+      (raw ? `${raw[0].toUpperCase()}${raw.slice(1)}.` : 'Add or review your current record to include this category in your ownership cost total.')
     );
   }
   return raw;
+}
+
+function ActionEffectLegend({ labels, className }: { labels: Iterable<string>; className?: string }) {
+  const effects = collectActionEffects(labels);
+  if (effects.length === 0) return null;
+  return (
+    <p className={cn('text-[11px] leading-5 text-slate-500', className)} data-ask-action-effect-legend="">
+      {effects.map((entry, index) => (
+        <span key={entry.text}>
+          {index > 0 ? ' · ' : ''}
+          <span className="font-medium text-slate-600">{entry.text}</span> {entry.effect}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function CompactWorkflowAction({ action }: { action: AskAction }) {
+  const workflowControls = useContext(AskBlockActionContext);
+  const parsed = splitActionEffect(action.label);
+  if (action.interactionType !== 'START_WORKFLOW' && action.interactionType !== 'OPEN_FILE_INTAKE') {
+    return <ActionLink action={action} />;
+  }
+  const supported = Boolean(workflowControls && (action.interactionType === 'OPEN_FILE_INTAKE' || (action.message && action.operationId)));
+  return (
+    <button
+      type="button"
+      disabled={!supported || workflowControls?.disabled}
+      title={parsed.effect ?? (supported ? undefined : 'This inline action is not available.')}
+      onClick={() => workflowControls?.invoke(action)}
+      className={cn(
+        'inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        action.style === 'PRIMARY'
+          ? 'bg-teal-700 text-white shadow-2xs hover:bg-teal-800'
+          : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50',
+      )}
+    >
+      <span>{parsed.text}</span>
+      {parsed.effect && <span className="sr-only"> · {parsed.effect}</span>}
+      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+    </button>
+  );
 }
 
 function formatMissingStatusLabel(status: string | null | undefined): string {
@@ -103,15 +148,16 @@ export function OwnershipCostMissingGrid({
 }) {
   const items = block.sections.flatMap((section) => section.items);
   const hasFooter = block.actions.length > 0;
+  const itemActionLabels = items.flatMap((item) => (item.actions ?? []).map((action) => action.label));
 
   return (
     <section
-      className="w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
+      className="w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
       data-ownership-cost-missing=""
       data-ownership-cost-list={block.id}
       aria-labelledby={`${block.id}-title`}
     >
-      <div className="flex flex-col gap-2 border-b border-slate-200/80 bg-gradient-to-r from-amber-50/70 via-white to-teal-50/35 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
+      <div className="flex flex-col gap-2 border-b border-slate-200/80 bg-gradient-to-r from-amber-50/55 via-white to-white px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-800">
             <AlertCircle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
@@ -201,15 +247,17 @@ export function OwnershipCostMissingGrid({
                 </div>
 
                 {actions.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 pl-12">
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pl-12 pt-1">
                     {actions.map((action) => {
+                      const parsed = splitActionEffect(action.label);
                       const isPrimary = action.style === 'PRIMARY';
-                      const isAddAction = /^add\b/i.test(action.label);
+                      const isAddAction = /^add\b/i.test(parsed.text);
                       return (
                         <button
                           key={action.id}
                           type="button"
                           disabled={disabled}
+                          title={parsed.effect ?? undefined}
                           onClick={() =>
                             onItemAction(
                               action.entityType ?? item.entityType,
@@ -220,17 +268,18 @@ export function OwnershipCostMissingGrid({
                             )
                           }
                           className={cn(
-                            'inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
+                            'inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
                             isPrimary
-                              ? 'bg-teal-700 text-white shadow-2xs hover:bg-teal-800'
-                              : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900',
+                              ? 'border border-teal-200 bg-teal-50/80 text-teal-900 hover:border-teal-700 hover:bg-teal-700 hover:text-white'
+                              : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950',
                           )}
                         >
                           {isAddAction && !isPrimary && (
-                            <Plus className="h-3 w-3 text-teal-700" aria-hidden="true" />
+                            <Plus className="h-3.5 w-3.5 shrink-0 text-teal-700" aria-hidden="true" />
                           )}
-                          <span>{action.label}</span>
-                          {isPrimary && <ArrowRight className="h-3 w-3" aria-hidden="true" />}
+                          <span>{parsed.text}</span>
+                          {parsed.effect && <span className="sr-only"> · {parsed.effect}</span>}
+                          {isPrimary && <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                         </button>
                       );
                     })}
@@ -240,6 +289,12 @@ export function OwnershipCostMissingGrid({
             );
           })}
         </ul>
+      )}
+
+      {itemActionLabels.some((label) => splitActionEffect(label).effect !== null) && (
+        <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-2 sm:px-5">
+          <ActionEffectLegend labels={itemActionLabels} />
+        </div>
       )}
 
       {hasFooter && (
@@ -303,11 +358,12 @@ export function OwnershipCostExpensesBlock({
           {block.actions.length > 0 && (
             <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:pl-0">
               {block.actions.map((action) => (
-                <ActionLink key={action.id} action={action} />
+                <CompactWorkflowAction key={action.id} action={action} />
               ))}
             </div>
           )}
         </div>
+        <ActionEffectLegend labels={block.actions.map((action) => action.label)} className="mt-2.5 border-t border-slate-100 pt-2 pl-12 sm:pl-0" />
       </section>
     );
   }
@@ -337,7 +393,7 @@ export function OwnershipCostExpensesBlock({
         {block.actions.length > 0 && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {block.actions.map((action) => (
-              <ActionLink key={action.id} action={action} />
+              <CompactWorkflowAction key={action.id} action={action} />
             ))}
           </div>
         )}
@@ -396,30 +452,35 @@ export function OwnershipCostExpensesBlock({
                 )}
                 {actions.length > 0 && (
                   <div className="flex items-center gap-1.5">
-                    {actions.map((action) => (
-                      <button
-                        key={action.id}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() =>
-                          onItemAction(
-                            action.entityType ?? item.entityType,
-                            action.entityId ?? item.id,
-                            action.message,
-                            action.operationId,
-                            action.interactionType,
-                          )
-                        }
-                        className={cn(
-                          'min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
-                          action.style === 'PRIMARY'
-                            ? 'bg-teal-700 text-white hover:bg-teal-800'
-                            : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-slate-50',
-                        )}
-                      >
-                        {action.label}
-                      </button>
-                    ))}
+                    {actions.map((action) => {
+                      const parsed = splitActionEffect(action.label);
+                      return (
+                        <button
+                          key={action.id}
+                          type="button"
+                          disabled={disabled}
+                          title={parsed.effect ?? undefined}
+                          onClick={() =>
+                            onItemAction(
+                              action.entityType ?? item.entityType,
+                              action.entityId ?? item.id,
+                              action.message,
+                              action.operationId,
+                              action.interactionType,
+                            )
+                          }
+                          className={cn(
+                            'min-h-8 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
+                            action.style === 'PRIMARY'
+                              ? 'border border-teal-200 bg-teal-50/80 text-teal-900 hover:border-teal-700 hover:bg-teal-700 hover:text-white'
+                              : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+                          )}
+                        >
+                          {parsed.text}
+                          {parsed.effect && <span className="sr-only"> · {parsed.effect}</span>}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -427,6 +488,13 @@ export function OwnershipCostExpensesBlock({
           );
         })}
       </ul>
+      <ActionEffectLegend
+        labels={[
+          ...block.actions.map((action) => action.label),
+          ...items.flatMap((item) => (item.actions ?? []).map((action) => action.label)),
+        ]}
+        className="border-t border-slate-100 bg-slate-50/50 px-4 py-2 sm:px-5"
+      />
     </section>
   );
 }

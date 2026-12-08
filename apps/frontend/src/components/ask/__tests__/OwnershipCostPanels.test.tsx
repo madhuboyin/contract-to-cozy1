@@ -296,4 +296,52 @@ describe('Ownership Cost conversational UI panels', () => {
       'MUTATE_RECORD',
     );
   });
+
+  it('keeps Coverage Gaps and Expenses action buttons concise while disclosing BICC-ANS-009 effects and polishing fragment descriptions', () => {
+    const missingBlock: Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }> = {
+      type: 'GROUPED_LIST',
+      id: 'ownership-cost-missing',
+      title: 'Information that could improve this total',
+      description: 'These categories are applicable or unresolved, but no amount is currently included.',
+      sections: [
+        {
+          id: 'missing',
+          title: 'Missing or stale categories',
+          count: 1,
+          items: [
+            {
+              id: 'ROUTINE_MAINTENANCE',
+              title: 'Routine maintenance',
+              description: 'maintenance cost',
+              status: 'MISSING',
+              tone: 'CAUTION',
+              meta: [],
+              actions: [
+                {
+                  id: 'fix-ROUTINE_MAINTENANCE',
+                  label: 'Review maintenance · reads current records',
+                  message: 'Show my maintenance status.',
+                  operationId: 'MAINTENANCE_STATUS',
+                  interactionType: 'CONVERSATION_CONTINUE',
+                  style: 'PRIMARY',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      filters: [],
+      actions: [],
+    };
+
+    const { container } = renderGroupedList(missingBlock);
+    expect(
+      screen.getByText('Complete or schedule maintenance tasks to include routine upkeep costs.'),
+    ).toBeVisible();
+    const reviewBtn = screen.getByRole('button', { name: 'Review maintenance · reads current records' });
+    expect(reviewBtn).toHaveAttribute('title', 'reads current records');
+    expect(container.querySelector('[data-ask-action-effect-legend]')).toHaveTextContent(
+      'Review maintenance reads current records',
+    );
+  });
 });
