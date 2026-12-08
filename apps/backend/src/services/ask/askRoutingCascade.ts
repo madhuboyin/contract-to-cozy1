@@ -45,7 +45,8 @@ function candidatesNearTheBest<T extends { confidence: number; operationId: AskO
   return readable.filter((candidate) => candidate.confidence >= best * PLAUSIBLE_OPTION_RATIO);
 }
 
-const TYPED_STARTER_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['SEASONAL_HOME_CARE']);
+// Notifications and their settings are launch-and-typed reads that are not message-routable, so no governed rule exists for them; the bell's "What's new?" must still be claimed, not sent to "which did you mean?".
+const TYPED_STARTER_OPERATIONS: ReadonlySet<AskOperationId> = new Set<AskOperationId>(['SEASONAL_HOME_CARE', 'NOTIFICATIONS_OVERVIEW', 'NOTIFICATION_SETTINGS_OVERVIEW']);
 
 // Small talk about the person, not the home ("how is my day going", "how are you", "thanks"). Short whole-message phrases only. The local classifier read
 // "how is my day going" as the Home Record export status at 0.46; with nothing to match, it stays with the fallback, which answers honestly that the home
