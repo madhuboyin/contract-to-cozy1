@@ -282,3 +282,14 @@ Findings and what was done (FRD revision 1.542):
 Also reported by the owner during this run: every button carried an effect suffix ("· reads current records", "· updates a home record after confirmation"). Removed at the source (see FRD 1.542). Confirmed in this run: "What's new?" (NT-01) and the notification settings prompt (NT-05) reach their operations.
 
 Not re-run in a browser after these fixes.
+
+### Library rerun after the fixes (December 7, 2026)
+
+The same 119 cases (121 messages) were rerun in one conversation on the build with the revision 1.542 fixes. A sign-in expired once, at the last case (NT-05), which was then sent again in the same conversation and answered.
+
+- Operations: all 85 prompts with a named operation reached it, 0 mismatches (82 of 103 before). SM-07 is left as it is by owner decision and was not counted.
+- The six fixed prompts: MP-06 reaches `DIY_TEMPLATE_BROWSE` (answered); MP-15 and MP-16 reach `INSPECTION_REPORT_FINDINGS` and `INSPECTION_REPORT_COMPARE` and answer "Choose a report first" because this home has no inspection report to open (not applicable, as expected); PM-16 reaches `REFINANCE_RATE_MONITOR` and asks for the rate threshold; SC-11 reaches `CAPITAL_ITEM_FUNDING_GOAL` and SC-13 reaches `ITEM_RESERVE_ALLOCATION`, both answered.
+- Buttons: no button or suggestion chip in the conversation carried an effect suffix ("· reads current records", "· updates a home record after confirmation" and the rest).
+- FU-04 and FU-05, which timed out and failed in the first run, were answered this time (answered, answered with limits).
+- Final statuses: 65 answered, 31 answered with limits, 11 asked which was meant, 5 not applicable, 2 needed context, 2 out of scope, 1 needed confirmation, 1 blocked. Slowest message 9.0 seconds.
+- Not run: ACTION and SELECTOR rows, the prose-only rows, and buyer-journey prompts (no buyer account).
