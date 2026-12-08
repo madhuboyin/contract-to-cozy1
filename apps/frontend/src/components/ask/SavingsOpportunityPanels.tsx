@@ -138,7 +138,7 @@ export function RecurringCostsGrid({
               key={item.id}
               data-ask-task-id={item.id}
               className={cn(
-                'group relative flex min-h-[6rem] items-center justify-between gap-3.5 px-4 py-3.5 transition-colors hover:bg-slate-50/70 sm:px-5',
+                'group relative flex min-h-[6rem] flex-wrap items-center justify-between gap-x-3.5 gap-y-2 px-4 py-3.5 transition-colors hover:bg-slate-50/70 sm:px-5',
                 items.length > 1 && 'md:border-b md:border-slate-100 md:[&:nth-child(odd)]:border-r',
                 items.length > 1 &&
                   index >= items.length - (items.length % 2 || 2) &&
@@ -146,7 +146,7 @@ export function RecurringCostsGrid({
                 positive ? 'bg-emerald-50/20' : !isSetUp ? 'bg-slate-50/25' : 'bg-white',
               )}
             >
-              <div className="flex min-w-0 flex-1 items-start gap-3">
+              <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -218,7 +218,7 @@ export function RecurringCostsGrid({
               </div>
 
               {primaryAction && (
-                <div className="shrink-0">
+                <div className="min-w-0 max-w-full">
                   <button
                     type="button"
                     disabled={disabled}
@@ -232,7 +232,7 @@ export function RecurringCostsGrid({
                       )
                     }
                     className={cn(
-                      'inline-flex min-h-9 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
+                      'inline-flex min-h-9 max-w-full items-center gap-1 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors disabled:opacity-50',
                       primaryAction.style === 'PRIMARY'
                         ? 'bg-teal-700 text-white shadow-2xs hover:bg-teal-800'
                         : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/40 hover:text-teal-900',
