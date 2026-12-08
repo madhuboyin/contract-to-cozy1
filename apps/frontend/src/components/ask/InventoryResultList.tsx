@@ -3,7 +3,8 @@
 import { sectionHasNextPage } from '@/features/ask/collectionStatus';
 import { useCalmAnswer, useCalmChrome } from './blocks/calmContext';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { ChevronRight, ExternalLink, Loader2, X } from 'lucide-react';
+import { ArrowUpDown, CheckCircle2, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react';
+import { collectActionEffects, splitActionEffect } from '@/features/ask/actionLabel';
 import type { AskItemActionInteractionType, AskPresentationBlock } from '@/features/ask/types';
 import { ResultViewContext } from '@/features/ask/useResultView';
 import { api } from '@/lib/api/client';
@@ -71,10 +72,38 @@ function compactStatus(value: string | null | undefined, warrantyResult: boolean
 }
 
 function usefulMeta(item: Item, sharedScope: string | null): string[] {
-  return item.meta.filter((value, index) => {
-    if (!value || /^not recorded$/i.test(value)) return false;
-    return !(index === 0 && sharedScope && value.trim().toLowerCase() === sharedScope);
-  });
+  return item.meta
+    .filter((value, index) => {
+      if (!value || /^not recorded$/i.test(value)) return false;
+      return !(index === 0 && sharedScope && value.trim().toLowerCase() === sharedScope);
+    })
+    .map((value, index) => (index === 0 && /^[a-z]/.test(value) ? `${value[0].toUpperCase()}${value.slice(1)}` : value));
+}
+
+function splitMetaTiers(meta: string[]): { primary: string[]; missing: string[]; verified: boolean } {
+  const primary: string[] = [];
+  const missing: string[] = [];
+  let verified = false;
+  for (const token of meta) {
+    if (/^verified record$/i.test(token)) {
+      verified = true;
+    } else if (/not recorded$/i.test(token)) {
+      missing.push(token);
+    } else {
+      primary.push(token);
+    }
+  }
+  return { primary, missing, verified };
+}
+
+function statusPillTone(label: string): { pill: string; dot: string | null } {
+  if (/^(?:Recorded|Good|Excellent|New)$/i.test(label)) {
+    return { pill: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200/80', dot: 'bg-emerald-500' };
+  }
+  if (/^(?:No coverage recorded|Conflicting records|Fair|Aging|Poor|Needs attention|Replace soon)$/i.test(label)) {
+    return { pill: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80', dot: 'bg-amber-500' };
+  }
+  return { pill: 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200/70', dot: null };
 }
 
 export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, disabled, onAction, onAccessLost, onClose, backLabel }: {
@@ -219,20 +248,127 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
   };
 
   return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-    <div className="border-b border-slate-100 p-4">
+    <div className={cn('border-b border-slate-100 p-4', calm && 'border-b-0 pb-2 pt-3')}>
       <h3 className="font-semibold text-slate-950">{block.title}</h3>
       {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
       {block.filters.length > 0 && (calm
-        // ACUI I-2: the two filter dimensions (status, category) and the way back are shown as separate quiet groups, so it is clear which
-        // chip replaces which. An older result without the id prefixes falls back to one group.
-        ? <div className="mt-2 space-y-1" data-inventory-filters="">
-          {([['status-', 'Inventory status filters'], ['category-', 'Inventory category filters'], ['clear-', 'Clear inventory filters']] as const).map(([prefix, label]) => {
-            const group = block.filters.filter((filter) => filter.id.startsWith(prefix));
-            return group.length > 0 ? <div key={prefix} className="flex flex-wrap gap-0.5" role="group" aria-label={label}>{group.map((filter) => <button key={filter.id} type="button" disabled={disabled || filter.active} aria-pressed={prefix === 'clear-' ? undefined : filter.active}
-              onClick={() => onFilter(filter.message)} className={cn('min-h-8 rounded-md px-2.5 py-1 text-sm disabled:opacity-100', filter.active ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900', prefix === 'clear-' && 'underline underline-offset-2')}>{filter.label}</button>)}</div> : null;
-          })}
-          {block.filters.some((filter) => !/^(?:status|category|clear)-/.test(filter.id)) && <div className="flex flex-wrap gap-0.5" role="group" aria-label="Inventory filters">{block.filters.filter((filter) => !/^(?:status|category|clear)-/.test(filter.id)).map((filter) => <button key={filter.id} type="button" disabled={disabled || filter.active} aria-pressed={filter.active} onClick={() => onFilter(filter.message)} className={cn('min-h-8 rounded-md px-2.5 py-1 text-sm disabled:opacity-100', filter.active ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900')}>{filter.label}</button>)}</div>}
-        </div>
+        // ACUI I-2: status filters, category filters, sort order, and clear live in a compact, clearly structured toolbar
+        // so the homeowner can scan and refine without three unlabelled rows pushing the inventory table off-screen.
+        ? (() => {
+          const statusFilters = block.filters.filter((filter) => filter.id.startsWith('status-'));
+          const categoryFilters = block.filters.filter((filter) => filter.id.startsWith('category-'));
+          const orderFilters = block.filters.filter((filter) => filter.id.startsWith('order-'));
+          const clearFilters = block.filters.filter((filter) => filter.id.startsWith('clear-'));
+          const otherFilters = block.filters.filter((filter) => !/^(?:status|category|order|clear)-/.test(filter.id));
+          const activeOrder = orderFilters.find((filter) => filter.active) ?? orderFilters[0];
+          return (
+            <div className="mt-1 space-y-2.5" data-inventory-filters="">
+              {(statusFilters.length > 0 || orderFilters.length > 0 || clearFilters.length > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {statusFilters.length > 0 && (
+                    <div className="inline-flex flex-wrap items-center gap-0.5 rounded-xl bg-slate-100/90 p-1" role="group" aria-label="Inventory status filters">
+                      {statusFilters.map((filter) => (
+                        <button
+                          key={filter.id}
+                          type="button"
+                          disabled={disabled || filter.active}
+                          aria-pressed={filter.active}
+                          onClick={() => onFilter(filter.message)}
+                          className={cn(
+                            'min-h-8 rounded-lg px-3 py-1 text-xs font-medium transition-all disabled:opacity-100',
+                            filter.active
+                              ? 'bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80'
+                              : 'text-slate-600 hover:text-slate-950',
+                          )}
+                        >
+                          {filter.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {orderFilters.length > 0 && (
+                      <label className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 text-xs text-slate-500 shadow-2xs transition-colors focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/15 hover:border-slate-300">
+                        <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                        <span className="font-medium text-slate-500">Sort</span>
+                        <select
+                          aria-label="Sort inventory items"
+                          disabled={disabled}
+                          value={activeOrder?.id ?? ''}
+                          onChange={(event) => {
+                            const next = orderFilters.find((option) => option.id === event.target.value);
+                            if (next && !next.active) onFilter(next.message);
+                          }}
+                          className="cursor-pointer bg-transparent py-1 pr-1 text-xs font-semibold text-slate-800 outline-none disabled:cursor-not-allowed"
+                        >
+                          {orderFilters.map((filter) => (
+                            <option key={filter.id} value={filter.id}>{filter.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {clearFilters.length > 0 && (
+                      <div className="flex items-center" role="group" aria-label="Clear inventory filters">
+                        {clearFilters.map((filter) => (
+                          <button
+                            key={filter.id}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => onFilter(filter.message)}
+                            className="min-h-8 rounded-lg px-2.5 py-1 text-xs font-medium text-teal-800 underline underline-offset-2 transition-colors hover:bg-teal-50 hover:text-teal-950"
+                          >
+                            {filter.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {categoryFilters.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Inventory category filters">
+                  <span className="mr-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">Category</span>
+                  {categoryFilters.map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      disabled={disabled || filter.active}
+                      aria-pressed={filter.active}
+                      onClick={() => onFilter(filter.message)}
+                      className={cn(
+                        'min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-100',
+                        filter.active
+                          ? 'border-teal-200 bg-teal-50/90 font-semibold text-teal-900'
+                          : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900',
+                      )}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {otherFilters.length > 0 && (
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Inventory filters">
+                  {otherFilters.map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      disabled={disabled || filter.active}
+                      aria-pressed={filter.active}
+                      onClick={() => onFilter(filter.message)}
+                      className={cn(
+                        'min-h-8 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-100',
+                        filter.active ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
+                      )}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()
         : <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Inventory filters">
           {block.filters.map((filter) => <button key={filter.id} type="button" aria-pressed={filter.active}
             onClick={() => onFilter(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
@@ -241,36 +377,115 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
     {block.sections.map((section) => {
       const offset = section.offset ?? 0;
       const visible = controls?.view.visibleCounts[section.id] ?? 5;
+      const renderedItems = section.items.slice(0, controls ? visible : section.items.length);
       const normalizedSectionTitle = section.title.replace(/\s*·.*$/, '').trim().toLowerCase();
       const sharedScope = section.items.length > 0 && section.items.every((item) => item.meta[0]?.trim().toLowerCase() === normalizedSectionTitle) ? normalizedSectionTitle : null;
       const warrantyResult = section.items.some((item) => Boolean(item.status && WARRANTY_STATES.has(item.status)));
       const showDetailsColumn = section.items.some((item) => usefulMeta(item, sharedScope).length > 0);
-      return <div key={section.id} className="border-b border-slate-100 p-4">
+      const sectionActionEffects = collectActionEffects(
+        renderedItems.flatMap((item) =>
+          (item.actions ?? [])
+            .filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === REVIEW_COVERAGE_ACTION_ID || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)))
+            .map((action) => action.label),
+        ),
+      );
+      return <div key={section.id} className={cn('border-b border-slate-100 p-4', calm && 'border-b-0 pt-2')}>
         <h4 className="font-semibold">{section.title} · {section.count}</h4>
         {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No matching items.</p>}
-        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
+        <div className="mt-2.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <table className="block w-full text-left text-sm md:table" aria-label={`${section.title} inventory items`}>
-            <thead className="hidden bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 md:table-header-group">
-              <tr><th scope="col" className="px-3 py-2.5">Item</th>{showDetailsColumn && <th scope="col" className="px-3 py-2.5">Details</th>}<th scope="col" className="px-3 py-2.5">{warrantyResult ? 'Warranty' : 'Condition'}</th><th scope="col" className="px-3 py-2.5"><span className="sr-only">Next step and details</span></th></tr>
+            <thead className="hidden border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 md:table-header-group">
+              <tr>
+                <th scope="col" className="px-4 py-2.5 md:w-[23%] md:min-w-[165px]">Item</th>
+                {showDetailsColumn && <th scope="col" className="px-4 py-2.5">Details</th>}
+                <th scope="col" className="px-4 py-2.5 md:w-[13%] md:whitespace-nowrap">{warrantyResult ? 'Warranty' : 'Condition'}</th>
+                <th scope="col" className="px-4 py-2.5 md:w-[1%] md:whitespace-nowrap"><span className="sr-only">Next step and details</span></th>
+              </tr>
             </thead>
-            <tbody className="block divide-y divide-slate-200 bg-white md:table-row-group">
-          {section.items.slice(0, controls ? visible : section.items.length).map((item) => {
+            <tbody className="block divide-y divide-slate-100 bg-white md:table-row-group">
+          {renderedItems.map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
             const directActions = (item.actions ?? []).filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === REVIEW_COVERAGE_ACTION_ID || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)));
             const meta = usefulMeta(item, sharedScope);
-            return <tr key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('block p-3 outline-offset-2 md:table-row md:p-0', selected && 'bg-teal-50')}>
-              <th scope="row" className="block md:table-cell md:px-3 md:py-3 md:align-top">
-                <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left md:min-h-0 md:py-1 font-semibold text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
-                {item.description && <p className="font-normal text-xs leading-5 text-slate-500">{item.description}</p>}
+            const { primary: primaryMeta, missing: missingMeta, verified } = splitMetaTiers(meta);
+            const statusText = compactStatus(item.status, warrantyResult);
+            const statusTone = statusPillTone(statusText);
+            return <tr key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('block p-3.5 outline-offset-2 transition-colors hover:bg-slate-50/70 md:table-row md:p-0', selected && 'bg-teal-50/60 hover:bg-teal-50/80')}>
+              <th scope="row" className="block md:table-cell md:px-4 md:py-3.5 md:align-middle">
+                <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline md:min-h-0 md:py-0.5">{item.title}</button>
+                {item.description && <p className="mt-0.5 text-xs font-normal leading-5 text-slate-500">{item.description}</p>}
               </th>
-              {showDetailsColumn && <td className="mt-1 block text-slate-600 md:mt-0 md:table-cell md:px-3 md:py-3 md:align-top"><span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Details:</span>{meta.length > 0 ? meta.join(' · ') : '—'}</td>}
-              <td className="mt-1 block md:mt-0 md:table-cell md:px-3 md:py-3 md:align-top"><span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">{warrantyResult ? 'Warranty' : 'Condition'}:</span><span className="text-xs font-semibold text-slate-600">{compactStatus(item.status, warrantyResult)}</span></td>
-              <td className="mt-2 block md:mt-0 md:table-cell md:px-3 md:py-3 md:text-right md:align-top"><div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:justify-end">{directActions.length > 0 && onAction && directActions.map((action) => <button key={action.id} type="button" disabled={disabled} onClick={() => onAction(item.entityType, item.id, action.message, action.operationId, action.interactionType)} className={cn('inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60', action.id === COMPLETE_MISSING_DETAILS_ACTION_ID ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50')}>{action.label}</button>)}<button type="button" aria-label={`View details for ${item.title}`} onClick={() => openDetail(item)} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-teal-800 hover:bg-teal-50"><ChevronRight className={cn('h-4 w-4 transition-transform', detailItemId === item.id && 'rotate-90')} aria-hidden="true" /></button></div></td>
+              {showDetailsColumn && (
+                <td className="mt-1.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-middle">
+                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Details:</span>
+                  {meta.length === 0 ? <span className="text-slate-400">—</span> : (
+                    <div className="space-y-0.5">
+                      {primaryMeta.length > 0 && <p className="text-[13px] leading-5 text-slate-700">{primaryMeta.join(' · ')}</p>}
+                      {(missingMeta.length > 0 || verified) && (
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-5 text-slate-400">
+                          {missingMeta.length > 0 && <span>{missingMeta.join(' · ')}</span>}
+                          {verified && (
+                            <span className="inline-flex items-center gap-1 font-medium text-emerald-700/90">
+                              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />Verified record
+                            </span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </td>
+              )}
+              <td className="mt-1.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-middle md:whitespace-nowrap">
+                <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">{warrantyResult ? 'Warranty' : 'Condition'}:</span>
+                <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', statusTone.pill)}>
+                  {statusTone.dot && <span className={cn('h-1.5 w-1.5 rounded-full', statusTone.dot)} aria-hidden="true" />}
+                  {statusText}
+                </span>
+              </td>
+              <td className="mt-2.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:text-right md:align-middle md:whitespace-nowrap">
+                <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap md:justify-end">
+                  {directActions.length > 0 && onAction && directActions.map((action) => {
+                    const parsed = splitActionEffect(action.label);
+                    const isPrimaryRowAction = action.id === COMPLETE_MISSING_DETAILS_ACTION_ID;
+                    return (
+                      <button
+                        key={action.id}
+                        type="button"
+                        disabled={disabled}
+                        title={parsed.effect ?? undefined}
+                        onClick={() => onAction(item.entityType, item.id, action.message, action.operationId, action.interactionType)}
+                        className={cn(
+                          'inline-flex min-h-9 items-center whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                          isPrimaryRowAction
+                            ? (calm
+                              ? 'border border-teal-200 bg-teal-50/80 text-teal-900 hover:border-teal-700 hover:bg-teal-700 hover:text-white'
+                              : 'bg-teal-700 text-white hover:bg-teal-800')
+                            : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950',
+                        )}
+                      >
+                        {parsed.text}
+                        {parsed.effect && <span className="sr-only"> · {parsed.effect}</span>}
+                      </button>
+                    );
+                  })}
+                  <button type="button" aria-label={`View details for ${item.title}`} onClick={() => openDetail(item)} className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-800"><ChevronRight className={cn('h-4 w-4 transition-transform', detailItemId === item.id && 'rotate-90 text-teal-800')} aria-hidden="true" /></button>
+                </div>
+              </td>
             </tr>;
           })}
             </tbody>
           </table>
         </div>
+        {sectionActionEffects.length > 0 && (
+          <p className="mt-2 text-[11px] leading-5 text-slate-500" data-ask-action-effect-legend="">
+            {sectionActionEffects.map((entry, index) => (
+              <span key={entry.text}>
+                {index > 0 ? ' · ' : ''}
+                <span className="font-medium text-slate-600">{entry.text}</span> {entry.effect}
+              </span>
+            ))}
+          </p>
+        )}
         {controls && visible < section.items.length && <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-teal-800" onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 5) } }))}>Show more {section.title.toLowerCase()} items ({offset + Math.min(visible, section.items.length)} of {section.count} reached)</button>}
         {(offset > 0 || sectionHasNextPage(block, section) || section.count > offset + section.items.length) && <nav className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" aria-label={`${section.title} pages`}>
           <p className="text-xs text-slate-500">{calmChrome ? 'Showing' : 'Server results'} {section.items.length ? offset + 1 : 0}–{offset + section.items.length} of {section.count}</p>

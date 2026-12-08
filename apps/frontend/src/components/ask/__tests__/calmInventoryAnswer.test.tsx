@@ -103,4 +103,46 @@ describe('calm Inventory filters', () => {
     await screen.findByRole('button', { name: /Add an item/ });
     expect(screen.queryByRole('group', { name: /Inventory .*filters/ })).toBeNull();
   });
+
+  it('renders ordering filters as a compact Sort select and dispatches the chosen ordering', async () => {
+    window.localStorage.setItem(CALM_ANSWERS_STORAGE_KEY, '1');
+    card(withFilters([
+      ...filters('ALL', null),
+      { id: 'order-recorded', label: 'As recorded', message: 'Now show them in the order recorded', active: true },
+      { id: 'order-name', label: 'A to Z', message: 'Now show them by name', active: false },
+    ]));
+    const select = await screen.findByRole('combobox', { name: 'Sort inventory items' });
+    expect(select).toHaveValue('order-recorded');
+    fireEvent.change(select, { target: { value: 'order-name' } });
+    expect(askMock).toHaveBeenCalledWith('Now show them by name', undefined, { sourceExecutionId: 'execution' });
+  });
+
+  it('keeps row action buttons concise while disclosing BICC-ANS-009 effects in accessible text and one table legend', async () => {
+    window.localStorage.setItem(CALM_ANSWERS_STORAGE_KEY, '1');
+    const list = blocks();
+    (list[1] as { sections: Array<{ items: unknown[] }> }).sections[0].items = [
+      {
+        id: 'i1', title: 'Water heater', meta: ['plumbing', 'Brand/model not recorded', 'Verified record'], status: 'UNKNOWN', entityType: 'INVENTORY_ITEM',
+        actions: [
+          { id: 'complete-missing-details', label: 'Add missing details · updates a home record after confirmation', message: 'Complete the missing details for this inventory item.', style: 'PRIMARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' },
+          { id: 'review-coverage-information', label: 'Review coverage information · reads current records', message: 'Review coverage information for this inventory item.', style: 'SECONDARY', interactionType: 'CONVERSATION_CONTINUE', operationId: 'COVERAGE_GAPS' },
+        ],
+      },
+      {
+        id: 'i2', title: 'Oven range', meta: ['Kitchen', 'Brand/model not recorded', 'Verified record'], status: 'ITEM_WARRANTY_LINKED', entityType: 'INVENTORY_ITEM',
+        actions: [
+          { id: 'complete-missing-details', label: 'Add missing details · updates a home record after confirmation', message: 'Complete the missing details for this inventory item.', style: 'PRIMARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' },
+        ],
+      },
+    ];
+    const { container } = card(execution(list));
+    const buttons = await screen.findAllByRole('button', { name: /Add missing details/ });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAttribute('title', 'updates a home record after confirmation');
+    expect(buttons[0]).toHaveAccessibleName('Add missing details · updates a home record after confirmation');
+    const legend = container.querySelector('[data-ask-action-effect-legend]');
+    expect(legend).toHaveTextContent('Add missing details updates a home record after confirmation');
+    expect(legend).toHaveTextContent('Review coverage information reads current records');
+    expect(screen.getByText('Plumbing')).toBeInTheDocument();
+  });
 });
