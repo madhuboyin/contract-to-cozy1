@@ -1444,7 +1444,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "NOTIFICATIONS_OVERVIEW",
   "confidence": 0.95,
   "order": 103,
-  "hash": "a6a6f8577d89fe23",
+  "hash": "1020bdf2f220440c",
   "condition": "isNotificationsOverviewRequest(message)",
   "references": [
    "support/notificationConversation.ts:SETTINGS_WORDS",

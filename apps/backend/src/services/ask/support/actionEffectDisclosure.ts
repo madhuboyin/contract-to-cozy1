@@ -28,7 +28,9 @@ function disclose(value: unknown): unknown {
   const own: Record<string, unknown> = interactionType && label && !label.includes(EFFECT_MARKER)
     ? { ...record, label: `${label}${EFFECT_MARKER}${suffixFor(interactionType, id)}` }
     : { ...record };
-  for (const [key, nested] of Object.entries(own)) if (key !== 'label') own[key] = disclose(nested);
+  // The suggestion chips under the composer are short prompts, not buttons that act: every write they lead to ends in its own
+  // confirmation card, so the effect suffix stays on the in-answer actions and off the chips.
+  for (const [key, nested] of Object.entries(own)) if (key !== 'label' && key !== 'suggestedNextActions') own[key] = disclose(nested);
   return own;
 }
 

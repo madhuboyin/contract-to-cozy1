@@ -29,3 +29,9 @@ test('a complete answer with no nominated action stays action-free rather than m
   assert.deepEqual(finalized.result.suggestedNextActions, []);
   assert.deepEqual(finalized.result.blocks[0].actions, []);
 });
+
+test('suggestion chips keep their plain label; in-answer actions still carry the effect', () => {
+  const governed = discloseActionEffects({ ...result([action('review', 'CONVERSATION_CONTINUE')]), suggestedNextActions: [action('chip', 'CONVERSATION_CONTINUE', 'Review the status board')] });
+  assert.equal(governed.suggestedNextActions[0].label, 'Review the status board');
+  assert.match(governed.blocks[0].actions[0].label, /reads current records/);
+});

@@ -231,3 +231,14 @@ test('an event title that looks like a code is a record value, not Ask copy, and
   assert.equal(validated.status, 'ANSWERED', JSON.stringify(trust.reasonCodes));
   assert.deepEqual(validated.blocks.find((block) => block.id === 'home-timeline-events').items.map((item) => item.label), ['HVAC_FILTER_CHANGE', 'Roof check']);
 });
+
+test('a quoted event title narrows the answer to that entry; an unmatched title keeps the whole timeline', () => {
+  const one = homeTimelineFromView(events(), 'p1', 'u1', true, 'Kitchen remodel');
+  const summary = one.blocks.find((b) => b.type === 'SUMMARY');
+  assert.match(summary.title, /Timeline entry: Kitchen remodel/);
+  const track = one.blocks.find((b) => b.type === 'TIMELINE');
+  assert.equal(JSON.stringify(track).includes('Home inspection'), false);
+  assert.equal(JSON.stringify(track).includes('Kitchen remodel'), true);
+  const all = homeTimelineFromView(events(), 'p1', 'u1', true, 'No such event');
+  assert.match(all.blocks.find((b) => b.type === 'SUMMARY').title, /events on the home timeline/);
+});

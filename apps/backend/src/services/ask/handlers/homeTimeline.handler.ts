@@ -125,13 +125,25 @@ const logEventBlock = (propertyId: string): AskPresentationBlock => ({
   }] }], actions: [],
 });
 
-export function homeTimelineFromView(allEvents: readonly TimelineEventView[], propertyId: string, userId: string, canManage = false): AskOperationResult {
+// A quoted title in the question ("Show me the timeline entry “QA test event - gutter check”") names one event.
+export function quotedTimelineTitle(message: string | undefined | null): string | null {
+  const match = /[“"‘']([^”"’']{3,120})[”"’']/.exec(message ?? '');
+  return match ? match[1].trim() : null;
+}
+const normalizeTitle = (value: string) => value.toLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim();
+
+export function homeTimelineFromView(allEvents: readonly TimelineEventView[], propertyId: string, userId: string, canManage = false, focusTitle: string | null = null): AskOperationResult {
   const boundary: AskPresentationBlock = {
     type: 'BOUNDARY', id: 'home-timeline-boundary', title: 'History as recorded',
     body: 'Events are shown as they were recorded, with how well each is verified and how precise its date is. Unverified and inferred events have not been confirmed. Private events recorded by other household members are not shown.',
     severity: 'INFO', suggestions: [],
   };
-  const events = allEvents.filter((event) => event.visibility !== 'PRIVATE' || event.createdById === userId);
+  const visible = allEvents.filter((event) => event.visibility !== 'PRIVATE' || event.createdById === userId);
+  // Only narrow when the quoted title matches an event; otherwise show the whole timeline rather than an empty answer.
+  const wanted = focusTitle ? normalizeTitle(focusTitle) : '';
+  const focused = wanted ? visible.filter((event) => normalizeTitle(event.title ?? '') === wanted) : [];
+  const events = focused.length ? focused : visible;
+  const focusLabel = focused.length ? focusTitle : null;
   if (!events.length) {
     return {
       status: 'ANSWERED', reasonCode: 'HOME_TIMELINE_EMPTY',
@@ -147,7 +159,7 @@ export function homeTimelineFromView(allEvents: readonly TimelineEventView[], pr
   const disputed = events.filter((event) => event.verificationStatus === 'DISPUTED').length;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'home-timeline-summary',
-    title: `${events.length} event${events.length === 1 ? '' : 's'} on the home timeline`,
+    title: focusLabel ? `${events.length === 1 ? 'Timeline entry' : `${events.length} timeline entries`}: ${focusLabel}` : `${events.length} event${events.length === 1 ? '' : 's'} on the home timeline`,
     body: [
       `${verified} confirmed or verified by evidence.`,
       disputed ? `${disputed} ${disputed === 1 ? 'is' : 'are'} disputed.` : null,
@@ -214,11 +226,11 @@ export function homeTimelineFromView(allEvents: readonly TimelineEventView[], pr
   return { status: 'ANSWERED', reasonCode: 'HOME_TIMELINE_READY', blocks, suggestions: [] };
 }
 
-async function homeTimelineResult(propertyId: string, userId: string, knownRole?: HouseholdRole): Promise<AskOperationResult> {
+async function homeTimelineResult(propertyId: string, userId: string, knownRole?: HouseholdRole, message?: string | null): Promise<AskOperationResult> {
   // The role is resolved first because the listing applies the caller's record visibility to any linked records it returns.
   const access = knownRole ? { role: knownRole } : await ensurePropertyAccess(userId, propertyId);
   const { events } = await new HomeEventsService().listHomeEvents(propertyId, { limit: HOME_TIMELINE_ASK_LIMIT }, access.role);
-  return homeTimelineFromView(events, propertyId, userId, access.role !== HouseholdRole.VIEWER);
+  return homeTimelineFromView(events, propertyId, userId, access.role !== HouseholdRole.VIEWER, quotedTimelineTitle(message));
 }
 
-registerCapabilityHandler('home-timeline.events', async (envelope, deps) => homeTimelineResult(envelope.propertyId!, envelope.userId, deps.propertyAccess?.role));
+registerCapabilityHandler('home-timeline.events', async (envelope, deps) => homeTimelineResult(envelope.propertyId!, envelope.userId, deps.propertyAccess?.role, envelope.message));
