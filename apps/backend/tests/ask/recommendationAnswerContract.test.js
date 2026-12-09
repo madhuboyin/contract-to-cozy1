@@ -21,10 +21,18 @@ test('ANS-011 registry is exactly the decision-analysis operations that derive R
 test('recommendations disclose actual evidence, assumptions, uncertainty, tradeoffs and professional boundaries', () => {
   const governed = enforceRecommendationAnswerContract(base(), 'REPLACEMENT_GUIDANCE');
   const disclosure = governed.blocks.at(-1);
-  assert.match(disclosure.body, /Furnace record \(Home inventory, as of 2026-11-01/);
+  assert.match(disclosure.body, /Furnace record \(Home inventory\); all as of Nov 1, 2026/);
   assert.match(disclosure.body, /recorded condition is current/);
   assert.match(disclosure.body, /uncertainty and tradeoffs/i);
   assert.match(disclosure.body, /qualified inspector.*professional/i);
+});
+
+test('evidence drops internal ids and says a shared date once', () => {
+  const input = base();
+  input.blocks[2].items = ['Break-Even', 'Property latest appraisal', 'Ownership-cost snapshot: cmxdu2bc102r1xzxw07sp4irr', 'Ownership-cost forecast: b051304a39387f16880f656b017d3257ec'].map((label) => ({ label, source: 'Break-Even', observedAt: '2026-12-08T03:27:21.371Z' }));
+  const body = enforceRecommendationAnswerContract(input, 'BREAK_EVEN_ANALYSIS').blocks.at(-1).body;
+  assert.doesNotMatch(body, /cmxdu2|b051304|T03:27/);
+  assert.equal((body.match(/Dec 8, 2026/g) || []).length, 1);
 });
 
 test('missing structured evidence or assumptions is disclosed, never fabricated', () => {

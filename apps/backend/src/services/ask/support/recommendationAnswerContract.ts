@@ -9,12 +9,34 @@ const SETTLED = new Set(['ANSWERED', 'READY_WITH_LIMITATIONS', 'COMPLETED']);
 
 const sentenceList = (values: string[]): string => values.length ? values.join('; ') : 'none separately identified';
 
+// Internal record ids and fingerprints mean nothing to a homeowner.
+const INTERNAL_EVIDENCE = /^Ownership-cost (?:snapshot|forecast):/i;
+const plainDate = (iso: string): string => {
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+function evidenceSentences(result: AskOperationResult): string[] {
+  const items = result.blocks
+    .flatMap((block) => block.type === 'EVIDENCE' ? block.items : [])
+    .filter((item) => !INTERNAL_EVIDENCE.test(item.label));
+  const dates = new Set(items.map((item) => (item.observedAt ? plainDate(item.observedAt) : '')));
+  // One shared date is said once, not after every source.
+  const shared = dates.size === 1 && !dates.has('') ? [...dates][0] : null;
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const item of items) {
+    const line = shared || !item.observedAt ? `${item.label} (${item.source}${shared || item.observedAt ? '' : ', date unknown'})` : `${item.label} (${item.source}, as of ${plainDate(item.observedAt)})`;
+    if (!seen.has(line)) { seen.add(line); lines.push(line); }
+  }
+  if (shared && lines.length) lines.push(`all as of ${shared}`);
+  return lines;
+}
+
 export function enforceRecommendationAnswerContract(result: AskOperationResult, operationId: string | null): AskOperationResult {
   if (!operationId || !RECOMMENDATION_OPERATION_IDS.has(operationId) || !SETTLED.has(result.status)) return result;
   if (result.blocks.some((block) => block.id === 'recommendation-disclosure')) return result;
-  const evidence = result.blocks.flatMap((block) => block.type === 'EVIDENCE'
-    ? block.items.map((item) => `${item.label} (${item.source}${item.observedAt ? `, as of ${item.observedAt}` : ', date unknown'})`)
-    : []);
+  const evidence = evidenceSentences(result);
   const assumptions = result.blocks.flatMap((block) => block.type === 'ASSUMPTIONS' ? block.items : []);
   const evidenceText = evidence.length
     ? sentenceList(evidence)
