@@ -637,19 +637,19 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
           <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {countsMatch && confirmedGaps !== null && unclearCount !== null && missingEvidence !== null && (
-            <div aria-hidden="true" className="mt-2.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2">
-              <div className="grid grid-cols-3 gap-2">
+            <div aria-hidden="true" className="mt-3 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2.5 shadow-2xs">
+              <div className="grid grid-cols-3 gap-3 divide-x divide-slate-100">
                 <div>
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-rose-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
                     Confirmed Gaps
                   </span>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-1">
-                    <span className="text-xs font-extrabold tabular-nums text-rose-950 sm:text-sm">{confirmedGaps}</span>
+                    <span className="text-sm font-extrabold tabular-nums text-rose-950 sm:text-base">{confirmedGaps}</span>
                     <span className="text-[11px] font-medium text-slate-500">missing / expired</span>
                   </div>
                 </div>
-                <div>
+                <div className="pl-3">
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                     Coverage Unclear

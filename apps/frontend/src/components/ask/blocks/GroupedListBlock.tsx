@@ -43,6 +43,7 @@ import { ActionLink, AskBlockActionContext, AskContextLink } from './context';
 import type { AskBlockRenderer } from './types';
 import { rendererRequirementsMet } from '@/features/ask/answerFamilyAnatomy';
 import { formatStatusLabel } from '@/features/ask/statusLabel';
+import { collectActionEffects, splitActionEffect } from '@/features/ask/actionLabel';
 import { AskCollection, AskCollectionState } from '../presentation/AskLayoutPrimitives';
 import { AttachEvidenceControl, EVIDENCE_ATTACH_MESSAGES } from '../AttachEvidenceControl';
 import { FinancingNumbers, FinancingOptions, FinancingPlanner, FinancingScenarios } from '../FinancingOverviewResult';
@@ -696,6 +697,161 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                   const coverageOtherMeta = (isCoverageGapItem || isPlantCareList)
                     ? item.meta.slice(1).filter((m) => m !== coverageExposureMeta)
                     : [];
+                  const coverageStatusText = item.status ? item.status.replace(/_/g, ' ') : null;
+                  const coverageStatusDuplicatesSection = Boolean(
+                    coverageStatusText &&
+                    coverageStatusText.trim().toLowerCase() === section.title.trim().toLowerCase(),
+                  );
+                  if (isCoverageGapItem) {
+                    const coverageItemActions = item.actions ?? [];
+                    return (
+                      <li
+                        key={item.id}
+                        data-ask-task-id={item.id}
+                        tabIndex={-1}
+                        className={cn(
+                          'flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 outline-offset-2 transition-colors',
+                          selected
+                            ? 'border-teal-600 bg-teal-50'
+                            : isConfirmedGapItem
+                              ? 'border-rose-200/85 border-l-4 border-l-rose-500 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-rose-300/90'
+                              : isUnclearGapItem
+                                ? 'border-amber-200/85 border-l-4 border-l-amber-500 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-amber-300/90'
+                                : isEvidenceGapItem
+                                  ? 'border-slate-200/90 border-l-4 border-l-sky-500 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-sky-300/90'
+                                  : 'border-slate-200/85 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300',
+                        )}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              {item.href ? (
+                                <AskContextLink className="text-sm font-semibold text-slate-950 hover:text-teal-700" href={item.href}>
+                                  {item.title}
+                                </AskContextLink>
+                              ) : (
+                                <p className="text-sm font-semibold text-slate-950">{item.title}</p>
+                              )}
+                              {coverageLocationMeta && (
+                                <span aria-hidden="true" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  {coverageLocationMeta}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                              {coverageExposureMeta && (
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                                    isConfirmedGapItem
+                                      ? 'border-rose-200/80 bg-rose-50/80 text-rose-900'
+                                      : 'border-slate-200/90 bg-slate-50 text-slate-800',
+                                  )}
+                                >
+                                  {coverageExposureMeta}
+                                </span>
+                              )}
+                              {coverageStatusText && !coverageStatusDuplicatesSection && (
+                                <span
+                                  className={cn(
+                                    'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                                    isConfirmedGapItem
+                                      ? 'border border-rose-200 bg-rose-50 text-rose-800'
+                                      : isUnclearGapItem
+                                        ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                                        : isEvidenceGapItem
+                                          ? 'border border-sky-200 bg-sky-50 text-sky-800'
+                                          : 'border border-slate-200 bg-slate-50 text-slate-600',
+                                  )}
+                                >
+                                  {coverageStatusText}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {item.description && (
+                            <p className="text-xs leading-5 text-slate-600">{item.description}</p>
+                          )}
+
+                          {item.meta.length > 0 && (
+                            <p className="sr-only">{item.meta.join(' · ')}</p>
+                          )}
+                        </div>
+
+                        {(coverageOtherMeta.length > 0 || coverageItemActions.length > 0 || (isEvidenceGapItem && item.entityType === 'INVENTORY_ITEM' && item.actions !== undefined)) ? (
+                          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                            <div
+                              aria-hidden="true"
+                              className={cn('flex min-w-0 flex-wrap items-center gap-1.5', isConfirmedGapItem && 'sm:flex-nowrap')}
+                              data-coverage-item-meta=""
+                            >
+                              {coverageOtherMeta.map((metaItem) => (
+                                <span
+                                  key={metaItem}
+                                  className={cn(
+                                    'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                    /no linked policy/i.test(metaItem)
+                                      ? 'border-rose-200/70 bg-rose-50/50 text-rose-800'
+                                      : /^expires|^expired/i.test(metaItem)
+                                        ? 'border-amber-200/80 bg-amber-50/60 text-amber-900'
+                                        : 'border-slate-200/80 bg-slate-50/70 text-slate-600',
+                                  )}
+                                >
+                                  {metaItem}
+                                </span>
+                              ))}
+                            </div>
+
+                            {(coverageItemActions.length > 0 || (isEvidenceGapItem && item.entityType === 'INVENTORY_ITEM' && item.actions !== undefined)) && (
+                              <div className="flex flex-wrap items-center gap-1.5" data-coverage-item-actions={isEvidenceGapItem ? '' : undefined}>
+                                {coverageItemActions.map((itemAction) => {
+                                  const parsed = splitActionEffect(itemAction.label);
+                                  const isPrimary = itemAction.style === 'PRIMARY';
+                                  return (
+                                    <button
+                                      key={itemAction.id}
+                                      type="button"
+                                      disabled={itemActionsDisabled}
+                                      title={parsed.effect ?? undefined}
+                                      onClick={() => onItemAction(item.entityType, item.id, itemAction.message, itemAction.operationId, itemAction.interactionType, ...declaredActionArgs(itemAction))}
+                                      className={cn(
+                                        'inline-flex min-h-8 items-center whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
+                                        isPrimary
+                                          ? 'border border-teal-200 bg-teal-50/80 text-teal-900 hover:border-teal-700 hover:bg-teal-700 hover:text-white'
+                                          : 'border border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950',
+                                      )}
+                                    >
+                                      {parsed.text}
+                                      {parsed.effect && <span className="sr-only"> · {parsed.effect}</span>}
+                                    </button>
+                                  );
+                                })}
+                                {isEvidenceGapItem && item.entityType === 'INVENTORY_ITEM' && item.actions !== undefined && (
+                                  <AttachEvidenceControl
+                                    event={{ entityType: item.entityType, id: item.id, title: item.title }}
+                                    propertyId={propertyId}
+                                    disabled={itemActionsDisabled}
+                                    label="Add evidence"
+                                    className="mt-0"
+                                    onAttached={(documentId) => onItemAction(item.entityType, item.id, EVIDENCE_ATTACH_MESSAGES.INVENTORY_ITEM, 'CAPTURE_EVIDENCE_CONFIRM', 'MUTATE_RECORD', documentId)}
+                                  />
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          item.meta.length > 0 && (
+                            <div
+                              aria-hidden="true"
+                              className={cn('hidden', isConfirmedGapItem && 'sm:flex-nowrap')}
+                              data-coverage-item-meta=""
+                            />
+                          )
+                        )}
+                      </li>
+                    );
+                  }
                   return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('border outline-offset-2', dense ? 'border-b-0 border-r-0 border-t-0 px-2 py-2' : 'rounded-xl', dense && (overdueWorkItem ? 'border-l-4 border-l-rose-400 bg-rose-50/70' : sellHoldRentDriversList && impactLevel === 'HIGH' ? 'border-l-4 border-l-amber-400 bg-amber-50/30 py-2.5' : sellHoldRentDriversList ? 'border-l-4 border-l-teal-500/60 py-2.5' : 'border-l-0'), !dense && (presentation === 'COMPACT_LIST' ? 'px-3 py-2' : isCoverageGapItem || isPlantCareList ? 'px-3.5 py-2.5' : isOwnershipCostList || isServicePriceRadarList ? 'px-3 py-2.5' : 'p-3'), selected ? 'border-teal-600 bg-teal-50' : !dense && (isConfirmedGapItem || isPlantCareNowItem ? 'border-rose-200/85 border-l-4 border-l-rose-500 bg-gradient-to-br from-rose-50/35 via-white to-white shadow-2xs' : isUnclearGapItem || isPlantCareSoonItem ? 'border-amber-200/85 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-50/35 via-white to-white shadow-2xs' : isPlantCareRoutineItem ? 'border-emerald-200/85 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-50/30 via-white to-white shadow-2xs' : isEvidenceGapItem ? 'border-slate-200/90 border-l-4 border-l-sky-500 bg-slate-50/50' : presentation === 'COMPACT_LIST' && block.id !== 'ownership-cost-missing' ? 'border-transparent bg-white' : isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList ? 'border-slate-200/80 bg-slate-50/55' : 'border-transparent bg-slate-50'))}>
                     {dense ? <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3" data-dense-row-content="">
                       <div className="min-w-0 flex-1">
@@ -831,6 +987,21 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                 })}
               </AskCollection>
             )}
+            {block.id === 'coverage-groups' && (() => {
+              const effects = collectActionEffects(
+                visibleItems.flatMap((entry) => (entry.actions ?? []).map((action) => action.label)),
+              );
+              return effects.length > 0 ? (
+                <p className="mt-2 text-[11px] leading-5 text-slate-500" data-ask-action-effect-legend="">
+                  {effects.map((entry, idx) => (
+                    <span key={entry.text}>
+                      {idx > 0 ? ' · ' : ''}
+                      <span className="font-medium text-slate-600">{entry.text}</span> {entry.effect}
+                    </span>
+                  ))}
+                </p>
+              ) : null;
+            })()}
             {canExpand && (
               <button
                 type="button"
