@@ -56,6 +56,7 @@ import {
   OwnershipCostMissingGrid,
   OwnershipCostViewsBar,
 } from '../OwnershipCostPanels';
+import { NotificationSettingsPanel } from '../NotificationSettingsPanel';
 
 // Blocks whose items carry longer text revealed on demand (`item.detail`). The Negotiation Shield draft is collapsed by default so a long
 // message does not push the analysis down; the producer sets the id, the client only implements the expand/collapse.
@@ -343,6 +344,7 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
   const [focusedDisclosure, setFocusedDisclosure] = useState<'DETAILS' | 'SNOOZE' | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  if (block.id === 'notification-settings-list') return <NotificationSettingsPanel block={block} disabled={itemActionsDisabled} onItemAction={onItemAction} />;
   if (block.id === 'maintenance-templates-list') return <MaintenanceTemplateCatalogue block={block} disabled={itemActionsDisabled} onItemAction={onItemAction} />;
   if (block.id === 'savings-recurring-setup') return <RecurringCostsGrid block={block} disabled={itemActionsDisabled} onItemAction={onItemAction} />;
   if (block.id === 'savings-opportunity-groups') return <SavingsOpportunityGroupsBlock block={block} disabled={itemActionsDisabled} onItemAction={onItemAction} />;
