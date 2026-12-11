@@ -7,14 +7,13 @@ import { prefersReducedMotion } from '@/features/ask/adaptivePresentation';
 import { usePropertyContext } from '@/lib/property/PropertyContext';
 import { cn } from '@/lib/utils';
 import { VoiceInputButton } from './VoiceInputButton';
-import { ComposerIntakeButton } from './intake/ComposerIntakeButton';
+import { ComposerToolsMenu } from './ComposerToolsMenu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AskIntakeDialog } from './intake/AskIntakeDialog';
 import { CandidateHomesDialog } from './candidates/CandidateHomesDialog';
 import { PreferenceMemoryDialog } from './PreferenceMemoryDialog';
 import { useBuyerMode } from './workspace/useBuyerMode';
 import { ComposerAttachButton } from './attachments/ComposerAttachButton';
-import { ComposerCandidatesButton } from './candidates/ComposerCandidatesButton';
 import { RouteContextStarter } from './RouteContextStarter';
 import type { RouteAskContext } from '@/features/ask/routeContext';
 import type { AskAction, AskCapabilityPrompt, AskExecutionResponse, AskPendingWorkItem, AskRecentSessionSummary, AskSessionChange } from '@/features/ask/types';
@@ -22,7 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { track } from '@/lib/analytics/events';
 import { buildAskWorkspaceHref, type AskWorkspaceHrefInput } from '@/lib/navigation/askNavigation';
 import { AskInlineContext, type AskInlineApi } from './inline/AskInlineContext';
-import { useAskQuestionRequests } from './inline/askViewBridge';
+import { useAskPreferencesRequests, useAskQuestionRequests } from './inline/askViewBridge';
 import { resolveDashboardBackHref } from '@/lib/navigation/backNavigation';
 import { visibleConciergeFeaturedPrompts } from '@/features/ask/conciergeLandingPolicy';
 import { hasResponseContext, ResponseContextContent } from './EvidenceContextPanel';
@@ -58,7 +57,6 @@ import { deriveComposerAffordances } from '@/features/ask/composerAffordances';
 import { resolveHistoryRailExpanded, useHistoryRailPreference } from '@/features/ask/historyRail';
 import { useSelectedPropertyLabel } from './workspace/useSelectedPropertyLabel';
 import { buildConciergeStateStrip } from '@/features/ask/conciergeStateStrip';
-import { useAskAccount } from './workspace/useAskAccount';
 import { CollapsedConversationRail } from './workspace/CollapsedConversationRail';
 import { ExploreDisclosure, ExploreFocusedView, ExploreRailGroup } from './workspace/ExploreWithCozy';
 import { useExploreWithCozy } from './workspace/useExploreWithCozy';
@@ -76,7 +74,6 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
     const frame = window.requestAnimationFrame(() => completeAskOpenMeasurement());
     return () => window.cancelAnimationFrame(frame);
   }, [mode]);
-  const { accountName, accountEmail, loggingOut, handleLogout } = useAskAccount();
   const { selectedPropertyId, setSelectedPropertyId } = usePropertyContext();
   // A notification deep link carries the answer's property, but the globally-selected property
   // (from a prior page/localStorage) may differ. Sync it in immediately so
@@ -97,6 +94,8 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const [input, setInput] = useState('');
   const [intakeOpen, setIntakeOpen] = useState(false);
   const intakeOpenerRef = useRef<HTMLElement | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const attachOpenerRef = useRef<HTMLElement | null>(null);
   // BICC-4.1: the buyer's own candidate homes (a dialog inside Ask; not a property and not a home record).
   const [candidatesOpen, setCandidatesOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -244,16 +243,8 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
 
   const { ask, retryExecution, regenerateExecution, stopAsking, editAndResend } = useAskRequest({ sessionId, loading, executions, selectedPropertyId, lifecycleMode, mode, launchSurface, launchCapabilityId, launchRecord: launchRecord ? { ...launchRecord, message: initialQuestion } : undefined, safeBackTo, requests, inFlight, stoppedRequests, deniedProperties, activeSessionRef, textareaRef, setInput, setError, setNotice, setLoading, setServiceUnavailable, setExecutions, setJustUpdatedExecutionId, setRecentSessionsEpoch });
 
-  const { submit, keyDown, isComposingRef } = useComposerKeys({
-    input,
-    ask: async (question) => { await ask(question); },
-  });
-
-
+  const { submit, keyDown, isComposingRef } = useComposerKeys({ input, ask: async (question) => { await ask(question); } });
   const { openingRecentSessionId, sessionActionId, sessionActionIssue, setSessionActionIssue, changeHistorySession, deleteHistorySession, openRecentSession } = useSessionHistoryActions({ selectedPropertyId, mode, loading, activeSessionRef, activeSessionPropertyRef, setRecentSessions, setPinnedSessions, setSearchSessions, setRecentSessionsEpoch, setServiceUnavailable, setSessionId, setExecutions, setConfirmClear, setJustUpdatedExecutionId, setError, setHistoryLoading, setInput, setHistoryDrawerOpen });
-
-
-
   const resumePendingWork = async (item: AskPendingWorkItem) => {
     if (continuingId || loading) return;
     setContinuingId(item.execution.executionId); setError(null);
@@ -285,17 +276,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const launchInline = (input: AskWorkspaceHrefInput) => {
     const question = input.question?.trim();
     if (!question) return;
-    void ask(question, undefined, input.launchOperationId ? {
-      operationId: input.launchOperationId,
-      entityType: input.launchEntityType ?? undefined,
-      entityId: input.launchEntityId ?? undefined,
-      actionId: input.launchActionId ?? undefined,
-      decisionThreadId: input.launchDecisionThreadId ?? undefined,
-      workItemId: input.launchWorkItemId ?? undefined,
-      journeyId: input.launchJourneyId ?? undefined,
-      contextVersion: input.launchContextVersion ?? undefined,
-      propertyId: input.propertyId ?? undefined,
-    } : undefined);
+    void ask(question, undefined, input.launchOperationId ? { operationId: input.launchOperationId, entityType: input.launchEntityType ?? undefined, entityId: input.launchEntityId ?? undefined, actionId: input.launchActionId ?? undefined, decisionThreadId: input.launchDecisionThreadId ?? undefined, workItemId: input.launchWorkItemId ?? undefined, journeyId: input.launchJourneyId ?? undefined, contextVersion: input.launchContextVersion ?? undefined, propertyId: input.propertyId ?? undefined } : undefined);
   };
   // Work can hold an execution from another conversation; it replaces this transcript, the way choosing it from history does.
   const openExecution = async (targetSessionId: string, executionId: string): Promise<boolean> => {
@@ -319,9 +300,8 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
     }
   };
   useAskQuestionRequests(launchInline);
+  useAskPreferencesRequests(() => { if (!askUnavailable) setPreferencesOpen(true); });
   const inlineApi: AskInlineApi = { launch: launchInline, openExecution };
-
-
   const visiblePendingWork = pendingWork.filter((item) => item.execution.sessionId !== sessionId && item.execution.status !== 'NEEDS_CLARIFICATION');
   const visibleRecentSessions = recentSessions.filter((item) => item.sessionId !== sessionId && (effectiveHistoryScope === 'ALL_HOMES' || item.property.id === selectedPropertyId));
   const latestExecution = executions.at(-1);
@@ -414,10 +394,8 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
         {latestExecution && composerAffordances.map((affordance) => <AttachEvidenceControl key={affordance.id} variant="composer" label={affordance.label}
           event={{ entityType: affordance.target.entityType, id: affordance.target.id, title: affordance.target.title }} propertyId={selectedPropertyId} disabled={loading || !sessionId}
           onAttached={(documentId) => void ask(affordance.target.message, undefined, { entityType: affordance.target.entityType, entityId: affordance.target.id, sourceExecutionId: latestExecution.executionId, operationId: 'CAPTURE_EVIDENCE_CONFIRM', documentId })} />)}
-        <ComposerCandidatesButton disabled={loading} embedded={placement === 'hero' && calm} onOpen={(opener) => { candidatesOpenerRef.current = opener; setLifecycleMode('PROSPECTIVE_BUYER'); setCandidatesOpen(true); }} />
+        <ComposerToolsMenu disabled={loading} embedded={placement === 'hero' && calm} canAttachChatFile={Boolean(selectedPropertyId || lifecycleMode === 'PROSPECTIVE_BUYER')} onAttachChatFile={(opener) => { attachOpenerRef.current = opener; setAttachOpen(true); }} onAddHomeRecordFile={(opener) => openFileIntake(opener)} onOpenCandidates={(opener) => { candidatesOpenerRef.current = opener; setCandidatesOpen(true); }} />
         {lifecycleMode === 'PROSPECTIVE_BUYER' && <button type="button" onClick={() => setLifecycleMode(null)} data-ask-buyer-mode="" aria-label="Looking to buy. Turn off" title="Looking to buy. Select to turn off." className="shrink-0 self-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100">Looking to buy ×</button>}
-        <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} embedded={placement === 'hero' && calm} />
-        <ComposerIntakeButton propertyId={selectedPropertyId} disabled={loading} embedded={placement === 'hero' && calm} onOpen={(opener) => openFileIntake(opener)} />
         <VoiceInputButton large={placement === 'hero' && !calm} embedded={placement === 'hero' && calm} disabled={loading || !sessionId} getValue={() => inputRef.current}
           onChange={(value) => { setInput(value); if (sessionId) window.localStorage.setItem(draftStorageKey(selectedPropertyId, sessionId), value); }} />
         {loading && inFlight.current
@@ -430,7 +408,8 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
 
   return (
     <AskInlineContext.Provider value={inlineApi}>
-    <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onCompare={() => void ask('Compare my candidate homes')} />
+    <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes'); }} />
+    <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} />
     <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
     <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} />
     <div data-ask-layout={mode === 'page' ? 'full-window' : 'panel'} onDragOver={(event) => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer?.files?.length) return; event.preventDefault(); if (!loading) seedFileIntake(event.dataTransfer.files, null); }} className={cn('flex min-h-0 flex-col', mode === 'page' ? 'h-full bg-white' : 'h-full bg-slate-50', calm && 'ask-calm')}>
@@ -474,7 +453,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
               <SheetDescription>Start something new or continue a conversation from an accessible home.</SheetDescription>
             </SheetHeader>
             <div className="mt-5 min-h-0 flex-1">
-              <ConversationHistoryNav items={historySessions} pinnedItems={historyPinnedSessions} view={historyView} onViewChange={(nextView) => { setSessionActionIssue(null); setHistorySearchInput(''); setHistoryView(nextView); }} onSessionChange={changeHistorySession} onSessionDelete={deleteHistorySession} busySessionId={sessionActionId} activeSessionId={executions.length > 0 ? sessionId : ''} loading={historyRailLoading} loadingMore={historyRailLoadingMore} hasMore={historyRailHasMore} issue={historyRailIssue} openingId={openingRecentSessionId} query={historySearchInput} scope={effectiveHistoryScope} selectedHomeAvailable={Boolean(selectedPropertyId)} onQueryChange={setHistorySearchInput} onScopeChange={setHistoryScope} onOpen={(recent) => void openRecentSession(recent)} onNew={startNewSession} onLoadMore={() => void loadMoreHistory()} backHref={safeBackTo} backLabel={initialBackLabel} accountName={accountName} accountEmail={accountEmail} loggingOut={loggingOut} onLogout={() => void handleLogout()} />
+              <ConversationHistoryNav items={historySessions} pinnedItems={historyPinnedSessions} view={historyView} onViewChange={(nextView) => { setSessionActionIssue(null); setHistorySearchInput(''); setHistoryView(nextView); }} onSessionChange={changeHistorySession} onSessionDelete={deleteHistorySession} busySessionId={sessionActionId} activeSessionId={executions.length > 0 ? sessionId : ''} loading={historyRailLoading} loadingMore={historyRailLoadingMore} hasMore={historyRailHasMore} issue={historyRailIssue} openingId={openingRecentSessionId} query={historySearchInput} scope={effectiveHistoryScope} selectedHomeAvailable={Boolean(selectedPropertyId)} onQueryChange={setHistorySearchInput} onScopeChange={setHistoryScope} onOpen={(recent) => void openRecentSession(recent)} onNew={startNewSession} onLoadMore={() => void loadMoreHistory()} backHref={safeBackTo} backLabel={initialBackLabel} />
             </div>
           </SheetContent>
         </Sheet>
@@ -498,10 +477,10 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
           railExpanded ? (
           <aside id="ask-history-rail" className="hidden w-[17rem] shrink-0 border-r border-slate-200 bg-[#f7f7f5] px-3 py-4 lg:flex lg:flex-col" aria-label="Conversation history">
             {calm && <button type="button" id="ask-history-toggle" onClick={() => { setHistorySearchInput(''); railToggled.current = true; chooseRailPreference('collapsed'); }} aria-expanded="true" aria-controls="ask-history-rail" className="mb-2 inline-flex min-h-8 items-center gap-1.5 self-end rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"><ChevronsLeft className="h-3.5 w-3.5" aria-hidden="true" />Hide history</button>}
-            <ConversationHistoryNav items={historySessions} pinnedItems={historyPinnedSessions} view={historyView} onViewChange={(nextView) => { setSessionActionIssue(null); setHistorySearchInput(''); setHistoryView(nextView); }} onSessionChange={changeHistorySession} onSessionDelete={deleteHistorySession} busySessionId={sessionActionId} activeSessionId={executions.length > 0 ? sessionId : ''} loading={historyRailLoading} loadingMore={historyRailLoadingMore} hasMore={historyRailHasMore} issue={historyRailIssue} openingId={openingRecentSessionId} query={historySearchInput} scope={effectiveHistoryScope} selectedHomeAvailable={Boolean(selectedPropertyId)} onQueryChange={setHistorySearchInput} onScopeChange={setHistoryScope} onOpen={(recent) => void openRecentSession(recent)} onNew={startNewSession} onLoadMore={() => void loadMoreHistory()} backHref={safeBackTo} backLabel={initialBackLabel} statusSlot={calm && selectedPropertyId ? <IntelligenceRefreshStatus propertyId={selectedPropertyId} compact showLabel={false} /> : undefined} discoverySlot={<ExploreRailGroup state={explore.state} activeTopicId={explore.focus} onOpen={explore.openFrom('RAIL')} onAskShortcut={(question) => { if (explore.focus) explore.close(); void ask(question); }} moreIdeas={moreIdeas} onVisible={explore.topicsVisible('RAIL')} />} accountName={accountName} accountEmail={accountEmail} loggingOut={loggingOut} onLogout={() => void handleLogout()} />
+            <ConversationHistoryNav items={historySessions} pinnedItems={historyPinnedSessions} view={historyView} onViewChange={(nextView) => { setSessionActionIssue(null); setHistorySearchInput(''); setHistoryView(nextView); }} onSessionChange={changeHistorySession} onSessionDelete={deleteHistorySession} busySessionId={sessionActionId} activeSessionId={executions.length > 0 ? sessionId : ''} loading={historyRailLoading} loadingMore={historyRailLoadingMore} hasMore={historyRailHasMore} issue={historyRailIssue} openingId={openingRecentSessionId} query={historySearchInput} scope={effectiveHistoryScope} selectedHomeAvailable={Boolean(selectedPropertyId)} onQueryChange={setHistorySearchInput} onScopeChange={setHistoryScope} onOpen={(recent) => void openRecentSession(recent)} onNew={startNewSession} onLoadMore={() => void loadMoreHistory()} backHref={safeBackTo} backLabel={initialBackLabel} statusSlot={calm && selectedPropertyId ? <IntelligenceRefreshStatus propertyId={selectedPropertyId} compact showLabel={false} /> : undefined} discoverySlot={<ExploreRailGroup state={explore.state} activeTopicId={explore.focus} onOpen={explore.openFrom('RAIL')} onAskShortcut={(question) => { if (explore.focus) explore.close(); void ask(question); }} moreIdeas={moreIdeas} onVisible={explore.topicsVisible('RAIL')} />} />
           </aside>
           ) : (
-          <CollapsedConversationRail accountLabel={accountName || accountEmail} loggingOut={loggingOut} onNew={startNewSession} onExpand={() => { railToggled.current = true; chooseRailPreference('expanded'); }} onExplore={() => explore.openFrom('COLLAPSED_RAIL')(explore.state.topics[0]?.id ?? 'HOME_CARE')} onLogout={() => void handleLogout()} />
+          <CollapsedConversationRail onNew={startNewSession} onExpand={() => { railToggled.current = true; chooseRailPreference('expanded'); }} onExplore={() => explore.openFrom('COLLAPSED_RAIL')(explore.state.topics[0]?.id ?? 'HOME_CARE')} />
           )
         )}
         <div className="relative flex min-w-0 flex-1 flex-col">

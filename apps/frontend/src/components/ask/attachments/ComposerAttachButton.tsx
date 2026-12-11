@@ -14,8 +14,10 @@ interface Pending { key: string; file: File; error: string | null; busy: boolean
  * MM-001/002: add a photo or PDF to this conversation only. It shows the file's preview, type and size, its state, and lets the person remove it or retry a failed upload.
  * It is kept for a day at most and is not saved to Home Records unless the person separately reviews and confirms promotion. Nothing is read until the person asks.
  */
-export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false, open: controlledOpen, onOpenChange, hideTrigger = false, returnFocusRef }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; returnFocusRef?: React.RefObject<HTMLElement | null> }) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => { if (onOpenChange) onOpenChange(next); else setUncontrolledOpen(next); };
   const [files, setFiles] = useState<ChatAttachment[] | null>(null);
   const [candidates, setCandidates] = useState<Array<{ id: string; label: string }>>([]);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>(candidateId ?? '');
@@ -111,13 +113,15 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
 
   return (
     <>
-      <button ref={opener} type="button" disabled={disabled} onClick={() => setOpen(true)} aria-label="Ask about a photo or PDF" aria-haspopup="dialog" title="Ask about a photo or PDF in this conversation. It is not saved to your home records and is removed within a day."
-        className={`grid h-10 w-10 shrink-0 place-items-center transition disabled:cursor-not-allowed disabled:opacity-40 ${embedded ? 'rounded-full text-slate-600 hover:bg-slate-100' : 'rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-        <ImagePlus className="h-4 w-4" aria-hidden="true" />
-      </button>
+      {!hideTrigger && (
+        <button ref={opener} type="button" disabled={disabled} onClick={() => setOpen(true)} aria-label="Ask about a photo or PDF" aria-haspopup="dialog" title="Ask about a photo or PDF in this conversation. It is not saved to your home records and is removed within a day."
+          className={`grid h-10 w-10 shrink-0 place-items-center transition disabled:cursor-not-allowed disabled:opacity-40 ${embedded ? 'rounded-full text-slate-600 hover:bg-slate-100' : 'rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent data-testid="chat-attachment-dropzone" className={`max-h-[90vh] max-w-lg overflow-y-auto ${dragging ? 'ring-2 ring-emerald-700' : ''}`}
-          onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus(); }}
+          onCloseAutoFocus={(event) => { event.preventDefault(); (returnFocusRef?.current ?? opener.current)?.focus(); }}
           onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
           onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
           onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>

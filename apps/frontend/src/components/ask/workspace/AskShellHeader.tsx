@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Loader2, LogOut, Search, Settings, Sparkles, UserRound } from 'lucide-react';
+import { Bell, Loader2, LogOut, Search, Settings, SlidersHorizontal, Sparkles, UserRound } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { CtcPropertySelector } from '@/components/layout/CtcPropertySelector';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -10,7 +10,7 @@ import { api } from '@/lib/api/client';
 import { useNotifications } from '@/lib/notifications/NotificationContext';
 import { usePropertyContext } from '@/lib/property/PropertyContext';
 import { useAskAccount } from './useAskAccount';
-import { askQuestionHref, requestAskQuestion } from '../inline/askViewBridge';
+import { askQuestionHref, requestAskQuestion, requestOpenAskPreferences } from '../inline/askViewBridge';
 
 const WHATS_NEW = "What's new?";
 const NOTIFICATION_SETTINGS = 'Show my notification settings';
@@ -40,6 +40,11 @@ export function AskShellHeader() {
     const input = { propertyId: selectedPropertyId ?? undefined, question };
     if (pathname === '/dashboard/ask') requestAskQuestion(input);
     else router.push(askQuestionHref(input));
+  };
+
+  const openPreferences = () => {
+    if (pathname === '/dashboard/ask') requestOpenAskPreferences();
+    else router.push('/dashboard/ask');
   };
 
   const switchProperty = (propertyId: string) => {
@@ -92,6 +97,7 @@ export function AskShellHeader() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link href="/dashboard/profile"><Settings className="mr-2 h-4 w-4" aria-hidden="true" />Profile, privacy &amp; settings</Link></DropdownMenuItem>
+            <DropdownMenuItem onSelect={openPreferences}><SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden="true" />Ask Cozy preferences</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => askCozy(NOTIFICATION_SETTINGS)}><Bell className="mr-2 h-4 w-4" aria-hidden="true" />Notification settings</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={loggingOut} onSelect={() => void handleLogout()} className="text-red-700 focus:text-red-800">

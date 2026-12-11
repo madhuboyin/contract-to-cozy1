@@ -3,9 +3,9 @@ import { resolveHistoryRailExpanded } from '../historyRail';
 // ACUI-006 (FRD v1.116).
 describe('resolveHistoryRailExpanded', () => {
   const base = { calm: true, landingVisible: true, preference: null, searching: false } as const;
-  it('is collapsed on a fresh calm landing and open once a conversation is active', () => {
+  it('stays collapsed by default in calm mode across landing and active conversation so the layout does not jump', () => {
     expect(resolveHistoryRailExpanded(base)).toBe(false);
-    expect(resolveHistoryRailExpanded({ ...base, landingVisible: false })).toBe(true);
+    expect(resolveHistoryRailExpanded({ ...base, landingVisible: false })).toBe(false);
   });
   it('an explicit choice wins over the default, in both directions', () => {
     expect(resolveHistoryRailExpanded({ ...base, preference: 'expanded' })).toBe(true);

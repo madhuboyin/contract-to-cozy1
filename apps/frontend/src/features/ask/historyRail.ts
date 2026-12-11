@@ -5,11 +5,11 @@ import { useCallback, useEffect, useState } from 'react';
 export const HISTORY_RAIL_STORAGE_KEY = 'askHistoryRail';
 export type HistoryRailPreference = 'expanded' | 'collapsed' | null;
 
-export function resolveHistoryRailExpanded({ calm, landingVisible, preference, searching }: { calm: boolean; landingVisible: boolean; preference: HistoryRailPreference; searching: boolean }): boolean {
+export function resolveHistoryRailExpanded({ calm, preference, searching }: { calm: boolean; landingVisible: boolean; preference: HistoryRailPreference; searching: boolean }): boolean {
   if (!calm) return true;
   if (searching) return true;
   if (preference) return preference === 'expanded';
-  return !landingVisible;
+  return false;
 }
 
 const read = (): HistoryRailPreference => {

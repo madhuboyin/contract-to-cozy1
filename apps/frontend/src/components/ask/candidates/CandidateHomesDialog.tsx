@@ -18,8 +18,8 @@ type View = { kind: 'LIST' } | { kind: 'FORM'; home: CandidateHome | null } | { 
  * The buyer's own candidate homes (BICC-4.1), kept inside Ask. Add a home, change what you entered, or remove it; nothing is saved until Save, a blank field means
  * "not entered" (never zero), and the comparison and cost answers use exactly what is here. These are the buyer's own numbers, not a lender's.
  */
-export function CandidateHomesDialog({ open, onOpenChange, onCompare, returnFocusRef }: {
-  open: boolean; onOpenChange: (open: boolean) => void; onCompare?: () => void; returnFocusRef?: React.RefObject<HTMLElement | null>;
+export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerActivity, returnFocusRef }: {
+  open: boolean; onOpenChange: (open: boolean) => void; onCompare?: () => void; onBuyerActivity?: () => void; returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const [homes, setHomes] = useState<CandidateHome[] | null>(null);
   const [moved, setMoved] = useState<CandidateHome[]>([]);
@@ -65,6 +65,7 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, returnFocu
     try {
       const response = stored ? await api.updateAskCandidate(stored.id, payload) : await api.createAskCandidate(payload);
       if (!response.success) throw new Error(response.message || 'That home could not be saved.');
+      onBuyerActivity?.();
       await load();
       backToList(stored ? 'Saved your changes.' : 'Added the home.');
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'That home could not be saved.'); }

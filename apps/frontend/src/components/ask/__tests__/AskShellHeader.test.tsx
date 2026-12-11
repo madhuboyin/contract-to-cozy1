@@ -52,6 +52,7 @@ describe('AskShellHeader', () => {
     expect(opened).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Open settings for Ada Homeowner' }));
     expect(await screen.findByRole('menuitem', { name: 'Profile, privacy & settings' })).toHaveAttribute('href', '/dashboard/profile');
+    expect(screen.getByRole('menuitem', { name: 'Ask Cozy preferences' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Notification settings' })).toBeInTheDocument();
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalledTimes(1);
@@ -92,5 +93,17 @@ describe('AskShellHeader', () => {
     await user.click(screen.getByRole('button', { name: 'Open settings for Ada Homeowner' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Notification settings' }));
     expect(new URL(push.mock.calls[0][0], 'https://x.test').searchParams.get('question')).toBe('Show my notification settings');
+  });
+
+  it('opens Ask Cozy preferences in-place on /dashboard/ask', async () => {
+    const user = userEvent.setup();
+    const opened = jest.fn();
+    window.addEventListener('ask:open-preferences', opened, { once: true });
+    mockPath = '/dashboard/ask';
+    render(<AskShellHeader />);
+    await user.click(screen.getByRole('button', { name: 'Open settings for Ada Homeowner' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ask Cozy preferences' }));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
   });
 });
