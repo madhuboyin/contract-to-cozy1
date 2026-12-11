@@ -54,10 +54,11 @@ import { ExecutionCard } from './workspace/ExecutionCard';
 import { ConversationHistoryNav, PendingWorkInbox } from './workspace/ConversationHistoryNav';
 import { AttachEvidenceControl } from './AttachEvidenceControl';
 import { deriveComposerAffordances } from '@/features/ask/composerAffordances';
-import { resolveHistoryRailExpanded, useHistoryRailPreference } from '@/features/ask/historyRail';
+import { resolveHistoryRailExpanded, useHistoryRailPreference, useHistoryRailWidth } from '@/features/ask/historyRail';
 import { useSelectedPropertyLabel } from './workspace/useSelectedPropertyLabel';
 import { buildConciergeStateStrip } from '@/features/ask/conciergeStateStrip';
 import { CollapsedConversationRail } from './workspace/CollapsedConversationRail';
+import { HistoryRailResizeHandle } from './workspace/HistoryRailResizeHandle';
 import { ExploreDisclosure, ExploreFocusedView, ExploreRailGroup } from './workspace/ExploreWithCozy';
 import { useExploreWithCozy } from './workspace/useExploreWithCozy';
 import { discoveryClaimFor } from '@/features/ask/exploreTelemetry';
@@ -204,6 +205,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   );
   // ACUI-006: on the calm landing the desktop rail starts collapsed; an explicit choice is remembered, and a search keeps it open.
   const [railPreference, chooseRailPreference] = useHistoryRailPreference();
+  const [railWidth, chooseRailWidth, resetRailWidth] = useHistoryRailWidth();
   const railToggled = useRef(false);
   const railExpanded = initialHistoryOpen || resolveHistoryRailExpanded({ calm, landingVisible, preference: railPreference, searching: historySearchInput.trim().length > 0 });
   // The toggle unmounts with the state it changes, so hand focus to its counterpart after an explicit choice.
@@ -476,9 +478,10 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
       <div className="flex min-h-0 flex-1">
         {mode === 'page' && !askUnavailable && (
           railExpanded ? (
-          <aside id="ask-history-rail" className="hidden w-[17rem] shrink-0 border-r border-slate-200 bg-[#f7f7f5] px-3 py-4 lg:flex lg:flex-col" aria-label="Conversation history">
+          <aside id="ask-history-rail" style={{ width: railWidth }} className="relative hidden shrink-0 border-r border-slate-200 bg-[#f7f7f5] px-3 py-4 lg:flex lg:flex-col" aria-label="Conversation history">
             {calm && <button type="button" id="ask-history-toggle" onClick={() => { setHistorySearchInput(''); railToggled.current = true; chooseRailPreference('collapsed'); }} aria-expanded="true" aria-controls="ask-history-rail" className="mb-2 inline-flex min-h-8 items-center gap-1.5 self-end rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"><ChevronsLeft className="h-3.5 w-3.5" aria-hidden="true" />Hide history</button>}
             <ConversationHistoryNav items={historySessions} pinnedItems={historyPinnedSessions} view={historyView} onViewChange={(nextView) => { setSessionActionIssue(null); setHistorySearchInput(''); setHistoryView(nextView); }} onSessionChange={changeHistorySession} onSessionDelete={deleteHistorySession} onBulkAction={bulkChangeHistorySessions} busySessionId={sessionActionId} activeSessionId={executions.length > 0 ? sessionId : ''} loading={historyRailLoading} loadingMore={historyRailLoadingMore} hasMore={historyRailHasMore} issue={historyRailIssue} openingId={openingRecentSessionId} query={historySearchInput} scope={effectiveHistoryScope} selectedHomeAvailable={Boolean(selectedPropertyId)} onQueryChange={setHistorySearchInput} onScopeChange={setHistoryScope} onOpen={(recent) => void openRecentSession(recent)} onNew={startNewSession} onLoadMore={() => void loadMoreHistory()} backHref={safeBackTo} backLabel={initialBackLabel} statusSlot={calm && selectedPropertyId ? <IntelligenceRefreshStatus propertyId={selectedPropertyId} compact showLabel={false} /> : undefined} discoverySlot={<ExploreRailGroup state={explore.state} activeTopicId={explore.focus} onOpen={explore.openFrom('RAIL')} onAskShortcut={(question) => { if (explore.focus) explore.close(); void ask(question); }} moreIdeas={moreIdeas} onVisible={explore.topicsVisible('RAIL')} />} />
+            <HistoryRailResizeHandle width={railWidth} onWidthChange={chooseRailWidth} onReset={resetRailWidth} />
           </aside>
           ) : (
           <CollapsedConversationRail onNew={startNewSession} onExpand={() => { railToggled.current = true; chooseRailPreference('expanded'); }} onExplore={() => explore.openFrom('COLLAPSED_RAIL')(explore.state.topics[0]?.id ?? 'HOME_CARE')} statusSlot={calm && selectedPropertyId ? <IntelligenceRefreshStatus propertyId={selectedPropertyId} compact showLabel={false} /> : undefined} />

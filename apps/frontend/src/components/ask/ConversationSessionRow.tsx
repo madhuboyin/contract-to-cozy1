@@ -93,20 +93,20 @@ export function ConversationSessionRow({ session, active, status, disabled, busy
 
   return (
     <div className="group flex items-start gap-0.5">
-      {selecting && <button type="button" role="checkbox" aria-checked={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${session.title}`} onClick={onToggleSelect} className={cn('mt-2 grid h-8 w-8 shrink-0 place-items-center rounded-lg border', selected ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 bg-white text-transparent hover:border-teal-500')}><Check className="h-4 w-4" aria-hidden="true" /></button>}
+      {selecting && <button type="button" role="checkbox" aria-checked={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${session.title}`} onClick={onToggleSelect} className={cn('mt-2 grid h-7 w-7 shrink-0 place-items-center rounded-lg border', selected ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 bg-white text-transparent hover:border-teal-500')}><Check className="h-3.5 w-3.5" aria-hidden="true" /></button>}
       <button
         type="button"
         aria-current={active ? 'page' : undefined}
         disabled={disabled}
         onClick={selecting ? onToggleSelect : onOpen}
-        className={cn('min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition disabled:opacity-60', active ? 'bg-teal-50 text-teal-950 ring-1 ring-inset ring-teal-200' : 'text-slate-700 hover:bg-white hover:text-slate-950')}
+        className={cn('min-w-0 flex-1 rounded-xl py-2.5 text-left transition disabled:opacity-60', selecting ? 'px-2' : 'px-3', active ? 'bg-teal-50 text-teal-950 ring-1 ring-inset ring-teal-200' : 'text-slate-700 hover:bg-white hover:text-slate-950')}
       >
         <span className="flex items-center gap-1.5">
           {session.pinned && <Pin className="h-3 w-3 shrink-0 text-teal-700" aria-label="Pinned" />}
-          <span className="block truncate text-sm font-semibold">{session.title}</span>
+          <span title={session.title} className="line-clamp-2 block min-w-0 text-sm font-semibold leading-5">{session.title}</span>
         </span>
-        <span className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span className="truncate">{session.property.label}</span>
+        <span className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
+          <span className="truncate">{session.property.label}</span><span aria-hidden="true">·</span>
           <span className="shrink-0">{busy ? 'Updating…' : status}</span>
         </span>
       </button>

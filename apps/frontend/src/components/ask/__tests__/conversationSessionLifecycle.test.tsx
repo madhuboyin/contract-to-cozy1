@@ -58,6 +58,16 @@ test('the session menu opens without opening the conversation and offers rename,
   expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Rename', 'Pin', 'Archive', 'Delete…']);
 });
 
+test('a conversation exposes its full title while visually allowing two lines', () => {
+  const title = 'Should I sell, hold, or rent this property over the next five years?';
+  renderNav({ items: [session({ title })] });
+  const label = screen.getByText(title);
+  expect(label).toHaveAttribute('title', title);
+  expect(label).toHaveClass('line-clamp-2');
+  expect(screen.getByText('Main home')).toBeInTheDocument();
+  expect(screen.getByText('Completed')).toBeInTheDocument();
+});
+
 test('rename saves the trimmed title; Escape cancels without saving', async () => {
   const user = userEvent.setup();
   const { onSessionChange } = renderNav();
