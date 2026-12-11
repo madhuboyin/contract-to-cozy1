@@ -7,7 +7,7 @@ require('ts-node/register');
 
 const prismaModule = require('../../src/lib/prisma.ts');
 const { askSessionHistoryWhere } = require('../../src/services/ask/askSessionHistoryPagination.ts');
-const { AskSessionUpdateRequestSchema, AskRecentSessionSummarySchema, AskRecentSessionPageSchema } = require('../../src/productFramework/ask/ask.contract.ts');
+const { AskSessionBulkActionRequestSchema, AskSessionUpdateRequestSchema, AskRecentSessionSummarySchema, AskRecentSessionPageSchema } = require('../../src/productFramework/ask/ask.contract.ts');
 const { updateAskSessionForUser, getRecentAskSessions } = require('../../src/services/ask/askOrchestrator.service.ts');
 
 const NOW = new Date('2026-09-24T12:00:00.000Z');
@@ -48,6 +48,13 @@ test('a session change is one of rename, pin or archive, and a title is never bl
   assert.equal(AskRecentSessionSummarySchema.safeParse(summary).success, true);
   assert.equal(AskRecentSessionSummarySchema.safeParse({ ...summary, pinned: undefined }).success, false);
   assert.equal(AskRecentSessionPageSchema.safeParse({ items: [summary], nextCursor: null, pinned: [summary] }).success, true);
+});
+
+test('bulk history actions are bounded, unique, and only archive or delete', () => {
+  assert.deepEqual(AskSessionBulkActionRequestSchema.parse({ sessionIds: ['s1', 's2'], action: 'DELETE' }), { sessionIds: ['s1', 's2'], action: 'DELETE' });
+  for (const bad of [{ sessionIds: [], action: 'DELETE' }, { sessionIds: ['s1', 's1'], action: 'DELETE' }, { sessionIds: ['s1'], action: 'RESTORE' }, { sessionIds: Array.from({ length: 101 }, (_, i) => `s${i}`), action: 'ARCHIVE' }]) {
+    assert.equal(AskSessionBulkActionRequestSchema.safeParse(bad).success, false, JSON.stringify(bad));
+  }
 });
 
 function fakeSessions({ session = { id: 's1', propertyId: 'home-1' }, member = true } = {}) {

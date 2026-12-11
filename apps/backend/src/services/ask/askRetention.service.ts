@@ -3,6 +3,7 @@ import { prismaAttachmentSweepStore } from './attachments/attachmentStore.prisma
 import { s3AttachmentObjectStore } from './attachments/attachmentObjectStore.s3';
 import { prisma } from '../../lib/prisma';
 import { askRetentionDeletionsTotal } from '../../lib/metrics';
+import { resolvePropertyAccess } from '../propertyAccess.service';
 
 export async function purgeExpiredAskSessions(now = new Date(), batchSize = 500): Promise<number> {
   const expired = await prisma.askSession.findMany({
@@ -66,8 +67,9 @@ export async function purgeExpiredAskFeedback(retentionDays: number, now = new D
 }
 
 export async function deleteAskSessionForUser(userId: string, sessionId: string): Promise<boolean> {
-  const session = await prisma.askSession.findFirst({ where: { id: sessionId, userId }, select: { executions: { select: { id: true } } } });
+  const session = await prisma.askSession.findFirst({ where: { id: sessionId, userId }, select: { propertyId: true, executions: { select: { id: true } } } });
   if (!session) return false;
+  if (session.propertyId && !(await resolvePropertyAccess(userId, session.propertyId))) return false;
   const executionIds = session.executions.map(({ id }) => id);
   // BICC-MM-010: a conversation's chat attachments and every derivative go with it. A copy that cannot be removed now is left due, and the scheduled sweep retries it.
   await deleteSessionAttachments({ store: prismaAttachmentSweepStore, storage: s3AttachmentObjectStore, userId, sessionId }).catch(() => undefined);
@@ -79,4 +81,18 @@ export async function deleteAskSessionForUser(userId: string, sessionId: string)
   });
   if (deleted.count) askRetentionDeletionsTotal.inc({ reason: 'user_request' }, deleted.count);
   return deleted.count > 0;
+}
+
+export async function deleteAskSessionsForUser(userId: string, sessionIds: string[]): Promise<{ completedIds: string[]; skippedIds: string[] }> {
+  const completedIds: string[] = [];
+  const skippedIds: string[] = [];
+  for (const sessionId of sessionIds) {
+    try {
+      if (await deleteAskSessionForUser(userId, sessionId)) completedIds.push(sessionId);
+      else skippedIds.push(sessionId);
+    } catch {
+      skippedIds.push(sessionId);
+    }
+  }
+  return { completedIds, skippedIds };
 }

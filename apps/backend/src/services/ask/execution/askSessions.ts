@@ -228,6 +228,21 @@ export async function updateAskSessionForUser(userId: string, sessionId: string,
   return { sessionId: updated.id, title: updated.title, pinned: Boolean(updated.pinnedAt), archived: Boolean(updated.archivedAt), titleSetByUser: Boolean(updated.titleSetByUserAt) };
 }
 
+export async function archiveAskSessionsForUser(userId: string, sessionIds: string[]): Promise<{ completedIds: string[]; skippedIds: string[] }> {
+  const completedIds: string[] = [];
+  const skippedIds: string[] = [];
+  for (const sessionId of sessionIds) {
+    try {
+      await updateAskSessionForUser(userId, sessionId, { archived: true });
+      completedIds.push(sessionId);
+    } catch {
+      // Missing, expired, and access-revoked conversations remain indistinguishable.
+      skippedIds.push(sessionId);
+    }
+  }
+  return { completedIds, skippedIds };
+}
+
 export async function getAskExecution(userId: string, executionId: string): Promise<AskExecutionResponse> {
   const execution = await prisma.askExecution.findFirst({ where: { id: executionId, userId } });
   if (!execution) {

@@ -556,6 +556,12 @@ export interface AskRecentSessionPage {
 }
 
 export type AskSessionChange = { title: string } | { pinned: boolean } | { archived: boolean };
+export type AskSessionBulkAction = 'ARCHIVE' | 'DELETE';
+export interface AskSessionBulkActionResult {
+  requestedCount: number;
+  completedIds: string[];
+  skippedIds: string[];
+}
 
 export interface AskClarification {
   version: number;

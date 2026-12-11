@@ -1833,6 +1833,14 @@ export const AskSessionUpdateRequestSchema = z.union([
   z.object({ archived: z.boolean() }).strict(),
 ]);
 
+// IW-HIST-012: bulk cleanup is an explicit privacy control, separate from
+// clearing the active canvas. The bound keeps cleanup work predictable.
+export const AskSessionBulkActionRequestSchema = z.object({
+  sessionIds: z.array(z.string().trim().min(1).max(160)).min(1).max(100)
+    .refine((ids) => new Set(ids).size === ids.length, 'Conversation ids must be unique.'),
+  action: z.enum(['ARCHIVE', 'DELETE']),
+}).strict();
+
 const AskSessionSearchBaseSchema = z.object({
   query: z.string().trim().min(1).max(120),
   cursor: z.string().min(1).max(512).optional(),
@@ -1862,6 +1870,7 @@ export type AskPendingWorkItem = z.infer<typeof AskPendingWorkItemSchema>;
 export type AskRecentSessionSummary = z.infer<typeof AskRecentSessionSummarySchema>;
 export type AskRecentSessionPage = z.infer<typeof AskRecentSessionPageSchema>;
 export type AskSessionUpdateRequest = z.infer<typeof AskSessionUpdateRequestSchema>;
+export type AskSessionBulkActionRequest = z.infer<typeof AskSessionBulkActionRequestSchema>;
 export type SubmitAskClarification = z.infer<typeof SubmitAskClarificationSchema>;
 export type AskExecutionResponse = z.infer<typeof AskExecutionResponseSchema>;
 export type SuggestedNextActionsStatus = z.infer<typeof SuggestedNextActionsStatusSchema>;

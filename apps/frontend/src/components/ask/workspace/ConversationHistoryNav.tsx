@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Archive, ArrowLeft, Clock3, LogOut, Plus, Search, Sparkles, UserRound } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { askHistoryGroupLabel } from '@/features/ask/historyGrouping';
 import { useCalmAnswers } from '@/features/ask/calmAnswers';
 import { cn } from '@/lib/utils';
-import type { AskPendingWorkItem, AskRecentSessionSummary, AskSessionChange } from '@/features/ask/types';
+import type { AskPendingWorkItem, AskRecentSessionSummary, AskSessionBulkAction, AskSessionBulkActionResult, AskSessionChange } from '@/features/ask/types';
 import { ConversationSessionRow } from '../ConversationSessionRow';
 
 export function PendingWorkInbox({ items, loadingId, dismissingId, onResume, onDismiss, calm = false, onViewWork }: {
@@ -57,7 +58,7 @@ export function recentSessionStatus(status: AskRecentSessionSummary['latestStatu
   return 'Not available';
 }
 
-export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT', onViewChange, onSessionChange, onSessionDelete, busySessionId = null, activeSessionId, loading, loadingMore, hasMore, issue, openingId, query, scope, selectedHomeAvailable, onQueryChange, onScopeChange, onOpen, onNew, onLoadMore, backHref, backLabel, statusSlot, discoverySlot, accountName, accountEmail, loggingOut = false, onLogout }: {
+export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT', onViewChange, onSessionChange, onSessionDelete, onBulkAction, busySessionId = null, activeSessionId, loading, loadingMore, hasMore, issue, openingId, query, scope, selectedHomeAvailable, onQueryChange, onScopeChange, onOpen, onNew, onLoadMore, backHref, backLabel, statusSlot, discoverySlot, accountName, accountEmail, loggingOut = false, onLogout }: {
   items: AskRecentSessionSummary[];
   // IW-HIST-003/011 (FRD v1.71): the pinned group (recent view only) and the explicit archived view.
   pinnedItems?: AskRecentSessionSummary[];
@@ -66,6 +67,7 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
   // IW-HIST-009..012, IW-HIST-014: the per-conversation session menu. Resolve false to keep the row's editor open.
   onSessionChange?: (session: AskRecentSessionSummary, change: AskSessionChange) => Promise<boolean>;
   onSessionDelete?: (session: AskRecentSessionSummary) => Promise<boolean>;
+  onBulkAction?: (sessions: AskRecentSessionSummary[], action: AskSessionBulkAction) => Promise<AskSessionBulkActionResult | null>;
   busySessionId?: string | null;
   activeSessionId: string;
   loading: boolean;
@@ -118,6 +120,48 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
     return groups;
   }, []);
   const grouped = [...(showPinned ? [{ label: 'Pinned', items: visiblePinnedItems }] : []), ...periodGroups];
+  const loadedSessions = useMemo(() => {
+    const byId = new Map<string, AskRecentSessionSummary>();
+    for (const session of [...visiblePinnedItems, ...items]) byId.set(session.sessionId, session);
+    return [...byId.values()];
+  }, [items, visiblePinnedItems]);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmAction, setConfirmAction] = useState<AskSessionBulkAction | null>(null);
+  const lastSelectedIndexRef = useRef<number | null>(null);
+  const selectedSessions = loadedSessions.filter((session) => selectedIds.has(session.sessionId));
+  const selectedPinnedCount = selectedSessions.filter((session) => session.pinned).length;
+  const selectedActiveCount = selectedSessions.some((session) => session.sessionId === activeSessionId) ? 1 : 0;
+  const terminalStatuses = ['ANSWERED', 'COMPLETED', 'READY_WITH_LIMITATIONS', 'FAILED_TERMINAL', 'BLOCKED', 'CANCELLED', 'EXPIRED'];
+  const selectedUnfinishedCount = selectedSessions.filter((session) => !terminalStatuses.includes(session.latestStatus)).length;
+  const exitSelection = () => { setSelecting(false); setSelectedIds(new Set()); setConfirmAction(null); lastSelectedIndexRef.current = null; };
+  useEffect(() => {
+    setSelecting(false); setSelectedIds(new Set()); setConfirmAction(null); lastSelectedIndexRef.current = null;
+  }, [view, scope, query]);
+  useEffect(() => {
+    if (!selecting) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !confirmAction) exitSelection(); };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [selecting, confirmAction]);
+  const toggleSelection = (session: AskRecentSessionSummary, event?: MouseEvent) => {
+    const index = loadedSessions.findIndex((item) => item.sessionId === session.sessionId);
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (event?.shiftKey && lastSelectedIndexRef.current !== null && index >= 0) {
+        const [start, end] = [lastSelectedIndexRef.current, index].sort((a, b) => a - b);
+        for (const item of loadedSessions.slice(start, end + 1)) next.add(item.sessionId);
+      } else if (next.has(session.sessionId)) next.delete(session.sessionId);
+      else next.add(session.sessionId);
+      return next;
+    });
+    lastSelectedIndexRef.current = index;
+  };
+  const performBulkAction = async () => {
+    if (!confirmAction || !onBulkAction) return;
+    const result = await onBulkAction(selectedSessions, confirmAction);
+    if (result) exitSelection();
+  };
   return (
     <nav className="flex min-h-0 flex-1 flex-col" aria-label="Ask Cozy conversations">
       {/* One scroll region for everything above the account footer: the fixed controls plus the list used to share the viewport,
@@ -132,6 +176,7 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
           <Plus className="h-4 w-4" aria-hidden="true" />New conversation
         </button>
         {calm && statusSlot && <div className="shrink-0 pr-2">{statusSlot}</div>}
+        {onBulkAction && loadedSessions.length > 0 && <button type="button" onClick={() => selecting ? exitSelection() : setSelecting(true)} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-white">{selecting ? 'Cancel' : 'Select'}</button>}
       </div>
       {discoverySlot}
       <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Conversation home scope">
@@ -149,6 +194,7 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
         <input value={query} onChange={(event) => onQueryChange(event.target.value)} maxLength={120} placeholder="Search conversations" className="min-h-10 w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
       </label>}
       <div className="mt-4">
+        {selecting && <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-2 text-xs"><button type="button" onClick={() => setSelectedIds(new Set(loadedSessions.filter((session) => !session.pinned).map((session) => session.sessionId)))} className="min-h-8 rounded-lg px-2 font-semibold text-teal-800 hover:bg-white">Select all loaded unpinned</button><button type="button" onClick={() => setSelectedIds(new Set(loadedSessions.map((session) => session.sessionId)))} className="min-h-8 rounded-lg px-2 font-semibold text-slate-700 hover:bg-white">Select all loaded</button><button type="button" onClick={() => setSelectedIds(new Set())} className="min-h-8 rounded-lg px-2 font-semibold text-slate-600 hover:bg-white">Deselect all</button></div>}
         {issue && <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">{issue}</p>}
         {loading && <p className="px-2 py-3 text-xs text-slate-600" role="status">{archivedView ? 'Loading archived conversations…' : query.trim() ? 'Searching conversations…' : 'Loading recent conversations…'}</p>}
         {grouped.length === 0 && !loading ? (
@@ -167,6 +213,9 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
                     disabled={Boolean(openingId)}
                     busy={busySessionId === session.sessionId}
                     archivedView={archivedView}
+                    selecting={selecting}
+                    selected={selectedIds.has(session.sessionId)}
+                    onToggleSelect={(event) => toggleSelection(session, event)}
                     onOpen={() => onOpen(session)}
                     onChange={onSessionChange ? (change) => onSessionChange(session, change) : undefined}
                     onDelete={onSessionDelete ? () => onSessionDelete(session) : undefined}
@@ -180,6 +229,7 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
         {onViewChange && !archivedView && !searching && <button type="button" onClick={() => onViewChange('ARCHIVED')} className="mt-3 flex min-h-9 w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-white hover:text-slate-800"><Archive className="h-3.5 w-3.5" aria-hidden="true" />Archived conversations</button>}
       </div>
       </div>
+      {selecting && <div className="sticky bottom-0 z-10 border-t border-slate-200 bg-white p-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)]"><p className="mb-2 text-xs font-semibold text-slate-700" aria-live="polite">{selectedSessions.length} selected</p><div className="flex gap-2">{!archivedView && <button type="button" disabled={!selectedSessions.length || Boolean(busySessionId)} onClick={() => setConfirmAction('ARCHIVE')} className="min-h-9 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Archive</button>}<button type="button" disabled={!selectedSessions.length || Boolean(busySessionId)} onClick={() => setConfirmAction('DELETE')} className="min-h-9 flex-1 rounded-lg bg-red-700 px-2 text-xs font-semibold text-white disabled:opacity-50">Delete</button></div></div>}
       <div className="border-t border-slate-200 pt-3">
         {backHref && <Link href={backHref} className="flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-950"><ArrowLeft className="h-4 w-4" />{backLabel || 'Back to Home'}</Link>}
         {!calm && <p className="mt-2 px-3 text-[11px] leading-4 text-slate-600">{scope === 'ALL_HOMES' ? 'Conversations across homes you can access.' : 'Recent conversations for the selected home.'} ContractToCozy navigation remains available above.</p>}
@@ -191,6 +241,13 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
           {onLogout && <button type="button" disabled={loggingOut} onClick={onLogout} className="mt-1 flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-60"><LogOut className="h-4 w-4" aria-hidden="true" />{loggingOut ? 'Logging out…' : 'Log out'}</button>}
         </div>}
       </div>
+      <Dialog open={Boolean(confirmAction)} onOpenChange={(open) => { if (!open) setConfirmAction(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{confirmAction === 'DELETE' ? `Delete ${selectedSessions.length} ${selectedSessions.length === 1 ? 'conversation' : 'conversations'}?` : `Archive ${selectedSessions.length} ${selectedSessions.length === 1 ? 'conversation' : 'conversations'}?`}</DialogTitle><DialogDescription>{scope === 'ALL_HOMES' ? 'This selection may include conversations from multiple homes.' : 'This selection is for the currently selected home.'}</DialogDescription></DialogHeader>
+          <div className="space-y-2 text-sm text-slate-700">{selectedPinnedCount > 0 && <p>{selectedPinnedCount} pinned {selectedPinnedCount === 1 ? 'conversation is' : 'conversations are'} included.{confirmAction === 'ARCHIVE' ? ' Archiving will unpin them.' : ''}</p>}{selectedActiveCount > 0 && <p>The open conversation is included. Deleting it will start a new conversation.</p>}{selectedUnfinishedCount > 0 && <p>{selectedUnfinishedCount} {selectedUnfinishedCount === 1 ? 'conversation has' : 'conversations have'} unfinished or pending work.</p>}{confirmAction === 'DELETE' && <p>Home records, tasks, documents, and decisions created through Ask will remain unchanged.</p>}</div>
+          <DialogFooter><button type="button" onClick={() => setConfirmAction(null)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancel</button><button type="button" disabled={Boolean(busySessionId)} onClick={() => void performBulkAction()} className={cn('min-h-10 rounded-lg px-3 text-sm font-semibold text-white disabled:opacity-50', confirmAction === 'DELETE' ? 'bg-red-700' : 'bg-teal-700')}>{busySessionId ? 'Working…' : confirmAction === 'DELETE' ? 'Delete conversations' : 'Archive conversations'}</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </nav>
   );
 }

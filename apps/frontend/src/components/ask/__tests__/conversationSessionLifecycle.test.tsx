@@ -25,6 +25,7 @@ function renderNav(props: Partial<Parameters<typeof ConversationHistoryNav>[0]> 
     onOpen: jest.fn(),
     onSessionChange: jest.fn(async () => true),
     onSessionDelete: jest.fn(async () => true),
+    onBulkAction: jest.fn(async (sessions) => ({ requestedCount: sessions.length, completedIds: sessions.map((item: AskRecentSessionSummary) => item.sessionId), skippedIds: [] })),
     onViewChange: jest.fn(),
   };
   render(<ConversationHistoryNav
@@ -137,4 +138,21 @@ test('in the archived view a conversation can be restored, and the empty state s
 test('an empty archived view says there is nothing archived', () => {
   renderNav({ view: 'ARCHIVED', items: [] });
   expect(screen.getByText('No archived conversations.')).toBeInTheDocument();
+});
+
+test('selection mode selects loaded conversations and confirms a bulk delete with consequences', async () => {
+  const user = userEvent.setup();
+  const items = [session(), session({ sessionId: 'conversation-two', title: 'Pending furnace work', latestStatus: 'NEEDS_CONFIRMATION' })];
+  const { onBulkAction, onOpen } = renderNav({ items, activeSessionId: 'conversation-one' });
+  await user.click(screen.getByRole('button', { name: 'Select' }));
+  await user.click(screen.getByRole('button', { name: 'Select all loaded unpinned' }));
+  expect(screen.getByText('2 selected')).toBeInTheDocument();
+  await user.click(screen.getByRole('checkbox', { name: 'Deselect Roof repair options' }));
+  expect(onOpen).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(screen.getByRole('heading', { name: 'Delete 1 conversation?' })).toBeInTheDocument();
+  expect(screen.getByText(/unfinished or pending work/)).toBeInTheDocument();
+  expect(screen.getByText(/Home records, tasks, documents/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Delete conversations' }));
+  expect(onBulkAction).toHaveBeenCalledWith([expect.objectContaining({ sessionId: 'conversation-two' })], 'DELETE');
 });

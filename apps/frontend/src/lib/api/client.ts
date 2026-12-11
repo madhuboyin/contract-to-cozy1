@@ -1338,6 +1338,9 @@ class APIClient {
   async deleteAskSession(sessionId: string): Promise<APIResponse<void>> {
     return this.request<void>(`/api/ask/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
   }
+  async bulkChangeAskSessions(sessionIds: string[], action: import('@/features/ask/types').AskSessionBulkAction): Promise<APIResponse<import('@/features/ask/types').AskSessionBulkActionResult>> {
+    return this.request('/api/ask/sessions/bulk-actions', { method: 'POST', body: { sessionIds, action } });
+  }
   async updateAskMonitor(monitorId: string, action: 'PAUSE' | 'RESUME' | 'STOP'): Promise<APIResponse<{ id: string; status: 'ACTIVE' | 'PAUSED' | 'STOPPED' }>> {
     return this.request(`/api/ask/monitors/${encodeURIComponent(monitorId)}`, { method: 'PATCH', body: { action } });
   }

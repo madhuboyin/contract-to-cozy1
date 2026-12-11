@@ -4,9 +4,10 @@ import { useSessionHistoryActions } from '../workspace/useSessionHistoryActions'
 import { draftStorageKey } from '../workspace/support';
 import { api } from '@/lib/api/client';
 
-jest.mock('@/lib/api/client', () => ({ api: { updateAskSession: jest.fn(), deleteAskSession: jest.fn(), getAskSession: jest.fn() } }));
+jest.mock('@/lib/api/client', () => ({ api: { updateAskSession: jest.fn(), deleteAskSession: jest.fn(), bulkChangeAskSessions: jest.fn(), getAskSession: jest.fn() } }));
 const update = api.updateAskSession as jest.Mock;
 const del = api.deleteAskSession as jest.Mock;
+const bulk = api.bulkChangeAskSessions as jest.Mock;
 const getSession = api.getAskSession as jest.Mock;
 
 const row = (id: string, extra: Record<string, unknown> = {}) => ({ sessionId: id, title: `t-${id}`, pinned: false, archived: false, titleSetByUser: false, property: { id: 'p1' }, latestExecutionId: `e-${id}`, ...extra }) as any;
@@ -25,7 +26,7 @@ function setup(overrides: Record<string, unknown> = {}) {
 }
 const applied = (fn: jest.Mock, items: any[]) => fn.mock.calls[0][0](items);
 
-beforeEach(() => { update.mockReset(); del.mockReset(); getSession.mockReset(); window.localStorage.clear(); });
+beforeEach(() => { update.mockReset(); del.mockReset(); bulk.mockReset(); getSession.mockReset(); window.localStorage.clear(); });
 
 describe('changeHistorySession', () => {
   it('a rename updates the loaded rows in place and does not reload the lists', async () => {
@@ -115,6 +116,18 @@ describe('deleteHistorySession', () => {
     expect(second).toBe(false);
     expect(del).toHaveBeenCalledTimes(1);
     await act(async () => { release({ success: true }); await first; });
+  });
+});
+
+describe('bulkChangeHistorySessions', () => {
+  it('removes completed rows, reports skipped rows, and resets an active deleted conversation', async () => {
+    bulk.mockResolvedValue({ success: true, data: { requestedCount: 2, completedIds: ['open'], skippedIds: ['b'] } });
+    const { hook, fns, activeSessionRef } = setup();
+    await act(async () => { await hook.result.current.bulkChangeHistorySessions([row('open'), row('b')], 'DELETE'); });
+    expect(bulk).toHaveBeenCalledWith(['open', 'b'], 'DELETE');
+    expect(applied(fns.setRecentSessions, [row('open'), row('b')]).map((item: any) => item.sessionId)).toEqual(['b']);
+    expect(activeSessionRef.current).not.toBe('open');
+    expect(hook.result.current.sessionActionIssue).toBe('1 conversation deleted; 1 was no longer available.');
   });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { Archive, ArchiveRestore, Check, MoreHorizontal, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { AskRecentSessionSummary, AskSessionChange } from '@/features/ask/types';
@@ -9,13 +9,16 @@ import type { AskRecentSessionSummary, AskSessionChange } from '@/features/ask/t
 // ASK_COZY_INLINE_WORKSPACE_FRD IW-HIST-009..012, IW-HIST-014 (FRD v1.71): one conversation in the history rail, with
 // its session menu (rename, pin/unpin, archive/restore, delete). The menu has its own trigger, so opening it never opens
 // the conversation. Rename is inline; delete asks first, naming the conversation and its home and saying what stays.
-export function ConversationSessionRow({ session, active, status, disabled, busy, archivedView, onOpen, onChange, onDelete }: {
+export function ConversationSessionRow({ session, active, status, disabled, busy, archivedView, selecting = false, selected = false, onToggleSelect, onOpen, onChange, onDelete }: {
   session: AskRecentSessionSummary;
   active: boolean;
   status: string;
   disabled: boolean;
   busy: boolean;
   archivedView: boolean;
+  selecting?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (event: MouseEvent) => void;
   onOpen: () => void;
   onChange?: (change: AskSessionChange) => Promise<boolean> | boolean | void;
   onDelete?: () => Promise<boolean> | boolean | void;
@@ -90,11 +93,12 @@ export function ConversationSessionRow({ session, active, status, disabled, busy
 
   return (
     <div className="group flex items-start gap-0.5">
+      {selecting && <button type="button" role="checkbox" aria-checked={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${session.title}`} onClick={onToggleSelect} className={cn('mt-2 grid h-8 w-8 shrink-0 place-items-center rounded-lg border', selected ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 bg-white text-transparent hover:border-teal-500')}><Check className="h-4 w-4" aria-hidden="true" /></button>}
       <button
         type="button"
         aria-current={active ? 'page' : undefined}
         disabled={disabled}
-        onClick={onOpen}
+        onClick={selecting ? onToggleSelect : onOpen}
         className={cn('min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition disabled:opacity-60', active ? 'bg-teal-50 text-teal-950 ring-1 ring-inset ring-teal-200' : 'text-slate-700 hover:bg-white hover:text-slate-950')}
       >
         <span className="flex items-center gap-1.5">
@@ -106,7 +110,7 @@ export function ConversationSessionRow({ session, active, status, disabled, busy
           <span className="shrink-0">{busy ? 'Updating…' : status}</span>
         </span>
       </button>
-      {hasActions && (
+      {hasActions && !selecting && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button

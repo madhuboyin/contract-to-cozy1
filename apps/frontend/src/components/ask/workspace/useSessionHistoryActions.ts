@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { api } from '@/lib/api/client';
 import { clearResultViews } from '@/features/ask/resultViewState';
-import type { AskExecutionResponse, AskRecentSessionSummary, AskSessionChange } from '@/features/ask/types';
+import type { AskExecutionResponse, AskRecentSessionSummary, AskSessionBulkAction, AskSessionBulkActionResult, AskSessionChange } from '@/features/ask/types';
 import { askFailureCode, askServiceIsPaused, draftStorageKey, newId, updateAskLocation } from './support';
 
 // The history rail's session actions: rename, pin, archive and restore; delete; and opening another conversation.
@@ -93,6 +93,46 @@ export function useSessionHistoryActions({ selectedPropertyId, mode, loading, ac
     }
   };
 
+  const bulkChangeHistorySessions = async (sessions: AskRecentSessionSummary[], action: AskSessionBulkAction): Promise<AskSessionBulkActionResult | null> => {
+    if (sessionActionId || sessions.length === 0) return null;
+    setSessionActionId('bulk');
+    setSessionActionIssue(null);
+    try {
+      const response = await api.bulkChangeAskSessions(sessions.map((session) => session.sessionId), action);
+      if (!response.success || !response.data) throw new Error(response.message || 'Could not update those conversations.');
+      const completed = new Set(response.data.completedIds);
+      if (action === 'DELETE') {
+        for (const session of sessions.filter((item) => completed.has(item.sessionId))) {
+          clearResultViews(window.sessionStorage, session.sessionId);
+          window.localStorage.removeItem(draftStorageKey(session.property.id, session.sessionId));
+        }
+        if (completed.has(activeSessionRef.current)) {
+          const nextSession = newId();
+          activeSessionRef.current = nextSession;
+          activeSessionPropertyRef.current = selectedPropertyId;
+          setSessionId(nextSession); setExecutions([]); setConfirmClear(false); setJustUpdatedExecutionId(null);
+          if (mode === 'page') updateAskLocation({ propertyId: selectedPropertyId }, 'replace');
+        }
+      }
+      const remove = (items: AskRecentSessionSummary[]) => items.filter((item) => !completed.has(item.sessionId));
+      setRecentSessions(remove); setPinnedSessions(remove); setSearchSessions(remove);
+      setRecentSessionsEpoch((current) => current + 1);
+      const verb = action === 'DELETE' ? 'deleted' : 'archived';
+      const completedLabel = `${response.data.completedIds.length} ${response.data.completedIds.length === 1 ? 'conversation' : 'conversations'}`;
+      const skippedLabel = `${response.data.skippedIds.length} ${response.data.skippedIds.length === 1 ? 'was' : 'were'}`;
+      setSessionActionIssue(response.data.skippedIds.length
+        ? `${completedLabel} ${verb}; ${skippedLabel} no longer available.`
+        : `${completedLabel} ${verb}.`);
+      return response.data;
+    } catch (caught) {
+      setSessionActionIssue('Could not update those conversations. Nothing was changed here.');
+      if (askServiceIsPaused(caught)) setServiceUnavailable(true);
+      return null;
+    } finally {
+      setSessionActionId(null);
+    }
+  };
+
   const openRecentSession = async (recent: AskRecentSessionSummary) => {
     if (openingRecentSessionId || loading) return;
     setOpeningRecentSessionId(recent.sessionId);
@@ -135,5 +175,5 @@ export function useSessionHistoryActions({ selectedPropertyId, mode, loading, ac
     }
   };
 
-  return { openingRecentSessionId, setOpeningRecentSessionId, sessionActionId, setSessionActionId, sessionActionIssue, setSessionActionIssue, changeHistorySession, deleteHistorySession, openRecentSession };
+  return { openingRecentSessionId, setOpeningRecentSessionId, sessionActionId, setSessionActionId, sessionActionIssue, setSessionActionIssue, changeHistorySession, deleteHistorySession, bulkChangeHistorySessions, openRecentSession };
 }
