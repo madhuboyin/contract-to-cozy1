@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, Loader2, Milestone, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, Loader2, Milestone, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { buildConciergeStateStrip, type StripChip, type StripTone } from '@/features/ask/conciergeStateStrip';
 import type { AskCapabilityPrompt, AskFeaturedPrompt, ConciergeHomeView } from '@/features/ask/types';
@@ -81,8 +81,8 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
     <div data-calm-landing="">
       <section aria-label="Your home today" data-calm-state-strip="">
         {loading && <p className="flex items-center gap-2 text-sm text-slate-500" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Checking your home…</p>}
-        {!loading && !hasProperty && <p className="text-sm text-slate-500">Add or select a home for record-based answers, or ask a general home question above.</p>}
-        {!loading && hasProperty && (failed || !strip) && <p className="text-sm text-slate-500">Your home overview is temporarily unavailable. You can still ask anything above.</p>}
+        {!loading && !hasProperty && <p className="text-sm text-slate-500">Add or select a home for record-based answers, or ask a general home question {composer ? 'below' : 'above'}.</p>}
+        {!loading && hasProperty && (failed || !strip) && <p className="text-sm text-slate-500">Your home overview is temporarily unavailable. You can still ask anything {composer ? 'below' : 'above'}.</p>}
         {strip && !loading && <>
           {!headlineShownAbove && stripChips.length === 0 && strip.headline && <p className="text-[15px] leading-6 text-slate-600">{strip.headline}</p>}
           {strip.notes.map((note) => <p key={note} className="mt-2 text-xs text-slate-500">{note}</p>)}
@@ -146,7 +146,7 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
                     {view.homeContinuity.activeMajorMoment.context && <p className="mt-1 line-clamp-2 text-xs text-slate-500">{view.homeContinuity.activeMajorMoment.context}</p>}
                     {view.homeContinuity.activeMajorMoment.blocker && <p className="mt-2 flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{view.homeContinuity.activeMajorMoment.blocker}</p>}
                     <p className="mt-2 text-xs text-slate-600">Next: {view.homeContinuity.activeMajorMoment.nextMilestone}</p>
-                    <Link href={view.homeContinuity.activeMajorMoment.href} className="mt-auto inline-flex min-h-10 items-center gap-1 self-start pt-3 text-sm font-semibold text-teal-800 hover:text-teal-950">Continue <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                    <Link href={view.homeContinuity.activeMajorMoment.href} className="mt-auto inline-flex min-h-10 items-center gap-1 self-start pt-3 text-sm font-semibold text-teal-800 hover:text-teal-950">Continue in workspace <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
                   </>
                   : <p className="text-sm text-slate-500">No major project or guided plan is active.</p>}
             </div>
