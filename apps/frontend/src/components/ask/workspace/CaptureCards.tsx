@@ -635,10 +635,11 @@ export function InlineCaptureCard({
   const renderAssumptionRow = (key: string) => {
     const field = assumptionFieldByKey.get(key);
     if (!field) return null;
-    const savedOverrideNote = field.helpText?.startsWith('Saved override') ? field.helpText : null;
-    return <div key={key} className="flex min-w-0 items-center justify-between gap-4 rounded-xl bg-slate-50 px-3 py-2.5">
-      <div className="min-w-0"><p className="text-sm font-semibold text-slate-800">{field.label}</p>{savedOverrideNote && <p className="mt-0.5 text-xs text-slate-500">{savedOverrideNote}</p>}</div>
-      <div className="shrink-0"><CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} bare dense propertyId={propertyId} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} /></div>
+    const shortLabel = field.label.replace(/\s*\((?:\$|%|\$\/month)\)\s*$/i, '');
+    const savedOverrideNote = field.helpText?.startsWith('Saved override') ? 'Saved override' : null;
+    return <div key={key} className="min-w-0 space-y-1">
+      <div className="flex items-baseline justify-between gap-2"><p className="truncate text-xs font-semibold text-slate-700">{shortLabel}</p>{savedOverrideNote && <span className="shrink-0 text-[10px] font-medium text-teal-700">{savedOverrideNote}</span>}</div>
+      <CaptureFieldControl field={field} value={values[field.key]} disabled={saving || values.resetAll === 'YES'} allowNotSure={request.allowNotSure} bare dense propertyId={propertyId} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
     </div>;
   };
   const renderFinancingRow = (key: string) => {
@@ -912,7 +913,7 @@ export function InlineCaptureCard({
 
   return (<>
     {fullFormChosen && calm && request.presentation !== 'FORM' && canAskConversationally(request) && <div className="mb-2"><button type="button" disabled={saving} onClick={() => setFullFormChosen(false)} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50">Ask one at a time</button></div>}
-    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? cn('mx-auto mb-24 w-full border-slate-200 bg-white p-4 shadow-sm sm:p-5', sellHoldRentAssumptions ? 'max-w-[760px]' : 'max-w-[900px]') : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[680px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
+    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? cn('mx-auto w-full border-slate-200 bg-white shadow-sm', sellHoldRentAssumptions ? 'mb-6 max-w-[880px] p-4' : 'mb-24 max-w-[900px] p-4 sm:p-5') : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[680px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
       {compactWorkItemReschedule ? (
         <div>
           <h3 className="text-lg font-semibold tracking-tight text-slate-950">{request.title}</h3>
@@ -981,11 +982,11 @@ export function InlineCaptureCard({
           {activeGroup && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Step {activeGroupIndex + 1} of {formGroups.length}</span>}
         </div>
       ) : decisionInputWorkflow ? (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className={cn('flex flex-wrap items-start justify-between gap-3 border-b border-slate-100', sellHoldRentAssumptions ? 'pb-3' : 'pb-4')}>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-teal-700">{financingProfile ? 'Recorded financing' : 'Planning assumptions'}</p>
-            <h3 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">{request.title}</h3>
-            <p className="mt-1 text-sm leading-5 text-slate-600">{request.helpText}</p>
+            {!sellHoldRentAssumptions && <p className="text-xs font-bold uppercase tracking-[0.12em] text-teal-700">Recorded financing</p>}
+            <h3 className={cn('font-semibold tracking-tight text-slate-950', sellHoldRentAssumptions ? 'text-base' : 'mt-1 text-lg')}>{request.title}</h3>
+            <p className={cn('mt-0.5 text-slate-600', sellHoldRentAssumptions ? 'text-xs leading-4' : 'text-sm leading-5')}>{request.helpText}</p>
           </div>
           <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', changedFieldCount ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600')}>{changedFieldCount ? `${changedFieldCount} changed` : 'No changes yet'}</span>
         </div>
@@ -1042,21 +1043,12 @@ export function InlineCaptureCard({
           <section aria-label="Optional plant goals" className="border-t border-slate-100 pt-2.5">{renderPlantField('goals')}</section>
           <div className="border-t border-slate-100 pt-2.5">{renderPlantField('notes')}</div>
         </div> : sellHoldRentAssumptions ? <div className="space-y-3">
-          <section aria-labelledby={`assumptions-property-${executionId}`} className="rounded-2xl border border-slate-200 p-3">
-            <div className="mb-2"><h4 id={`assumptions-property-${executionId}`} className="text-sm font-semibold text-slate-950">Property and rent</h4><p className="mt-0.5 text-xs text-slate-500">Blank values continue using the model defaults from the comparison.</p></div>
-            <div className="grid gap-2 sm:grid-cols-2">{renderAssumptionRow('homeValueNow')}{renderAssumptionRow('monthlyRentNow')}</div>
-          </section>
-          <div className="grid gap-3 md:grid-cols-2">
-            <section aria-labelledby={`assumptions-growth-${executionId}`} className="rounded-2xl border border-slate-200 p-3">
-              <h4 id={`assumptions-growth-${executionId}`} className="mb-2 text-sm font-semibold text-slate-950">Growth</h4>
-              <div className="space-y-2">{renderAssumptionRow('appreciationPct')}{renderAssumptionRow('rentGrowthPct')}</div>
-            </section>
-            <section aria-labelledby={`assumptions-costs-${executionId}`} className="rounded-2xl border border-slate-200 p-3">
-              <h4 id={`assumptions-costs-${executionId}`} className="mb-2 text-sm font-semibold text-slate-950">Selling and rental costs</h4>
-              <div className="space-y-2">{renderAssumptionRow('sellingCostPct')}{renderAssumptionRow('vacancyPct')}{renderAssumptionRow('managementPct')}</div>
-            </section>
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Property, rent, and growth">
+            {renderAssumptionRow('homeValueNow')}{renderAssumptionRow('monthlyRentNow')}{renderAssumptionRow('appreciationPct')}{renderAssumptionRow('rentGrowthPct')}
           </div>
-          {assumptionFieldByKey.has('resetAll') && <section className="rounded-2xl border border-dashed border-slate-200 p-3"><CaptureFieldControl field={assumptionFieldByKey.get('resetAll')!} value={values.resetAll} disabled={saving} compact propertyId={propertyId} onChange={(value) => setValues((current) => ({ ...current, resetAll: value }))} /></section>}
+          <div className="grid gap-x-4 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-3" aria-label="Selling and rental costs">
+            {renderAssumptionRow('sellingCostPct')}{renderAssumptionRow('vacancyPct')}{renderAssumptionRow('managementPct')}
+          </div>
         </div> : financingProfile ? <div className="space-y-3">
           {activeGroupIndex === 0 && <>
             {renderFinancingChoice('mortgageStatus')}
@@ -1110,14 +1102,19 @@ export function InlineCaptureCard({
       )}
       {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
       {(request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY') && !refinanceScenario && (!compactContinuityPlan || finalGroupActive) && (!financingProfile || finalGroupActive) && (
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-sky-200 bg-white p-3 text-sm text-slate-700">
-          <input type="checkbox" checked={sensitiveDataConfirmed} onChange={(event) => setSensitiveDataConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-700" />
+        <label className={cn('flex cursor-pointer items-center gap-2.5 rounded-xl border border-sky-200 bg-white text-slate-700', sellHoldRentAssumptions ? 'mt-3 px-3 py-2 text-xs' : 'mt-4 items-start gap-3 p-3 text-sm')}>
+          <input type="checkbox" checked={sensitiveDataConfirmed} onChange={(event) => setSensitiveDataConfirmed(event.target.checked)} className="h-4 w-4 shrink-0 rounded border-slate-300 text-teal-700" />
           <span>{request.confirmationText ?? 'I confirm this information can be saved to the home record.'}</span>
         </label>
       )}
-      <div className={cn('flex flex-wrap items-center gap-2', (refinanceScenario || decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm) && 'mt-4 justify-between border-t border-slate-100 pt-3', !refinanceScenario && !decisionInputWorkflow && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactEventAdd && !workItemForm && (compactProjectCreate ? 'mt-3' : 'mt-4'))}>
+      <div className={cn('flex flex-wrap items-center gap-2', (refinanceScenario || decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm) && cn('justify-between border-t border-slate-100 pt-3', sellHoldRentAssumptions ? 'mt-3' : 'mt-4'), !refinanceScenario && !decisionInputWorkflow && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactEventAdd && !workItemForm && (compactProjectCreate ? 'mt-3' : 'mt-4'))}>
         <div className="flex flex-wrap items-center gap-2">
           {(decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm) && <button type="button" disabled={saving || cancelling} onClick={() => void cancelContinuityWorkflow()} className="min-h-10 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">{cancelling ? 'Cancelling…' : decisionInputWorkflow ? 'Back to comparison' : 'Cancel'}</button>}
+          {sellHoldRentAssumptions && assumptionFieldByKey.has('resetAll') && (
+            <button type="button" disabled={saving} onClick={() => setValues((current) => ({ ...current, resetAll: current.resetAll === 'YES' ? 'NO' : 'YES' }))} className={cn('min-h-10 rounded-xl px-3 py-2 text-xs font-semibold transition disabled:opacity-50', values.resetAll === 'YES' ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900')}>
+              {values.resetAll === 'YES' ? 'Resetting all to defaults (Undo)' : 'Reset to defaults'}
+            </button>
+          )}
           {compactServicePriceCheck && request.destinationLabel && <span className="text-xs text-slate-500">{request.destinationLabel}.</span>}
         </div>
         <div className="flex flex-wrap gap-2">

@@ -44,7 +44,7 @@ const threadVersion = (selection: Awaited<ReturnType<typeof sellHoldRentDecision
   : [selection.kind]);
 
 const toFormNumber = (key: EditableKey, value: number): number =>
-  specs[key].unit === 'DECIMAL_RATE' ? Math.round(value * 10000) / 100 : Math.round(value * 100) / 100;
+  specs[key].unit === 'DECIMAL_RATE' ? Math.round(value * 10000) / 100 : Math.round(value);
 
 async function loadEffectiveDefaults(propertyId: string, userId: string): Promise<Partial<Record<EditableKey, number>>> {
   try {
@@ -81,7 +81,7 @@ function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; v
   return {
     requirementId: 'sell-hold-rent-assumptions-inputs', captureKey: SELL_HOLD_RENT_ASSUMPTIONS_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: 'Scenario assumptions', question: 'What should the comparison use?',
-    helpText: 'These values affect future Sell / Hold / Rent comparisons; they do not change your Home Record. Rates are entered as percentages. You will review the changes before anything is saved.',
+    helpText: 'Applies to future comparisons only—your Home Record stays unchanged. You’ll review changes before saving.',
     inputSchema: { type: 'GROUP', fields: [
       ...EDITABLE_KEYS.map(numberField),
       { key: 'resetAll', label: 'Reset saved assumptions', helpText: 'Choose reset only when you want all seven inputs to return to model defaults.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Keep these assumptions', value: 'NO' }, { label: 'Reset all to model defaults', value: 'YES' }] } },
