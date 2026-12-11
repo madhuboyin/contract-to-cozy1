@@ -79,10 +79,16 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
   const secondaryStripChips = (strip?.chips ?? []).filter((entry) => entry.id !== 'strip-needs-attention' && entry.id !== 'strip-plan-ahead');
   return (
     <div data-calm-landing="">
-      <section aria-label="Your home today" data-calm-state-strip="">
+      {composer && <div>{composer}</div>}
+      {(secondaryStripChips.length > 0 || shownStarters.length > 0 || children) && !loading && <ul className={cn(ROW, 'mt-3')} aria-label="Suggestions">
+        {secondaryStripChips.map((entry) => <li key={entry.id} className="shrink-0"><button type="button" onClick={() => onAsk(entry.prompt, entry.source)} className="min-h-9 whitespace-nowrap rounded-full border border-stone-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950 sm:text-sm">{entry.label}</button></li>)}
+        {shownStarters.map((prompt) => <li key={prompt.id} className="shrink-0"><button type="button" onClick={() => onAsk(prompt, usingFallbackStarters ? 'FALLBACK' : prompt.source)} className="min-h-9 whitespace-nowrap rounded-full border border-stone-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950 sm:text-sm">{prompt.question}</button></li>)}
+        {children && <li className="shrink-0">{children}</li>}
+      </ul>}
+      <section aria-label="Your home today" data-calm-state-strip="" className="mt-5">
         {loading && <p className="flex items-center gap-2 text-sm text-slate-500" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Checking your home…</p>}
-        {!loading && !hasProperty && <p className="text-sm text-slate-500">Add or select a home for record-based answers, or ask a general home question {composer ? 'below' : 'above'}.</p>}
-        {!loading && hasProperty && (failed || !strip) && <p className="text-sm text-slate-500">Your home overview is temporarily unavailable. You can still ask anything {composer ? 'below' : 'above'}.</p>}
+        {!loading && !hasProperty && <p className="text-sm text-slate-500">Add or select a home for record-based answers, or ask a general home question above.</p>}
+        {!loading && hasProperty && (failed || !strip) && <p className="text-sm text-slate-500">Your home overview is temporarily unavailable. You can still ask anything above.</p>}
         {strip && !loading && <>
           {!headlineShownAbove && stripChips.length === 0 && strip.headline && <p className="text-[15px] leading-6 text-slate-600">{strip.headline}</p>}
           {strip.notes.map((note) => <p key={note} className="mt-2 text-xs text-slate-500">{note}</p>)}
@@ -91,30 +97,25 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
       {/* FRD v1.151: recent changes and decision continuations remain useful, but are secondary suggestion pills rather than replacing either priority card. */}
       {/* When nothing needs attention and nothing is coming up, two empty cards would only say "nothing" twice: one calm line replaces them. */}
       {quiet && !loading && (
-        <section data-calm-quiet="" aria-label="Home priorities" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-emerald-100 bg-emerald-50/60 px-4 py-3.5 sm:px-5">
+        <section data-calm-quiet="" aria-label="Home priorities" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-emerald-100 bg-emerald-50/60 px-4 py-3.5 sm:px-5">
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-emerald-700" aria-hidden="true"><CheckCircle2 className="h-5 w-5" /></span>
           <p className="min-w-0 flex-1 basis-48 text-[15px] font-semibold leading-5 text-emerald-950">You&rsquo;re all caught up<span className="block text-sm font-normal text-emerald-900/80">Nothing needs attention and nothing is coming up to plan for.</span></p>
           {stripChips.map((entry) => <button key={entry.id} type="button" data-strip-chip={entry.id} onClick={() => onAsk(entry.prompt, entry.source)} className="min-h-10 rounded-full px-3 text-sm font-semibold text-emerald-900 underline-offset-4 hover:underline">{entry.id === 'strip-plan-ahead' ? 'Look ahead' : 'Review anyway'}</button>)}
         </section>
       )}
-      {!quiet && stripChips.length > 0 && !loading && <ul className="grid gap-4 sm:grid-cols-2" aria-label="Home priorities">{stripChips.map(contextLine)}</ul>}
-      {composer && <div className="mt-6">{composer}</div>}
-      {(secondaryStripChips.length > 0 || shownStarters.length > 0 || children) && !loading && <ul className={cn(ROW, 'mt-4')} aria-label="Suggestions">
-        {secondaryStripChips.map((entry) => <li key={entry.id} className="shrink-0"><button type="button" onClick={() => onAsk(entry.prompt, entry.source)} className="min-h-10 whitespace-nowrap rounded-full border border-stone-300 bg-transparent px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950">{entry.label}</button></li>)}
-        {shownStarters.map((prompt) => <li key={prompt.id} className="shrink-0"><button type="button" onClick={() => onAsk(prompt, usingFallbackStarters ? 'FALLBACK' : prompt.source)} className="min-h-10 whitespace-nowrap rounded-full border border-stone-300 bg-transparent px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950">{prompt.question}</button></li>)}
-        {children && <li className="shrink-0">{children}</li>}
-      </ul>}
+      {!quiet && stripChips.length > 0 && !loading && <ul className="mt-2 grid gap-3 sm:grid-cols-2" aria-label="Home priorities">{stripChips.map(contextLine)}</ul>}
       {view && !loading && !failed && (view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0 || Boolean(view.homeContinuity.activeMajorMoment)) && (() => {
         const showDecisions = view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0;
         const showMajorMoment = view.homeContinuity.state === 'UNAVAILABLE' || Boolean(view.homeContinuity.activeMajorMoment);
         return (
-        <section className={cn('mt-6 grid gap-4', showDecisions && showMajorMoment ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} aria-label="Decisions and active work">
-          {showDecisions && <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700" aria-hidden="true"><ShieldCheck className="h-5 w-5" /></span>
-              <div><h3 className="font-semibold text-slate-950">Decisions to make</h3><p className="mt-0.5 text-sm text-slate-500">Choices that need your answer.</p></div>
+        <section className={cn('mt-4 grid gap-3', showDecisions && showMajorMoment ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} aria-label="Decisions and active work">
+          {showDecisions && <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white/80 p-3.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
+              <h3 className="text-sm font-semibold text-slate-900">Decisions to make</h3>
+              <span className="text-xs text-slate-500">· Choices that need your answer</span>
             </div>
-            <div className={cn('mt-4', !showMajorMoment && view.homeContinuity.decisions.length > 1 ? 'grid gap-2.5 sm:grid-cols-2' : 'space-y-2')}>
+            <div className={cn('mt-2.5', !showMajorMoment && view.homeContinuity.decisions.length > 1 ? 'grid gap-2 sm:grid-cols-2' : 'space-y-2')}>
               {view.homeContinuity.state === 'UNAVAILABLE'
                 ? <p className="text-sm text-slate-500">Your decisions are temporarily unavailable.</p>
                 : view.homeContinuity.decisions.slice(0, 2).map((decision) => (
