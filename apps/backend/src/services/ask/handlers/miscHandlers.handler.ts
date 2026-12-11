@@ -287,10 +287,11 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
   }));
   const analysis = await replaceRepairService.runItemAnalysis(propertyId, item.id, userId, whatIf?.overrides, evaluation.contextVersion, { preview: Boolean(whatIf) || Boolean(options.pure) });
   const verdict = analysis.verdict.toLowerCase().replace(/_/g, ' ');
+  const verdictLabel = verdict.charAt(0).toUpperCase() + verdict.slice(1);
   const rows = [
-    { id: 'repair', values: { path: 'Estimated next repair', amount: analysis.estimatedNextRepairCostCents == null ? 'Not available' : money(analysis.estimatedNextRepairCostCents / 100), meaning: 'Modeled from category defaults, condition, and recorded repair history' } },
-    { id: 'replace', values: { path: 'Estimated replacement', amount: analysis.estimatedReplacementCostCents == null ? 'Not available' : money(analysis.estimatedReplacementCostCents / 100), meaning: 'Planning estimate—not a contractor or retailer quote' } },
-    { id: 'risk', values: { path: 'Annual repair risk', amount: analysis.expectedAnnualRepairRiskCents == null ? 'Not available' : money(analysis.expectedAnnualRepairRiskCents / 100), meaning: 'Probability-weighted planning exposure' } },
+    { id: 'repair', values: { path: 'Estimated next repair', amount: analysis.estimatedNextRepairCostCents == null ? 'Not available' : money(analysis.estimatedNextRepairCostCents / 100), meaning: 'Modeled from category defaults, condition, and repair history' } },
+    { id: 'replace', values: { path: 'Estimated replacement', amount: analysis.estimatedReplacementCostCents == null ? 'Not available' : money(analysis.estimatedReplacementCostCents / 100), meaning: 'Planning estimate (not a contractor or retailer quote)' } },
+    { id: 'risk', values: { path: 'Annual repair risk', amount: analysis.expectedAnnualRepairRiskCents == null ? 'Not available' : money(analysis.expectedAnnualRepairRiskCents / 100), meaning: 'Expected yearly repair exposure' } },
   ];
   const factorRows = analysis.decisionTrace.slice(0, 12).map((factor, index) => {
     // Analyses saved before recommendationEffect was introduced still carry the
@@ -321,7 +322,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     parameters: { inventoryItemId: item.id },
     captureRequests,
     blocks: [{
-      type: 'SUMMARY', id: 'repair-replace-guidance', title: `${item.name}: ${verdict}`,
+      type: 'SUMMARY', id: 'repair-replace-guidance', title: `${item.name} — ${verdictLabel}`,
       body: `${options.save ? 'Saved to this item’s record; other views will show this analysis. ' : ''}${whatIf ? `This is a what-if using ${whatIfSummary(whatIf.overrides).join(', ')}. Nothing was saved, and the item's recorded analysis is unchanged. ` : ''}${analysis.summary ?? `The canonical model currently indicates ${verdict}.`} Confidence is ${analysis.confidence.toLowerCase()}.${analysis.breakEvenMonths == null ? '' : ` Modeled break-even is about ${analysis.breakEvenMonths} months.`}`,
       tone: ['REPLACE_NOW', 'REPLACE_SOON'].includes(analysis.verdict) ? 'CAUTION' : 'DEFAULT',
       // The complete canonical Repair vs Replace analysis is already rendered

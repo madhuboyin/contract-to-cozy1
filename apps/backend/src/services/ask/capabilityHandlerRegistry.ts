@@ -256,16 +256,22 @@ async function invokeGuarded(
     const slicePlan = parseDeterministicSemanticRequest(envelope.message, coordinationReading ? { coordinationReading } : undefined);
     const sliceJob = slicePlan.outcome === 'MATCH' ? slicePlan.facets[0]?.evidence.jobMatch : null;
     const isExplicitForcedOperation = Boolean(envelope.launchContext?.operationId);
+    if (
+      slicePlan.outcome !== 'BOUNDARY'
+      && sliceJob === 'job.inventory.replacement_guidance'
+      && (operationId === 'REPLACEMENT_GUIDANCE' || operationId === 'DATA_POINT_READ' || !isExplicitForcedOperation)
+    ) {
+      const replacement = registry.get('inventory.replacement');
+      if (replacement) return withDerivedCollectionDescriptors(await replacement(envelope, deps));
+    }
+
     const isSliceDispatch =
       slicePlan.outcome === 'BOUNDARY'
       || (operationId === 'DATA_POINT_READ' && sliceJob === 'query.inventory_item.relation_boolean')
-      || ((operationId === 'REPLACEMENT_GUIDANCE' || operationId === 'DATA_POINT_READ')
-        && sliceJob === 'job.inventory.replacement_guidance')
       || ((operationId === 'MAINTENANCE_TASK_CREATE' || operationId === 'DATA_POINT_READ')
         && sliceJob === 'job.maintenance.create')
       || (!isExplicitForcedOperation
         && (sliceJob === 'job.maintenance.create'
-          || sliceJob === 'job.inventory.replacement_guidance'
           || sliceJob === 'query.inventory_item.relation_boolean'));
 
     if (isSliceDispatch && (operationId !== 'DATA_POINT_READ' || deps.semanticEvaluationMode !== 'DUAL_PRODUCER')) {

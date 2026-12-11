@@ -86,6 +86,81 @@ const BREAK_EVEN_WHAT_IF_COMPARISON_ID = 'break-even-what-if-comparison';
 const OWNERSHIP_COST_CATEGORIES_ID = 'ownership-cost-categories';
 const OWNERSHIP_COST_FORECAST_PERIODS_ID = 'ownership-cost-forecast-periods';
 const OWNERSHIP_COST_OBSERVED_VARIABILITY_ID = 'ownership-cost-observed-variability';
+const REPAIR_REPLACE_COSTS_ID = 'repair-replace-costs';
+const REPAIR_REPLACE_TRACE_ID = 'repair-replace-trace';
+
+function RepairReplaceCostsStrip({ block }: { block: TableBlock }) {
+  return (
+    <section aria-labelledby={`ask-table-${block.id}`} data-repair-replace-costs="">
+      <h3 id={`ask-table-${block.id}`} className="sr-only">{block.title}</h3>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {block.rows.map((row) => {
+          const isReplacement = row.id === 'replace';
+          const isRisk = row.id === 'risk';
+          return (
+            <div
+              key={row.id}
+              className={cn(
+                'flex flex-col justify-between rounded-2xl border px-4 py-3.5 shadow-2xs transition',
+                isReplacement
+                  ? 'border-emerald-200/80 bg-emerald-50/35'
+                  : isRisk
+                    ? 'border-amber-200/80 bg-amber-50/30'
+                    : 'border-slate-200/90 bg-white',
+              )}
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                {row.values.path}
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+                {row.values.amount || 'Not available'}
+              </p>
+              {row.values.meaning && (
+                <p className="mt-1.5 text-xs leading-4 text-slate-600">
+                  {row.values.meaning}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function RepairReplaceTraceList({ block }: { block: TableBlock }) {
+  const badgeTone = (effect: string | undefined) => {
+    if (effect === 'Favors replacement') return 'border-amber-200/90 bg-amber-50 text-amber-800';
+    if (effect === 'Favors repair') return 'border-emerald-200/90 bg-emerald-50 text-emerald-800';
+    return 'border-slate-200 bg-slate-50 text-slate-600';
+  };
+  return (
+    <section aria-labelledby={`ask-table-${block.id}`} data-repair-replace-trace="" className="rounded-xl border border-slate-200/90 bg-white">
+      <h3 id={`ask-table-${block.id}`} className="sr-only">{block.title}</h3>
+      {block.rows.length === 0 ? (
+        <p className="p-3 text-sm text-slate-600">No decision factors recorded yet.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {block.rows.map((row) => (
+            <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900">{row.values.factor}</p>
+                {row.values.evidence && (
+                  <p className="mt-0.5 text-xs leading-5 text-slate-600">{row.values.evidence}</p>
+                )}
+              </div>
+              {row.values.effect && (
+                <span className={cn('shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold', badgeTone(row.values.effect))}>
+                  {row.values.effect}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 const numericMoney = (value: string | undefined) => {
   if (!value) return null;
@@ -909,6 +984,8 @@ function OwnershipCostPeriodsBlock({
 export function AdaptiveTableBlock({ block, renderAction, rowDetail }: { block: TableBlock; renderAction: (action: AskAction) => ReactNode; rowDetail?: TableRowDetailControls }) {
   const controls = useContext(ResultViewContext);
   if (block.id === SELL_HOLD_RENT_PROJECTION_ID && !rowDetail) return <SellHoldRentProjection block={block} />;
+  if (block.id === REPAIR_REPLACE_COSTS_ID && block.rows.length > 0 && !rowDetail) return <RepairReplaceCostsStrip block={block} />;
+  if (block.id === REPAIR_REPLACE_TRACE_ID && !rowDetail) return <RepairReplaceTraceList block={block} />;
   if (FACT_GRID_TABLE_IDS.has(block.id) && block.columns.length === 2 && block.rows.length > 0 && !rowDetail) return <FactGridTable block={block} renderAction={renderAction} />;
   const preference = controls?.view.presentationModes?.[block.id] ?? 'AUTO';
   const decision = resolveAdaptiveTablePresentation(block, preference);

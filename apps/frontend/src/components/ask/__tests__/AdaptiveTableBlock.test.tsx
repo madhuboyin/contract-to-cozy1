@@ -82,3 +82,40 @@ test('a producer can prefer a table for a single record without enabling a meani
   expect(container.querySelector('[data-table-presentation="cards"]')).not.toBeInTheDocument();
   expect(screen.getByText('1 record.')).toBeInTheDocument();
 });
+
+test('repair-replace-costs renders a 3-metric KPI strip and repair-replace-trace renders factor pills without table switchers', () => {
+  const costs: TableBlock = {
+    type: 'TABLE',
+    id: 'repair-replace-costs',
+    title: 'Modeled decision inputs',
+    columns: [{ key: 'path', label: 'Measure' }, { key: 'amount', label: 'Amount' }, { key: 'meaning', label: 'How to interpret it' }],
+    rows: [
+      { id: 'repair', values: { path: 'Estimated next repair', amount: '$380', meaning: 'Modeled from category defaults' } },
+      { id: 'replace', values: { path: 'Estimated replacement', amount: '$1,600', meaning: 'Planning estimate' } },
+      { id: 'risk', values: { path: 'Annual repair risk', amount: '$240', meaning: 'Expected yearly repair exposure' } },
+    ],
+    actions: [],
+  };
+  const { container, rerender } = render(<Harness table={costs} />);
+  expect(container.querySelector('[data-repair-replace-costs]')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  expect(screen.getByText('$1,600')).toBeInTheDocument();
+
+  const trace: TableBlock = {
+    type: 'TABLE',
+    id: 'repair-replace-trace',
+    title: 'Decision factors',
+    columns: [{ key: 'factor', label: 'Factor' }, { key: 'evidence', label: 'Evidence used' }, { key: 'effect', label: 'Effect on recommendation' }],
+    rows: [
+      { id: 'f1', values: { factor: 'Age vs. lifespan', evidence: '12 years old', effect: 'Favors replacement' } },
+      { id: 'f2', values: { factor: 'Condition', evidence: 'Good', effect: 'Favors repair' } },
+    ],
+    actions: [],
+  };
+  rerender(<Harness table={trace} />);
+  expect(container.querySelector('[data-repair-replace-trace]')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.getByText('Favors replacement')).toBeInTheDocument();
+  expect(screen.getByText('Favors repair')).toBeInTheDocument();
+});
