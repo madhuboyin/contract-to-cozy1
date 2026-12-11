@@ -95,6 +95,11 @@ test('supports creating preferences across all seven categories, editing, toggli
   await waitFor(() => expect(mocks.saveAskPreference).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'RISK_TOLERANCE', value: { level: 'LOW' }, propertyId: '11111111-1111-1111-1111-111111111111' })));
 
   expect(mocks.saveAskPreference).toHaveBeenCalledTimes(7);
+  expect(screen.getByText('Concise')).toBeInTheDocument();
+  expect(screen.getByText('Prefer DIY')).toBeInTheDocument();
+  expect(screen.getByText('Acme Plumbing · Plumbing')).toBeInTheDocument();
+  expect(screen.getByText('Plain language')).toBeInTheDocument();
+  expect(screen.getByText('Low (conservative)', { selector: 'p' })).toBeInTheDocument();
 
   // Edit an item
   const editButtons = screen.getAllByRole('button', { name: 'Edit' });
@@ -102,11 +107,13 @@ test('supports creating preferences across all seven categories, editing, toggli
   fireEvent.click(screen.getByRole('button', { name: 'Save change' }));
   await waitFor(() => expect(mocks.updateAskPreference).toHaveBeenCalledTimes(1));
 
-  // Delete one and delete all
+  // Delete one and confirm delete all
   fireEvent.click(screen.getByLabelText('Delete Communication style'));
   await waitFor(() => expect(mocks.deleteAskPreference).toHaveBeenCalledTimes(1));
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete all' }));
+  expect(mocks.deleteAllAskPreferences).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm delete all' }));
   await waitFor(() => expect(mocks.deleteAllAskPreferences).toHaveBeenCalledTimes(1));
 });
 

@@ -95,6 +95,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const [intakeOpen, setIntakeOpen] = useState(false);
   const intakeOpenerRef = useRef<HTMLElement | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [attachedCount, setAttachedCount] = useState(0);
   const attachOpenerRef = useRef<HTMLElement | null>(null);
   // BICC-4.1: the buyer's own candidate homes (a dialog inside Ask; not a property and not a home record).
   const [candidatesOpen, setCandidatesOpen] = useState(false);
@@ -385,7 +386,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const explorer = <CapabilityExplorer chip={calm} {...explorerProps} />;
   const moreIdeas = <CapabilityExplorer row {...explorerProps} />;
   const renderComposer = (placement: 'hero' | 'footer') => (
-    <form onSubmit={submit} className={cn('group mx-auto w-full', placement === 'hero' ? 'max-w-none' : calm ? 'max-w-[1140px]' : 'max-w-3xl')} aria-label="Ask Cozy question">
+    <form onSubmit={submit} className={cn('group mx-auto w-full', placement === 'hero' ? 'max-w-3xl' : calm ? 'max-w-[1140px]' : 'max-w-3xl')} aria-label="Ask Cozy question">
       {!online && <OfflineNotice />}{notice && !error && <p className="mb-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600" role="status" data-ask-notice="">{notice}</p>}
       {error && <div className="mb-2 flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700" role="alert"><AlertTriangle className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1">{error}</span>
         {input.trim() && !loading && sessionId && <button type="button" onClick={() => void ask(input)} className="shrink-0 rounded-lg border border-red-200 bg-white px-2 py-1 font-semibold text-red-800 hover:bg-red-100">Try again</button>}</div>}
@@ -394,7 +395,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
         {latestExecution && composerAffordances.map((affordance) => <AttachEvidenceControl key={affordance.id} variant="composer" label={affordance.label}
           event={{ entityType: affordance.target.entityType, id: affordance.target.id, title: affordance.target.title }} propertyId={selectedPropertyId} disabled={loading || !sessionId}
           onAttached={(documentId) => void ask(affordance.target.message, undefined, { entityType: affordance.target.entityType, entityId: affordance.target.id, sourceExecutionId: latestExecution.executionId, operationId: 'CAPTURE_EVIDENCE_CONFIRM', documentId })} />)}
-        <ComposerToolsMenu disabled={loading} embedded={placement === 'hero' && calm} canAttachChatFile={Boolean(selectedPropertyId || lifecycleMode === 'PROSPECTIVE_BUYER')} onAttachChatFile={(opener) => { attachOpenerRef.current = opener; setAttachOpen(true); }} onAddHomeRecordFile={(opener) => openFileIntake(opener)} onOpenCandidates={(opener) => { candidatesOpenerRef.current = opener; setCandidatesOpen(true); }} />
+        <ComposerToolsMenu disabled={loading} embedded={placement === 'hero' && calm} canAttachChatFile={Boolean(selectedPropertyId || lifecycleMode === 'PROSPECTIVE_BUYER')} attachedCount={attachedCount} onAttachChatFile={(opener) => { attachOpenerRef.current = opener; setAttachOpen(true); }} onAddHomeRecordFile={(opener) => openFileIntake(opener)} onOpenCandidates={(opener) => { candidatesOpenerRef.current = opener; setCandidatesOpen(true); }} />
         {lifecycleMode === 'PROSPECTIVE_BUYER' && <button type="button" onClick={() => setLifecycleMode(null)} data-ask-buyer-mode="" aria-label="Looking to buy. Turn off" title="Looking to buy. Select to turn off." className="shrink-0 self-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100">Looking to buy ×</button>}
         <VoiceInputButton large={placement === 'hero' && !calm} embedded={placement === 'hero' && calm} disabled={loading || !sessionId} getValue={() => inputRef.current}
           onChange={(value) => { setInput(value); if (sessionId) window.localStorage.setItem(draftStorageKey(selectedPropertyId, sessionId), value); }} />
@@ -409,7 +410,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   return (
     <AskInlineContext.Provider value={inlineApi}>
     <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes'); }} />
-    <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} />
+    <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} onCountChange={setAttachedCount} />
     <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
     <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} />
     <div data-ask-layout={mode === 'page' ? 'full-window' : 'panel'} onDragOver={(event) => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer?.files?.length) return; event.preventDefault(); if (!loading) seedFileIntake(event.dataTransfer.files, null); }} className={cn('flex min-h-0 flex-col', mode === 'page' ? 'h-full bg-white' : 'h-full bg-slate-50', calm && 'ask-calm')}>
@@ -579,7 +580,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
 
       {(executions.length > 0 || pendingMessage) && !askUnavailable && !continuityWorkflowActive && <footer ref={composerMeasure.ref} data-ask-composer-overlay="" className={cn('shrink-0 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:p-4', calm && mode === 'page' && 'bg-[#faf9f6]/95', mode === 'panel' && 'pb-[calc(env(safe-area-inset-bottom)+0.75rem)]')}><FollowUpRow items={followUps} busy={loading} onPick={pickFollowUp} onDismiss={starterDismissal.dismiss} status={latestExecution?.suggestedNextActionsStatus} />{renderComposer('footer')}</footer>}
         </div>
-        {wideContextPanel && contextExecution && contextContentAvailable && <aside className="hidden w-80 shrink-0 border-l border-slate-200 bg-slate-50/80 p-4 xl:block" aria-label="Response context">
+        {wideContextPanel && contextExecution && contextContentAvailable && <aside className="hidden w-80 shrink-0 border-l border-slate-200 bg-slate-50/80 p-4 2xl:block" aria-label="Response context">
           <ResponseContextContent execution={contextExecution} headingRef={contextHeadingRef} onClose={closeResponseContext} renderNavigation={(navigation) => navigation?.href ? <AskContextLink href={navigation.href} className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-teal-800 hover:border-teal-300 hover:bg-teal-50">{navigation.label}</AskContextLink> : null} />
         </aside>}
       </div>

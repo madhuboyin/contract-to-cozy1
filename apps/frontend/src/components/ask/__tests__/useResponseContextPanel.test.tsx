@@ -95,7 +95,7 @@ describe('useResponseContextPanel', () => {
   });
 
   it('is a wide side panel only on the page at a wide screen', () => {
-    (window as any).matchMedia = (q: string) => ({ matches: q === '(min-width: 1280px)', media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+    (window as any).matchMedia = (q: string) => ({ matches: q === '(min-width: 1536px)', media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
     expect(setup([]).hook.result.current.wideContextPanel).toBe(true);
     expect(setup([], { mode: 'panel' }).hook.result.current.wideContextPanel).toBe(false);
   });

@@ -15,7 +15,7 @@ export function useResponseContextPanel({ mode, sessionId, selectedPropertyId, e
   const [contextExecutionId, setContextExecutionId] = useState<string | null>(null);
   const contextHeadingRef = useRef<HTMLHeadingElement>(null);
   const contextReturnFocusRef = useRef<HTMLButtonElement | null>(null);
-  const contextPanelWideViewport = useMediaQuery('(min-width: 1280px)');
+  const contextPanelWideViewport = useMediaQuery('(min-width: 1536px)');
   const wideContextPanel = mode === 'page' && contextPanelWideViewport;
   const contextExecution = contextExecutionId ? executions.find((execution) => execution.executionId === contextExecutionId) ?? null : null;
   const contextContentAvailable = Boolean(contextExecution && hasResponseContext(contextExecution));

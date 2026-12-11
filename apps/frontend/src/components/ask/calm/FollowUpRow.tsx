@@ -26,7 +26,7 @@ export function FollowUpRow({ items, busy, onPick, onDismiss, status }: {
   const degraded = status?.state === 'DEGRADED';
   if (items.length === 0 && !degraded) return null;
   return (
-    <div role="group" aria-label="Suggested follow-ups" data-follow-up-row="" className="mx-auto mb-2 flex w-full max-w-[1140px] items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+    <div role="group" aria-label="Suggested follow-ups" data-follow-up-row="" className="mx-auto mb-2 flex w-full max-w-[1140px] flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible">
       {degraded && <p role="status" className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900">{items.length ? 'Some suggested next actions are temporarily unavailable.' : 'Suggested next actions are temporarily unavailable. You can still ask a follow-up.'}</p>}
       {items.map((item) => {
         const pending = busy && pendingKey === item.key;

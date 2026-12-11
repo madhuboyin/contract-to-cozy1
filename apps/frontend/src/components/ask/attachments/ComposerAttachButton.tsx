@@ -14,7 +14,7 @@ interface Pending { key: string; file: File; error: string | null; busy: boolean
  * MM-001/002: add a photo or PDF to this conversation only. It shows the file's preview, type and size, its state, and lets the person remove it or retry a failed upload.
  * It is kept for a day at most and is not saved to Home Records unless the person separately reviews and confirms promotion. Nothing is read until the person asks.
  */
-export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false, open: controlledOpen, onOpenChange, hideTrigger = false, returnFocusRef }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; returnFocusRef?: React.RefObject<HTMLElement | null> }) {
+export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false, open: controlledOpen, onOpenChange, hideTrigger = false, returnFocusRef, onCountChange }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; returnFocusRef?: React.RefObject<HTMLElement | null>; onCountChange?: (count: number) => void }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
   const setOpen = (next: boolean) => { if (onOpenChange) onOpenChange(next); else setUncontrolledOpen(next); };
@@ -52,7 +52,11 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
     }
   }, [sessionId, propertyId, candidateId, buyerMode]);
 
-  useEffect(() => { if (open) void load(); else { setFiles(null); setStatus(null); setError(null); } }, [open, load]);
+  useEffect(() => { if (open) void load(); else { setStatus(null); setError(null); } }, [open, load]);
+  useEffect(() => { setFiles(null); onCountChange?.(0); }, [sessionId, onCountChange]);
+  useEffect(() => {
+    if (files !== null) onCountChange?.(files.length + pending.filter((p) => !p.error).length);
+  }, [files, pending, onCountChange]);
   useEffect(() => () => { pending.forEach((item) => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeScope: { kind: 'PROPERTY' | 'CANDIDATE'; id: string } | null = propertyId

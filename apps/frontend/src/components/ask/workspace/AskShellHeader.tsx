@@ -67,7 +67,7 @@ export function AskShellHeader() {
       </Link>
 
       <CtcPropertySelector
-        className="ml-1 h-11 min-w-0 max-w-[15rem] bg-white sm:ml-3"
+        className="ml-1 h-11 min-w-0 max-w-[15rem] bg-white sm:ml-3 lg:max-w-[22rem]"
         propertyAddress={address}
         properties={properties}
         selectedPropertyId={selectedPropertyId}

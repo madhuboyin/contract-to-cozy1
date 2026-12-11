@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Loader2, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Loader2, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/api/client';
 import type { AskPreferenceCategory, AskPreferenceMemory, AskPreferenceMemoryItem } from '@/features/ask/types';
 
@@ -30,13 +31,55 @@ type DiyPreference = 'DIY' | 'HIRE' | 'ASK_EACH_TIME';
 type AccessibilityNeed = 'LARGE_TEXT' | 'SCREEN_READER' | 'REDUCED_MOTION' | 'HIGH_CONTRAST' | 'PLAIN_LANGUAGE' | 'KEYBOARD_ONLY';
 type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
+const COMMUNICATION_LABELS: Record<CommunicationStyle, string> = {
+  CONCISE: 'Concise',
+  STANDARD: 'Standard',
+  DETAILED: 'Detailed',
+};
+
+const DIY_LABELS: Record<DiyPreference, string> = {
+  DIY: 'Prefer DIY',
+  HIRE: 'Prefer hiring a pro',
+  ASK_EACH_TIME: 'Ask each time',
+};
+
+const ACCESSIBILITY_LABELS: Record<AccessibilityNeed, string> = {
+  PLAIN_LANGUAGE: 'Plain language',
+  LARGE_TEXT: 'Large text',
+  SCREEN_READER: 'Screen reader',
+  REDUCED_MOTION: 'Reduced motion',
+  HIGH_CONTRAST: 'High contrast',
+  KEYBOARD_ONLY: 'Keyboard only',
+};
+
+const RISK_LABELS: Record<RiskLevel, string> = {
+  LOW: 'Low (conservative)',
+  MEDIUM: 'Medium (balanced)',
+  HIGH: 'High',
+};
+
 function formatPreferenceValue(item: AskPreferenceMemoryItem): string {
   const v = item.valueJson ?? {};
+  if (item.category === 'COMMUNICATION' && typeof v.style === 'string') {
+    return COMMUNICATION_LABELS[v.style as CommunicationStyle] ?? v.style;
+  }
+  if (item.category === 'DIY_HIRE' && typeof v.preference === 'string') {
+    return DIY_LABELS[v.preference as DiyPreference] ?? v.preference;
+  }
   if (item.category === 'BUDGET_THRESHOLD' && typeof v.maxAmountCents === 'number') {
     return `$${Math.round(v.maxAmountCents / 100).toLocaleString('en-US')} USD`;
   }
   if (item.category === 'PLANNING_HORIZON' && typeof v.months === 'number') {
     return `${v.months} months`;
+  }
+  if (item.category === 'PREFERRED_VENDOR' && typeof v.name === 'string') {
+    return typeof v.trade === 'string' && v.trade.trim() ? `${v.name} · ${v.trade}` : v.name;
+  }
+  if (item.category === 'ACCESSIBILITY' && typeof v.need === 'string') {
+    return ACCESSIBILITY_LABELS[v.need as AccessibilityNeed] ?? v.need;
+  }
+  if (item.category === 'RISK_TOLERANCE' && typeof v.level === 'string') {
+    return RISK_LABELS[v.level as RiskLevel] ?? v.level;
   }
   const entries = Object.entries(v);
   if (!entries.length) return 'Saved';
@@ -66,9 +109,10 @@ export function PreferenceMemoryDialog({
   const [accessibilityNeed, setAccessibilityNeed] = useState<AccessibilityNeed>('PLAIN_LANGUAGE');
   const [riskLevel, setRiskLevel] = useState<RiskLevel>('MEDIUM');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setConfirmDeleteAll(false); return; }
     let active = true;
     setLoading(true);
     setError(null);
@@ -200,7 +244,7 @@ export function PreferenceMemoryDialog({
     setError(null);
     try {
       const res = await api.deleteAllAskPreferences();
-      if (res.success) setMemory({ enabled: false, items: [] });
+      if (res.success) { setMemory({ enabled: false, items: [] }); setConfirmDeleteAll(false); }
       else setError('Could not clear preferences.');
     } catch {
       setError('Could not clear preferences.');
@@ -210,21 +254,16 @@ export function PreferenceMemoryDialog({
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="ask-preferences-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h2 id="ask-preferences-title" className="text-base font-semibold text-slate-950">Ask Cozy preferences</h2>
-          </div>
-          <button type="button" aria-label="Close preferences" onClick={() => onOpenChange(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto rounded-2xl p-5">
+        <div className="flex items-center gap-2 pr-8">
+          <SlidersHorizontal className="h-4 w-4 text-teal-700" aria-hidden="true" />
+          <DialogTitle className="text-base font-semibold text-slate-950">Ask Cozy preferences</DialogTitle>
         </div>
 
-        <p className="mt-1.5 text-xs leading-5 text-slate-600">
+        <DialogDescription className="text-xs leading-5 text-slate-600">
           Preferences are opt-in, disclosed only when applied to an answer, and never overwrite your home records. You can pause, edit, or delete them at any time.
-        </p>
+        </DialogDescription>
 
         <div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
           <div>
@@ -309,9 +348,20 @@ export function PreferenceMemoryDialog({
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Saved items ({memory.items.length})</h3>
             {memory.items.length > 0 && (
-              <button type="button" disabled={busy} onClick={() => void handleDeleteAll()} className="text-xs font-medium text-rose-700 hover:underline disabled:opacity-50">
-                Delete all
-              </button>
+              confirmDeleteAll ? (
+                <span className="inline-flex items-center gap-2">
+                  <button type="button" disabled={busy} onClick={() => void handleDeleteAll()} className="rounded-md bg-rose-700 px-2 py-1 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50">
+                    Confirm delete all
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => setConfirmDeleteAll(false)} className="text-xs font-medium text-slate-600 hover:underline disabled:opacity-50">
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <button type="button" disabled={busy} onClick={() => setConfirmDeleteAll(true)} className="text-xs font-medium text-rose-700 hover:underline disabled:opacity-50">
+                  Delete all
+                </button>
+              )
             )}
           </div>
           {loading ? (
@@ -339,7 +389,7 @@ export function PreferenceMemoryDialog({
             </ul>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

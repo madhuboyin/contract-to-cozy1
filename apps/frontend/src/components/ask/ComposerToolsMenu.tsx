@@ -12,6 +12,7 @@ export function ComposerToolsMenu({
   disabled = false,
   embedded = false,
   canAttachChatFile = false,
+  attachedCount = 0,
   onAttachChatFile,
   onAddHomeRecordFile,
   onOpenCandidates,
@@ -19,6 +20,7 @@ export function ComposerToolsMenu({
   disabled?: boolean;
   embedded?: boolean;
   canAttachChatFile?: boolean;
+  attachedCount?: number;
   onAttachChatFile: (opener: HTMLButtonElement) => void;
   onAddHomeRecordFile: (opener: HTMLButtonElement) => void;
   onOpenCandidates: (opener: HTMLButtonElement) => void;
@@ -33,15 +35,20 @@ export function ComposerToolsMenu({
           ref={triggerRef}
           type="button"
           disabled={disabled}
-          aria-label="Add files or compare homes"
-          title="Attach a photo or PDF, save a file to Home Records, or compare homes"
-          className={`grid h-10 w-10 shrink-0 place-items-center transition disabled:cursor-not-allowed disabled:opacity-40 ${
+          aria-label={attachedCount > 0 ? `Add files or compare homes (${attachedCount} attached)` : 'Add files or compare homes'}
+          title={attachedCount > 0 ? `${attachedCount} file${attachedCount === 1 ? '' : 's'} attached to this conversation` : 'Attach a photo or PDF, save a file to Home Records, or compare homes'}
+          className={`relative grid h-10 w-10 shrink-0 place-items-center transition disabled:cursor-not-allowed disabled:opacity-40 ${
             embedded
               ? 'rounded-full text-slate-600 hover:bg-slate-100'
               : 'rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
           }`}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
+          {attachedCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold leading-none text-white" aria-hidden="true">
+              {attachedCount > 9 ? '9+' : attachedCount}
+            </span>
+          )}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-72">
@@ -49,7 +56,9 @@ export function ComposerToolsMenu({
           <DropdownMenuItem onSelect={() => onAttachChatFile(opener())} className="items-start gap-2.5 py-2">
             <ImagePlus className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-slate-900">Ask about a photo or PDF</span>
+              <span className="block text-sm font-medium text-slate-900">
+                Ask about a photo or PDF{attachedCount > 0 ? ` (${attachedCount} attached)` : ''}
+              </span>
               <span className="block text-xs text-slate-500">Temporary · removed within 24 hours</span>
             </span>
           </DropdownMenuItem>
