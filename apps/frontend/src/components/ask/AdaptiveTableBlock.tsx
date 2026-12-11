@@ -263,7 +263,7 @@ function SellHoldRentAssumptionsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && (
+        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -394,7 +394,7 @@ function BreakEvenSensitivityBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && (
+        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -663,7 +663,7 @@ function OwnershipCostCategoriesBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && (
+        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -821,7 +821,7 @@ function OwnershipCostPeriodsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && (
+        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button

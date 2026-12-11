@@ -563,7 +563,7 @@ export function buildFocusedHomeActionGuidance(
     };
 
   const timing = action.timing.dueAt
-    ? `Due ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(action.timing.dueAt))}`
+    ? `${Date.parse(action.timing.dueAt) < Date.now() ? 'Overdue · ' : ''}Due ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(action.timing.dueAt))}`
     : action.timing.rationale;
   const keyFacts = (action.presentation?.keyFacts ?? []).filter((fact) =>
     !/^(?:source|execution|task|work state)$/i.test(fact.label.trim()),
@@ -658,7 +658,7 @@ export function buildFocusedHomeActionGuidance(
         id: `${action.id}-fact-${index}`,
         title: fact.label,
         description: fact.value,
-        meta: [fact.groupLabel],
+        meta: groupedDetailFacts.length > 0 ? [fact.groupLabel] : [],
         status: null,
         href: null,
       })),
@@ -678,13 +678,27 @@ export function buildFocusedHomeActionGuidance(
     }] : []), ...(policyConflictSection ? [policyConflictSection] : [])],
     // The inline checklist IS the destination page's content, so linking back to it is a redundant
     // round trip out of Ask -- omit the action entirely rather than demote it.
-    actions: checklist || policyConflictResolvableInline || hasFeatureCapture || isInlinePersonalizationReview
-      ? []
-      : acceptedWorkActions ?? (routing?.keepLinkAsSecondary
-        ? [primaryAction, { id: `home-action-link-${action.id}`, label: action.primaryCta.label, href: action.primaryCta.href, style: 'SECONDARY' as const }]
-        : completeApplianceAction
-        ? [completeApplianceAction, { ...applianceAddAction!, style: 'SECONDARY' as const }]
-        : applianceAddAction ? [applianceAddAction, { ...primaryAction, style: 'SECONDARY' as const }] : [primaryAction]),
+    actions: (() => {
+      const isSeasonal = action.presentation?.variant === 'SEASONAL_CHECKLIST' || action.presentation?.group?.kind === 'SEASONAL_CHECKLIST';
+      const isAssetLifecycle = action.presentation?.variant === 'ASSET_LIFECYCLE';
+      const cleanTitle = title.replace(/\.+$/, '');
+      const baseActions = checklist || policyConflictResolvableInline || hasFeatureCapture || isInlinePersonalizationReview
+        ? []
+        : acceptedWorkActions ?? (routing?.keepLinkAsSecondary
+          ? [primaryAction, { id: `home-action-link-${action.id}`, label: action.primaryCta.label, href: action.primaryCta.href, style: 'SECONDARY' as const }]
+          : completeApplianceAction
+          ? [completeApplianceAction, { ...applianceAddAction!, style: 'SECONDARY' as const }]
+          : applianceAddAction ? [applianceAddAction, { ...primaryAction, style: 'SECONDARY' as const }] : [primaryAction]);
+      const extraActions: Array<{ id: string; label: string; interactionType: 'START_WORKFLOW'; message: string; operationId: 'MAINTENANCE_TASK_CREATE' | 'SERVICE_PRICE_CHECK_RUN' | 'QUOTE_COMPARISON_REVIEW'; style: 'SECONDARY' }> = [];
+      if (isSeasonal && options.canContribute) {
+        extraActions.push({ id: `home-action-create-task-${action.id}`, label: 'Add maintenance task', interactionType: 'START_WORKFLOW', message: `Create a maintenance task for ${cleanTitle}`, operationId: 'MAINTENANCE_TASK_CREATE', style: 'SECONDARY' });
+      }
+      if (isAssetLifecycle && options.canContribute) {
+        extraActions.push({ id: `home-action-price-check-${action.id}`, label: 'Check fair service price', interactionType: 'START_WORKFLOW', message: `Check fair service price for ${cleanTitle}`, operationId: 'SERVICE_PRICE_CHECK_RUN', style: 'SECONDARY' });
+        extraActions.push({ id: `home-action-compare-quotes-${action.id}`, label: 'Compare quotes', interactionType: 'START_WORKFLOW', message: 'Compare contractor quotes for this home', operationId: 'QUOTE_COMPARISON_REVIEW', style: 'SECONDARY' });
+      }
+      return [...baseActions, ...extraActions];
+    })(),
   }, {
     type: 'EVIDENCE',
     id: 'focused-home-action-evidence',

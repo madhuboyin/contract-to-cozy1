@@ -163,9 +163,9 @@ export function ResponseContextSummary({ execution, open, onOpen }: { execution:
   </section>;
 }
 
-export function ResponseContextContent({ execution, headingRef, onClose, renderNavigation, showCloseButton = true }: {
+export function ResponseContextContent({ execution, headingRef, onClose, renderNavigation, showCloseButton = true, propertyDisplayLabel }: {
   // The mobile sheet supplies its own labelled X; rendering this text button as well stacked two close controls on top of each other.
-  showCloseButton?: boolean; execution: AskExecutionResponse; headingRef?: Ref<HTMLHeadingElement>; onClose: () => void; renderNavigation: (navigation: { label: string; href: string } | null) => ReactNode }) {
+  showCloseButton?: boolean; execution: AskExecutionResponse; headingRef?: Ref<HTMLHeadingElement>; onClose: () => void; renderNavigation: (navigation: { label: string; href: string } | null) => ReactNode; propertyDisplayLabel?: string | null }) {
   const { countFor, showMore } = useProgressiveReveal();
   const evidenceBlocks = execution.blocks.filter((block): block is EvidenceBlock => block.type === 'EVIDENCE' && block.items.length > 0);
   const assumptionBlocks = execution.blocks.filter((block): block is AssumptionsBlock => block.type === 'ASSUMPTIONS' && block.items.length > 0);
@@ -179,7 +179,7 @@ export function ResponseContextContent({ execution, headingRef, onClose, renderN
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-teal-700">Response context</p>
         <h2 ref={headingRef} tabIndex={-1} className="mt-1 text-lg font-semibold text-slate-950 focus:outline-none">Response context</h2>
-        <p className="mt-1 text-xs leading-5 text-slate-500">{countSummary(counts)} for this response{execution.property ? ` about ${execution.property.label}` : ''}.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">{countSummary(counts)} for this response{(propertyDisplayLabel || execution.property?.label) ? ` about ${propertyDisplayLabel || execution.property?.label}` : ''}.</p>
       </div>
       {showCloseButton && <button type="button" onClick={onClose} className="min-h-10 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>}
     </div>

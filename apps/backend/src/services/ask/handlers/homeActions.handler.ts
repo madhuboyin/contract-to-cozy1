@@ -600,6 +600,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
   // as "nothing needs attention" rather than "feed has no eligible items".
   if (visibleFeedActions.length) {
     const priorityActions = dashboardSection || priorityFilter ? selectedActions : visibleFeedActions;
+    const showAllRequested = /\b(?:show all|full list|every action)\b/i.test(message);
     blocks.push({
       type: 'PRIORITY_LIST',
       id: 'home-actions-priority-list',
@@ -608,6 +609,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
         suppressedHomeActionIds,
         excludeSuppressed: true,
         includeControls: access.role !== HouseholdRole.VIEWER,
+        ...(showAllRequested ? { displayLimit: Math.min(Math.max(priorityActions.length, 8), 30) } : {}),
       }),
       // Counts come from the whole visible governed feed (Consider included), never from the 8 cards shown.
       ...(dashboardSection ? {} : { filters: homeActionTimingFilters(visibleBuckets, priorityFilter) }),

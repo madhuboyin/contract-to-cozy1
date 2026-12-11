@@ -914,7 +914,7 @@ export function InlineCaptureCard({
 
   return (<>
     {fullFormChosen && calm && request.presentation !== 'FORM' && canAskConversationally(request) && <div className="mb-2"><button type="button" disabled={saving} onClick={() => setFullFormChosen(false)} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50">Ask one at a time</button></div>}
-    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[680px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
+    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[780px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
       {compactWorkItemReschedule ? (
         <div>
           <h3 className="text-lg font-semibold tracking-tight text-slate-950">{request.title}</h3>
@@ -1025,12 +1025,14 @@ export function InlineCaptureCard({
             <div className="mt-3 grid gap-3 md:grid-cols-2">{activeGroupFields.filter((field) => field.key !== 'detail').map((field) => <CaptureFieldControl key={field.key} field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />)}</div>
           </details>
         </div> : compactServicePriceCheck ? <div className="space-y-3" data-service-price-check-redesign="compact">
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">{renderPriceCheckField('serviceCategory')}</div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3">{renderPriceCheckField('quoteAmount')}</div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3">{renderPriceCheckField('quoteVendorName', 'Optional: contractor or company name.')}</div>
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            <div>{renderPriceCheckField('serviceCategory')}</div>
+            <div>{renderPriceCheckField('serviceLabelRaw')}</div>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3">{renderPriceCheckField('serviceLabelRaw')}</div>
+          <div className="grid gap-x-4 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+            <div>{renderPriceCheckField('quoteAmount')}</div>
+            <div>{renderPriceCheckField('quoteVendorName', 'Optional: contractor or company name.')}</div>
+          </div>
         </div> : compactPlantAdvisor ? <div className="space-y-3 md:col-span-2" data-plant-advisor-redesign="compact">
           <div className="space-y-3" aria-label="Room and growing conditions">
             <div>{renderPlantField('roomId')}</div>

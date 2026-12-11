@@ -304,7 +304,7 @@ export function ComparisonStripBlock({
           </h3>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.description}</p>}
         </div>
-        {controls && (
+        {controls && !isSellHoldRent && (
           <div
             className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1"
             role="group"

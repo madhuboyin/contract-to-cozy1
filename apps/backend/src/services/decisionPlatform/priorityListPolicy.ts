@@ -181,9 +181,9 @@ export type PriorityListChannel = keyof typeof PRIORITY_LIST_CHANNEL_DISPLAY_LIM
 export function buildPriorityListView(
   feed: { propertyId: string; generatedAt: string; actions: RankedHomeAction[] },
   channel: PriorityListChannel,
-  options: { suppressedHomeActionIds?: ReadonlySet<string>; excludeSuppressed?: boolean; includeControls?: boolean } = {},
+  options: { suppressedHomeActionIds?: ReadonlySet<string>; excludeSuppressed?: boolean; includeControls?: boolean; displayLimit?: number } = {},
 ): PriorityListView {
-  const displayLimit = PRIORITY_LIST_CHANNEL_DISPLAY_LIMITS[channel];
+  const displayLimit = options.displayLimit ?? PRIORITY_LIST_CHANNEL_DISPLAY_LIMITS[channel];
   // Suppression is useful in diagnostic/admin projections, but homeowner-facing
   // priority lists must not present a suppressed record as an active recommendation.
   // Filter before applying the channel cap so a hidden row cannot consume a slot.
@@ -266,7 +266,7 @@ export function buildPriorityListView(
         ? {
             interactionType: 'CONVERSATION_CONTINUE' as const,
             operationId: 'HOME_ACTIONS' as const,
-            message: `What should I do next for “${action.presentation?.headline ?? action.recommendedAction}”?`.slice(0, 300),
+            message: `What should I do next for “${(action.presentation?.headline ?? action.recommendedAction).replace(/\.+$/, '')}”?`.slice(0, 300),
             label: presentationKind === 'WEATHER'
               ? 'View preparation steps'
               : presentationKind === 'SEASONAL'

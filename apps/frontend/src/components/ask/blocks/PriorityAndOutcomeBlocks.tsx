@@ -168,7 +168,7 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
           const leadContext = [lead.presentation?.whyItMatters, lead.presentation?.summary, lead.whyThisAppeared]
             .find((text) => isDistinctCopy(text, lead.title)) ?? null;
           return (
-            <div className="max-w-3xl rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm leading-6 text-slate-700" data-home-actions-intro="">
+            <div className="w-full rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm leading-6 text-slate-700" data-home-actions-intro="">
               {leadContext ? (
                 <p>
                   <span className="font-semibold text-slate-900">Why this comes first: </span>
@@ -232,6 +232,7 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
                         <div className="flex flex-wrap items-center gap-2">
                           {presentation?.eyebrow && <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', toneStyle.badge)}>{presentation.eyebrow}</span>}
                           <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', categoryBadge[item.consumerPriority])}>{item.rawPriority ? bucketLabel[item.rawPriority] : categoryLabel[item.consumerPriority]}</span>
+                          {!item.completed && item.deadlineAt && Date.parse(item.deadlineAt) < Date.now() && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-800">Overdue</span>}
                           {compactMeta && <span className="text-xs text-slate-500">{compactMeta}</span>}
                         </div>
                         <h4 className={cn('mt-2 break-words font-semibold text-slate-950', rich ? 'text-lg' : 'text-base')}>{item.title}</h4>
@@ -326,7 +327,14 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
           <ChevronDown className={cn('ml-1 h-4 w-4 transition-transform', showAll && 'rotate-180')} aria-hidden="true" />
         </button>
       )}
-      {block.truncated && <p className="mt-3 text-xs text-slate-500">More ranked items exist than are shown here.</p>}
+      {block.truncated && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>More ranked items exist than are shown here.</span>
+          <button type="button" disabled={itemActionsDisabled} onClick={() => onItemAction('HOME_ACTION_PAGE', '', 'Show all home actions', 'HOME_ACTIONS', 'CONVERSATION_CONTINUE')} className="font-semibold text-teal-800 underline-offset-2 hover:underline disabled:opacity-50">
+            Show all actions →
+          </button>
+        </div>
+      )}
     </section>
   );
 };
