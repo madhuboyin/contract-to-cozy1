@@ -79,16 +79,10 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
   const secondaryStripChips = (strip?.chips ?? []).filter((entry) => entry.id !== 'strip-needs-attention' && entry.id !== 'strip-plan-ahead');
   return (
     <div data-calm-landing="">
-      {composer && <div>{composer}</div>}
-      {(secondaryStripChips.length > 0 || shownStarters.length > 0 || children) && !loading && <ul className={cn(ROW, 'mt-3')} aria-label="Suggestions">
-        {secondaryStripChips.map((entry) => <li key={entry.id} className="shrink-0"><button type="button" onClick={() => onAsk(entry.prompt, entry.source)} className="min-h-9 whitespace-nowrap rounded-full border border-stone-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950 sm:text-sm">{entry.label}</button></li>)}
-        {shownStarters.map((prompt) => <li key={prompt.id} className="shrink-0"><button type="button" onClick={() => onAsk(prompt, usingFallbackStarters ? 'FALLBACK' : prompt.source)} className="min-h-9 whitespace-nowrap rounded-full border border-stone-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950 sm:text-sm">{prompt.question}</button></li>)}
-        {children && <li className="shrink-0">{children}</li>}
-      </ul>}
-      <section aria-label="Your home today" data-calm-state-strip="" className="mt-5">
+      <section aria-label="Your home today" data-calm-state-strip="">
         {loading && <p className="flex items-center gap-2 text-sm text-slate-500" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Checking your home…</p>}
-        {!loading && !hasProperty && <p className="text-sm text-slate-500">Add or select a home for record-based answers, or ask a general home question above.</p>}
-        {!loading && hasProperty && (failed || !strip) && <p className="text-sm text-slate-500">Your home overview is temporarily unavailable. You can still ask anything above.</p>}
+        {!loading && !hasProperty && <p className="text-sm text-slate-500">Add or select a home for record-based answers, or ask a general home question below.</p>}
+        {!loading && hasProperty && (failed || !strip) && <p className="text-sm text-slate-500">Your home overview is temporarily unavailable. You can still ask anything below.</p>}
         {strip && !loading && <>
           {!headlineShownAbove && stripChips.length === 0 && strip.headline && <p className="text-[15px] leading-6 text-slate-600">{strip.headline}</p>}
           {strip.notes.map((note) => <p key={note} className="mt-2 text-xs text-slate-500">{note}</p>)}
@@ -103,12 +97,18 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
           {stripChips.map((entry) => <button key={entry.id} type="button" data-strip-chip={entry.id} onClick={() => onAsk(entry.prompt, entry.source)} className="min-h-10 rounded-full px-3 text-sm font-semibold text-emerald-900 underline-offset-4 hover:underline">{entry.id === 'strip-plan-ahead' ? 'Look ahead' : 'Review anyway'}</button>)}
         </section>
       )}
-      {!quiet && stripChips.length > 0 && !loading && <ul className="mt-2 grid gap-3 sm:grid-cols-2" aria-label="Home priorities">{stripChips.map(contextLine)}</ul>}
+      {!quiet && stripChips.length > 0 && !loading && <ul className="grid gap-3 sm:grid-cols-2" aria-label="Home priorities">{stripChips.map(contextLine)}</ul>}
+      {composer && <div className="mt-6">{composer}</div>}
+      {(secondaryStripChips.length > 0 || shownStarters.length > 0 || children) && !loading && <ul className={cn(ROW, 'mt-3')} aria-label="Suggestions">
+        {secondaryStripChips.map((entry) => <li key={entry.id} className="shrink-0"><button type="button" onClick={() => onAsk(entry.prompt, entry.source)} className="min-h-9 whitespace-nowrap rounded-full border border-stone-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950 sm:text-sm">{entry.label}</button></li>)}
+        {shownStarters.map((prompt) => <li key={prompt.id} className="shrink-0"><button type="button" onClick={() => onAsk(prompt, usingFallbackStarters ? 'FALLBACK' : prompt.source)} className="min-h-9 whitespace-nowrap rounded-full border border-stone-300 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950 sm:text-sm">{prompt.question}</button></li>)}
+        {children && <li className="shrink-0">{children}</li>}
+      </ul>}
       {view && !loading && !failed && (view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0 || Boolean(view.homeContinuity.activeMajorMoment)) && (() => {
         const showDecisions = view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0;
         const showMajorMoment = view.homeContinuity.state === 'UNAVAILABLE' || Boolean(view.homeContinuity.activeMajorMoment);
         return (
-        <section className={cn('mt-4 grid gap-3', showDecisions && showMajorMoment ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} aria-label="Decisions and active work">
+        <section className={cn('mt-5 grid gap-3', showDecisions && showMajorMoment ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} aria-label="Decisions and active work">
           {showDecisions && <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white/80 p-3.5">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
