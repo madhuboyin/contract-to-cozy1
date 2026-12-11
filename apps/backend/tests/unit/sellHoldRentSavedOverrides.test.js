@@ -190,6 +190,10 @@ test('saved scenario overrides take the place of the engine defaults, not a fall
 test('winner compares scenarios on an equal incremental basis, rent costs do not double-count overheads, annual trajectory reconciles, and sources use plain language', async () => {
   const dto = await estimate({ mortgageBalance: 320000, mortgageAnnualRate: 0.026, remainingTermMonths: 240, monthlyRentNow: 4253 });
   assert.equal(dto.recommendation.winner, 'RENT');
+  assert.equal(dto.scenarios.sell.sellTodaySalePrice, 725000);
+  assert.equal(dto.scenarios.sell.sellTodaySellingCosts, 43500);
+  assert.equal(dto.scenarios.sell.sellTodayNetProceeds, 361500);
+  assert.ok((dto.scenarios.sell.reinvestedProceedsGain ?? 0) > 85000);
   assert.equal(dto.scenarios.rent.totalOwnershipCosts, dto.scenarios.hold.totalOwnershipCosts);
   const rentOverheads = dto.scenarios.rent.rentalOverheads.vacancyLoss + dto.scenarios.rent.rentalOverheads.managementFees;
   const rentCardSum = dto.scenarios.rent.totalRentalIncome - rentOverheads - dto.scenarios.rent.totalOwnershipCosts + dto.scenarios.rent.appreciationGain + dto.scenarios.rent.principalPaydown;

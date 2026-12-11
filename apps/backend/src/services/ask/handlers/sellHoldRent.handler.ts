@@ -62,8 +62,14 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
     description: 'All amounts are planning estimates. Different scenario rows describe different economic outcomes and should be reviewed with the assumptions below.',
     options: [
       option('sell', 'Sell', `${money(scenarios.sell.netProceeds)} net proceeds`, [
+        ...(scenarios.sell.sellTodayNetProceeds !== undefined
+          ? [{ label: 'Sell today (net proceeds)', value: money(scenarios.sell.sellTodayNetProceeds) }]
+          : []),
         { label: 'Projected sale price', value: money(scenarios.sell.projectedSalePrice) },
         { label: 'Selling costs', value: money(scenarios.sell.sellingCosts) },
+        ...(scenarios.sell.reinvestedProceedsGain !== undefined && scenarios.sell.reinvestedProceedsGain > 0
+          ? [{ label: `Reinvested at ${((scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr (${years}y gain)`, value: money(scenarios.sell.reinvestedProceedsGain) }]
+          : []),
       ]),
       option('hold', 'Hold', `${money(scenarios.hold.net)} net change`, [
         { label: 'Appreciation', value: money(scenarios.hold.appreciationGain) },
@@ -250,7 +256,14 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
   }, {
     // The rest of the rationale and the reading caveat, one point per line so they read as a short list instead of one paragraph.
     type: 'LIMITATION', id: 'sell-hold-rent-keep-in-mind', title: 'Keep in mind',
-    body: [...rationale.slice(1), 'Sell shows projected net sale proceeds (including your existing home equity); hold and rent show modeled net change over the horizon, and the lead compares all three on an equal incremental basis.'].join('\n'),
+    body: [
+      ...rationale.slice(1),
+      'Sell shows projected net sale proceeds (including your existing home equity); hold and rent show modeled net change over the horizon, and the lead compares all three on an equal incremental basis.',
+      ...(analysis.scenarios.sell.sellTodayNetProceeds !== undefined && analysis.scenarios.sell.reinvestedProceedsGain
+        ? [`Opportunity cost: investing today’s net sale proceeds (${money(analysis.scenarios.sell.sellTodayNetProceeds)}) at a ${((analysis.scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr benchmark would add ~${money(analysis.scenarios.sell.reinvestedProceedsGain)} over ${years} years.`]
+        : []),
+      'Tax note: the primary-residence capital gains exclusion (up to $250,000 single / $500,000 married) generally requires living in the home 2 of the last 5 years—renting beyond 3 years may trigger capital gains tax on appreciation.',
+    ].join('\n'),
     severity: 'INFO',
   }, sellHoldRentComparison(analysis, years), ...(activeThread ? [{
     type: 'TABLE' as const,

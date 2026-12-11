@@ -464,7 +464,9 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review supporting documents', 'Show my home documents', 'DOCUMENT_LOOKUP', 'REVIEW_DOCUMENTS', 'NEGOTIATION_ANALYZED_REVIEW_DOCUMENTS'),
   ],
   SELL_HOLD_RENT_ANALYSIS: [
-    recipe('Review home summary', 'Show my home summary', 'PROPERTY_SUMMARY', 'REVIEW_HOME_SUMMARY', 'SELL_HOLD_RENT_REVIEW_HOME'),
+    recipe('Check my break-even timeline', 'When does my home break even?', 'BREAK_EVEN_ANALYSIS', 'REVIEW_BREAK_EVEN', 'SELL_HOLD_RENT_REVIEW_BREAK_EVEN'),
+    recipe('Review seller preparation', 'Show my seller preparation checklist', 'SELLER_PREP_CHECKLIST', 'REVIEW_SELLER_PREP', 'SELL_HOLD_RENT_REVIEW_SELLER_PREP'),
+    recipe('Compare refinancing', 'Should I refinance my mortgage?', 'REFINANCE_ANALYSIS', 'REVIEW_REFINANCE', 'SELL_HOLD_RENT_REVIEW_REFINANCE'),
     recipe('Review ownership costs', 'Show my home ownership costs', 'OWNERSHIP_COSTS', 'REVIEW_OWNERSHIP_COSTS', 'SELL_HOLD_RENT_REVIEW_COSTS'),
   ],
   SELL_HOLD_RENT_GOAL_CAPTURE: [

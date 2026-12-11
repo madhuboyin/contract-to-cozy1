@@ -104,6 +104,11 @@ export type SellHoldRentDTO = {
       projectedSalePrice: number;
       sellingCosts: number;
       netProceeds: number;             // equity proceeds after payoff if debt known; otherwise net proceeds before debt
+      sellTodaySalePrice?: number;
+      sellTodaySellingCosts?: number;
+      sellTodayNetProceeds?: number;
+      reinvestmentBenchmarkRate?: number;
+      reinvestedProceedsGain?: number;
       notes: string[];
     };
     hold: {
@@ -465,6 +470,15 @@ export class SellHoldRentService {
       ? Math.max(0, netBeforeDebt - debt.endingBalance)
       : netBeforeDebt;
 
+    // Sell-today liquidity and conservative 4.5%/yr reinvestment benchmark
+    const sellTodaySellingCosts = homeValueNow * sellingCostRate;
+    const sellTodayNetBeforeDebt = homeValueNow - sellTodaySellingCosts;
+    const sellTodayNetProceeds = debtMode === 'ON'
+      ? Math.max(0, sellTodayNetBeforeDebt - mortgageBalanceNow!)
+      : sellTodayNetBeforeDebt;
+    const reinvestmentBenchmarkRate = 0.045;
+    const reinvestedProceedsGain = sellTodayNetProceeds * (Math.pow(1 + reinvestmentBenchmarkRate, years) - 1);
+
     const appreciationGain = projectedSalePrice - homeValueNow;
 
     // HOLD: appreciation + principal paydown - (ownership costs + interest)
@@ -648,6 +662,11 @@ export class SellHoldRentService {
           projectedSalePrice: roundMoney(projectedSalePrice),
           sellingCosts: roundMoney(sellingCosts),
           netProceeds: roundMoney(netProceeds),
+          sellTodaySalePrice: roundMoney(homeValueNow),
+          sellTodaySellingCosts: roundMoney(sellTodaySellingCosts),
+          sellTodayNetProceeds: roundMoney(sellTodayNetProceeds),
+          reinvestmentBenchmarkRate,
+          reinvestedProceedsGain: roundMoney(reinvestedProceedsGain),
           notes: sellNotes,
         },
         hold: {

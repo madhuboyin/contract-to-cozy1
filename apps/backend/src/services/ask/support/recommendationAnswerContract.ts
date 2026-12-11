@@ -44,6 +44,7 @@ export function enforceRecommendationAnswerContract(result: AskOperationResult, 
   const assumptionText = assumptions.length
     ? sentenceList(assumptions)
     : 'the shown records are complete and current; no additional structured assumptions were supplied';
+  const hasBoundary = result.blocks.some((block) => block.type === 'BOUNDARY');
   return {
     ...result,
     blocks: [...result.blocks, {
@@ -53,8 +54,10 @@ export function enforceRecommendationAnswerContract(result: AskOperationResult, 
         `Evidence used: ${evidenceText}.`,
         `Assumptions: ${assumptionText}.`,
         'Material uncertainty and tradeoffs remain in cost, timing, condition, risk tolerance, and facts that are missing or may change.',
-        'This is decision support, not a guarantee.',
-        'Use a qualified inspector, financial, tax, legal, insurance, or trade professional when the decision depends on their expertise or has material safety, legal, coverage, structural, or financial consequences.',
+        ...(hasBoundary ? [] : [
+          'This is decision support, not a guarantee.',
+          'Use a qualified inspector, financial, tax, legal, insurance, or trade professional when the decision depends on their expertise or has material safety, legal, coverage, structural, or financial consequences.',
+        ]),
       ].join('\n'),
     }],
   };
