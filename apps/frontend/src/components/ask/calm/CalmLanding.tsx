@@ -104,19 +104,20 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
         {shownStarters.map((prompt) => <li key={prompt.id} className="shrink-0"><button type="button" onClick={() => onAsk(prompt, usingFallbackStarters ? 'FALLBACK' : prompt.source)} className="min-h-10 whitespace-nowrap rounded-full border border-stone-300 bg-transparent px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-emerald-700 hover:text-emerald-950">{prompt.question}</button></li>)}
         {children && <li className="shrink-0">{children}</li>}
       </ul>}
-      {view && !loading && !failed && (view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0 || Boolean(view.homeContinuity.activeMajorMoment)) && (
-        <section className="mt-8 grid gap-4 sm:grid-cols-2" aria-label="Decisions and active work">
-          <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      {view && !loading && !failed && (view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0 || Boolean(view.homeContinuity.activeMajorMoment)) && (() => {
+        const showDecisions = view.homeContinuity.state === 'UNAVAILABLE' || view.homeContinuity.decisions.length > 0;
+        const showMajorMoment = view.homeContinuity.state === 'UNAVAILABLE' || Boolean(view.homeContinuity.activeMajorMoment);
+        return (
+        <section className={cn('mt-6 grid gap-4', showDecisions && showMajorMoment ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} aria-label="Decisions and active work">
+          {showDecisions && <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700" aria-hidden="true"><ShieldCheck className="h-5 w-5" /></span>
               <div><h3 className="font-semibold text-slate-950">Decisions to make</h3><p className="mt-0.5 text-sm text-slate-500">Choices that need your answer.</p></div>
             </div>
-            <div className="mt-4 space-y-2">
+            <div className={cn('mt-4', !showMajorMoment && view.homeContinuity.decisions.length > 1 ? 'grid gap-2.5 sm:grid-cols-2' : 'space-y-2')}>
               {view.homeContinuity.state === 'UNAVAILABLE'
                 ? <p className="text-sm text-slate-500">Your decisions are temporarily unavailable.</p>
-                : view.homeContinuity.decisions.length === 0
-                  ? <p className="text-sm text-slate-500">No decisions need your attention.</p>
-                  : view.homeContinuity.decisions.slice(0, 2).map((decision) => (
+                : view.homeContinuity.decisions.slice(0, 2).map((decision) => (
                     <button key={decision.id} type="button" onClick={() => onAsk({
                       id: `continuity-${decision.id}`,
                       categoryId: decision.askCategoryId,
@@ -129,9 +130,9 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
                     </button>
                   ))}
             </div>
-          </article>
+          </article>}
 
-          <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          {showMajorMoment && <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700" aria-hidden="true"><Milestone className="h-5 w-5" /></span>
               <div><h3 className="font-semibold text-slate-950">Active major moment</h3><p className="mt-0.5 text-sm text-slate-500">Your current project or guided plan.</p></div>
@@ -139,20 +140,19 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
             <div className="mt-4 flex flex-1 flex-col">
               {view.homeContinuity.state === 'UNAVAILABLE'
                 ? <p className="text-sm text-slate-500">Your active work is temporarily unavailable.</p>
-                : view.homeContinuity.activeMajorMoment
-                  ? <>
+                : view.homeContinuity.activeMajorMoment && <>
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><span>{view.homeContinuity.activeMajorMoment.kind === 'PROJECT' ? 'Project' : 'Guided plan'}</span><span className="rounded-full border border-slate-200 px-2 py-0.5 normal-case tracking-normal text-slate-700">{majorMomentStageLabel(view.homeContinuity.activeMajorMoment.stage)}</span></div>
                     <h4 className="mt-2 line-clamp-1 text-sm font-semibold text-slate-950">{view.homeContinuity.activeMajorMoment.title}</h4>
                     {view.homeContinuity.activeMajorMoment.context && <p className="mt-1 line-clamp-2 text-xs text-slate-500">{view.homeContinuity.activeMajorMoment.context}</p>}
                     {view.homeContinuity.activeMajorMoment.blocker && <p className="mt-2 flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{view.homeContinuity.activeMajorMoment.blocker}</p>}
                     <p className="mt-2 text-xs text-slate-600">Next: {view.homeContinuity.activeMajorMoment.nextMilestone}</p>
                     <Link href={view.homeContinuity.activeMajorMoment.href} className="mt-auto inline-flex min-h-10 items-center gap-1 self-start pt-3 text-sm font-semibold text-teal-800 hover:text-teal-950">Continue in workspace <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
-                  </>
-                  : <p className="text-sm text-slate-500">No major project or guided plan is active.</p>}
+                  </>}
             </div>
-          </article>
+          </article>}
         </section>
-      )}
+        );
+      })()}
     </div>
   );
 }

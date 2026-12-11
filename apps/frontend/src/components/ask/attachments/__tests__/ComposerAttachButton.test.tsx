@@ -26,7 +26,7 @@ describe('ComposerAttachButton', () => {
   it('says plainly that Home Records requires a separate review, and lists files with type, size, state and expiry', async () => {
     mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
     await open();
-    expect(screen.getByText(/unless you separately review and save a canonical copy to Home Records/)).toBeInTheDocument();
+    expect(screen.getByText(/removed within 24 hours unless you save them to Home Records/i)).toBeInTheDocument();
     expect(await screen.findByText('policy.pdf')).toBeInTheDocument();
     expect(screen.getByText(/PDF · 2 KB · Ready/)).toBeInTheDocument();
     expect(screen.getByText(/Removed automatically/)).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('ComposerAttachButton', () => {
     render(<ComposerAttachButton propertyId={undefined} candidateId="cand-1" sessionId="s1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Ask about a photo or PDF' }));
     await screen.findByText('Files in this conversation');
-    expect(screen.getByText(/bounded local OCR/)).toBeInTheDocument();
+    expect(screen.getByText(/Attach a photo or PDF to ask about in this conversation/i)).toBeInTheDocument();
     expect(await screen.findByText('disclosure.pdf')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save to Home Records' })).toBeNull();
     const file = new File(['%PDF-1.4'], 'inspection.pdf', { type: 'application/pdf' });

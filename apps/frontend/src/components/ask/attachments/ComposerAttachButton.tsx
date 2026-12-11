@@ -130,7 +130,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
           onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
           onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
           <DialogTitle>Files in this conversation</DialogTitle>
-          <DialogDescription className="text-sm text-slate-600">A photo or PDF you want to ask about. It stays in this conversation and is removed automatically within a day unless you separately review and save a canonical copy to Home Records. Nothing is read until you ask. For a PDF (selectable text or scanned pages via bounded local OCR), try “What does the PDF say about hail?” or “Find the deductible in the document.” Photo review is available when visual analysis is enabled.</DialogDescription>
+          <DialogDescription className="text-sm text-slate-600">Attach a photo or PDF to ask about in this conversation. Files are removed within 24 hours unless you save them to Home Records.</DialogDescription>
           {!propertyId && !candidateId && buyerMode && (
             candidates.length > 0 ? (
               <label className="block text-sm font-medium text-slate-800">
@@ -189,8 +189,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
           <p className={`rounded-xl border border-dashed px-3 py-2 text-sm ${dragging ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-slate-300 text-slate-600'}`}>Drop one photo or PDF here, choose a file, or use the camera on a supported mobile device.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BUTTON} onClick={() => input.current?.click()}>Add a photo or PDF</button>
-            <button type="button" className={BUTTON} onClick={() => cameraInput.current?.click()}>Take a photo</button>
-            <button type="button" className={BUTTON} onClick={() => setOpen(false)}>Close</button>
+            <button type="button" className={`${BUTTON} sm:hidden`} onClick={() => cameraInput.current?.click()}>Take a photo</button>
           </div>
         </DialogContent>
       </Dialog>

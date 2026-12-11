@@ -149,7 +149,6 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerAct
             <div className="flex flex-wrap gap-2">
               <button type="button" className={PRIMARY} onClick={() => startForm(null)}>Add a home</button>
               {onCompare && homes !== null && homes.length >= 2 && <button type="button" className={BUTTON} onClick={() => { onOpenChange(false); onCompare(); }}>Compare my homes</button>}
-              <button type="button" className={BUTTON} onClick={() => onOpenChange(false)}>Close</button>
             </div>
           </div>
         )}

@@ -342,7 +342,7 @@ function SellHoldRentAssumptionsBlock({
         {rowDetail?.activeRowId && <div id={`ask-table-row-detail-${rowDetail.activeRowId}`}>{rowDetail.renderDetail(rowDetail.activeRowId)}</div>}
 
         <div className={block.actions.length > 0 ? 'mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5' : 'sr-only'}>
-          <p className="text-xs text-slate-500" aria-live="polite">
+          <p className={totalCount > shownCount ? 'text-xs text-slate-500' : 'sr-only'} aria-live="polite">
             {totalCount > shownCount ? `Showing ${shownCount} of ${totalCount} records.` : `${shownCount} ${shownCount === 1 ? 'record' : 'records'}.`}
           </p>
           {block.actions.length > 0 && (
@@ -1018,7 +1018,7 @@ export function AdaptiveTableBlock({ block, renderAction, rowDetail }: { block: 
 
     {rowDetail?.activeRowId && <div id={`ask-table-row-detail-${rowDetail.activeRowId}`}>{rowDetail.renderDetail(rowDetail.activeRowId)}</div>}
 
-    <p className="mt-3 text-xs text-slate-500" aria-live="polite">
+    <p className={totalCount > shownCount ? 'mt-3 text-xs text-slate-500' : 'sr-only'} aria-live="polite">
       {totalCount > shownCount ? `Showing ${shownCount} of ${totalCount} records.` : `${shownCount} ${shownCount === 1 ? 'record' : 'records'}.`}
     </p>
     {block.actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{block.actions.map((action) => <span key={action.id}>{renderAction(action)}</span>)}</div>}

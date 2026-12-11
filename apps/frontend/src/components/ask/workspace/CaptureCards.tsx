@@ -645,18 +645,19 @@ export function InlineCaptureCard({
   const renderFinancingRow = (key: string) => {
     const field = assumptionFieldByKey.get(key);
     if (!field) return null;
-    return <div key={key} className="flex min-w-0 items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-      <p className="min-w-0 text-sm font-semibold text-slate-800">{field.label}</p>
-      <div className="shrink-0"><CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} bare dense propertyId={propertyId} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} /></div>
+    const shortLabel = field.label.replace(/\s*\((?:\$|%|\$\/month)\)\s*$/i, '');
+    return <div key={key} className="min-w-0 space-y-1">
+      <p className="truncate text-xs font-semibold text-slate-700">{shortLabel}</p>
+      <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} bare dense propertyId={propertyId} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
     </div>;
   };
   const renderFinancingChoice = (key: string) => {
     const field = assumptionFieldByKey.get(key);
     if (!field) return null;
-    return <section key={key} className="rounded-xl border border-slate-200 bg-white p-3">
-      <p className="mb-2 text-sm font-semibold text-slate-800">{field.label}</p>
+    return <div key={key} className="space-y-1.5">
+      <p className="text-xs font-semibold text-slate-700">{field.label}</p>
       <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} bare dense propertyId={propertyId} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
-    </section>;
+    </div>;
   };
   const renderPlantField = (key: string) => {
     const field = assumptionFieldByKey.get(key);
@@ -913,7 +914,7 @@ export function InlineCaptureCard({
 
   return (<>
     {fullFormChosen && calm && request.presentation !== 'FORM' && canAskConversationally(request) && <div className="mb-2"><button type="button" disabled={saving} onClick={() => setFullFormChosen(false)} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50">Ask one at a time</button></div>}
-    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? cn('mx-auto w-full border-slate-200 bg-white shadow-sm', sellHoldRentAssumptions ? 'mb-6 max-w-[880px] p-4' : 'mb-24 max-w-[900px] p-4 sm:p-5') : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[680px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
+    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[680px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
       {compactWorkItemReschedule ? (
         <div>
           <h3 className="text-lg font-semibold tracking-tight text-slate-950">{request.title}</h3>
@@ -982,11 +983,10 @@ export function InlineCaptureCard({
           {activeGroup && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Step {activeGroupIndex + 1} of {formGroups.length}</span>}
         </div>
       ) : decisionInputWorkflow ? (
-        <div className={cn('flex flex-wrap items-start justify-between gap-3 border-b border-slate-100', sellHoldRentAssumptions ? 'pb-3' : 'pb-4')}>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="min-w-0 flex-1">
-            {!sellHoldRentAssumptions && <p className="text-xs font-bold uppercase tracking-[0.12em] text-teal-700">Recorded financing</p>}
-            <h3 className={cn('font-semibold tracking-tight text-slate-950', sellHoldRentAssumptions ? 'text-base' : 'mt-1 text-lg')}>{request.title}</h3>
-            <p className={cn('mt-0.5 text-slate-600', sellHoldRentAssumptions ? 'text-xs leading-4' : 'text-sm leading-5')}>{request.helpText}</p>
+            <h3 className="text-base font-semibold tracking-tight text-slate-950">{request.title}</h3>
+            <p className="mt-0.5 text-xs leading-4 text-slate-600">{request.helpText}</p>
           </div>
           <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', changedFieldCount ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600')}>{changedFieldCount ? `${changedFieldCount} changed` : 'No changes yet'}</span>
         </div>
@@ -1052,15 +1052,15 @@ export function InlineCaptureCard({
         </div> : financingProfile ? <div className="space-y-3">
           {activeGroupIndex === 0 && <>
             {renderFinancingChoice('mortgageStatus')}
-            <div className="grid gap-2 md:grid-cols-2">{renderFinancingRow('purchasePrice')}{renderFinancingRow('purchaseDate')}</div>
+            <div className="grid gap-x-4 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-2">{renderFinancingRow('purchasePrice')}{renderFinancingRow('purchaseDate')}</div>
           </>}
           {activeGroupIndex === 1 && <>
             {renderFinancingChoice('mortgageType')}
-            <div className="grid gap-2 md:grid-cols-2">{['originalBalance', 'currentBalance', 'balanceAsOf', 'ratePct', 'remainingYears', 'monthlyPayment'].map(renderFinancingRow)}</div>
+            <div className="grid gap-x-4 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">{['originalBalance', 'currentBalance', 'balanceAsOf', 'ratePct', 'remainingYears', 'monthlyPayment'].map(renderFinancingRow)}</div>
           </>}
           {activeGroupIndex === 2 && <>
-            <div className="grid gap-2 md:grid-cols-2">{renderFinancingChoice('hasSecondMortgage')}{renderFinancingChoice('hasPMI')}</div>
-            {renderFinancingRow('secondBalance')}
+            <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">{renderFinancingChoice('hasSecondMortgage')}{renderFinancingChoice('hasPMI')}</div>
+            <div className="border-t border-slate-100 pt-3 sm:max-w-xs">{renderFinancingRow('secondBalance')}</div>
           </>}
         </div> : activeGroupFields.map((field, fieldIndex) => {
           const inventoryCreateFullWidth = compactInventoryCreate && (field.key === 'name' || field.key === 'category');

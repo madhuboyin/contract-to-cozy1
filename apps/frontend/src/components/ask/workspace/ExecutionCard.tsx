@@ -30,6 +30,18 @@ import { ClarificationCard, ConfirmationCard, InlineCaptureCard, PendingOutcomeC
 // IW-CALM-002 (FRD v1.111): every domain list draws its own bordered frame; inside a calm answer the outer frame goes and the
 // list's own section dividers stay, so no answer is a card holding cards.
 const FRAMELESS_LISTS = '[&>section.overflow-hidden]:rounded-none [&>section.overflow-hidden]:border-0 [&>section.overflow-hidden]:bg-transparent [&>section.overflow-hidden>div]:px-0 [&>section.overflow-hidden>div:first-child>h3:first-child]:sr-only [&_section.overflow-hidden_h4]:text-xs [&_section.overflow-hidden_h4]:font-semibold [&_section.overflow-hidden_h4]:uppercase [&_section.overflow-hidden_h4]:tracking-wide [&_section.overflow-hidden_h4]:text-slate-500';
+const COLLAPSIBLE_SECONDARY_BLOCK_IDS = new Set(['sell-hold-rent-drivers', 'sell-hold-rent-assumptions', 'recommendation-disclosure']);
+
+function collapsibleSecondarySummary(block: AskExecutionResponse['blocks'][number]): string | null {
+  if (!COLLAPSIBLE_SECONDARY_BLOCK_IDS.has(block.id)) return null;
+  if (block.type === 'GROUPED_LIST') {
+    const count = block.sections.reduce((sum, section) => sum + section.items.length, 0);
+    return `${block.title} (${count})`;
+  }
+  if (block.type === 'TABLE') return `${block.title} (${block.rows.length})`;
+  if (block.type === 'LIMITATION') return block.title;
+  return null;
+}
 
 export function ExecutionFeedback({ executionId, propertyId, capabilities, calm = false, leading, onCorrectionExecution, copyText, savedFeedback, onRegenerate, regenerating = false }: {
   // BICC-CTX-006: asks the same question again as a new, linked attempt; offered only when the answer can be regenerated.
@@ -392,7 +404,22 @@ export function ExecutionCard({
         )}
         <div ref={bodyRef} className={cn('space-y-3', calmChrome && FRAMELESS_LISTS)}>
           <CalmReceiptContext.Provider value={receiptContinuation}><AskBlockActionContext.Provider value={{ disabled: loading || refreshing || refreshPending || Boolean(refreshError), invoke: dispatchBlockAction }}>
-            <BlockSequence blocks={shownBlocks} renderBlock={(block, index) => <Fragment key={block.id}>{facetBadgeFor(execution.facetModes, shownBlocks, block) && <AnswerModeBadge mode={facetBadgeFor(execution.facetModes, shownBlocks, block)} facetLabel={facetClauseFor(execution.facetModes, block)} asOf={facetAsOfFor(execution.facetModes, block)} />}<CalmSecondaryContext.Provider value={calmChrome && block.type === 'CAPABILITY_LIST' && index > 0}><BlockView block={block} executionId={execution.executionId} propertyId={execution.property?.id} itemActionsDisabled={loading || refreshing || refreshPending || Boolean(refreshError)} onItemAction={dispatchItemAction} onWorkspaceExecutionComplete={updateExecution} onBatchItemAction={(batch) => void ask(batch.message, undefined, { sourceExecutionId: execution.executionId, operationId: batch.operationId, entityType: batch.entityType, batchDecisions: batch.decisions })} onFilterClick={(message) => void ask(message, undefined, { sourceExecutionId: execution.executionId, operationId: execution.operation?.id })} onCollectionPage={(sectionId, direction) => void ask(`${direction === 'NEXT' ? 'Show next' : 'Show previous'} results`, undefined, { sourceExecutionId: execution.executionId, operationId: execution.operation?.id, entityType: 'ASK_COLLECTION_SECTION', entityId: sectionId, actionId: `${direction}_PAGE` })} onAccessLost={() => onAccessLost(execution)} onOpenContext={onOpenContext} /></CalmSecondaryContext.Provider></Fragment>} />
+            <BlockSequence blocks={shownBlocks} renderBlock={(block, index) => {
+              const rendered = <CalmSecondaryContext.Provider value={calmChrome && block.type === 'CAPABILITY_LIST' && index > 0}><BlockView block={block} executionId={execution.executionId} propertyId={execution.property?.id} itemActionsDisabled={loading || refreshing || refreshPending || Boolean(refreshError)} onItemAction={dispatchItemAction} onWorkspaceExecutionComplete={updateExecution} onBatchItemAction={(batch) => void ask(batch.message, undefined, { sourceExecutionId: execution.executionId, operationId: batch.operationId, entityType: batch.entityType, batchDecisions: batch.decisions })} onFilterClick={(message) => void ask(message, undefined, { sourceExecutionId: execution.executionId, operationId: execution.operation?.id })} onCollectionPage={(sectionId, direction) => void ask(`${direction === 'NEXT' ? 'Show next' : 'Show previous'} results`, undefined, { sourceExecutionId: execution.executionId, operationId: execution.operation?.id, entityType: 'ASK_COLLECTION_SECTION', entityId: sectionId, actionId: `${direction}_PAGE` })} onAccessLost={() => onAccessLost(execution)} onOpenContext={onOpenContext} /></CalmSecondaryContext.Provider>;
+              const disclosureLabel = calmChrome ? collapsibleSecondarySummary(block) : null;
+              return <Fragment key={block.id}>
+                {facetBadgeFor(execution.facetModes, shownBlocks, block) && <AnswerModeBadge mode={facetBadgeFor(execution.facetModes, shownBlocks, block)} facetLabel={facetClauseFor(execution.facetModes, block)} asOf={facetAsOfFor(execution.facetModes, block)} />}
+                {disclosureLabel ? (
+                  <details className="rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-2.5" data-ask-collapsible-block={block.id}>
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-slate-700 hover:text-slate-950 [&::-webkit-details-marker]:hidden">
+                      <span>{disclosureLabel}</span>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    </summary>
+                    <div className="mt-3">{rendered}</div>
+                  </details>
+                ) : rendered}
+              </Fragment>;
+            }} />
             {hasResponseContext(execution) && !calmChrome && <ResponseContextSummary execution={execution} open={contextOpen} onOpen={onOpenContext} />}
           </AskBlockActionContext.Provider></CalmReceiptContext.Provider>
           {/* ACUI-003: the trust line sits directly under the core answer, before any capture, review or handoff card. */}

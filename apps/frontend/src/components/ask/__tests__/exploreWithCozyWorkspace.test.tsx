@@ -130,7 +130,8 @@ describe('AskWorkspace Explore with Cozy wiring', () => {
     // The conversation is now showing, the landing is gone, and the topics are still offered without another overview request.
     await waitFor(() => expect(screen.queryByPlaceholderText(/Ask/i) ?? screen.queryAllByRole('button', { name: 'Explore with Cozy' })[0]).toBeTruthy());
     expect(disclosureToggle()).toBeInTheDocument();
-    // Mid-conversation the desktop rail is expanded and carries the group too; the narrow disclosure offers the same topics.
+    // Expanding the desktop rail mid-conversation carries the group too; the narrow disclosure offers the same topics.
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
     expect(within(screen.getByRole('region', { name: 'Explore with Cozy' })).getByRole('button', { name: 'My Home Record' })).toBeInTheDocument();
     fireEvent.click(disclosureToggle());
     expect(within(document.getElementById('ask-explore-disclosure-panel') as HTMLElement).getByRole('button', { name: 'My Home Record' })).toBeInTheDocument();

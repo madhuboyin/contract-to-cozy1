@@ -5,7 +5,7 @@
 // navigates nowhere. A starter is the only thing that launches, through the ordinary Ask path. Topics, order, starters and their
 // availability are rendered exactly as the server returned them; nothing here infers an operation from a label.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ArrowRight, Bookmark, BriefcaseBusiness, ChevronDown, ChevronRight, Compass, Download, History, NotebookTabs } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, ChevronDown, ChevronRight, Compass, Download, History, NotebookTabs } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AskDiscoveryStarter, AskDiscoveryTopic, AskDiscoveryTopicId, AskTargetOption } from '@/features/ask/types';
 import type { ExploreSelectorState } from './useExploreWithCozy';
@@ -256,8 +256,11 @@ export function ExploreFocusedView({ topics, topicId, busy, onSelectTopic, onSta
   const startersRef = useVisibleOnce<HTMLUListElement>(`starters:${topicId}`, topic?.starters.length ? () => onStartersVisible?.(topicId, topic.starters) : undefined);
   if (!topic) return null;
   return (
-    <section className="mx-auto w-full max-w-[720px] pt-2" aria-labelledby="ask-explore-focus-title" data-ask-explore="focused">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Explore with Cozy</p>
+    <section className="mx-auto w-full max-w-[880px] pt-2" aria-labelledby="ask-explore-focus-title" data-ask-explore="focused">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Explore with Cozy</p>
+        <button type="button" onClick={onClose} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />Back</button>
+      </div>
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Topics">
         {ordered.map((candidate) => (
           <button key={candidate.id} type="button" aria-pressed={candidate.id === topicId} onClick={() => onSelectTopic(candidate.id)}
@@ -266,19 +269,19 @@ export function ExploreFocusedView({ topics, topicId, busy, onSelectTopic, onSta
           </button>
         ))}
       </div>
-      <h2 id="ask-explore-focus-title" ref={headingRef} tabIndex={-1} className="mt-5 text-xl font-semibold tracking-tight text-slate-950 focus:outline-none">{topic.label}</h2>
+      <h2 id="ask-explore-focus-title" ref={headingRef} tabIndex={-1} className="mt-4 text-xl font-semibold tracking-tight text-slate-950 focus:outline-none">{topic.label}</h2>
       {indicatorText(topic.indicator) && <p className="mt-0.5 text-sm text-slate-500" data-explore-indicator="">{indicatorText(topic.indicator)}</p>}
       {selector && onChooseTarget && onCancelSelector && onRetrySelector
         ? <ExploreTargetPicker selector={selector} topicLabel={topic.label} busy={busy} onChoose={onChooseTarget} onCancel={onCancelSelector} onRetry={onRetrySelector} />
         : <>
       {topic.starters.length === 0
         ? <p className="mt-3 text-sm text-slate-600" role="status">Nothing to suggest here right now. You can still ask anything about your home.</p>
-        : <ul ref={startersRef} className="mt-3 space-y-1.5">{topic.starters.map((starter) => {
+        : <ul ref={startersRef} className="mt-3 grid gap-2 sm:grid-cols-2">{topic.starters.map((starter) => {
           const available = starter.availability === 'AVAILABLE';
           return (
             <li key={starter.id}>
               <button type="button" disabled={!available || busy} aria-describedby={available ? undefined : `ask-explore-reason-${starter.id}`} onClick={() => onStart(starter)}
-                className="group flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-800 shadow-sm transition hover:border-teal-300 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-slate-200 disabled:hover:text-slate-800">
+                className="group flex min-h-12 h-full w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-800 shadow-sm transition hover:border-teal-300 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-slate-200 disabled:hover:text-slate-800">
                 <span>{starter.label}{!available && <span id={`ask-explore-reason-${starter.id}`} className="mt-0.5 block text-xs font-normal text-slate-500">{reasonCopy(starter)}</span>}</span>
                 {available && <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-teal-700" aria-hidden="true" />}
               </button>
@@ -286,7 +289,7 @@ export function ExploreFocusedView({ topics, topicId, busy, onSelectTopic, onSta
           );
         })}</ul>}
         </>}
-      <button type="button" onClick={onClose} className="mt-5 min-h-10 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">Not now</button>
+      <button type="button" onClick={onClose} className="mt-4 min-h-9 rounded-xl px-3 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">Not now</button>
     </section>
   );
 }
