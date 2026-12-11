@@ -58,7 +58,7 @@ export function recentSessionStatus(status: AskRecentSessionSummary['latestStatu
   return 'Not available';
 }
 
-export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT', onViewChange, onSessionChange, onSessionDelete, onBulkAction, busySessionId = null, activeSessionId, loading, loadingMore, hasMore, issue, openingId, query, scope, selectedHomeAvailable, onQueryChange, onScopeChange, onOpen, onNew, onLoadMore, backHref, backLabel, statusSlot, discoverySlot, accountName, accountEmail, loggingOut = false, onLogout }: {
+export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT', onViewChange, onSessionChange, onSessionDelete, onBulkAction, busySessionId = null, activeSessionId, loading, loadingMore, hasMore, issue, openingId, query, scope, selectedHomeAvailable, selectedPropertyId, selectedPropertyLabel, onQueryChange, onScopeChange, onOpen, onNew, onLoadMore, backHref, backLabel, statusSlot, discoverySlot, accountName, accountEmail, loggingOut = false, onLogout }: {
   items: AskRecentSessionSummary[];
   // IW-HIST-003/011 (FRD v1.71): the pinned group (recent view only) and the explicit archived view.
   pinnedItems?: AskRecentSessionSummary[];
@@ -78,6 +78,8 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
   query: string;
   scope: 'THIS_HOME' | 'ALL_HOMES';
   selectedHomeAvailable: boolean;
+  selectedPropertyId?: string | null;
+  selectedPropertyLabel?: string | null;
   onQueryChange: (query: string) => void;
   onScopeChange: (scope: 'THIS_HOME' | 'ALL_HOMES') => void;
   onOpen: (session: AskRecentSessionSummary) => void;
@@ -208,6 +210,7 @@ export function ConversationHistoryNav({ items, pinnedItems = [], view = 'RECENT
                 <li key={session.sessionId}>
                   <ConversationSessionRow
                     session={session}
+                    propertyDisplayLabel={session.property.id === selectedPropertyId && selectedPropertyLabel ? selectedPropertyLabel.split(',')[0].trim() : null}
                     active={session.sessionId === activeSessionId}
                     status={openingId === session.sessionId ? 'Opening…' : recentSessionStatus(session.latestStatus)}
                     disabled={Boolean(openingId)}

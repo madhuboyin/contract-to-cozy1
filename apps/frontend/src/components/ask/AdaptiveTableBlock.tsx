@@ -101,7 +101,7 @@ function RepairReplaceCostsStrip({ block }: { block: TableBlock }) {
             <div
               key={row.id}
               className={cn(
-                'flex flex-col justify-between rounded-2xl border px-4 py-3.5 shadow-2xs transition',
+                'flex flex-col justify-start rounded-2xl border px-4 py-3 shadow-2xs transition',
                 isReplacement
                   ? 'border-emerald-200/80 bg-emerald-50/35'
                   : isRisk
@@ -109,14 +109,14 @@ function RepairReplaceCostsStrip({ block }: { block: TableBlock }) {
                     : 'border-slate-200/90 bg-white',
               )}
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <p className="mb-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 {row.values.path}
               </p>
-              <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
+              <p className="mb-0 mt-1 text-2xl font-bold leading-tight tracking-tight text-slate-950 tabular-nums">
                 {row.values.amount || 'Not available'}
               </p>
               {row.values.meaning && (
-                <p className="mt-1.5 text-xs leading-4 text-slate-600">
+                <p className="mb-0 mt-1 text-xs leading-4 text-slate-600">
                   {row.values.meaning}
                 </p>
               )}
@@ -132,27 +132,27 @@ function RepairReplaceTraceList({ block }: { block: TableBlock }) {
   const badgeTone = (effect: string | undefined) => {
     if (effect === 'Favors replacement') return 'border-amber-200/90 bg-amber-50 text-amber-800';
     if (effect === 'Favors repair') return 'border-emerald-200/90 bg-emerald-50 text-emerald-800';
-    return 'border-slate-200 bg-slate-50 text-slate-600';
+    return 'border-slate-200 bg-white text-slate-600';
   };
   return (
-    <section aria-labelledby={`ask-table-${block.id}`} data-repair-replace-trace="" className="rounded-xl border border-slate-200/90 bg-white">
+    <section aria-labelledby={`ask-table-${block.id}`} data-repair-replace-trace="">
       <h3 id={`ask-table-${block.id}`} className="sr-only">{block.title}</h3>
       {block.rows.length === 0 ? (
-        <p className="p-3 text-sm text-slate-600">No decision factors recorded yet.</p>
+        <p className="mb-0 text-sm text-slate-600">No decision factors recorded yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
           {block.rows.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900">{row.values.factor}</p>
-                {row.values.evidence && (
-                  <p className="mt-0.5 text-xs leading-5 text-slate-600">{row.values.evidence}</p>
+            <li key={row.id} className="mb-0 rounded-xl border border-slate-200/75 bg-slate-50/60 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="mb-0 truncate text-xs font-semibold leading-4 text-slate-900">{row.values.factor}</p>
+                {row.values.effect && (
+                  <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-none', badgeTone(row.values.effect))}>
+                    {row.values.effect}
+                  </span>
                 )}
               </div>
-              {row.values.effect && (
-                <span className={cn('shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold', badgeTone(row.values.effect))}>
-                  {row.values.effect}
-                </span>
+              {row.values.evidence && (
+                <p className="mb-0 mt-1 text-xs leading-4 text-slate-600">{row.values.evidence}</p>
               )}
             </li>
           ))}

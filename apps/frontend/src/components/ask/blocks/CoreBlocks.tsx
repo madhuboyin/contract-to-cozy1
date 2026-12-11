@@ -51,9 +51,11 @@ const CALM_TONE_RULE = { CAUTION: 'border-l-2 border-amber-300 pl-3', CRITICAL: 
 
 function CalmSummary({ block }: { block: Extract<AskPresentationBlock, { type: 'SUMMARY' }> }) {
   // IW-CONV-002: one primary action per turn. A domain that adopted the headline anatomy carries its actions on its list, so the
-  // summary adds none; any other summary keeps only its first.
+  // summary adds none; any other summary keeps only its first. Repair vs Replace carries its turn actions on the verdict card.
   const adopted = useCalmAnswer();
-  const actions = adopted && !block.bullets ? [] : block.actions.slice(0, 1);
+  const actions = block.id === 'repair-replace-guidance'
+    ? block.actions
+    : adopted && !block.bullets ? [] : block.actions.slice(0, 1);
   const declared = Boolean(block.headline?.trim() || block.supportLine?.trim() || block.bullets?.length);
   const headline = block.headline?.trim() || block.title;
   const supportLine = declared ? block.supportLine?.trim() || null : block.body;

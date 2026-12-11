@@ -9,8 +9,9 @@ import type { AskRecentSessionSummary, AskSessionChange } from '@/features/ask/t
 // ASK_COZY_INLINE_WORKSPACE_FRD IW-HIST-009..012, IW-HIST-014 (FRD v1.71): one conversation in the history rail, with
 // its session menu (rename, pin/unpin, archive/restore, delete). The menu has its own trigger, so opening it never opens
 // the conversation. Rename is inline; delete asks first, naming the conversation and its home and saying what stays.
-export function ConversationSessionRow({ session, active, status, disabled, busy, archivedView, selecting = false, selected = false, onToggleSelect, onOpen, onChange, onDelete }: {
+export function ConversationSessionRow({ session, propertyDisplayLabel, active, status, disabled, busy, archivedView, selecting = false, selected = false, onToggleSelect, onOpen, onChange, onDelete }: {
   session: AskRecentSessionSummary;
+  propertyDisplayLabel?: string | null;
   active: boolean;
   status: string;
   disabled: boolean;
@@ -29,6 +30,7 @@ export function ConversationSessionRow({ session, active, status, disabled, busy
   const keepButtonRef = useRef<HTMLButtonElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const hasActions = Boolean(onChange || onDelete);
+  const displayProperty = propertyDisplayLabel?.trim() || session.property.label;
 
   useEffect(() => {
     if (mode === 'RENAME') renameInputRef.current?.select();
@@ -74,7 +76,7 @@ export function ConversationSessionRow({ session, active, status, disabled, busy
     return (
       <div role="group" aria-labelledby={`ask-delete-${session.sessionId}`} className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5">
         <p id={`ask-delete-${session.sessionId}`} className="text-xs leading-5 text-red-950">
-          Delete <span className="font-semibold">“{session.title}”</span> for {session.property.label}? This removes the conversation and its feedback. Home records, tasks, documents and decisions created through Ask stay as they are.
+          Delete <span className="font-semibold">“{session.title}”</span> for {displayProperty}? This removes the conversation and its feedback. Home records, tasks, documents and decisions created through Ask stay as they are.
         </p>
         <div className="mt-2 flex justify-end gap-1.5">
           <button ref={keepButtonRef} type="button" onClick={finish} className="min-h-8 rounded-lg px-2.5 text-xs font-semibold text-slate-700 hover:bg-white">Keep it</button>
@@ -106,7 +108,7 @@ export function ConversationSessionRow({ session, active, status, disabled, busy
           <span title={session.title} className="line-clamp-2 block min-w-0 text-sm font-semibold leading-5">{session.title}</span>
         </span>
         <span className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
-          <span className="truncate">{session.property.label}</span><span aria-hidden="true">·</span>
+          <span className="truncate">{displayProperty}</span><span aria-hidden="true">·</span>
           <span className="shrink-0">{busy ? 'Updating…' : status}</span>
         </span>
       </button>

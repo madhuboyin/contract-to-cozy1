@@ -513,10 +513,11 @@ export class ReplaceRepairService {
         'Educational estimate indicates the item is a good repair candidate and immediate replacement is not necessary.',
     };
 
+    const humanEnum = (value: string) => value.toLowerCase().replace(/_/g, ' ');
     const decisionTrace: DecisionTraceItem[] = [
       {
         label: 'Item profile analyzed',
-        detail: `${item.name} (${item.category}) in ${item.condition} condition.`,
+        detail: `${item.name} (${humanEnum(String(item.category))}) in ${humanEnum(String(item.condition))} condition.`,
         impact: 'NEUTRAL',
         recommendationEffect: 'NEUTRAL',
       },
