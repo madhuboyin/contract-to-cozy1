@@ -187,3 +187,19 @@ test('saved scenario overrides take the place of the engine defaults, not a fall
   assert.equal(resolverCalls[0].legacyFallbacks, undefined);
 });
 
+test('winner compares scenarios on an equal incremental basis, rent costs do not double-count overheads, annual trajectory reconciles, and sources use plain language', async () => {
+  const dto = await estimate({ mortgageBalance: 320000, mortgageAnnualRate: 0.026, remainingTermMonths: 240, monthlyRentNow: 4253 });
+  assert.equal(dto.recommendation.winner, 'RENT');
+  assert.equal(dto.scenarios.rent.totalOwnershipCosts, dto.scenarios.hold.totalOwnershipCosts);
+  const rentOverheads = dto.scenarios.rent.rentalOverheads.vacancyLoss + dto.scenarios.rent.rentalOverheads.managementFees;
+  const rentCardSum = dto.scenarios.rent.totalRentalIncome - rentOverheads - dto.scenarios.rent.totalOwnershipCosts + dto.scenarios.rent.appreciationGain + dto.scenarios.rent.principalPaydown;
+  assert.ok(Math.abs(rentCardSum - dto.scenarios.rent.net) < 1, `rent card rows (${rentCardSum}) must sum to rent.net (${dto.scenarios.rent.net})`);
+  const annualHoldSum = dto.projection.reduce((sum, row) => sum + row.holdNetDelta, 0);
+  const annualRentSum = dto.projection.reduce((sum, row) => sum + row.rentNetDelta, 0);
+  assert.ok(Math.abs(annualHoldSum - dto.scenarios.hold.net) < 1, `annual hold sum (${annualHoldSum}) must match hold.net (${dto.scenarios.hold.net})`);
+  assert.ok(Math.abs(annualRentSum - dto.scenarios.rent.net) < 1, `annual rent sum (${annualRentSum}) must match rent.net (${dto.scenarios.rent.net})`);
+  for (const source of dto.meta.dataSources) {
+    assert.doesNotMatch(source, /ToolOverride|AssumptionSet|PreferenceProfile|mortgageMath|SignalService/);
+  }
+});
+

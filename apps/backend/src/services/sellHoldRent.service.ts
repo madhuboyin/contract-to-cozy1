@@ -400,6 +400,7 @@ export class SellHoldRentService {
     const sellingCostRate = clamp(financialContext.assumptions.sellingCostPercent, 0.01, 0.12);
     const rentGrowthRate = clamp(financialContext.assumptions.rentGrowthRate, 0, 0.1);
     const ownershipCosts = ownershipCostProjection.forwardAnnualDollars
+      .slice(0, years)
       .reduce((total, period) => total + period.base, 0);
 
     // --- Debt aware (Phase 3) ---
@@ -484,7 +485,7 @@ export class SellHoldRentService {
     const managementFees = totalRentalIncome * managementRate;
     const rentalOverheads = vacancyLoss + managementFees;
 
-    const rentCosts = ownershipCosts + rentalOverheads + (debtMode === 'ON' ? debt.interestPaid : 0);
+    const rentCosts = ownershipCosts + (debtMode === 'ON' ? debt.interestPaid : 0);
 
     // rental cash contribution AFTER overheads and ownership costs (exclude appreciation / principal)
     const rentalCashNet = totalRentalIncome - rentalOverheads - ownershipCosts - (debtMode === 'ON' ? debt.interestPaid : 0);
@@ -493,8 +494,12 @@ export class SellHoldRentService {
       rentalCashNet + appreciationGain + (debtMode === 'ON' ? debt.principalPaid : 0);
 
     // --- winner logic ---
+    // Compare all three paths on an equal incremental basis over the horizon:
+    // selling today avoids future carry/appreciation and incurs today's selling costs (-homeValueNow * sellingCostRate),
+    // while holding and renting accumulate their modeled net change (holdNet / rentNet) on top of starting equity.
+    const sellIncrementalNet = -(homeValueNow * sellingCostRate);
     const candidates = [
-      { k: 'SELL' as const, v: netProceeds },
+      { k: 'SELL' as const, v: sellIncrementalNet },
       { k: 'HOLD' as const, v: holdNet },
       { k: 'RENT' as const, v: rentNet },
     ].sort((a, b) => b.v - a.v);
@@ -540,47 +545,51 @@ export class SellHoldRentService {
       const costPeriod = ownershipCostProjection.forwardAnnualDollars[t];
       if (!costPeriod) break;
       const year = costPeriod.year;
+      const prevHv = t === 0 ? homeValueNow : homeValueNow * Math.pow(1 + appreciationRate, t);
       const hv = homeValueNow * Math.pow(1 + appreciationRate, t + 1);
       const annualCosts = costPeriod.base;
 
-      // show “net delta” as: appreciation for that year minus costs (and minus interest if debt ON)
-      const annualAppGain = hv * appreciationRate;
+      // Annual net change reconciles with the multi-year hold/rent totals:
+      // true year-over-year appreciation + annualized principal paydown minus operating costs and interest.
+      const annualAppGain = hv - prevHv;
       const annualInterest = debtMode === 'ON' ? (debt.interestPaid / Math.max(1, years)) : 0;
+      const annualPrincipal = debtMode === 'ON' ? (debt.principalPaid / Math.max(1, years)) : 0;
 
-      // rent delta adds net rent - overheads (simplified annualized)
+      // rent delta adds net rent - overheads (annualized)
       const annualRent = monthlyRentNow * 12 * Math.pow(1 + rentGrowthRate, t);
       const annualVac = annualRent * vacancyRate;
       const annualMgmt = annualRent * managementRate;
-      const rentDelta = (annualRent - annualVac - annualMgmt) + annualAppGain - annualCosts - annualInterest;
+      const holdDelta = annualAppGain + annualPrincipal - annualCosts - annualInterest;
+      const rentDelta = (annualRent - annualVac - annualMgmt) + holdDelta;
 
       projection.push({
         year,
         homeValue: roundMoney(hv),
         ownershipCosts: roundMoney(annualCosts),
-        holdNetDelta: roundMoney(annualAppGain - annualCosts - annualInterest),
+        holdNetDelta: roundMoney(holdDelta),
         rentNetDelta: roundMoney(rentDelta),
       });
     }
 
     const rationale: string[] = [];
     if (winner === 'SELL') {
-      rationale.push('Selling provides the strongest liquidity outcome under current assumptions.');
+      rationale.push('Selling avoids projected ownership losses and provides the strongest liquidity outcome under current assumptions.');
       if (debtMode === 'ON') rationale.push('Mortgage payoff is included in sale proceeds (equity-based net).');
     } else if (winner === 'HOLD') {
-      rationale.push('Holding wins when appreciation plus equity paydown outweigh ownership + interest costs.');
+      rationale.push('Holding leads when appreciation plus equity paydown outweigh ownership and mortgage interest costs.');
     } else {
-      rationale.push('Rent wins when rental net cashflow plus equity growth outweighs costs and overhead.');
+      rationale.push('Renting leads when net rental income plus equity growth outweigh ownership costs and rental overhead.');
     }
 
     const dataSources: string[] = [
-      'Ownership Cost Intelligence versioned operating-expense snapshot and forecast',
-      'ToolOverride (persisted per-property overrides)',
-      'AssumptionSet + PreferenceProfile (shared financial assumptions)',
+      'Property ownership cost estimate and forecast',
+      'Saved scenario assumptions for this home',
+      'Shared financial planning defaults',
     ];
     if (financialContext.sharedSignalsUsed.length > 0) {
-      dataSources.push('SignalService (shared financial signal context)');
+      dataSources.push('Home savings and financial signals');
     }
-    if (debtMode === 'ON') dataSources.push('PropertyFinancingProfile + mortgageMath (debt modeling)');
+    if (debtMode === 'ON') dataSources.push('Your home mortgage profile and amortization model');
 
     const dto: SellHoldRentDTO = {
       ownershipCostContext: ownershipCostContext(ownershipCostProjection),

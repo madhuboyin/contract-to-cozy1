@@ -24,6 +24,7 @@ import {
 } from '../support/sellHoldRentCommand';
 
 const TOOL_KEY = 'SELL_HOLD_RENT';
+const sellHoldRentService = new SellHoldRentService();
 const EDITABLE_KEYS = ['HOME_VALUE_NOW', 'MONTHLY_RENT_NOW', 'APPRECIATION_RATE', 'SELLING_COST_RATE', 'RENT_GROWTH_RATE', 'VACANCY_RATE', 'MANAGEMENT_RATE'] as const;
 type EditableKey = typeof EDITABLE_KEYS[number];
 const specs = Object.fromEntries(SELL_HOLD_RENT_OVERRIDE_SPECS.map((spec) => [spec.key, spec])) as Record<EditableKey, typeof SELL_HOLD_RENT_OVERRIDE_SPECS[number]>;
@@ -42,12 +43,34 @@ const threadVersion = (selection: Awaited<ReturnType<typeof sellHoldRentDecision
   ? [selection.thread.decisionThreadId, selection.thread.lifecycleStatus, selection.thread.contextStatus, selection.thread.currentRecommendationSnapshotId]
   : [selection.kind]);
 
-function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; value: number }>, entered?: Record<string, unknown>): AskCaptureRequest {
+const toFormNumber = (key: EditableKey, value: number): number =>
+  specs[key].unit === 'DECIMAL_RATE' ? Math.round(value * 10000) / 100 : Math.round(value * 100) / 100;
+
+async function loadEffectiveDefaults(propertyId: string, userId: string): Promise<Partial<Record<EditableKey, number>>> {
+  try {
+    const outcome = await sellHoldRentService.estimateOutcome(propertyId, { years: 5 }, userId);
+    if (outcome.status !== 'OK') return {};
+    const c = outcome.value.current;
+    return {
+      HOME_VALUE_NOW: c.homeValueNow,
+      MONTHLY_RENT_NOW: c.monthlyRentNow,
+      APPRECIATION_RATE: c.appreciationRate,
+      SELLING_COST_RATE: c.sellingCostRate,
+      RENT_GROWTH_RATE: c.rentGrowthRate,
+      VACANCY_RATE: c.vacancyRate,
+      MANAGEMENT_RATE: c.managementRate,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; value: number }>, entered?: Record<string, unknown>, defaults?: Partial<Record<EditableKey, number>>): AskCaptureRequest {
   const saved = new Map(rows.map((row) => [row.key, row.value]));
   const seed = entered ?? Object.fromEntries(EDITABLE_KEYS.flatMap((key) => {
-    const value = saved.get(key);
+    const value = saved.get(key) ?? defaults?.[key];
     if (value === undefined) return [];
-    return [[fieldKeys[key], specs[key].unit === 'DECIMAL_RATE' ? value * 100 : value]];
+    return [[fieldKeys[key], toFormNumber(key, value)]];
   }));
   const numberField = (key: EditableKey) => ({
     key: fieldKeys[key], label: `${specs[key].label}${specs[key].unit === 'DECIMAL_RATE' ? ' (%)' : specs[key].unit === 'USD_PER_MONTH' ? ' ($/month)' : ' ($)'}`,
@@ -95,25 +118,33 @@ export async function sellHoldRentCommandResult(userId: string, propertyId: stri
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const common = { sourceExecutionId: launch.sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() };
   if (launch.kind === 'EDIT_ASSUMPTIONS') {
-    const rows = await listToolOverrides(propertyId, TOOL_KEY);
+    const [rows, defaults] = await Promise.all([
+      listToolOverrides(propertyId, TOOL_KEY),
+      loadEffectiveDefaults(propertyId, userId),
+    ]);
     const contextVersion = overridesVersion(rows);
     if (!supplied) return {
       status: 'NEEDS_CONTEXT', reasonCode: 'SELL_HOLD_RENT_ASSUMPTIONS_INPUT_REQUIRED', contextVersion,
-      parameters: { sellHoldRentLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'sell-hold-rent-assumptions-input', title: 'Edit scenario assumptions', body: 'Use the values that best match your planning case. Nothing has been saved.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [assumptionsCapture(contextVersion, rows)], suggestions: [],
+      parameters: { sellHoldRentLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'sell-hold-rent-assumptions-input', title: 'Edit scenario assumptions', body: 'Current values are pre-filled below. Adjust any input to update future comparisons. Nothing has been saved.', tone: 'DEFAULT', actions: [] }],
+      captureRequests: [assumptionsCapture(contextVersion, rows, undefined, defaults)], suggestions: [],
     };
     const parsed = parseAssumptions(supplied);
     if (parsed.error) return unavailable('SELL_HOLD_RENT_ASSUMPTIONS_INVALID', 'Check the assumptions', `${parsed.error} Nothing changed.`);
     const current = new Map(rows.map((row) => [row.key, row.value]));
-    const changed = parsed.writes.filter((write) => current.get(write.key) !== write.value && !(write.value === null && !current.has(write.key)));
+    const changed = parsed.writes.filter((write) => {
+      if (write.value === null) return current.has(write.key);
+      if (current.has(write.key)) return Math.abs((current.get(write.key) as number) - write.value) >= 1e-6;
+      const fallback = defaults[write.key as EditableKey];
+      return fallback === undefined || Math.abs(fallback - write.value) >= 1e-6;
+    });
     if (!changed.length) return unavailable('SELL_HOLD_RENT_ASSUMPTIONS_NO_CHANGE', 'Nothing to change', 'Those assumptions already match what is saved. Nothing changed.');
     return {
       status: 'NEEDS_CONFIRMATION', reasonCode: 'SELL_HOLD_RENT_ASSUMPTIONS_CONFIRMATION_REQUIRED', contextVersion,
       parameters: { sellHoldRentCommand: { kind: launch.kind, entityId: propertyId }, sellHoldRentForm: supplied, sellHoldRentContextVersion: contextVersion, ...common },
       blocks: [{ type: 'SUMMARY', id: 'sell-hold-rent-assumptions-review', title: 'Review the scenario changes', body: 'These settings change future comparisons, not your Home Record. Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
       confirmation: { confirmationId: `sell-hold-rent-assumptions-${sha(supplied).slice(0, 12)}-1`, version: 1, title: 'Save these scenario assumptions?', description: 'The next Sell / Hold / Rent comparison will use these saved values. Your recorded home facts are unchanged.',
-        fields: changed.map((write) => ({ label: specs[write.key as EditableKey].label, value: `${display(write.key as EditableKey, current.get(write.key))} → ${display(write.key as EditableKey, write.value)}` })), editableFields: [], confirmLabel: 'Save assumptions', consentText: 'I authorize these scenario settings for this shared home.', expiresAt: expiresAt.toISOString() },
-      captureRequests: [assumptionsCapture(contextVersion, rows, supplied)], suggestions: [],
+        fields: changed.map((write) => ({ label: specs[write.key as EditableKey].label, value: `${display(write.key as EditableKey, current.get(write.key) ?? defaults[write.key as EditableKey])} → ${display(write.key as EditableKey, write.value)}` })), editableFields: [], confirmLabel: 'Save assumptions', consentText: 'I authorize these scenario settings for this shared home.', expiresAt: expiresAt.toISOString() },
+      captureRequests: [assumptionsCapture(contextVersion, rows, supplied, defaults)], suggestions: [],
     };
   }
 

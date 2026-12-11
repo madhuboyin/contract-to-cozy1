@@ -219,7 +219,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     { id: 'rent-growth', values: { input: 'Rent growth', value: `${(analysis.current.rentGrowthRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.rentGrowthRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
     { id: 'vacancy', values: { input: 'Vacancy', value: `${(analysis.current.vacancyRate * 100).toFixed(1)}%`, source: analysis.input.overrides.vacancyRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
     { id: 'management', values: { input: 'Management', value: `${(analysis.current.managementRate * 100).toFixed(1)}%`, source: analysis.input.overrides.managementRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
-    { id: 'mortgage', values: { input: 'Mortgage', value: debtKnown ? `${money(analysis.current.mortgageBalanceNow ?? 0)} balance` : 'Not fully modeled', source: analysis.current.mortgageRateDisclosure ?? 'No complete financing profile was available' } },
+    { id: 'mortgage', values: { input: 'Mortgage', value: debtKnown ? `${money(analysis.current.mortgageBalanceNow ?? 0)} at ${((analysis.current.mortgageAnnualRate ?? 0) * 100).toFixed(1)}%` : 'Not fully modeled', source: analysis.current.mortgageRateDisclosure ?? 'No complete financing profile was available' } },
   ];
   const projectionIndexes = analysis.projection.map((_, index) => index);
   const blocks: AskPresentationBlock[] = [{
@@ -250,7 +250,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
   }, {
     // The rest of the rationale and the reading caveat, one point per line so they read as a short list instead of one paragraph.
     type: 'LIMITATION', id: 'sell-hold-rent-keep-in-mind', title: 'Keep in mind',
-    body: [...rationale.slice(1), 'Sell is projected liquidity; hold and rent are modeled changes, so compare the direction and assumptions rather than treating the totals as identical returns.'].join('\n'),
+    body: [...rationale.slice(1), 'Sell shows projected net sale proceeds (including your existing home equity); hold and rent show modeled net change over the horizon, and the lead compares all three on an equal incremental basis.'].join('\n'),
     severity: 'INFO',
   }, sellHoldRentComparison(analysis, years), ...(activeThread ? [{
     type: 'TABLE' as const,
@@ -285,7 +285,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     actions: [],
   }, {
     type: 'TABLE', id: 'sell-hold-rent-projection', title: 'How hold and rent change over time',
-    description: 'Three checkpoints from the annual model; sell remains the one-time projected net proceeds shown above.',
+    description: `${analysis.projection.length} annual checkpoints from the model (including appreciation and principal paydown); sell remains the one-time projected net proceeds shown above.`,
     columns: [{ key: 'year', label: 'Year' }, { key: 'homeValue', label: 'Home value' }, { key: 'hold', label: 'Hold change' }, { key: 'rent', label: 'Rent change' }],
     rows: projectionIndexes.map((index) => ({ id: `projection-${analysis.projection[index].year}`, values: {
       year: String(analysis.projection[index].year), homeValue: money(analysis.projection[index].homeValue),
@@ -293,7 +293,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     } })), actions: [],
   }, {
     type: 'TABLE', id: 'sell-hold-rent-assumptions', title: 'Inputs used',
-    description: 'Recorded values and model defaults used for this comparison. The source column shows where each value came from.',
+    description: 'Recorded values and model defaults used for this comparison.',
     columns: [{ key: 'input', label: 'Input' }, { key: 'value', label: 'Used' }, { key: 'source', label: 'Source' }],
     rows: assumptionRows, actions: [
       ...(canImproveContext ? [{
@@ -306,6 +306,18 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
         message: FINANCING_PROFILE_COMMAND_MESSAGE, operationId: 'FINANCING_PROFILE_COMMAND' as const,
         entityType: FINANCING_PROFILE_ENTITY_TYPE, entityId: propertyId, style: 'SECONDARY' as const,
       }] : []),
+    ],
+  }, {
+    type: 'ASSUMPTIONS',
+    id: 'sell-hold-rent-modeled-assumptions',
+    title: 'Key modeled assumptions',
+    items: [
+      `Home value ${money(analysis.current.homeValueNow)} with ${(analysis.current.appreciationRate * 100).toFixed(1)}%/yr appreciation`,
+      `Monthly rent ${money(analysis.current.monthlyRentNow)} growing ${(analysis.current.rentGrowthRate * 100).toFixed(1)}%/yr`,
+      `Selling costs ${(analysis.current.sellingCostRate * 100).toFixed(1)}%, vacancy ${(analysis.current.vacancyRate * 100).toFixed(1)}%, management ${(analysis.current.managementRate * 100).toFixed(1)}%`,
+      debtKnown
+        ? `Mortgage balance ${money(analysis.current.mortgageBalanceNow ?? 0)} at ${((analysis.current.mortgageAnnualRate ?? 0) * 100).toFixed(1)}%`
+        : 'Mortgage details not fully modeled',
     ],
   }, {
     type: 'EVIDENCE',
