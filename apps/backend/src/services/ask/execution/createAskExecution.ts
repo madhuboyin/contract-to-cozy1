@@ -65,6 +65,7 @@ import { extractSlots, sanitizeSlots } from '../composition/slots';
 import { homeHasItem } from '../composition/homeItems';
 import { relevantCandidates } from '../support/clarificationRelevance';
 import { declinedCompositionNote, slotRevalidationQuestion, typedAnswerCoversWholeMessage } from '../composition/notices';
+import { splitQuestionClauses, wholeOperationCoversLaterClauses } from '../support/alsoAnswer';
 import { resolvePropertyAccess } from '../../propertyAccess.service';
 import { resolveSuggestedActionSelection, type SuggestedActionResolution, type SuggestedActionRejectionReason } from '../suggestedActions/suggestedNextActionSelection';
 import { gateUncertifiedCommandPreview } from '../semantic/containment/commandPreviewAdmission';
@@ -949,8 +950,9 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     // FR-REC-2: a result that already is one of the recovery outcomes (an out-of-domain boundary, a missing record value) is counted under that outcome's own code.
     const recoveredAs = recoveryCodeForReason(result.reasonCode);
     if (recoveredAs) askRecoveryOutcomeTotal.inc({ code: recoveredAs });
-    // A typed answer that already applied every part of the message needs no note: it would tell the homeowner a part was missed when it was not.
-    if (declinedComposition && !routingDecision.requiresClarification && result.status !== 'NEEDS_CLARIFICATION' && !typedAnswerCoversWholeMessage(result)) {
+    // A typed answer that already applied every part of the message (or a single operation that already covers later clauses, or a confirmation gate before any answer) needs no note.
+    const wholeOperationAlreadyCovered = wholeOperationCoversLaterClauses(operation.operationId, splitQuestionClauses(routingMessage));
+    if (declinedComposition && !routingDecision.requiresClarification && result.status !== 'NEEDS_CLARIFICATION' && result.status !== 'NEEDS_CONFIRMATION' && !typedAnswerCoversWholeMessage(result) && !wholeOperationAlreadyCovered) {
       result = { ...result, blocks: [...result.blocks, declinedCompositionNote(declinedComposition.reason, declinedComposition.clauseCount)] };
     }
     // Clarification-card contract (support/clarificationContract.ts): a card whose options repeat an action, or that has no stored clarification to be pressed against,

@@ -173,7 +173,7 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
   }
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'appliance-oracle-summary',
-    title: filter ? `${report.totalAppliances} appliance${report.totalAppliances === 1 ? '' : 's'} match` : `${report.totalAppliances} appliance${report.totalAppliances === 1 ? '' : 's'} analysed`,
+    title: filter ? `${report.totalAppliances} appliance${report.totalAppliances === 1 ? '' : 's'} match` : `${report.totalAppliances} appliance${report.totalAppliances === 1 ? '' : 's'} analyzed`,
     body: [
       filter
         ? (isLegacyCostRiskFilter(filter) ? `High or critical failure risk, with estimated replacement cost over ${wholeDollars((filter.replacementCostOverCents as number) / 100)}.` : `Appliances with ${applianceFilterParts(filter).join(' and ')}.`)

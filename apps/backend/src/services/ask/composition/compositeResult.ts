@@ -193,7 +193,7 @@ export function projectForDelivery(composite: CompositeResult): DeliveredComposi
 
 // ---- assembly ------------------------------------------------------------------------------------------------------------------------------------------
 const summaryTitleOf = (blocks: readonly AskPresentationBlock[]): string | null => {
-  const summary = blocks.find((b) => b.type === 'SUMMARY') as unknown as { title?: string } | undefined;
+  const summary = blocks.find((b) => b.type === 'SUMMARY' || b.type === 'EMPTY_STATE') as unknown as { title?: string } | undefined;
   return summary?.title ? String(summary.title) : null;
 };
 
@@ -203,7 +203,9 @@ const payloadText = (sections: readonly Pick<CompositeSection, 'blocks'>[]): str
 const asDigits = (n: string) => n.replace(/,/g, '');
 
 export function buildAnswerFirst(sections: readonly CompositeSection[]): string | null {
-  const titles = sections.map((s) => summaryTitleOf(s.blocks)).filter((t): t is string => !!t);
+  const rawTitles = sections.map((s) => summaryTitleOf(s.blocks)).filter((t): t is string => !!t);
+  const substantiveTitles = rawTitles.filter((t) => !/^i can[’']t answer that as asked/i.test(t.trim()));
+  const titles = substantiveTitles.length ? substantiveTitles : rawTitles;
   if (!titles.length) return null;
   const line = titles.map((t) => t.replace(/[.!?]+$/, '')).join('. ') + '.';
   const haystack = asDigits(payloadText(sections));

@@ -67,10 +67,10 @@ export function standalone(clause: string, subject: string | null): string {
 // Follow-up shapes the global router deliberately does not claim: on their own they are ambiguous ("what happens if I skip them"), but as the later
 // part of a two-part question the first part says what they are about. They apply ONLY here, so standalone routing is unchanged. Each names a read operation.
 const CLAUSE_SHAPES: ReadonlyArray<{ operationId: AskOperationId; pattern: RegExp }> = [
-  { operationId: 'DO_NOTHING_SIMULATION', pattern: /^what (?:happens|would happen) if i (?:skip|ignore|put off|delay|neglect) (?:them|those|these|all of them)\b/i },
-  { operationId: 'CAPITAL_ITEM_FUNDING_GOAL', pattern: /^what should i (?:save|set aside|put aside)(?: each| every| per| a)? month\b.*\bmy [a-z][a-z -]+/i },
+  { operationId: 'DO_NOTHING_SIMULATION', pattern: /^what (?:happens|would happen) if i (?:skip|ignore|put off|delay|neglect) (?:them|those|these|all of them)\b|^what (?:will|would) it cost if i (?:put (?:it|them) off|delay|skip|wait)\b/i },
+  { operationId: 'CAPITAL_ITEM_FUNDING_GOAL', pattern: /^what should i (?:save|set aside|put aside)(?: each| every| per| a)? month\b.*\bmy [a-z][a-z -]+|^(?:can|could) i use (?:it|that|my equity) to (?:pay for|fund|cover) (?:a |my )?(?:new )?[a-z][a-z -]+|^also replace my [a-z][a-z -]+/i },
   // Whole-home money follow-ups: "how much more per month would close the gap", "what would replacing them all cost", "how does that compare to my reserve contributions".
-  { operationId: 'CAPITAL_RESERVE_PLAN', pattern: /^how much more\b.*\b(?:per month|a month|each month|setting aside|set aside|save|saving|close the gap)\b|^what (?:would|will) (?:replacing|it cost to replace) (?:them all|all of them|everything)\b|^how does (?:that|it) compare to my (?:reserve|savings)\b/i },
+  { operationId: 'CAPITAL_RESERVE_PLAN', pattern: /^how much more\b.*\b(?:per month|a month|each month|setting aside|set aside|save|saving|close the gap)\b|^what (?:would|will) (?:replacing|it cost to replace) (?:them all|all of them|everything)\b|^how does (?:that|it) compare to my (?:reserve|savings)\b|^what (?:repairs|replacements|projects|work) (?:would|will|do) i need to (?:fund|pay for|budget|handle)\b/i },
   // "which of those items are old enough to fail": the items are the ones the first part listed.
   { operationId: 'APPLIANCE_FAILURE_RISK', pattern: /^which of (?:those|these|them)(?: items| appliances| systems)?\b.*\b(?:fail|failing|break|old enough|likely to)\b/i },
   // "how much would a replacement cost if it is not": rewritten with the first part's item by `standalone`.
@@ -96,6 +96,8 @@ export interface AlsoAnswerOffer { operationId: AskOperationId; clause: string }
 const WHOLE_OPERATION_COVERED_LATER_CLAUSES: Readonly<Record<string, RegExp>> = {
   HOME_UPGRADE_SCENARIOS: /^(?:(?:also |and |then )?(?:show|give|tell|include|list)(?: me)? )?(?:the |their )?(?:estimated |expected )?(?:return on investment|roi|payback(?: period)?|savings|costs?)(?: of (?:each|them|these|those)(?: options?)?)?$/i,
   QUOTE_COMPARISON_REVIEW: /^(?:(?:also |and |then )?(?:show|give|tell|include|list)(?: me)? )?(?:the |their |each |every )?(?:contractors?'?s? |providers?'?s? |vendors?'?s? )?licen[cs]e(?: numbers?| details| info(?:rmation)?)?$/i,
+  CAPITAL_ITEM_FUNDING_GOAL: /^(?:how much (?:additional capital|more(?: per month| a month| each month)?|should i (?:save|have set aside|set aside|put aside))|what should i (?:save|set aside|put aside))\b/i,
+  COVERAGE_GAPS: /^what (?:could|would|might) (?:that|those|it) cost(?: me| us)?$/i,
 };
 /** True when every part after the first only asks for something the whole message's operation already shows. */
 export function wholeOperationCoversLaterClauses(wholeOperationId: string, clauses: readonly string[]): boolean {

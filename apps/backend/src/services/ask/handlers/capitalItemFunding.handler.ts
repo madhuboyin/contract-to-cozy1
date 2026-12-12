@@ -111,9 +111,13 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   const missingCost = fundingItems.some((item) => item.costMinCents === 0 && item.costMaxCents === 0);
   const growthRate = growthRateOf(analysis);
   const plan = buildFundingPlan({
-    now, items: fundingItems, posture, targetDate: target?.date ?? null, growthRate,
+    now, items: fundingItems, posture, targetDate: target?.date ?? null, horizonMode: everything, growthRate,
     depositsPerMonthCents: deposits.depositCount > 0 ? deposits.perMonthCents : null, fundTargetTotalCents,
   });
+  const matchedWithNames = matched.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) }));
+  const missingNamedTerms = !everything
+    ? named.filter((term) => !selectFundingItems(term, matchedWithNames).length)
+    : [];
 
   const names = list(plan.items.map((item) => item.name));
   const when = target ? target.label : `around ${humanDate(plan.planningDate)}`;
@@ -144,17 +148,19 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   }
   const sooner = plan.items.filter((item) => item.modelExpectsSooner);
   if (sooner.length) sentences.push(`Your home record expects ${list(sooner.map((item) => item.name))} to need replacing as early as ${humanDate(sooner.reduce((a, b) => (a.windowStart < b.windowStart ? a : b)).windowStart)}, sooner than you planned.`);
+  if (missingNamedTerms.length) sentences.push(`Note: ${list(missingNamedTerms)} ${missingNamedTerms.length === 1 ? 'is' : 'are'} not in your capital timeline yet, so this estimate covers ${names} only.`);
   if (missingCost) sentences.push('One item has no cost estimate yet, so its share is counted as $0.');
 
   const needsMore = !plan.nearTerm && (plan.additionalPerMonthCents ?? 0) > 0;
+  const shareSubject = plan.items.length > 1 ? 'These items’ combined share' : 'This item’s share';
   const rows = [
-    { id: 'cost', values: { measure: `Cost ${target ? target.label : 'at the expected window'}`, amount: dollars(plan.costAtTargetCents), how: target ? `Timeline estimate taken back to today’s money and grown ${(growthRate * 100).toFixed(1)}% a year to your date` : 'Home Capital Timeline estimate, already grown to the middle of the expected window' } },
-    { id: 'set-aside', values: { measure: 'Already set aside', amount: dollars(plan.setAsideCents), how: 'This item’s share, by cost, of your recorded reserve balance' } },
+    { id: 'cost', values: { measure: `Cost ${target ? target.label : 'at the expected window'}`, amount: dollars(plan.costAtTargetCents), how: target && !everything ? `Timeline estimate taken back to today’s money and grown ${(growthRate * 100).toFixed(1)}% a year to your date` : 'Home Capital Timeline estimate, priced at each item’s expected window' } },
+    { id: 'set-aside', values: { measure: 'Already set aside', amount: dollars(plan.setAsideCents), how: `${shareSubject}, by cost, of your recorded reserve balance` } },
     { id: 'still', values: { measure: 'Still to fund', amount: dollars(plan.stillToFundCents), how: 'Cost minus what is set aside' } },
     { id: 'months', values: { measure: 'Months to go', amount: String(plan.months), how: target ? 'From today to your date' : 'From today to the start of the expected window' } },
     ...(plan.nearTerm ? [] : [
       { id: 'needed', values: { measure: 'Needed per month', amount: dollars(plan.neededPerMonthCents!), how: 'Still to fund divided by months to go' } },
-      { id: 'current', values: { measure: 'Estimated going toward it now', amount: plan.currentPerMonthCents == null ? 'Not enough logged deposits' : dollars(plan.currentPerMonthCents), how: `Average logged reserve deposit over ${DEPOSIT_RATE_WINDOW_MONTHS} months, by this item’s share of the reserve targets` } },
+      { id: 'current', values: { measure: 'Estimated going toward it now', amount: plan.currentPerMonthCents == null ? 'Not enough logged deposits' : dollars(plan.currentPerMonthCents), how: `Average logged reserve deposit over ${DEPOSIT_RATE_WINDOW_MONTHS} months, by ${plan.items.length > 1 ? 'these items’ combined share' : 'this item’s share'} of the reserve targets` } },
       { id: 'additional', values: { measure: 'Additional per month', amount: plan.additionalPerMonthCents == null ? 'Unknown' : dollars(plan.additionalPerMonthCents), how: plan.additionalPerMonthCents == null ? 'Needs logged reserve deposits to estimate' : 'Needed minus the estimate above' } },
       ...(stated && statedMonths != null ? [{ id: 'stated', values: { measure: `Months to fund at ${stated.label}`, amount: String(statedMonths), how: 'Still to fund divided by the monthly amount you gave' } }] : []),
     ]),

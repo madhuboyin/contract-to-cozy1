@@ -80,6 +80,8 @@ export function buildFundingPlan(input: {
   posture: FundingPosture;
   /** The date the homeowner named, or null to plan for the earliest model window among the items. */
   targetDate: Date | null;
+  /** True when targetDate is a collection horizon ("everything due in the next 10 years") rather than a single replacement date for every item. */
+  horizonMode?: boolean;
   growthRate: number;
   /** Average monthly DEPOSIT over the ledger window, for the whole fund. */
   /** The fund-wide logged deposit rate, or null when no deposits are logged (unknown, not zero). */
@@ -94,7 +96,9 @@ export function buildFundingPlan(input: {
 
   const items: FundingItemResult[] = input.items.map((item) => {
     // One shared cost function (support/itemCost.ts): stored cost as is, or back to today's money and forward to the homeowner's date.
-    const bases = itemCostBases({ storedMinCents: item.costMinCents, storedMaxCents: item.costMaxCents, windowStart: item.windowStart, windowEnd: item.windowEnd, growthRate, now, targetDate: input.targetDate });
+    // In horizonMode ("everything due in the next 10 years"), each item stays priced at its own expected window rather than inflating near-term items out to year 10.
+    const itemTargetDate = input.horizonMode ? null : input.targetDate;
+    const bases = itemCostBases({ storedMinCents: item.costMinCents, storedMaxCents: item.costMaxCents, windowStart: item.windowStart, windowEnd: item.windowEnd, growthRate, now, targetDate: itemTargetDate });
     const chosen = bases.target ?? bases.window;
     const min = chosen.minCents;
     const max = chosen.maxCents;
@@ -104,7 +108,7 @@ export function buildFundingPlan(input: {
       id: item.id, name: item.name, windowStart: item.windowStart, windowEnd: item.windowEnd,
       costAtTargetCents: cost, costMinAtTargetCents: min, costMaxAtTargetCents: max,
       setAsideCents: setAside, stillToFundCents: Math.max(0, cost - setAside),
-      modelExpectsSooner: input.targetDate != null && item.windowStart < input.targetDate,
+      modelExpectsSooner: !input.horizonMode && input.targetDate != null && item.windowStart < input.targetDate,
     };
   });
 

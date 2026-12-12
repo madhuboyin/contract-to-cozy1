@@ -1625,7 +1625,7 @@ const hvacDecisionOutcomeUnlinkPattern = new RegExp(
   + `|\\b(?:take back|retract|unlink)\\b.{0,50}\\b(?:outcome|result|report|record|logged)\\b.{0,60}\\b${hvacKeyword}\\b`,
   'i',
 );
-const refinanceAnalysisPattern = /\b(is (?:it )?(?:a )?good (?:time|option).*refinanc(?:e|ing)|should i refinanc(?:e|ing)|is refinanc(?:ing|e) (?:now )?(?:worth|good|right)|ideal (?:interest )?rate.*refinanc(?:e|ing)|what rate.*refinanc(?:e|ing)|refinanc(?:e|ing).*(?:worth it|make sense|good option))\b/i;
+const refinanceAnalysisPattern = /\b(is (?:it )?(?:a )?good (?:time|option).*refinanc(?:e|ing)|should i refinanc(?:e|ing)|(?:can|could) (?:i|we) afford to refinanc(?:e|ing)|is refinanc(?:ing|e) (?:now )?(?:worth|good|right)|ideal (?:interest )?rate.*refinanc(?:e|ing)|what rate.*refinanc(?:e|ing)|refinanc(?:e|ing).*(?:worth it|make sense|good option))\b/i;
 const refinanceMonitorPattern = /\bmonitor\b.{0,15}\b(?:interest|mortgage) rates?\b|\bmonitor\b.{0,15}\brefinanc(?:e|ing)\b.{0,15}\brates?\b|\b(?:notify|alert|let me know|monitor|tell me).*(?:mortgage |refinanc(?:e|ing) )?rates?.*(?:below|under|drop|reach)|\brates?.*(?:below|under|drop|reach).*(?:notify|alert|let me know|monitor|tell me)\b/i;
 // Ownership break-even: when appreciation catches up with cumulative ownership costs. Break-even in another sense
 // (a refinance, a solar or energy upgrade, a renovation or a replacement) belongs to those tools, not this one.
@@ -2068,7 +2068,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // A carrier-specific causal premium question cannot be answered by a saved mitigation plan. Route to the coverage boundary so the answer can show only recorded
   // protection and direct the homeowner to the carrier; repair-or-replace remains a separately disclosed facet rather than an invented savings claim.
   if (isItemPremiumCausalRequest(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('COVERAGE_GAPS', 0.96, 'DET_COVERAGE_GAPS_03');
+    return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_02');
   }
   if (coverageReviewPattern.test(message) && !coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_01');
@@ -2266,13 +2266,13 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (homeChangeSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\b(?:decision|inspection)\b/i.test(message)) {
     return resolved('HOME_CHANGE_SUMMARY', 0.9, 'DET_HOME_CHANGE_SUMMARY_01');
   }
-  if (itemKeepOrReplacePattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if (itemKeepOrReplacePattern.test(message) && !explicitCapabilityPattern.test(message) && !refinanceAnalysisPattern.test(message)) {
     return resolved('REPLACEMENT_GUIDANCE', 0.95, 'DET_REPLACEMENT_GUIDANCE_01');
   }
-  if (replacementPattern.test(message)) {
+  if (replacementPattern.test(message) && !refinanceAnalysisPattern.test(message)) {
     return resolved('REPLACEMENT_GUIDANCE', 0.96, 'DET_REPLACEMENT_GUIDANCE_02');
   }
-  if (itemReplacementCostPattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if (itemReplacementCostPattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !refinanceAnalysisPattern.test(message)) {
     return resolved('REPLACEMENT_GUIDANCE', 0.95, 'DET_REPLACEMENT_GUIDANCE_03');
   }
   if (itemAttributePattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {

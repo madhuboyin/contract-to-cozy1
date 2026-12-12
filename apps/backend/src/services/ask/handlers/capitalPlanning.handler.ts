@@ -63,7 +63,7 @@ export function capitalTimelineBlock(
   totalCount: number,
 ): Extract<AskPresentationBlock, { type: 'TIMELINE' }> {
   const words = (value: unknown) => String(value).toLowerCase().replace(/_/g, ' ');
-  const sentence = (value: unknown) => words(value).replace(/^\w/, (letter) => letter.toUpperCase());
+  const sentence = (value: unknown) => words(value).replace(/^\w/, (letter) => letter.toUpperCase()).replace(/\bhvac\b/gi, 'HVAC');
   const month = (value: Date | string) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
@@ -134,7 +134,7 @@ async function capitalBundleBlocks(userId: string, propertyId: string, items: an
   const offer = canManage && await isPrimaryAccountHolder(userId, propertyId);
   return [{
     type: 'SUMMARY', id: 'capital-bundle-opportunity', title: `Bundle opportunity · ${bundle.yearRange}`, tone: 'DEFAULT',
-    body: `${bundle.group.length} projects totalling about ${money(Math.round(bundle.midCents / 100))} are due around the same time (${names.join(', ')}). Bundling them can cut contractor mobilization costs.`,
+    body: `${bundle.group.length} projects totaling about ${money(Math.round(bundle.midCents / 100))} are due around the same time (${names.join(', ')}). Bundling them can cut contractor mobilization costs.`,
     actions: offer ? [{
       id: CAPITAL_BUNDLE_ACTION_ID, label: 'Price-check this bundle', interactionType: 'START_WORKFLOW' as const, message: SERVICE_PRICE_CHECK_MESSAGE,
       operationId: 'SERVICE_PRICE_CHECK_RUN' as const, entityType: CAPITAL_BUNDLE_ENTITY_TYPE, entityId: String(bundle.group[0].id), style: 'SECONDARY' as const,
