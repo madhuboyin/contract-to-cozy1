@@ -119,7 +119,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Continuity plan receipts offer "Review my plan".
   HOME_DIGITAL_WILL_CREATE: new Set(['home-digital-will-review']),
   // An own-vs-rent analysis offers "Add comparable rent" / "Adjust assumptions": the governed Sell / Hold / Rent assumptions command (reviewed and confirmed before it saves anything).
-  DATA_POINT_READ: new Set(['sell-hold-rent-edit-assumptions']),
+  DATA_POINT_READ: new Set(['sell-hold-rent-edit-assumptions', 'repair-replace-check-warranty', 'repair-replace-what-if', 'repair-replace-back-to-recorded', 'repair-replace-save-analysis']),
   // A completed task linked to an open journey step offers to attach evidence; a step with no linked task offers to create one for it.
   MAINTENANCE_TASK_COMPLETE: new Set(['maintenance-attach-evidence']),
   MAINTENANCE_STATUS: new Set(['create-maintenance', 'maintenance-templates-browse', 'add-purchase-date', 'seasonal-retry', 'seasonal-show-pending', 'seasonal-show-completed', 'seasonal-show-dismissed', 'seasonal-show-maintenance', 'seasonal-item-add', 'seasonal-item-snooze', 'seasonal-item-dismiss', 'seasonal-item-restore', 'seasonal-item-remove', 'seasonal-checklist-add-critical', 'seasonal-checklist-dismiss']),
@@ -184,7 +184,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   DIY_PROJECTS: new Set(['diy-template-browse', 'diy-skill-profile', 'diy-project-note']),
   DIY_PROJECT_GUIDE: new Set(['diy-step-complete', 'diy-step-skip', 'diy-step-previous', 'diy-step-back', 'diy-step-reopen', 'diy-review-last-step', 'diy-project-finish', 'diy-project-more', 'diy-project-stop', 'diy-project-handoff', 'diy-record-again', 'diy-task-record-again']),
   DIY_TEMPLATE_BROWSE: new Set(['diy-template-start', 'diy-template-browse', ...DIY_FILTER_ACTION_IDS]),
-  DIY_PROJECT_START: new Set(['diy-start-guide']),
+  DIY_PROJECT_START: new Set(['diy-start-guide', 'diy-seasonal-home-care']),
   DIY_STEP_UPDATE: new Set(['diy-continue-guide']),
   DIY_PROJECT_ABANDON: new Set(['diy-show-projects']),
   DIY_PROJECT_COMPLETE: new Set(['diy-show-projects']),

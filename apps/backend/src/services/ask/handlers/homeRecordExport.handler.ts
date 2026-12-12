@@ -88,7 +88,7 @@ export async function homeRecordExportProposal(userId: string, propertyId: strin
   const excluded = [...leftOut(review, selection), ...review.sections.filter((section) => section.state === 'EXCLUDED' && !selection.requested.includes(section.id)).map((section) => section.label)];
   const everything = requested === null;
   const fields = [
-    { label: 'Home', value: review.property ? `${review.property.name?.trim() || review.property.address}, ${review.property.city}` : 'This home' },
+    { label: 'Home', value: review.property ? `${review.property.address?.trim() || review.property.name?.trim() || 'This home'}, ${review.property.city}` : 'This home' },
     { label: 'Includes', value: list(included) },
     ...(excluded.length ? [{ label: everything ? 'Not in the export' : 'Left out', value: list(excluded).slice(0, 380) }] : []),
     { label: 'On the cover', value: 'The home’s street address, city, state and ZIP code' },

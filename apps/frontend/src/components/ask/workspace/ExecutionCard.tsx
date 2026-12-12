@@ -36,6 +36,11 @@ const COLLAPSIBLE_SECONDARY_BLOCK_IDS = new Set([
   'recommendation-disclosure',
   'repair-replace-trace',
   'repair-replace-boundary',
+  'ownership-cost-missing',
+  'ownership-cost-expenses',
+  'ownership-cost-refresh',
+  'ownership-cost-views',
+  'ownership-cost-lens-boundary',
 ]);
 
 function collapsibleSecondarySummary(block: AskExecutionResponse['blocks'][number]): string | null {
@@ -45,7 +50,7 @@ function collapsibleSecondarySummary(block: AskExecutionResponse['blocks'][numbe
     return `${block.title} (${count})`;
   }
   if (block.type === 'TABLE') return `${block.title} (${block.rows.length})`;
-  if (block.type === 'LIMITATION' || block.type === 'BOUNDARY') return block.title;
+  if (block.type === 'LIMITATION' || block.type === 'BOUNDARY' || block.type === 'SUMMARY') return block.title;
   return null;
 }
 

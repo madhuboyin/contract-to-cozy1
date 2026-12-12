@@ -234,7 +234,7 @@ export function buildSeasonalHomeCareResult(input: SeasonalHomeCareInput): AskOp
   const relation = input.focus === 'NEXT_SEASON' ? 'the next' : 'the current';
   const setup = input.setup ?? null;
   const checklist = setup?.checklist ?? null;
-  const setupAction = setup?.canSetUp ? {
+  const setupAction = !checklist && setup?.canSetUp ? {
     id: 'seasonal-add-tasks', label: 'Set up checklist to manage', interactionType: 'START_WORKFLOW' as const, message: seasonalSetupMessage(season),
     operationId: 'SEASONAL_CHECKLIST_SETUP', entityType: SEASONAL_PLAN_ENTITY_TYPE, entityId: seasonalPlanEntityId(season, year), style: 'PRIMARY' as const,
   } : null;

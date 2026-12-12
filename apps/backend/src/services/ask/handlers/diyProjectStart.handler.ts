@@ -80,7 +80,14 @@ export function diyTemplateBrowseFromItems(view: { items: StartableTemplate[]; h
         type: 'EMPTY_STATE', id: 'diy-template-browse-empty',
         title: filtered && visibleItems.length ? `No projects match ${filterLabel}` : 'No reviewed projects to start yet',
         body: filtered && visibleItems.length ? 'Try another category or difficulty, or show every project.' : 'There are no reviewed DIY projects that fit this home right now. Check back once one is published.',
-        actions: filtered && visibleItems.length ? clearChip : [],
+        actions: filtered && visibleItems.length ? clearChip : [{
+          id: 'diy-seasonal-home-care',
+          label: 'See seasonal home care',
+          interactionType: 'START_WORKFLOW',
+          message: 'What home care should I do this season?',
+          operationId: 'SEASONAL_HOME_CARE',
+          style: 'SECONDARY',
+        }],
       }, scope],
       suggestions: SUGGESTIONS,
     };

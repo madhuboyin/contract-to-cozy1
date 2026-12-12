@@ -350,6 +350,7 @@ export const SavedResultsListBlock: AskBlockRenderer<'GROUPED_LIST'> = ({
   onItemAction,
 }) => {
   const [showAllFetched, setShowAllFetched] = useState(false);
+  const [showReplaced, setShowReplaced] = useState(false);
   const section = block.sections[0] ?? { id: 'saved', title: 'Saved results', count: 0, items: [] };
 
   const freshnessFilters = block.filters.filter((filter) => filter.id.startsWith('fresh-'));
@@ -365,16 +366,21 @@ export const SavedResultsListBlock: AskBlockRenderer<'GROUPED_LIST'> = ({
   const activeFreshness = freshnessFilters.find((filter) => filter.active);
   const isArchivedView = block.title === 'Archived' || archiveFilter?.id === 'show-active';
 
+  const replacedItems = section.items.filter((item) => resolveFreshnessTone(item).tone === 'SUPERSEDED');
+  const activeOnlyItems = section.items.filter((item) => resolveFreshnessTone(item).tone !== 'SUPERSEDED');
+  const collapseReplaced = !isArchivedView && !activeFreshness && !showReplaced && replacedItems.length > 0 && activeOnlyItems.length > 0;
+  const displayPool = collapseReplaced ? activeOnlyItems : section.items;
+
   const visibleItems = showAllFetched
-    ? section.items
-    : section.items.slice(0, INITIAL_VISIBLE_ROWS);
-  const locallyHidden = section.items.length - visibleItems.length;
+    ? displayPool
+    : displayPool.slice(0, INITIAL_VISIBLE_ROWS);
+  const locallyHidden = displayPool.length - visibleItems.length;
 
   const currentCount = section.items.filter(
     (item) => resolveFreshnessTone(item).tone === 'CURRENT',
   ).length;
   const attentionCount = section.items.length - currentCount;
-  const hasFooter = locallyHidden > 0 || Boolean(moreFilter);
+  const hasFooter = locallyHidden > 0 || Boolean(moreFilter) || collapseReplaced;
 
   const freshnessDotTone = (id: string) => {
     if (id === 'fresh-current') return 'bg-emerald-500';
@@ -593,6 +599,15 @@ export const SavedResultsListBlock: AskBlockRenderer<'GROUPED_LIST'> = ({
               className="min-h-9 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-teal-300 hover:text-teal-900 sm:text-sm"
             >
               Show {locallyHidden} more
+            </button>
+          )}
+          {collapseReplaced && (
+            <button
+              type="button"
+              onClick={() => setShowReplaced(true)}
+              className="min-h-9 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 hover:border-teal-300 hover:text-teal-900 sm:text-sm"
+            >
+              Show {replacedItems.length} older replaced {replacedItems.length === 1 ? 'version' : 'versions'}
             </button>
           )}
           {locallyHidden === 0 && moreFilter && (

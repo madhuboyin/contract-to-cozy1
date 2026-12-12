@@ -57,7 +57,7 @@ function WorkRow({ item, disabled, onItemAction }: {
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
             {kind && <span className="inline-flex items-center gap-1.5 font-medium text-slate-600"><Layers3 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />{kind}</span>}
             {due && <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{due}</span>}
-            {next && <span>Next: {next}</span>}
+            {next && next.trim().toLowerCase() !== (primary?.label ?? '').trim().toLowerCase() && <span>Next: {next}</span>}
           </div>
           {note && <p className="mt-1.5 text-xs leading-5 text-slate-500">{note}</p>}
         </div>
@@ -132,9 +132,12 @@ export const WorkOverviewResultList: AskBlockRenderer<'GROUPED_LIST'> = ({ block
       )}
 
       {(locallyHidden > 0 || moreFilter) && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-100 bg-slate-50/55 px-4 py-3">
-          {locallyHidden > 0 && <button type="button" onClick={() => setShowAllFetched(true)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:border-teal-300 hover:text-teal-900">Show {locallyHidden} more</button>}
-          {locallyHidden === 0 && moreFilter && <button type="button" disabled={itemActionsDisabled} onClick={() => onFilterClick(moreFilter.message)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-teal-800 hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50">Show more work</button>}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/55 px-4 py-2.5">
+          <span className="text-xs text-slate-500">Showing {visibleItems.length} of {section.count}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {locallyHidden > 0 && <button type="button" onClick={() => setShowAllFetched(true)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:border-teal-300 hover:text-teal-900">Show {locallyHidden} more</button>}
+            {moreFilter && <button type="button" disabled={itemActionsDisabled} onClick={() => onFilterClick(moreFilter.message)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-teal-800 hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50">Show more work</button>}
+          </div>
         </div>
       )}
     </section>

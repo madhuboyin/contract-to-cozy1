@@ -250,7 +250,8 @@ async function propertySummaryResult(userId: string, propertyId: string, message
   const degradedSections = [
     rooms ? null : 'Rooms', inventory ? null : 'Inventory', documents ? null : 'Documents', household ? null : 'Household', context ? null : 'Property Context',
   ].filter((value): value is string => Boolean(value));
-  const propertyName = property.name?.trim() || `${property.address}, ${property.city}`;
+  const genericName = /^(?:main|primary|home|my home|house)$/i.test(property.name?.trim() ?? '');
+  const propertyName = (!genericName && property.name?.trim()) || `${property.address}, ${property.city}`;
 
   const completenessBody = context
     ? percent === 100 && pendingDetailCount === 0
@@ -332,7 +333,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
       ...(!documents?.needsReviewCount ? [documentRecords] : []),
       { id: 'warranties', title: 'Warranties', description: 'Recorded product and service coverage.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: null, meta: [count(warranties?.totalCount ?? null, 'warranty', 'warranties'), ...(warranties ? [`${warranties.activeCount} active`] : [])], actions: open('view-warranties', 'View warranties', 'Show my warranties', 'WARRANTY_LOOKUP') },
       { id: 'timeline', title: 'Home timeline', description: 'Confirmed changes, repairs and other home history.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: null, meta: [count(timeline?.confirmedCount ?? null, 'confirmed event')], actions: open('view-timeline', 'View timeline', 'Show my home timeline', 'HOME_TIMELINE_EVENTS') },
-      { id: 'household', title: 'Household access', description: 'People who can access this home and their current roles.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: null, meta: [count(household?.totalCount ?? null, 'member')], actions: [] },
+      { id: 'household', title: 'Household access', description: 'People who can access this home and their current roles.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: null, meta: [count(household?.totalCount ?? null, 'member')], actions: open('view-household', 'View household', 'Who has access to my home?', 'HOUSEHOLD_ACCESS') },
     ];
     blocks.push({
       type: 'GROUPED_LIST', id: 'property-record-index', title: 'Choose an area', filters: [],
@@ -649,7 +650,7 @@ export async function areaCaptureSubmitResult(
       captures.push({ slot, requirementId: requirement.requirementId, captureKey: requirement.capture.captureKey, answer, factKeys: requirement.capture.factKeys });
     });
     const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { name: true, address: true, city: true } });
-    const propertyName = property?.name?.trim() || (property ? `${property.address}, ${property.city}` : 'This property');
+    const propertyName = (property?.name?.trim() && !/^(?:main|primary|home|my home|house)$/i.test(property.name.trim())) ? property.name.trim() : (property ? `${property.address}, ${property.city}` : 'This property');
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
     return {
       status: 'NEEDS_CONFIRMATION', reasonCode: 'AREA_CAPTURE_CONFIRMATION_REQUIRED', contextVersion: current.contextVersion,
@@ -711,7 +712,7 @@ export async function areaCaptureSubmitResult(
   });
   const areas = [...new Set(answers.map(({ factKey }) => areaLabel(getFactDefinition(factKey).scope)))];
   const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { name: true, address: true, city: true } });
-  const propertyName = property?.name?.trim() || (property ? `${property.address}, ${property.city}` : 'This property');
+  const propertyName = (property?.name?.trim() && !/^(?:main|primary|home|my home|house)$/i.test(property.name.trim())) ? property.name.trim() : (property ? `${property.address}, ${property.city}` : 'This property');
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const contextVersion = evaluation.contextVersion;
   return {

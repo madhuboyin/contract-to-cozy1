@@ -188,7 +188,7 @@ function ChangeSummaryCard({ block }: { block: ChangeSummary }) {
     <article className={cn('border-b border-slate-100 last:border-b-0 transition-colors', expanded && 'bg-slate-50/40')}>
       <button
         type="button"
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:px-5"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 sm:grid-cols-[11.5rem_minmax(0,1fr)_auto] sm:px-5"
         aria-expanded={expanded}
         aria-controls={detailsId}
         onClick={() => setExpanded((value) => !value)}

@@ -128,6 +128,13 @@ function RepairReplaceCostsStrip({ block }: { block: TableBlock }) {
   );
 }
 
+function formatDecisionEvidence(text: string): string {
+  return text
+    .replace(/\(([A-Z][A-Z0-9_]{2,})\)/g, (_, token: string) => (token === 'HVAC' ? '(HVAC)' : `(${token.toLowerCase().replace(/_/g, ' ')})`))
+    .replace(/\bin ([A-Z][A-Z0-9_]{2,}) condition\b/g, (_, token: string) => `in ${token.toLowerCase().replace(/_/g, ' ')} condition`)
+    .replace(/\b(\d+(?:\.\d+)?)\s+(year|month|day|event|repair event)\(s\)/gi, (_, count: string, unit: string) => `${count} ${Number(count) === 1 ? unit : `${unit}s`}`);
+}
+
 function RepairReplaceTraceList({ block }: { block: TableBlock }) {
   const badgeTone = (effect: string | undefined) => {
     if (effect === 'Favors replacement') return 'border-amber-200/90 bg-amber-50 text-amber-800';
@@ -152,7 +159,7 @@ function RepairReplaceTraceList({ block }: { block: TableBlock }) {
                 )}
               </div>
               {row.values.evidence && (
-                <p className="mb-0 mt-1 text-xs leading-4 text-slate-600">{row.values.evidence}</p>
+                <p className="mb-0 mt-1 text-xs leading-4 text-slate-600">{formatDecisionEvidence(row.values.evidence)}</p>
               )}
             </li>
           ))}
@@ -338,7 +345,7 @@ function SellHoldRentAssumptionsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -469,7 +476,7 @@ function BreakEvenSensitivityBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -738,7 +745,7 @@ function OwnershipCostCategoriesBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -896,7 +903,7 @@ function OwnershipCostPeriodsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button

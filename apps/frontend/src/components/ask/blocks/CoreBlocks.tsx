@@ -62,7 +62,7 @@ function CalmSummary({ block }: { block: Extract<AskPresentationBlock, { type: '
   const normalizedHeadline = headline.toLocaleLowerCase('en-US').replace(/[^a-z0-9]+/g, ' ').trim();
   const distinctChips = block.chips?.filter((chip) => chip.label.toLocaleLowerCase('en-US').replace(/[^a-z0-9]+/g, ' ').trim() !== normalizedHeadline);
   return (
-    <section data-calm-summary="" className={cn('max-w-[800px]', CALM_TONE_RULE[block.tone])}>
+    <section data-calm-summary="" className={cn('max-w-[960px]', CALM_TONE_RULE[block.tone])}>
       <h3 className="font-display text-[22px] font-medium leading-snug tracking-[-0.01em] text-slate-950 sm:text-[26px]">{headline}</h3>
       {supportLine && (declared
         ? <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-500">{supportLine}</p>

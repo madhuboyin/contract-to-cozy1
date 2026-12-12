@@ -72,7 +72,8 @@ async function coverageResult(userId: string, propertyId: string, message: strin
     })
     : null;
   const activeRequirement = evaluation?.requirements[0];
-  const canCapture = access.role !== HouseholdRole.VIEWER
+  const canCapture = Boolean(inventoryItemId)
+    && access.role !== HouseholdRole.VIEWER
     && activeRequirement
     && activeRequirement.capture.actionKey !== 'PERMISSION_REQUIRED';
   const captureRequests: AskCaptureRequest[] = canCapture ? [{

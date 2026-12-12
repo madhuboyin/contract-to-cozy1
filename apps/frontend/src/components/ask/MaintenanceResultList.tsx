@@ -422,10 +422,13 @@ export function MaintenanceResultList({ block, propertyId, disabled, onFilter, o
             </li>;
           })}
         </ul>}
-        {controls && visible < section.items.length && <button type="button" disabled={disabled} className="mt-2 min-h-10 text-sm font-semibold text-teal-800 disabled:opacity-50"
-          onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 6) } }))}>
-          Show {Math.min(6, section.items.length - visible)} more {section.title.toLowerCase()} tasks
-        </button>}
+        {controls && visible < section.items.length && (() => {
+          const moreCount = Math.min(6, section.items.length - visible);
+          return <button type="button" disabled={disabled} className="mt-2 min-h-10 text-sm font-semibold text-teal-800 disabled:opacity-50"
+            onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 6) } }))}>
+            Show {moreCount} more {section.title.toLowerCase()} {moreCount === 1 ? 'task' : 'tasks'}
+          </button>;
+        })()}
         {(offset > 0 || sectionHasNextPage(block, section)) && <nav className="mt-2 flex flex-wrap items-center justify-between gap-2" aria-label={`${section.title} pages`}>
           <p className="text-xs text-slate-500">Showing {section.items.length ? offset + 1 : 0}–{offset + section.items.length} of {section.count}</p>
           <div className="flex gap-2">
