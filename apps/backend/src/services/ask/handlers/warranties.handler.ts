@@ -115,7 +115,7 @@ export function warrantyCalmCopy(counts: {
   const chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> = [
     { label: `${total} ${total === 1 ? 'warranty' : 'warranties'}`, tone: 'DEFAULT' },
     ...(active > 0 ? [{ label: `${active} active`, tone: 'DEFAULT' as const }] : []),
-    ...(expiring > 0 ? [{ label: `${expiring} expire within ${WARRANTY_EXPIRING_DAYS} days`, tone: 'CAUTION' as const }] : []),
+    ...(expiring > 0 ? [{ label: `${expiring} ${expiring === 1 ? 'expires' : 'expire'} within ${WARRANTY_EXPIRING_DAYS} days`, tone: 'CAUTION' as const }] : []),
     ...(expired > 0 ? [{ label: `${expired} expired`, tone: 'DEFAULT' as const }] : []),
     ...(needsReview > 0 ? [{ label: `${needsReview} need date review`, tone: 'CAUTION' as const }] : []),
   ];

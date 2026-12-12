@@ -429,11 +429,17 @@ export async function dataPointReadResult(
         || (crossDomainParsed.plan.outcome === 'MATCH' && crossDomainParsed.plan.unresolvedSpans.length === 0)
       );
 
+    const isAuthoritativeAggregatePlan = queryOutcome.kind === 'PLAN'
+      && queryOutcome.plan.shape === 'AGGREGATE'
+      && queryOutcome.plan.aggregate?.fn !== 'COUNT';
     if (
-      crossDomainParsed.clarification
-      || crossDomainParsed.plan.outcome === 'BOUNDARY'
-      || (isCompleteDeterministicCrossDomain && evaluationMode === 'PRODUCTION_SHORT_CIRCUIT')
-      || (!activeSemanticProvider && crossDomainParsed.plan.outcome === 'MATCH')
+      !isAuthoritativeAggregatePlan
+      && (
+        crossDomainParsed.clarification
+        || crossDomainParsed.plan.outcome === 'BOUNDARY'
+        || (isCompleteDeterministicCrossDomain && evaluationMode === 'PRODUCTION_SHORT_CIRCUIT')
+        || (!activeSemanticProvider && crossDomainParsed.plan.outcome === 'MATCH')
+      )
     ) {
       const crossDomainExecution = await executeCrossDomainOnProperty({
         propertyId,
@@ -513,7 +519,8 @@ export async function dataPointReadResult(
   if (queryOutcome.kind === 'CLARIFY') return notice(queryOutcome.reasonCode, 'data-point-query-clarify', queryOutcome.title, queryOutcome.body);
   if (queryOutcome.kind === 'PLAN') {
     let queryAgreement: LegacyGrammarAgreement | null = null;
-    if (!forcedPoint) {
+    const isDeterministicAggregate = queryOutcome.plan.shape === 'AGGREGATE' && queryOutcome.plan.aggregate?.fn !== 'COUNT';
+    if (!forcedPoint && !isDeterministicAggregate) {
       const projection = queryOutcome.plan.shape === 'AGGREGATE' && queryOutcome.plan.aggregate?.fn === 'COUNT'
         ? 'COUNT'
         : /\bdetails?\b/i.test(message) ? 'DETAIL' : 'LIST';

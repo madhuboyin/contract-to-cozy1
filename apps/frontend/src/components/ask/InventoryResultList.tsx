@@ -486,7 +486,11 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
             ))}
           </p>
         )}
-        {controls && visible < section.items.length && <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-teal-800" onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 5) } }))}>Show more {section.title.toLowerCase()} items ({offset + Math.min(visible, section.items.length)} of {section.count} reached)</button>}
+        {controls && visible < section.items.length && (() => {
+          const sectionLabel = section.title.toLowerCase();
+          const itemNoun = /\bitems?\b/.test(sectionLabel) ? sectionLabel : `${sectionLabel} items`;
+          return <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-teal-800" onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 5) } }))}>Show more {itemNoun} ({offset + Math.min(visible, section.items.length)} of {section.count} shown)</button>;
+        })()}
         {(offset > 0 || sectionHasNextPage(block, section) || section.count > offset + section.items.length) && <nav className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" aria-label={`${section.title} pages`}>
           <p className="text-xs text-slate-500">{calmChrome ? 'Showing' : 'Server results'} {section.items.length ? offset + 1 : 0}–{offset + section.items.length} of {section.count}</p>
           <div className="flex gap-2">

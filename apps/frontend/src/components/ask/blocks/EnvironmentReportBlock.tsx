@@ -2060,7 +2060,7 @@ export function EnvironmentReportBlock({
                     </div>
                     {hardinessData?.temperatureRangeF && (
                       <div className="mt-1 text-xs font-medium text-emerald-800">
-                        Avg Annual Extreme Minimum: <strong>{hardinessData.temperatureRangeF}</strong>
+                        Avg Annual Extreme Minimum: <strong>{/[°F]/i.test(String(hardinessData.temperatureRangeF ?? '')) ? hardinessData.temperatureRangeF : `${hardinessData.temperatureRangeF}°F`}</strong>
                       </div>
                     )}
                   </div>

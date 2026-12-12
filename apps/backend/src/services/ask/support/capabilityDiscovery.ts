@@ -76,7 +76,9 @@ export async function capabilityResult(
     };
   }
 
-  if (!availableMatches.matches.length) {
+  const broadDiscoveryAsk = /\bwhat can (?:you|ask|cozy) (?:help(?: me)? with|do)\b|\bhow can (?:you|ask|cozy) help\b|\bshow(?: me)? what (?:you|ask|cozy) can do\b/i.test(message);
+
+  if (!availableMatches.matches.length && !broadDiscoveryAsk) {
     return {
       status: 'ANSWERED',
       blocks: [{
@@ -91,12 +93,22 @@ export async function capabilityResult(
   const readiness = propertyId
     ? await getCapabilityDiscoveryReadiness({ propertyId, userId })
     : null;
-  const ranked = availableMatches.matches
-    .slice(0, availableMatches.ambiguous ? 3 : 2)
-    .flatMap((match) => {
-      const capability = catalogById.get(match.capabilityId);
-      return capability ? [{ capability, match }] : [];
-    });
+  const ranked = availableMatches.matches.length > 0
+    ? availableMatches.matches
+      .slice(0, availableMatches.ambiguous ? 3 : 2)
+      .flatMap((match) => {
+        const capability = catalogById.get(match.capabilityId);
+        return capability ? [{ capability, match }] : [];
+      })
+    : catalog.capabilities.slice(0, 6).map((capability) => ({
+      capability,
+      match: {
+        capabilityId: capability.id,
+        score: 1,
+        reasons: ['Popular homeowner capability'],
+        exactMatch: false,
+      },
+    }));
   const card = (capability: CapabilityCatalogItem) => {
     const requiresProperty = capability.readinessRequirements.some((requirement) => requirement.kind === 'PROPERTY');
     const policyReadiness = readiness?.readinessByCapabilityId[capability.id];

@@ -50,7 +50,12 @@ function expiryOf(metadata: Record<string, unknown> | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-const propertyLabelOf = (property: { name: string | null; address: string | null; city: string | null }): string => property.name?.trim() || [property.address, property.city].filter(Boolean).join(', ') || 'Home';
+const propertyLabelOf = (property: { name: string | null; address: string | null; city: string | null }): string => {
+  const trimmedName = property.name?.trim() ?? '';
+  const isGenericName = /^(?:main|primary|home|my home|house|rental)$/i.test(trimmedName);
+  const addressLabel = [property.address, property.city].filter(Boolean).join(', ');
+  return (!isGenericName && trimmedName) || addressLabel || trimmedName || 'Home';
+};
 
 /**
  * The unified homeowner inbox (FR-NOTIF-001): the person's own notifications, newest first and keyset-paged, each naming its home,

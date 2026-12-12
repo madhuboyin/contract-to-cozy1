@@ -82,14 +82,18 @@ function evaluateScenarioQualification(
       `Loan balance ($${mortgageInput.loanBalance.toLocaleString()}) is below the minimum for a meaningful refinance.`,
     );
   }
+  const formatSignedUsd = (value: number) => {
+    const rounded = Math.round(value);
+    return rounded < 0 ? `-$${Math.abs(rounded).toLocaleString()}` : `$${rounded.toLocaleString()}`;
+  };
   if (calculation.monthlySavings < REFINANCE_THRESHOLDS.MIN_MONTHLY_SAVINGS_USD) {
     notQualifiedReasons.push(
-      `Estimated monthly savings ($${Math.round(calculation.monthlySavings)}) are below the minimum required.`,
+      `Estimated monthly savings (${formatSignedUsd(calculation.monthlySavings)}) are below the minimum required.`,
     );
   }
   if (calculation.lifetimeSavings < REFINANCE_THRESHOLDS.MIN_LIFETIME_SAVINGS_USD) {
     notQualifiedReasons.push(
-      `Projected lifetime savings ($${Math.round(calculation.lifetimeSavings).toLocaleString()}) are below the minimum required.`,
+      `Projected lifetime savings (${formatSignedUsd(calculation.lifetimeSavings)}) are below the minimum required.`,
     );
   }
   if (
@@ -422,7 +426,7 @@ export class RefinanceRadarEngine {
 
     // ── Suppression: monthly savings delta too small (secondary guard) ──
     const monthlySavingsDelta = bestCalc.monthlySavings - currentCalc.monthlySavings;
-    if (monthlySavingsDelta < MISSED_OPPORTUNITY_MIN_SAVINGS_DELTA_USD) {
+    if (bestCalc.monthlySavings <= 0 || monthlySavingsDelta < MISSED_OPPORTUNITY_MIN_SAVINGS_DELTA_USD) {
       return {
         hasMissedOpportunity: false,
         bestHistoricalRate30yr: bestSnapshot.rate30yr,
@@ -442,12 +446,16 @@ export class RefinanceRadarEngine {
     );
 
     // Calm, informative tone — not judgmental
+    const formatSignedUsd = (value: number) => {
+      const rounded = Math.round(value);
+      return rounded < 0 ? `-$${Math.abs(rounded).toLocaleString()}` : `$${rounded.toLocaleString()}`;
+    };
     const summary =
       `Rates were lower approximately ${approxMonthsAgo} month${approxMonthsAgo !== 1 ? 's' : ''} ago ` +
       `(${bestSnapshot.rate30yr.toFixed(3)}% vs ${currentSnapshot.rate30yr.toFixed(3)}% today). ` +
       `A stronger refinance window existed then, with estimated monthly savings of ` +
-      `$${Math.round(bestCalc.monthlySavings).toLocaleString()} vs ` +
-      `$${Math.round(currentCalc.monthlySavings).toLocaleString()} at current rates.`;
+      `${formatSignedUsd(bestCalc.monthlySavings)} vs ` +
+      `${formatSignedUsd(currentCalc.monthlySavings)} at current rates.`;
 
     return {
       hasMissedOpportunity: true,

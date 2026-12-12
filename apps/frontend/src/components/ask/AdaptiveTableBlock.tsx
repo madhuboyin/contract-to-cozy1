@@ -345,7 +345,7 @@ function SellHoldRentAssumptionsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -476,7 +476,7 @@ function BreakEvenSensitivityBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -745,7 +745,7 @@ function OwnershipCostCategoriesBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -903,7 +903,7 @@ function OwnershipCostPeriodsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && (
+        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
             {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
               <button
@@ -1086,7 +1086,7 @@ export function AdaptiveTableBlock({ block, renderAction, rowDetail }: { block: 
         <h3 id={`ask-table-${block.id}`} className="font-semibold text-slate-950">{block.title}</h3>
         {block.description && <p className="mt-1 text-xs leading-5 text-slate-500">{block.description}</p>}
       </div>
-      {decision.offersChoice && controls && <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label={`View ${block.title}`}>
+      {decision.offersChoice && controls && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label={`View ${block.title}`}>
         {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => <button key={mode} type="button" aria-pressed={preference === mode} onClick={() => setPreference(mode)} className={cn('min-h-9 rounded-lg px-2.5 text-xs font-semibold', preference === mode ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:bg-white')}>{mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}</button>)}
       </div>}
     </div>
