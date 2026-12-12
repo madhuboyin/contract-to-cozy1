@@ -25,7 +25,7 @@ const NEVER_OFFERED = new Set<string>(['DATA_POINT_READ', 'GROUNDED_GUIDANCE', '
 /** The question split at its joining words, each part trimmed of its own joiner. Parts too short to be a question are folded into the part before them. */
 export function splitQuestionClauses(message: string): string[] {
   const parts = message
-    .split(/\s*(?:[?;]\s+|,\s*(?:and\s+(?:also\s+)?|then\s+|plus\s+)?|\s+and\s+(?:also\s+|then\s+)?|\s+(?:plus|as well as)\s+)(?=(?:what|how|which|when|where|who|is|are|do|does|can|could|should|will|would|show|tell|list|compare)\b)/i)
+    .split(/\s*(?:[?;]\s+|,\s*(?:and\s+(?:also\s+)?|then\s+|plus\s+)?|\s+and\s+(?:also\s+|then\s+)?|\s+(?:plus|as well as)\s+)(?=(?:what|how|which|when|where|who|is|are|do|does|can|could|should|will|would|show|tell|list|compare|replace|repair|fix|upgrade)\b)/i)
     .map((part) => part.trim().replace(/[?.!]+$/, '').trim())
     .filter(Boolean);
   const merged: string[] = [];
@@ -68,7 +68,7 @@ export function standalone(clause: string, subject: string | null): string {
 // part of a two-part question the first part says what they are about. They apply ONLY here, so standalone routing is unchanged. Each names a read operation.
 const CLAUSE_SHAPES: ReadonlyArray<{ operationId: AskOperationId; pattern: RegExp }> = [
   { operationId: 'DO_NOTHING_SIMULATION', pattern: /^what (?:happens|would happen) if i (?:skip|ignore|put off|delay|neglect) (?:them|those|these|all of them)\b|^what (?:will|would) it cost if i (?:put (?:it|them) off|delay|skip|wait)\b/i },
-  { operationId: 'CAPITAL_ITEM_FUNDING_GOAL', pattern: /^what should i (?:save|set aside|put aside)(?: each| every| per| a)? month\b.*\bmy [a-z][a-z -]+|^(?:can|could) i use (?:it|that|my equity) to (?:pay for|fund|cover) (?:a |my )?(?:new )?[a-z][a-z -]+|^also replace my [a-z][a-z -]+/i },
+  { operationId: 'CAPITAL_ITEM_FUNDING_GOAL', pattern: /^what should i (?:save|set aside|put aside)(?: each| every| per| a)? month\b.*\bmy [a-z][a-z -]+|^(?:can|could) i use (?:it|that|my equity) to (?:pay for|fund|cover) (?:a |my )?(?:new )?[a-z][a-z -]+|^(?:also )?replace my [a-z][a-z -]+/i },
   // Whole-home money follow-ups: "how much more per month would close the gap", "what would replacing them all cost", "how does that compare to my reserve contributions".
   { operationId: 'CAPITAL_RESERVE_PLAN', pattern: /^how much more\b.*\b(?:per month|a month|each month|setting aside|set aside|save|saving|close the gap)\b|^what (?:would|will) (?:replacing|it cost to replace) (?:them all|all of them|everything)\b|^how does (?:that|it) compare to my (?:reserve|savings)\b|^what (?:repairs|replacements|projects|work) (?:would|will|do) i need to (?:fund|pay for|budget|handle)\b/i },
   // "which of those items are old enough to fail": the items are the ones the first part listed.

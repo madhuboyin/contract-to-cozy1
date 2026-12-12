@@ -100,15 +100,20 @@ export async function capabilityResult(
         const capability = catalogById.get(match.capabilityId);
         return capability ? [{ capability, match }] : [];
       })
-    : catalog.capabilities.slice(0, 6).map((capability) => ({
-      capability,
-      match: {
-        capabilityId: capability.id,
-        score: 1,
-        reasons: ['Popular homeowner capability'],
-        exactMatch: false,
-      },
-    }));
+    : availableDefinitions
+      .flatMap((def) => {
+        const capability = catalogById.get(def.id);
+        return capability ? [{
+          capability,
+          match: {
+            capabilityId: capability.id,
+            score: 1,
+            reasons: ['Popular homeowner capability'],
+            exactMatch: false,
+          },
+        }] : [];
+      })
+      .slice(0, 5);
   const card = (capability: CapabilityCatalogItem) => {
     const requiresProperty = capability.readinessRequirements.some((requirement) => requirement.kind === 'PROPERTY');
     const policyReadiness = readiness?.readinessByCapabilityId[capability.id];
@@ -138,19 +143,26 @@ export async function capabilityResult(
       releaseStage: capability.releaseStage,
     };
   };
+  const isBroadDiscovery = availableMatches.matches.length === 0 && broadDiscoveryAsk;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY',
     id: 'capability-discovery-summary',
-    title: availableMatches.ambiguous ? 'I found a few tools that could fit' : `The best match is ${ranked[0]?.capability.label ?? 'shown below'}`,
-    body: availableMatches.ambiguous
-      ? 'Choose the goal that is closest to what you want to accomplish. Every option comes from the live capability registry and remains subject to its current readiness checks.'
-      : 'This match comes from reviewed homeowner language, current availability, and canonical readiness policy. Nothing has been started yet.',
+    title: isBroadDiscovery
+      ? 'Here’s what Ask Cozy can help you with'
+      : availableMatches.ambiguous ? 'I found a few tools that could fit' : `The best match is ${ranked[0]?.capability.label ?? 'shown below'}`,
+    body: isBroadDiscovery
+      ? 'Pick any home area below to start, or ask a specific question about your home record, maintenance, coverage, or costs.'
+      : availableMatches.ambiguous
+        ? 'Choose the goal that is closest to what you want to accomplish. Every option comes from the live capability registry and remains subject to its current readiness checks.'
+        : 'This match comes from reviewed homeowner language, current availability, and canonical readiness policy. Nothing has been started yet.',
     tone: 'DEFAULT',
     actions: [],
   }, {
     type: 'CAPABILITY_LIST',
     id: 'capability-matches',
-    title: availableMatches.ambiguous ? 'A few tools could fit—choose the closest goal' : 'Best match for your goal',
+    title: isBroadDiscovery
+      ? 'Popular ways Ask Cozy can help'
+      : availableMatches.ambiguous ? 'A few tools could fit—choose the closest goal' : 'Best match for your goal',
     description: availableMatches.ambiguous
       ? 'These are close matches from the live capability registry. Nothing was chosen on your behalf.'
       : 'Ranked from reviewed homeowner language, current availability, and canonical readiness policy.',

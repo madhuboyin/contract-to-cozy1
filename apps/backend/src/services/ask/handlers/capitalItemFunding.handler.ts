@@ -115,9 +115,10 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
     depositsPerMonthCents: deposits.depositCount > 0 ? deposits.perMonthCents : null, fundTargetTotalCents,
   });
   const matchedWithNames = matched.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) }));
-  const missingNamedTerms = !everything
-    ? named.filter((term) => !selectFundingItems(term, matchedWithNames).length)
+  const spokenNamedItems = !everything
+    ? [...new Set(named.filter((term) => new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(message)))]
     : [];
+  const missingNamedTerms = spokenNamedItems.filter((term) => !selectFundingItems(term, matchedWithNames).length);
 
   const names = list(plan.items.map((item) => item.name));
   const when = target ? target.label : `around ${humanDate(plan.planningDate)}`;
@@ -185,6 +186,7 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
         { label: 'Already set aside', body: plan.setAsideCents > 0 ? `${dollars(plan.setAsideCents)} counts toward this goal; ${dollars(plan.stillToFundCents)} remains.` : `$0 counts toward this goal; ${dollars(plan.stillToFundCents)} remains.` },
         { label: plan.nearTerm ? 'Needed soon' : 'Monthly target', body: plan.nearTerm ? `${dollars(plan.stillToFundCents)} as a lump sum because the target is only about ${plan.months} month${plan.months === 1 ? '' : 's'} away.` : `${dollars(plan.neededPerMonthCents!)} a month for ${plan.months} months.` },
         { label: 'Current saving pace', body: plan.currentPerMonthCents == null ? `Unknown—there are not enough logged deposits from the last ${DEPOSIT_RATE_WINDOW_MONTHS} months.` : `${dollars(plan.currentPerMonthCents)} a month is estimated to be going toward ${names}${plan.additionalPerMonthCents! > 0 ? `; add about ${dollars(plan.additionalPerMonthCents!)} more a month` : '; no additional amount is needed'}.` },
+        ...(missingNamedTerms.length ? [{ label: 'Not on capital timeline', body: `${list(missingNamedTerms)} ${missingNamedTerms.length === 1 ? 'is' : 'are'} not in your capital timeline yet, so this estimate covers ${names} only.` }] : []),
       ],
       actions: [
         { id: ITEM_FUNDING_ACTION_IDS.CAPITAL_PLAN, label: 'Show my full capital plan', interactionType: 'START_WORKFLOW' as const, message: 'Show my capital reserve plan.', operationId: 'CAPITAL_RESERVE_PLAN' as const, style: 'SECONDARY' as const },

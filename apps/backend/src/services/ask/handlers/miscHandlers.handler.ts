@@ -212,12 +212,14 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     if (profile?.roofReplacementYear) {
       const summary = profileRoofSummary({ roofReplacementYear: profile.roofReplacementYear, roofType: profile.roofType ? String(profile.roofType) : null, now: new Date(), roofDefault: capitalCategoryDefault('ROOF'), repairNote: true });
       const mentionsHypothetical = /\b\d+\s+years?\s+old\b|\bleak(?:s|ing)?\b/i.test(message);
-      const body = mentionsHypothetical
-        ? `Your home record lists a roof replaced in ${profile.roofReplacementYear} (different from the age or leak mentioned in your question). ${summary.body}`
-        : summary.body;
+      const mismatchNote = `Your home record lists a roof replaced in ${profile.roofReplacementYear} (different from the age or leak mentioned in your question).`;
+      const body = mentionsHypothetical ? `${mismatchNote} ${summary.body}` : summary.body;
+      const bullets = mentionsHypothetical
+        ? [{ label: 'Record vs. question', body: mismatchNote }, ...summary.bullets]
+        : summary.bullets;
       return {
         status: 'READY_WITH_LIMITATIONS', reasonCode: 'REPAIR_REPLACE_ROOF_FROM_PROFILE',
-        blocks: [{ type: 'SUMMARY', id: 'repair-replace-roof-profile', ...summary, body, actions: [] }], suggestions: [],
+        blocks: [{ type: 'SUMMARY', id: 'repair-replace-roof-profile', ...summary, body, bullets, actions: [] }], suggestions: [],
       };
     }
   }

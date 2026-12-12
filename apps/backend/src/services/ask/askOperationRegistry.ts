@@ -2068,7 +2068,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // A carrier-specific causal premium question cannot be answered by a saved mitigation plan. Route to the coverage boundary so the answer can show only recorded
   // protection and direct the homeowner to the carrier; repair-or-replace remains a separately disclosed facet rather than an invented savings claim.
   if (isItemPremiumCausalRequest(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_02');
+    return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_01');
   }
   if (coverageReviewPattern.test(message) && !coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_01');
