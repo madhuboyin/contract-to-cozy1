@@ -145,6 +145,17 @@ export function savedResultsChips(page: AskSavedPage, state: SavedResultsState) 
 
 const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
+function savedReopenMessage(artifact: AskSavedArtifact, operationId: string): string {
+  if (operationId === 'SELL_HOLD_RENT_ANALYSIS') return 'Should I sell, hold, or rent my home?';
+  if (operationId === 'CAPITAL_RESERVE_PLAN') return 'How is my reserve fund doing?';
+  if (operationId === 'REFINANCE_ANALYSIS') return 'Is refinancing worth reviewing now?';
+  if (operationId === 'REPLACEMENT_GUIDANCE') {
+    const itemName = artifact.title.replace(/:\s*replace or repair$/i, '').trim();
+    return `Should I repair or replace ${itemName || 'this item'}?`;
+  }
+  return `Open ${artifact.title}`.slice(0, 300);
+}
+
 function savedRow(artifact: AskSavedArtifact) {
   const reopen = artifact.reopen;
   const asOf = humanDate(new Date(artifact.sourceAsOf));
@@ -163,7 +174,7 @@ function savedRow(artifact: AskSavedArtifact) {
     meta,
     actions: [
       ...(reopen ? [{
-        id: 'saved-open', label: artifact.freshness.state === 'CURRENT' ? 'Open' : 'Open and review', message: `Open ${artifact.title}`.slice(0, 300),
+        id: 'saved-open', label: artifact.freshness.state === 'CURRENT' ? 'Open' : 'Open and review', message: savedReopenMessage(artifact, reopen.operationId),
         interactionType: 'CONVERSATION_CONTINUE' as const, operationId: reopen.operationId, style: 'PRIMARY' as const,
       }] : []),
       // Archive and Restore change only this person's own list; an item its owner archived cannot be restored from here.

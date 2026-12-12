@@ -1,4 +1,5 @@
 import { prisma } from '../../../lib/prisma';
+import { humanDate } from '../askFormatting';
 import { ASK_ARTIFACT_TYPE_REGISTRY, type AskArtifactTypeDefinition } from '../governance/askArtifactTypeRegistry';
 import type { AskSavedArtifact, AskSavedReadContext, AskSavedTypeReader } from '../askSaved.contract';
 import { contains, createSavedReader, humanize } from './savedReaderSupport';
@@ -253,10 +254,9 @@ export const readSavedSellHoldRentAnalyses: AskSavedTypeReader = createSavedRead
       createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sourceAsOf: row.computedAt.toISOString(), sortAt: row.computedAt.toISOString(),
       freshness: { state: superseded ? 'SUPERSEDED' : 'CURRENT', reason: superseded ? `A newer ${row.years}-year analysis replaced this one; this version is kept.` : null },
       visibility: { scope: 'HOUSEHOLD', sensitivity: 'SENSITIVE' },
-      // Asking for this analysis again computes a new one, so reopening it would not show this saved result; it is shown as saved instead.
-      reopen: null, reopenUnavailableReason: 'Ask recomputes this analysis rather than reopening it. This saved copy shows the result as it was computed.',
+      reopen: { operationId: 'SELL_HOLD_RENT_ANALYSIS', entityType: 'SELL_HOLD_RENT_ANALYSIS', entityId: row.id, decisionThreadId: null, contextVersion: row.updatedAt.toISOString() }, reopenUnavailableReason: null,
       capabilities: { export: false, share: false },
-      version: { label: `${row.years}-year view computed ${row.computedAt.toISOString().slice(0, 10)}`, superseded, supersededBy: newer ? `analysis:${newer}` : null, supersedes: previous ? `analysis:${previous}` : null },
+      version: { label: `${row.years}-year view · ${humanDate(row.computedAt) ?? row.computedAt.toISOString().slice(0, 10)}`, superseded, supersededBy: newer ? `analysis:${newer}` : null, supersedes: previous ? `analysis:${previous}` : null },
       archivedByOwner: false,
     });
   },
@@ -293,9 +293,9 @@ export const readSavedCapitalTimelines: AskSavedTypeReader = createSavedReader<C
       createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sourceAsOf: row.computedAt.toISOString(), sortAt: row.computedAt.toISOString(),
       freshness: { state: superseded ? 'SUPERSEDED' : stale ? 'STALE' : 'CURRENT', reason: superseded ? `A newer ${row.horizonYears}-year timeline replaced this one; this version is kept.` : stale ? 'Records it relied on have changed since it was computed.' : null },
       visibility: { scope: 'HOUSEHOLD', sensitivity: 'SENSITIVE' },
-      reopen: null, reopenUnavailableReason: 'Ask recomputes the capital plan rather than reopening a stored timeline. This saved copy shows the result as it was computed.',
+      reopen: { operationId: 'CAPITAL_RESERVE_PLAN', entityType: 'CAPITAL_TIMELINE_ANALYSIS', entityId: row.id, decisionThreadId: null, contextVersion: row.updatedAt.toISOString() }, reopenUnavailableReason: null,
       capabilities: { export: false, share: false },
-      version: { label: `${row.horizonYears}-year view computed ${row.computedAt.toISOString().slice(0, 10)}`, superseded, supersededBy: newer ? `capital:${newer}` : null, supersedes: previous ? `capital:${previous}` : null },
+      version: { label: `${row.horizonYears}-year view · ${humanDate(row.computedAt) ?? row.computedAt.toISOString().slice(0, 10)}`, superseded, supersededBy: newer ? `capital:${newer}` : null, supersedes: previous ? `capital:${previous}` : null },
       archivedByOwner: false,
     });
   },
@@ -334,9 +334,9 @@ export const readSavedReplaceRepairAnalyses: AskSavedTypeReader = createSavedRea
       createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sourceAsOf: row.computedAt.toISOString(), sortAt: row.computedAt.toISOString(),
       freshness: { state: superseded ? 'SUPERSEDED' : stale ? 'STALE' : 'CURRENT', reason: superseded ? 'A newer analysis for this item replaced this one; this version is kept.' : stale ? 'Records it relied on have changed since it was computed.' : null },
       visibility: { scope: 'HOUSEHOLD', sensitivity: 'SENSITIVE' },
-      reopen: null, reopenUnavailableReason: 'Ask recomputes replacement guidance rather than reopening a stored analysis. This saved copy shows the result as it was computed.',
+      reopen: { operationId: 'REPLACEMENT_GUIDANCE', entityType: 'INVENTORY_ITEM', entityId: row.inventoryItemId, decisionThreadId: null, contextVersion: row.updatedAt.toISOString() }, reopenUnavailableReason: null,
       capabilities: { export: false, share: false },
-      version: { label: `Computed ${row.computedAt.toISOString().slice(0, 10)}`, superseded, supersededBy: replacement ? `replacerepair:${replacement}` : null, supersedes: null },
+      version: { label: `Computed ${humanDate(row.computedAt) ?? row.computedAt.toISOString().slice(0, 10)}`, superseded, supersededBy: replacement ? `replacerepair:${replacement}` : null, supersedes: null },
       archivedByOwner: false,
     });
   },
@@ -440,9 +440,9 @@ export const readSavedRefinanceScenarios: AskSavedTypeReader = createSavedReader
       createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sourceAsOf: row.createdAt.toISOString(), sortAt: row.updatedAt.toISOString(),
       freshness: { state: stale ? 'STALE' : 'CURRENT', reason: stale ? 'Its assumptions were captured more than 90 days ago and rates may have changed.' : null },
       visibility: { scope: 'HOUSEHOLD', sensitivity: 'SENSITIVE' },
-      reopen: null, reopenUnavailableReason: 'Ask recalculates refinance analyses rather than reopening a saved scenario. This saved copy shows what was calculated.',
+      reopen: { operationId: 'REFINANCE_ANALYSIS', entityType: 'REFINANCE_SCENARIO', entityId: row.id, decisionThreadId: null, contextVersion: row.updatedAt.toISOString() }, reopenUnavailableReason: null,
       capabilities: { export: false, share: false },
-      version: { label: `Calculated ${row.createdAt.toISOString().slice(0, 10)}` }, archivedByOwner: false,
+      version: { label: `Calculated ${humanDate(row.createdAt) ?? row.createdAt.toISOString().slice(0, 10)}` }, archivedByOwner: false,
     });
   },
 });
