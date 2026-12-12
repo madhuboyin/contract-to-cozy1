@@ -17,7 +17,15 @@ import {
 export interface BriefingLiveShare { id: string; expiresAt: Date; viewCount: number; lastViewedAt: Date | null; itemCount: number }
 
 type BriefingView = Awaited<ReturnType<typeof getHomeBriefingView>>;
-const MATERIALITY_LABELS: Record<string, string> = { HIGH: 'Important', MEDIUM: 'Worth a look', LOW: 'For your information' };
+const MATERIALITY_LABELS: Record<string, string> = {
+  URGENT: 'Urgent',
+  HIGH: 'Important',
+  IMPORTANT: 'Important',
+  MEDIUM: 'Worth a look',
+  MEANINGFUL: 'Worth a look',
+  LOW: 'For your information',
+  INFORMATIONAL: 'For your information',
+};
 
 export function homeBriefingFromView(view: BriefingView, propertyId: string, canChange = false, owner: { isOwner: boolean; shares: readonly BriefingLiveShare[] } = { isOwner: false, shares: [] }): AskOperationResult {
   const { preference, current } = view;
@@ -33,7 +41,7 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
     type: 'SUMMARY', id: 'home-briefing-summary',
     title: !preference.enabled ? 'Your home briefing is turned off'
       : current ? `${items.length} update${items.length === 1 ? '' : 's'} in your latest briefing${unread ? `, ${unread} not yet seen` : ''}` : 'No briefing has been prepared yet',
-    body: `${preference.enabled ? `${BRIEFING_CADENCE_LABELS[String(preference.cadence)] ?? preference.cadence} · ${channels} · ${topics}.` : 'Turn it on to have changes to your home summarised for you.'}${current ? ` Prepared ${humanDate(new Date(current.generatedAt)) ?? 'recently'}.` : ''} ${view.editorialBoundary}`,
+    body: `${preference.enabled ? `${BRIEFING_CADENCE_LABELS[String(preference.cadence)] ?? preference.cadence} · ${channels} · ${topics}.` : 'Turn it on to have changes to your home summarized for you.'}${current ? ` Prepared ${humanDate(new Date(current.generatedAt)) ?? 'recently'}.` : ''} ${view.editorialBoundary}`,
     tone: unread ? 'CAUTION' : 'DEFAULT',
     actions: canChange ? [
       ...(preference.enabled ? [action('GENERATE', current ? 'Prepare a fresh briefing' : 'Prepare my briefing', 'PRIMARY')] : []),
@@ -72,15 +80,30 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
     ] as const).map(([kind, label, style]) => ({
       id: BRIEFING_COMMAND_ACTION_IDS[kind], label, message: BRIEFING_COMMAND_MESSAGES[kind], operationId: 'HOME_BRIEFING_COMMAND' as const, interactionType: 'MUTATE_RECORD' as const, style,
     })) : []);
+    const deduped: Array<{ item: (typeof items)[number]; repeatCount: number }> = [];
+    const seenGeneric = new Map<string, number>();
+    for (const item of items) {
+      const key = `${item.title.trim().toLowerCase()}::${item.summary.trim().toLowerCase()}`;
+      const existingIndex = seenGeneric.get(key);
+      if (existingIndex !== undefined) {
+        deduped[existingIndex].repeatCount += 1;
+      } else {
+        seenGeneric.set(key, deduped.length);
+        deduped.push({ item, repeatCount: 1 });
+      }
+    }
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'home-briefing-items', title: 'In your latest briefing',
       description: 'Most important first. Each comes from your verified home records and reviewed sources.',
       sections: [{
-        id: 'briefing-current', title: 'Updates', count: items.length,
-        items: items.slice(0, 20).map((item) => ({
-          id: item.id, title: item.title, description: item.summary.slice(0, 300),
+        id: 'briefing-current', title: 'Updates', count: deduped.length,
+        items: deduped.slice(0, 20).map(({ item, repeatCount }) => ({
+          id: item.id,
+          title: repeatCount > 1 ? `${item.title} (${repeatCount} similar updates)` : item.title,
+          description: item.summary.slice(0, 300),
           meta: [
-            BRIEFING_TOPIC_LABELS[item.topic] ?? item.topic, MATERIALITY_LABELS[String(item.materiality)] ?? String(item.materiality),
+            BRIEFING_TOPIC_LABELS[item.topic] ?? item.topic,
+            MATERIALITY_LABELS[String(item.materiality)] ?? String(item.materiality).toLowerCase().replace(/_/g, ' '),
             item.actedAt ? 'Acted on' : item.dismissedAt ? 'Dismissed' : item.notUsefulAt ? 'Marked not useful' : item.seenAt ? 'Seen' : null,
           ].filter((value): value is string => Boolean(value)),
           status: item.actedAt ? 'ACTED' : item.dismissedAt ? 'DISMISSED' : item.notUsefulAt ? 'NOT_USEFUL' : item.seenAt ? 'SEEN' : 'NEW',

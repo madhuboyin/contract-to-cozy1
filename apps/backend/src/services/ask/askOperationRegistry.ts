@@ -2049,7 +2049,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (sellerPrepChecklistPattern.test(message) && !explicitCapabilityPattern.test(message) && !(dataPointQuestionPattern.test(message) && isSaleProfileQuestion(message))) {
     return resolved('SELLER_PREP_CHECKLIST', 0.97, 'DET_SELLER_PREP_CHECKLIST_01');
   }
-  if (sellUpgradeValuePattern.test(message) && sellWordPattern.test(message) && !holdOrRentWordPattern.test(message) && !itemAttributeWriteIntentPattern.test(message.replace(/\badd(?:s|ed)? (?:the )?(?:most |more )?value\b/gi, '')) && !explicitCapabilityPattern.test(message)) {
+  if (sellUpgradeValuePattern.test(message) && sellWordPattern.test(message) && !holdOrRentWordPattern.test(message) && !/\bin\s+(?:\d+|two|three|four|five|ten)\s+years?\b/i.test(message) && !itemAttributeWriteIntentPattern.test(message.replace(/\badd(?:s|ed)? (?:the )?(?:most |more )?value\b/gi, '')) && !explicitCapabilityPattern.test(message)) {
     return resolved('SELLER_PREP_CHECKLIST', 0.95, 'DET_SELLER_PREP_CHECKLIST_02');
   }
   if (majorEventPattern.test(message)) {
@@ -2138,7 +2138,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (trackedProjectsPattern.test(message) && !trackedProjectsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('PROJECT_TRACKER_PROJECTS', 0.96, 'DET_PROJECT_TRACKER_PROJECTS_01');
   }
-  if (homeUpgradeScenariosPattern.test(message) && !homeUpgradeScenariosOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((homeUpgradeScenariosPattern.test(message) || (/\bupgrades?\b/i.test(message) && /\bworth doing\b/i.test(message))) && !homeUpgradeScenariosOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('HOME_UPGRADE_SCENARIOS', 0.96, 'DET_HOME_UPGRADE_SCENARIOS_01');
   }
   if (negotiationShieldCasesPattern.test(message) && !negotiationShieldOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {

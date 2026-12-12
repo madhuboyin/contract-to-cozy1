@@ -82,16 +82,25 @@ export function applianceReplacementCandidates(report: OracleReportView, propert
 }
 
 /** What a narrowed Oracle question asks for. `missingDocumentItemIds` is the set of inventory items with NO document on file (computed by the caller); an appliance with no inventory link cannot be checked and is not matched. */
-export interface ApplianceFailureRiskFilter { readonly replacementCostOverCents: number | null; readonly highRiskOnly: boolean; readonly missingDocumentItemIds?: ReadonlySet<string> }
+export interface ApplianceFailureRiskFilter {
+  readonly replacementCostOverCents: number | null;
+  readonly highRiskOnly: boolean;
+  readonly missingDocumentItemIds?: ReadonlySet<string>;
+  readonly maxRemainingYears?: number | null;
+  readonly outOfWarrantyItemIds?: ReadonlySet<string>;
+}
 export { APPLIANCE_FILTER_PHRASES };
 function applianceFilterParts(filter: ApplianceFailureRiskFilter): string[] {
   return [
     ...(filter.highRiskOnly ? [APPLIANCE_FILTER_PHRASES.risk] : []),
     ...(filter.replacementCostOverCents !== null ? [`an estimated ${APPLIANCE_FILTER_PHRASES.cost} ${wholeDollars(filter.replacementCostOverCents / 100)}`] : []),
     ...(filter.missingDocumentItemIds ? [APPLIANCE_FILTER_PHRASES.documents] : []),
+    ...(filter.outOfWarrantyItemIds ? ['no active linked warranty'] : []),
+    ...(filter.maxRemainingYears != null ? [`at most ${filter.maxRemainingYears} year${filter.maxRemainingYears === 1 ? '' : 's'} of estimated life left`] : []),
   ];
 }
-const isLegacyCostRiskFilter = (filter: ApplianceFailureRiskFilter): boolean => filter.highRiskOnly && filter.replacementCostOverCents !== null && !filter.missingDocumentItemIds;
+const isLegacyCostRiskFilter = (filter: ApplianceFailureRiskFilter): boolean =>
+  filter.highRiskOnly && filter.replacementCostOverCents !== null && !filter.missingDocumentItemIds && !filter.outOfWarrantyItemIds && filter.maxRemainingYears == null;
 
 export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY_OWNER_ONLY', propertyId: string, filter?: ApplianceFailureRiskFilter): AskOperationResult {
   if (report === 'PRIMARY_OWNER_ONLY') {
@@ -104,11 +113,14 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
   let unlinkedForDocuments = 0;
   if (filter) {
     const noDocuments = filter.missingDocumentItemIds;
+    const outOfWarranty = filter.outOfWarrantyItemIds;
     unlinkedForDocuments = noDocuments ? report.predictions.filter((prediction) => !prediction.inventoryItemId).length : 0;
     const predictions = report.predictions.filter((prediction) =>
       (filter.replacementCostOverCents === null || prediction.replacementCost * 100 > filter.replacementCostOverCents)
       && (!filter.highRiskOnly || prediction.urgency === 'HIGH' || prediction.urgency === 'CRITICAL')
       && (!noDocuments || (prediction.inventoryItemId != null && noDocuments.has(prediction.inventoryItemId)))
+      && (!outOfWarranty || (prediction.inventoryItemId != null && outOfWarranty.has(prediction.inventoryItemId)))
+      && (filter.maxRemainingYears == null || prediction.remainingLife <= filter.maxRemainingYears)
     );
     report = {
       ...report,
@@ -213,18 +225,34 @@ export async function inventoryItemsWithoutDocuments(itemIds: readonly string[])
   return new Set(itemIds.filter((id) => !documented.has(id)));
 }
 
+async function inventoryItemsWithoutActiveWarranty(propertyId: string, itemIds: readonly string[]): Promise<Set<string>> {
+  if (!itemIds.length) return new Set();
+  const activeWarranties = await prisma.warranty.findMany({
+    where: { propertyId, inventoryItemId: { in: [...itemIds] }, expiryDate: { gte: new Date() } },
+    select: { inventoryItemId: true },
+  });
+  const covered = new Set(activeWarranties.map((row) => row.inventoryItemId).filter((id): id is string => Boolean(id)));
+  return new Set(itemIds.filter((id) => !covered.has(id)));
+}
+
 async function applianceFailureRiskResult(propertyId: string, userId: string, message: string): Promise<AskOperationResult> {
   try {
     const amount = singleGreaterThanAmountCents(message);
     const highRisk = askedHighRisk(message);
     const missingDocuments = askedMissingDocuments(message);
+    const outOfWarranty = /\b(?:out of warranty|without (?:a )?warranty|no warranty|unwarranted)\b/i.test(message);
+    const horizonMatch = /\bin\s+(?:the\s+)?next\s+(\d+)\s+years?\b/i.exec(message);
+    const maxRemainingYears = horizonMatch ? Number(horizonMatch[1]) : null;
     const report = await applianceOracleService.generateOracleReport(propertyId, userId, { includeRecommendations: false });
-    if (!highRisk && !missingDocuments) return applianceFailureRiskFromView(report, propertyId);
+    if (!highRisk && !missingDocuments && !outOfWarranty && maxRemainingYears == null) return applianceFailureRiskFromView(report, propertyId);
+    const linkedIds = report.predictions.map((prediction) => prediction.inventoryItemId).filter((id): id is string => Boolean(id));
     // The old rule (a cost ceiling together with high risk) is unchanged; a cost ceiling alone never narrowed the answer and still does not.
     const filter: ApplianceFailureRiskFilter = {
       replacementCostOverCents: amount,
       highRiskOnly: highRisk,
-      ...(missingDocuments ? { missingDocumentItemIds: await inventoryItemsWithoutDocuments(report.predictions.map((prediction) => prediction.inventoryItemId).filter((id): id is string => Boolean(id))) } : {}),
+      ...(missingDocuments ? { missingDocumentItemIds: await inventoryItemsWithoutDocuments(linkedIds) } : {}),
+      ...(outOfWarranty ? { outOfWarrantyItemIds: await inventoryItemsWithoutActiveWarranty(propertyId, linkedIds) } : {}),
+      ...(maxRemainingYears != null ? { maxRemainingYears } : {}),
     };
     return applianceFailureRiskFromView(report, propertyId, filter);
   } catch (error) {

@@ -27,7 +27,11 @@ type DoNothingScenarioView = Awaited<ReturnType<DoNothingSimulatorService['listS
 const doNothingMoney = (cents: number | null | undefined) => (cents == null ? null : `$${Math.round(cents / 100).toLocaleString('en-US')}`);
 const DO_NOTHING_SEVERITY_LABELS: Record<string, string> = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' };
 const DO_NOTHING_SECTION_ITEM_LIMIT = 100;
-const displayText = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null;
+const formatUsdRanges = (text: string): string =>
+  text
+    .replace(/\b(\d[\d,]*)\s*[-–]\s*(\d[\d,]*)\s*USD\b/gi, (_, a: string, b: string) => `$${Number(a.replace(/,/g, '')).toLocaleString('en-US')}–$${Number(b.replace(/,/g, '')).toLocaleString('en-US')}`)
+    .replace(/\b(\d[\d,]*)\s*USD\b/gi, (_, a: string) => `$${Number(a.replace(/,/g, '')).toLocaleString('en-US')}`);
+const displayText = (value: unknown): string | null => typeof value === 'string' && value.trim() ? formatUsdRanges(value.trim()) : null;
 
 export function doNothingSimulationFromView(
   view: { run: DoNothingRunView | null; scenarios: readonly DoNothingScenarioView[] } | 'PRIMARY_OWNER_ONLY' | 'COVERAGE_CONFLICT',

@@ -276,7 +276,16 @@ function warrantiesFromRecordsInner(input: {
       return terms.some((term) => haystack.includes(term));
     });
   }
-  if (statusFilter !== 'ALL') matched = matched.filter((entry) => entry.status.key === statusFilter);
+  const expiringThisYear = !refinement && focus.expiring && /\bthis\s+year\b/i.test(message);
+  if (expiringThisYear) {
+    const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+    matched = matched.filter((entry) => {
+      const expiry = entry.record.expiryDate ? new Date(entry.record.expiryDate) : null;
+      return Boolean(expiry && expiry >= now && expiry <= yearEnd);
+    });
+  } else if (statusFilter !== 'ALL') {
+    matched = matched.filter((entry) => entry.status.key === statusFilter);
+  }
   // The chips reflect every recorded warranty (never the filtered subset), so a filter can always be widened or cleared.
   const present = { categories: [...new Set(records.map((record) => record.category))], needsReview: enriched.some((entry) => entry.status.key === 'NEEDS_REVIEW') };
   const isCollection = !focus.item;

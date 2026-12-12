@@ -211,9 +211,13 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     const profile = await prisma.property.findUnique({ where: { id: propertyId }, select: { roofReplacementYear: true, roofType: true } });
     if (profile?.roofReplacementYear) {
       const summary = profileRoofSummary({ roofReplacementYear: profile.roofReplacementYear, roofType: profile.roofType ? String(profile.roofType) : null, now: new Date(), roofDefault: capitalCategoryDefault('ROOF'), repairNote: true });
+      const mentionsHypothetical = /\b\d+\s+years?\s+old\b|\bleak(?:s|ing)?\b/i.test(message);
+      const body = mentionsHypothetical
+        ? `Your home record lists a roof replaced in ${profile.roofReplacementYear} (different from the age or leak mentioned in your question). ${summary.body}`
+        : summary.body;
       return {
         status: 'READY_WITH_LIMITATIONS', reasonCode: 'REPAIR_REPLACE_ROOF_FROM_PROFILE',
-        blocks: [{ type: 'SUMMARY', id: 'repair-replace-roof-profile', ...summary, actions: [] }], suggestions: [],
+        blocks: [{ type: 'SUMMARY', id: 'repair-replace-roof-profile', ...summary, body, actions: [] }], suggestions: [],
       };
     }
   }
