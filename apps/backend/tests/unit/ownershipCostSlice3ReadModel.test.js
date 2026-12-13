@@ -241,3 +241,29 @@ test('canonical current-cost UI consumes the read model and exposes accessible e
   assert.match(client, /readiness_/);
   assert.match(api, /endpoint\(propertyId, lens, '\/recalculate'\)/);
 });
+
+test('a refresh slower than the budget answers from the last saved snapshot as last-known-good (browser run 2026-12-13 timeouts)', async () => {
+  let finished = false;
+  const service = new OwnershipCostReadModelService({
+    authorize: async () => true,
+    refresh: () => new Promise((resolve) => setTimeout(() => { finished = true; resolve({ snapshotId: 'new' }); }, 200)),
+    loadSnapshot: async () => snapshot([line({})]),
+  });
+  const started = Date.now();
+  const result = await service.getCurrent('property-1', 'user-1', 'OPERATING_EXPENSE', { refreshBudgetMs: 20 });
+  assert.ok(Date.now() - started < 150, 'did not wait for the slow refresh');
+  assert.equal(finished, false);
+  assert.equal(result.snapshot.lastKnownGood, true);
+  assert.match(result.stale.reason, /still refreshing/);
+});
+
+test('with no saved snapshot, a slow refresh is still awaited', async () => {
+  let saved = null;
+  const service = new OwnershipCostReadModelService({
+    authorize: async () => true,
+    refresh: () => new Promise((resolve) => setTimeout(() => { saved = snapshot([line({})]); resolve({ snapshotId: 'new' }); }, 50)),
+    loadSnapshot: async () => saved,
+  });
+  const result = await service.getCurrent('property-1', 'user-1', 'OPERATING_EXPENSE', { refreshBudgetMs: 5 });
+  assert.equal(result.snapshot.lastKnownGood, false);
+});

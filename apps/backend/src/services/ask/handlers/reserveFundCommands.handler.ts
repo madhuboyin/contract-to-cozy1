@@ -79,12 +79,18 @@ function contributionCapture(prefill?: ReserveFundContributionMessage | null): A
 const choiceAction = (id: string, label: string, style: 'PRIMARY' | 'SECONDARY' | 'QUIET' = 'SECONDARY') => ({ id, label, interactionType: 'START_WORKFLOW' as const, message: RESERVE_FUND_COMMAND_MESSAGE, operationId: 'RESERVE_FUND_COMMAND' as const, actionId: id, style });
 
 // "Change my reserve plan" names no change. The three changes are offered as the same governed actions the reserve-plan answer's buttons launch.
-const changeChoice = (): AskOperationResult => ({ status: 'COMPLETED', reasonCode: 'RESERVE_FUND_ACTION_CHOICE', blocks: [{ type: 'SUMMARY', id: 'reserve-fund-change-choice', title: 'What would you like to change?', body: 'Nothing changes until you choose an option and confirm it.', tone: 'DEFAULT', actions: [
-  choiceAction(RESERVE_FUND_ACTION_IDS.ADD_CONTRIBUTION, 'Log a balance change'),
-  choiceAction(RESERVE_FUND_ACTION_IDS.SET_BALANCE, 'Set the balance to a figure'),
-  choiceAction(RESERVE_FUND_ACTION_IDS.RECALCULATE, 'Recalculate the plan'),
-  choiceAction(RESERVE_FUND_ACTION_IDS.CHOOSE_POSTURE, 'Change planning posture'),
-] }], suggestions: [] });
+// A SUMMARY block carries at most 3 actions (AskPresentationBlockSchema), so the balance changes and the plan settings are two cards. One card
+// with all four failed the response schema and a fresh answer showed as "This saved response can't be displayed" (browser run 2026-12-13).
+const changeChoice = (): AskOperationResult => ({ status: 'COMPLETED', reasonCode: 'RESERVE_FUND_ACTION_CHOICE', blocks: [
+  { type: 'SUMMARY', id: 'reserve-fund-change-choice', title: 'What would you like to change?', body: 'Nothing changes until you choose an option and confirm it.', tone: 'DEFAULT', actions: [
+    choiceAction(RESERVE_FUND_ACTION_IDS.ADD_CONTRIBUTION, 'Log a balance change'),
+    choiceAction(RESERVE_FUND_ACTION_IDS.SET_BALANCE, 'Set the balance to a figure'),
+  ] },
+  { type: 'SUMMARY', id: 'reserve-fund-plan-settings-choice', title: 'Or change how the plan is worked out', body: 'Recalculate with your current home record, or choose how cautious the cost estimates should be.', tone: 'DEFAULT', actions: [
+    choiceAction(RESERVE_FUND_ACTION_IDS.RECALCULATE, 'Recalculate the plan'),
+    choiceAction(RESERVE_FUND_ACTION_IDS.CHOOSE_POSTURE, 'Change planning posture'),
+  ] },
+], suggestions: [] });
 
 const postureChoice = (): AskOperationResult => ({ status: 'COMPLETED', reasonCode: 'RESERVE_FUND_POSTURE_CHOICE', blocks: [{ type: 'SUMMARY', id: 'reserve-fund-posture-choice', title: 'Which planning posture?', body: 'The posture sets which point in each estimated cost range the plan uses. You will review the change before it is applied.', tone: 'DEFAULT', actions: [
   choiceAction(RESERVE_FUND_ACTION_IDS.POSTURE_CONSERVATIVE, 'Conservative'),

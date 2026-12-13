@@ -574,7 +574,7 @@ export class OwnershipCostReadModelService {
     propertyId: string,
     userId: string,
     selectedLens: OwnershipCostCurrentLens,
-    options: { refresh?: boolean } = {},
+    options: { refresh?: boolean; refreshBudgetMs?: number } = {},
   ): Promise<OwnershipCostReadModel> {
     if (!await this.dependencies.authorize(userId, propertyId)) {
       throw new OwnershipCostAccessDeniedError();
@@ -583,9 +583,24 @@ export class OwnershipCostReadModelService {
     let snapshotId: string | undefined;
     let refreshError: string | null = null;
     if (options.refresh !== false) {
+      const refreshing = this.dependencies.refresh(propertyId, userId);
       try {
-        snapshotId = (await this.dependencies.refresh(propertyId, userId))
-          .snapshotId;
+        // With a budget, a slow refresh does not hold the answer: the last saved snapshot is shown as last-known-good and the refresh
+        // still completes in the background (browser run 2026-12-13: two ownership-cost questions hit "Ask timed out").
+        const budget = options.refreshBudgetMs;
+        const outcome = budget && budget > 0
+          ? await Promise.race([
+            refreshing.then((refreshed) => ({ refreshed })),
+            new Promise<{ refreshed: null }>((resolve) => { setTimeout(() => resolve({ refreshed: null }), budget).unref?.(); }),
+          ])
+          : { refreshed: await refreshing };
+        if (outcome.refreshed) snapshotId = outcome.refreshed.snapshotId;
+        else {
+          refreshing.catch(() => undefined);
+          const lastSaved = await this.dependencies.loadSnapshot(propertyId);
+          if (!lastSaved) snapshotId = (await refreshing).snapshotId;
+          else refreshError = 'Ownership-cost sources are still refreshing; showing the last saved totals.';
+        }
       } catch (error) {
         refreshError = error instanceof Error
           ? error.message

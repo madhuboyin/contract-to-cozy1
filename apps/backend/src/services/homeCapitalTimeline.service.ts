@@ -96,7 +96,15 @@ export function capitalCategoryDefault(category: HomeCapitalTimelineCategory): {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────
-function mapInventoryCategory(cat: InventoryItemCategory): HomeCapitalTimelineCategory {
+/**
+ * The timeline category for an inventory item. A water heater or a roof is recorded under a broad inventory category (Plumbing, Roof & exterior),
+ * but the timeline has its own WATER_HEATER and ROOF defaults: a 10-year-old water heater planned on the 30-year plumbing default fell outside the
+ * horizon and vanished from the timeline and reserve answers (browser run 2026-12-13).
+ */
+export function mapInventoryCategory(cat: InventoryItemCategory, item?: { name?: string | null; assetType?: string | null }): HomeCapitalTimelineCategory {
+  const label = `${item?.name ?? ''} ${item?.assetType ?? ''}`.toLowerCase().replace(/_/g, ' ');
+  if (/\b(?:water heater|hot water (?:heater|tank)|tankless)\b/.test(label)) return 'WATER_HEATER';
+  if (/\broof(?:ing)?\b/.test(label) && (cat === 'ROOF_EXTERIOR' || cat === 'EXTERIOR' || cat === 'OTHER')) return 'ROOF';
   switch (cat) {
     case 'HVAC':          return 'HVAC';
     case 'PLUMBING':      return 'PLUMBING';
@@ -306,7 +314,7 @@ export class HomeCapitalTimelineService {
       prisma.inventoryItem.findMany({
         where: { propertyId },
         select: {
-          id: true, name: true, category: true, condition: true,
+          id: true, name: true, category: true, assetType: true, condition: true,
           installedOn: true, purchasedOn: true, lastServicedOn: true,
           replacementCostCents: true, brand: true, model: true,
         },
@@ -379,7 +387,7 @@ export class HomeCapitalTimelineService {
 
     // 2. Process each inventory item
     for (const item of inventoryItems) {
-      const timelineCat = mapInventoryCategory(item.category);
+      const timelineCat = mapInventoryCategory(item.category, item);
       const defaults = CATEGORY_DEFAULTS[timelineCat];
 
       // Check DISABLE_ITEM override
@@ -391,7 +399,8 @@ export class HomeCapitalTimelineService {
 
       // Home Digital Twin evidence for this inventory item, if any.
       const twinEvidence = twinEvidenceByItem.get(item.id);
-      const age = ageInYears(item.purchasedOn, 5);
+      // Installed date first: an item recorded with only its install date was aged at the 5-year fallback.
+      const age = ageInYears(item.installedOn ?? item.purchasedOn, 5);
 
       // Adjusted lifespan (Phase-3: apply climate/seasonal wear factor)
       const climateFactor = getClimateWearFactor(propertyState, timelineCat);

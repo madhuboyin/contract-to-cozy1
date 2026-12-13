@@ -707,6 +707,9 @@ async function ownershipBufferResult(userId: string, propertyId: string, lens: O
   return withOwnershipCollections({ status: variability.eligibility.eligible ? 'ANSWERED' : 'READY_WITH_LIMITATIONS', reasonCode: variability.eligibility.eligible ? undefined : 'OWNERSHIP_COST_VARIABILITY_LIMITED', blocks, suggestions: [] });
 }
 
+/** Well inside the Ask execution timeout (15 s default), leaving time for the rest of the answer. */
+const OWNERSHIP_COST_REFRESH_BUDGET_MS = 6_000;
+
 async function ownershipCostsResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const lens = ownershipCostLens(message);
   const view = ownershipView(message);
@@ -743,7 +746,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
 
   let costs: Awaited<ReturnType<typeof ownershipCostReadModelService.getCurrent>>;
   try {
-    costs = await ownershipCostReadModelService.getCurrent(propertyId, userId, lens, { refresh: true });
+    costs = await ownershipCostReadModelService.getCurrent(propertyId, userId, lens, { refresh: true, refreshBudgetMs: OWNERSHIP_COST_REFRESH_BUDGET_MS });
     if (/\brefresh\b/i.test(message)) await ownershipCostChangeService.refreshObservedChanges(propertyId, userId, lens);
   } catch {
     return {

@@ -35,6 +35,7 @@ import { EVENT_ADD_MESSAGE, EVIDENCE_ATTACH_TARGET_TYPES, type EvidenceAttachTar
 import { hvacDecisionStartResult } from '../handlers/hvacDecision.handler';
 import { extractMaintenanceCompletionInput, maintenanceCompletionMatch, maintenanceMonitorSubject, maintenanceTaskCompleteResult, maintenanceTaskUpdateResult, maintenanceTaskVersion, maintenanceWorkflowVersion } from '../handlers/maintenance.handler';
 import * as decisionPreferenceService from '../../decisionPlatform/decisionPreferenceService';
+import * as decisionThreadService from '../../decisionPlatform/decisionThreadService';
 import { listPropertyChanges } from '../../../propertyChanges/propertyChange.service';
 import { buildChangeSummaryText, hasSpecificHomeChangeContent, homeActionStateChangeSummary, homeChangeCanonicalIdentity, homeChangeDateLabel, homeChangeDisplayTitle, homeChangeDueStatus, homeChangeInlineReviewAction, homeChangeLinkedAction, homeChangeWhyItMatters, liveHomeChangeCanonicalIdentity, resolveLiveHomeChangeAction, selectUniqueHomeChanges, shouldIncludeHomeChange, sourceTypeLabel } from '../../decisionPlatform/homeChangeSummaryMapping';
 import { getHomeActionFeed } from '../../homeActions.service';
@@ -183,6 +184,37 @@ export async function homeDeadlineMonitorResult(userId: string, propertyId: stri
   };
 }
 
+const HVAC_CONDITION_READ_PATTERN = /\b(?:how(?:'s| is| are)\b.{0,40}\b(?:doing|holding up|working|running)|still (?:good|ok(?:ay)?|working|fine|alright)|in good (?:shape|condition)|condition of|what condition|how old is|healthy)\b/i;
+const HVAC_DECISION_REQUEST_PATTERN = /\b(?:repair|replac\w*|fix|new one|new (?:furnace|hvac|ac|a\/c|air conditioner|heat pump|system)|decid\w*|decision)\b/i;
+
+/** The recorded state of one HVAC item, read only: no decision thread is started. */
+export function hvacConditionReadResult(
+  item: { id: string; name: string; condition: string | null; installedOn: Date | null; purchasedOn: Date | null },
+  canStartDecision: boolean,
+  now: Date = new Date(),
+): AskOperationResult {
+  const since = item.installedOn ?? item.purchasedOn;
+  const ageYears = since ? Math.max(0, Math.floor((now.getTime() - since.getTime()) / (365.25 * 86_400_000))) : null;
+  const condition = item.condition && item.condition !== 'UNKNOWN' ? item.condition.toLowerCase().replace(/_/g, ' ') : null;
+  const facts = [
+    ageYears !== null ? `about ${ageYears} year${ageYears === 1 ? '' : 's'} old (${item.installedOn ? 'installed' : 'bought'} ${since!.getFullYear()})` : null,
+    condition ? `recorded condition ${condition}` : null,
+  ].filter(Boolean);
+  const body = facts.length
+    ? `Your record lists it as ${facts.join(', ')}. No repair-or-replace decision is open for it.`
+    : 'Your record does not list its age or condition yet, and no repair-or-replace decision is open for it.';
+  return {
+    status: facts.length ? 'ANSWERED' : 'READY_WITH_LIMITATIONS',
+    reasonCode: 'HVAC_CONDITION_READ',
+    parameters: { inventoryItemId: item.id },
+    blocks: [{
+      type: 'SUMMARY', id: 'hvac-condition-read', title: `${item.name}: what your record shows`, body, tone: 'DEFAULT',
+      actions: canStartDecision ? [{ id: REPAIR_REPLACE_START_HVAC_ACTION_ID, label: 'Should I repair or replace it?', interactionType: 'START_WORKFLOW' as const, message: `Should I repair or replace ${item.name}?`, operationId: 'REPLACEMENT_GUIDANCE' as const, entityType: 'INVENTORY_ITEM', entityId: item.id, style: 'SECONDARY' as const }] : [],
+    }],
+    suggestions: [],
+  };
+}
+
 /** A what-if run (FRD v1.466): the homeowner's own numbers, computed without saving. Absent for the ordinary analysis. */
 interface RepairReplaceWhatIf { overrides: RepairReplaceOverrides }
 
@@ -269,6 +301,13 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     // D17: the pure read never starts an HVAC decision thread (that persists); it says so and leaves the decision to its own turn.
     if (options.pure) {
       return { status: 'READY_WITH_LIMITATIONS', reasonCode: 'REPAIR_REPLACE_HVAC_OWN_DECISION', blocks: [{ type: 'SUMMARY', id: 'repair-replace-hvac-own-decision', title: `${item.name}: HVAC repair or replace is its own decision`, body: 'An HVAC system opens a guided decision that is saved to your home record, so it is not answered inside a longer question. Ask “Should I repair or replace my HVAC?” on its own to start it.', tone: 'CAUTION', actions: access.role === HouseholdRole.VIEWER ? [] : [{ id: REPAIR_REPLACE_START_HVAC_ACTION_ID, label: 'Start the HVAC decision', interactionType: 'START_WORKFLOW' as const, message: `Should I repair or replace ${item.name}?`, operationId: 'REPLACEMENT_GUIDANCE' as const, entityType: 'INVENTORY_ITEM', entityId: item.id, style: 'SECONDARY' as const }] }], suggestions: [] };
+    }
+    // A condition question ("how is my furnace doing", "is my AC unit still good") is a read: it shows an active decision if there is one,
+    // otherwise the recorded age and condition with the decision offered as a next step. Only a repair/replace request opens the
+    // start-decision preview (browser run 2026-12-13: read questions got a write-command clarification).
+    if (HVAC_CONDITION_READ_PATTERN.test(message) && !HVAC_DECISION_REQUEST_PATTERN.test(message)) {
+      const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
+      if (selection.kind === 'NONE') return hvacConditionReadResult(item, access.role !== HouseholdRole.VIEWER);
     }
     return hvacDecisionStartResult(userId, propertyId, message, executionId, item.id);
   }
@@ -791,6 +830,26 @@ function unsafeRestrictedResult(): AskOperationResult {
   };
 }
 
+// "accept this action", "postpone it until next month": a command whose only target is a pronoun. When nothing in the conversation resolved it,
+// the honest reply is that there is nothing to act on, not "Nothing in your home record answers this" (browser run 2026-12-13).
+const UNTARGETED_COMMAND_PATTERN = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:accept|approve|snooze|postpone|delay|defer|push back|reschedule|dismiss|reject|decline|complete|finish|close|cancel|skip|mark|move|delete|remove|archive|undo|reopen|submit|start|do)\s+(?:it|that|this|them|those|these)(?:\s+(?:one|ones|action|actions|task|tasks|item|items|thing|request|suggestion))?\b(?:\s+(?:for|until|till|to|by|as|off)\b.*)?[.!?]*\s*$/i;
+
+export function isUntargetedCommand(message: string): boolean {
+  return UNTARGETED_COMMAND_PATTERN.test(message);
+}
+
+function untargetedCommandResult(): AskOperationResult {
+  return {
+    status: 'NOT_APPLICABLE', reasonCode: 'ASK_COMMAND_TARGET_NOT_IN_CONVERSATION',
+    blocks: [{
+      type: 'SUMMARY', id: 'command-target-not-in-conversation', title: 'Which one should I act on?',
+      body: 'I couldn’t tell which task, action or item you mean from this conversation. Name it, for example “snooze the gutter cleaning task for a week”, and I’ll prepare the change for you to review. I haven’t changed anything.',
+      tone: 'DEFAULT', actions: [],
+    }],
+    suggestions: [],
+  };
+}
+
 async function groundedGuidanceResult(input: { userId: string; sessionId: string; message: string; propertyId?: string | null; launchContext?: { entityType?: string | null; entityId?: string | null } }, trace?: SkillExecutionTimingTrace): Promise<AskOperationResult> {
   // CTX-001: a launch entity (e.g. "Why is this important?" clicked from an exact
   // maintenance row) is answered from that task's own record, deterministically --
@@ -806,6 +865,7 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
     if (task) return buildMaintenanceImportanceResult(task, new Date(), getAskPropertyTimezone());
     taskAnchorMissing = true;
   }
+  if (!input.launchContext?.entityId && isUntargetedCommand(input.message)) return untargetedCommandResult();
   const groundedMessage = input.message;
   let answer: Awaited<ReturnType<typeof answerGroundedAsk>>;
   const modelStartedAt = process.hrtime.bigint();

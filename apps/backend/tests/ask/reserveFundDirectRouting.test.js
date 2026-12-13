@@ -178,7 +178,9 @@ test('"change my reserve plan" answers with the four governed choices and writes
     const result = await invoke('Change my reserve plan');
     assert.equal(result.confirmation ?? null, null);
     assert.equal(result.parameters?.reserveFundCommand, undefined);
-    const actions = result.blocks[0].actions;
+    // Two cards (a SUMMARY block allows at most 3 actions; one card with four failed the response schema, browser run 2026-12-13).
+    assert.equal(result.blocks.length, 2);
+    const actions = result.blocks.flatMap((b) => b.actions);
     assert.deepEqual(actions.map((a) => a.label), ['Log a balance change', 'Set the balance to a figure', 'Recalculate the plan', 'Change planning posture']);
     assert.deepEqual(actions.map((a) => a.id), [RESERVE_FUND_ACTION_IDS.ADD_CONTRIBUTION, RESERVE_FUND_ACTION_IDS.SET_BALANCE, RESERVE_FUND_ACTION_IDS.RECALCULATE, RESERVE_FUND_ACTION_IDS.CHOOSE_POSTURE]);
     // The client launches a block action with action.actionId (not action.id) and requires START_WORKFLOW; without them a click is the
@@ -215,7 +217,7 @@ test('every action the choices offer survives the answer-trust allowlist (a miss
   const { restore } = withRole('CONTRIBUTOR');
   try {
     const offered = [
-      ...(await invoke('Change my reserve plan')).blocks[0].actions,
+      ...(await invoke('Change my reserve plan')).blocks.flatMap((b) => b.actions),
       ...(await invoke('change my reserve planning posture')).blocks[0].actions,
     ];
     assert.equal(offered.length, 7);

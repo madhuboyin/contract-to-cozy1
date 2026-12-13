@@ -1,0 +1,110 @@
+# Browser run 2026-12-13 — prod contracttocozy.com, 94 Ashford Dr, one Ask session
+
+## Audit-doc prompts (1-13 run before switching to corpus)
+- Show this home's records -> PROPERTY_SUMMARY card. PASS
+- Show my claims -> claims list (0 open, 2 draft). PASS
+- Is my microwave still good? / Do I need a new microwave? -> Microwave "Replace soon". PASS (match works)
+- Do I need a new stove? -> "Oven Range — Replace now" (matched recorded oven range; fine). Microwave and oven show IDENTICAL $702 next repair / $439 annual risk -> category-default numbers look canned.
+- Do I need a new roof? -> roof age card, says "can't judge repair vs replace" (roof is from profile, not inventory). OK-ish.
+- Should I replace my furnace? -> HVAC decision-thread confirmation preview. PASS
+- "replace my furnace" -> "I need one more detail... Needed details: inventory_itemId." FAIL: raw field name leaked to homeowner; a furnace IS recorded.
+- "replacing my furnace" -> dead end "Nothing in your home record answers this" + general HVAC filter guidance. FAIL (stemming gap still open, Phase 2 item 3).
+- "Is my AC unit still good?" -> "Needed details: inventory_itemId". FAIL (same leak; a/c branch fix not reaching).
+- "Do I need a new garage door?" -> "I don't have a garage door recorded". PASS
+- "Should I replace my dehumidifier?" -> "Tell me which item you mean". FAIL? (none recorded -> should say "I don't have a dehumidifier recorded")
+- "What's still working?" -> dead end. FAIL (expected inventory/status board)
+
+## Corpus notes
+- 3-5: "whats on my to do list" / "am i caught up on upkeep" OK (13 open, 8 overdue).
+- 8 "i need to schedule a chimney sweep" -> dead end, though "Chimney cleaning and inspection" task exists. FAIL
+- 9 "create a reminder for checking the smoke alarms in april" -> clarification about HVAC repair-or-replace. MISROUTE
+- 10/11 task create: title keeps command words: "Put dryer vent cleaning on my list", "New maintenance task replace water filter". BUG (title extraction)
+- 12/13/15/17 complete: generic chooser; "mark the filter change as done" doesn't preselect "Replace furnace filters monthly". WEAK
+- 14 "just replaced the smoke detector batteries" -> dead end. FAIL
+- 16 "done with the dryer vent cleaning" -> clarification "look up appliance details". MISROUTE
+- 18-23 task update: always "Ask found more than one possible task" even for chimney (one chimney task exists). WEAK matching. 20 "change the due date on the filter task" -> "need one more detail" generic.
+- 24 "when will my roof need replacing" -> generic forecast (Filter Change next), doesn't answer roof. WRONG ANSWER
+- 26 "what repairs should i expect soon" refused (relevance). 27 dead end. 29 refused. FAIL x3
+- 34 "check my coverage" clarifies; 36 "is there a cheaper insurance option" clarification offers BUYER closing-insurance option to an owner. 39 "are other insurers better" dead end.
+- 51 "help me make a claim", 57 "cut my housing costs", 115 -> did-you-mean (no lookup). 52 "begin claim hail damage" dead end.
+- 63 "what do i spend on the house each month", 67 "what is the cost of ownership for my home" -> "Ask timed out". INFRA/PERF FAIL
+- 72 "which items have missing details" refused; 75 "how many items in my master bed room" no match; 81 "when was my water heater last serviced" refused ("couldn't match every part").
+- 74/76 room questions -> flat inventory list, not grouped by room (unverified).
+- 102 "how many bathrooms are there" -> generic summary, while "how many bedrooms" gets direct answer. INCONSISTENT
+- 104/109 intelligence refused/dead-end; 105 clarification; 107 "what has the system noticed about my home" -> HOUSEHOLD ACCESS card. MISROUTE
+- 110-114 radar: "Monitoring is degraded" banner leads every answer.
+- 116+ "30 Home Actions ready to review" while landing says "2 items need attention" — count mismatch?
+- 90-95 documents all "No documents yet" (Home Records empty — consistent with data).
+- 125 "it's going to rain tomorrow, do i need to take care of anything" -> did-you-mean, no lookup.
+- 126/130/131 work-item commands ("snooze that task for a week", "accept this action", "postpone it until next month") -> dead end "Nothing in your home record answers this" (wrong message for a command; it's an anaphora with no prior item).
+- 127/129/138-143/150/152/155 command choosers say "Use the exact title or work-item id", "finding id", "match id" — internal-ID jargon to homeowners. 138-143 offer "Choose a finding" while the home has NO inspection report.
+- 156-161 "No document-derived records await review / ... promotion gate" — jargon ("promotion gate", "material extraction").
+- 165 "is there a tool for budgeting repairs" -> "Budget Planner is not available here / disabled, outside your rollout, or has failed..." — yet 210-217 Budget Planner answers fine. CONTRADICTION + rollout jargon.
+- 169/170/172/173/178/180/181: fridge, dishwasher, oven, washer ALL "Replace now", microwave "Replace soon"; failure-risk card (202-209) says "5 appliances, 1 critical and 1 high". INCONSISTENT verdicts. "will my dishwasher last another 5 years" -> "Replace now" (doesn't answer years).
+- 171/176/182 water heater repair/replace card has NO verdict headline — starts at "Modeled decision inputs". BUG.
+- 179 "how is my furnace doing" -> "I need one more detail before preparing that change" (write-command wording for a read). FAIL
+- 183-189 refinance: "Current conditions do not meet the radar's actionable threshold" for every phrasing incl. "what would i save" — jargon headline, no number.
+- 190 "what are current mortgage rates" -> asks for an alert threshold, never states current rate. 194 "tell me if mortgage rates fall below 6 percent" STILL asks "What rate should trigger the alert". FAIL. 195 "track rates" dead end.
+- 196/200/201 refinance commands -> "Start from your refinance outlook" (bounce). 197 did-you-mean, 198 dead end, 199 "create a refinance what if at 5.5 percent" -> clarification about "create a maintenance task". MISROUTE
+- 216 "how much budget ... over the next 5 years" -> annual figure only.
+- 235 "what does the association require" dead end.
+## After re-login (session expired at ~45 min, prompt 242; resumed same conversation via History)
+- 248-253 PROPERTY_BRIEF_COMMAND: all 6 clarify / did-you-mean. 0/6 reach the command. FAIL family.
+- "Right operation, generic answer" class (routing OK, question not answered):
+  - 255 "what flooring do i have", 256 "what tile is in my bathroom", 260 "what is the color of bedroom", 259 "list fixtures and suppliers" -> same "2 saved materials / Paint" list.
+  - 262 "what repairs have been done", 265 "what improvements did i make" -> full 17-event timeline, no filter.
+  - 270 "how does my roofing quote compare to market" -> generic 1 recent quote check.
+  - 275 "list completed projects", 276 "status of my kitchen remodel project", 277 "what contractors am i working with" -> same "1 active project, 0 completed".
+  - 284 "how much value does a new roof add", 285 "does a kitchen remodel add value", 288 "compare solar vs heat pump" -> "5 saved upgrade options ... No options have calculated results yet".
+  - 232 "any hoa approval requests pending" -> generic HOA card.
+- 292-297 negotiation: every phrasing incl. "where is my claim settlement negotiation" -> same "1 open negotiation review" list.
+- 298-304 plant care: same 4-urgent-changes card for all (OK; "for winter" not specialised).
+- 305-308 ROOM_PLANT_RECOMMENDATIONS: answers "Your current room recommendations / saved room sets" — first set shown is DINING with Peace Lily "Not pet-safe" for "pet safe plants for my kitchen". Room + pet-safe constraint ignored. WRONG ANSWER. 309 did-you-mean, 310 "suggest houseplants for a room" dead end.
+- HARNESS NOTE: at 305 an inline "Find plants for a room" form opened; it has its own textarea ("Placement notes"). Prompts 306-310 were first typed into that form (harness bug, fixed by targeting the composer, re-run). UX note: an inline form left open makes the session "Needs input".
+- 311-316 digital will: same card for all (fine). 317-322 habits: same card (fine).
+- 323-328 HOME_STATUS_BOARD: "0 need action, 3 to monitor, 5 in good shape" — CONTRADICTS replacement guidance (fridge/dishwasher/oven/washer "Replace now") and failure-risk ("1 critical, 1 high"). Three surfaces, three different verdicts on the same appliances.
+- 329-334 hazards: same "reviewed hazard sources returned nothing matched" for flood zone/earthquake/wildfire. "am i in a flood zone" gets no yes/no.
+- 335-342 neighborhood: "Local-change coverage is not available for this location yet" (data coverage, consistent).
+- 343-348 break-even: "CROSSOVER PROJECTED / This home has already broken even" (label vs headline contradictory).
+- 349-352 rent questions ("how much rent can i charge") -> sell/hold/rent decision "Renting leads ... $364,067 modeled outcome"; no monthly rent figure up front. Generic answer.
+- Session expired AGAIN at prompt 436 (~45-50 min after re-login). Resumed same conversation.
+- 360-365 household invite: email form (good). 362 "give my son access to the house" dead end.
+- 366 "start a guided plan for fixing my leaky roof", 368 "damp basement": still asks "What should the guided plan cover?" though topic was named. 369 "step by step plan for my kitchen repair" dead end.
+- 372-377 quote create: 376 "new quote comparison for the deck" still asks "What service are the quotes for?". 373 roofing bids -> preview (good).
+- 378-383 quote review: all "Add another proposal before comparing" (data: 1 proposal). OK.
+- 384 "remind me when my warranty expires" -> "Resolve the coverage conflict first / Two warranty records disagree". 386 "Add the expiration date first". 387 did-you-mean, 388/389 dead ends ("watch my expiration dates", "notify me of upcoming deadlines").
+- ROOF COST INCONSISTENT: ITEM_REPLACEMENT_COST says roof ~$11,500 ($8k-$15k); CAPITAL_ITEM_FUNDING_GOAL says $23,844 ($16.6k-$31.1k) in one answer, $14,135 and $13,560 in others; REPLACEMENT_GUIDANCE says $8k-$15k.
+- WATER HEATER MISSING: 397/403 "I don't see a water heater in your capital timeline" and 408 "no reserve line for your water heater" — but inventory has Water Heater installed Jun 2016 (~10 yrs). FAIL
+- 407/410 "There is no reserve line for your roof" while 396/399/400 compute a roof funding goal.
+- 416 "change my reserve fund contribution" -> "This saved response can't be displayed / isn't compatible with the current Ask experience" on a FRESH answer. BUG
+- 415 did-you-mean, 417 clarification.
+- 418-423 tax appeal: "Appeal readiness is not available for this property yet" for all.
+- 424-428 permits: every question incl. "will i need permits for a kitchen remodel" answers about "QA renovation - deck repair" (test-data name shown; wrong project for kitchen).
+- 429-435 seller prep: "119 open items ... 3% sale readiness". "how can i increase my home value" -> seller checklist.
+- 436 "skip the paint item on my seller checklist" -> did-you-mean.
+- 437-441 SELLER_PREP_ITEM_DECISION: 0/6 reach a decision preview (dead end, did-you-mean x2, "Use the exact item title and say waive, pursue, reopen, or unpursue" x2).
+- 442-446 buyer loan estimates on an owner home: "No Loan Estimate has been recorded yet ... once your purchase is set up" (buyer ops answer an owner; acceptable but buyer-gating not applied).
+- Pace dropped to ~2-3 prompts/min after 430+ turns in one session (page getting heavy).
+- HARNESS: background-tab timer throttling cut throughput to ~1/min at ~450; switched to Web Worker timers.
+- 448-453 buyer closing insurance answers an owner home ("No closing insurance recorded").
+- OPEN-WORK COUNTS DISAGREE: landing "2 items need attention", dashboard "31 open actions", HOME_ACTIONS "30 Home Actions", WORK_OVERVIEW "84 things need you", HOME_WORK_ITEMS "119 open work items", seller prep "119 open items", maintenance "13 open". Five different numbers for "what's open".
+- 457 "which tasks are snoozed" -> unfiltered 119 list.
+- 460-465 export: preview "A copy of what is recorded..." (not confirmed). 462 "give me a pdf of everything about my home" dead end; 464 "make a printable home report" -> clarification about inspection reports. MISROUTE
+- 466-471 export status: "Your latest export, from Sep 4, has expired. / Ask again in a moment." (contradictory: expired AND ask again in a moment).
+- 478/481/483 saved results: "I need a clearer saved-results question" for "show what i saved", "my saved items", "open saved". 479/480/482 "Some kinds could not be read, so this may not be complete" -> a read failure surfaced on every saved-results answer.
+- 484-489 inspection negotiation: 3 dead ends, 1 did-you-mean, 2 "Open your inspection reports first".
+- 490-499 inspection report findings/compare: "Choose a report first" although the home has NO inspection report (132-137 say "No inspection report yet"). Should say there is none.
+- 508 "show my claim checklist" refused (relevance), 510 refused, 512 "checklist for my water damage claim" dead end (a water-damage DRAFT claim exists), 509/513 "Choose a claim first", 511 clarification. CLAIM_CHECKLIST_VIEW 0/6.
+- 514-519 briefing: "82 updates in your latest briefing, 82 not yet seen" — overwhelming count; "my briefing settings" gets the briefing, not settings.
+- 520-525 risk mitigation: "No loss-prevention plan has been prepared yet" for every question.
+- 526-531 coverage review: "More policy evidence is needed / The available record does not support a determination..." — but 35-40 say "Your verified policy is on file". CONTRADICTION + legalistic copy.
+- 532-537 financing: "About 55.86% equity ($405,000) on a home valued near $725,000" — false precision (55.86% vs "about"); same card for "can i afford a kitchen remodel", "heloc vs loan".
+- 538-543 permits: "No permits are recorded" (while 424-428 talk about a deck-repair renovation project).
+- 544-549 community: "Nothing to show for Plainsboro Township right now" (data).
+- 556-561 environment: full report for "is it going to freeze tonight", "air quality today" — no direct answer up top.
+- 563 "we are expecting a baby how should we prepare the house" -> "moving plan for this home". WRONG plan type. 564/567 generic -> moving plan.
+- 568-573 HOME_CHANGE_SUMMARY: "summarize updates from the last 30 days" / "anything change this month" lead with "Recorded Mar 14 / Purchased QA Retest Heater" — 9-month-old item, window ignored. Test-data names ("QA Retest Heater") surface to the homeowner.
+- BUYER FAMILY (574-610+) run on an OWNED home (94 Ashford Dr, not in buyer mode): mostly dead ends / did-you-mean / "0 open buyer tasks". Not a fair test of buyer routing — should be re-run on a home in buyer mode (324 Hemley Trl?). Notable: 586 "which documents are missing for closing" -> "2 claims are recorded, but none of them lists a..." (claims answer for a closing-docs question). 588/589/591 new refusal copy "Let's make sure I answer the right home question / The prepared response may address a different...".
+- Session expired a THIRD time at prompt 633 (page landed on /dashboard). Resumed same conversation.
+- 627 "where is my mortgage underwriting" -> dead end + "General guidance — not based on your home record: 12 Factors That Will Affect Property Value" — IRRELEVANT general-guidance card (property value for a mortgage-underwriting question). BUG in generalGuidanceCard selection.
+- 613/615 buyer task update -> clarification about "change a maintenance task" (cross-family misroute).

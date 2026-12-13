@@ -1,0 +1,112 @@
+# Ask Cozy browser run — 2026-12-13
+
+**Where:** production, contracttocozy.com, home 94 Ashford Dr (owner home, not in buyer mode), signed in as the test owner.
+**What:** all 704 prompts in `apps/backend/tests/fixtures/askRoutingCorpus.js` (the "690" sweep corpus, now 704 / 111 operations), plus 35 prompts quoted in `docs/architecture/ASK_COZY_NATURAL_LANGUAGE_FREE_FORM_PROMPTS_AUDIT.md`. All in **one Ask conversation** (739 turns).
+**How graded:** by the visible answer text (first lines of each reply). No API traces, so "routed to X" is inferred from the card shown. No write was confirmed; every command stopped at its preview.
+
+## 1. Headline numbers
+
+| Outcome (by reply type) | All 704 | Excluding the 126 buyer-journey prompts (580) |
+| :--- | ---: | ---: |
+| Showed an answer card | 528 (75%) | 511 (88%) |
+| "Nothing in your home record answers this" | 71 | 27 |
+| "Which of these did you mean?" | 65 | 18 |
+| "What would you like to focus on?" | 20 | 12 |
+| Refused by relevance check ("I'm not sure that answers…", "Let's make sure I answer the right home question") | 14 | 10 |
+| Broken (timeout, "saved response can't be displayed", "Needed details: inventory_itemId") | 5 | 5 |
+
+"Showed an answer card" is **not** "answered correctly". About a fifth of those cards are the right tool giving a generic answer that ignores the question (section 3). Buyer-journey prompts were run on an owner home, so their 0/6 scores are expected and do not prove buyer routing is broken (section 6).
+
+**Operations with 0 of 6 answered (non-buyer):** `PROPERTY_BRIEF_COMMAND`.
+**Under 4 of 6 (non-buyer):** `OPERATIONAL_WORK_UPDATE` 2/6, `SELLER_PREP_ITEM_DECISION` 2/6, `INSPECTION_NEGOTIATION_PACKAGE` 2/6, `CLAIM_CHECKLIST_VIEW` 2/6, `HVAC_PREFERENCE_SAVE` 2/6, `MAINTENANCE_FORECAST` 3/6, `INTELLIGENCE_ENVELOPE_QUERY` 3/6, `REFINANCE_COMMAND` 3/6, `HOME_DEADLINE_MONITOR` 3/6, `RESERVE_FUND_COMMAND` 3/6, `SAVED_RESULTS` 3/6.
+
+Pattern: **reads mostly work; commands mostly don't.** Almost every family that failed is a command or decision ("skip the paint item", "snooze that task", "share my brief", "remember I prefer a heat pump").
+
+## 2. Bugs (fix first)
+
+1. **Internal field name shown to the homeowner.** "replace my furnace", "Is my AC unit still good?", "how is my furnace doing" → "I need one more detail before preparing that change … Needed details: inventory_itemId." A read question gets write-command copy, and a furnace is recorded.
+2. **Fresh answer shown as incompatible.** "change my reserve fund contribution" → "This saved response can't be displayed / isn't compatible with the current Ask experience."
+3. **Timeouts.** "what do i spend on the house each month" and "what is the cost of ownership for my home" → "Ask timed out" (same operation answered other phrasings in ~5 s).
+4. **Water heater missing from the capital timeline.** "what does a replacement water heater cost", "if the water heater has to go in 3 years…", "what has been allocated to the water heater" → "I don't see a water heater in your capital timeline" / "no reserve line". Inventory has a Water Heater installed Jun 2016.
+5. **Water-heater repair/replace card has no verdict.** Every water-heater question renders starting at "Modeled decision inputs"; the "<Item> — Replace now/soon" headline is missing.
+6. **Irrelevant general-guidance card.** "where is my mortgage underwriting" → dead end plus "General guidance: 12 Factors That Will Affect Property Value".
+7. **Task titles keep the command words.** "put dryer vent cleaning on my list" creates a task titled "Put dryer vent cleaning on my list"; "new maintenance task replace water filter" likewise.
+8. **Session expiry every ~45 minutes** of active use (hit 3 times). A long Ask session is cut off and lands on /login or /dashboard.
+
+## 3. Right tool, wrong answer (routing OK, question ignored)
+
+- "pet safe plants for my kitchen" → saved **Dining** set, first plant Peace Lily marked **Not pet-safe**. Room and pet constraint ignored; "recommend plants for the bedroom" / "office" give the same.
+- "will i need permits for a kitchen remodel" → answers about the project "QA renovation - deck repair".
+- "what flooring do i have", "what tile is in my bathroom", "list fixtures and suppliers" → the same 2-paint list.
+- "when will my roof need replacing" → general maintenance forecast led by "Filter Change".
+- "we are expecting a baby how should we prepare the house" → "moving plan for this home".
+- "summarize updates from the last 30 days" / "anything change at my house this month" → led by a March item ("Purchased QA Retest Heater").
+- "how much rent can i charge" → sell/hold/rent verdict with a $364,067 5-year outcome; no monthly rent figure up front.
+- "how much value does a new roof add", "compare solar vs heat pump upgrades" → "5 saved upgrade options… No options have calculated results yet".
+- "list completed projects", "what contractors am i working with" → "1 active project, 0 completed".
+- "how many bathrooms are there" → full home summary (while "how many bedrooms" gets "3 bedrooms").
+- "what are current mortgage rates" → asks what rate should trigger an alert; never states a rate. "tell me if mortgage rates fall below 6 percent" still asks for the threshold.
+- "is it going to freeze tonight", "air quality today" → full environment report, no direct answer.
+- "how much budget i need … over the next 5 years" → annual figure only.
+- "which tasks are snoozed" → the unfiltered 119-item list.
+- "what has the system noticed about my home" → **household access card** (misroute).
+
+## 4. The same facts disagree across answers
+
+- **Appliance condition:** status board "0 need action, 3 to monitor, 5 good"; failure-risk "1 critical, 1 high"; repair-or-replace says fridge, dishwasher, oven and washer are all "Replace now". Microwave and oven also show identical modeled numbers ($702 next repair, $439/yr risk).
+- **Roof replacement cost:** $11,500 ($8k–$15k) in the cost answer; $23,844, $14,135 and $13,560 in three funding-goal answers. "There is no reserve line for your roof" while funding goals are computed for it.
+- **How much is open:** landing "2 items need attention"; dashboard "31 open actions"; Home Actions "30"; maintenance "13 open"; Work overview "84" (later "131"); Home work items "119"; seller prep "119".
+- **Insurance:** policy comparison says "Your verified policy is on file"; coverage review says "More policy evidence is needed… does not support a determination".
+- **Budget Planner:** "is there a tool for budgeting repairs" → "Budget Planner is not available here / disabled, outside your rollout, or has failed…", while 8 budget questions are answered by the Budget Planner.
+- **Break-even:** label "CROSSOVER PROJECTED" over the headline "This home has already broken even".
+- **Export status:** "Your latest export, from Sep 4, has expired. Ask again in a moment."
+
+## 5. Commands and copy
+
+- **Commands that never reach a preview:** property brief (0/6), seller-prep item decisions (0/6 previews), HVAC preference save ("remember that i prefer a heat pump", "note that i want a quiet furnace" → dead ends; "set my hvac decision preference" → "Nothing to forget", intent still backwards), work-item commands ("snooze that task for a week", "postpone it until next month" → "Nothing in your home record answers this"), claim checklist ("checklist for my water damage claim" → dead end though a water-damage draft exists), refinance commands ("create a refinance what if at 5.5 percent" → clarification about creating a maintenance task).
+- **Pickers that ask the impossible:** "Choose a finding" / "Choose a report first" when the home has no inspection report. Maintenance reschedule says "Ask found more than one possible task" even for "reschedule the chimney sweep to may" (one chimney task exists). "mark the filter change as done" doesn't preselect "Replace furnace filters monthly". "new quote comparison for the deck" still asks "What service are the quotes for?". "start a guided plan for fixing my leaky roof" still asks what the plan should cover.
+- **Internal language shown to homeowners:** "work-item id", "finding id", "match id", "Use the exact item title and say waive, pursue, reopen, or unpursue", "inspection-report promotion gate", "outside your rollout", "the radar's actionable threshold" (every refinance answer's headline), "legal transition", "determination", "55.86% equity" (false precision).
+- **Wrong refusal wording for a command with no target:** "Nothing in your home record answers this" for "accept this action" / "postpone it until next month". It should say there is nothing in this conversation to act on.
+
+## 6. Buyer journey (126 prompts) — not a fair test here
+
+Run on an owner home not in buyer mode: 0/6 on 16 buyer operations. Most replies are dead ends or "Which of these did you mean?", which is defensible. Two are wrong regardless of mode: "which documents are missing for closing" → a **claims** answer ("2 claims are recorded…"); "change the due date on a closing item" → clarification about a maintenance task. **Re-run the buyer block on a home in buyer mode** (324 Hemley Trl, if it is one) before drawing conclusions.
+
+## 7. Audit-document checks (Rev 9 claims)
+
+| Audit claim | Result |
+| :--- | :--- |
+| Card-entry parity: "Show this home's records", "Show my claims" route by text | PASS |
+| Phase 1: unrecorded item named as spoken ("garage door", "stove") | PASS for garage door; "stove" matched the recorded Oven Range (fine). "Should I replace my dehumidifier?" → "Tell me which item you mean" instead of "I don't have a dehumidifier recorded" — FAIL |
+| Rev 9 #2: "a/c unit" reaches the HVAC branch | FAIL — "Is my AC unit still good?" → "Needed details: inventory_itemId" |
+| Phase 2 item 3 (stemming) not done | Confirmed: "replace my furnace" ≠ "replacing my furnace" (dead end) |
+| Hijacker guards: claim/export status questions are reads | PASS ("did my claim get approved", "has my export finished", "can i download my export yet") |
+| "What if I delay maintenance" → do-nothing simulation | PASS |
+| "what projects have i done on the house" (known misroute to upgrades) | Now reaches the timeline — PASS |
+| "am i insured by closing day" → buyer insurance | Reaches it ("No closing insurance has been recorded yet") — PASS on routing |
+| "Set my hvac decision preference" backwards intent | Still backwards ("Nothing to forget") |
+| Phase 4 follow-ups after a maintenance list: "What about the overdue ones?", "Which ones are urgent?" | Continue the list, but the headline still says "8 overdue and 5 due soon" — narrowing NOT verified |
+| "And the completed ones?" after maintenance and after Work overview | FAIL — refused ("I'm not sure that answers your question") both times |
+| "Which ones are high priority?" after Home Actions | FAIL — refused |
+| Topic-switch guard "What about the overdue taxes on my property?" | FAIL — continued the maintenance list |
+| Topic-switch guard "What about my mortgage rate?" | Partial — clarification about refinancing instead of the refinance answer |
+| "How about in the budget?" → new question | FAIL — refused |
+| "Which ones are covered by warranty?" → new question | PASS (warranty list) |
+| "approve the claim" / "can you submit my claim" | Picker "Use the exact claim title and say submit, move to under review, approve…" (2 drafts exist; no preview) |
+
+## 8. Suggested order of work
+
+1. The 8 bugs in section 2 (1, 2, 4, 5 and 6 are visible defects on common questions).
+2. Make one source of truth for appliance condition, roof cost and "how many open items" (section 4). These contradictions are the most damaging to trust.
+3. Command families: brief, seller-prep decisions, HVAC preference, work-item and claim-checklist commands. Match the named item instead of asking for exact titles or ids.
+4. Answer the question asked inside the right tool (section 3): filter by room, project, time window or field before showing the generic card.
+5. Phase 4 follow-ups: "completed", "high priority" and topic-switch guards fail live, despite passing unit tests.
+6. Remove internal terms from copy (section 5).
+7. Re-run the buyer block on a buyer-mode home.
+
+## Harness notes (for the next run)
+
+- The answer text is read from the last `<article>`; the composer is `textarea[placeholder^="Ask anything"]`. An inline form (e.g. "Find plants for a room") adds its own textarea, which swallowed prompts 306–310 until the selector was fixed; they were re-run.
+- Chrome throttles timers in a background tab to ~1/min. Use Web Worker timers.
+- The site CSP blocks fetching the corpus from GitHub; paste it in.
+- Re-sign-in every ~45 min; History reopens the same conversation.

@@ -45,6 +45,15 @@ function guidanceTokens(value: string): Set<string> {
   return new Set(value.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2 && !GUIDANCE_STOP_WORDS.has(token)));
 }
 
+/**
+ * One shared word is not relevance: "where is my mortgage underwriting" matched "12 Factors That Will Affect Property Value" on "mortgage" alone
+ * (browser run 2026-12-13). An article must share at least two of the question's words (or the only one) and cover at least half of them.
+ */
+export function isRelevantGuidanceOverlap(score: number, questionSize: number): boolean {
+  if (score <= 0 || questionSize <= 0) return false;
+  return score >= Math.min(2, questionSize) && score * 2 >= questionSize;
+}
+
 type GeneralGuidanceSource =
   | { kind: 'PUBLISHED_ARTICLE'; article: KnowledgeHubArticleListItem }
   | { kind: 'CURATED_CATALOG'; entry: AskGeneralGuidanceEntry };
@@ -65,7 +74,7 @@ async function approvedGeneralGuidance(message: string): Promise<GeneralGuidance
     const articleTokens = guidanceTokens(searchable);
     const score = [...question].filter((token) => articleTokens.has(token)).length;
     return { article, score };
-  }).filter(({ article, score }) => score > 0 && Boolean(article.excerpt?.trim() || article.subtitle?.trim()))
+  }).filter(({ article, score }) => isRelevantGuidanceOverlap(score, question.size) && Boolean(article.excerpt?.trim() || article.subtitle?.trim()))
     .sort((left, right) => right.score - left.score || Number(right.article.featured) - Number(left.article.featured) || left.article.sortOrder - right.article.sortOrder);
   if (ranked[0]?.article) return { kind: 'PUBLISHED_ARTICLE', article: ranked[0].article };
   const entry = selectAskGeneralGuidance(message);

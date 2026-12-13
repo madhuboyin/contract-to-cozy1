@@ -50,6 +50,43 @@ function hasValidCommandParameters(result: AskOperationResult): boolean {
   return true;
 }
 
+/** "inventory_itemId" (the entity resolver's slot spelling) -> "inventoryItemId" (the handler's parameter spelling). */
+function slotParameterKey(slot: string): string {
+  return slot.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+}
+
+/**
+ * The entity resolver only matches words in the message (MENTION_ONLY); the handler then does the authorized lookup. When the
+ * preview's own parameters carry the resolved id for that slot, the handler found the record and the slot is filled
+ * (browser run 2026-12-13: "replace my furnace" was blocked with "Needed details: inventory_itemId" though the furnace resolved).
+ */
+function resultCarriesSlot(result: AskOperationResult, slot: string): boolean {
+  const key = slotParameterKey(slot);
+  const roots = [result.parameters, (result.confirmation as { parameters?: unknown } | null | undefined)?.parameters];
+  const visit = (value: unknown, depth: number): boolean => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 2) return false;
+    for (const [entryKey, entryValue] of Object.entries(value as Record<string, unknown>)) {
+      if (entryKey === key && typeof entryValue === 'string' && entryValue.trim()) return true;
+      if (visit(entryValue, depth + 1)) return true;
+    }
+    return false;
+  };
+  return roots.some((root) => visit(root, 0));
+}
+
+const SLOT_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
+  propertyId: 'which home this is for',
+  inventoryItemId: 'which recorded item you mean',
+  maintenanceTaskId: 'which task you mean',
+  quoteId: 'which quote you mean',
+  decisionThreadId: 'which decision you mean',
+});
+
+/** Homeowner wording for a missing slot; never the internal field name. */
+export function describeMissingCommandSlot(slot: string): string {
+  return SLOT_DESCRIPTIONS[slotParameterKey(slot)] ?? 'a few more details';
+}
+
 function extractMissingCommandSlots(
   entityResolution: AskEntityResolutionResult | null | undefined,
   result: AskOperationResult,
@@ -57,7 +94,7 @@ function extractMissingCommandSlots(
   const missing: string[] = [];
   const entityMissing = (entityResolution as { missingSlots?: readonly string[] } | null | undefined)?.missingSlots ?? [];
   for (const slot of entityMissing) {
-    if (slot && !missing.includes(slot)) missing.push(slot);
+    if (slot && !missing.includes(slot) && !resultCarriesSlot(result, slot)) missing.push(slot);
   }
   const paramMissing = (result.parameters as { missingRequiredSlots?: readonly string[] } | undefined)?.missingRequiredSlots ?? [];
   for (const slot of paramMissing) {
@@ -170,8 +207,9 @@ export function gateUncertifiedCommandPreview(input: CommandPreviewAdmissionInpu
     return { result: input.result, verdict };
   }
 
-  const slotDetail = verdict.missingSlots.length > 0
-    ? ` Needed details: ${verdict.missingSlots.join(', ')}.`
+  const slotWords = [...new Set(verdict.missingSlots.map(describeMissingCommandSlot))];
+  const slotDetail = slotWords.length > 0
+    ? ` Tell me ${slotWords.join(' and ')}.`
     : '';
   return {
     verdict,
