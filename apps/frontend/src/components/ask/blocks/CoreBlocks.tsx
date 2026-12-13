@@ -245,7 +245,8 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
               )}
             >
               <span className={cn('h-1.5 w-1.5 rounded-full', isCaution ? 'bg-amber-600' : 'bg-emerald-600')} />
-              {isCaution ? 'Beyond Horizon' : 'Crossover Projected'}
+              {/* The label follows the headline: "already broken even" is not a projection (browser run 2026-12-13). */}
+              {isCaution ? 'Beyond Horizon' : /already broken even/i.test(block.title) ? 'Already Broken Even' : 'Crossover Projected'}
             </span>
           </div>
           <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>

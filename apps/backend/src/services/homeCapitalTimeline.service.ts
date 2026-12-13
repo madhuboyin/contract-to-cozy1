@@ -399,8 +399,7 @@ export class HomeCapitalTimelineService {
 
       // Home Digital Twin evidence for this inventory item, if any.
       const twinEvidence = twinEvidenceByItem.get(item.id);
-      // Installed date first: an item recorded with only its install date was aged at the 5-year fallback.
-      const age = ageInYears(item.installedOn ?? item.purchasedOn, 5);
+      const age = ageInYears(item.purchasedOn, 5);
 
       // Adjusted lifespan (Phase-3: apply climate/seasonal wear factor)
       const climateFactor = getClimateWearFactor(propertyState, timelineCat);

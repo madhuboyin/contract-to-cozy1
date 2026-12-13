@@ -84,3 +84,12 @@ test('the tool discovery answer passes the full trust pipeline, relevance check 
   assert.equal(validation.result.clarification ?? null, null);
   assert.ok(validation.result.blocks.some((block) => block.id === 'capability-matches'));
 });
+
+test('a named tool whose Ask read answers it is offered here, not reported unavailable (browser run 2026-12-13, Budget Planner)', async () => {
+  const result = await capabilityResult('user-1', null, 'is there a tool for budgeting repairs', { availability: adapterFor(['material-specs']) });
+  assert.equal(result.status, 'ANSWERED');
+  assert.equal(result.reasonCode, 'CAPABILITY_ANSWERED_IN_ASK');
+  assert.match(result.blocks[0].title, /^Yes — I can do the .+ here$/);
+  assert.match(result.blocks[0].body, /Show my budget planner/);
+  assert.doesNotMatch(JSON.stringify(result.blocks), /rollout|launch-readiness/);
+});

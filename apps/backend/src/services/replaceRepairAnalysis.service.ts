@@ -1,3 +1,4 @@
+import { expectedLifeYears, lifecycleStartDate } from './itemLifecycle';
 import {
   InventoryItemCondition,
   Prisma,
@@ -190,6 +191,13 @@ function inferDefaults(category: string, name: string): ItemDefaults {
     if (normalizedName.includes('fridge') || normalizedName.includes('refrigerator')) {
       return { lifespanYears: 13, typicalRepairCostCents: 70000, typicalReplacementCostCents: 180000 };
     }
+    // Distinct repair and replacement costs, so a microwave and an oven no longer show identical modeled numbers.
+    if (normalizedName.includes('microwave')) {
+      return { lifespanYears: 9, typicalRepairCostCents: 20000, typicalReplacementCostCents: 45000 };
+    }
+    if (/\b(?:oven|range|stove|cooktop)\b/.test(normalizedName)) {
+      return { lifespanYears: 15, typicalRepairCostCents: 40000, typicalReplacementCostCents: 160000 };
+    }
     if (normalizedName.includes('washer') || normalizedName.includes('dryer')) {
       return { lifespanYears: 11, typicalRepairCostCents: 52000, typicalReplacementCostCents: 145000 };
     }
@@ -304,6 +312,7 @@ export class ReplaceRepairService {
         condition: true,
         installedOn: true,
         purchasedOn: true,
+        assetType: true,
         lastServicedOn: true,
         purchaseCostCents: true,
         replacementCostCents: true,
@@ -364,8 +373,9 @@ export class ReplaceRepairService {
     const riskTolerance: RiskTolerance = overrides?.riskTolerance ?? 'MEDIUM';
     const usageIntensity: UsageIntensity = overrides?.usageIntensity ?? 'MEDIUM';
 
-    const defaults = inferDefaults(item.category, item.name);
-    const ageYearsRaw = ageYearsFromDate(item.purchasedOn);
+    // Age and expected life come from the shared lifecycle reading, so this verdict agrees with the Status Board and failure risk.
+    const defaults = { ...inferDefaults(item.category, item.name), lifespanYears: expectedLifeYears(item) };
+    const ageYearsRaw = ageYearsFromDate(lifecycleStartDate(item));
     const ageYears = ageYearsRaw !== undefined ? Math.max(0, Math.round(ageYearsRaw)) : undefined;
 
     const inferredRemainingYears = ageYears !== undefined ? Math.max(0, defaults.lifespanYears - ageYears) : Math.round(defaults.lifespanYears * 0.5);
@@ -463,9 +473,16 @@ export class ReplaceRepairService {
     const repairToReplaceRatio =
       estimatedReplacementCostCents > 0 ? estimatedNextRepairCostCents / estimatedReplacementCostCents : 0;
 
+    // "Replace now" needs the item past its expected life, or repeated/costly repairs near the end of it. Age-driven failure probability
+    // alone gives at most "Replace soon", the same stage the Status Board calls "monitor" (browser run 2026-12-13).
+    // The repair-to-replacement cost ratio counts only when the repair estimate is this item's own (its repair history or the homeowner's
+    // number): the category defaults alone put every appliance above 0.35, so all of them read "Replace now" near the end of their life.
+    const pastExpectedLife = overrides?.expectedRemainingYears == null && ageYears !== undefined && ageYears >= defaults.lifespanYears;
+    const repairEstimateFromEvidence = overrides?.estimatedNextRepairCostCents != null || repairEventCountLast30Months > 0;
     let verdict: ReplaceRepairVerdict = ReplaceRepairVerdict.REPAIR_AND_MONITOR;
     if (
-      remainingYears <= 2 && (repairEventCountLast30Months >= 2 || repairToReplaceRatio >= 0.35 || failureProb >= 0.65)
+      (pastExpectedLife && (failureProb >= 0.5 || repairEventCountLast30Months >= 1))
+      || (remainingYears <= 2 && (repairEventCountLast30Months >= 2 || (repairEstimateFromEvidence && repairToReplaceRatio >= 0.35)))
     ) {
       verdict = ReplaceRepairVerdict.REPLACE_NOW;
     } else if (

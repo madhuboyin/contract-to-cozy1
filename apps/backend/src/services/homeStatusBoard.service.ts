@@ -1,3 +1,4 @@
+import { expectedLifeYears } from './itemLifecycle';
 import { prisma } from '../lib/prisma';
 import { RISK_ASSET_CONFIG } from '../config/risk-constants';
 import { APIError } from '../middleware/error.middleware';
@@ -521,6 +522,108 @@ export async function invalidateStatusForInventoryItem(propertyId: string, inven
 // computeStatuses
 // ---------------------------------------------------------------------------
 
+/**
+ * The computed condition of one board item: the rule computeStatuses persists, as a pure function so a read-only view can apply the current
+ * rule to a row whose stored status is old (browser run 2026-12-13: the board said "0 need action" while failure risk and repair-or-replace
+ * flagged the same appliances).
+ */
+export function deriveHomeItemStatus(input: {
+  inventoryItem: { name: string } | null;
+  assetType: string | null;
+  inventoryCategory: string | null;
+  installDate: Date | null;
+  now: Date;
+  allWarranties: { expiryDate?: Date | null }[];
+  maintenanceTasks: { priority: string | null; nextDueDate: Date | null }[];
+  twinEvidence: TwinInstallEvidence | undefined;
+}): { condition: HomeItemCondition; recommendation: HomeItemRecommendation; reasons: { code: string; detail: string }[]; derivedConfidence: 'HIGH' | 'MEDIUM' | 'LOW' | null } {
+  const { assetType, inventoryCategory, installDate, now, allWarranties, maintenanceTasks, twinEvidence } = input;
+  const item = { inventoryItem: input.inventoryItem };
+  // The shared expected-life table (itemLifecycle.ts), so this condition agrees with failure risk and repair-or-replace.
+  const expectedLife = item.inventoryItem
+    ? expectedLifeYears({ name: item.inventoryItem.name, assetType, category: inventoryCategory })
+    : getExpectedLife(assetType, inventoryCategory);
+  const hasInstallDate = Boolean(installDate);
+  const ageYears = installDate
+    ? (now.getTime() - installDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+    : 0;
+  const eolRatio = expectedLife > 0 ? ageYears / expectedLife : 0;
+
+  const warrantyInfo = getWarrantyStatus(allWarranties);
+
+  // Check for overdue urgent maintenance
+  const hasOverdueUrgent = maintenanceTasks.some(
+    (t) => t.nextDueDate && new Date(t.nextDueDate) < now && (t.priority === 'HIGH' || t.priority === 'URGENT')
+  );
+
+  // Compute condition
+  const reasons: { code: string; detail: string }[] = [];
+  let condition: HomeItemCondition = 'GOOD';
+
+  if (!hasInstallDate) {
+    reasons.push({ code: 'MISSING_INSTALL_DATE', detail: 'Purchase date is empty' });
+  }
+
+  if (twinEvidence?.hasConflict) {
+    condition = condition === 'GOOD' ? 'MONITOR' : condition;
+    reasons.push({
+      code: 'HOME_RECORD_CONFLICT',
+      detail: `Your Home Record has two different purchase dates on file for ${twinEvidence.componentLabel} — confirm which is right`,
+    });
+  }
+
+  if (hasOverdueUrgent) {
+    condition = 'ACTION_NEEDED';
+    reasons.push({ code: 'OVERDUE_MAINTENANCE', detail: 'Overdue urgent maintenance task' });
+  }
+
+  if (hasInstallDate && warrantyInfo.status === 'expired' && eolRatio >= 0.8) {
+    condition = 'ACTION_NEEDED';
+    reasons.push({ code: 'WARRANTY_EXPIRED_EOL', detail: 'Warranty expired and nearing end of life' });
+  }
+
+  if (hasInstallDate && eolRatio >= 1.0 && condition !== 'ACTION_NEEDED') {
+    condition = 'ACTION_NEEDED';
+    reasons.push({ code: 'PAST_EOL', detail: `Past expected life (${expectedLife}yr)` });
+  } else if (hasInstallDate && eolRatio >= 0.8 && condition === 'GOOD') {
+    condition = 'MONITOR';
+    reasons.push({ code: 'NEARING_EOL', detail: `${Math.round(eolRatio * 100)}% of expected life` });
+  }
+
+  if (warrantyInfo.status === 'expiring_soon' && condition === 'GOOD') {
+    condition = 'MONITOR';
+    reasons.push({ code: 'WARRANTY_EXPIRING', detail: 'Warranty expiring within 60 days' });
+  }
+
+  if (condition === 'GOOD' && hasInstallDate) {
+    reasons.push({ code: 'ALL_CLEAR', detail: 'No issues detected' });
+  }
+
+  // Compute recommendation
+  let recommendation: HomeItemRecommendation = 'OK';
+  if (condition === 'ACTION_NEEDED' && eolRatio >= 0.8) {
+    recommendation = 'REPLACE_SOON';
+  } else if (condition === 'ACTION_NEEDED') {
+    recommendation = 'REPAIR';
+  } else if (condition === 'MONITOR' && eolRatio >= 0.8) {
+    recommendation = 'REPLACE_SOON';
+  }
+
+  // Home Digital Twin evidence quality, when available. Conflicting
+  // records lower confidence regardless of anything else computed above;
+  // a twin-reported/verified date raises it. No twin signal leaves the
+  // field at its existing value rather than resetting to MEDIUM.
+  const derivedConfidence: 'HIGH' | 'MEDIUM' | 'LOW' | null = twinEvidence
+    ? twinEvidence.hasConflict
+      ? 'LOW'
+      : twinEvidence.isReported
+        ? 'HIGH'
+        : 'MEDIUM'
+    : null;
+
+  return { condition, recommendation, reasons, derivedConfidence };
+}
+
 export async function computeStatuses(propertyId: string): Promise<void> {
   const homeItems = await prisma.homeItem.findMany({
     where: { propertyId },
@@ -572,84 +675,9 @@ export async function computeStatuses(propertyId: string): Promise<void> {
     // Home Digital Twin evidence may explain conflicts, but it must not supply
     // lifecycle age when the canonical purchase date is missing.
     const twinEvidence = twinByInventoryItemId.get(item.inventoryItemId);
-    const expectedLife = getExpectedLife(assetType, inventoryCategory);
-    const hasInstallDate = Boolean(installDate);
-    const ageYears = installDate
-      ? (now.getTime() - installDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
-      : 0;
-    const eolRatio = expectedLife > 0 ? ageYears / expectedLife : 0;
-
-    const warrantyInfo = getWarrantyStatus(allWarranties);
-
-    // Check for overdue urgent maintenance
-    const hasOverdueUrgent = maintenanceTasks.some(
-      (t) => t.nextDueDate && new Date(t.nextDueDate) < now && (t.priority === 'HIGH' || t.priority === 'URGENT')
-    );
-
-    // Compute condition
-    const reasons: { code: string; detail: string }[] = [];
-    let condition: HomeItemCondition = 'GOOD';
-
-    if (!hasInstallDate) {
-      reasons.push({ code: 'MISSING_INSTALL_DATE', detail: 'Purchase date is empty' });
-    }
-
-    if (twinEvidence?.hasConflict) {
-      condition = condition === 'GOOD' ? 'MONITOR' : condition;
-      reasons.push({
-        code: 'HOME_RECORD_CONFLICT',
-        detail: `Your Home Record has two different purchase dates on file for ${twinEvidence.componentLabel} — confirm which is right`,
-      });
-    }
-
-    if (hasOverdueUrgent) {
-      condition = 'ACTION_NEEDED';
-      reasons.push({ code: 'OVERDUE_MAINTENANCE', detail: 'Overdue urgent maintenance task' });
-    }
-
-    if (hasInstallDate && warrantyInfo.status === 'expired' && eolRatio >= 0.8) {
-      condition = 'ACTION_NEEDED';
-      reasons.push({ code: 'WARRANTY_EXPIRED_EOL', detail: 'Warranty expired and nearing end of life' });
-    }
-
-    if (hasInstallDate && eolRatio >= 1.0 && condition !== 'ACTION_NEEDED') {
-      condition = 'ACTION_NEEDED';
-      reasons.push({ code: 'PAST_EOL', detail: `Past expected life (${expectedLife}yr)` });
-    } else if (hasInstallDate && eolRatio >= 0.8 && condition === 'GOOD') {
-      condition = 'MONITOR';
-      reasons.push({ code: 'NEARING_EOL', detail: `${Math.round(eolRatio * 100)}% of expected life` });
-    }
-
-    if (warrantyInfo.status === 'expiring_soon' && condition === 'GOOD') {
-      condition = 'MONITOR';
-      reasons.push({ code: 'WARRANTY_EXPIRING', detail: 'Warranty expiring within 60 days' });
-    }
-
-    if (condition === 'GOOD' && hasInstallDate) {
-      reasons.push({ code: 'ALL_CLEAR', detail: 'No issues detected' });
-    }
-
-    // Compute recommendation
-    let recommendation: HomeItemRecommendation = 'OK';
-    if (condition === 'ACTION_NEEDED' && eolRatio >= 0.8) {
-      recommendation = 'REPLACE_SOON';
-    } else if (condition === 'ACTION_NEEDED') {
-      recommendation = 'REPAIR';
-    } else if (condition === 'MONITOR' && eolRatio >= 0.8) {
-      recommendation = 'REPLACE_SOON';
-    }
-
-    // Home Digital Twin evidence quality, when available. Conflicting
-    // records lower confidence regardless of anything else computed above;
-    // a twin-reported/verified date raises it. No twin signal leaves the
-    // field at its existing value rather than resetting to MEDIUM.
-    const derivedConfidence: 'HIGH' | 'MEDIUM' | 'LOW' | null = twinEvidence
-      ? twinEvidence.hasConflict
-        ? 'LOW'
-        : twinEvidence.isReported
-          ? 'HIGH'
-          : 'MEDIUM'
-      : null;
+    const { condition, recommendation, reasons, derivedConfidence } = deriveHomeItemStatus({
+      inventoryItem: item.inventoryItem ? { name: item.inventoryItem.name } : null, assetType, inventoryCategory, installDate, now, allWarranties, maintenanceTasks, twinEvidence,
+    });
 
     // Only update if values changed
     const changed =
@@ -775,7 +803,7 @@ export async function listBoard(propertyId: string, query: ListBoardQuery, userI
         linkedWarranties: { select: { id: true, expiryDate: true, providerName: true } },
         maintenanceTasks: {
           where: { status: { not: 'COMPLETED' as const } },
-          select: { id: true },
+          select: { id: true, priority: true, nextDueDate: true },
         },
         room: { select: { id: true, name: true } },
       },
@@ -818,10 +846,35 @@ export async function listBoard(propertyId: string, query: ListBoardQuery, userI
     }
   }));
 
+  // A read-only view writes nothing, so a row whose stored status is older than a day (or never computed) is shown with the current rule
+  // applied in memory; the stored row is refreshed by the page's load or the explicit recompute. An owner override still wins.
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const isStale = (status: (typeof homeItems)[number]['status']) => !status?.computedAt || status.computedAt < staleBefore;
+  const twinForStale = options.readOnly && homeItems.some((item) => item.inventoryItem && isStale(item.status))
+    ? await loadTwinInstallEvidence(propertyId)
+    : null;
+  const freshDerived = (item: (typeof homeItems)[number]) => {
+    if (!twinForStale || !item.inventoryItem || !isStale(item.status)) return null;
+    return deriveHomeItemStatus({
+      inventoryItem: { name: item.inventoryItem.name },
+      assetType: item.inventoryItem.assetType,
+      inventoryCategory: item.inventoryItem.category,
+      installDate: item.status?.overrideInstalledAt ?? item.inventoryItem.purchasedOn ?? null,
+      now,
+      allWarranties: item.inventoryItem.linkedWarranties ?? [],
+      maintenanceTasks: item.inventoryItem.maintenanceTasks ?? [],
+      twinEvidence: item.inventoryItemId ? twinForStale.get(item.inventoryItemId) : undefined,
+    });
+  };
+
   const items = homeItems.map((item) => {
     const s = item.status;
-    const effectiveCondition = s?.overrideCondition ?? s?.computedCondition ?? 'GOOD';
-    const effectiveRecommendation = s?.overrideRecommendation ?? s?.computedRecommendation ?? 'OK';
+    const derived = freshDerived(item);
+    const computedCondition = derived?.condition ?? s?.computedCondition ?? null;
+    const computedRecommendation = derived?.recommendation ?? s?.computedRecommendation ?? null;
+    const effectiveCondition = s?.overrideCondition ?? computedCondition ?? 'GOOD';
+    const effectiveRecommendation = s?.overrideRecommendation ?? computedRecommendation ?? 'OK';
 
     // Display name
     let displayName = item.displayName || '';
@@ -889,10 +942,10 @@ export async function listBoard(propertyId: string, query: ListBoardQuery, userI
       installDate: installDate?.toISOString() ?? null,
       condition: effectiveCondition,
       recommendation: effectiveRecommendation,
-      computedCondition: s?.computedCondition ?? null,
-      computedRecommendation: s?.computedRecommendation ?? null,
-      computedReasons: (s?.computedReasonJson as any[]) ?? [],
-      computedAt: s?.computedAt?.toISOString() ?? null,
+      computedCondition,
+      computedRecommendation,
+      computedReasons: derived?.reasons ?? (s?.computedReasonJson as any[]) ?? [],
+      computedAt: derived ? now.toISOString() : s?.computedAt?.toISOString() ?? null,
       overrideCondition: s?.overrideCondition ?? null,
       overrideRecommendation: s?.overrideRecommendation ?? null,
       overrideNotes: s?.overrideNotes ?? null,

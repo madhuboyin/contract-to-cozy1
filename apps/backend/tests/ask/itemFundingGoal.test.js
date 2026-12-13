@@ -186,6 +186,8 @@ test('handler: the owner prompt gets cost, set-aside, monthly need and the addit
   assert.match(summary.body, /in 5 years/);
   assert.match(summary.body, /\$2,000 of your reserve|\$2,000 /);
   assert.match(summary.body, /60 months/);
+  // Browser run 2026-12-13: the grown figure names today's cost and the date it is grown to, so it reconciles with the replacement-cost answer.
+  assert.match(summary.body, /in today’s dollars, grown to .+ at about [\d.]+% a year/);
   const steps = result.blocks.find((b) => b.id === 'item-funding-steps');
   assert.deepEqual(steps.rows.map((r) => r.id), ['cost', 'set-aside', 'still', 'months', 'needed', 'current', 'additional']);
   assert.ok(result.blocks.some((b) => b.type === 'BOUNDARY'));

@@ -55,7 +55,7 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
   const questions = review.questions.slice(0, 3);
   const stateTitle = review.overallState === 'CONFLICTED' ? 'A policy detail needs to be resolved'
     : review.overallState === 'HEALTHY_SCOPED' ? 'No question within the reviewed fields'
-      : review.scopeStatus === 'UNSUPPORTED' ? 'More policy evidence is needed'
+      : review.scopeStatus === 'UNSUPPORTED' ? (review.policyTerm ? 'Your policy is on file, but its key details aren’t confirmed yet' : 'I need your policy details to review your coverage')
         : `${questions.length} question${questions.length === 1 ? '' : 's'} to review`;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'coverage-review-summary', title: stateTitle,
@@ -63,7 +63,9 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
       review.overallState === 'CONFLICTED' ? 'A newly uploaded policy document disagrees with what is already confirmed on file. Resolve which value is correct before relying on this review.'
         : review.scopeStatus === 'SUPPORTED' ? 'Scope: the confirmed deductible, policy form, dwelling limit and liability limit.'
           : review.scopeStatus === 'PARTIAL' ? 'Scope: only the confirmed fields shown below; other policy language was not determined.'
-            : 'The available record does not support a determination within this limited reviewed field set.',
+            // Browser run 2026-12-13: "does not support a determination" read as contradicting "Your verified policy is on file". A policy can be on file
+            // while the four details this review checks are not yet confirmed; say which.
+            : 'This review checks four details from your policy: the deductible, the policy form, the dwelling limit and the liability limit. None of them is confirmed yet, so there is nothing to review.',
       review.policyTerm ? `${review.policyTerm.insurancePolicy.carrierName}, policy ${review.policyTerm.insurancePolicy.policyNumber}${review.policyTerm.sourceDocument?.title ? `, from ${review.policyTerm.sourceDocument.title}` : ', no source document linked'}.` : null,
       `Prepared ${humanDate(new Date(review.generatedAt))}${read.isCurrent ? '' : ', and out of date: the policy facts have changed since'}.`,
       pendingFactCount > 0 ? `${pendingFactCount} ${pendingFactCount === 1 ? 'detail' : 'details'} read from your policy ${pendingFactCount === 1 ? 'is' : 'are'} waiting for you to confirm; the review uses only confirmed details.` : null,

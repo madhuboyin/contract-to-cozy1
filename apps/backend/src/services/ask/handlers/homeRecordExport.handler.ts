@@ -247,7 +247,11 @@ export function homeRecordExportStatusFromRows(input: readonly ExportRow[], now:
     blocks: [
       {
         type: 'SUMMARY', id: 'home-record-export-status-summary', title: headline.replace(/\.$/, ''), body: headline, headline,
-        supportLine: latest.status === 'READY' ? 'Download it below. Only you can download it.' : latest.status === 'FAILED' ? 'Ask to export again to try once more.' : 'Ask again in a moment.',
+        // "Ask again in a moment" is only for an export still being prepared; an expired one needs a new export (browser run 2026-12-13).
+        supportLine: latest.status === 'READY' ? 'Download it below. Only you can download it.'
+          : latest.status === 'FAILED' ? 'Ask to export again to try once more.'
+            : latest.status === 'EXPIRED' ? 'Downloads are kept for a limited time. Ask to export your home record again for a new copy.'
+              : 'Ask again in a moment.',
         tone: latest.status === 'FAILED' ? 'CAUTION' : 'DEFAULT', actions: latest.status === 'PENDING' || latest.status === 'GENERATING' ? [statusAction] : [],
       },
       {

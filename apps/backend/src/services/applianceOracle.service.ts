@@ -1,5 +1,6 @@
 // apps/backend/src/services/applianceOracle.service.ts
 
+import { expectedLifeYears } from './itemLifecycle';
 import { GoogleGenAI } from "@google/genai";
 import { executeGovernedAIRequest, resolveGovernedAIModel } from './ai/aiRequestGovernance.service';
 import { prisma } from '../lib/prisma';
@@ -236,7 +237,8 @@ export class ApplianceOracleService {
 
     // Get lifespan data
     const lifespanData = this.getLifespanData(applianceName);
-    const expectedLife = lifespanData.avgLife;
+    // The shared expected-life table (itemLifecycle.ts), so this risk agrees with the Status Board and repair-or-replace.
+    const expectedLife = expectedLifeYears({ name: applianceName, category: 'APPLIANCE' });
     const category = lifespanData.category;
 
     // Calculate remaining life and failure risk

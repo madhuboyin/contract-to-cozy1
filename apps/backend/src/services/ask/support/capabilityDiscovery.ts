@@ -1,4 +1,5 @@
 // Ask handler support: capabilityDiscovery. Moved out of askHandlerSupport.ts unchanged (FRD v1.110); that file re-exports these modules.
+import { ASK_ADVERTISED_CARD_READ_CAPABILITY_IDS, CARD_ENTRY_BINDINGS } from '../askCapabilityBindings';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { buildCapabilityCatalog, canonicalCapabilityRegistry, matchCapabilityGoal, type CapabilityCatalogItem } from '../../../productFramework/capabilities';
@@ -56,6 +57,28 @@ export async function capabilityResult(
 
   if (requestedUnavailable) {
     const capability = canonicalCapabilityRegistry.getById(strongest.capabilityId)!;
+    // A tool whose page is not offered may still be answered here in Ask (browser run 2026-12-13: "Budget Planner is not available here" while
+    // eight budget questions were answered by it). Say so, with the question that reaches it.
+    // Only the reviewed advertised card reads: their Ask operation is that tool (the 'documents' card, for example, lists documents but does not scan).
+    const askEquivalent = (ASK_ADVERTISED_CARD_READ_CAPABILITY_IDS as readonly string[]).includes(capability.id)
+      ? (CARD_ENTRY_BINDINGS as Record<string, { operationId: string; message: string }>)[capability.id]
+      : undefined;
+    if (askEquivalent) {
+      return {
+        status: 'ANSWERED',
+        reasonCode: 'CAPABILITY_ANSWERED_IN_ASK',
+        contextVersion: catalog.registryVersion,
+        blocks: [{
+          type: 'SUMMARY',
+          id: 'requested-capability-in-ask',
+          title: `Yes — I can do the ${capability.presentation.label} here`,
+          body: `Ask “${askEquivalent.message}”, or ask your question directly, and I’ll answer it in this conversation from your home record.`,
+          tone: 'DEFAULT',
+          actions: [],
+        }],
+        suggestions: [],
+      };
+    }
     const decision = availability.resolve(capability.id, userId);
     const workflowOnly = capability.destination.workflowOnly;
     return {
@@ -67,8 +90,8 @@ export async function capabilityResult(
         id: 'requested-capability-unavailable',
         title: `${capability.presentation.label} is not available here`,
         body: workflowOnly
-          ? 'This capability is offered only from an eligible home workflow where the required source context is present. I will not provide a stale or non-launchable shortcut.'
-          : 'This capability is currently disabled, outside your rollout, or has failed a launch-readiness check. I will not recommend a tool that cannot be opened safely.',
+          ? 'This tool opens only from inside the home task it belongs to. Ask about that task and I’ll offer it there.'
+          : 'This tool isn’t open to your account right now, so I won’t point you to it.',
         tone: 'CAUTION',
         actions: [],
       }],

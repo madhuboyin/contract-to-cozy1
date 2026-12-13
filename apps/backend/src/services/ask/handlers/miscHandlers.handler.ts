@@ -193,11 +193,12 @@ export function hvacConditionReadResult(
   canStartDecision: boolean,
   now: Date = new Date(),
 ): AskOperationResult {
-  const since = item.installedOn ?? item.purchasedOn;
+  // The purchase date is the canonical lifecycle date (f5d0c61b), as on the Status Board and in failure risk.
+  const since = item.purchasedOn;
   const ageYears = since ? Math.max(0, Math.floor((now.getTime() - since.getTime()) / (365.25 * 86_400_000))) : null;
   const condition = item.condition && item.condition !== 'UNKNOWN' ? item.condition.toLowerCase().replace(/_/g, ' ') : null;
   const facts = [
-    ageYears !== null ? `about ${ageYears} year${ageYears === 1 ? '' : 's'} old (${item.installedOn ? 'installed' : 'bought'} ${since!.getFullYear()})` : null,
+    ageYears !== null ? `about ${ageYears} year${ageYears === 1 ? '' : 's'} old (bought ${since!.getFullYear()})` : null,
     condition ? `recorded condition ${condition}` : null,
   ].filter(Boolean);
   const body = facts.length

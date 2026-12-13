@@ -13,6 +13,7 @@ import { homeReserveFundService } from '../../homeReserveFund.service';
 import { HomeCapitalTimelineService, capitalCategoryDefault } from '../../homeCapitalTimeline.service';
 import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofTimelineItem } from '../support/profileRoof';
 import { growthRateOf } from '../support/capitalTimelineCost';
+import { itemCostBases, yearsBetween } from '../support/itemCost';
 import { humanDate, money } from '../askFormatting';
 import { ensurePropertyAccess, isCapitalTimelineAnalysisStale } from '../askHandlerSupport';
 import { inventoryAddItemAction } from './inventoryAskActions';
@@ -122,8 +123,20 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
 
   const names = list(plan.items.map((item) => item.name));
   const when = target ? target.label : `around ${humanDate(plan.planningDate)}`;
+  // Today's money through the same shared function the replacement-cost answer uses, so the two answers show one cost and the date it is
+  // grown to (browser run 2026-12-13: $11,500 there; $23,844, $14,135 and $13,560 here, with no way to see they were the same roof).
+  const roofDefault = capitalCategoryDefault('ROOF');
+  const today = matched.reduce((sum, item) => {
+    if (item.fromProfile === true) return { minCents: sum.minCents + roofDefault.costMinCents, maxCents: sum.maxCents + roofDefault.costMaxCents };
+    const bases = itemCostBases({ storedMinCents: item.estimatedCostMinCents ?? item.estimatedCostMaxCents ?? 0, storedMaxCents: item.estimatedCostMaxCents ?? item.estimatedCostMinCents ?? 0, windowStart: new Date(item.windowStart), windowEnd: new Date(item.windowEnd), growthRate, now });
+    return { minCents: sum.minCents + bases.today.minCents, maxCents: sum.maxCents + bases.today.maxCents };
+  }, { minCents: 0, maxCents: 0 });
+  const grownMonths = Math.round(yearsBetween(now, plan.planningDate) * 12);
   const sentences: string[] = [];
   sentences.push(`To replace ${plan.items.length > 1 ? 'these' : 'your'} ${names} ${target ? when : `${when}, when your home record expects it`}, plan on about ${dollars(plan.costAtTargetCents)}${plan.items.length === 1 ? ` (range ${dollars(plan.items[0].costMinAtTargetCents)}–${dollars(plan.items[0].costMaxAtTargetCents)})` : ''}.`);
+  if (grownMonths >= 6 && today.maxCents > 0) {
+    sentences.push(`That is ${today.minCents === today.maxCents ? dollars(today.minCents) : `${dollars(today.minCents)}–${dollars(today.maxCents)}`} in today’s dollars, grown to ${humanDate(plan.planningDate)} at about ${(growthRate * 100).toFixed(1).replace(/\.0$/, '')}% a year.`);
+  }
   if (plan.setAsideCents > 0) sentences.push(`About ${dollars(plan.setAsideCents)} of your reserve balance counts toward it, which leaves ${dollars(plan.stillToFundCents)} to fund.`);
   else sentences.push(`Nothing in your reserve balance counts toward it yet, so the whole ${dollars(plan.stillToFundCents)} is still to fund.`);
   if (plan.nearTerm) {

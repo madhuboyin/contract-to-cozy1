@@ -3,6 +3,7 @@
 // homeowner maintains; each item's share is the reserve fund's own split by cost, so the figure is labeled an estimate. The funding goal (a material
 // decision) answers how much MORE to save; this answers only what is already set aside.
 import { sourceRef } from '../composition/sourceAuthorization';
+import { PROFILE_ROOF_MESSAGE_PATTERN } from '../support/profileRoof';
 import { prisma } from '../../../lib/prisma';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
@@ -36,6 +37,14 @@ export async function itemReserveAllocationResult(userId: string, propertyId: st
   const matched = selectFundingItems(message, candidates);
   if (!matched.length) {
     const spoken = named[0] ?? null;
+    // The roof can be on the home profile without a reserve line; the funding goal still plans for it, so say that rather than only "no line".
+    if (spoken && PROFILE_ROOF_MESSAGE_PATTERN.test(message)) {
+      const profile = await prisma.property.findUnique({ where: { id: propertyId }, select: { roofReplacementYear: true } });
+      if (profile?.roofReplacementYear) {
+        return notice('ITEM_RESERVE_ROOF_ON_PROFILE_ONLY', 'item-reserve-no-item', 'Your reserve fund has no amount set aside for the roof yet',
+          `Your roof (replaced in ${profile.roofReplacementYear}) is on your home profile but not a line in your reserve fund, so none of the balance is assigned to it. Ask “how much should I save for my roof” for a savings target based on the same cost estimate.`, [sourceRef('HomeReserveFund', String(fund.id))]);
+      }
+    }
     return notice('ITEM_RESERVE_ITEM_NOT_FUNDED', 'item-reserve-no-item', spoken ? `There is no reserve line for your ${spoken}` : 'Tell me which item you mean',
       spoken ? `Your reserve fund tracks the items on your capital timeline. If the ${spoken} is not on it, nothing is set aside for it yet.` : 'Name the roof, HVAC, water heater or an appliance.', [sourceRef('HomeReserveFund', String(fund.id))]);
   }

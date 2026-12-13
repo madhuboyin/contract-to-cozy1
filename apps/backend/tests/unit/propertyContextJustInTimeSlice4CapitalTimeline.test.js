@@ -47,7 +47,7 @@ test('timeline overrides and inventory details remain canonical correction paths
   }
   const service = read('../../src/services/homeCapitalTimeline.service.ts');
   assert.match(service, /prisma\.homeCapitalTimelineOverride\.findMany/);
-  assert.match(service, /ageInYears\(item\.installedOn \?\? item\.purchasedOn, 5\)/);
+  assert.match(service, /ageInYears\(item\.purchasedOn, 5\)/);
   assert.match(service, /item\.replacementCostCents \|\| costOverride/);
 });
 

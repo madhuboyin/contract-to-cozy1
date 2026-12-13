@@ -35,10 +35,10 @@ test('bug 1: when a slot really is missing, the clarification names it in plain 
 });
 
 test('bug 1: an HVAC condition question is a read of the recorded age and condition, with the decision offered as a next step', () => {
-  const r = hvacConditionReadResult({ id: 'f1', name: 'Furnace', condition: 'GOOD', installedOn: new Date('2015-06-01T12:00:00Z'), purchasedOn: null }, true, new Date('2026-12-13T12:00:00Z'));
+  const r = hvacConditionReadResult({ id: 'f1', name: 'Furnace', condition: 'GOOD', installedOn: new Date('2012-01-01T12:00:00Z'), purchasedOn: new Date('2015-06-01T12:00:00Z') }, true, new Date('2026-12-13T12:00:00Z'));
   assert.equal(r.status, 'ANSWERED');
   assert.equal(r.confirmation, undefined);
-  assert.match(r.blocks[0].body, /about 11 years old \(installed 2015\), recorded condition good/);
+  assert.match(r.blocks[0].body, /about 11 years old \(bought 2015\), recorded condition good/);
   assert.equal(r.blocks[0].actions[0].operationId, 'REPLACEMENT_GUIDANCE');
   assert.equal(hvacConditionReadResult({ id: 'f1', name: 'Furnace', condition: null, installedOn: null, purchasedOn: null }, false).blocks[0].actions.length, 0);
 });
@@ -92,7 +92,7 @@ test('bug 1: the HVAC condition read passes the answer-trust validator as produc
   const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator.ts');
   const { attachAskAuthoritativeSourceEvidence, completedAskAuthoritativeSourceEvidence } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
   const { applyAskAudiencePresentation } = require('../../src/services/ask/askAudiencePresentation.ts');
-  const raw = hvacConditionReadResult({ id: 'f1', name: 'Furnace', condition: 'GOOD', installedOn: new Date('2015-06-01'), purchasedOn: null }, true);
+  const raw = hvacConditionReadResult({ id: 'f1', name: 'Furnace', condition: 'GOOD', installedOn: null, purchasedOn: new Date('2015-06-01') }, true);
   const presented = applyAskAudiencePresentation({ result: raw, householdRole: 'OWNER', journeyContext: null, propertyId: 'p', lifecycleFramingEnabled: false });
   const result = attachAskAuthoritativeSourceEvidence(presented, [completedAskAuthoritativeSourceEvidence('REPLACEMENT_GUIDANCE')]);
   const r = validateAskAnswerTrust({ question: 'how is my furnace doing', operationId: 'REPLACEMENT_GUIDANCE', result, propertyId: 'p' });

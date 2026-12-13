@@ -37,6 +37,9 @@ export function homeWorkItemsFromRows(items: WorkItemView[], canChange: boolean,
     return left - right;
   }).slice(0, 40);
   const eligible = open.filter(workItemBatchEligible).length;
+  const suggestionCount = open.filter((item) => item.state === 'CANDIDATE').length;
+  const waitingCount = open.filter((item) => item.state === 'REPORTED_COMPLETE').length;
+  const needsActionCount = open.length - suggestionCount - waitingCount;
   const titleCounts = open.reduce((counts, item) => {
     const key = item.title.trim().toLocaleLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -105,8 +108,13 @@ export function homeWorkItemsFromRows(items: WorkItemView[], canChange: boolean,
   });
   const blocks: AskPresentationBlock[] = [
     {
-      type: 'SUMMARY', id: 'home-work-items-summary', title: `${open.length} open work item${open.length === 1 ? '' : 's'}`,
-      body: `${eligible ? `${eligible} routine suggestion${eligible === 1 ? '' : 's'} can be accepted together. ` : ''}${open.length > sorted.length ? `Showing ${sorted.length} soonest.` : 'Soonest due first.'}`,
+      // The headline counts work that needs action; suggestions not yet accepted and work waiting for verification are named separately, so the
+      // number can be compared with Home Actions and maintenance (browser run 2026-12-13: "119 open work items" counted all three together).
+      type: 'SUMMARY', id: 'home-work-items-summary', title: needsActionCount ? `${needsActionCount} work item${needsActionCount === 1 ? ' needs' : 's need'} action` : 'No work items need action',
+      body: `${[
+        waitingCount ? `${waitingCount} ${waitingCount === 1 ? 'is' : 'are'} waiting for verification` : null,
+        suggestionCount ? `${suggestionCount} ${suggestionCount === 1 ? 'is a suggestion' : 'are suggestions'} you haven’t accepted` : null,
+      ].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase())}${waitingCount || suggestionCount ? '. ' : ''}${eligible ? `${eligible} routine suggestion${eligible === 1 ? '' : 's'} can be accepted together. ` : ''}${open.length > sorted.length ? `Showing ${sorted.length} soonest of ${open.length}.` : 'Soonest due first.'}`,
       tone: 'DEFAULT',
       actions: canChange && eligible ? [{
         id: WORK_ITEM_ACTION_IDS.ACCEPT_ROUTINE, label: `Accept ${eligible} routine suggestion${eligible === 1 ? '' : 's'}`, message: WORK_ITEM_MESSAGES.ACCEPT_ROUTINE,
