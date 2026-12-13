@@ -208,7 +208,8 @@ async function homeUpgradeScenariosResult(propertyId: string, canChange: boolean
   let active = await service.listScenarios(twin.id, {});
   // Archived options are listed only to a contributor or owner, for the Restore and Delete actions.
   let archived = canChange ? (await service.listScenarios(twin.id, { includeArchived: true })).filter((scenario) => scenario.isArchived) : [];
-  const hvacOnly = /\b(?:furnace|hvac|heat pump|air conditioner)\b/i.test(message);
+  const hvacOnly = /\b(?:furnace|hvac|heat pump|air conditioner)\b/i.test(message)
+    && !/\b(?:solar|roof|kitchen|bathroom|window|insulation|battery|siding|deck|flooring|remodel)\b/i.test(message);
   if (hvacOnly) {
     const isHvac = (scenario: UpgradeScenarioView) => /\b(?:furnace|hvac|heat pump|air conditioner|heating|cooling)\b/i.test(`${scenario.name} ${scenario.component?.label ?? ''} ${scenario.component?.componentType ?? ''}`);
     active = active.filter(isHvac);

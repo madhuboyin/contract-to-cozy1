@@ -41,6 +41,7 @@ export const CANONICAL_ANSWER_BLOCK_ID_PREFIXES: Readonly<Partial<Record<AskOper
   DIY_PROJECTS: ['diy-summary$', 'diy-projects$', 'diy-active$', 'diy-limit$'],
   OWNERSHIP_COSTS: ['ownership-costs-', 'ownership-cost-'],
   SAVINGS_OPPORTUNITIES: ['savings-'],
+  PAST_HAZARD_EXPOSURE: ['past-hazard-summary$', 'past-hazard-coverage$', 'past-hazard-exposure$', 'past-hazard-unavailable$'],
 });
 
 // FR-GATE-3(a): a canonical block proves only that the handler produced its normal output. It never proves that routing chose the right handler. Every
