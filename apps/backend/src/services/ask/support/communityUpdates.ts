@@ -23,6 +23,8 @@ export const communityPattern = new RegExp([
   String.raw`\b(?:trash|garbage|recycling|rubbish|yard waste)\b.{0,30}\b(?:pick ?-?up|collection|schedule|day|days)\b`,
   String.raw`\b(?:when|what day)\b.{0,30}\b(?:trash|garbage|recycling)\b`,
   String.raw`\b(?:city|municipal|town|local)\s+(?:alerts?|notices?|announcements?|emergency notifications?)\b`,
+  String.raw`\bnotices?\s+from\s+(?:my|our|the)\s+(?:city|town|municipality)\b`,
+  String.raw`\bwhat(?:'s| is)\s+(?:happening|going on)\s+in\s+(?:my|our|the)\s+(?:city|town)\b`,
   String.raw`\bcommunity\s+(?:alerts?|updates?|news)\b`,
 ].join('|'), 'i');
 export const communityOtherIntentPattern = /\b(?:add|log|record|create|plan|host|organi[sz]e|weather|storm|forecast|recall|claim|maintenance|home event radar|event radar|risk replay|neighbou?rhood change|timeline|remind|notify|alert me)\b/i;

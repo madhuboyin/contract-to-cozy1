@@ -7,7 +7,7 @@
 // a step is shown only as the plan records it, and an unconfirmed credit is said to be unconfirmed.
 
 /** "What loss-prevention work matters most?", "show my risk mitigation plan", "what are my premium risk drivers". Narrow: names the plan or the work. */
-const RISK_PLAN_PATTERN = /\b(?:loss[- ]prevention|risk[- ]mitigation|mitigation (?:plan|steps?|work)|premium (?:risk )?drivers?|reduce (?:my )?(?:insurance|loss|claim) risk)\b/i;
+const RISK_PLAN_PATTERN = /\b(?:loss[- ]prevention|risk[- ]mitigation|mitigation (?:plan|steps?|work)|premium (?:risk )?drivers?|reduce (?:my )?(?:insurance|loss|claim) risk|fix to lower (?:my )?premium|safety upgrades? matter most|safer from claims?)\b/i;
 // A causal question about whether replacing one item changes a premium is not a request for the saved mitigation plan. It needs the item decision and recorded
 // coverage boundaries (or a carrier), so the plan route must not claim it merely because the message contains "premium" and "risk" vocabulary.
 const ITEM_PREMIUM_CAUSAL = /\b(?:replace|replacing|repair|repairing|upgrade|upgrading)\b.{0,45}\b(?:lower|reduce|change|affect|impact|raise|increase)\b.{0,30}\b(?:insurance )?premium\b/i;
