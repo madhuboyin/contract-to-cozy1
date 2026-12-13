@@ -1695,7 +1695,7 @@ const priceFinalizationsPattern = /\bprice finali[sz]ations?\b|\bfinali[sz]ed (?
 const priceFinalizationsOtherIntentPattern = /(?<!\bdid (?:i|we) )\bfinali[sz]e\b|\b(?:create|save|add|new|book|edit|update|change|negotiate|should|compare|check)\b/i;
 // The HOA records on the HOA Compliance page: the association and dues, approval requests and violations. Whether work
 // needs approval (renovation readiness), HOA items at closing (buyer), and reporting or updating a record are not this read.
-const hoaCompliancePattern = /\bhoa (?:compliance|records?|approvals?|approval requests?|violations?|dues|fines?|status)\b|\b(?:my|our|the) (?:hoa|homeowners'? association)(?:'s)?\b.{0,40}\b(?:approv\w*|violations?|dues|fines?|records?|say|said|status)\b|\bwhat does (?:the|my|our) (?:hoa|association|homeowners'? association) require\b|\bhoa\b.{0,40}\b(?:approved|denied|violation notice|cure deadline)\b/i;
+const hoaCompliancePattern = /\bhoa (?:compliance|records?|approvals?|approval requests?|violations?|dues|fines?|status)\b|\b(?:my|our|the) (?:hoa|homeowners'? association)(?:'s)?\b.{0,40}\b(?:approv\w*|violations?|dues|fines?|records?|say|said|status)\b|\bwhat does (?:the|my|our) (?:hoa|association|homeowners'? association) require[sd]?\b|\bhoa\b.{0,40}\b(?:approved|denied|violation notice|cure deadline)\b/i;
 const hoaComplianceOtherIntentPattern = /\b(?:report|add|submit|file|log|create|new|update|change|mark|delete|remove|should|need|needs|allowed|can (?:i|we)|closing|purchase|escrow|before (?:i|we) (?:start|build|buy))\b|(?<!\bassociation )\brequire[sd]?\b/i;
 // The guided journeys already under way on Guidance Overview. Starting one is GUIDANCE_JOURNEY_CREATE (checked earlier);
 // skipping, dismissing or completing a step is not this read.
