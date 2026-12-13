@@ -22,7 +22,7 @@ import { ASK_RESPONSE_SCHEMA_VERSION, type AskExecutionResponse, type AskPresent
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
 import { askCompositionTotal, askOperationalOutcomesTotal, askRecoveryOutcomeTotal, askTurnLatencyByClassSeconds, askTurnStageDurationSeconds, askTurnFailuresTotal, type AskTurnStage, askExecutionDurationSeconds, askExecutionsTotal, askInlineCapturesTotal, askRoutingDecisionsTotal, askUnansweredRecoveryTotal, askSkillRoutingDecisionsTotal, askSkillRoutingDurationSeconds } from '../../../lib/metrics';
 import { type AskAccountRole } from '../askAccountEligibility';
-import { ASK_OPERATION_DEFINITIONS, getAskOperationDefinition, hasCoverageComparisonWording, type AskOperationId, type AskOperationResult } from '../askOperationRegistry';
+import { ASK_OPERATION_DEFINITIONS, getAskOperationDefinition, hasCoverageComparisonWording, isReadOnlyOperation, type AskOperationId, type AskOperationResult } from '../askOperationRegistry';
 import { runConversationalCaptureForTurn } from '../conversationalUnderstanding/conversationalCapture';
 import { asInputJson, askFailureBlocks, askFailureStatus, assertSkillResultBlocksAllowed, audienceTelemetryFor, discoverableAskOperationIds, ensureAskServiceAccountEligibility, ensurePropertyAccess, enterAskPropertyTimezoneContext, mapPersistedExecution, preservedExecutionHistory, propertySummary, recordAskAnswerTrustMetrics, terminalStatus, withAskTimeout } from '../askHandlerSupport';
 import { executeOperation } from '../execution/executeOperation';
@@ -745,6 +745,12 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     routedOperationId: routingDecision.operation.operationId, isFilterRefinement: followUp.isFilterRefinement && !declaredItemActionOperationId && forcedOperationId === followUp.forcedOperationId,
     declaredItemAction: Boolean(declaredItemActionOperationId), contextual: Boolean(contextualOperationId),
   });
+  // Browser run 2026-12-13: "And the completed ones?" after a list continued that list, but the relevance check then scored the short follow-up as if
+  // routing had guessed the operation and withheld the answer. A follow-up that continues the prior answer had its operation chosen by the conversation.
+  // Only a narrowing of a list (a read) qualifies; a command follow-up ("complete it") keeps every check.
+  const continuedFromPriorAnswer = shouldForceOperation && !declaredItemActionOperationId && followUp.isFilterRefinement
+    && Boolean(followUp.forcedOperationId) && forcedOperationId === followUp.forcedOperationId && Boolean(followUp.sourceExecutionId)
+    && isReadOnlyOperation(forcedOperationId as AskOperationId);
   const operation = shouldForceOperation
     ? { ...getAskOperationDefinition(forcedOperationId as AskOperationId), confidence: 1 }
     : routingDecision.operation;
@@ -927,7 +933,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     const operationChosenByCard = Boolean(launchCapabilityOperationId) && forcedOperationId === launchCapabilityOperationId && operation.operationId === launchCapabilityOperationId;
     const validation = routingDecision.requiresClarification || routingDecision.socialTurn || routingDecision.fairHousing || routingDecision.buyerGuidance || routingDecision.attachedDocument
       ? null
-      : validateAskAnswerTrustPipeline({ question: routingMessage, operationId: operation.operationId, result: presentedResult, propertyId: executionPropertyId, semanticEnabled: controls.semanticResponseValidatorEnabled && !declaredOperationRan, language: routingDecision.language, routedDeterministically: routingDecision.stage === 'DETERMINISTIC', operationConfirmedByUser: operationChosenByCard, provisionalRead: routingDecision.stage === 'PROVISIONAL' && operation.operationId === routingDecision.operation.operationId, entityResolution: routingDecision.entityResolution, segmentationCertified, routingAlternatives: routingDecision.stage === 'LOCAL_CLASSIFIER' ? routingDecision.candidates.map((candidate) => ({ operationId: candidate.operationId, confidence: candidate.confidence })) : undefined });
+      : validateAskAnswerTrustPipeline({ question: routingMessage, operationId: operation.operationId, result: presentedResult, propertyId: executionPropertyId, semanticEnabled: controls.semanticResponseValidatorEnabled && !declaredOperationRan, language: routingDecision.language, routedDeterministically: routingDecision.stage === 'DETERMINISTIC' || continuedFromPriorAnswer, operationConfirmedByUser: operationChosenByCard, provisionalRead: routingDecision.stage === 'PROVISIONAL' && operation.operationId === routingDecision.operation.operationId, entityResolution: routingDecision.entityResolution, segmentationCertified, routingAlternatives: routingDecision.stage === 'LOCAL_CLASSIFIER' ? routingDecision.candidates.map((candidate) => ({ operationId: candidate.operationId, confidence: candidate.confidence })) : undefined });
     let result = validation?.result ?? presentedResult;
     // The generic fallback found nothing (or could not match its answer to the question): offer the local router's best candidates instead of a dead end.
     if (isAskUnansweredFallbackResult(operation.operationId, result)) {

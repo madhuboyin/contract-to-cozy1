@@ -135,7 +135,7 @@ const OTHER_DOMAINS: readonly DataPointDefinition[] = [
 ];
 
 const R = ['reserve', 'reserves', 'reserve fund', 'savings fund', 'sinking fund', 'home fund'];
-const B = ['property tax', 'property taxes', 'tax bill', 'tax bills', 'real estate tax', 'tax rate', 'effective tax rate'];
+const B = ['property tax', 'property taxes', 'taxes on my property', 'taxes on my home', 'taxes on my house', 'overdue taxes', 'tax bill', 'tax bills', 'real estate tax', 'tax rate', 'effective tax rate'];
 const A = ['assessment', 'assessments', 'assessed', 'assessor', 'taxable value', 'land value', 'tax purposes'];
 const rf = (x: Omit<DataPointDefinition, 'domain' | 'entity' | 'cues' | 'audience'>): DataPointDefinition => d({ ...x, domain: 'reserve-ownership-costs', entity: 'HomeReserveFund', cues: R });
 const tb = (x: Omit<DataPointDefinition, 'domain' | 'entity' | 'cues' | 'audience'>): DataPointDefinition => d({ ...x, domain: 'reserve-ownership-costs', entity: 'PropertyTaxBillRecord', cues: B });

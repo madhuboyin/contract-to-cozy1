@@ -242,7 +242,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     where: { propertyId }, orderBy: [{ isVerified: 'desc' }, { updatedAt: 'desc' }], take: 200,
     select: { id: true, name: true, category: true, assetType: true, brand: true, model: true, condition: true, installedOn: true, purchasedOn: true, expectedExpiryDate: true, updatedAt: true },
   });
-  const query = message.toLowerCase().replace(/\b(?:when|should|i|we|repair|replace|replacement|versus|vs|my|our|the|is|it|time|good|to|do)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const query = message.toLowerCase().replace(/\b(?:when|should|i|we|repair|repairing|replace|replacing|replacement|versus|vs|my|our|the|is|it|time|good|to|do|about|thinking|considering|planning|on)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
   const isGenericItemNoun = /^(?:an?\s+)?(?:appliance|appliances|item|items|system|systems|unit|units|equipment|thing|things|one)$/.test(query);
   // HVAC stays first (the shared alias table has no HVAC entry, and an HVAC item hands off to the HVAC decision). Every other item the router sends
   // here resolves through the shared alias table, so "Kitchen Microwave" matches "is my microwave still good" and an unrecorded stove is named as a stove.
@@ -276,7 +276,10 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
   if (!items.length) {
     // A system the question names but the home record does not hold ("do I need a new roof"): say so plainly and offer to add it.
     const spokenTerm = aliases.find((term) => containsWholeWord(message, term)) ?? aliases[0];
-    const namedNoun = aliases.length && aliases[0] !== query ? (aliases[0] === 'hvac' ? 'HVAC system' : spokenTerm) : null;
+    // Browser run 2026-12-13: "Should I replace my dehumidifier?" got "Tell me which item you mean". A short plain noun the homeowner used for an item the
+    // home does not have is named back ("I don't have a dehumidifier recorded"); a longer leftover phrase still asks which item.
+    const plainNoun = /^[a-z]+(?: [a-z]+)?$/.test(query) && !isGenericItemNoun ? query : null;
+    const namedNoun = aliases.length && aliases[0] !== query ? (aliases[0] === 'hvac' ? 'HVAC system' : spokenTerm) : plainNoun;
     const withArticle = namedNoun ? `${/^(?:[aeiou]|hvac)/i.test(namedNoun) ? 'an' : 'a'} ${namedNoun}` : null;
     const recordedCount = allItems.length ? ` Your home has ${allItems.length} recorded item${allItems.length === 1 ? '' : 's'}.` : '';
     return {

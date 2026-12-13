@@ -1578,6 +1578,9 @@ const itemHistoryPattern = new RegExp(`\\b(?:history|timeline|log)\\b.{0,15}\\b(
 // estimate for the recorded item. With a date or a saving goal the item funding goal takes it first.
 const itemReplacementCostPattern = new RegExp(`\\b(?:new|replacement)\\s+${ITEM_ATTRIBUTE_ITEM}\\b.{0,20}\\b(?:cost|price)\\b|\\b(?:cost|price)\\b.{0,20}\\b(?:new|replacement)\\s+${ITEM_ATTRIBUTE_ITEM}\\b|\\b(?:cost|price) (?:to|of) replac\\w*\\b.{0,20}\\b${ITEM_ATTRIBUTE_ITEM}\\b|\\bhow much\\b.{0,30}\\b(?:to|for) replac\\w*\\b.{0,20}\\b${ITEM_ATTRIBUTE_ITEM}\\b`, 'i');
 const itemAttributeWriteIntentPattern = /\b(?:change|update|edit|correct|fix|set|add|record|enter|rename)\b/i;
+// Browser run 2026-12-13: "replacing my furnace" dead-ended while "replace my furnace" worked. Only a message that is just the -ing form (optionally "thinking
+// about …") counts; "what I said about replacing the furnace" and "replacing my home loan" keep their own routes.
+const replacingItemPattern = /^\s*(?:(?:i'?m|we'?re|i am|we are)\s+)?(?:(?:thinking about|considering|planning on|looking at|looking into)\s+)?replacing (?:my|the|our) (?!.*\b(?:loan|mortgage|rate|policy|insurance|agent|contractor|lender)\b)[a-z][a-z /-]{1,40}?\s*[?.!]*\s*$/i;
 const replacementPattern = /\b(when should i (?:replace|upgrade)|replace (?:my|the)|repair (?:it |now |first )?or replace|how (?:old|long).*(?:refrigerator|fridge)|(?:refrigerator|fridge).*(?:replace|replacement|lifespan|life expectancy))\b/i;
 // Ask Intelligence FRD Phase 8A: HVAC-specific repair/replace decision
 // routing must win over the generic replacementPattern above for HVAC
@@ -1674,6 +1677,8 @@ const applianceFailureRiskOtherIntentPattern = /\b(?:buy|recommend\w*|brand|mode
 // Forward-looking money wording about upkeep: "how much budget I need to allocate for home maintenance", "the minimum to set aside for repairs". The broad word
 // "maintenance" otherwise sent these to the maintenance-status list (review screenshots, 2026-11-07). A multi-year horizon is not the upkeep budget's (it is a
 // yearly view; the capital reserve plan takes 5 or 10 years), so those are left to the clarification between the two instead of being routed here.
+// "How about in the budget?" after a list is a new question about the upkeep budget, not a narrowing of the list (browser run 2026-12-13).
+const budgetFollowUpPattern = /^\s*(?:and\s+)?(?:what|how)\s+about\s+(?:in\s+)?(?:the\s+|my\s+|our\s+)?(?:maintenance\s+|upkeep\s+)?budget\s*[?.!]*\s*$/i;
 const maintenanceBudgetWordingPattern = /\b(?:yearly|annual|monthly)\s+(?:maint[ae]i?n[ae]nce|upkeep|repair)\s+(?:costs?|spend\w*|estimates?)\b|\b(?:budget|allocat\w*|set aside|put aside|afford)\b.{0,70}\b(?:maint[ae]i?n[ae]nce|upkeep|repairs?)\b|\b(?:maint[ae]i?n[ae]nce|upkeep|repairs?)\b.{0,40}\b(?:budget|allocation)\b|\b(?:should|need to|ought to|minimum|at least)\b.{0,20}\bspend\b.{0,40}\b(?:maint[ae]i?n[ae]nce|upkeep|repairs?)\b/i;
 const multiYearHorizonPattern = /\b\d+\s*(?:-\s*)?(?:years?|yrs?)\b|\b(?:five|ten|several|many|multi)[- ]years?\b/i;
 const maintenanceBudgetPattern = /\bbudget planner\b|\b(?:home |house )?(?:maint[ae]i?n[ae]nce|upkeep|repair) budget\b|\bbudget forecast\b|\bbudget\b.{0,25}\ballocat\w*\b.{0,60}\b(?:home\s+)?(?:maint[ae]i?n[ae]nce|upkeep)\b|\bhow much (?:should|do|will) (?:i|we) (?:need to )?(?:budget|set aside|save)\b.{0,50}\b(?:maint[ae]i?n[ae]nce|upkeep|repairs?)\b/i;
@@ -2308,7 +2313,11 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (homeBasicsGuidePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('HOME_BASICS_GUIDE', 0.97, 'DET_HOME_BASICS_GUIDE_01');
   }
-  if (maintenancePattern.test(message) && !maintenanceBudgetWordingPattern.test(message) && !snoozeDeferWording.test(message) && !explicitCapabilityPattern.test(message)) {
+  // Browser run 2026-12-13: "What about the overdue taxes on my property?" continued the maintenance list on the word "overdue". Taxes are not upkeep.
+  if (budgetFollowUpPattern.test(message)) {
+    return resolved('MAINTENANCE_BUDGET_FORECAST', 0.9, 'DET_MAINTENANCE_BUDGET_FORECAST_02');
+  }
+  if (maintenancePattern.test(message) && !maintenanceBudgetWordingPattern.test(message) && !snoozeDeferWording.test(message) && !explicitCapabilityPattern.test(message) && !/\btax(?:es)?\b/i.test(message)) {
     return resolved('MAINTENANCE_STATUS', 0.94, 'DET_MAINTENANCE_STATUS_01');
   }
   if (homeChangeSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\b(?:decision|inspection)\b/i.test(message)) {
@@ -2317,7 +2326,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (itemKeepOrReplacePattern.test(message) && !explicitCapabilityPattern.test(message) && !refinanceAnalysisPattern.test(message)) {
     return resolved('REPLACEMENT_GUIDANCE', 0.95, 'DET_REPLACEMENT_GUIDANCE_01');
   }
-  if (replacementPattern.test(message) && !refinanceAnalysisPattern.test(message)) {
+  if ((replacementPattern.test(message) || replacingItemPattern.test(message)) && !refinanceAnalysisPattern.test(message)) {
     return resolved('REPLACEMENT_GUIDANCE', 0.96, 'DET_REPLACEMENT_GUIDANCE_02');
   }
   if (itemReplacementCostPattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !refinanceAnalysisPattern.test(message)) {
