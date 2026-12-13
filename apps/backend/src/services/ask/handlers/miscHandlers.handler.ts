@@ -526,7 +526,7 @@ async function operationalWorkUpdateResult(propertyId: string, message: string, 
   const action = operationalWorkAction(message);
   if (!selected || !action) {
     const sections = [{ id: 'work', title: 'Tracked Operational Work', count: items.length, items: items.slice(0, 50).map((item) => ({ id: item.id, title: item.title, description: `${String(item.state).toLowerCase().replace(/_/g, ' ')} · ${String(item.safetyTier).toLowerCase().replace(/_/g, ' ')}`, meta: [], status: String(item.state), href: null })) }];
-    return { status: 'NEEDS_ENTITY', reasonCode: 'OPERATIONAL_WORK_TARGET_REQUIRED', blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'operational-work-targets', title: 'Choose tracked work and an action', description: 'Use the exact title or work-item id and say accept, defer, snooze, complete, verify, or reopen.', sections, collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections, nextPageAvailable: false }), actions: [] }], suggestions: [] };
+    return { status: 'NEEDS_ENTITY', reasonCode: 'OPERATIONAL_WORK_TARGET_REQUIRED', blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'operational-work-targets', title: 'Choose tracked work and an action', description: 'Use the buttons on an item, or tell me, for example “snooze the gutter item” or “mark the filter work done”.', sections, collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections, nextPageAvailable: false }), actions: [] }], suggestions: [] };
   }
   const execution = selected.executions.find((candidate) => candidate.role === 'PRIMARY');
   if (action === 'COMPLETE' && (selected.state !== 'ACCEPTED' || execution?.executionType !== 'MAINTENANCE_TASK')) return { status: 'BLOCKED', reasonCode: 'OPERATIONAL_WORK_COMPLETION_REQUIRES_DOMAIN_WORKFLOW', blocks: [{ type: 'BOUNDARY', id: 'operational-work-completion-boundary', title: 'Complete this in its linked workflow', severity: 'INFO', body: 'Quick completion is available only for accepted maintenance-backed work. Project, guidance, booking, safety, and regulated work must record evidence and completion in the linked workflow.', suggestions: [] }, { type: 'SUMMARY', id: 'operational-work-manage', title: selected.title, body: `Current state: ${String(selected.state).toLowerCase().replace(/_/g, ' ')}. No change was made.`, tone: 'CAUTION', actions: [] }], suggestions: [] };
@@ -939,7 +939,7 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
   if (evidenceItems.length) {
     blocks.push({ type: 'EVIDENCE', id: 'grounded-evidence', title: 'Sources used', items: evidenceItems });
   }
-  blocks.push({ type: 'BOUNDARY', id: 'grounded-professional-boundary', title: 'Educational guidance—not a controlling determination', body: answer.safetyBoundary, severity: 'INFO', suggestions: [] });
+  blocks.push({ type: 'BOUNDARY', id: 'grounded-professional-boundary', title: 'General guidance, not a professional’s judgment', body: answer.safetyBoundary, severity: 'INFO', suggestions: [] });
   // The remote fallback's own confidence was previously used only to set a
   // CAUTION tone, so a low-confidence, weakly-grounded answer was still
   // returned as an ordinary confident ANSWERED result. Matches the

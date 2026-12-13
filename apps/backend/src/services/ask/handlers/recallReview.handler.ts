@@ -98,7 +98,7 @@ async function recallMatchUpdateResult(userId: string, propertyId: string, messa
       status: 'NEEDS_ENTITY', reasonCode: 'RECALL_MATCH_TARGET_REQUIRED',
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'recall-match-targets', title: 'Choose a recall match and action',
-        description: 'Use the match id or exact recall/item name and say confirm, dismiss, or resolve.',
+        description: 'Use the buttons on a recall, or tell me, for example “dismiss the dishwasher recall” or “the fridge recall is resolved”.',
         sections: [{
           id: 'matches', title: 'Open recall matches', count: candidates.length,
           items: candidates.map((match) => ({

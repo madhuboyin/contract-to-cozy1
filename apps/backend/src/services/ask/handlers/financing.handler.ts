@@ -45,11 +45,11 @@ export function financingFromView(input: { profile: Profile; equity: Equity | nu
   const blocks: AskPresentationBlock[] = [];
   const hasProfile = Boolean(profile && profile.mortgageStatus !== 'UNKNOWN');
   const equityLine = equity && equity.estimatedValueCents > 0
-    ? `About ${Number(equity.equityPercent)}% equity (${dollars(equity.equityCents)}) on a home valued near ${dollars(equity.estimatedValueCents)}, based on ${EQUITY_SOURCE_LABELS[String(equity.estimatedValueSource)] ?? 'your recorded value'}.`
+    ? `About ${Math.round(Number(equity.equityPercent))}% equity (${dollars(equity.equityCents)}) on a home valued near ${dollars(equity.estimatedValueCents)}, based on ${EQUITY_SOURCE_LABELS[String(equity.estimatedValueSource)] ?? 'your recorded value'}.`
     : null;
   blocks.push({
     type: 'SUMMARY', id: 'financing-summary',
-    title: calc ? `Financing a ${money(calc.projectCostCents / 100)} project` : !isOwner ? 'Financing' : equityLine ? `About ${Number(equity!.equityPercent)}% equity in your home` : 'No financing details recorded yet',
+    title: calc ? `Financing a ${money(calc.projectCostCents / 100)} project` : !isOwner ? 'Financing' : equityLine ? `About ${Math.round(Number(equity!.equityPercent))}% equity in your home` : 'No financing details recorded yet',
     body: calc
       ? `Five ways to pay for it, side by side. ${!isOwner ? 'Whether you could qualify depends on mortgage details that only a home owner can see.' : calc.helocEligible ? `Your equity looks sufficient for a HELOC up to ${money(calc.helocCapacityCents / 100)}.` : 'Your recorded equity does not look sufficient for a HELOC, so that option is shown for comparison only.'}`
       : !isOwner ? 'Mortgage, equity, and borrowing details are visible to a home owner. Saved financing scenarios and project cost comparisons are available here.'
@@ -75,7 +75,7 @@ export function financingFromView(input: { profile: Profile; equity: Equity | nu
     { id: 'mortgage-term', label: 'Remaining term', value: profile?.remainingTermMonths ? `${Math.round(profile.remainingTermMonths / 12 * 10) / 10} years` : null },
     ...(equity && equity.estimatedValueCents > 0 ? [
       { id: 'home-value', label: 'Estimated home value', value: dollars(equity.estimatedValueCents), meta: [`Source: ${EQUITY_SOURCE_LABELS[String(equity.estimatedValueSource)] ?? 'recorded home value'}`] },
-      { id: 'home-equity', label: 'Home equity', value: `${dollars(equity.equityCents)} (${Number(equity.equityPercent)}%)`, meta: [`Calculated ${humanDate(new Date(equity.computedAt))}`] },
+      { id: 'home-equity', label: 'Home equity', value: `${dollars(equity.equityCents)} (${Math.round(Number(equity.equityPercent))}%)`, meta: [`Calculated ${humanDate(new Date(equity.computedAt))}`] },
       { id: 'loan-to-value', label: 'Loan to value', value: `${Number(equity.ltvPercent)}%` },
       { id: 'heloc-capacity', label: 'Estimated HELOC capacity', value: equity.helocEligible ? `Up to ${dollars(equity.helocCapacityCents)}` : 'Not likely at this equity level' },
     ] : []),

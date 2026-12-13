@@ -115,7 +115,7 @@ test('sellerPrepChecklistResult declares its canonical freshness and professiona
   assert.match(body, /type: 'EVIDENCE', id: 'seller-prep-evidence'/);
   assert.match(body, /observedAt: overview\.saleCase\.updatedAt\.toISOString\(\)/);
   assert.match(body, /type: 'BOUNDARY', id: 'seller-prep-boundary'/);
-  assert.match(body, /market-value/);
+  assert.match(body, /appraisal/); // browser run 2026-12-13 (FRD 1.582): plain wording, still says it is not a market value
 });
 
 test('the capability handler exists for SELLER_PREP_CHECKLIST without a desktop fallback', () => {

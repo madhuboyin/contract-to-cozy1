@@ -325,7 +325,7 @@ export async function readinessCommandResult(userId: string, propertyId: string,
       blocks: [{ type: 'SUMMARY', id: 'readiness-generate-review', title: `Generate requirements research for ${renovationCase.name}?`, body: 'Nothing changes until you confirm.', tone: 'DEFAULT', actions: [] }],
       confirmation: confirmation(`generate-${sha(renovationCase.id).slice(0, 12)}`, {
         title: `Generate requirements research for ${renovationCase.name}?`, confirmLabel: 'Generate research',
-        description: 'This creates research questions for permits, contractor licensing, zoning, HOA and similar rules, each marked as needing research. They are candidates, not requirements: nothing is applied for, nothing is confirmed, and no determination is recorded. Where a guidance service is configured, your city, state, ZIP and this case’s scope summary are sent to it to look up guidance. Repeating this never duplicates a question.',
+        description: 'This creates research questions for permits, contractor licensing, zoning, HOA and similar rules, each marked as needing research. They are candidates, not requirements: nothing is applied for, nothing is confirmed, and nothing is decided for you. Where a guidance service is configured, your city, state, ZIP and this case’s scope summary are sent to it to look up guidance. Repeating this never duplicates a question.',
         fields: [{ label: 'Case', value: renovationCase.name }, { label: 'Creates', value: 'Research questions for the current scope' }],
       }),
       suggestions: [],

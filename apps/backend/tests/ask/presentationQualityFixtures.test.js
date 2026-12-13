@@ -407,7 +407,7 @@ test('3D: the canonical refinance answer leads with its conclusion, dates its so
 
 test('3D: an unreached break-even and a missing trigger are said plainly, with at most one primary action', () => {
   const result = canonicalRefinance({ result: { radarState: 'CLOSED', breakEvenMonths: null, triggerRatePct: null, confidenceLevel: null } });
-  assert.match(result.blocks[0].title, /do not meet/);
+  assert.match(result.blocks[0].title, /doesn’t look worth it/); // FRD 1.582: no "actionable threshold" jargon
   const table = result.blocks.find((block) => block.type === 'TABLE');
   assert.equal(table.rows.find((row) => row.id === 'break-even').values.value, 'Not reached');
   assert.equal(table.rows.find((row) => row.id === 'confidence').values.value, 'Not qualified');

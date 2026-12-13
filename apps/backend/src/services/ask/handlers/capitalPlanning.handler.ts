@@ -423,7 +423,7 @@ const READINESS_COMMAND_ACTIONS = READINESS_COMMAND_ACTION_IDS;
 const READINESS_ITEM_LABELS: Record<ReadinessCommandKind, string> = {
   REFRESH: 'Refresh readiness', ACKNOWLEDGE: 'Acknowledge the risk', REVOKE: 'Withdraw the acknowledgement', REOPEN: 'Reopen', SATISFY: 'Mark satisfied with a document',
   HANDOFF: 'Create the execution project', GENERATE: 'Generate requirements research', SATISFY_CONDITION: 'Mark satisfied with a document', ATTACH_RECORD: 'Attach a permit or HOA record',
-  AUTHORITY_PROFILE: 'Confirm the jurisdiction', DETERMINE_REQUIREMENT: 'Record a determination', REVIEW_HOA_READING: 'Review this reading', RETROACTIVE_REVIEW: 'Start a historical review',
+  AUTHORITY_PROFILE: 'Confirm the jurisdiction', DETERMINE_REQUIREMENT: 'Record what was decided', REVIEW_HOA_READING: 'Review this reading', RETROACTIVE_REVIEW: 'Start a historical review',
 };
 
 const RENOVATION_GENERIC_WORDS = /^(?:project|remodel|remodeling|renovation|renovating|repair|repairs|work|upgrade|update|addition|new|small|big|full|the|and|for)$/i;
@@ -637,7 +637,7 @@ export async function renovationRequirementsResult(propertyId: string, selected:
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'renovation-requirements-summary',
     title: requirements.length === 0 ? `No requirements have been researched for ${selected.name}` : unresolved.length ? `${unresolved.length} of ${requirements.length} requirement${requirements.length === 1 ? '' : 's'} still need research for ${selected.name}` : `All ${requirements.length} requirement${requirements.length === 1 ? ' is' : 's are'} determined for ${selected.name}`,
-    body: `Advisor results are research candidates. Only sourced authority or professional evidence establishes a requirement. ${profileLine}${requirements.length === 0 ? (canStart ? ' Generating research candidates creates the questions to research.' : ' A contributor or owner can generate the research candidates.') : unresolved.length ? (canStart ? ' Record a determination on each one once you have its source.' : ' A contributor or owner can record determinations.') : ''}`,
+    body: `Advisor results are only leads. Whether a requirement applies is settled by the authority or a professional, with a source. ${profileLine}${requirements.length === 0 ? (canStart ? ' Generating research candidates creates the questions to research.' : ' A contributor or owner can generate the research candidates.') : unresolved.length ? (canStart ? ' Once you know the answer for one, and where it came from, record what was decided.' : ' A contributor or owner can record determinations.') : ''}`,
     tone: unresolved.length ? 'CAUTION' : 'DEFAULT',
     // Generating is a contributor's step on the case; the answer offers it only while nothing has been researched for the current scope.
     actions: [...(canStart ? [{

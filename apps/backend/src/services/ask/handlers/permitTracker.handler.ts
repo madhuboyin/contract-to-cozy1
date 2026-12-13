@@ -29,7 +29,7 @@ type FlagItem = Awaited<ReturnType<typeof permitTrackerService.listFlags>>['item
 type PermitSummary = Awaited<ReturnType<typeof permitTrackerService.getPermitSummary>>;
 
 const BOUNDARY: AskPresentationBlock = {
-  type: 'BOUNDARY', id: 'permit-tracker-boundary', title: 'As recorded, not a legal determination',
+  type: 'BOUNDARY', id: 'permit-tracker-boundary', title: 'As recorded, not legal advice',
   body: 'These are the permit records and flags kept for this home. The issuing authority’s record controls, and what must be disclosed to a buyer depends on local rules. Check with the permitting office or a professional before relying on this.',
   severity: 'INFO', suggestions: [],
 };

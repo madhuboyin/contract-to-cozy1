@@ -110,11 +110,11 @@ export async function authorityWriteResult(userId: string, propertyId: string, r
   if (launch.kind === 'DETERMINE_REQUIREMENT') {
     const requirement = await loadRequirement(propertyId, launch.entityId);
     if (!requirement) return unavailable('RENOVATION_REQUIREMENT_NOT_FOUND', 'That requirement is no longer available', 'Ask could not find that requirement. Nothing has changed.');
-    if (requirement.determination !== 'UNDETERMINED') return unavailable('RENOVATION_REQUIREMENT_ALREADY_DETERMINED', 'That requirement already has a determination', 'Only a requirement still needing research can be determined here. Nothing has changed.');
+    if (requirement.determination !== 'UNDETERMINED') return unavailable('RENOVATION_REQUIREMENT_ALREADY_DETERMINED', 'That requirement is already decided', 'Only a requirement that still needs an answer can be recorded here. Nothing has changed.');
     const version = requirementVersion(requirement);
     const family = titleCase(requirement.family);
-    const form = (entered: Record<string, unknown>) => capture('DETERMINE_REQUIREMENT', version, `Record a determination: ${family}`, 'What did the authority or professional decide, and where is it from?',
-      'Advisor results are research candidates. Only a sourced determination establishes a requirement. Nothing is saved until you confirm.', [
+    const form = (entered: Record<string, unknown>) => capture('DETERMINE_REQUIREMENT', version, `Record what was decided: ${family}`, 'What did the authority or professional decide, and where is it from?',
+      'Advisor results are only leads. Whether it applies is settled by the authority or a professional, with a source. Nothing is saved until you confirm.', [
         select('determination', 'What was decided', DETERMINATIONS.map((value) => ({ label: DETERMINATION_LABELS[value], value }))),
         select('truthLayer', 'Who established it', TRUTH_LAYERS.map((value) => ({ label: TRUTH_LAYER_LABELS[value], value }))),
         select('sourceType', 'Kind of source', SOURCE_TYPES.map((value) => ({ label: SOURCE_TYPE_LABELS[value], value }))),
@@ -122,7 +122,7 @@ export async function authorityWriteResult(userId: string, propertyId: string, r
         shortText('confirmedByName', 'Confirmed by (name or title)', 240, false, 'Give a name or an organization.'), shortText('confirmedByOrg', 'Confirming organization', 240),
         shortText('exactNextAction', 'What happens next', 2000, false, 'Leave blank for the usual next step.'),
       ], entered);
-    if (!supplied) return inputNeeded('DETERMINE_REQUIREMENT', version, `Record a determination: ${family}`, `${requirement.question} Nothing has been saved yet.`, form({}));
+    if (!supplied) return inputNeeded('DETERMINE_REQUIREMENT', version, `Record what was decided: ${family}`, `${requirement.question} Nothing has been saved yet.`, form({}));
     const parsed = parseReadinessFormAnswer('DETERMINE_REQUIREMENT', supplied);
     if (!parsed.success) return unavailable('RENOVATION_DETERMINATION_INVALID', 'Check the determination details', 'Choose what was decided and who established it, give the source link (starting with https://), and name who confirmed it.');
     const v = parsed.data as Record<string, any>;

@@ -149,7 +149,7 @@ export function renovationRequirementRows(requirements: readonly RenovationRequi
       href: null,
       // Recording a sourced determination is a contributor's step on a requirement still needing research; the row carries its own action.
       ...(canChange && !determined ? { entityType: RENOVATION_REQUIREMENT_ENTITY_TYPE, actions: [{
-        id: READINESS_COMMAND_ACTION_IDS.DETERMINE_REQUIREMENT, label: 'Record a determination', message: READINESS_COMMAND_MESSAGES.DETERMINE_REQUIREMENT,
+        id: READINESS_COMMAND_ACTION_IDS.DETERMINE_REQUIREMENT, label: 'Record what was decided', message: READINESS_COMMAND_MESSAGES.DETERMINE_REQUIREMENT,
         operationId: 'RENOVATION_READINESS_COMMAND', interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const, entityType: RENOVATION_REQUIREMENT_ENTITY_TYPE, entityId: requirement.id,
       }] } : {}),
       detail: determined

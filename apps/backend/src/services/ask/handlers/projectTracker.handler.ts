@@ -175,7 +175,7 @@ async function projectsNeedingPermitResult(propertyId: string, filter: ProjectPe
     ? `${matches.length} project${matches.length === 1 ? '' : 's'} marked as needing a permit${scope}`
     : `No projects marked as needing a permit${scope}`;
   const boundary: AskPresentationBlock = {
-    type: 'BOUNDARY', id: 'project-tracker-boundary', title: 'Your records, not a permit determination',
+    type: 'BOUNDARY', id: 'project-tracker-boundary', title: 'Your records, not a permit decision',
     body: 'Based on the permit requirement recorded on each project, and its milestone or expected finish dates. It does not say whether a permit has been issued.',
     severity: 'INFO', suggestions: [],
   };

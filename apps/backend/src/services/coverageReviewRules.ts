@@ -260,7 +260,7 @@ export function evaluateCoverageReview(
         category: 'EVIDENCE',
         priority: 'HIGH',
         question: 'Can you confirm the core fields from the current declarations page?',
-        why: 'The available policy language is outside this limited reviewed field set and cannot support a determination.',
+        why: 'The policy details on file are not ones this review reads, so it can’t say either way.',
         missingFactKeys: [...REVIEWED_FACT_KEYS],
       })
     );

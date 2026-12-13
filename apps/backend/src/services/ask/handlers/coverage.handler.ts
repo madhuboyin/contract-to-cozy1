@@ -161,7 +161,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
     })),
   });
   blocks.push({
-    type: 'BOUNDARY', id: 'coverage-boundary', title: 'Record review—not a coverage determination',
+    type: 'BOUNDARY', id: 'coverage-boundary', title: 'A record review, not a coverage decision',
     body: 'A linked policy or warranty does not prove a particular loss is covered. Review current terms, exclusions, limits, deductibles, and authoritative documents with the provider before relying on protection.',
     severity: 'INFO', suggestions: [],
   });

@@ -49,7 +49,7 @@ async function pendingDocumentPromotionSourceTotal(propertyId: string): Promise<
 
 async function documentPromotionReviewResult(propertyId: string, canDecide = false): Promise<AskOperationResult> {
   const [candidates, sourceTotal] = await Promise.all([pendingDocumentPromotionCandidates(propertyId), pendingDocumentPromotionSourceTotal(propertyId)]);
-  if (candidates.length === 0) return { status: 'ANSWERED', reasonCode: 'NO_DOCUMENT_PROMOTIONS_PENDING', blocks: [{ type: 'EMPTY_STATE', id: 'document-promotion-empty', title: 'No document-derived records await review', body: 'Ask found no pending material extraction or inspection-report promotion gate.', actions: [] }], suggestions: [] };
+  if (candidates.length === 0) return { status: 'ANSWERED', reasonCode: 'NO_DOCUMENT_PROMOTIONS_PENDING', blocks: [{ type: 'EMPTY_STATE', id: 'document-promotion-empty', title: 'Nothing from your documents needs review', body: 'No details read from your uploaded documents or inspection reports are waiting for you to confirm.', actions: [] }], suggestions: [] };
   const sections = [{ id: 'pending', title: 'Needs homeowner review', count: candidates.length, items: candidates.map((candidate) => ({
     id: candidate.id, title: candidate.title, description: candidate.description, meta: [`Source kind: ${candidate.kind.toLowerCase().replace(/_/g, ' ')}`], status: 'NEEDS_REVIEW', href: null,
     // A policy fact read from a declarations page can be confirmed or rejected from its own row (a contributor or owner; the confirmation card still follows, nothing is saved by the tap).

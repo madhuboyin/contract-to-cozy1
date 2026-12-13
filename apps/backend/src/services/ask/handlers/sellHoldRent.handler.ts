@@ -669,7 +669,7 @@ async function sellerPrepChecklistResult(userId: string, propertyId: string, mes
   });
   blocks.push({
     type: 'BOUNDARY', id: 'seller-prep-boundary', title: 'Planning guidance only', severity: 'INFO',
-    body: 'Not a listing, disclosure, market-value, or professional determination.',
+    body: 'This isn’t a listing price, a disclosure, an appraisal or professional advice.',
     suggestions: [],
   });
 

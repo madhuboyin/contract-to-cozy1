@@ -937,7 +937,7 @@ export function refinanceCanonicalAnswer(input: {
   return {
     status: 'ANSWERED', contextVersion,
     blocks: [{
-      type: 'SUMMARY', id: 'refinance-analysis-summary', title: favorable ? 'Refinancing may be worth comparing now' : 'Current conditions do not meet the radar’s actionable threshold',
+      type: 'SUMMARY', id: 'refinance-analysis-summary', title: favorable ? 'Refinancing may be worth comparing now' : 'Refinancing doesn’t look worth it right now',
       body: result.radarSummary, tone: favorable ? 'POSITIVE' : 'DEFAULT',
       // A summary block holds at most 3 actions; a fourth fails schema validation and replaces the whole answer with the refresh fallback.
       // The closed state already offers "Notify me at this rate", so Alert settings takes the place of the decision action only when the radar is open.
