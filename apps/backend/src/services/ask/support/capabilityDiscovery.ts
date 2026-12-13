@@ -76,7 +76,7 @@ export async function capabilityResult(
     };
   }
 
-  const broadDiscoveryAsk = /\bwhat can (?:you|ask|cozy) (?:help(?: me)? with|do)\b|\bhow can (?:you|ask|cozy) help\b|\bshow(?: me)? what (?:you|ask|cozy) can do\b/i.test(message);
+  const broadDiscoveryAsk = /\bwhat can (?:you|ask|cozy) (?:help(?: me)? with|do)\b|\bhow can (?:you|ask|cozy) help\b|\bshow(?: me)? what (?:you|ask|cozy) can do\b|\b(?:which|what)\s+(?:tools?|features?|capabilities)\b.{0,25}\b(?:do you have|are available|exist|you offer|can i use)\b|\b(?:available|your)\s+(?:tools?|features?|capabilities)\b/i.test(message);
 
   if (!availableMatches.matches.length && !broadDiscoveryAsk) {
     return {

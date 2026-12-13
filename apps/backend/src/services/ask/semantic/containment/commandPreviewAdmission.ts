@@ -73,7 +73,9 @@ function extractMissingCommandSlots(
 export function validateCommandPreviewAdmission(
   input: CommandPreviewAdmissionInput,
 ): CommandPreviewAdmissionVerdict {
-  const commandDef = getAskDomainCommandByOperation(input.operationId);
+  const delegatedHvacStart = input.operationId === 'REPLACEMENT_GUIDANCE'
+    && Boolean((input.result.parameters as { hvacDecisionStart?: unknown } | undefined)?.hvacDecisionStart);
+  const commandDef = getAskDomainCommandByOperation(delegatedHvacStart ? 'HVAC_DECISION_START' : input.operationId);
   const opensPreview = input.result.status === 'NEEDS_CONFIRMATION' || Boolean(input.result.confirmation);
 
   if (!commandDef && !opensPreview) {

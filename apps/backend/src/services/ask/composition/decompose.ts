@@ -137,6 +137,20 @@ export function decomposeForComposition(message: string, options: DecomposeOptio
   if (!deferred.length && routed.every((entry) => operationCoversClause(wholeOperationId, entry.operationId, entry.clause))) {
     return { kind: 'SINGLE', reason: 'SAME_OPERATION' };
   }
+  const pureWholeOperationId = COMPOSITION_PURE_VARIANTS[wholeOperationId] ?? wholeOperationId;
+  const hasDistinctClauseSubject = clauses.slice(1).some((part) => {
+    const partSubject = subjectOf(part)?.toLowerCase() ?? null;
+    return Boolean(partSubject && subject && partSubject !== subject.toLowerCase());
+  });
+  if (
+    !deferred.length
+    && routed.length >= 2
+    && pureWholeOperationId !== 'DATA_POINT_READ'
+    && !hasDistinctClauseSubject
+    && routed.every((entry) => entry.operationId === pureWholeOperationId)
+  ) {
+    return { kind: 'SINGLE', reason: 'SAME_OPERATION' };
+  }
 
   // A part that routes to an operation that is not a composable read (a decision that persists, or a write) is NOT run here (FR-DEC-4a, FR-DEC-0): it is named.
   const composable: ComposedClause[] = [];
