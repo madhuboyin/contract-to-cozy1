@@ -12,7 +12,7 @@ import { MATERIAL_SPEC_ADD_ACTION_ID, MATERIAL_SPEC_ADD_MESSAGE } from '../suppo
 import { MATERIAL_CATEGORY_LABELS } from '../support/materialSpecEditor';
 import { MATERIAL_SPEC_STATE_ACTION_IDS, MATERIAL_SPEC_STATE_MESSAGES, materialSpecDeletable } from '../support/materialSpecStateCommand';
 import { humanDate } from '../askFormatting';
-import { MATERIAL_SPECS_SHOW_ALL_ACTION_ID, MATERIAL_SPECS_SHOW_ALL_MESSAGE, materialSearchTerm } from '../support/materialSpecSearch';
+import { MATERIAL_SPECS_SHOW_ALL_ACTION_ID, MATERIAL_SPECS_SHOW_ALL_MESSAGE, materialCategoryFromMessage, materialSearchTerm } from '../support/materialSpecSearch';
 
 const materialSpecService = new MaterialSpecService();
 
@@ -51,7 +51,7 @@ function exportsBlock(exportRows: readonly MaterialExportRow[], now: Date): AskP
   }];
 }
 
-export function materialSpecsFromView(view: MaterialSpecListView, propertyId: string, canAdd = false, exportRows: readonly MaterialExportRow[] = [], now: Date = new Date(), search: { term: string } | null = null): AskOperationResult {
+export function materialSpecsFromView(view: MaterialSpecListView, propertyId: string, canAdd = false, exportRows: readonly MaterialExportRow[] = [], now: Date = new Date(), search: { term: string; category?: boolean } | null = null): AskOperationResult {
   // A contributor or owner can record a material from here, inside Ask; a viewer reads the list only.
   // Edit is declared per row for contributors and owners only (FRD v1.390); a viewer reads the list and the canonical detail.
   const editAction = { id: 'edit-material', label: 'Edit material', message: MATERIAL_SPEC_EDIT_MESSAGE, interactionType: 'MUTATE_RECORD' as const, operationId: 'MATERIAL_SPEC_UPDATE', style: 'SECONDARY' as const };
@@ -80,8 +80,8 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
     return {
       status: 'ANSWERED', reasonCode: 'MATERIAL_SPECS_SEARCH_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'material-specs-summary', title: `No recorded material matches “${search.term}”`,
-        body: 'The search looks at each material\'s name, supplier, product, colour code, SKU and notes, among the materials still in use. Try another word, or show the whole list.',
+        type: 'SUMMARY', id: 'material-specs-summary', title: search.category ? `No ${search.term} is recorded` : `No recorded material matches “${search.term}”`,
+        body: search.category ? `None of your recorded materials is ${search.term}. Add it from here, or show the whole list.` : 'The search looks at each material\'s name, supplier, product, colour code, SKU and notes, among the materials still in use. Try another word, or show the whole list.',
         tone: 'DEFAULT', actions: [showAll, ...addActions].slice(0, 3),
       }, boundary],
       suggestions: [],
@@ -149,12 +149,15 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
 
 async function materialSpecsResult(propertyId: string, canAdd: boolean, message = ''): Promise<AskOperationResult> {
   const term = materialSearchTerm(message);
+  const category = term ? null : materialCategoryFromMessage(message);
   const [view, exportRows] = await Promise.all([
-    // The call Desktop's search box makes (active materials, the first 20), or the page's own list when no word was asked for.
-    term ? materialSpecService.searchSpecs(propertyId, term).then((specs) => ({ specs, hasMore: specs.length >= 20 }) as unknown as MaterialSpecListView) : materialSpecService.listSpecs(propertyId, {}),
+    // The call Desktop's search box makes (active materials, the first 20); a named material type uses the page's category filter; otherwise the page's own list.
+    term ? materialSpecService.searchSpecs(propertyId, term).then((specs) => ({ specs, hasMore: specs.length >= 20 }) as unknown as MaterialSpecListView)
+      : materialSpecService.listSpecs(propertyId, category ? { category: category as never } : {}),
     materialSpecService.listExports(propertyId),
   ]);
-  return materialSpecsFromView(view, propertyId, canAdd, exportRows as unknown as MaterialExportRow[], new Date(), term ? { term } : null);
+  const categoryLabel = category ? (MATERIAL_CATEGORY_LABELS as Record<string, string>)[category] ?? category.toLowerCase() : null;
+  return materialSpecsFromView(view, propertyId, canAdd, exportRows as unknown as MaterialExportRow[], new Date(), term ? { term } : categoryLabel ? { term: categoryLabel.toLowerCase(), category: true } : null);
 }
 
 registerCapabilityHandler('material-specs.list', async (envelope, deps) => {

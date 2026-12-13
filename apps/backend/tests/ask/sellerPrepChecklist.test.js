@@ -197,7 +197,7 @@ test('sellerPrepItemAction checks REOPEN/UNPURSUE before WAIVE/PURSUE -- "undo t
 
 test('sellerPrepItemDecisionResult resolves an exact item + action via exactEntityMatch, never PropertySaleCaseService.setItemDecision directly', () => {
   const body = proposeHandlerBody();
-  assert.match(body, /const selected = exactEntityMatch\(decidable, message, launchContext\);/);
+  assert.match(body, /const selected = namedEntityMatch\(decidable, message, launchContext\);/);
   assert.match(body, /const action = sellerPrepItemAction\(message\);/);
   assert.doesNotMatch(body, /PropertySaleCaseService\.setItemDecision\(/, 'the write must only happen in the confirm handler, never at propose time');
   assert.match(body, /status: 'NEEDS_ENTITY'/);

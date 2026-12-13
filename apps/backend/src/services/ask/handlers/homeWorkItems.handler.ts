@@ -23,7 +23,23 @@ export interface WorkItemView {
   isRoutine: boolean; supersededByWorkItemId: string | null; subjectType?: string; homeownerReason?: string | null; materialApprovalRequired?: boolean; materialApprovedAt?: Date | null;
 }
 
-export function homeWorkItemsFromRows(items: WorkItemView[], canChange: boolean, now: Date, canApprove = false): AskOperationResult {
+export const WORK_ITEMS_SNOOZED_PATTERN = /\b(?:snoozed|on hold|paused|put off|deferred)\b/i;
+
+export function homeWorkItemsFromRows(items: WorkItemView[], canChange: boolean, now: Date, canApprove = false, options: { snoozedOnly?: boolean } = {}): AskOperationResult {
+  // Browser run 2026-12-13: "which tasks are snoozed" got the unfiltered list. Asked for snoozed work, list only that.
+  if (options.snoozedOnly) {
+    const snoozed = items.filter((item) => workItemChangeable(item) && item.snoozedUntil && item.snoozedUntil.getTime() > now.getTime());
+    if (!snoozed.length) {
+      return { status: 'ANSWERED', reasonCode: 'NO_SNOOZED_WORK_ITEMS', blocks: [{ type: 'EMPTY_STATE', id: 'home-work-items-empty', title: 'No work items are snoozed', body: 'Every open work item is active right now.', actions: [] }], suggestions: [] };
+    }
+    const result = homeWorkItemsFromRows(snoozed, canChange, now, canApprove);
+    return {
+      ...result, reasonCode: 'HOME_WORK_ITEMS_SNOOZED',
+      blocks: result.blocks.map((block) => block.id === 'home-work-items-summary' && block.type === 'SUMMARY'
+        ? { ...block, title: `${snoozed.length} work item${snoozed.length === 1 ? ' is' : 's are'} snoozed`, body: 'Each wakes up on the date shown. You can wake one early or snooze it again from its row.' }
+        : block),
+    };
+  }
   const open = items.filter(workItemChangeable);
   if (open.length === 0) {
     return {
@@ -130,7 +146,7 @@ registerCapabilityHandler('home-work-items.list', async (envelope, deps) => {
   const access = await (deps?.propertyAccess ?? ensurePropertyAccess(envelope.userId, envelope.propertyId!));
   const items = await listWorkItems({ propertyId: envelope.propertyId! });
   const canChange = access.role !== HouseholdRole.VIEWER;
-  const result = homeWorkItemsFromRows(items as unknown as WorkItemView[], canChange, new Date(), access.role === HouseholdRole.OWNER);
+  const result = homeWorkItemsFromRows(items as unknown as WorkItemView[], canChange, new Date(), access.role === HouseholdRole.OWNER, { snoozedOnly: WORK_ITEMS_SNOOZED_PATTERN.test(envelope.message ?? '') });
   // Desktop's "Finishing N work updates" banner: saved activity whose follow-up update has not finished yet. The list is still given if this cannot be read.
   const pending = await listPendingReconciliations(envelope.propertyId!).then((rows) => rows.length).catch(() => 0);
   if (!pending) return result;

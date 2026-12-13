@@ -89,6 +89,36 @@ export function exactEntityMatch<T extends { id: string }>(rows: readonly T[], m
   return matches.length === 1 ? matches[0] : null;
 }
 
+/**
+ * The words a homeowner used to name one item ("skip the paint item", "pursue the staging task"), or null. Browser run 2026-12-13: seller-prep decisions
+ * asked for "the exact item title", which nobody types.
+ */
+export function namedItemPhrase(message: string): string | null {
+  const match = /\b(?:the|my|our|that)\s+([a-z][a-z' -]{1,40}?)\s+(?:item|task|one|to-?do)\b/i.exec(message);
+  const phrase = match?.[1]?.trim().toLowerCase() ?? '';
+  return phrase && !/^(?:seller(?:[- ]prep)?|checklist|sale(?: prep)?|next|first|last|same|other)$/.test(phrase) ? phrase : null;
+}
+
+/** The rows whose title contains every word of the named phrase at a word start (plural/stem tolerant: "paint" matches "Painting"). */
+export function rowsNamedBy<T extends { id: string; title?: string | null }>(rows: readonly T[], phrase: string): T[] {
+  const words = phrase.split(/[\s-]+/).filter((word) => word.length >= 3).map((word) => word.replace(/(?:ing|s)$/, ''));
+  if (!words.length) return [];
+  return rows.filter((row) => {
+    const title = (row.title ?? '').toLowerCase();
+    return words.every((word) => new RegExp(`\\b${word.replace(/[^a-z']/g, '')}`, 'i').test(title));
+  });
+}
+
+/** exactEntityMatch, then one row named by a phrase like "the paint item". */
+export function namedEntityMatch<T extends { id: string; title?: string | null }>(rows: readonly T[], message: string, launchContext?: CreateAskExecutionRequest['launchContext']): T | null {
+  const exact = exactEntityMatch(rows, message, launchContext);
+  if (exact) return exact;
+  const phrase = namedItemPhrase(message);
+  if (!phrase) return null;
+  const named = rowsNamedBy(rows, phrase);
+  return named.length === 1 ? named[0] : null;
+}
+
 export function invitationRoleCopy(role: InvitableHouseholdRole): string {
   return role === HouseholdRole.CONTRIBUTOR
     ? 'Contributor — can view records, complete tasks, log events, and add inventory'

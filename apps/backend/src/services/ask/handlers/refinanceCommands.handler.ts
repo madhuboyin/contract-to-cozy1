@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { HouseholdRole, RefinanceDecisionStatus, RefinanceScenarioTerm } from '@prisma/client';
 import type { AskCaptureRequest } from '../../../productFramework/ask/ask.contract';
-import type { AskOperationResult } from '../askOperationRegistry';
+import { refinanceLoanEstimateTypedPattern, type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
@@ -160,6 +160,10 @@ export async function refinanceCommandResult(userId: string, propertyId: string,
 
 registerCapabilityHandler('refinance.command', async (envelope) => {
   const launch = envelope.launchContext;
+  // A typed "save a loan estimate" opens the Loan Estimate comparison form; nothing is saved until the figures are reviewed and confirmed.
+  if (!launch?.actionId && launch?.surface !== 'ASK_REFRESH' && refinanceLoanEstimateTypedPattern.test(envelope.message ?? '')) {
+    return refinanceCommandResult(envelope.userId, envelope.propertyId!, 'ADD_COMPARISON', null, envelope.message);
+  }
   const kind = refinanceKindFromAction(launch?.actionId);
   if (!kind || launch?.operationId !== 'REFINANCE_COMMAND' || launch.surface === 'ASK_REFRESH') return { status: 'NOT_APPLICABLE', reasonCode: 'ASK_REFINANCE_COMMAND_NOT_DIRECTLY_ROUTABLE', blocks: [summary('Start from your refinance outlook', 'Choose an action from the current refinance answer so the exact context is preserved.')], suggestions: [] };
   return refinanceCommandResult(envelope.userId, envelope.propertyId!, kind, launch.entityId ?? null, envelope.message);

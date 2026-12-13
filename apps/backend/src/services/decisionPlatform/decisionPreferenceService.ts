@@ -66,8 +66,10 @@ export interface ParsedOwnershipHorizon {
   horizonMonths: number;
 }
 
-export function parseOwnershipHorizonFromMessage(message: string): ParsedOwnershipHorizon | null {
-  if (!SAVE_VERB_PATTERN.test(message)) return null;
+// `routedAsSaveCommand`: Ask already routed the turn to the save command, which ends in a confirmation, so the save verb is not required again
+// ("I care most about the lowest upfront cost for my furnace"). Every other caller keeps the verb requirement.
+export function parseOwnershipHorizonFromMessage(message: string, options: { routedAsSaveCommand?: boolean } = {}): ParsedOwnershipHorizon | null {
+  if (!options.routedAsSaveCommand && !SAVE_VERB_PATTERN.test(message)) return null;
   const match = message.match(SELL_TIMEFRAME_PATTERN);
   if (!match) return null;
   const amount = Number(match[1]);
@@ -80,7 +82,7 @@ export function parseOwnershipHorizonFromMessage(message: string): ParsedOwnersh
 type RepairReplaceApproach = NonNullable<HvacDecisionContext['repairReplaceApproach']>;
 
 const APPROACH_PATTERNS: Array<[RegExp, RepairReplaceApproach]> = [
-  [/\bminimi[sz]e (?:the )?upfront cost\b|\blowest upfront cost\b|\bcheapest (?:option )?(?:right )?now\b/i, 'MINIMIZE_UPFRONT_COST'],
+  [/\bminimi[sz]e (?:the )?upfront cost\b|\blow(?:er|est)? (?:upfront|up-front|initial) (?:cost|price|expense)\b|\bcheapest (?:option )?(?:right )?now\b/i, 'MINIMIZE_UPFRONT_COST'],
   [/\bminimi[sz]e (?:the )?long[- ]term cost\b|\bcheapest over time\b|\blowest total cost\b/i, 'MINIMIZE_LONG_TERM_COST'],
   [/\bmaximi[sz]e reliability\b|\bmost reliable\b|\bprioriti[sz]e reliability\b/i, 'MAXIMIZE_RELIABILITY'],
 ];
@@ -89,8 +91,8 @@ export interface ParsedRepairReplaceApproach {
   approach: RepairReplaceApproach;
 }
 
-export function parseRepairReplaceApproachFromMessage(message: string): ParsedRepairReplaceApproach | null {
-  if (!SAVE_VERB_PATTERN.test(message)) return null;
+export function parseRepairReplaceApproachFromMessage(message: string, options: { routedAsSaveCommand?: boolean } = {}): ParsedRepairReplaceApproach | null {
+  if (!options.routedAsSaveCommand && !SAVE_VERB_PATTERN.test(message)) return null;
   for (const [pattern, approach] of APPROACH_PATTERNS) {
     if (pattern.test(message)) return { approach };
   }

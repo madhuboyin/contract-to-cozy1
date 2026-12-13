@@ -245,6 +245,8 @@ async function previewResult(propertyId: string, userId: string, briefId: string
   ], suggestions: [] };
 }
 
+const PROPERTY_BRIEF_MANAGE_TYPED = /\b(?:share|send|email|revoke|stop sharing|unshare|republish|refresh|update|re-?send)\b/i;
+
 async function propertyBriefsResult(userId: string, propertyId: string, launch: { entityType?: string | null; entityId?: string | null } | null | undefined, role: HouseholdRole): Promise<AskOperationResult> {
   // The operation registry enforces the viewer floor for this read. Mutation actions
   // enforce CONTRIBUTOR again in PROPERTY_BRIEF_COMMAND before showing a form or confirmation.
@@ -255,5 +257,12 @@ async function propertyBriefsResult(userId: string, propertyId: string, launch: 
 
 registerCapabilityHandler('property-brief.briefs', async (envelope, deps) => {
   const access = deps.propertyAccess ?? await ensurePropertyAccess(envelope.userId, envelope.propertyId!);
-  return propertyBriefsResult(envelope.userId, envelope.propertyId!, envelope.launchContext, access.role);
+  const result = await propertyBriefsResult(envelope.userId, envelope.propertyId!, envelope.launchContext, access.role);
+  // A typed "share / revoke / republish my brief" opens this list (browser run 2026-12-13); say where those controls are.
+  if (!envelope.launchContext?.entityId && PROPERTY_BRIEF_MANAGE_TYPED.test(envelope.message ?? '') && access.role !== HouseholdRole.VIEWER) {
+    return { ...result, blocks: result.blocks.map((block) => block.id === 'property-briefs-summary' && block.type === 'SUMMARY'
+      ? { ...block, body: `${block.body} To share a brief, or to revoke or refresh one of its links, open it with Preview; its controls are there, and nothing changes until you confirm.` }
+      : block) };
+  }
+  return result;
 });

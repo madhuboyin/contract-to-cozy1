@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AskCaptureRequest } from '../../../productFramework/ask/ask.contract';
 import { PROPERTY_BRIEF_PURPOSES, PROPERTY_BRIEF_SECTIONS, PROPERTY_BRIEF_TEMPLATES, createPropertyBriefSchema, createPropertyBriefShareSchema } from '../../../propertyBrief/propertyBrief.contracts';
 import { createPropertyBrief, createPropertyBriefShare, getPropertyBriefPreview, listEligiblePropertyBriefDocuments, republishPropertyBrief, revokePropertyBriefShare, testPropertyBriefShareAccess } from '../../../propertyBrief/propertyBrief.service';
-import type { AskOperationResult } from '../askOperationRegistry';
+import { propertyBriefPrepareTypedPattern, type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { ensurePropertyAccess } from '../askHandlerSupport';
@@ -29,14 +29,14 @@ const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const expiry = () => new Date(Date.now() + 30 * 60 * 1000).toISOString();
 const showBriefs = { id: 'property-brief-show-current', label: 'Show updated property briefs', interactionType: 'START_WORKFLOW' as const, message: 'Show my property briefs', operationId: 'PROPERTY_BRIEFS_LIST' as const, style: 'PRIMARY' as const };
 
-function prepareCapture(documents: Awaited<ReturnType<typeof listEligiblePropertyBriefDocuments>>): AskCaptureRequest {
+function prepareCapture(documents: Awaited<ReturnType<typeof listEligiblePropertyBriefDocuments>>, purpose: (typeof PROPERTY_BRIEF_PURPOSES)[number] | null = null): AskCaptureRequest {
   return { requirementId: 'property-brief-prepare-input', captureKey: PROPERTY_BRIEF_PREPARE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM', title: 'Prepare a property brief', question: 'Who is this snapshot for, and which records should it include?', helpText: 'Purpose controls which sections are allowed. The exact frozen snapshot is available for preview before sharing.', inputSchema: { type: 'GROUP', fields: [
     { key: 'purpose', label: 'Recipient purpose', required: true, inputSchema: { type: 'SINGLE_SELECT', options: PROPERTY_BRIEF_PURPOSES.map((value) => ({ value, label: PROPERTY_BRIEF_TEMPLATES[value].label })) } },
     { key: 'title', label: 'Title', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
     { key: 'selectedSections', label: 'Included sections', required: true, helpText: 'The selected purpose may restrict this list.', inputSchema: { type: 'MULTI_SELECT', options: PROPERTY_BRIEF_SECTIONS.map((value) => ({ value, label: readableCode(value) })), maxItems: PROPERTY_BRIEF_SECTIONS.length } },
     ...(documents.length ? [{ key: 'documentIds', label: 'Verified documents', required: false, helpText: 'Used only when Documents is included.', inputSchema: { type: 'MULTI_SELECT' as const, options: documents.map((document) => ({ value: document.id, label: document.name })), maxItems: 25 } }] : []),
     { key: 'acknowledgeSensitiveSections', label: 'Sensitive records', required: true, helpText: 'Required when documents, claims, insurance, or emergency information are included.', inputSchema: { type: 'BOOLEAN', trueLabel: 'I understand', falseLabel: 'Not acknowledged' } },
-  ] }, currentAnswer: { purpose: 'HOMEOWNER_REFERENCE', selectedSections: PROPERTY_BRIEF_TEMPLATES.HOMEOWNER_REFERENCE.defaultSections, documentIds: [], acknowledgeSensitiveSections: false }, allowNotSure: false, sensitivity: 'SECURITY', destinationLabel: 'Creates a frozen Property Brief snapshot after confirmation', confirmationText: null, expectedContextVersion: 'property-brief-live' };
+  ] }, currentAnswer: { purpose: purpose ?? 'HOMEOWNER_REFERENCE', selectedSections: PROPERTY_BRIEF_TEMPLATES[purpose ?? 'HOMEOWNER_REFERENCE'].defaultSections, documentIds: [], acknowledgeSensitiveSections: false }, allowNotSure: false, sensitivity: 'SECURITY', destinationLabel: 'Creates a frozen Property Brief snapshot after confirmation', confirmationText: null, expectedContextVersion: 'property-brief-live' };
 }
 
 function shareCapture(): AskCaptureRequest {
@@ -52,13 +52,13 @@ function shareCapture(): AskCaptureRequest {
 
 const blocked = (): AskOperationResult => ({ status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'property-brief-command-permission', title: 'A contributor or owner is required', body: 'You can inspect saved briefs and their exact snapshots, but your role cannot prepare, share, republish, test, or revoke them.', tone: 'CAUTION', actions: [] }], suggestions: [] });
 
-export async function propertyBriefCommandResult(userId: string, propertyId: string, launch: Launch, supplied?: Supplied): Promise<AskOperationResult> {
+export async function propertyBriefCommandResult(userId: string, propertyId: string, launch: Launch, supplied?: Supplied, typedPurpose: (typeof PROPERTY_BRIEF_PURPOSES)[number] | null = null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return blocked();
   const actionId = launch?.actionId ?? '';
   if (!Object.values(PROPERTY_BRIEF_ACTION_IDS).includes(actionId as never)) return { status: 'NOT_APPLICABLE', reasonCode: 'PROPERTY_BRIEF_ACTION_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'property-brief-command-launch', title: 'Choose an action from a Property Brief answer', body: 'Nothing changed.', tone: 'DEFAULT', actions: [] }], suggestions: [] };
   if (actionId === PROPERTY_BRIEF_ACTION_IDS.PREPARE && !supplied) {
-    return { status: 'NEEDS_CONTEXT', reasonCode: 'PROPERTY_BRIEF_PREPARE_INPUT_REQUIRED', parameters: { propertyBriefLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'property-brief-prepare-input', title: 'Prepare a recipient snapshot', body: 'Choose the purpose and records, then review them before the snapshot is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [prepareCapture(await listEligiblePropertyBriefDocuments(propertyId, access.role))], suggestions: [] };
+    return { status: 'NEEDS_CONTEXT', reasonCode: 'PROPERTY_BRIEF_PREPARE_INPUT_REQUIRED', parameters: { propertyBriefLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'property-brief-prepare-input', title: 'Prepare a recipient snapshot', body: 'Choose the purpose and records, then review them before the snapshot is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [prepareCapture(await listEligiblePropertyBriefDocuments(propertyId, access.role), typedPurpose)], suggestions: [] };
   }
   const targetParts = (launch?.entityId ?? '').split(':');
   const briefId = targetParts[0] ?? '';
@@ -89,9 +89,27 @@ export async function propertyBriefCommandResult(userId: string, propertyId: str
   return { status: 'NEEDS_CONFIRMATION', reasonCode: 'PROPERTY_BRIEF_COMMAND_CONFIRMATION_REQUIRED', parameters: { propertyBriefCommand: command, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt }, blocks: [{ type: 'SUMMARY', id: 'property-brief-command-review', title, body: description, tone: actionId === PROPERTY_BRIEF_ACTION_IDS.REVOKE_SHARE || actionId === PROPERTY_BRIEF_ACTION_IDS.SHARE ? 'CAUTION' : 'DEFAULT', actions: [] }], confirmation: { confirmationId: `property-brief-${sha(`${propertyId}:${JSON.stringify(command)}`).slice(0, 16)}-1`, version: 1, title, description, fields, editableFields: [], confirmLabel: actionId === PROPERTY_BRIEF_ACTION_IDS.REVOKE_SHARE ? 'Revoke link' : 'Confirm', consentText: 'I authorize this change to the shared household Property Brief records.', expiresAt }, suggestions: [] };
 }
 
+// A typed "prepare a brief for my insurer" opens the prepare form with the purpose it names already chosen (browser run 2026-12-13). Nothing is
+// created until the homeowner reviews the form and confirms.
+const TYPED_PURPOSES: Array<[RegExp, (typeof PROPERTY_BRIEF_PURPOSES)[number]]> = [
+  [/\binsur(?:er|ance)|\bclaim\b/i, 'INSURER_CLAIM_SUPPORT'],
+  [/\b(?:contractor|plumber|electrician|roofer|pro|service (?:pro|professional))s?\b/i, 'CONTRACTOR_SERVICE_PROFESSIONAL'],
+  [/\b(?:listing )?agent|realtor\b/i, 'LISTING_AGENT'],
+  [/\bbuyers?\b/i, 'PROSPECTIVE_BUYER'],
+  [/\b(?:family|trusted contact|house ?sitter|neighbou?r|executor)\b/i, 'HOUSEHOLD_TRUSTED_CONTACT'],
+];
+export function typedPropertyBriefPurpose(message: string): (typeof PROPERTY_BRIEF_PURPOSES)[number] | null {
+  return TYPED_PURPOSES.find(([pattern]) => pattern.test(message))?.[1] ?? null;
+}
+
 registerCapabilityHandler('property-brief.command', async (envelope) => {
   const launch = envelope.launchContext;
-  if (launch?.operationId !== 'PROPERTY_BRIEF_COMMAND' || launch.surface === 'ASK_REFRESH' || envelope.message !== PROPERTY_BRIEF_COMMAND_MESSAGE) return propertyBriefCommandResult(envelope.userId, envelope.propertyId!, null);
+  if (launch?.operationId !== 'PROPERTY_BRIEF_COMMAND' || launch.surface === 'ASK_REFRESH' || envelope.message !== PROPERTY_BRIEF_COMMAND_MESSAGE) {
+    if (launch?.surface !== 'ASK_REFRESH' && propertyBriefPrepareTypedPattern.test(envelope.message ?? '')) {
+      return propertyBriefCommandResult(envelope.userId, envelope.propertyId!, { actionId: PROPERTY_BRIEF_ACTION_IDS.PREPARE, entityId: null, sourceExecutionId: null }, undefined, typedPropertyBriefPurpose(envelope.message ?? ''));
+    }
+    return propertyBriefCommandResult(envelope.userId, envelope.propertyId!, null);
+  }
   return propertyBriefCommandResult(envelope.userId, envelope.propertyId!, launch);
 });
 

@@ -137,7 +137,12 @@ export interface EnvironmentReportFromViewOptions {
   canContribute?: boolean;
   activePreparations?: Readonly<Record<string, WeatherPreparationPlan>>;
   sourceExecutionId?: string | null;
+  /** The homeowner's question, so a direct question ("is it going to freeze tonight", "air quality today") is answered first. */
+  message?: string | null;
 }
+
+export const ENVIRONMENT_FREEZE_QUESTION = /\b(?:freez\w*|frost|below freezing|hard freeze)\b/i;
+export const ENVIRONMENT_AIR_QUALITY_QUESTION = /\b(?:air quality|aqi|smoke|pollution|air (?:safe|ok|okay|bad))\b/i;
 
 export function environmentReportFromView(
   report: EnvironmentReportDTO,
@@ -303,6 +308,22 @@ export function environmentReportFromView(
   } else {
     summaryTitle = `Environment Report for ${locationLabel} (partial source coverage)`;
     summaryLead = 'Available environmental feeds are within normal ranges, though one or more condition sources could not be checked.';
+  }
+
+  // Browser run 2026-12-13: "is it going to freeze tonight" and "air quality today" got the general report headline. A direct question leads
+  // with its answer from the same feeds the report shows.
+  const question = options.message ?? '';
+  if (ENVIRONMENT_FREEZE_QUESTION.test(question) && report.sections.weather.status === 'ok' && report.sections.weather.data?.tenDayForecast?.length) {
+    const today = report.sections.weather.data.tenDayForecast[0];
+    const low = Math.round(today.tempMinF);
+    summaryTitle = low <= 32 ? `Yes — tonight’s low is forecast near ${low}°F` : `No freeze is forecast tonight: the low is near ${low}°F`;
+    summaryLead = low <= 32
+      ? `That is at or below freezing in ${locationLabel}. Protect outdoor faucets, hoses and plants.${summaryLead ? ` ${summaryLead}` : ''}`
+      : `${summaryLead}`;
+  } else if (ENVIRONMENT_AIR_QUALITY_QUESTION.test(question) && report.sections.airQuality.status === 'ok' && report.sections.airQuality.data?.current?.aqi != null) {
+    const aqi = report.sections.airQuality.data.current.aqi;
+    summaryTitle = `Air quality now: ${aqiCategoryLabel(aqi)} (US AQI ${aqi})`;
+    summaryLead = aqi <= 100 ? `Fine for most people in ${locationLabel}.` : `People sensitive to air pollution should limit time outdoors and keep windows closed in ${locationLabel}.`;
   }
 
   const summaryActions: AskSummaryAction[] = [];
@@ -824,5 +845,6 @@ registerCapabilityHandler('environment-report.read', async (envelope, deps) => {
     canContribute,
     activePreparations,
     sourceExecutionId: envelope.executionId,
+    message: envelope.launchContext?.surface === 'ASK_REFRESH' ? null : envelope.message ?? null,
   });
 });

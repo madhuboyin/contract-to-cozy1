@@ -57,7 +57,42 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const createAction = { id: PROJECT_TRACKER_CREATE_ACTION_ID, label: 'Start a project', interactionType: 'START_WORKFLOW' as const, message: PROJECT_TRACKER_CREATE_MESSAGE, operationId: 'PROJECT_TRACKER_CREATE', style: 'PRIMARY' as const };
 const reviewAction = (projectId: string) => ({ id: 'project-tracker-review', label: 'Review project', interactionType: 'CONVERSATION_CONTINUE' as const, message: 'Review this tracked project.', operationId: 'PROJECT_TRACKER_PROJECTS', entityType: 'PROJECT_RECORD', entityId: projectId, style: 'PRIMARY' as const });
 
-export function trackedProjectsFromView(projects: readonly TrackedProjectView[], propertyId: string, canCreate = false): AskOperationResult {
+export type ProjectListFocus = 'COMPLETED' | 'CONTRACTORS';
+/** Browser run 2026-12-13: "list completed projects" and "what contractors am i working with" both got the general project count. */
+export function projectListFocus(message: string): ProjectListFocus | null {
+  if (/\b(?:contractors?|providers?|pros?|builders?|tradesmen|who (?:is|are) (?:doing|working on))\b/i.test(message)) return 'CONTRACTORS';
+  if (/\b(?:completed|finished|done|past|closed)\s+projects?\b|\bprojects?\b.{0,30}\b(?:completed|finished|done)\b/i.test(message)) return 'COMPLETED';
+  return null;
+}
+
+function focusedProjectsSummary(projects: readonly TrackedProjectView[], focus: ProjectListFocus): AskPresentationBlock {
+  const done = projects.filter((project) => project.status === 'COMPLETED');
+  if (focus === 'COMPLETED') {
+    const spend = done.reduce((sum, project) => sum + (project.paidToDateCents ?? 0), 0);
+    return {
+      type: 'SUMMARY', id: 'project-tracker-summary',
+      title: done.length ? `${done.length} completed project${done.length === 1 ? '' : 's'}: ${done.slice(0, 3).map((project) => project.name).join(', ')}${done.length > 3 ? ' and more' : ''}` : 'No completed projects yet',
+      body: done.length ? (spend > 0 ? `Lifetime spend on them: ${projectMoney(spend)}. They are under Completed below.` : 'They are under Completed below.') : `None of your ${projects.length} project${projects.length === 1 ? ' is' : 's are'} marked complete yet.`,
+      tone: 'DEFAULT', actions: [],
+    };
+  }
+  const active = projects.filter((project) => !['COMPLETED', 'CANCELLED'].includes(project.status));
+  const names = [...new Set(active.map((project) => project.contractorName).filter((name): name is string => Boolean(name)))];
+  const diy = active.filter((project) => !project.contractorName && project.fulfillmentMode === 'DIY').length;
+  const unrecorded = active.filter((project) => !project.contractorName && project.fulfillmentMode !== 'DIY').length;
+  return {
+    type: 'SUMMARY', id: 'project-tracker-summary',
+    title: names.length ? `You are working with ${names.join(', ')}` : active.length ? 'No contractor is recorded on your active projects' : 'You have no active projects',
+    body: [
+      names.length ? `On ${active.length} active project${active.length === 1 ? '' : 's'}.` : null,
+      diy ? `${diy} ${diy === 1 ? 'is' : 'are'} DIY.` : null,
+      unrecorded ? `${unrecorded} ${unrecorded === 1 ? 'has' : 'have'} no contractor recorded; open the project to add one.` : null,
+    ].filter(Boolean).join(' ') || 'Each project below shows who is doing it.',
+    tone: 'DEFAULT', actions: [],
+  };
+}
+
+export function trackedProjectsFromView(projects: readonly TrackedProjectView[], propertyId: string, canCreate = false, focus: ProjectListFocus | null = null): AskOperationResult {
   const boundary: AskPresentationBlock = {
     type: 'BOUNDARY', id: 'project-tracker-boundary', title: 'Your records, not a contract review',
     body: 'Amounts, dates and warranty expirations are what was recorded for each project. Check the signed contract and receipts before relying on them, and record payments and change orders on the project.',
@@ -118,12 +153,13 @@ export function trackedProjectsFromView(projects: readonly TrackedProjectView[],
     actions: [],
   });
   blocks.push(boundary);
+  if (focus) blocks[0] = { ...focusedProjectsSummary(projects, focus), actions: (blocks[0] as { actions?: never[] }).actions ?? [] } as AskPresentationBlock;
   return { status: 'ANSWERED', reasonCode: 'PROJECT_TRACKER_PROJECTS_READY', blocks, suggestions: [] };
 }
 
-async function trackedProjectsResult(userId: string, propertyId: string, knownRole?: HouseholdRole): Promise<AskOperationResult> {
+async function trackedProjectsResult(userId: string, propertyId: string, knownRole?: HouseholdRole, message = ''): Promise<AskOperationResult> {
   const role = knownRole ?? (await ensurePropertyAccess(userId, propertyId)).role;
-  return trackedProjectsFromView(await listTrackedProjects(propertyId), propertyId, role !== HouseholdRole.VIEWER);
+  return trackedProjectsFromView(await listTrackedProjects(propertyId), propertyId, role !== HouseholdRole.VIEWER, projectListFocus(message));
 }
 
 async function projectsNeedingPermitResult(propertyId: string, filter: ProjectPermitFilter): Promise<AskOperationResult> {
@@ -283,7 +319,7 @@ registerCapabilityHandler('project-tracker.projects', async (envelope, deps) => 
   }
   const permitFilter = parseProjectPermitFilter(envelope.message ?? '');
   if (permitFilter) return projectsNeedingPermitResult(envelope.propertyId!, permitFilter);
-  return trackedProjectsResult(envelope.userId, envelope.propertyId!, deps.propertyAccess?.role);
+  return trackedProjectsResult(envelope.userId, envelope.propertyId!, deps.propertyAccess?.role, envelope.launchContext?.surface === 'ASK_REFRESH' ? '' : envelope.message ?? '');
 });
 
 type ProjectCreateInput = ReturnType<typeof ProjectTrackerCreateInputSchema.parse>;

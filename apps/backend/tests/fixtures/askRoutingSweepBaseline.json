@@ -2,40 +2,135 @@
  "version": 1,
  "knownGood": {
   "APPLIANCE_FAILURE_RISK": [
+   "oldest appliances that might break",
+   "show failure risk for my appliances",
+   "what appliances are at risk",
    "what are the most risky items in my home inventory",
    "what are the riskiest appliances i own",
-   "which appliances are about to fail"
+   "which appliances are about to fail",
+   "which of my items will fail soon"
   ],
   "BREAK_EVEN_ANALYSIS": [
+   "am i in the black on this house yet",
    "break even point for my home",
    "breakeven analysis",
    "how long until owning beats renting",
-   "when do i break even on this house"
+   "when do i break even on this house",
+   "when does appreciation cover my costs"
+  ],
+  "BUYER_CLOSING_DAY_READINESS": [
+   "closing day checklist",
+   "closing day plan",
+   "closing day readiness",
+   "prepare for closing appointment",
+   "what do i need on closing day",
+   "what to bring to closing"
+  ],
+  "BUYER_CONTRACT_TIMELINE": [
+   "accepted contract terms",
+   "contingency deadlines",
+   "contract timeline",
+   "key contract dates",
+   "what are the dates in my contract",
+   "when does my financing contingency end"
   ],
   "BUYER_COST_READINESS": [
+   "cost readiness",
    "explain my near term purchase costs",
    "recorded purchase costs",
-   "what costs are coming up after the purchase"
+   "what costs are coming up after the purchase",
+   "what should i budget immediately after closing",
+   "what will i pay right after buying"
+  ],
+  "BUYER_DEADLINES": [
+   "any deadlines this week for the purchase",
+   "key dates before closing",
+   "upcoming deadlines for my purchase",
+   "what are my closing deadlines",
+   "what is blocking my closing",
+   "when is my inspection contingency due"
+  ],
+  "BUYER_DISCLOSURE_FUNDS_READINESS": [
+   "are my funds ready",
+   "closing disclosure review",
+   "did my closing disclosure change",
+   "funds i need to close",
+   "has the closing cost changed",
+   "how much cash do i need at closing"
   ],
   "BUYER_DOCUMENT_READINESS": [
-   "missing transaction documents"
+   "are my closing documents ready",
+   "document checklist for closing",
+   "missing transaction documents",
+   "what documents are unverified",
+   "what paperwork do i still need to give the lender",
+   "which documents are missing for closing"
+  ],
+  "BUYER_FINANCING_READINESS": [
+   "am i ready for the lender",
+   "appraisal and underwriting status",
+   "financing readiness before closing",
+   "has the appraisal come back",
+   "is my loan on track",
+   "where is my mortgage underwriting"
+  ],
+  "BUYER_FINDING_DISPOSITION": [
+   "classify the roof finding as negotiation",
+   "dismiss the inspection finding for the purchase",
+   "mark this finding as post close work"
   ],
   "BUYER_INSPECTION_REVIEW": [
-   "undecided inspection findings"
+   "inspection to do before closing",
+   "open findings on the house i am buying",
+   "review inspection items for my purchase",
+   "undecided inspection findings",
+   "what do i need to decide from the inspection",
+   "which inspection findings need a decision before closing"
   ],
   "BUYER_INSURANCE_READINESS": [
+   "am i insured by closing day",
+   "closing insurance checklist",
    "do i have homeowners insurance ready for closing",
    "insurance readiness for closing",
+   "is my insurance bound for the purchase",
    "what insurance do i need before closing"
   ],
+  "BUYER_LIFECYCLE_UPDATE": [
+   "cancel my purchase",
+   "change my closing date",
+   "update closing date to the 30th"
+  ],
+  "BUYER_LOAN_ESTIMATES": [
+   "compare the loan offers for my purchase",
+   "list my loan estimates",
+   "my mortgage offers",
+   "show my loan estimates",
+   "what lender offers do i have",
+   "which lender is cheapest"
+  ],
   "BUYER_MOVE_STATUS": [
+   "am i ready to move into the new house",
+   "how is my move in going",
+   "move in progress",
+   "moving checklist",
+   "status of my move",
    "what is left to do before i move in"
   ],
   "BUYER_NEGOTIATION_READINESS": [
-   "negotiation readiness"
+   "inspection requests for the agent",
+   "negotiation readiness",
+   "organize my inspection negotiation inputs",
+   "prepare my negotiation list",
+   "what should i ask the seller to fix",
+   "which findings should i negotiate"
   ],
   "BUYER_PLAN_STATUS": [
-   "how is my home purchase going"
+   "buyer plan status",
+   "closing progress",
+   "how is my home purchase going",
+   "what is left before closing",
+   "what is my next closing step",
+   "where am i in the buying process"
   ],
   "BUYER_TASK_COMPLETE": [
    "check off the appraisal task",
@@ -56,91 +151,379 @@
    "reassign the title task to my agent",
    "reschedule my closing task"
   ],
+  "BUYER_TITLE_ESCROW_READINESS": [
+   "escrow readiness",
+   "hoa documents for closing",
+   "is my survey done",
+   "is the title clear",
+   "title and escrow status",
+   "what is outstanding with escrow"
+  ],
   "BUYER_WALKTHROUGH_READINESS": [
+   "am i ready for the final walkthrough",
+   "final walk through list",
+   "help me prep for the walk through",
    "prepare me for the walkthrough",
-   "walkthrough checklist"
+   "walkthrough checklist",
+   "what to check at the final walkthrough"
   ],
   "CAPABILITY_DISCOVERY": [
-   "what features are available"
+   "do you have anything for planning renovations",
+   "how can you help me with my home",
+   "is there a tool for budgeting repairs",
+   "what can you do",
+   "what features are available",
+   "which tools do you have"
+  ],
+  "CAPITAL_ITEM_FUNDING_GOAL": [
+   "am i saving enough to replace my roof in 5 years",
+   "how do i save for replacing my hvac",
+   "how much capital will i need for a new roof in 4 years",
+   "how much should i put aside each month for a new roof",
+   "if the water heater has to go in 3 years how much more should i save",
+   "what do i need saved to replace the furnace by 2030",
+   "when will my roof need replacing"
+  ],
+  "CAPITAL_RESERVE_PLAN": [
+   "capital reserve plan",
+   "how much should i save for future home expenses",
+   "long term home savings plan",
+   "plan reserves for a new roof",
+   "what should i set aside for big repairs"
   ],
   "CLAIM_CHECKLIST_VIEW": [
+   "checklist for my water damage claim",
+   "claim to do list",
    "show my claim checklist",
    "what do i still need for the claim",
-   "what is left to do on my claim"
+   "what is left to do on my claim",
+   "what steps remain for my insurance claim"
+  ],
+  "CLAIM_FILE": [
+   "file a warranty claim for my dishwasher",
+   "i need to file a claim",
+   "open a claim for the roof leak",
+   "start an insurance claim for water damage"
+  ],
+  "COMMUNITY_UPDATES": [
+   "any city alerts",
+   "community updates",
+   "local community events",
+   "show notices from my city",
+   "what is going on in my town",
+   "what is happening in my city"
   ],
   "COVERAGE_COMPARISON_STATUS": [
-   "how does my insurance stack up against alternatives"
+   "compare my policy to other quotes",
+   "how does my insurance stack up against alternatives",
+   "insurance quote comparison status",
+   "show my policy comparison"
+  ],
+  "COVERAGE_GAPS": [
+   "am i properly insured",
+   "what isnt covered at my house",
+   "where are my coverage gaps",
+   "which of my items are not covered"
+  ],
+  "COVERAGE_REVIEW_STATUS": [
+   "is my policy coverage enough",
+   "policy review questions",
+   "review my policy details",
+   "things to verify about my insurance",
+   "what questions should i ask my insurance agent",
+   "what should i check on my homeowners policy"
   ],
   "DIY_PROJECTS": [
+   "list my do it yourself projects",
+   "my active diy work",
+   "show my diy projects",
+   "what diy am i working on",
+   "what diy projects are planned",
    "which diy steps are left"
   ],
+  "DOCUMENT_LOOKUP": [
+   "do i have the deed on file",
+   "find my insurance policy document",
+   "list the files i uploaded",
+   "show my uploaded documents",
+   "what documents are in my vault",
+   "where is my closing paperwork"
+  ],
   "DOCUMENT_PROMOTION_REVIEW": [
+   "anything extracted from my documents to confirm",
    "pending document suggestions",
-   "review document candidates"
+   "review document candidates",
+   "show items awaiting my confirmation from files",
+   "what did you find in my uploaded documents",
+   "what needs confirming from my uploads"
+  ],
+  "DO_NOTHING_SIMULATION": [
+   "cost of ignoring upkeep",
+   "show the do nothing simulation",
+   "simulate neglecting my house",
+   "what happens if i skip maintenance",
+   "what if i delay home maintenance",
+   "what if i put off repairs for a year"
+  ],
+  "ENVIRONMENT_REPORT": [
+   "10 day forecast for my home",
+   "air quality today",
+   "drought conditions near me",
+   "is it going to freeze tonight",
+   "show my environment report",
+   "what is the weather this week"
+  ],
+  "FINANCING_OVERVIEW": [
+   "can i afford a kitchen remodel",
+   "compare financing options for a project",
+   "heloc vs loan for renovation",
+   "how should i finance a new roof",
+   "show my financing picture",
+   "what are my options to pay for repairs"
+  ],
+  "GUIDANCE_JOURNEYS_LIST": [
+   "list my active journeys",
+   "show guidance overview",
+   "show my guided journeys",
+   "what guidance plans am i working on",
+   "what step is next in my guidance",
+   "where am i in my guided plan"
   ],
   "GUIDANCE_JOURNEY_CREATE": [
+   "begin a guided journey",
+   "create a guidance journey",
+   "help me plan a bathroom fix step by step",
+   "start a guided plan for fixing my leaky roof",
    "walk me through dealing with a damp basement"
   ],
+  "HOA_COMPLIANCE_STATUS": [
+   "any hoa approval requests pending",
+   "do i have hoa violations",
+   "hoa status",
+   "show my hoa records",
+   "what are my hoa dues"
+  ],
+  "HOME_ACTIONS": [
+   "give me my action list",
+   "what are my top priorities for the house",
+   "what are the main things i need to be concerned of for next few days",
+   "what is the most important thing to do first",
+   "what is the most important thing to do next",
+   "what is the single most important thing i need to be concerned of about my home",
+   "what needs my attention",
+   "what should i do first",
+   "what should i tackle this week"
+  ],
   "HOME_BRIEFING_VIEW": [
-   "what are the latest updates about my home"
+   "give me my home update",
+   "my briefing settings",
+   "show my home briefing",
+   "weekly briefing",
+   "what are the latest updates about my home",
+   "what is new for my house"
   ],
   "HOME_CHANGE_SUMMARY": [
-   "anything change at my house this month"
+   "anything change at my house this month",
+   "recent changes to my home",
+   "summarize updates from the last 30 days",
+   "what changed on my home recently",
+   "what happened lately",
+   "what is new with my property"
+  ],
+  "HOME_DEADLINE_MONITOR": [
+   "alert me before my policy renews",
+   "monitor my home deadlines",
+   "remind me when my warranty expires"
+  ],
+  "HOME_DIGITAL_WILL": [
+   "digital will for my home",
+   "how ready is my home handoff",
+   "review my home legacy plan",
+   "show my home continuity plan",
+   "what happens to the house info if i am gone",
+   "who can take over managing my home"
   ],
   "HOME_EVENT_RADAR_FEED": [
    "any events that affect my property",
+   "list monitored events near my house",
+   "radar feed",
+   "show my home event radar",
    "what is on the radar for my home"
   ],
+  "HOME_HABITS": [
+   "habit coach suggestions",
+   "show my home habits",
+   "suggest home habits",
+   "weekly habits for home care",
+   "what routines keep my house healthy",
+   "what small habits should i build for my home"
+  ],
+  "HOME_RECORD_EXPORT": [
+   "download my home record",
+   "export my home records as a pdf",
+   "export the warranty section",
+   "save my home records as a file"
+  ],
+  "HOME_RECORD_EXPORT_STATUS": [
+   "can i download my export yet",
+   "check export status",
+   "export progress",
+   "has my home record export finished",
+   "is my export ready",
+   "is my pdf done"
+  ],
   "HOME_STATUS_BOARD": [
+   "how healthy are my appliances",
    "show my home status board",
+   "status of everything in my house",
+   "what is in good shape and what is not",
    "what is the condition of my appliances",
    "which systems need action"
   ],
+  "HOME_TIMELINE_EVENTS": [
+   "list my home timeline",
+   "show the history of my home",
+   "what has happened at my house over the years",
+   "what improvements did i make",
+   "what projects have i done on the house",
+   "what repairs have been done"
+  ],
   "HOME_UPGRADE_SCENARIOS": [
-   "compare solar vs heat pump upgrades"
+   "compare solar vs heat pump upgrades",
+   "does a kitchen remodel add value",
+   "how much value does a new roof add",
+   "list upgrade scenarios",
+   "show home upgrade planner",
+   "show my upgrade options",
+   "what improvements am i considering",
+   "what upgrades have i saved"
   ],
   "HOME_WORK_ITEMS": [
-   "list my open work items"
+   "list my open work items",
+   "open home work items",
+   "show tracked work with due dates",
+   "what is outstanding on my home",
+   "what work is due",
+   "which tasks are snoozed"
+  ],
+  "HOUSEHOLD_ACCESS_SUMMARY": [
+   "household access",
+   "list household members",
+   "show who can see my home",
+   "who are the owners of this home",
+   "who else is on my account",
+   "who has access to my home"
   ],
   "HOUSEHOLD_INVITATION": [
-   "send an invite to my roommate"
+   "add my spouse to my account",
+   "invite a family member",
+   "invite my wife to the home",
+   "send an invite to my roommate",
+   "share my home with my partner"
+  ],
+  "HVAC_DECISION_CONTINUE": [
+   "continue my furnace decision",
+   "should i replace my furnace, update on my furnace decision",
+   "update on my furnace decision",
+   "where do things stand on my furnace decision"
+  ],
+  "HVAC_DECISION_SCENARIO": [
+   "compare a new hvac quote",
+   "how does this ac quote compare",
+   "test a different hvac scenario",
+   "try a cheaper hvac option",
+   "what if i choose the heat pump instead",
+   "what if the furnace quote is 9000"
   ],
   "HVAC_DECISION_START": [
+   "furnace is dying what now",
+   "help me decide on a new furnace",
+   "is my heat pump worth fixing",
+   "my ac is old do i replace it",
+   "should i repair or replace my furnace",
    "start an hvac decision"
   ],
   "HVAC_PREFERENCE_SAVE": [
-   "save my hvac preference for efficiency"
+   "i care most about low cost for hvac",
+   "note that i want a quiet furnace",
+   "remember that i prefer a heat pump",
+   "save my hvac preference for efficiency",
+   "set my hvac decision preference",
+   "store my hvac priorities"
   ],
   "INCIDENT_CLAIM_STATUS": [
    "any open claims on the house",
    "did my claim get approved",
+   "list my incidents",
    "show my insurance claims",
-   "what is the status of my claim"
+   "what is the status of my claim",
+   "whats happening with my hail claim"
   ],
   "INSPECTION_FINDINGS": [
-   "open inspection items"
+   "list issues from my home inspection",
+   "open inspection items",
+   "show inspection findings",
+   "what did my inspector flag",
+   "what needs fixing according to the inspection",
+   "what problems did the inspection find"
+  ],
+  "INSPECTION_FINDING_UPDATE": [
+   "accept the inspection finding about the deck",
+   "dismiss that inspection finding",
+   "i fixed the inspection issue",
+   "ignore that inspection item",
+   "mark the roof finding resolved",
+   "resolve finding"
   ],
   "INSPECTION_NEGOTIATION_PACKAGE": [
    "build a negotiation package from my inspection",
    "inspection negotiation summary"
   ],
+  "INSPECTION_REPORTS": [
+   "do i have the inspection report from when i bought",
+   "list my inspection reports",
+   "my inspections",
+   "show all inspections",
+   "what inspection reports are on file",
+   "which inspection reports do i have"
+  ],
   "INSPECTION_REPORT_COMPARE": [
    "compare inspections",
    "compare my latest inspection to the previous one",
+   "differences between my two inspection reports",
    "inspection report comparison",
+   "is the new inspection worse than the old one",
    "what changed since the last inspection"
   ],
   "INSPECTION_REPORT_FINDINGS": [
-   "findings for this inspection"
+   "break down my inspection report",
+   "findings for this inspection",
+   "list findings in my inspection report",
+   "show every finding from the latest report",
+   "what can i decide on each finding",
+   "what is in the inspection report"
   ],
   "INTELLIGENCE_ENVELOPE_QUERY": [
    "any new intelligence on my house",
    "list the latest home intelligence",
+   "what has the system noticed about my home",
    "what insights do you have about my home"
   ],
   "INVENTORY_LOOKUP": [
+   "give me the room details and item details in each room",
+   "how many items are there in my master bed room",
    "how old is my water heater",
+   "list everything in my kitchen",
+   "service history for my furnace",
+   "show me my appliances",
+   "show me the history of my washing machine repairs",
+   "tell me about my water heater",
+   "the condition of my dishwasher",
    "what is the model number of my dishwasher",
+   "what repairs has my dishwasher had",
+   "what rooms do I have and what is in each one",
+   "what's my roof's condition",
+   "when did i buy my fridge",
    "when was my water heater last serviced",
    "which items have missing details"
   ],
@@ -149,19 +532,38 @@
    "how much does a new roof cost",
    "how much will a new furnace cost",
    "price of a new refrigerator",
-   "what does a replacement water heater cost"
+   "what does a replacement water heater cost",
+   "what would a new roof run me"
+  ],
+  "ITEM_RESERVE_ALLOCATION": [
+   "how much have i put toward the furnace so far",
+   "how much have i set aside for my roof",
+   "how much of my reserve is set aside for the roof",
+   "how much of the dishwasher is funded in my reserve",
+   "what has been allocated to the water heater"
   ],
   "MAINTENANCE_BUDGET_FORECAST": [
-   "how much budget i need to allocate over the next 5 years for home maintainence"
+   "budget for home upkeep",
+   "how much budget i need to allocate over the next 5 years for home maintainence",
+   "how much should i budget for maintenance",
+   "how much to set aside for home repairs",
+   "monthly maintenance budget",
+   "what is the minimum budget i need to allocate for home Maintenance",
+   "what is the minimum i should spend on home maintenance",
+   "yearly maintenance cost estimate"
   ],
   "MAINTENANCE_FORECAST": [
    "forecast of home system upkeep",
+   "predict upcoming maintenance",
+   "what maintenance is predicted for my systems",
    "what repairs should i expect soon"
   ],
   "MAINTENANCE_STATUS": [
    "am i caught up on upkeep",
    "list the maintenance i finished",
-   "show my pending home tasks"
+   "show my pending home tasks",
+   "what maintenance is coming up",
+   "whats on my to do list for the house"
   ],
   "MAINTENANCE_TASK_COMPLETE": [
    "check off the furnace service",
@@ -185,18 +587,112 @@
   ],
   "MAJOR_EVENT_ENTRY": [
    "i am getting ready to sell",
-   "preparing for a major home event"
+   "i am moving out soon",
+   "prepare my home for a major change",
+   "preparing for a major home event",
+   "we are expecting a baby how should we prepare the house",
+   "we are planning a big renovation"
+  ],
+  "MATERIAL_SPECS_LIST": [
+   "list fixtures and suppliers",
+   "show my material specs",
+   "what flooring do i have",
+   "what is the color of bedroom",
+   "what paint color is in the living room",
+   "what tile is in my bathroom",
+   "which paint did i use in the bedroom"
+  ],
+  "NEGOTIATION_SHIELD_CASES": [
+   "help me negotiate my contractor quote",
+   "list negotiation shield cases",
+   "open negotiation shield",
+   "show my negotiation cases",
+   "what negotiations do i have going",
+   "where is my claim settlement negotiation"
+  ],
+  "NEIGHBORHOOD_CHANGE_FEED": [
+   "any zoning changes around me",
+   "are there any construction activities in my neighbor hood",
+   "are there any development activities happening in my neighbor hood",
+   "is anything being built near my house",
+   "local changes near my home",
+   "neighborhood changes",
+   "new construction nearby",
+   "what development is planned in my neighborhood"
+  ],
+  "OPERATIONAL_WORK_UPDATE": [
+   "defer this work item",
+   "reopen the work item"
   ],
   "OWNERSHIP_COSTS": [
    "breakdown of my housing expenses",
+   "by how much my cost of ownership for my home will increase in next 5 years",
    "how much does it cost to own my house",
-   "what do i spend on the house each month"
+   "show my ownership costs",
+   "total cost of owning this home",
+   "what are my yearly home expenses",
+   "what do i spend on the house each month",
+   "what is the cost of ownership for my home"
   ],
   "PAST_HAZARD_EXPOSURE": [
+   "am i in a flood zone",
+   "has my area had wildfires",
    "is my house at risk of earthquakes",
+   "past hazard history for my address",
+   "what is the wildfire risk here",
    "what natural hazards affect my home"
   ],
+  "PERMIT_TRACKER_STATUS": [
+   "any open permit inspections",
+   "is my permit approved",
+   "list permit records",
+   "permit tracker",
+   "show my permits",
+   "status of my building permit"
+  ],
+  "PLANT_CARE_OUTLOOK": [
+   "how should i care for my plants this week",
+   "plant care outlook",
+   "watering advice for my plants",
+   "weather aware plant care",
+   "what need to be taken care for my plant for winter",
+   "what should i do for my garden",
+   "which plants need attention"
+  ],
+  "PRICE_FINALIZATIONS_LIST": [
+   "list accepted contractor prices",
+   "price finalization records",
+   "show finalized quotes",
+   "show the prices i agreed with vendors",
+   "what did i finalize with contractors",
+   "what terms did i accept"
+  ],
+  "PROJECT_TRACKER_PROJECTS": [
+   "list completed projects",
+   "show my contractor projects",
+   "status of my kitchen remodel project",
+   "what contractors am i working with",
+   "what projects are in progress",
+   "which renovation projects are active"
+  ],
+  "PROPERTY_BRIEFS_LIST": [
+   "list saved briefs",
+   "my home briefs",
+   "open property brief list",
+   "republish my brief",
+   "revoke the shared brief",
+   "share my property brief with my agent",
+   "show my property briefs",
+   "what briefs have i made",
+   "which briefs can i share"
+  ],
+  "PROPERTY_BRIEF_COMMAND": [
+   "create a home brief to send",
+   "make a brief for my insurer",
+   "prepare a property brief"
+  ],
   "PROPERTY_SUMMARY": [
+   "how many bathrooms are there",
    "how many bed rooms do i have",
    "how many bedrooms do i have",
    "summarize my property",
@@ -206,103 +702,179 @@
    "what year was my house built"
   ],
   "PROPERTY_TAX_APPEAL_READINESS": [
-   "can i appeal my property taxes"
+   "am i overassessed",
+   "can i appeal my property taxes",
+   "how do i lower my property taxes",
+   "is my property tax too high",
+   "property tax appeal readiness",
+   "should i contest my tax assessment"
+  ],
+  "QUOTE_COMPARISON_CREATE": [
+   "compare my quotes side by side",
+   "help me compare estimates from contractors",
+   "i have three roofing bids to compare",
+   "new quote comparison for the deck",
+   "set up a bid comparison",
+   "start a contractor quote comparison"
   ],
   "QUOTE_COMPARISON_REVIEW": [
    "compare these two contractor quotes",
+   "how do my quotes stack up",
    "review my quote comparison",
    "show my bids",
-   "which contractor bid is better"
+   "which contractor bid is better",
+   "which estimate should i pick"
+  ],
+  "RECALL_MATCH_UPDATE": [
+   "confirm the recall applies to my fridge",
+   "dismiss that recall",
+   "resolve recall match"
+  ],
+  "RECALL_REVIEW": [
+   "any product recalls for my home",
+   "are any of my appliances recalled",
+   "check recalls on my stuff",
+   "have any of my items been recalled",
+   "is my dishwasher under a recall",
+   "show recall matches"
+  ],
+  "REFINANCE_ANALYSIS": [
+   "can i get a better mortgage rate",
+   "create a refinance what if at 5.5 percent",
+   "is now a good time to refinance my mortgage",
+   "refinance worth it",
+   "should i refinace",
+   "should i refinance",
+   "what would i save by refinancing",
+   "would refinancing save me money"
   ],
   "REFINANCE_COMMAND": [
    "add a refinance scenario",
    "change my refinance alert settings",
-   "delete my refinance scenario"
+   "delete my refinance scenario",
+   "record my loan estimate",
+   "save a loan estimate"
   ],
   "REFINANCE_RATE_MONITOR": [
+   "alert me when rates drop",
+   "monitor interest rates",
    "tell me if mortgage rates fall below 6 percent",
    "watch mortgage rates for me",
    "what are current mortgage rates"
   ],
   "RENOVATION_PERMIT_READINESS": [
-   "am i ready to pull a permit"
+   "am i ready to pull a permit",
+   "do i need a permit for a deck",
+   "renovation permit readiness",
+   "what permits does my remodel need",
+   "will i need permits for a kitchen remodel"
+  ],
+  "REPLACEMENT_GUIDANCE": [
+   "can i continue to use my microwave or should i need to buy new one",
+   "can i keep using my oven or replace it",
+   "do I need a new roof",
+   "do i need a new dishwasher",
+   "do i need a new washing machine",
+   "how is my furnace doing",
+   "how is my water heater doing? will it be good for next few years",
+   "how long until my water heater needs replacing",
+   "how many more years does my fridge have left",
+   "is my fridge worth repairing",
+   "is my microwave good enough or do i need to replace it",
+   "is my water heater still good",
+   "repair or replace my washer",
+   "should i replace my microwave",
+   "will my dishwasher last another 5 years"
+  ],
+  "RESERVE_FUND_COMMAND": [
+   "add 200 to my reserve fund",
+   "change my reserve fund contribution",
+   "recalculate my reserve plan",
+   "record a reserve contribution"
+  ],
+  "RISK_MITIGATION_PLAN": [
+   "how can i make my home safer from claims",
+   "how do i reduce my insurance risk",
+   "risk mitigation plan",
+   "what loss prevention should i do",
+   "what should i fix to lower my premium",
+   "which safety upgrades matter most"
+  ],
+  "ROOM_PLANT_RECOMMENDATIONS": [
+   "best low light plants for my office",
+   "pet safe plants for my kitchen",
+   "recommend plants for the bedroom",
+   "what plants are good for my living room"
   ],
   "SAVED_RESULTS": [
+   "is my saved answer still current",
    "list my saved results",
+   "my saved items",
+   "open saved",
    "show what i saved",
    "what have i bookmarked"
   ],
+  "SAVINGS_OPPORTUNITIES": [
+   "any savings i am missing",
+   "are there any federal/ state rebates for my home",
+   "find ways to lower my home costs",
+   "how can i save money on my home",
+   "what discounts or benefits can i get",
+   "where am i overspending on the house"
+  ],
   "SELLER_PREP_CHECKLIST": [
+   "how can i increase my home value",
    "how do i get my house ready to sell",
+   "prepare my home for sale",
    "seller prep checklist",
    "show the checklist for selling",
-   "what should i fix before i list the house"
+   "what should i fix before i list the house",
+   "what to do before selling"
+  ],
+  "SELLER_PREP_ITEM_DECISION": [
+   "i want to pursue the staging item",
+   "mark the repair item not worth doing before sale",
+   "reopen the seller checklist item",
+   "skip the paint item on my seller checklist",
+   "unpursue that seller prep item",
+   "waive the landscaping item for sale prep"
+  ],
+  "SELL_HOLD_RENT_ANALYSIS": [
+   "compare selling vs keeping",
+   "how much could i rent my house for",
+   "how much rent can i charge",
+   "how much rent can i expect for my home",
+   "how much rent can i expect for my home",
+   "how much rental income would i make",
+   "is it better to hold or sell",
+   "sell hold rent analysis",
+   "should i keep the house or rent it out",
+   "should i sell or rent my house",
+   "would renting out my home make sense"
   ],
   "SERVICE_PRICE_CHECKS": [
-   "how does my roofing quote compare to market"
+   "am i being overcharged",
+   "check if my contractor quote is reasonable",
+   "how does my roofing quote compare to market",
+   "service price radar results",
+   "show my price checks"
   ],
   "WARRANTY_LOOKUP": [
    "is my dishwasher still under warranty",
    "show warranty details",
+   "what does my warranty cover",
    "what warranties do i have",
    "when does my home warranty expire",
    "which warranties expire this year"
   ],
   "WORK_OVERVIEW": [
+   "give me an overview of work in progress",
    "summarize all the work for my home",
+   "what is the plan for this week",
    "what is under way on my house",
-   "what is waiting on me and what is scheduled"
+   "what is waiting on me and what is scheduled",
+   "work overview"
   ]
  },
- "knownMisrouted": {
-  "BUYER_MOVE_STATUS": [
-   "am i ready to move into the new house",
-   "how is my move in going"
-  ],
-  "HOME_BRIEFING_VIEW": [
-   "give me my home update"
-  ],
-  "HOME_DIGITAL_WILL": [
-   "review my home legacy plan",
-   "who can take over managing my home"
-  ],
-  "HOME_STATUS_BOARD": [
-   "how healthy are my appliances",
-   "status of everything in my house",
-   "what is in good shape and what is not"
-  ],
-  "HOME_TIMELINE_EVENTS": [
-   "what projects have i done on the house"
-  ],
-  "HOME_WORK_ITEMS": [
-   "what work is due"
-  ],
-  "HOUSEHOLD_ACCESS_SUMMARY": [
-   "household access"
-  ],
-  "HVAC_PREFERENCE_SAVE": [
-   "set my hvac decision preference"
-  ],
-  "INSPECTION_REPORT_FINDINGS": [
-   "break down my inspection report"
-  ],
-  "INTELLIGENCE_ENVELOPE_QUERY": [
-   "what has the system noticed about my home"
-  ],
-  "PLANT_CARE_OUTLOOK": [
-   "which plants need attention"
-  ],
-  "PROPERTY_TAX_APPEAL_READINESS": [
-   "how do i lower my property taxes"
-  ],
-  "REFINANCE_ANALYSIS": [
-   "can i get a better mortgage rate"
-  ],
-  "REFINANCE_COMMAND": [
-   "create a refinance what if at 5.5 percent"
-  ],
-  "SAVINGS_OPPORTUNITIES": [
-   "where am i overspending on the house"
-  ]
- }
+ "knownMisrouted": {}
 }

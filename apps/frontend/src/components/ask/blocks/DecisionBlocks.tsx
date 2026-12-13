@@ -150,7 +150,9 @@ export const RecommendationChangeBlock: AskBlockRenderer<'RECOMMENDATION_CHANGE'
 type ChangeSummary = Extract<AskPresentationBlock, { type: 'CHANGE_SUMMARY' }>;
 
 function changeDate(block: ChangeSummary): Date {
-  return new Date(block.effectiveAt ?? block.detectedAt);
+  // "Recorded" is when the record was added (browser run 2026-12-13: a purchase recorded this month showed "Recorded Mar 3", the purchase date, at the
+  // top of "the last 30 days"). Due and Changed rows keep the date the change itself carries.
+  return new Date(block.dateLabel === 'Recorded' ? block.detectedAt : block.effectiveAt ?? block.detectedAt);
 }
 
 function dateHeading(block: ChangeSummary): string {

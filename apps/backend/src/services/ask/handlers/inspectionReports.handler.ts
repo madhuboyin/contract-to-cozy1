@@ -124,14 +124,18 @@ export function inspectionComparisonResult(comparison: {
 
 registerCapabilityHandler('inspection-report-compare.view', async (envelope) => {
   const launch = envelope.launchContext;
-  if (envelope.message !== INSPECTION_REPORT_MESSAGES.COMPARE || launch?.entityType !== INSPECTION_REPORT_ENTITY_TYPE || !launch.entityId) {
-    return unavailable('INSPECTION_REPORT_TARGET_REQUIRED', 'Choose a report first', 'A comparison is opened from a report in your inspection reports. Nothing has changed.');
-  }
   const propertyId = envelope.propertyId!;
   const compareAccess = await ensurePropertyAccess(envelope.userId, propertyId);
-  const reports = await (prisma as any).inspectionReport.findMany({ where: { propertyId, status: 'CONFIRMED' }, select: { id: true, status: true, inspectionDate: true } });
-  const earlier = previousConfirmedReportId(reports, launch.entityId);
+  const reports = await (prisma as any).inspectionReport.findMany({ where: { propertyId, status: 'CONFIRMED' }, select: { id: true, status: true, inspectionDate: true } }) as Array<{ id: string; status: string; inspectionDate: Date | null }>;
+  const launched = envelope.message === INSPECTION_REPORT_MESSAGES.COMPARE && launch?.entityType === INSPECTION_REPORT_ENTITY_TYPE && launch.entityId ? launch.entityId : null;
+  // Browser run 2026-12-13: a typed comparison was told "Choose a report first" with no report on file. Count what there is; a typed request compares
+  // the latest confirmed report with the one before it.
+  if (reports.length < 2) {
+    return unavailable('INSPECTION_REPORT_NO_EARLIER_REPORT', reports.length ? 'You have one confirmed inspection report' : 'You have no confirmed inspection reports yet', 'Comparing needs two confirmed inspection reports. Nothing has changed.');
+  }
+  const latest = launched ?? [...reports].sort((a, b) => new Date(b.inspectionDate ?? 0).getTime() - new Date(a.inspectionDate ?? 0).getTime())[0].id;
+  const earlier = previousConfirmedReportId(reports as Array<{ id: string; status: string; inspectionDate: Date }>, latest);
   if (!earlier) return unavailable('INSPECTION_REPORT_NO_EARLIER_REPORT', 'There is no earlier confirmed report to compare with', 'A comparison needs two confirmed reports. Nothing has changed.');
-  const comparison = await hubService.compareReports(propertyId, earlier, launch.entityId);
+  const comparison = await hubService.compareReports(propertyId, earlier, latest);
   return inspectionComparisonResult(comparison as never, compareAccess.role === 'OWNER');
 });

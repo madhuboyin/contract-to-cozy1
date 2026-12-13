@@ -462,6 +462,8 @@ export function maintenanceConflictDescription(task: { title: string; status: Ma
   return `"${task.title}" changed in another session before this could be confirmed -- it ${statusPhrase ? `${statusPhrase}, ` : ''}is now ${priorityPhrase} and ${duePhrase}. Review its current state and try again.`;
 }
 
+const MAINTENANCE_MATCH_IGNORED_WORDS = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|next|this|week|weeks|month|months|year|tomorrow|today|until|later|from|into|change|changed|due|date|done|please|it|one)$/;
+
 function maintenanceCompletionSubject(message: string): string {
   return message.toLowerCase()
     .replace(/^\s*(?:please\s+)?(?:mark|set|complete|finish)\s+/i, '')
@@ -479,15 +481,21 @@ export function maintenanceCompletionMatch<T extends { title: string; inventoryI
   if (tasks.length === 1) return tasks[0];
   const subject = maintenanceCompletionSubject(message);
   if (!subject) return null;
-  const subjectTokens = new Set(subject.split(' ').filter((token) => token.length > 2));
+  // Plurals compare as singular ("filter" names "Replace furnace filters monthly"), and dates or months in the request ("to may") are not task words.
+  const stem = (token: string) => token.length > 4 ? token.replace(/(?:es|s)$/, '') : token;
+  const subjectTokens = new Set(subject.split(' ').filter((token) => token.length > 2 && !MAINTENANCE_MATCH_IGNORED_WORDS.test(token)).map(stem));
   const ranked = tasks.map((task) => {
     const text = [task.title, task.inventoryItem?.name, task.room?.name].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    const tokens = new Set(text.split(' ').filter((token) => token.length > 2));
+    const tokens = new Set(text.split(' ').filter((token) => token.length > 2).map(stem));
     const overlap = [...subjectTokens].filter((token) => tokens.has(token)).length;
     const score = text === subject ? 100 : text.includes(subject) || subject.includes(text) ? 80 : subjectTokens.size ? overlap / subjectTokens.size * 60 : 0;
-    return { task, score };
+    return { task, score, overlap };
   }).sort((left, right) => right.score - left.score);
-  return ranked[0]?.score >= 35 && ranked[0].score > (ranked[1]?.score ?? -1) ? ranked[0].task : null;
+  if (ranked[0]?.score >= 35 && ranked[0].score > (ranked[1]?.score ?? -1)) return ranked[0].task;
+  // Browser run 2026-12-13: "reschedule the chimney sweep to may" found no task though only one task mentions a chimney. When exactly one task shares
+  // a word with the request, that is the task.
+  const sharing = ranked.filter((entry) => entry.overlap > 0);
+  return sharing.length === 1 ? sharing[0].task : null;
 }
 
 export function extractMaintenanceCompletionInput(message: string, taskId: string | undefined): Partial<MaintenanceCompletionWorkflowInput> {
@@ -731,10 +739,10 @@ export async function maintenanceTaskUpdateResult(userId: string, propertyId: st
     })) }];
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'MAINTENANCE_TASK_SELECTION_REQUIRED',
-      ...durableFreeTextClarification('MAINTENANCE_TASK_UPDATE', 'Which maintenance task should Ask update? Use its exact title.'),
+      ...durableFreeTextClarification('MAINTENANCE_TASK_UPDATE', 'Which maintenance task should I update?'),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'maintenance-update-options', title: 'Choose the task to change',
-        description: 'Ask found more than one possible task. Use its exact title in your next message; nothing has changed.',
+        description: 'I couldn’t tell which task you mean. Tell me a word from its name, for example “reschedule the gutter task to May”. Nothing has changed.',
         sections: taskSections,
         collection: collectionDescriptor({ sourceTotal: tasks.length, fetchedCount: tasks.length, sections: taskSections, nextPageAvailable: false }),
         actions: [],

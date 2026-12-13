@@ -261,7 +261,16 @@ async function applianceFailureRiskResult(propertyId: string, userId: string, me
   }
 }
 
-export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMARY_OWNER_ONLY', propertyId: string): AskOperationResult {
+/** The years a budget question asks about ("over the next 5 years"), or null for the ordinary annual view. */
+export function budgetHorizonYears(message: string): number | null {
+  const match = /\b(?:next|over|for|in|within)\s+(?:the\s+next\s+)?(\d{1,2}|two|three|four|five|ten)\s+years?\b/i.exec(message);
+  if (!match) return null;
+  const words: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, ten: 10 };
+  const years = words[match[1].toLowerCase()] ?? Number(match[1]);
+  return years >= 2 && years <= 30 ? years : null;
+}
+
+export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMARY_OWNER_ONLY', propertyId: string, horizonYears: number | null = null): AskOperationResult {
   if (forecast === 'PRIMARY_OWNER_ONLY') {
     return {
       status: 'BLOCKED', reasonCode: 'BUDGET_PLANNER_PRIMARY_OWNER_ONLY',
@@ -278,8 +287,9 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
   const categoriesByCost = [...forecast.categoryBreakdowns].sort((a, b) => b.annualCost - a.annualCost);
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'budget-forecast-summary',
-    title: `About ${wholeDollars(forecast.totalAnnualCost)} a year for upkeep`,
-    body: `${wholeDollars(forecast.monthlyAverage)} per month on average${busiest ? ` · Highest in ${busiest.month}: ${wholeDollars(busiest.total)}` : ''} · ${forecast.confidenceLevel}% confidence.`,
+    // Browser run 2026-12-13: "how much budget i need … over the next 5 years" got the annual figure only. A multi-year question leads with the total.
+    title: horizonYears ? `About ${wholeDollars(forecast.totalAnnualCost * horizonYears)} over ${horizonYears} years for upkeep` : `About ${wholeDollars(forecast.totalAnnualCost)} a year for upkeep`,
+    body: `${horizonYears ? `That is ${wholeDollars(forecast.totalAnnualCost)} a year for ${horizonYears} years at today’s prices; it covers routine upkeep, not big replacements such as a roof or furnace, which your capital plan covers. ` : ''}${wholeDollars(forecast.monthlyAverage)} per month on average${busiest ? ` · Highest in ${busiest.month}: ${wholeDollars(busiest.total)}` : ''} · ${forecast.confidenceLevel}% confidence.`,
     tone: 'DEFAULT', actions: [],
   }];
   if (forecast.yearBuiltAssumed) {
@@ -349,10 +359,10 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
   return { status: 'ANSWERED', reasonCode: 'BUDGET_FORECAST_READY', blocks, suggestions: [] };
 }
 
-async function maintenanceBudgetResult(propertyId: string, userId: string): Promise<AskOperationResult> {
+async function maintenanceBudgetResult(propertyId: string, userId: string, message = ''): Promise<AskOperationResult> {
   try {
     // FR-AUT-1: the forecast is computed from the property's own facts, so the property is its source.
-    return withSources(maintenanceBudgetFromView(await budgetForecasterService.generateBudgetForecast(propertyId, userId, { includeRecommendations: false }), propertyId), [sourceRef('Property', propertyId)]);
+    return withSources(maintenanceBudgetFromView(await budgetForecasterService.generateBudgetForecast(propertyId, userId, { includeRecommendations: false }), propertyId, budgetHorizonYears(message)), [sourceRef('Property', propertyId)]);
   } catch (error) {
     if (error instanceof Error && error.message === 'Property not found') return withSources(maintenanceBudgetFromView('PRIMARY_OWNER_ONLY', propertyId), []);
     throw error;
@@ -360,4 +370,4 @@ async function maintenanceBudgetResult(propertyId: string, userId: string): Prom
 }
 
 registerCapabilityHandler('appliance-oracle.risk', async (envelope) => applianceFailureRiskResult(envelope.propertyId!, envelope.userId, envelope.message));
-registerCapabilityHandler('budget-planner.forecast', async (envelope) => maintenanceBudgetResult(envelope.propertyId!, envelope.userId));
+registerCapabilityHandler('budget-planner.forecast', async (envelope) => maintenanceBudgetResult(envelope.propertyId!, envelope.userId, envelope.message ?? ''));

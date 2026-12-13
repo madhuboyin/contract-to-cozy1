@@ -92,12 +92,18 @@ registerCapabilityHandler('inspection-report-findings.view', async (envelope, de
   const notFound = (reasonCode: string, title: string, body: string): AskOperationResult => ({
     status: 'NOT_APPLICABLE', reasonCode, blocks: [{ type: 'SUMMARY', id: 'inspection-report-findings-unavailable', title, body, tone: 'DEFAULT', actions: [reportsAction] }], suggestions: [],
   });
-  if (envelope.message !== INSPECTION_FINDINGS_OF_REPORT_MESSAGE || launch?.entityType !== INSPECTION_REPORT_ENTITY_TYPE || !launch.entityId) {
-    return notFound('INSPECTION_REPORT_TARGET_REQUIRED', 'Choose a report first', 'A report’s findings are opened from your inspection reports. Nothing has changed.');
-  }
   const propertyId = envelope.propertyId!;
+  const launchedReportId = envelope.message === INSPECTION_FINDINGS_OF_REPORT_MESSAGE && launch?.entityType === INSPECTION_REPORT_ENTITY_TYPE && launch.entityId ? launch.entityId : null;
   const access = await (deps?.propertyAccess ?? ensurePropertyAccess(envelope.userId, propertyId));
-  const report = await (prisma as any).inspectionReport.findFirst({ where: { id: launch.entityId, propertyId }, select: { id: true, reportType: true, status: true, inspectionDate: true } });
+  let reportId = launchedReportId;
+  if (!reportId) {
+    // Browser run 2026-12-13: "Choose a report first" was shown to a home with no inspection report. Say so; with exactly one report, open it.
+    const reports = await (prisma as any).inspectionReport.findMany({ where: { propertyId }, select: { id: true }, take: 2 }) as Array<{ id: string }>;
+    if (!reports.length) return notFound('INSPECTION_REPORTS_NONE', 'You have no inspection reports yet', 'Findings come from an inspection report. Upload one and I’ll list what the inspector found.');
+    if (reports.length > 1) return notFound('INSPECTION_REPORT_TARGET_REQUIRED', 'Which report?', 'You have more than one inspection report. Open your reports and choose one to see its findings. Nothing has changed.');
+    reportId = reports[0].id;
+  }
+  const report = await (prisma as any).inspectionReport.findFirst({ where: { id: reportId, propertyId }, select: { id: true, reportType: true, status: true, inspectionDate: true } });
   if (!report) return notFound('INSPECTION_REPORT_NOT_FOUND', 'That report is no longer available', 'Ask could not find that inspection report.');
   if (report.status !== 'CONFIRMED' && report.status !== 'REVIEW_PENDING') return notFound('INSPECTION_REPORT_NOT_CONFIRMED', 'Review the report first', 'A report’s findings are listed once it has been analyzed and is ready for your review.');
   const where = { reportId: report.id };

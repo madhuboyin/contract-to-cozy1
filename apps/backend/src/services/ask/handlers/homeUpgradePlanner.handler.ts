@@ -200,6 +200,37 @@ export function homeUpgradeScenariosFromView(
   return { status: 'ANSWERED', reasonCode: outOfDate ? 'HOME_UPGRADE_RESULTS_STALE' : 'HOME_UPGRADE_SCENARIOS_READY', blocks, suggestions: [] };
 }
 
+// Browser run 2026-12-13: "how much value does a new roof add" and "compare solar vs heat pump upgrades" got the saved-options count with no
+// answer. The planner models cost, savings and payback, not resale value; the answer says so first, then what is saved for the systems named.
+const UPGRADE_VALUE_SUBJECTS: ReadonlyArray<[RegExp, string]> = [
+  [/\broof/i, 'roof'], [/\bsolar/i, 'solar'], [/\bheat pump/i, 'heat pump'], [/\bkitchen/i, 'kitchen'], [/\bbath(?:room)?/i, 'bathroom'],
+  [/\bwindows?\b/i, 'window'], [/\binsulat/i, 'insulation'], [/\bfurnace|\bhvac\b/i, 'HVAC'], [/\bwater heater/i, 'water heater'], [/\bsiding/i, 'siding'], [/\bdeck\b/i, 'deck'],
+];
+export function upgradeValueQuestion(message: string): { subjects: string[]; resale: boolean } | null {
+  const subjects = UPGRADE_VALUE_SUBJECTS.filter(([pattern]) => pattern.test(message)).map(([, label]) => label);
+  const resale = /\b(?:value|resale|worth|sale price|home price)\b/i.test(message);
+  if (!subjects.length && !resale) return null;
+  if (!resale && !/\b(?:compare|vs\.?|versus|or)\b/i.test(message)) return null;
+  return { subjects, resale };
+}
+function scenarioMatches(scenario: UpgradeScenarioView, subject: string): boolean {
+  return new RegExp(subject.replace(/\s+/g, '\\s*'), 'i').test(`${scenario.name} ${scenario.component?.label ?? ''} ${scenario.component?.componentType ?? ''}`.replace(/_/g, ' '));
+}
+function valueLeadTitle(scenarios: readonly UpgradeScenarioView[], asked: { subjects: string[]; resale: boolean }): string {
+  if (asked.resale) return `I can’t estimate how much ${asked.subjects.length ? `a new ${asked.subjects.join(' or ')}` : 'an upgrade'} adds to your home’s value`;
+  const missing = asked.subjects.filter((subject) => !scenarios.some((scenario) => scenarioMatches(scenario, subject)));
+  return missing.length ? `No saved ${missing.join(' or ')} option to compare yet` : `Comparing your ${asked.subjects.join(' and ')} options`;
+}
+function valueLeadBody(scenarios: readonly UpgradeScenarioView[], asked: { subjects: string[]; resale: boolean }): string {
+  const found = asked.subjects.filter((subject) => scenarios.some((scenario) => scenarioMatches(scenario, subject)));
+  const missing = asked.subjects.filter((subject) => !found.includes(subject));
+  return [
+    asked.resale ? 'The upgrade planner estimates cost, yearly savings and payback, not resale value; a local agent’s comparable sales are the way to judge that.' : null,
+    found.length ? `Your saved ${found.join(' and ')} option${found.length === 1 ? ' is' : 's are'} below.` : null,
+    missing.length ? `You have no ${missing.join(' or ')} option saved in the planner.` : null,
+  ].filter(Boolean).join(' ');
+}
+
 async function homeUpgradeScenariosResult(propertyId: string, canChange: boolean, message = ''): Promise<AskOperationResult> {
   // The scenarios route's controller looks the twin up the same way; Ask never creates one (that is the page's init).
   const twin = await prisma.homeDigitalTwin.findUnique({ where: { propertyId }, select: { id: true } });
@@ -221,6 +252,7 @@ async function homeUpgradeScenariosResult(propertyId: string, canChange: boolean
   const ROI_NOTE = 'The planner shows each option\'s estimated cost, savings and payback; it does not calculate a percentage return on investment.';
   const asksRoi = /\b(?:roi|return on investment)\b/i.test(message);
   const summary = result.blocks.find((block) => block.type === 'SUMMARY');
+  const asksValue = upgradeValueQuestion(message);
   if (hvacOnly && active.length === 0) {
     if (summary?.type === 'SUMMARY') {
       summary.title = 'No saved furnace replacement options';
@@ -230,6 +262,9 @@ async function homeUpgradeScenariosResult(propertyId: string, canChange: boolean
       summary.actions = [...(canChange ? [{ id: 'hvac-decision-start', label: 'Compare repair vs replace for my furnace', message: 'Should I repair or replace my furnace?', operationId: 'HVAC_DECISION_START' as const, interactionType: 'START_WORKFLOW' as const, style: 'PRIMARY' as const }] : []), { id: 'home-upgrade-show-all', label: 'Show all saved upgrade options', message: 'Show my saved upgrade options', operationId: 'HOME_UPGRADE_SCENARIOS', interactionType: 'START_WORKFLOW', style: 'SECONDARY' }];
       result.blocks = result.blocks.filter((block) => block.id !== 'home-upgrade-boundary');
     }
+  } else if (asksValue && summary?.type === 'SUMMARY') {
+    summary.title = valueLeadTitle(active, asksValue);
+    summary.body = `${valueLeadBody(active, asksValue)} ${summary.body}`;
   } else if (asksRoi && summary?.type === 'SUMMARY') {
     summary.body = `${summary.body} ${ROI_NOTE}`;
   }

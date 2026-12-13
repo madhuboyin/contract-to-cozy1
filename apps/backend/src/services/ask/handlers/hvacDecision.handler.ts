@@ -539,17 +539,33 @@ async function hvacDecisionOutcomeUnlinkResult(userId: string, propertyId: strin
 // real dependency (an enabled household profile for OWNERSHIP_HORIZON) is
 // checked live at confirm time and surfaced as a clear error, not silently
 // bypassed (see HouseholdProfileNotEnabledError below).
+// Browser run 2026-12-13: "remember that i prefer a heat pump" and "note that i want a quiet furnace" dead-ended. Only two HVAC preferences can be saved
+// (how long you plan to stay, and which cost or reliability approach to favour); say so, and say plainly when the stated one is not one of them.
+const HVAC_UNSUPPORTED_PREFERENCE_PATTERN = /\b(?:heat pump|gas|electric|quiet|noise|brand|efficien\w*|seer|eco|green|smart thermostat|ductless|mini[- ]split)\b/i;
+const HVAC_AMBIGUOUS_COST_PATTERN = /\b(?:low|lower|lowest|cheap|cheapest|minimi[sz]e)\b.{0,20}\b(?:cost|price|expense)s?\b/i;
+
+export function hvacPreferenceSaveDetailsResult(message: string): AskOperationResult {
+  const examples = 'how long you plan to stay (“remember we plan to sell in about 3 years”), or whether to favour the lowest upfront cost, the lowest cost over time, or the most reliable option';
+  const unsupported = HVAC_UNSUPPORTED_PREFERENCE_PATTERN.exec(message)?.[0];
+  const ambiguousCost = !unsupported && HVAC_AMBIGUOUS_COST_PATTERN.test(message);
+  const title = unsupported ? 'I can’t save that preference yet' : ambiguousCost ? 'Upfront cost, or cost over time?' : 'What should I remember for HVAC decisions?';
+  const body = unsupported
+    ? `Your HVAC decisions can remember two things: ${examples}. A preference about ${unsupported.toLowerCase()} isn’t one of them yet, so nothing was saved. Mention it when you start a repair-or-replace decision and I’ll keep it in that conversation.`
+    : ambiguousCost
+      ? 'I can favour the lowest upfront cost or the lowest cost over the system’s life. Which should I remember?'
+      : `Your HVAC decisions can remember two things: ${examples}.`;
+  return {
+    status: 'NEEDS_ENTITY', reasonCode: unsupported ? 'HVAC_PREFERENCE_SAVE_UNSUPPORTED_PREFERENCE' : 'HVAC_PREFERENCE_SAVE_DETAILS_REQUIRED',
+    ...durableFreeTextClarification('HVAC_PREFERENCE_SAVE', ambiguousCost ? 'Should I favour the lowest upfront cost or the lowest cost over time?' : 'What would you like me to remember for future HVAC decisions?'),
+    blocks: [{ type: 'SUMMARY', id: 'hvac-preference-save-details-required', title, body, tone: 'DEFAULT', actions: [] }],
+    suggestions: [],
+  };
+}
+
 async function hvacPreferenceSaveResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
-  const ownership = decisionPreferenceService.parseOwnershipHorizonFromMessage(message);
-  const approach = decisionPreferenceService.parseRepairReplaceApproachFromMessage(message);
-  if (!ownership && !approach) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_PREFERENCE_SAVE_DETAILS_REQUIRED',
-      ...durableFreeTextClarification('HVAC_PREFERENCE_SAVE', 'What would you like Ask to save for future HVAC decisions?'),
-      blocks: [{ type: 'SUMMARY', id: 'hvac-preference-save-details-required', title: 'What should Ask save?', body: 'Say something like "Save that we plan to sell in about 18 months" or "Remember I want to minimize upfront cost."', tone: 'DEFAULT', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const ownership = decisionPreferenceService.parseOwnershipHorizonFromMessage(message, { routedAsSaveCommand: true });
+  const approach = decisionPreferenceService.parseRepairReplaceApproachFromMessage(message, { routedAsSaveCommand: true });
+  if (!ownership && !approach) return hvacPreferenceSaveDetailsResult(message);
 
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const fields: { label: string; value: string }[] = [];

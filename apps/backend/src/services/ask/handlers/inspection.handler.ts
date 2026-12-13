@@ -11,6 +11,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { type CorrectionOption } from '../askCorrectionFields';
 import { humanDate } from '../askFormatting';
 import { ensurePropertyAccess, exactEntityMatch, InspectionResolution } from '../askHandlerSupport';
+import { namedEntityMatch } from '../support/domainHelpers';
 import { inspectionFindingFilters } from '../support/inspectionFindingDecisionCommand';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 
@@ -232,11 +233,19 @@ async function inspectionFindingUpdateResult(userId: string, propertyId: string,
     prisma.inspectionFinding.findMany({ where, orderBy: { updatedAt: 'desc' }, take: 50, select: { id: true, reportId: true, homeSystem: true, subsystem: true, severity: true, status: true, workDisposition: true, updatedAt: true, ...(isOwner ? { inspectorDescription: true } : {}) } }),
     prisma.inspectionFinding.count({ where }),
   ]);
-  const selected = exactEntityMatch(findings.map((finding) => ({ ...finding, title: findingLabel(finding as never, isOwner) })), message, launchContext);
+  if (!findings.length) {
+    // Browser run 2026-12-13: "Choose a finding" was offered with nothing to choose.
+    return {
+      status: 'NOT_APPLICABLE', reasonCode: 'INSPECTION_FINDINGS_NONE_OPEN',
+      blocks: [{ type: 'SUMMARY', id: 'inspection-finding-none', title: 'You have no open inspection findings', body: 'Findings come from a confirmed inspection report. Upload a report, or ask “show my inspection reports” to see where yours stand.', tone: 'DEFAULT', actions: [] }],
+      suggestions: [],
+    };
+  }
+  const selected = namedEntityMatch(findings.map((finding) => ({ ...finding, title: findingLabel(finding as never, isOwner) })), message, launchContext);
   const action = inspectionFindingAction(message);
   if (!selected || !action) return {
     status: 'NEEDS_ENTITY', reasonCode: 'INSPECTION_FINDING_TARGET_REQUIRED',
-    blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'inspection-finding-targets', title: 'Choose a finding and action', description: 'Use the finding id or exact system/description and say accept, dismiss, or resolve.', sections: [{ id: 'findings', title: 'Open confirmed findings', count: sourceTotal, items: findings.map((finding) => ({ id: finding.id, title: findingLabel(finding as never, isOwner), description: String(finding.severity).toLowerCase(), meta: [], status: String(finding.status), href: null })) }], collection: collectionDescriptor({ sourceTotal, fetchedCount: findings.length, sections: [{ items: findings }], nextPageAvailable: false }), actions: [] }], suggestions: [],
+    blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'inspection-finding-targets', title: selected ? 'What should I do with this finding?' : 'Which finding?', description: 'Tell me which finding and whether to accept it as work, dismiss it, or mark it resolved, for example “dismiss the gutter finding”.', sections: [{ id: 'findings', title: 'Open confirmed findings', count: sourceTotal, items: findings.map((finding) => ({ id: finding.id, title: findingLabel(finding as never, isOwner), description: String(finding.severity).toLowerCase(), meta: [], status: String(finding.status), href: null })) }], collection: collectionDescriptor({ sourceTotal, fetchedCount: findings.length, sections: [{ items: findings }], nextPageAvailable: false }), actions: [] }], suggestions: [],
   };
   const contextVersion = createHash('sha256').update(`${selected.id}:${selected.status}:${selected.workDisposition}:${selected.updatedAt.toISOString()}`).digest('hex');
   const expiresAt = new Date(Date.now() + 30 * 60_000);

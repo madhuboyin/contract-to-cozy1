@@ -6,7 +6,7 @@ import { HouseholdRole, RefinanceRateMonitorProduct, RefinanceScenarioTerm } fro
 import { logger } from '../../../lib/logger';
 import { type AskCaptureRequest, type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsFeature, AnalyticsModule } from '../../analytics';
-import { type AskOperationResult } from '../askOperationRegistry';
+import { refinanceScenarioTypedPattern, type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { getFinancialContextDecisions } from '../../financialContext/context';
 import { getProfile } from '../../financing.service';
@@ -20,7 +20,7 @@ import { buildRefinanceLoanEstimateComparisonMarkdown, buildRefinanceLoanEstimat
 import { buildRefinanceScenarioMarkdown } from '../../../refinanceRadar/refinanceScenarioMarkdown';
 import { prisma } from '../../../lib/prisma';
 import { BreakEvenService, type BreakEvenDTO } from '../../breakEven.service';
-import { money } from '../askFormatting';
+import { humanDate, money } from '../askFormatting';
 import { BREAK_EVEN_WHAT_IF_LABELS, parseBreakEvenWhatIf, type BreakEvenWhatIf } from '../support/breakEvenWhatIf';
 import { askContextFingerprint, durableFreeTextClarification, ensurePropertyAccess } from '../askHandlerSupport';
 import { FINANCING_PROFILE_ACTION_ID, FINANCING_PROFILE_COMMAND_MESSAGE, FINANCING_PROFILE_ENTITY_TYPE } from '../support/financingProfileCommand';
@@ -513,7 +513,7 @@ export function refinanceScenarioAssumptions(input: {
 export function parseRefinanceScenarioEdit(message: string): RefinanceScenarioEdit | null {
   const isScenarioFraming = /\b(?:what if|suppose|hypothetically|edit refinance scenario assumptions|instead of my (?:current|recorded) (?:rate|term|loan)|if i (?:refinanc(?:e|ed)?|got|get|took|take))\b/i.test(message);
   if (!isScenarioFraming) return null;
-  const rateMatch = message.match(/(\d{1,2}(?:\.\d{1,3})?)\s*%/);
+  const rateMatch = message.match(/(\d{1,2}(?:\.\d{1,3})?)\s*(?:%|percent\b)/i);
   const targetRatePct = rateMatch ? Number(rateMatch[1]) : null;
   const targetTerm = /\b(?:15|fifteen)[- ]?years?\b/i.test(message)
     ? RefinanceScenarioTerm.FIFTEEN_YEAR
@@ -1086,23 +1086,44 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
   return refinanceCanonicalAnswer({ result, marketSnapshot, profile: profile!, contextVersion: financialContext.contextVersion });
 }
 
-function parseRateThreshold(message: string): number | null {
-  const match = message.match(/(?:below|under|to|reaches?|hits?)\s*(\d{1,2}(?:\.\d{1,3})?)\s*%/i)
-    ?? message.match(/(\d{1,2}(?:\.\d{1,3})?)\s*%/);
+export function parseRateThreshold(message: string): number | null {
+  // "6 percent" is a threshold as much as "6%" (browser run 2026-12-13: "tell me if mortgage rates fall below 6 percent" still asked for one).
+  const match = message.match(/(?:below|under|to|reaches?|hits?)\s*(\d{1,2}(?:\.\d{1,3})?)\s*(?:%|percent\b)/i)
+    ?? message.match(/(\d{1,2}(?:\.\d{1,3})?)\s*(?:%|percent\b)/i);
   if (!match) return null;
   const value = Number(match[1]);
   return Number.isFinite(value) && value > 0 && value <= 30 ? value : null;
 }
 
+const RATE_ALERT_INTENT = /\b(?:alert|notify|tell me (?:if|when)|let me know|watch|monitor|ping me|email me)\b/i;
+
+export function currentRateAnswer(message: string, snapshot: { date: Date | string; rate30yr: number; rate15yr: number; source?: string | null } | null): AskOperationResult {
+  const alertRequest = RATE_ALERT_INTENT.test(message);
+  const rateLine = snapshot
+    ? `The latest national benchmark (${humanDate(new Date(snapshot.date))}${snapshot.source ? `, ${snapshot.source}` : ''}) is ${snapshot.rate30yr.toFixed(2)}% for a 30-year fixed and ${snapshot.rate15yr.toFixed(2)}% for a 15-year fixed. Your own rate depends on your credit, loan and lender.`
+    : 'I don’t have a current benchmark rate on file right now.';
+  if (!alertRequest && snapshot) {
+    return {
+      status: 'ANSWERED', reasonCode: 'MORTGAGE_RATE_CURRENT',
+      blocks: [{ type: 'SUMMARY', id: 'mortgage-rate-current', title: `30-year fixed: ${snapshot.rate30yr.toFixed(2)}%`, body: `${rateLine} To be told when rates drop, say “tell me if 30-year rates fall below ${Math.max(1, Math.floor(snapshot.rate30yr * 4 - 1) / 4).toFixed(2)}%”.`, tone: 'DEFAULT', actions: [] }],
+      suggestions: [],
+    };
+  }
+  return {
+    status: 'NEEDS_CLARIFICATION', reasonCode: 'RATE_THRESHOLD_REQUIRED',
+    ...durableFreeTextClarification('REFINANCE_RATE_MONITOR', 'What rate should I watch for?'),
+    blocks: [{ type: 'SUMMARY', id: 'rate-monitor-threshold-needed', title: 'What rate should I watch for?', body: `${rateLine} Tell me the rate, for example “tell me if 30-year rates fall below 5.5%”.`, tone: 'DEFAULT', actions: [] }],
+    suggestions: [],
+  };
+}
+
 async function refinanceRateMonitorResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const thresholdPct = parseRateThreshold(message);
   if (thresholdPct === null) {
-    return {
-      status: 'NEEDS_CLARIFICATION', reasonCode: 'RATE_THRESHOLD_REQUIRED',
-      ...durableFreeTextClarification('REFINANCE_RATE_MONITOR', 'What mortgage-rate threshold and term should trigger the alert?'),
-      blocks: [{ type: 'SUMMARY', id: 'rate-monitor-threshold-needed', title: 'What rate should trigger the alert?', body: 'Enter a mortgage benchmark threshold such as “Notify me when 30-year rates reach 5.5%.”', tone: 'CAUTION', actions: [] }],
-      suggestions: [],
-    };
+    // Browser run 2026-12-13: "what are current mortgage rates" was asked what rate should trigger an alert and never told a rate. State the latest
+    // benchmark first; a question about today's rates is answered, and an alert request without a number still asks for one.
+    const snapshot = await mortgageRateService.getLatestSnapshot().catch(() => null);
+    return currentRateAnswer(message, snapshot);
   }
   const product = /\b15[ -]?year\b/i.test(message) ? RefinanceRateMonitorProduct.FIXED_15_YEAR : RefinanceRateMonitorProduct.FIXED_30_YEAR;
   const preference = await getRefinanceAlertPreference(userId, propertyId);
@@ -1148,7 +1169,10 @@ async function refinanceRateMonitorResult(userId: string, propertyId: string, me
 
 registerCapabilityHandler('refinance.analysis', async (envelope) => {
   const launch = envelope.launchContext;
-  if ((launch?.actionId === 'refinance-test-scenario' || launch?.actionId === 'refinance-adjust-scenario') && launch.surface !== 'ASK_REFRESH') {
+  // A typed "create a refinance scenario" with no figures opens the Scenario Planner, as the answer's own button does. With a rate or term
+  // ("create a refinance what if at 5.5 percent") the analysis below answers the what-if directly.
+  const typedScenario = !launch?.actionId && launch?.surface !== 'ASK_REFRESH' && refinanceScenarioTypedPattern.test(envelope.message ?? '') && !parseRefinanceScenarioEdit(envelope.message ?? '');
+  if (typedScenario || ((launch?.actionId === 'refinance-test-scenario' || launch?.actionId === 'refinance-adjust-scenario') && launch.surface !== 'ASK_REFRESH')) {
     return refinanceScenarioPlannerResult(envelope.userId, envelope.propertyId!, envelope.message);
   }
   // The saved-comparison row's own "Show shareable summary" action: the comparison is the row's entity, read for this home only.

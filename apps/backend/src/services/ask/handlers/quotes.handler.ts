@@ -31,8 +31,16 @@ function serviceCategoryFromMessage(message: string): ServiceCategory | null {
     [/\b(?:landscap|yard)\b/i, ServiceCategory.LANDSCAPING], [/\b(?:appliance)\b/i, ServiceCategory.APPLIANCE_REPAIR],
     [/\b(?:inspect|inspection)\b/i, ServiceCategory.INSPECTION], [/\b(?:warranty)\b/i, ServiceCategory.WARRANTY],
     [/\b(?:insurance|coverage)\b/i, ServiceCategory.INSURANCE],
+    [/\bwater heater\b/i, ServiceCategory.WATER_HEATER], [/\bfoundation\b/i, ServiceCategory.FOUNDATION], [/\b(?:windows?|doors?)\b/i, ServiceCategory.WINDOWS_DOORS],
+    [/\binsulat/i, ServiceCategory.INSULATION], [/\bgutters?\b/i, ServiceCategory.GUTTERS], [/\bsolar\b/i, ServiceCategory.SOLAR],
+    [/\b(?:floor|flooring|carpet|tile)\b/i, ServiceCategory.FLOORING], [/\bsiding\b/i, ServiceCategory.SIDING], [/\bmold\b/i, ServiceCategory.MOLD_REMEDIATION],
+    [/\b(?:pest|termite|rodent)/i, ServiceCategory.PEST_CONTROL], [/\b(?:lock|locksmith)\b/i, ServiceCategory.LOCKSMITH],
+    [/\b(?:handyman|deck|fence|patio|carpentr\w*|drywall)\b/i, ServiceCategory.HANDYMAN],
   ];
-  return categories.find(([pattern]) => pattern.test(message))?.[1] ?? null;
+  const known = categories.find(([pattern]) => pattern.test(message))?.[1];
+  if (known) return known;
+  // Browser run 2026-12-13: "new quote comparison for the deck" still asked what service the quotes were for. A named project counts as the scope.
+  return /\bfor (?:the|my|our|a|an|new)\s+[a-z]{3,}/i.test(message) ? ServiceCategory.OTHER : null;
 }
 
 async function quoteComparisonCreateResult(propertyId: string, message: string): Promise<AskOperationResult> {

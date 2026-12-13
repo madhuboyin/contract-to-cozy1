@@ -14,7 +14,8 @@ import { evaluateFeatureContext } from '../../../modules/propertyContext/applica
 import { SellHoldRentService } from '../../sellHoldRent.service';
 import { PropertySaleCaseService, SALE_READINESS_MUST_ADDRESS_CLASSES, saleReadinessFigure } from '../../propertySaleCase.service';
 import { humanDate, money } from '../askFormatting';
-import { ensurePropertyAccess, exactEntityMatch } from '../askHandlerSupport';
+import { ensurePropertyAccess } from '../askHandlerSupport';
+import { namedEntityMatch, namedItemPhrase, rowsNamedBy } from '../support/domainHelpers';
 import { sellHoldRentDecisionFamilyAdapter } from '../../decisionPlatform/domainSnapshotAdapters';
 import { SELL_HOLD_RENT_WHAT_IF_LABELS, isSellHoldRentMoneyKey, parseSellHoldRentWhatIf, type SellHoldRentWhatIf } from '../support/sellHoldRentWhatIf';
 import { collectionDescriptor } from '../support/collectionDescriptor';
@@ -143,6 +144,8 @@ async function sellHoldRentWhatIfResult(userId: string, propertyId: string, mess
   return sellHoldRentWhatIfFromAnalyses(standard.value, scenario.value, overrides);
 }
 
+export const RENT_FIGURE_QUESTION = /\bhow much (?:rent|could i (?:rent|get)|can i (?:rent|get|charge))\b|\b(?:what|how much) (?:rent|would it rent for|could it rent for)\b|\brent(?:al)? (?:estimate|price|value|income)\b|\bwhat (?:would|could|can) (?:i|we) (?:charge|get) (?:for|in) rent\b/i;
+
 async function sellHoldRentAnalysisResult(userId: string, propertyId: string, message: string, priorViewState?: AskViewState | null): Promise<AskOperationResult> {
   const requestedYears: 5 | 10 = /\b(?:10|ten)[- ]?years?\b/i.test(message) ? 10 : 5;
   // Checked first: with no home value there is nothing to analyse, so none of the reads below are needed.
@@ -228,11 +231,18 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     { id: 'mortgage', values: { input: 'Mortgage', value: debtKnown ? `${money(analysis.current.mortgageBalanceNow ?? 0)} at ${((analysis.current.mortgageAnnualRate ?? 0) * 100).toFixed(1)}%` : 'Not fully modeled', source: analysis.current.mortgageRateDisclosure ?? 'No complete financing profile was available' } },
   ];
   const projectionIndexes = analysis.projection.map((_, index) => index);
+  const rentFigureQuestion = RENT_FIGURE_QUESTION.test(message) && analysis.current.monthlyRentNow > 0;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY',
     id: 'sell-hold-rent-summary',
-    title: `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently leads in the ${years}-year sell, hold, or rent comparison`,
-    body: rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`,
+    // Browser run 2026-12-13: "how much rent can i charge" got the verdict and a 5-year outcome with no monthly rent. A rent question leads with the
+    // monthly rent the comparison uses, saying whether it is the homeowner's own figure or a modeled estimate.
+    title: rentFigureQuestion
+      ? `About ${money(analysis.current.monthlyRentNow)} a month in rent`
+      : `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently leads in the ${years}-year sell, hold, or rent comparison`,
+    body: rentFigureQuestion
+      ? `${analysis.input.overrides.monthlyRentNow === undefined ? 'This is the planning estimate the comparison uses, not a market appraisal; a local rental listing search or agent will give a firmer number.' : 'This is the rent you gave.'} Over ${years} years, ${winnerLabel} currently leads the sell, hold or rent comparison. ${rationale[0] ?? ''}`.trim()
+      : rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`,
     tone: lowConfidence || contextLimited ? 'CAUTION' : 'DEFAULT',
     chips: [
       { label: `${money(winningOutcome)} modeled outcome`, tone: 'POSITIVE' },
@@ -699,7 +709,7 @@ function sellerPrepItemAction(message: string): 'WAIVE' | 'PURSUE' | 'REOPEN' | 
   // word "waive", so checking WAIVE first would misclassify it.
   if (/\b(?:reopen|re-open|undo (?:the |my )?waive|put (?:it |this )?back)\b/i.test(message)) return 'REOPEN';
   if (/\b(?:unpursue|no longer pursuing|stop pursuing|remove (?:it |this )?from my (?:list|plan))\b/i.test(message)) return 'UNPURSUE';
-  if (/\b(?:waive|skip(?:ping)? this|not doing this|decided not to|won'?t (?:do|fix)|will not (?:do|fix))\b/i.test(message)) return 'WAIVE';
+  if (/\b(?:waive|skip(?:ping)?|not doing (?:this|it|that)|decided not to|won'?t (?:do|fix)|will not (?:do|fix)|not worth (?:doing|it|fixing))\b/i.test(message)) return 'WAIVE';
   if (/\b(?:pursue|i'?ll (?:do|handle|fix|take care of)|committing to|plan to (?:do|fix|handle)|going to (?:do|fix|handle))\b/i.test(message)) return 'PURSUE';
   return null;
 }
@@ -743,13 +753,17 @@ async function sellerPrepItemDecisionResult(userId: string, propertyId: string, 
   const isOwner = access.role === HouseholdRole.OWNER;
   const decidable = overview.readinessItems.filter((item) => item.status !== 'RESOLVED')
     .map((item) => (isOwner ? item : { ...item, detail: null, estimatedCostMinCents: null, estimatedCostMaxCents: null, estimatedValueAddMinCents: null, estimatedValueAddMaxCents: null }));
-  const selected = exactEntityMatch(decidable, message, launchContext);
+  const selected = namedEntityMatch(decidable, message, launchContext);
   const action = sellerPrepItemAction(message);
   if (!selected || !action) {
     const rowActions = sellerPrepItemActions(access.role);
+    // When the homeowner named items ("the repair item") narrow the list to them; otherwise show all.
+    const phrase = namedItemPhrase(message);
+    const named = phrase ? rowsNamedBy(decidable, phrase) : [];
+    const shown = named.length ? named : decidable;
     const sections = [{
-      id: 'items', title: 'Checklist items', count: decidable.length,
-      items: decidable.slice(0, 50).map((item) => ({ id: item.id, title: item.title, entityType: 'SALE_READINESS_ITEM', actions: rowActions, description: isOwner ? (item.detail ?? null) : null, meta: isOwner ? [] : [String(item.category), String(item.requirementClass)], status: item.status, href: null })),
+      id: 'items', title: named.length ? `Items matching “${phrase}”` : 'Checklist items', count: shown.length,
+      items: shown.slice(0, 50).map((item) => ({ id: item.id, title: item.title, entityType: 'SALE_READINESS_ITEM', actions: rowActions, description: isOwner ? (item.detail ?? null) : null, meta: isOwner ? [] : [String(item.category), String(item.requirementClass)], status: item.status, href: null })),
     }];
     return {
       status: 'NEEDS_ENTITY',
@@ -757,10 +771,10 @@ async function sellerPrepItemDecisionResult(userId: string, propertyId: string, 
       blocks: [{
         type: 'GROUPED_LIST', filters: [],
         id: 'seller-prep-item-targets',
-        title: 'Choose an item and a decision',
-        description: isOwner ? 'Use the exact item title and say waive, pursue, reopen, or unpursue.' : 'Use the exact item title and say waive, pursue, reopen, or unpursue. If two items share a title, the property owner needs to choose the item.',
+        title: selected && !action ? `What would you like to do with “${selected.title}”?` : named.length > 1 ? 'Which of these did you mean?' : phrase && !named.length ? `I couldn’t find a checklist item about “${phrase}”` : 'Choose an item',
+        description: `Use the buttons on an item, or tell me, for example “skip the paint item” or “I’ll do the staging item”.${isOwner ? '' : ' If two items share a title, the property owner needs to choose the item.'}`,
         sections,
-        collection: collectionDescriptor({ sourceTotal: decidable.length, fetchedCount: decidable.length, sections, nextPageAvailable: false }),
+        collection: collectionDescriptor({ sourceTotal: shown.length, fetchedCount: shown.length, sections, nextPageAvailable: false }),
         actions: [],
       }],
       suggestions: [],

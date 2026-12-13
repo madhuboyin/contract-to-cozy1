@@ -426,6 +426,31 @@ const READINESS_ITEM_LABELS: Record<ReadinessCommandKind, string> = {
   AUTHORITY_PROFILE: 'Confirm the jurisdiction', DETERMINE_REQUIREMENT: 'Record a determination', REVIEW_HOA_READING: 'Review this reading', RETROACTIVE_REVIEW: 'Start a historical review',
 };
 
+const RENOVATION_GENERIC_WORDS = /^(?:project|remodel|remodeling|renovation|renovating|repair|repairs|work|upgrade|update|addition|new|small|big|full|the|and|for)$/i;
+export function askedRenovationProject(message: string): string | null {
+  const phrase = /\b(?:for|on|about)\s+(?:a|an|my|the|our|this)\s+([a-z][a-z -]{2,40}?)(?:\s+project)?\s*(?:[?.!]|$)/i.exec(message)?.[1]?.trim().toLowerCase() ?? null;
+  if (!phrase || /^(?:home|house|property|permit|permits|renovation|project)$/.test(phrase)) return null;
+  return phrase.split(/\s+/).some((word) => word.length >= 3 && !RENOVATION_GENERIC_WORDS.test(word)) ? phrase : null;
+}
+export function renovationCaseNamedBy<T extends { name: string }>(cases: readonly T[], phrase: string): T | undefined {
+  const words = phrase.split(/\s+/).filter((word) => word.length >= 3 && !RENOVATION_GENERIC_WORDS.test(word));
+  const matches = cases.filter((candidate) => words.every((word) => new RegExp(`\\b${word.replace(/[^a-z]/g, '').replace(/s$/, '')}`, 'i').test(candidate.name)));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+function renovationProjectNotRecordedResult(project: string, cases: ReadonlyArray<{ name: string }>, permitSummary: { totalPermits: number }, canStart: boolean): AskOperationResult {
+  return {
+    status: 'NEEDS_CONTEXT', reasonCode: 'RENOVATION_PROJECT_NOT_RECORDED',
+    parameters: { answerTrustEvidence: { schemaVersion: '1.0', sources: [completedAskAuthoritativeSourceEvidence('RENOVATION_PERMIT_READINESS')] } },
+    blocks: [{
+      type: 'SUMMARY', id: 'renovation-project-not-recorded', title: `Your ${project} isn’t recorded yet`,
+      body: `Whether a ${project} needs a permit depends on its exact scope and your local rules, so I check it against a recorded renovation case. ${cases.length ? `Your recorded case${cases.length === 1 ? ' is' : 's are'} ${cases.slice(0, 3).map((candidate) => candidate.name).join(', ')}${cases.length > 3 ? ' and others' : ''}; none is a ${project}. ` : ''}${canStart ? `Start a case for the ${project} to describe the work, and I’ll list the permits and approvals it may need.` : 'A contributor or owner can start a renovation case for it.'}`,
+      tone: 'DEFAULT',
+      actions: canStart ? [{ id: RENOVATION_CASE_START_ACTION_ID, label: `Start a case for the ${project}`, interactionType: 'START_WORKFLOW' as const, message: RENOVATION_CASE_START_MESSAGE, operationId: 'RENOVATION_CASE_START' as const, style: 'PRIMARY' as const }] : [],
+    }, { type: 'BOUNDARY', id: 'renovation-empty-boundary', title: 'Scope and jurisdiction still control', body: `Permit, zoning, HOA, licensing, inspection, and safety requirements depend on the exact scope and current authority rules. ${permitSummary.totalPermits ? 'The permits already on file are for other work.' : ''}`.trim(), severity: 'INFO', suggestions: [] }],
+    suggestions: [],
+  };
+}
+
 async function renovationPermitReadinessResult(propertyId: string, message: string, canStart = false, isOwner = false): Promise<AskOperationResult> {
   const [cases, permitSummary] = await Promise.all([listRenovationCases(propertyId), permitTrackerService.getPermitSummary(propertyId)]);
   if (isRenovationRetroactiveRequest(message)) return renovationRetroactiveResult(propertyId, cases, canStart);
@@ -446,7 +471,12 @@ async function renovationPermitReadinessResult(propertyId: string, message: stri
     }, { type: 'BOUNDARY', id: 'renovation-empty-boundary', title: 'Scope and jurisdiction still control', body: 'Permit, zoning, HOA, licensing, inspection, and safety requirements depend on the exact scope and current authority rules. Absence of a record is not proof that approval is unnecessary.', severity: 'INFO', suggestions: [] }], suggestions: [],
   };
   const lower = message.toLowerCase();
-  const named = cases.find((candidate) => lower.includes(candidate.name.toLowerCase()));
+  const askedProject = askedRenovationProject(message);
+  const named = cases.find((candidate) => lower.includes(candidate.name.toLowerCase()))
+    ?? (askedProject ? renovationCaseNamedBy(cases, askedProject) : undefined);
+  // Browser run 2026-12-13: "will i need permits for a kitchen remodel" was answered about the recorded "deck repair" case. A project named in the
+  // question that matches no case is answered as that project: nothing is recorded for it yet, so its permits cannot be checked.
+  if (askedProject && !named) return renovationProjectNotRecordedResult(askedProject, cases, permitSummary, canStart);
   const selected = named ?? cases[0];
   // Several cases: say so and list them, so the case detailed below is never a silent pick (desktop lists every case with its stage and next step).
   const caseList = (shownId: string | null): AskPresentationBlock => ({
@@ -630,18 +660,33 @@ export async function renovationRequirementsResult(propertyId: string, selected:
   return { status: 'ANSWERED', contextVersion, blocks, suggestions: [] };
 }
 
-async function majorEventEntryResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
-  const event = /\b(?:sell|selling|home sale)\b/i.test(message) ? 'SELLING'
+// Browser run 2026-12-13: "we are expecting a baby how should we prepare the house" got a "moving plan". Anything not recognised used to default to
+// moving; a new baby has its own plan, and an unrecognised event is planned from the homeowner's own words.
+export type MajorEventKind = 'SELLING' | 'RENOVATION' | 'CLAIM' | 'AGING_IN_PLACE' | 'NEW_BABY' | 'MOVING' | 'OTHER';
+const MAJOR_EVENT_TITLES: Record<MajorEventKind, string> = {
+  SELLING: 'Selling plan for this home', RENOVATION: 'Renovation plan for this home', CLAIM: 'Claim plan for this home', AGING_IN_PLACE: 'Aging-in-place plan for this home',
+  NEW_BABY: 'Getting the house ready for a baby', MOVING: 'Moving plan for this home', OTHER: 'Planning for this change at home',
+};
+export function majorEventKind(message: string): MajorEventKind {
+  return /\b(?:sell|selling|home sale)\b/i.test(message) ? 'SELLING'
     : /\b(?:renovation|remodel)\b/i.test(message) ? 'RENOVATION'
       : /\b(?:claim|storm damage)\b/i.test(message) ? 'CLAIM'
-        : /\b(?:aging in place)\b/i.test(message) ? 'AGING_IN_PLACE' : 'MOVING';
+        : /\b(?:aging in place)\b/i.test(message) ? 'AGING_IN_PLACE'
+          : /\b(?:baby|babies|expecting|newborn|nursery|pregnan\w*|childproof\w*|baby-?proof\w*|toddler)\b/i.test(message) ? 'NEW_BABY'
+            : /\b(?:mov(?:e|ing)|relocat\w*)\b/i.test(message) ? 'MOVING' : 'OTHER';
+}
+
+async function majorEventEntryResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
+  const event = majorEventKind(message);
   const goal = event === 'SELLING' ? 'prepare my home to sell and organize seller records'
     : event === 'RENOVATION' ? 'plan a renovation, permits, and project tracking'
       : event === 'CLAIM' ? 'review insurance coverage and organize claim evidence'
         : event === 'AGING_IN_PLACE' ? 'plan home improvements and maintenance for aging in place'
-          : 'organize home records and prepare for moving';
+          : event === 'NEW_BABY' ? 'childproof my home, check smoke and carbon monoxide detectors, and plan safety and maintenance before a baby arrives'
+            : event === 'MOVING' ? 'organize home records and prepare for moving'
+              : message;
   const result = await capabilityResult(userId, propertyId, goal);
-  result.blocks.unshift({ type: 'SUMMARY', id: 'major-event-entry', title: `${event.toLowerCase().replace(/_/g, ' ')} plan for this home`, body: 'Start with the governed tools below. They reuse the selected home’s verified records and keep material decisions in their owning workflows; nothing has been started or shared automatically.', tone: 'DEFAULT', actions: [] });
+  result.blocks.unshift({ type: 'SUMMARY', id: 'major-event-entry', title: MAJOR_EVENT_TITLES[event], body: 'Start with the governed tools below. They reuse the selected home’s verified records and keep material decisions in their owning workflows; nothing has been started or shared automatically.', tone: 'DEFAULT', actions: [] });
   result.blocks.push({ type: 'BOUNDARY', id: 'major-event-boundary', title: 'A guided entry point—not a complete professional checklist', body: 'Legal, tax, insurance, accessibility, safety, transaction, permit, and disclosure requirements can vary. Verify material obligations with the appropriate authority or qualified professional.', severity: 'INFO', suggestions: [] });
   return { ...result, reasonCode: `MAJOR_EVENT_${event}`, suggestions: [] };
 }

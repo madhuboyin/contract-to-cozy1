@@ -210,7 +210,8 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
  },
  "REPLACEMENT_GUIDANCE": {
   "HVAC_DECISION_START": [
-   "Should I repair or replace my furnace?"
+   "Should I repair or replace my furnace?",
+   "Start an HVAC decision thread"
   ]
  },
  "REFINANCE_ANALYSIS": {
@@ -446,6 +447,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ],
   "HOME_EVENT_RADAR_FEED": [
    "What is happening near my home?"
+  ],
+  "RENOVATION_PERMIT_READINESS": [
+   "Do I need a permit for my deck?"
   ]
  },
  "BREAK_EVEN_ANALYSIS": {
@@ -459,6 +463,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
  "SELL_HOLD_RENT_ANALYSIS": {
   "OWNERSHIP_COSTS": [
    "Show current ownership costs only"
+  ],
+  "SELLER_PREP_CHECKLIST": [
+   "Prepare a checklist for selling the home"
   ]
  },
  "HOUSEHOLD_INVITATION": {
@@ -518,6 +525,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   "DATA_POINT_READ": [
    "How old is my roof?"
   ],
+  "HVAC_PREFERENCE_SAVE": [
+   "I care most about low cost for HVAC"
+  ],
   "MAINTENANCE_BUDGET_FORECAST": [
    "Show my yearly upkeep budget"
   ],
@@ -566,11 +576,17 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "BUYER_LOAN_ESTIMATES": {
+  "BUYER_PLAN_STATUS": [
+   "What is left before closing?"
+  ],
   "FINANCING_OVERVIEW": [
    "Show my financing readiness"
   ]
  },
  "BUYER_INSURANCE_READINESS": {
+  "BUYER_PLAN_STATUS": [
+   "What is left before closing?"
+  ],
   "COVERAGE_GAPS": [
    "Show my coverage gaps"
   ]
@@ -592,6 +608,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "HOME_RECORD_EXPORT_STATUS": {
+  "PERMIT_TRACKER_STATUS": [
+   "Is my permit approved yet?"
+  ],
   "WORK_OVERVIEW": [
    "What needs me?"
   ]
@@ -714,6 +733,7 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
    "Show my price finalizations"
   ],
   "RENOVATION_PERMIT_READINESS": [
+   "Do I need a permit for this?",
    "Is my renovation ready to start?"
   ]
  },

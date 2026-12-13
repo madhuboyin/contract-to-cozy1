@@ -127,8 +127,22 @@ export function recommendationResult(room: { roomId: string; name: string }, rec
   };
 }
 
-async function previousRecommendationsBlock(rooms: Array<{ id: string; name: string }>, propertyId: string, canChange: boolean): Promise<AskPresentationBlock | null> {
-  const states = await Promise.all(rooms.map(async (room) => ({ room, state: await advisor.getRoomAdvisorState(propertyId, room.id) })));
+// Browser run 2026-12-13: "pet safe plants for my kitchen" showed the saved Dining set led by a plant marked Not pet-safe. A typed request names a
+// room and a pet constraint; the form is seeded with both and the saved sets shown are limited to them.
+export type PlantTypedConstraints = { roomId: string | null; roomName: string | null; petSafe: boolean };
+export function plantTypedConstraints(message: string, rooms: ReadonlyArray<{ id: string; name: string }>): PlantTypedConstraints {
+  const lower = ` ${message.toLowerCase()} `;
+  const byWord = rooms.filter((room) => (room.name.toLowerCase().match(/[a-z]{3,}/g) ?? []).some((word) => lower.includes(` ${word} `) || lower.includes(` ${word}s `)));
+  const room = rooms.find((candidate) => lower.includes(` ${candidate.name.toLowerCase()} `)) ?? (byWord.length === 1 ? byWord[0] : null);
+  const named = room ? null : /\b(?:for|in)\s+(?:my|our|the)\s+([a-z]+(?:\s+room)?)\b/i.exec(message)?.[1] ?? null;
+  return { roomId: room?.id ?? null, roomName: room?.name ?? named, petSafe: /\b(?:pet|pets|dog|dogs|cat|cats|non-?toxic)\b/i.test(message) };
+}
+
+async function previousRecommendationsBlock(rooms: Array<{ id: string; name: string }>, propertyId: string, canChange: boolean, typed: PlantTypedConstraints | null = null): Promise<AskPresentationBlock | null> {
+  // A room named in the request limits the saved sets to that room, and a pet constraint keeps only plants recorded as pet-safe.
+  const shownRooms = typed?.roomId ? rooms.filter((room) => room.id === typed.roomId) : typed?.roomName ? [] : rooms;
+  const states = (await Promise.all(shownRooms.map(async (room) => ({ room, state: await advisor.getRoomAdvisorState(propertyId, room.id) }))))
+    .map(({ room, state }) => ({ room, state: typed?.petSafe ? { ...state, recommendations: state.recommendations.filter((rec) => rec.isPetSafe || rec.toxicityLevel === 'PET_SAFE') } : state }));
   const withRecommendations = states.filter(({ state }) => state.recommendations.length > 0);
   if (!withRecommendations.length) return null;
   return {
@@ -151,21 +165,29 @@ async function previousRecommendationsBlock(rooms: Array<{ id: string; name: str
   };
 }
 
-export async function roomPlantRecommendationResult(userId: string, propertyId: string, supplied?: ReturnType<typeof RoomPlantRecommendationInputSchema.parse>, sourceExecutionId: string | null = null): Promise<AskOperationResult> {
+export async function roomPlantRecommendationResult(userId: string, propertyId: string, supplied?: ReturnType<typeof RoomPlantRecommendationInputSchema.parse>, sourceExecutionId: string | null = null, message = ''): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return { status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'plant-recommendation-permission', title: 'A contributor or owner can generate plant recommendations', body: 'Your role can view existing home information but cannot replace the room’s generated recommendation set.', tone: 'CAUTION', actions: [] }], suggestions: [] };
   const rooms = await roomChoices(propertyId);
   if (!rooms.length) return { status: 'NOT_APPLICABLE', reasonCode: 'PLANT_RECOMMENDATION_ROOM_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'plant-recommendation-no-room', title: 'Add a room first', body: 'Plant Advisor needs a recorded room before it can make room-specific recommendations.', tone: 'CAUTION', actions: [] }], suggestions: [] };
   const contextVersion = await plantRecommendationContextVersion(propertyId);
   if (!supplied) {
-    const previous = await previousRecommendationsBlock(rooms, propertyId, true);
+    const typed = message ? plantTypedConstraints(message, rooms) : null;
+    const previous = await previousRecommendationsBlock(rooms, propertyId, true, typed);
+    const seed = typed && (typed.roomId || typed.petSafe) ? { goals: [], ...(typed.roomId ? { roomId: typed.roomId } : {}), ...(typed.petSafe ? { hasPets: true } : {}) } : undefined;
+    const typedIntro = typed?.roomName && !typed.roomId
+      ? { title: `You have no room called ${typed.roomName} yet`, body: 'Plant recommendations are made for a recorded room. Choose one of your rooms below, or add the room first.' }
+      : typed?.roomId || typed?.petSafe
+        ? { title: `Find ${typed.petSafe ? 'pet-safe ' : ''}plants${typed.roomId ? ` for ${typed.roomName}` : ''}`, body: `${typed.roomId ? `${typed.roomName} is chosen` : 'Choose a room'}${typed.petSafe ? ' and pets are marked as having access, so only pet-safe plants rank first' : ''}. Add the light level; nothing changes until you confirm.` }
+        : null;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'ROOM_PLANT_RECOMMENDATION_INPUT_REQUIRED', contextVersion, parameters: { sourceExecutionId },
       blocks: [
-        { type: 'SUMMARY', id: 'plant-recommendation-input', title: previous ? 'Review or refresh room recommendations' : 'Find plants that fit a room', body: previous ? 'Your existing recommendations are still available below. Choose new conditions only when you want to refresh a room.' : 'Choose a room and its light conditions. Nothing changes until you review and confirm.', tone: 'DEFAULT', actions: [] },
+        ...(typedIntro ? [{ type: 'SUMMARY' as const, id: 'plant-recommendation-input', title: typedIntro.title, body: typedIntro.body, tone: 'DEFAULT' as const, actions: [] }] : []),
+        ...(typedIntro ? [] : [{ type: 'SUMMARY' as const, id: 'plant-recommendation-input', title: previous ? 'Review or refresh room recommendations' : 'Find plants that fit a room', body: previous ? 'Your existing recommendations are still available below. Choose new conditions only when you want to refresh a room.' : 'Choose a room and its light conditions. Nothing changes until you review and confirm.', tone: 'DEFAULT' as const, actions: [] }]),
         ...(previous ? [previous] : []),
       ],
-      captureRequests: [captureRequest(contextVersion, rooms)], suggestions: [],
+      captureRequests: [captureRequest(contextVersion, rooms, seed as never)], suggestions: [],
     };
   }
   const room = rooms.find((candidate) => candidate.id === supplied.roomId);
@@ -198,7 +220,7 @@ registerCapabilityHandler('plant-advisor.room-recommendations', async (envelope)
     const actionId = resolveRecommendationActionId(envelope.message, launch.actionId);
     return actionProposal(envelope.userId, envelope.propertyId!, launch.entityId, actionId ?? '');
   }
-  return roomPlantRecommendationResult(envelope.userId, envelope.propertyId!, undefined, launch?.sourceExecutionId ?? null);
+  return roomPlantRecommendationResult(envelope.userId, envelope.propertyId!, undefined, launch?.sourceExecutionId ?? null, launch?.surface === 'ASK_REFRESH' ? '' : envelope.message ?? '');
 });
 
 async function confirmPlantRecommendation(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {

@@ -5,7 +5,7 @@
 import { HouseholdRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
-import { type AskOperationResult } from '../askOperationRegistry';
+import { roofReplacementWhenPattern, type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { evaluateFeatureContext } from '../../../modules/propertyContext/application/evaluateFeatureContext';
 import { getFinancialContextDecisions } from '../../financialContext/context';
@@ -122,6 +122,7 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   const missingNamedTerms = spokenNamedItems.filter((term) => !selectFundingItems(term, matchedWithNames).length);
 
   const names = list(plan.items.map((item) => item.name));
+  const whenQuestion = roofReplacementWhenPattern.test(message);
   const when = target ? target.label : `around ${humanDate(plan.planningDate)}`;
   // Today's money through the same shared function the replacement-cost answer uses, so the two answers show one cost and the date it is
   // grown to (browser run 2026-12-13: $11,500 there; $23,844, $14,135 and $13,560 here, with no way to see they were the same roof).
@@ -192,7 +193,7 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   const blocks: AskPresentationBlock[] = [
     {
       type: 'SUMMARY', id: 'item-funding-summary',
-      title: plan.nearTerm ? `${names}: about ${dollars(plan.stillToFundCents)} needed soon` : needsMore ? `${names}: save about ${dollars(plan.additionalPerMonthCents!)} more a month` : plan.currentPerMonthCents == null ? `${names}: about ${dollars(plan.neededPerMonthCents!)} a month in total` : `${names}: you are on track`,
+      title: whenQuestion && plan.items.length === 1 ? `${names}: expected to need replacing ${humanDate(plan.items[0].windowStart)}–${humanDate(plan.items[0].windowEnd)}` : plan.nearTerm ? `${names}: about ${dollars(plan.stillToFundCents)} needed soon` : needsMore ? `${names}: save about ${dollars(plan.additionalPerMonthCents!)} more a month` : plan.currentPerMonthCents == null ? `${names}: about ${dollars(plan.neededPerMonthCents!)} a month in total` : `${names}: you are on track`,
       body: sentences.join(' '), tone: needsMore || plan.nearTerm ? 'CAUTION' : 'DEFAULT',
       bullets: [
         { label: 'Replacement cost', body: `About ${dollars(plan.costAtTargetCents)}${plan.items.length === 1 ? ` (range ${dollars(plan.items[0].costMinAtTargetCents)}–${dollars(plan.items[0].costMaxAtTargetCents)})` : ''} ${target ? when : `around ${humanDate(plan.planningDate)}`}.` },

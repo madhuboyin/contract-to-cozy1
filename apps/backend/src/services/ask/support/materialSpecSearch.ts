@@ -35,3 +35,16 @@ export function materialSearchTerm(message: string): string | null {
   }
   return null;
 }
+
+// Browser run 2026-12-13: "what flooring do i have", "what tile is in my bathroom" and "list fixtures and suppliers" all got the same two paint records.
+// A material type named in the question is a category filter (the page's own category filter on listSpecs), not a free-text search.
+const MATERIAL_TYPE_WORDS: ReadonlyArray<[RegExp, string]> = [
+  [/\bfloor(?:s|ing)?\b|\bcarpet\b|\bhardwood\b|\blaminate\b|\bvinyl plank\b/i, 'FLOORING'],
+  [/\bgrout\b/i, 'GROUT'], [/\btiles?\b/i, 'TILE'], [/\bcounter ?tops?\b|\bcounters\b/i, 'COUNTERTOP'], [/\bcabinet(?:s|ry)?\b/i, 'CABINET'],
+  [/\bhardware\b|\bfixtures?\b|\bknobs?\b|\bpulls?\b|\bfaucets?\b/i, 'HARDWARE'], [/\btrim\b|\bmoulding\b|\bmolding\b|\bbaseboards?\b/i, 'TRIM_MOLDING'],
+  [/\bwallpaper\b/i, 'WALLPAPER'], [/\broof(?:ing)?\b|\bshingles?\b/i, 'ROOFING'], [/\bsiding\b/i, 'SIDING'], [/\bwindows?\b/i, 'WINDOW'],
+  [/\bdoors?\b/i, 'DOOR'], [/\binsulation\b/i, 'INSULATION'], [/\bpaints?\b|\bcolou?rs?\b/i, 'PAINT'],
+];
+export function materialCategoryFromMessage(message: string): string | null {
+  return MATERIAL_TYPE_WORDS.find(([pattern]) => pattern.test(message))?.[1] ?? null;
+}

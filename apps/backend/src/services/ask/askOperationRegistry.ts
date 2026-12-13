@@ -1226,6 +1226,9 @@ const buyerClosingDayReadinessPattern = /\bclosing day\b.{0,50}\b(?:ready|readin
 const buyerContractTimelinePattern = /\bcontract (?:timeline|dates?)\b|\bkey contract dates?\b|\bdates? in (?:my|our) contract\b|\bcontingency deadlines?\b|\baccepted contract terms?\b|\bwhen does (?:my|our) financing contingency end\b|\bcontract\b.{0,50}\b(?:dates?|terms?|timeline|contingenc(?:y|ies))\b.{0,40}\b(?:confirm|need|still|closing)\b|\bwhich contract dates?\b.{0,40}\bconfirm\b|\b(?:confirmed|recorded)\b.{0,30}\bcontract\b.{0,30}\b(?:timeline|dates?|terms?)\b|\bcontingenc(?:y|ies)\b.{0,50}\bcontract\b|\bcontract\b.{0,50}\bcontingenc(?:y|ies)\b|\b(?:accepted offer|purchase (?:contract|agreement)|our contract)\b.{0,50}\b(?:dates?|terms?|contingenc(?:y|ies)|deadlines?)\b|\b(?:dates?|terms?|contingenc(?:y|ies))\b.{0,40}\b(?:accepted offer|purchase (?:contract|agreement)|our contract)\b|\bwhat did we agree\b.{0,30}\bcontract\b/i;
 const buyerNegotiationReadinessPattern = /\bwhat should i discuss\b.{0,40}\b(?:my )?agent\b.{0,40}\binspection\b|\bnegotiation readiness\b|\borganize (?:my|our) inspection negotiation\b|\bwhat should i ask the seller to fix\b|\bprepare (?:my|our) negotiation list\b|\binspection requests? for (?:the )?agent\b|\bwhich findings? should i negotiate\b|\bnegotiation\b.{0,40}\b(?:readiness|status|discuss)\b.{0,40}\b(?:closing|purchase|inspection)\b|\bseller (?:response|negotiation)\b.{0,40}\bstatus\b/i;
 const buyerInsuranceReadinessPattern = /\b(?:insurance (?:binder|quotes?)|(?:homeowners?|home) insurance (?:readiness|requirements?)|insurance readiness for closing|insurance (?:requirements?|proof|quotes?) (?:for|before) (?:my )?(?:closing|purchase)|what insurance do i need before closing|(?:closing|purchase) insurance|insured by closing)\b|\binsurance\b.{0,30}\b(?:ready|bound)\b.{0,25}\b(?:closing|purchase)\b/i;
+export const refinanceLoanEstimateTypedPattern = /\b(?:save|record|add|enter|log|upload|compare|new)\b.{0,25}\bloan estimates?\b/i;
+export const refinanceScenarioTypedPattern = /\b(?:create|make|run|start|try|test|build|open|new|show)\b.{0,20}\b(?:a |an |my )?refinanc\w*\s+(?:what[- ]if|scenario|simulation)\b|\brefinanc\w*\s+(?:what[- ]if|scenario)\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)|\bwhat if\b.{0,40}\brefinanc\w*\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)|\bwhat if\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)\b.{0,30}\brefinanc\w*/i;
+export const roofReplacementWhenPattern = /\bwhen\b.{0,30}\broof\b.{0,30}\b(?:need(?:s)?(?: to be)?|be|due (?:for|to be))\s+(?:replac\w*|redone|re-?roofed)\b|\bwhen\b.{0,25}\b(?:do|will|should) (?:i|we) (?:need|get) a new roof\b|\bhow (?:long|many (?:more )?years)\b.{0,25}\b(?:my|our|the) roof\b.{0,15}\b(?:last|left)\b/i;
 const buyerLoanEstimatesPattern = /\b(?:purchase|mortgage) loan estimates?\b|\b(?:my|the|compare|show|review|what)\b.{0,20}\b(?:lender|mortgage|loan) offers?\b|\bwhich lender is cheapest\b|\bcompare\b.{0,20}\b(?:my )?loan estimates?\b|\b(?:show|review|list)\b.{0,15}\b(?:my )?loan estimates?\b/i;
 const buyerCostReadinessPattern = /\bcost readiness\b|\b(?:recorded|near[- ]term) purchase costs?\b|\bwhat costs? are coming up after (?:the )?purchase\b|\bwhat will i pay right after buying\b|\bwhat should i budget immediately after closing\b|\bwhat could cost me money\b.{0,40}\b(?:first 90 days|closing|move[- ]in)\b|\bnear[- ]term costs?\b.{0,40}\bpurchase\b|\bwhat (?:will|could)\b.{0,30}\bcost\b.{0,40}\bthis (?:purchase|closing)\b|\bwhat (?:will|could)\b.{0,20}\bthis (?:purchase|closing)\b.{0,20}\bcost\b/i;
 const buyerFindingDispositionPattern = /\b(?:dismiss|accept|resolve|close)\b.{0,30}\binspection (?:findings?|issues?)\b.{0,40}\b(?:purchase|closing|buying|negotiation)\b|\b(?:move|classify|mark)\b.{0,50}\bfinding\b.{0,50}\b(?:post[- ]close|negotiation|dismiss|verified)\b|\bfinding\b.{0,50}\binto (?:my )?post[- ]close plan\b/i;
@@ -1396,6 +1399,8 @@ const compoundCapabilityFilterPattern = /\b(?:high|critical)\s+(?:failure\s+)?ri
 const sellUpgradeValuePattern = /\b(?:upgrades?|improvements?|renovations?|remodel\w*|projects?|fixes)\b.{0,60}\b(?:worth|before|add(?:s|ed)? (?:the most )?value|increase|pay(?:s)? off)\b|\b(?:worth|before)\b.{0,40}\b(?:upgrad\w*|improv\w*|renovat\w*|remodel\w*)\b/i;
 const sellWordPattern = /\b(?:sell|selling|sale|list(?:ing)? (?:my|the|our))\b/i;
 const holdOrRentWordPattern = /\b(?:hold|holding|rent(?:ing)?|landlord|keep)\b/i;
+// Browser run 2026-12-13: "skip the paint item on my seller checklist", "i want to pursue the staging item", "mark the repair item not worth doing before sale".
+const sellerPrepItemDecisionTypedPattern = /\b(?:waive|skip|pursue|reopen|unpursue|not worth doing)\b.{0,60}\bitem\b.{0,60}\b(?:seller|sale|sell(?:ing)?|listing|checklist)\b|\b(?:waive|skip|pursue|reopen|unpursue)\b.{0,40}\bitem\b.{0,30}\b(?:before (?:the )?(?:sale|listing|selling))\b|\b(?:i want to|i'?ll|let'?s)\s+pursue\s+the\s+\w+(?:\s+\w+)?\s+item\b|\bthe\s+\w+(?:\s+\w+)?\s+item\b.{0,30}\bnot worth (?:doing|it)\b/i;
 const sellerPrepItemDecisionPattern = /\b(?:waive|pursue|reopen|unpursue)\b.{0,60}\b(?:seller[- ]prep|sale readiness|checklist)\b.{0,20}\bitem\b|\b(?:seller[- ]prep|sale readiness|checklist)\b.{0,20}\bitem\b.{0,60}\b(?:waive|pursue|reopen|unpursue)\b/i;
 const majorEventPattern = /\b(?:help|guide|prepare|preparing|plan(?:ning)?|checklist|what should i do|what do i need)\b.{0,70}\b(?:major (?:home )?(?:change|event)|moving|move in|move out|selling my home|home sale|(?:major|big) renovation|remodeling|insurance claim|storm damage|new baby|aging in place)\b|\bgetting ready to sell\b|\bexpecting a baby\b.{0,40}\bprepare\b|\bmoving out soon\b/i;
 // Recorded warranties (the Warranties page): what the Home Record says about them, including "what does my HVAC warranty cover?"
@@ -1442,6 +1447,7 @@ export function hasCoverageComparisonWording(message: string): boolean { return 
 // A's "What do I need for an insurance claim?"), which is a request to
 // start/navigate a claim, not a query about existing recorded ones -- that
 // pattern is checked earlier in the cascade and wins for that overlap.
+const claimChecklistTypedPattern = /\b(?:checklist|to[- ]?do(?: list)?|steps?|tasks?|what(?:'s| is)? left|what remains?)\b.{0,40}\bclaims?\b|\bclaims?\b.{0,30}\b(?:checklist|to[- ]?do(?: list)?|steps? (?:left|remaining)|remaining steps?)\b|\bwhat steps? remain\b.{0,30}\bclaims?\b/i;
 const incidentClaimStatusPattern = /\bclaims?\b.{0,40}\b(?:approved|denied|decided|paid out|under review)\b|\b(?:show|view|list|see)\s+(?:me\s+)?(?:my|our|the)\s+(?:(?:insurance\s+)?claims?|incidents?)\s*[.?!]?$|\bwhat(?:'s|s| is)\s+(?:happening|going on)\s+with\b.{0,40}\bclaims?\b|\b(?:status of|track|do i have|open|active|recent|pending|filed|submitted)\b.{0,40}\b(?:insurance )?claims?\b|\bclaims?\b.{0,40}\b(?:status|open|active|pending|filed|submitted|history|recorded)\b|\b(?:recorded|logged|detected|any|active|recent|open|new)\b.{0,40}\bincidents?\b|\bincidents?\b.{0,40}\b(?:recorded|logged|detected|history|status|active|recent)\b|\bwhat incidents?\b/i;
 const claimFilePattern = /\b(?:file|start|create|open|prepare)\b.{0,60}\b(?:insurance|warranty|manufacturer)?\s*claim\b/i;
 // A question about what already happened to a claim ("did my claim get approved") is a status read, never the command that approves it.
@@ -1511,6 +1517,7 @@ const homeActionsPattern = /\b(?:what should i do next|what should i prioritize 
 // Phase 3 §24.5: a natural observation question about a registered property
 // component reads normalized derived intelligence. Detail/history/inventory
 // verbs remain owned by INVENTORY_LOOKUP below.
+const homeNoticedPattern = /\bwhat\s+(?:has|have|did)\s+(?:the system|the app|cozy|you|ask)\s+(?:noticed?|spotted|spot|found|find|flagged|flag|picked up|seen|see)\b/i;
 const scopedEnvelopeObservationPattern = /\b(?:what do you know about|what intelligence (?:do you have|is available) (?:about|for)|show (?:derived|registered) intelligence (?:about|for))\b.{0,45}\b(?:my |the )?(?:roof|roofing|foundation|exterior|interior|site|lot|grounds)\b/i;
 // ASK_COZY_INLINE_WORKSPACE_FRD Phase 1 cross-cutting, capability-card audit
 // (Appendix D), second reference journey. Deliberately checked ahead of
@@ -1590,6 +1597,10 @@ const hvacDecisionAbandonPattern = new RegExp(`\\b(?:abandon|cancel|stop trackin
 // the strict, save-verb-gated source of truth for what actually gets saved.
 const hvacPreferenceSaveVerbPattern = /\b(?:save|remember|keep track of|note that|record that)\b/i;
 const hvacPreferenceSaveSubjectPattern = /\b(?:sell|selling|plan(?:s|ning)?\s+to\s+sell)\b.{0,40}\b(?:month|year)s?\b|\bminimi[sz]e (?:the )?(?:upfront|long[- ]term) cost\b|\bmaximi[sz]e reliability\b/i;
+// Browser run 2026-12-13: "remember that i prefer a heat pump", "note that i want a quiet furnace", "store my hvac priorities" and "set my hvac decision
+// preference" dead-ended or reached FORGET. Stating or storing an HVAC preference is a save command; the handler says which preferences it can keep.
+const hvacPreferenceStatementPattern = new RegExp(`\\b(?:(?:save|remember|note|store|record|set|keep)\\b.{0,30}\\b(?:that\\s+)?(?:i|we)\\s+(?:prefer|want|care|value|like|plan)|i\\s+care\\s+most\\s+about|(?:save|store|set|record|update)\\s+(?:my|our)\\s+(?:${hvacKeyword}\\s+)?(?:decision\\s+)?(?:preferences?|priorit(?:y|ies)))\\b.{0,60}`, 'i');
+const hvacPreferenceSubjectPattern = new RegExp(`\\b${hvacKeyword}\\b|\\bhvac (?:decision )?(?:preferences?|priorit(?:y|ies))\\b`, 'i');
 const hvacPreferenceForgetPattern = /\b(?:forget|stop using|remove|revoke)\b.{0,60}\b(?:ownership horizon|sell(?:ing)? (?:plan|timeline)|repair[- ]replace approach|repair or replace preference|hvac (?:preference|plan))\b/i;
 const hvacDecisionStartPattern = new RegExp(`\\b(?:repair or replace|should i replace|should i repair|fix or replace|worth repairing|worth fixing|worth replacing|start an? hvac decision|help me decide on a new ${hvacKeyword})\\b.{0,60}\\b${hvacKeyword}\\b|\\b(?:${hvacKeyword}|ac)\\b.{0,60}\\b(?:repair or replace|repair vs\\.? replace|fix or replace|worth repairing|worth fixing|worth replacing|do i replace it|is dying)\\b|\\bstart an? hvac decision\\b|\\bhelp me decide on a new ${hvacKeyword}\\b`, 'i');
 // Phase 3 / PR 12b: an Ask engagement with an already-delivered HVAC
@@ -1688,6 +1699,11 @@ const guidanceJourneysOtherIntentPattern = /\b(?:start|create|begin|new|dismiss|
 // The household's saved Property Briefs and their share links. Preparing, sharing, sending, revoking or refreshing a
 // brief is not this read, and a "brief summary" of the home is PROPERTY_SUMMARY's.
 const propertyBriefsPattern = /\bproperty briefs?\b|\b(?:my|our|saved|shared) (?:home |house )?briefs?\b|\b(?:what|which) (?:property |home |house )?briefs?\b|\bbrief(?:'s)? (?:share )?links?\b/i;
+// Browser run 2026-12-13: typed brief commands never reached a preview (0/6). Preparing one opens the prepare form; sharing, revoking or republishing
+// needs a chosen brief, so those open the brief list, whose rows carry exactly those actions.
+const propertyBriefNounPattern = /\b(?:property|home|house)?\s*brief\b/i;
+export const propertyBriefPrepareTypedPattern = /\b(?:create|make|prepare|build|generate|start|put together|new)\b.{0,30}\b(?:property |home |house )?brief\b/i;
+const propertyBriefManageTypedPattern = /\b(?:share|send|email|revoke|stop sharing|unshare|republish|refresh|update|re-?send)\b.{0,40}\bbriefs?\b|\bbriefs?\b.{0,20}\b(?:with (?:my|our|the) (?:agent|insurer|contractor|buyer))\b/i;
 const propertyBriefsOtherIntentPattern = /\b(?:create|make|prepare|build|generate|new|send|email|revoke|republish|refresh|update|delete|archive|remove)\b|\bshare (?:my|our|the|a|this|it)\b/i;
 // The finishes and products recorded in Material Specs ("what paint colour is the living room?"). Choosing, buying or
 // adding a material is not this read.
@@ -1888,6 +1904,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (hvacPreferenceSaveVerbPattern.test(message) && hvacPreferenceSaveSubjectPattern.test(message)) {
     return resolved('HVAC_PREFERENCE_SAVE', 0.95, 'DET_HVAC_PREFERENCE_SAVE_01');
   }
+  if (hvacPreferenceStatementPattern.test(message) && hvacPreferenceSubjectPattern.test(message)) {
+    return resolved('HVAC_PREFERENCE_SAVE', 0.94, 'DET_HVAC_PREFERENCE_SAVE_02');
+  }
   if (hvacDecisionAbandonPattern.test(message)) {
     return resolved('HVAC_DECISION_ABANDON', 0.97, 'DET_HVAC_DECISION_ABANDON_01');
   }
@@ -1997,6 +2016,11 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (isItemReserveAllocationMessage(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('ITEM_RESERVE_ALLOCATION', 0.96, 'DET_ITEM_RESERVE_ALLOCATION_01');
   }
+  // Browser run 2026-12-13: "when will my roof need replacing" got the maintenance forecast led by a filter change. When the roof needs replacing is
+  // the capital timeline's window for it, which the item funding answer leads with for a "when" question.
+  if (roofReplacementWhenPattern.test(message)) {
+    return resolved('CAPITAL_ITEM_FUNDING_GOAL', 0.96, 'DET_CAPITAL_ITEM_FUNDING_GOAL_02');
+  }
   if (isItemFundingGoalMessage(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('CAPITAL_ITEM_FUNDING_GOAL', 0.97, 'DET_CAPITAL_ITEM_FUNDING_GOAL_01');
   }
@@ -2047,7 +2071,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if ((renovationPermitPattern.test(message) || isRenovationCaseOverviewRequest(message) || isRenovationRequirementsRequest(message) || isRenovationComplianceRequest(message) || isRenovationRetroactiveRequest(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('RENOVATION_PERMIT_READINESS', 0.97, 'DET_RENOVATION_PERMIT_READINESS_01');
   }
-  if (sellerPrepItemDecisionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((sellerPrepItemDecisionPattern.test(message) || sellerPrepItemDecisionTypedPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('SELLER_PREP_ITEM_DECISION', 0.97, 'DET_SELLER_PREP_ITEM_DECISION_01');
   }
   // A single recorded detail of the sale prep profile ("what condition is the paint in for my seller prep") is a data point; the checklist read lists items and never states the profile's own values.
@@ -2073,7 +2097,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // A carrier-specific causal premium question cannot be answered by a saved mitigation plan. Route to the coverage boundary so the answer can show only recorded
   // protection and direct the homeowner to the carrier; repair-or-replace remains a separately disclosed facet rather than an invented savings claim.
   if (isItemPremiumCausalRequest(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_01');
+    return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_02');
   }
   if (coverageReviewPattern.test(message) && !coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('COVERAGE_REVIEW_STATUS', 0.96, 'DET_COVERAGE_REVIEW_STATUS_01');
@@ -2098,6 +2122,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // "When did I file my water damage claim?" asks about a past filing; it is not a request to file one.
   if (claimFilePattern.test(message) && !/^\s*(?:when|what|how|who|which)\b.*\b(?:did|have|had) (?:i|we) (?:file|filed|submit|submitted|start|started|open|opened)\b/i.test(message)) return resolved('CLAIM_FILE', 0.98, 'DET_CLAIM_FILE_01');
   if (incidentContinuationPattern.test(message)) return resolved('INCIDENT_CONTINUATION', 0.97, 'DET_INCIDENT_CONTINUATION_01');
+  // Browser run 2026-12-13: "checklist for my water damage claim" dead-ended. A claim's checklist or remaining steps opens that claim's checklist.
+  if (claimChecklistTypedPattern.test(message) && !/\bclaim checklist (?:steps|items)\b/i.test(message)) {
+    return resolved('CLAIM_CHECKLIST_VIEW', 0.95, 'DET_CLAIM_CHECKLIST_VIEW_01');
+  }
   if (incidentClaimStatusPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('INCIDENT_CLAIM_STATUS', 0.95, 'DET_INCIDENT_CLAIM_STATUS_01');
   }
@@ -2130,6 +2158,12 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if (propertyBriefsPattern.test(message) && !propertyBriefsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('PROPERTY_BRIEFS_LIST', 0.96, 'DET_PROPERTY_BRIEFS_LIST_01');
+  }
+  if (propertyBriefNounPattern.test(message) && propertyBriefPrepareTypedPattern.test(message) && !/\bbrief(?:ly|ing)\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('PROPERTY_BRIEF_COMMAND', 0.95, 'DET_PROPERTY_BRIEF_COMMAND_01');
+  }
+  if (propertyBriefManageTypedPattern.test(message) && !/\bbrief(?:ly|ing)\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('PROPERTY_BRIEFS_LIST', 0.95, 'DET_PROPERTY_BRIEFS_LIST_02');
   }
   if ((materialSpecsPattern.test(message) || materialSpecsRoomColourPattern.test(message)) && !materialSpecsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('MATERIAL_SPECS_LIST', 0.96, 'DET_MATERIAL_SPECS_LIST_01');
@@ -2188,6 +2222,15 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if (scopedEnvelopeObservationPattern.test(message)) {
     return resolved('INTELLIGENCE_ENVELOPE_QUERY', 0.96, 'DET_INTELLIGENCE_ENVELOPE_QUERY_01');
+  }
+  // Browser run 2026-12-13: "what has the system noticed about my home" reached the household-access card. What the system has noticed is the
+  // home's derived intelligence (the routing corpus files this phrasing there).
+  if (homeNoticedPattern.test(message)) {
+    return resolved('INTELLIGENCE_ENVELOPE_QUERY', 0.95, 'DET_INTELLIGENCE_ENVELOPE_QUERY_02');
+  }
+  // Browser run 2026-12-13: "how many bathrooms are there" got the whole home summary. One home-profile fact is answered as that fact.
+  if (propertyFactQuestionPattern.test(message) && !propertyFactOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && resolveDataPoint(message)?.id.startsWith('home.') && resolveDataPointsMulti(message).length < 2) {
+    return resolved('DATA_POINT_READ', 0.96, 'DET_DATA_POINT_READ_04');
   }
   if (propertyFactQuestionPattern.test(message) && !propertyFactOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('PROPERTY_SUMMARY', 0.96, 'DET_PROPERTY_SUMMARY_01');
@@ -2282,6 +2325,15 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if (itemAttributePattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_05');
+  }
+  // Browser run 2026-12-13: "save a loan estimate" / "record my loan estimate" dead-ended and "create a refinance what if at 5.5 percent" offered a
+  // maintenance task. A refinance Loan Estimate opens the comparison form (buyer purchase Loan Estimates keep their own rule above); a refinance
+  // what-if or scenario opens the Scenario Planner inside the refinance analysis.
+  if (refinanceLoanEstimateTypedPattern.test(message) && !/\b(?:purchase|buy(?:ing)?|buyer|closing)\b/i.test(message)) {
+    return resolved('REFINANCE_COMMAND', 0.95, 'DET_REFINANCE_COMMAND_01');
+  }
+  if (refinanceScenarioTypedPattern.test(message)) {
+    return resolved('REFINANCE_ANALYSIS', 0.96, 'DET_REFINANCE_ANALYSIS_02');
   }
   if (refinanceMonitorPattern.test(message)) {
     return resolved('REFINANCE_RATE_MONITOR', 0.98, 'DET_REFINANCE_RATE_MONITOR_01');

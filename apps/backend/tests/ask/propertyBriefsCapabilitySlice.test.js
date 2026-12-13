@@ -121,10 +121,11 @@ test('saved-brief questions route here; preparing, sharing or revoking a brief a
   for (const message of ['Show my property briefs', 'Which of our property briefs are still shared?', 'When does my brief share link expire?', 'Is the property brief we sent our insurer still shared?']) {
     assert.equal(route(message).operation?.operationId, 'PROPERTY_BRIEFS_LIST', message);
   }
-  // Each of these matches the brief pattern, so only the exclusion keeps the deterministic pattern from claiming them.
-  for (const message of ['Prepare a property brief for our insurer', 'Revoke the property brief link I sent the buyer', 'Share my property brief with the contractor']) {
-    const resolution = route(message);
-    assert.equal(resolution.stage === 'DETERMINISTIC' && resolution.operation?.operationId === 'PROPERTY_BRIEFS_LIST', false, message);
+  // Browser run 2026-12-13 (FRD 1.579): preparing a brief opens the prepare form; sharing or revoking needs a chosen brief, so it opens this list,
+  // whose Preview carries those controls (the read itself still changes nothing).
+  assert.equal(route('Prepare a property brief for our insurer').operation?.operationId, 'PROPERTY_BRIEF_COMMAND');
+  for (const message of ['Revoke the property brief link I sent the buyer', 'Share my property brief with the contractor']) {
+    assert.equal(route(message).operation?.operationId, 'PROPERTY_BRIEFS_LIST', message);
   }
   const summary = route('Give me a brief summary of my home');
   assert.equal(summary.stage === 'DETERMINISTIC' && summary.operation?.operationId === 'PROPERTY_BRIEFS_LIST', false);

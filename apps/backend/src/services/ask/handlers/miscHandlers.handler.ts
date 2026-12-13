@@ -50,10 +50,27 @@ import { findSpecificInventoryAlias } from '../support/inventoryItemAliases';
 
 const replaceRepairService = new ReplaceRepairService();
 
+// Browser run 2026-12-13: "start a guided plan for fixing my leaky roof" asked what the plan should cover. A word from a recorded item's name
+// ("roof" for "Asphalt shingle roof") names it when exactly one item has that word.
+const GUIDANCE_GENERIC_WORDS = /^(?:main|unit|system|home|house|the|and|with|for|new|old|front|back|upstairs|downstairs|kitchen|basement|garage|master|guest|primary)$/i;
+export function guidanceItemByWord<T extends { name: string }>(inventory: readonly T[], message: string): T | undefined {
+  const words = new Set((message.toLowerCase().match(/[a-z]{3,}/g) ?? []).map((word) => word.replace(/(?:s|y)$/, '')));
+  const named = inventory.filter((candidate) => (candidate.name.toLowerCase().match(/[a-z]{3,}/g) ?? [])
+    .some((word) => !GUIDANCE_GENERIC_WORDS.test(word) && words.has(word.replace(/(?:s|y)$/, ''))));
+  return named.length === 1 ? named[0] : undefined;
+}
+
+export function guidanceScopeBlock(message: string): AskPresentationBlock {
+  const named = /\b(?:for|with|on|about)\s+(?:fixing\s+|repairing\s+|replacing\s+)?(?:my|our|the)\s+(?:leaky\s+|leaking\s+|broken\s+|old\s+)?([a-z][a-z ]{2,30}?)(?:[.?!]|$)/i.exec(message)?.[1]?.trim();
+  return named
+    ? { type: 'SUMMARY', id: 'journey-scope', title: `Your ${named} isn’t a recorded item yet`, body: `A guided plan follows a recorded item so each step can update it. Add it to your home inventory first, then ask again. A plan can also cover a warranty, insurance, an inspection or cleaning.`, tone: 'DEFAULT', actions: [] }
+    : { type: 'SUMMARY', id: 'journey-scope', title: 'What should the guided plan cover?', body: 'Name something recorded in your home, like your water heater or furnace, or a warranty, insurance, an inspection or cleaning.', tone: 'DEFAULT', actions: [] };
+}
+
 async function guidanceJourneyCreateResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const inventory = await prisma.inventoryItem.findMany({ where: { propertyId }, select: { id: true, name: true }, take: 100 });
   const lower = message.toLowerCase();
-  const item = inventory.find((candidate) => lower.includes(candidate.name.toLowerCase()));
+  const item = inventory.find((candidate) => lower.includes(candidate.name.toLowerCase())) ?? guidanceItemByWord(inventory, message);
   let input: z.infer<typeof GuidanceJourneyCommandInputSchema> | null = null;
   if (item) input = GuidanceJourneyCommandInputSchema.parse({ scopeCategory: 'ITEM', scopeId: item.id, issueType: /replace|end of life|aging/i.test(message) ? 'near_end_of_life' : /leak/i.test(message) ? 'leak' : 'maintenance_needed', inventoryItemId: item.id, serviceKey: null, label: item.name });
   else if (/warranty/i.test(message)) input = GuidanceJourneyCommandInputSchema.parse({ scopeCategory: 'SERVICE', scopeId: 'warranty_purchase', issueType: /renew/i.test(message) ? 'warranty_renewal' : 'purchase_warranty', inventoryItemId: null, serviceKey: 'warranty_purchase', label: 'Home warranty' });
@@ -63,7 +80,7 @@ async function guidanceJourneyCreateResult(userId: string, propertyId: string, m
   if (!input) return {
     status: 'NEEDS_ENTITY', reasonCode: 'GUIDANCE_JOURNEY_SCOPE_REQUIRED',
     ...durableFreeTextClarification('GUIDANCE_JOURNEY_CREATE', 'What recorded item or approved home service should the guided plan cover?'),
-    blocks: [{ type: 'SUMMARY', id: 'journey-scope', title: 'What should the guided plan cover?', body: 'Name a recorded appliance/system, warranty, insurance decision, inspection, or cleaning need. Ask will not start an ungrounded workflow.', tone: 'CAUTION', actions: [] }],
+    blocks: [guidanceScopeBlock(message)],
     suggestions: [],
   };
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);

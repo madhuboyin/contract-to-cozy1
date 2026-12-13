@@ -13,7 +13,7 @@ import { reconcileAskExecutionSideEffects } from '../execution/executeOperation'
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { ClaimsService } from '../../claims/claims.service';
 import {
-  CHECKLIST_STATUS_FOR_KIND, CLAIM_ACTIVITY_ACTION_IDS, CLAIM_ACTIVITY_MESSAGES, CLAIM_CHECKLIST_ITEM_ENTITY_TYPE, CLAIM_CHECKLIST_MESSAGE, CLAIM_ENTITY_TYPE, CLAIM_NOTE_CAPTURE_KEY,
+  CHECKLIST_STATUS_FOR_KIND, CLAIM_ACTIVITY_ACTION_IDS, CLAIM_CHECKLIST_ACTION_ID, CLAIM_ACTIVITY_MESSAGES, CLAIM_CHECKLIST_ITEM_ENTITY_TYPE, CLAIM_CHECKLIST_MESSAGE, CLAIM_ENTITY_TYPE, CLAIM_NOTE_CAPTURE_KEY,
   claimActivityEntityType, claimActivityKindFromMessage, claimChecklistKinds, parseClaimNoteAnswer, type ClaimActivityKind,
 } from '../support/claimActivityCommand';
 import { collectionDescriptor } from '../support/collectionDescriptor';
@@ -79,13 +79,56 @@ export function claimChecklistFromRows(claim: { id: string; title: string }, ite
   return { status: 'ANSWERED', reasonCode: items.length ? 'CLAIM_CHECKLIST_READY' : 'CLAIM_CHECKLIST_EMPTY', blocks, suggestions: [] };
 }
 
+// Browser run 2026-12-13: "checklist for my water damage claim" ended in "Choose a claim first" though a water-damage claim existed. A typed request
+// picks the claim it names (by type or title words), or the only open claim; otherwise it lists the open claims to choose from.
+type ClaimPick = { id: string; title: string; type: string; status: string };
+const CLAIM_TYPE_WORDS: Record<string, RegExp> = {
+  WATER_DAMAGE: /\b(?:water|leak|flood|burst)\b/i, FIRE_SMOKE: /\b(?:fire|smoke)\b/i, STORM_WIND_HAIL: /\b(?:storm|wind|hail|tree)\b/i,
+  THEFT_VANDALISM: /\b(?:theft|stolen|vandal\w*|break-?in)\b/i, LIABILITY: /\bliability\b/i, HVAC: /\b(?:hvac|furnace|a\/?c|air condition\w*|heat pump)\b/i,
+  PLUMBING: /\bplumbing\b/i, ELECTRICAL: /\belectrical\b/i, APPLIANCE: /\b(?:appliance|fridge|refrigerator|washer|dryer|dishwasher|oven)\b/i,
+};
+export function pickTypedClaim(claims: readonly ClaimPick[], message: string): { claim: ClaimPick | null; candidates: readonly ClaimPick[] } {
+  const open = claims.filter((claim) => claim.status !== 'CLOSED');
+  const pool = open.length ? open : claims;
+  const byType = pool.filter((claim) => CLAIM_TYPE_WORDS[claim.type]?.test(message));
+  const words = message.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const byTitle = pool.filter((claim) => words.some((word) => !/^(?:claim|claims|checklist|steps?|remain\w*|what|show|list|insurance|with|from|that)$/.test(word) && new RegExp(`\\b${word}`, 'i').test(claim.title)));
+  const named = byType.length ? byType : byTitle;
+  if (named.length === 1) return { claim: named[0], candidates: named };
+  if (!named.length && pool.length === 1) return { claim: pool[0], candidates: pool };
+  return { claim: null, candidates: named.length ? named : pool };
+}
+
+function chooseClaimResult(candidates: readonly ClaimPick[]): AskOperationResult {
+  if (!candidates.length) return unavailable('CLAIM_CHECKLIST_NO_CLAIMS', 'You have no claims recorded', 'A checklist comes with a claim. Ask “start a claim” to record one.');
+  const items = candidates.slice(0, 20).map((claim) => ({
+    id: claim.id, title: claim.title, description: null, meta: [claim.type.replace(/_/g, ' ').toLowerCase(), claim.status.replace(/_/g, ' ').toLowerCase()], status: null, href: null, entityType: CLAIM_ENTITY_TYPE,
+    // The same row action the claims list uses; the row's own id and entity type carry the claim.
+    actions: [{ id: CLAIM_CHECKLIST_ACTION_ID, label: 'Show checklist', message: CLAIM_CHECKLIST_MESSAGE, style: 'PRIMARY' as const, interactionType: 'CONVERSATION_CONTINUE' as const, operationId: 'CLAIM_CHECKLIST_VIEW' as const }],
+  }));
+  return {
+    status: 'NEEDS_ENTITY', reasonCode: 'CLAIM_CHECKLIST_TARGET_REQUIRED',
+    blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'claim-checklist-choose', title: 'Which claim’s checklist?', description: 'Pick a claim to see what is left to do on it.', sections: [{ id: 'claims', title: 'Claims', count: items.length, items }], collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections: [{ items }], nextPageAvailable: false }), actions: [] }],
+    suggestions: [],
+  };
+}
+
 registerCapabilityHandler('claim-checklist.view', async (envelope, deps) => {
   const launch = envelope.launchContext;
-  if (envelope.message !== CLAIM_CHECKLIST_MESSAGE || launch?.entityType !== CLAIM_ENTITY_TYPE || !launch.entityId) {
+  const launched = envelope.message === CLAIM_CHECKLIST_MESSAGE && launch?.entityType === CLAIM_ENTITY_TYPE && launch.entityId ? launch.entityId : null;
+  const access = await (deps.propertyAccess ?? ensurePropertyAccess(envelope.userId, envelope.propertyId!));
+  let claimId = launched;
+  // The row action's own message without its claim ("this claim") still needs the claim chosen; only a typed request is matched.
+  if (!claimId && envelope.message === CLAIM_CHECKLIST_MESSAGE) {
     return unavailable('CLAIM_CHECKLIST_TARGET_REQUIRED', 'Choose a claim first', 'A checklist is opened from a claim in your claims list. Nothing has changed.');
   }
-  const access = await (deps.propertyAccess ?? ensurePropertyAccess(envelope.userId, envelope.propertyId!));
-  const claim = await loadClaim(envelope.propertyId!, launch.entityId);
+  if (!claimId) {
+    const claims = await database.claim.findMany({ where: { propertyId: envelope.propertyId! }, orderBy: { lastActivityAt: 'desc' }, take: 50, select: { id: true, title: true, type: true, status: true } }) as ClaimPick[];
+    const pick = pickTypedClaim(claims, envelope.message ?? '');
+    if (!pick.claim) return chooseClaimResult(pick.candidates);
+    claimId = pick.claim.id;
+  }
+  const claim = await loadClaim(envelope.propertyId!, claimId);
   if (!claim) return unavailable('CLAIM_NOT_FOUND', 'That claim is no longer available', 'Ask could not find that claim.');
   const isOwner = access.role === HouseholdRole.OWNER;
   const [rows, sourceTotal] = await Promise.all([
