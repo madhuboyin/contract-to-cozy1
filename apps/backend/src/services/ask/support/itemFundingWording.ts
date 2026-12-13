@@ -34,7 +34,7 @@ export function selectFundingItems<T extends { name: string; category: string }>
 // when the homeowner has named a date.
 const STRONG_SAVING_WORDING = /\b(?:funding goals?|sav(?:e|ed|ing|ings)|set(?:ting)? aside|put(?:ting)? aside|afford|contribut\w+|how much (?:do|would|will|should) (?:i|we) need|how much (?:money|cash) (?:do|would|will) (?:i|we) need)\b|\benough\b.{0,40}\b(?:reserves?|fund|saved|savings)\b/i;
 const WEAK_SAVING_WORDING = /\b(?:capital|fund(?:ing|ed)?|reserves?|budget(?:ing)?)\b/i;
-const COST_WORDING = /\b(?:cost|price|how much)\b/i;
+const COST_WORDING = /\b(?:cost|price|how much|run (?:me|us))\b/i;
 const REPLACE_WORDING = /\b(?:replac\w*|new|install\w*|rebuild|re-?roof\w*|enough|cover|afford)\b/i;
 // A different money question (savings tips, insurance, a loan, a sale) is not "how much to put aside for this item".
 const OTHER_INTENT = /\b(?:save money|savings opportunit\w+|rebates?|discounts?|cheaper|refinanc\w*|mortgage|loan|sell(?:ing)?|insurance|premium|warranty|warranties|claim|property tax)\b/i;
@@ -72,7 +72,7 @@ export function isItemCostMessage(message: string): boolean {
 
 // "How much of my reserve is set aside for the roof": what is already set aside for a named item, a fact the reserve fund holds. A question that asks how
 // much to save, or what is needed, is the funding goal instead.
-const ALLOCATION_WORDING = /\b(?:how much|what(?:'s| is| has been| have i)?)\b.{0,40}\b(?:set aside|allocated|earmarked|reserved|saved up|put (?:aside|toward|towards))\b/i;
+const ALLOCATION_WORDING = /\b(?:how much|what(?:'s| is| has been| have i)?)\b.{0,40}\b(?:set aside|allocated|earmarked|reserved|funded|saved up|put (?:aside|toward|towards))\b/i;
 const WOULD_NEED = /\b(?:should|need(?:s|ed)? to|have to|must|would|will need|more|additional|per month|each month|monthly|afford)\b/i;
 
 export function isItemReserveAllocationMessage(message: string): boolean {
