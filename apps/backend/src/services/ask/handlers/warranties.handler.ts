@@ -95,7 +95,8 @@ export function warrantyFocus(message: string): WarrantyFocus {
   const category = CATEGORY_TERMS.find((entry) => entry.test.test(message)) ?? null;
   const item = ITEM_TERMS.find((entry) => entry.test.test(message)) ?? null;
   const expired = /\b(?:already )?(?:expired|lapsed|ran out|run out)\b/i.test(message);
-  const expiring = !expired && /\b(?:expir(?:e|es|ing)|runs? out|running out|ends?|ending)\b/i.test(message);
+  const isWhenExpiryQuestion = /^\s*when\b/i.test(message) && !/\b(?:soon|next|within|this (?:year|month|week))\b/i.test(message);
+  const expiring = !expired && !isWhenExpiryQuestion && /\b(?:expir(?:e|es|ing)|runs? out|running out|ends?|ending)\b/i.test(message);
   return { expiring, expired, category: category?.category ?? null, categoryLabel: category?.label ?? null, item: item ? { label: item.label, terms: item.terms } : null };
 }
 
@@ -312,7 +313,7 @@ function warrantiesFromRecordsInner(input: {
   }
 
   if (matched.length === 0) {
-    const scope = focus.item?.label ?? (focus.categoryLabel ? `${focus.categoryLabel} warranties` : focus.expiring ? `warranties expiring within ${WARRANTY_EXPIRING_DAYS} days` : focus.expired ? 'expired warranties' : 'a matching warranty');
+    const scope = focus.item?.label ?? (focus.categoryLabel ? `${focus.categoryLabel} warranties` : expiringThisYear ? 'warranties expiring this year' : focus.expiring ? `warranties expiring within ${WARRANTY_EXPIRING_DAYS} days` : focus.expired ? 'expired warranties' : 'a matching warranty');
     return {
       status: 'ANSWERED', reasonCode: 'WARRANTY_MATCH_NOT_FOUND',
       blocks: [{

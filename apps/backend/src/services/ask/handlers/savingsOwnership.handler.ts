@@ -455,8 +455,8 @@ const ownershipViewMessages = {
 } as const;
 
 function ownershipView(message: string): keyof typeof ownershipViewMessages {
+  if (/\b(?:what may change|forecast|future|forward|scenario|scenarios|horizon|will\s+(?:increase|change|rise|grow)|next\s+\d+\s+years?)\b/i.test(message)) return 'forecast';
   if (/\b(?:what changed|changes?|increased?|decreased?|different)\b/i.test(message)) return 'changes';
-  if (/\b(?:what may change|forecast|future|forward|scenario|scenarios|horizon)\b/i.test(message)) return 'forecast';
   if (/\b(?:plan (?:a )?buffer|buffer|variability|volatile|volatility|cash cushion)\b/i.test(message)) return 'variability';
   return 'current';
 }

@@ -39,6 +39,8 @@ export const CANONICAL_ANSWER_BLOCK_ID_PREFIXES: Readonly<Partial<Record<AskOper
   // The single-project view of the same operation has its own ids (project-detail-*, project-execution-alignment, project-closeout-preview).
   PROJECT_TRACKER_PROJECTS: ['project-tracker-', 'project-detail-', 'project-execution-alignment$', 'project-closeout-preview$'],
   DIY_PROJECTS: ['diy-summary$', 'diy-projects$', 'diy-active$', 'diy-limit$'],
+  OWNERSHIP_COSTS: ['ownership-costs-', 'ownership-cost-'],
+  SAVINGS_OPPORTUNITIES: ['savings-'],
 });
 
 // FR-GATE-3(a): a canonical block proves only that the handler produced its normal output. It never proves that routing chose the right handler. Every

@@ -446,12 +446,15 @@ async function incidentClaimStatusResult(
   }
 
   if (totalRecords === 0) {
+    const hasDrafts = draftClaimTotal > 0;
     return {
       status: 'ANSWERED', reasonCode: 'INCIDENT_CLAIM_NONE_RECORDED',
       blocks: [...(emergencyFollowUp ? [INCIDENT_CONTINUATION_BOUNDARY] : []), {
         type: 'EMPTY_STATE', id: 'incident-claim-empty',
-        title: claimFocus ? 'No claims are recorded for this home' : incidentFocus ? 'No incidents are recorded for this home' : 'No incidents or claims are recorded for this home',
-        body: 'This reflects what has been logged in the home record; it is not confirmation that nothing has ever happened at this property.',
+        title: hasDrafts ? 'No open claims for this home' : claimFocus ? 'No claims are recorded for this home' : incidentFocus ? 'No incidents are recorded for this home' : 'No incidents or claims are recorded for this home',
+        body: hasDrafts
+          ? `${draftClaimTotal} draft claim record${draftClaimTotal === 1 ? ' is' : 's are'} on file and not counted as open.`
+          : 'This reflects what has been logged in the home record; it is not confirmation that nothing has ever happened at this property.',
         actions: canStartClaim ? [{ ...CLAIM_FILE_START_ACTION, style: 'PRIMARY' as const }] : [],
       }, claimsAllowed ? CLAIM_STATUS_BOUNDARY : INCIDENT_ONLY_BOUNDARY],
       suggestions: [],

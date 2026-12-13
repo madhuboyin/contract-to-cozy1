@@ -350,7 +350,7 @@ export const FUTURE_OWNER_ONLY_PRESUMPTIONS: readonly string[] = Object.freeze([
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The data point a message asks about, or null when none or more than one distinct point matches (never guess between two). Longest alias wins; ties across points = null. */
-const normalizeText = (message: string) => ` ${message.toLowerCase().replace(/[^a-z0-9$' ]+/g, ' ').replace(/\s+/g, ' ')} `;
+const normalizeText = (message: string) => ` ${message.toLowerCase().replace(/\bbed\s+room(s?)\b/g, 'bedroom$1').replace(/\bbath\s+room(s?)\b/g, 'bathroom$1').replace(/[^a-z0-9$' ]+/g, ' ').replace(/\s+/g, ' ')} `;
 export function resolveDataPoint(message: string): DataPointDefinition | null { return resolveDataPointIn(message, message); }
 
 /**
@@ -411,7 +411,7 @@ const CLAIM_DETAIL_IDS: ReadonlySet<string> = new Set(['claim.deductible', 'clai
 /** "When does my furnace warranty expire?": ONE warranty's fact, not the list of warranties expiring soon. The warranty lookup reads "expire" as the 60-day filter, so it must not own a single-warranty question (2026-11-13 owner screenshot). */
 export function isSingleWarrantyFact(message: string): boolean {
   const point = resolveDataPoint(message);
-  return Boolean(point && (point.id === 'warranty.expiryDate' || point.id === 'warranty.startDate') && /\bwarranty\b/i.test(message) && !/\bwarranties\b|\bwithin\b|\bsoon\b|\bnext \d|\bexpiring\b|\ball my\b|\bwhich\b|\bhow many\b|\blist\b|\bshow\b/i.test(message));
+  return Boolean(point && (point.id === 'warranty.expiryDate' || point.id === 'warranty.startDate') && /\bwarranty\b/i.test(message) && !/\bwarranties\b|\bhome\s+warranty\b|\bwithin\b|\bsoon\b|\bnext \d|\bexpiring\b|\ball my\b|\bwhich\b|\bhow many\b|\blist\b|\bshow\b/i.test(message));
 }
 export function isDataPointOnlyQuestion(message: string): boolean {
   const point = resolveDataPoint(message);

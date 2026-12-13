@@ -47,11 +47,12 @@ const INVENTORY_QUERY_STOP_WORDS = new Set([
   'many', 'there', 'are', 'how', 'each', 'every', 'everything', 'anything', 'stuff', 'things', 'give', 'provide', 'number',
   'about', 'appliance', 'appliances', 'details', 'equipment', 'find', 'have', 'home', 'house',
   'incomplete', 'information', 'inventory', 'item', 'items', 'know', 'list', 'missing', 'property', 'record', 'records',
-  'show', 'system', 'systems', 'tell', 'that', 'the', 'this', 'what', 'which', 'with', 'your', 'my',
+  'room', 'rooms', 'show', 'system', 'systems', 'tell', 'that', 'the', 'this', 'what', 'which', 'with', 'your', 'my',
 ]);
 
 function inventorySearchTokens(message: string): string[] {
-  return [...new Set(message.toLowerCase().match(/[a-z0-9]+/g) ?? [])]
+  const normalized = message.toLowerCase().replace(/\bbed\s+room(s?)\b/g, 'bedroom$1').replace(/\bbath\s+room(s?)\b/g, 'bathroom$1');
+  return [...new Set(normalized.match(/[a-z0-9]+/g) ?? [])]
     .filter((token) => token.length > 2 && !INVENTORY_QUERY_STOP_WORDS.has(token));
 }
 

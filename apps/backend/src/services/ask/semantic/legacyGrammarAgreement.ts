@@ -29,7 +29,8 @@ export function verifyLegacyCandidateGrammarAgreement(
   candidate: LegacyReadCandidateSpec,
   options?: { readonly namedLabels?: readonly string[] },
 ): LegacyGrammarAgreement {
-  const plan = parseDeterministicSemanticRequest(message, options?.namedLabels?.length ? { namedLabels: options.namedLabels } : undefined);
+  const normalizedMessage = message.replace(/\bbed\s+room(s?)\b/gi, 'bedroom$1').replace(/\bbath\s+room(s?)\b/gi, 'bathroom$1');
+  const plan = parseDeterministicSemanticRequest(normalizedMessage, options?.namedLabels?.length ? { namedLabels: options.namedLabels } : undefined);
   const facet = plan.outcome === 'MATCH' && plan.facets.length === 1 ? plan.facets[0] : null;
   if (!facet) return { outcome: 'DISAGREE', reasonCode: 'GRAMMAR_DID_NOT_MATCH', plan, facet };
   if (!facet.confidenceSignals.grammarComplete) return { outcome: 'DISAGREE', reasonCode: 'GRAMMAR_HAS_UNRESOLVED_MEANING', plan, facet };

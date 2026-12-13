@@ -254,7 +254,7 @@ export type QueryPlanOutcome =
   | { readonly kind: 'CLARIFY'; readonly reasonCode: string; readonly title: string; readonly body: string }
   | { readonly kind: 'NONE' };
 
-const norm = (m: string) => ` ${m.replace(/(\d),(?=\d{3}\b)/g, '$1').toLowerCase().replace(/[^a-z0-9$.%' -]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+const norm = (m: string) => ` ${m.replace(/(\d),(?=\d{3}\b)/g, '$1').toLowerCase().replace(/\bbed\s+room(s?)\b/g, 'bedroom$1').replace(/\bbath\s+room(s?)\b/g, 'bathroom$1').replace(/[^a-z0-9$.%' -]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, sixty: 60, ninety: 90 };
 const num = (w: string): number | null => { const k = w.replace(/,/g, ''); if (/^\d+(?:\.\d+)?$/.test(k)) return Number(k); return NUMBER_WORDS[k] ?? null; };
 
