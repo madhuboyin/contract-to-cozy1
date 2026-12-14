@@ -24,6 +24,11 @@ const titleCase = (value: string): string => value.replace(/\b([a-z])([a-z']*)/g
 /** The part of a typed rename that says which room, and the new name it states (null when none). Names typed all lowercase are written the way rooms are named in the record ("office" -> "Office"). */
 export function roomRenameRequestFromMessage(message: string): RoomRenameRequest {
   const text = message.replace(POLITE_TAIL, '').trim();
+  const callMatch = text.match(/^call\s+((?:(?:the|my|our)\s+)?(?:spare\s+)?(?:bedroom|bathroom|kitchen|garage|basement|attic|office|den|laundry|pantry|nursery|study|playroom|sunroom|mudroom|foyer|loft|studio|gym|library|hallway|closet))\s+([a-z][a-z' -]{0,79}?)\s+from now on$/i);
+  if (callMatch) {
+    const name = callMatch[2].trim();
+    return { subject: callMatch[1].trim(), newName: hasUpper(name) ? name : titleCase(name) };
+  }
   // The LAST " to ": a room name never contains it in practice, and the new name follows it.
   const match = text.match(/^(.*)\bto\s+(?:be\s+|read\s+)?["“']?(.+?)["”']?\s*$/is);
   if (!match || !match[1].trim()) return { subject: text, newName: null };

@@ -5,6 +5,7 @@ const COMMON_ROOM_NAMES = [
 ] as const;
 
 const normalized = (value: string): string => value.toLowerCase()
+  .replace(/\bcellar\b/g, 'basement')
   .replace(/\bbed\s+room\b/g, 'bedroom')
   .replace(/\bbath\s+room\b/g, 'bathroom')
   .replace(/[^a-z0-9]+/g, ' ')

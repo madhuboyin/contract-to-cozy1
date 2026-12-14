@@ -6,6 +6,7 @@ export interface InventoryItemAlias { test: RegExp; terms: readonly string[] }
 
 export const INVENTORY_ITEM_ALIASES: readonly InventoryItemAlias[] = Object.freeze([
   { test: /\b(?:refrigerator|fridge)\b/i, terms: ['refrigerator', 'fridge'] },
+  { test: /\b(?:hvac\s+)?furnace\b/i, terms: ['furnace'] },
   { test: /\bwater heater\b/i, terms: ['water heater'] },
   { test: /\b(?:washer|washing machine)\b/i, terms: ['washer', 'washing machine'] },
   { test: /\bdryer\b/i, terms: ['dryer'] },

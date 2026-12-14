@@ -4,8 +4,9 @@ require('ts-node/register/transpile-only');
 
 const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { inventoryCorrectionFieldFor } = require('../../src/services/ask/handlers/inventory.handler.ts');
+const { inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage } = require('../../src/services/ask/handlers/inventory.handler.ts');
 const { requestedRoomName, roomNameMatches } = require('../../src/services/ask/support/roomScope.ts');
+const { roomRenameRequestFromMessage } = require('../../src/services/ask/support/roomRenameSeed.ts');
 
 test('room and inventory priority prompts route to the operation that can honor their scope', () => {
   const expected = new Map([
@@ -29,4 +30,38 @@ test('room scope resolves recorded names first and preserves an explicitly reque
   assert.equal(requestedRoomName('Show my basement furnace', ['HVAC Room']), 'basement');
   assert.equal(roomNameMatches('Basement', 'basement'), true);
   assert.equal(roomNameMatches('HVAC Room', 'basement'), false);
+  assert.equal(requestedRoomName("What's in the cellar?", ['Basement']), 'Basement');
+  assert.equal(roomNameMatches('Basement', 'cellar'), true);
+});
+
+test('conversational room and inventory prompts route without fuzzy unrelated fallbacks', () => {
+  const expected = new Map([
+    ["What's in the cellar?", 'INVENTORY_LOOKUP'],
+    ["Where'd we put the fridge?", 'INVENTORY_LOOKUP'],
+    ['Do we already have a dishwasher listed in the kitchen?', 'INVENTORY_LOOKUP'],
+    ['I just got a washer for the laundry room—add it.', 'INVENTORY_ITEM_CREATE'],
+    ['The furnace was put in around summer 2019, not 2021.', 'INVENTORY_ITEM_CORRECT'],
+    ['Call the spare bedroom Study from now on.', 'ROOM_RENAME'],
+    ["Show me the stuff that isn't tied to a specific room.", 'INVENTORY_LOOKUP'],
+    ['Which room has the fewest things logged?', 'INVENTORY_LOOKUP'],
+    ['Anything expensive in the basement?', 'INVENTORY_LOOKUP'],
+    ['Put the fridge downstairs instead.', 'INVENTORY_ITEM_CORRECT'],
+  ]);
+  for (const [message, operationId] of expected) {
+    assert.equal(resolveAskOperation(message).operationId, operationId, message);
+    const decision = resolveAskRoutingCascade(message, { localRoutingEnabled: true });
+    assert.equal(decision.operation.operationId, operationId, message);
+  }
+});
+
+test('conversational writes seed only explicit item, room, and rename values', () => {
+  assert.deepEqual(
+    inventoryCreateSeedFromMessage('I just got a washer for the laundry room—add it.', [{ id: 'laundry-1', name: 'Laundry' }]),
+    { entered: { name: 'Washer', category: 'APPLIANCE', roomId: 'laundry-1' } },
+  );
+  assert.deepEqual(roomRenameRequestFromMessage('Call the spare bedroom Study from now on.'), {
+    subject: 'the spare bedroom', newName: 'Study',
+  });
+  assert.equal(inventoryCorrectionFieldFor('The furnace was put in around summer 2019, not 2021.'), 'installedOn');
+  assert.equal(inventoryCorrectionFieldFor('Put the fridge downstairs instead.'), 'roomId');
 });

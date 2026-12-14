@@ -1331,6 +1331,7 @@ const inventoryItemCorrectPattern = new RegExp(
   'i',
 );
 const inventoryFieldWrongPattern = /\b(?:install(?:ed|ation)?|purchase[d]?|last[- ]serviced|service[d]?)\s+date\b.{0,45}\b(?:on|for)\b.{0,70}\b(?:furnace|air conditioner|heat pump|boiler|refrigerator|fridge|water heater|washer|dryer|dishwasher|appliance|inventory item)\b.{0,30}\b(?:is wrong|is incorrect|needs? correction|needs? updating)\b/i;
+const conversationalInventoryDateCorrectionPattern = /\b(?:furnace|air conditioner|heat pump|boiler|refrigerator|fridge|water heater|washer|dryer|dishwasher|appliance)\b.{0,45}\b(?:was|were)\s+(?:installed|put in|purchased|bought|last serviced)\b.{0,45}\b(?:not|instead of|rather than)\b/i;
 // Free-text inventory creation is intentionally deterministic rather than fuzzy: require an explicit write verb at
 // the start, exclude other governed record types and detail-correction nouns, then let the handler resolve the room
 // against this property's canonical room list. The handler never treats arbitrary trailing text as a room.
@@ -1342,6 +1343,7 @@ const inventoryFieldWrongPattern = /\b(?:install(?:ed|ation)?|purchase[d]?|last[
 // and not a lookup of the item's history, so neither rule may take it; it stays with the conversational capture that records events.
 const repairRecordWritePattern = /^\s*(?:please\s+)?(?:add|log|record|create|enter|save)\s+(?:(?:a|an|the|new|another|my)\s+)?(?:repair|service|maintenance)(?:\s+(?:record|event|entry|visit|work|call|job))?\b/i;
 const inventoryCreatePattern = /^\s*(?:please\s+)?(?:add|record|create)\s+(?!.{0,180}\b(?:refinanc\w*|loans?|mortgages?|scenarios?|reserve|sinking|spouse|wife|husband|partner|accounts?)\b)(?!(?:(?:a|an|some|the|new)\s+)?(?:room|maintenance(?:\s+task)?|task|home\s+event|event|warranty|purchase\s+date|condition|brand|model|serial|notes?|cost|price)\b)(?!(?:(?:a|an|some|the|new)\s+){0,2}expenses?\b)(?!(?:\S+\s+){0,3}polic(?:y|ies)\b)(?!(?:\S+\s+){0,4}(?:claims?|projects?|plans?|guidance|seller\s+(?:readiness|prep)|sale\s+readiness|journeys?|household\s+members?|members?|closing\s+tasks?|deposits?|contributions?|withdrawals?|briefs?|documents?|checklists?|habits?|plants?|materials?|negotiations?|quote\s+comparisons?|comparison\s+workspaces?|reminders?)\b).{1,180}[.!?]*\s*$/i;
+const conversationalInventoryCreatePattern = /^\s*(?:i|we)\s+(?:just\s+)?(?:got|bought|purchased)\b.{0,100}\b(?:add|record|log)\s+(?:it|that)\b/i;
 // Timeline event title/date correction (Phase 3 write slice 2). Requires an
 // explicit correction verb, title/date/name, and the words "timeline event"
 // or "home event" -- checked before the maintenance/inventory patterns.
@@ -1357,6 +1359,7 @@ const warrantyCorrectPattern = /^\s*(?:edit|update|change|correct)\s+(?:this|the
 // Room correction (Phase 3 write slice 4, extended to type and floor level): an explicit rename/correct verb
 // for the name, type or floor level, tied to the word "room".
 const roomRenamePattern = /\brename\b.{0,40}\broom\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\bname\b.{0,40}\broom\b|\broom\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\bname\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\b(?:type|floor(?:\s+level)?)\b.{0,40}\broom\b|\b(?:correct|fix|change|update|edit)\b.{0,40}\broom\s+(?:type|floor(?:\s+level)?)\b|\broom\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\b(?:type|floor(?:\s+level)?)\b/i;
+const conversationalRoomRenamePattern = /^\s*(?:please\s+)?call\s+(?:the\s+|my\s+|our\s+)?(?:spare\s+)?(?:bedroom|bathroom|kitchen|garage|basement|attic|office|den|laundry|pantry|nursery|study|playroom|sunroom|mudroom|foyer|loft|studio|gym|library|hallway|closet)\b.{1,80}\b(?:from now on|instead)\b/i;
 // A cost edit names the maintenance fields ("estimated cost", "actual cost"); a project, permit, quote or expense that shares the words is not a task.
 const maintenanceCostEditPattern = /^(?!.*\b(?:projects?|permits?|quotes?|expenses?|renovation|claims?|invoices?|warrant(?:y|ies)|polic(?:y|ies))\b).*\b(?:change|set|update|edit|correct|fix|adjust)\b.{0,40}\b(?:estimated cost|actual cost)\b.{0,100}\d/i;
 // "The gutter task is complete" states a completion. A question ("is the gutter task complete?") is a read, so a leading question word keeps it out.
@@ -1777,6 +1780,8 @@ const missingFieldFilterWording = /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:
 const inventoryMissingSerialListPattern = /\b(?:which|show|list|what)\b.{0,45}\b(?:appliances?|inventory items?)\b.{0,35}\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i;
 const inventoryRoomCountPattern = /\bhow many\b.{0,45}\b(?:inventory items?|appliances?|items?)\b.{0,25}\b(?:in|inside)\b.{0,20}\b(?:kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i;
 const inventoryMoveRoomPattern = /^\s*(?:please\s+)?(?:move|relocate)\b.{0,80}\b(?:to|into)\s+(?:my |our |the )?(?:kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i;
+const conversationalInventoryRoomMovePattern = /^\s*(?:please\s+)?put\b.{0,70}\b(?:fridge|refrigerator|washer|dryer|dishwasher|furnace|water heater|appliance)\b.{0,40}\b(?:upstairs|downstairs|in|into)\b/i;
+const colloquialInventoryLookupPattern = /\bwhat(?:'s| is)\s+in\s+(?:the|my|our)\s+cellar\b|\bwhere(?:'d| did)\s+(?:we|i)\s+(?:put|keep|store)\b.{0,35}\b(?:fridge|refrigerator|washer|dryer|dishwasher)\b|\bdo\s+(?:we|i)\s+already\s+have\b.{0,45}\b(?:listed|logged|recorded)\b|\b(?:stuff|things|items)\b.{0,45}\b(?:isn'?t|is not|aren'?t|are not)\s+(?:tied|assigned|linked)\s+to\s+(?:a|any)\s+(?:specific\s+)?room\b|\bwhich room\b.{0,35}\b(?:fewest|least)\b.{0,25}\b(?:things|items|stuff)\b|\banything\s+(?:expensive|valuable|high[ -]?value)\b.{0,30}\b(?:in|inside)\b.{0,20}\b(?:basement|cellar|kitchen|garage|attic|office|laundry|bedroom|bathroom)\b/i;
 // A request to change settings is a command, not the settings overview.
 const settingsChangeWording = /^\s*(?:please\s+)?(?:change|update|set|turn|enable|disable|edit|switch)\b/i;
 const capabilityPattern = /\b(what can you do|features? available|what features? (?:are|do you have|exist)|tool|something available|what can help|do you have(?!.{0,30}\babout\b)|help me with|refinanc|sell.*rent|compare.{0,40}(?:quotes?|bids?|proposals?|estimates?)|organize.{0,40}(?:records?|documents?|paperwork)|track.{0,40}(?:permits?|projects?)|plan.{0,40}(?:renovation|remodel|replacement)|savings?|rebates?|monitor)\b/i;
@@ -1976,7 +1981,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (isPurchaseDateRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('PROPERTY_PURCHASE_DATE_SET', 0.97, 'DET_PROPERTY_PURCHASE_DATE_SET_01');
   }
-  if ((roomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
+  if ((roomRenamePattern.test(message) || conversationalRoomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('ROOM_RENAME', 0.97, 'DET_ROOM_RENAME_01');
   }
   if ((warrantyCorrectPattern.test(message) || WARRANTY_EDIT_NAMED_REQUEST.test(message) || WARRANTY_FIELD_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
@@ -1999,7 +2004,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     if (/\bfor\s+(?:this\s+)?inventory\s+item\b/i.test(message)) return resolved('INVENTORY_ITEM_CORRECT', 0.99, 'DET_INVENTORY_ITEM_CORRECT_01');
     return resolved('INVENTORY_LOOKUP', 0.99, 'DET_INVENTORY_LOOKUP_01');
   }
-  if ((inventoryItemCorrectPattern.test(message) || inventoryFieldWrongPattern.test(message) || inventoryMoveRoomPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
+  if ((inventoryItemCorrectPattern.test(message) || inventoryFieldWrongPattern.test(message) || conversationalInventoryDateCorrectionPattern.test(message) || inventoryMoveRoomPattern.test(message) || conversationalInventoryRoomMovePattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('INVENTORY_ITEM_CORRECT', 0.97, 'DET_INVENTORY_ITEM_CORRECT_02');
   }
   // "Add $500 to my reserve fund", "recalculate my reserve plan", "use the conservative posture" and "change my reserve plan" are requests to the
@@ -2022,7 +2027,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message) && !undecidedChoiceTaskPattern.test(message)) {
     return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_02');
   }
-  if (inventoryCreatePattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
+  if ((inventoryCreatePattern.test(message) || conversationalInventoryCreatePattern.test(message)) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_ITEM_CREATE', 0.97, 'DET_INVENTORY_ITEM_CREATE_01');
   }
   if ((maintenanceCompletePattern.test(message) || maintenanceCompletePassivePattern.test(message)) && !explicitCapabilityPattern.test(message)) {
@@ -2286,6 +2291,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     && !roomContentsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_02');
   }
+  if (colloquialInventoryLookupPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_12');
+  }
   if (itemHistoryPattern.test(message) && !itemAttributeWriteIntentPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_03');
   }
@@ -2309,7 +2317,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('INVENTORY_LOOKUP', 0.94, 'DET_INVENTORY_LOOKUP_10');
   }
   if (inventoryTradeCategoryPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
-    return resolved('INVENTORY_LOOKUP', 0.94, 'DET_INVENTORY_LOOKUP_11');
+    return resolved('INVENTORY_LOOKUP', 0.94, 'DET_INVENTORY_LOOKUP_13');
   }
   if (propertyAreaCaptureCommandPattern.test(message)) {
     return resolved('PROPERTY_CONTEXT_AREA_CAPTURE', 1, 'DET_PROPERTY_CONTEXT_AREA_CAPTURE_01');

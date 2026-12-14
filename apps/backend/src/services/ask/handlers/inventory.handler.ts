@@ -321,6 +321,9 @@ async function inventoryLookupCore(
   const historyFocus = !refinement && /\b(?:history|timeline|what happened|repairs?|service(?:d| history)?|maintenance history)\b/i.test(message);
   const incompleteFocus = refinement ? refinement.status === 'INCOMPLETE' : isIncompleteInventoryRequest(message);
   const lifecycleFocus = refinement ? refinement.status === 'LIFECYCLE' : /\b(?:end of life|nearing (?:replacement|expiry)|expir(?:e|y|ing)|oldest systems?)\b/i.test(message);
+  const unassignedFocus = !refinement && /\b(?:isn'?t|is not|aren'?t|are not)\s+(?:tied|assigned|linked)\s+to\s+(?:a|any)\s+(?:specific\s+)?room\b/i.test(message);
+  const fewestRoomFocus = !refinement && /\bwhich room\b.{0,35}\b(?:fewest|least)\b.{0,25}\b(?:things|items|stuff)\b/i.test(message);
+  const qualitativeValueFocus = !refinement && /\b(?:expensive|valuable|high[ -]?value)\b/i.test(message) && !/\$|\b\d[\d,]*\b/.test(message);
   const categoryFilter = refinement ? refinement.category : detectInventoryCategory(message);
   const missingSerialFocus = !refinement && /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i.test(message);
   // The order: a refinement keeps or changes it; a fresh question may name one ("show my appliances oldest first"); otherwise as recorded.
@@ -339,6 +342,32 @@ async function inventoryLookupCore(
   const attributeFilter = refinement || targetItemId || specific ? null : parseInventoryAttributeFilter(message);
   let attributeOutcome: FilterOutcome<unknown> | null = null;
 
+  if (fewestRoomFocus) {
+    const rooms = await prisma.inventoryRoom.findMany({
+      where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
+    });
+    const minimum = rooms.length ? Math.min(...rooms.map((room) => room._count.items)) : 0;
+    const fewest = rooms.filter((room) => room._count.items === minimum);
+    return {
+      status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_MINIMUM_COUNT', contextVersion: recordVersion,
+      blocks: [{
+        type: 'SUMMARY', id: 'inventory-room-minimum',
+        title: fewest.length ? `${fewest.map((room) => room.name).join(', ')} ${fewest.length === 1 ? 'has' : 'have'} the fewest recorded items` : 'No rooms are recorded',
+        body: fewest.length ? `${fewest.map((room) => room.name).join(', ')} ${fewest.length === 1 ? 'has' : 'each have'} ${minimum} recorded inventory item${minimum === 1 ? '' : 's'}. This compares all ${rooms.length} recorded rooms and includes empty rooms.` : 'Add a room before comparing room inventory counts.',
+        tone: 'DEFAULT', actions: [],
+      }], suggestions: [],
+    };
+  }
+
+  if (qualitativeValueFocus) {
+    return {
+      status: 'NEEDS_CLARIFICATION', reasonCode: 'INVENTORY_VALUE_THRESHOLD_REQUIRED', contextVersion: recordVersion,
+      ...durableFreeTextClarification('INVENTORY_LOOKUP', 'What recorded dollar amount should count as expensive? For example, “items over $1,000 in the basement”.'),
+      blocks: [{ type: 'SUMMARY', id: 'inventory-value-threshold', title: 'What should count as expensive?', body: 'Give a dollar threshold so Ask can filter recorded costs without inventing a definition. Items with no recorded cost will be identified as not judged.', tone: 'DEFAULT', actions: [] }], suggestions: [],
+    };
+  }
+
   let matches = allItems;
   if (targetItemId) {
     matches = allItems.filter((item) => item.id === targetItemId);
@@ -349,6 +378,8 @@ async function inventoryLookupCore(
   } else if (refinement) {
     // Every item, then the status focus below: a filter never depends on the words of an earlier question.
     matches = allItems;
+  } else if (unassignedFocus) {
+    matches = allItems.filter((item) => !item.roomId);
   } else if (specific) {
     matches = allItems.filter((item) => specific.terms.some((term) => containsWholeWord(inventoryItemSearchText(item), term)));
   } else if (eachRoomFocus) {
@@ -888,10 +919,10 @@ export function inventoryCorrectionFieldFor(message: string, outcomeKey?: string
 function inventoryCorrectionField(message: string): InventoryCorrectionField | null {
   // "rename" is unambiguous. The bare noun "name" is checked last because an item's own title can contain it.
   if (/\brename\b/i.test(message)) return 'name';
-  if (/\b(?:move|relocate)\b.{0,80}\b(?:to|into)\b/i.test(message)) return 'roomId';
+  if (/\b(?:move|relocate)\b.{0,80}\b(?:to|into)\b/i.test(message) || /\bput\b.{0,80}\b(?:upstairs|downstairs)\b/i.test(message)) return 'roomId';
   if (/\breplacement\b.{0,12}\b(?:cost|price|value)\b/i.test(message)) return 'replacementCostCents';
   if (/\b(?:purchase[d]?|bought)\b.{0,12}\b(?:cost|price|amount)\b/i.test(message)) return 'purchaseCostCents';
-  if (/\binstall(?:ed|ation)?\b/i.test(message)) return 'installedOn';
+  if (/\binstall(?:ed|ation)?\b|\bput in\b/i.test(message)) return 'installedOn';
   if (/\bpurchase[d]?\b/i.test(message)) return 'purchasedOn';
   if (/\b(?:last[- ]serviced|service[d]?)\b/i.test(message)) return 'lastServicedOn';
   if (/\bcondition\b/i.test(message)) return 'condition';
@@ -1145,7 +1176,10 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
     entityType: 'INVENTORY_ITEM', outcomeRegistered: Boolean(correctionFieldForOutcome('INVENTORY_ITEM_CORRECT', launchContext?.outcomeKey)), versionOf: inventoryItemContextVersion,
   });
   if (typedTarget.kind === 'STALE') return staleSuggestedActionResult({ propertyId, item: items.find((candidate) => candidate.id === launchContext?.entityId), sourceOperationId: 'INVENTORY_ITEM_CORRECT' });
-  const selected = typedTarget.kind === 'TARGET' ? typedTarget.row : exactEntityMatch(items.map((item) => ({ ...item, title: item.name })), message, launchContext);
+  const itemRows = items.map((item) => ({ ...item, title: item.name }));
+  const alias = findSpecificInventoryAlias(message);
+  const aliasMatches = alias ? itemRows.filter((item) => alias.terms.some((term) => containsWholeWord(inventoryItemSearchText(item), term))) : [];
+  const selected = typedTarget.kind === 'TARGET' ? typedTarget.row : exactEntityMatch(itemRows, message, launchContext) ?? (aliasMatches.length === 1 ? aliasMatches[0] : null);
   if (!selected) {
     const sections = [{ id: 'items', title: 'Inventory items', count: items.length, items: items.slice(0, 20).map((item) => ({
       id: item.id, title: item.name, entityType: 'INVENTORY_ITEM' as const, description: null,
@@ -1182,6 +1216,14 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
   const current = inventoryFieldCurrent(selected, field);
   const isRoomLink = field === INVENTORY_ROOM_LINK_FIELD;
   const dynamicOptions = isRoomLink ? await inventoryRoomLinkOptions(propertyId) : undefined;
+  if (isRoomLink && /\b(?:upstairs|downstairs)\b/i.test(message)) {
+    const floorWord = /\bdownstairs\b/i.test(message) ? 'downstairs' : 'upstairs';
+    return {
+      status: 'NEEDS_CLARIFICATION', reasonCode: 'INVENTORY_ROOM_DESTINATION_REQUIRED',
+      ...durableFreeTextClarification('INVENTORY_ITEM_CORRECT', `Which recorded room does “${floorWord}” mean for ${selected.name}? Use its exact room name.`),
+      blocks: [{ type: 'SUMMARY', id: 'inventory-room-destination', title: 'Choose the exact destination room', body: 'A floor description can refer to more than one room. Nothing has changed.', tone: 'CAUTION', actions: [] }], suggestions: [],
+    };
+  }
   const stated = INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' ? message.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null : null;
   // The room link always pre-selects the item's current room (or "No room") rather than extracting one from free
   // text -- a raw id typed into a message would mean nothing, and the dropdown is the only supported way to choose one.
@@ -1239,12 +1281,13 @@ function inferredInventoryCategory(name: string): InventoryCreateInput['category
 export function inventoryCreateSeedFromMessage(message: string, rooms: Array<{ id: string; name: string }>): InventoryCreateSeed | null {
   const cleaned = message.trim().replace(/[.!?]+$/, '').trim();
   if (normalizedInventoryPhrase(cleaned) === normalizedInventoryPhrase(INVENTORY_ADD_MESSAGE)) return { entered: {} };
-  const match = cleaned.match(/^(?:please\s+)?(?:add|record|create)\s+(.+)$/i);
+  const conversational = cleaned.match(/^(?:i|we)\s+(?:just\s+)?(?:got|bought|purchased)\s+(.+?)[—,;:-]+\s*(?:please\s+)?(?:add|record|log)\s+(?:it|that)$/i);
+  const match = conversational ? [conversational[0], conversational[1]] : cleaned.match(/^(?:please\s+)?(?:add|record|create)\s+(.+)$/i);
   if (!match) return null;
   let remainder = match[1].trim();
   remainder = remainder.replace(/^(?:an?\s+inventory\s+record\s+for\s+)/i, '');
   let roomMention: string | undefined;
-  const placement = remainder.match(/^(.+?)\s+(?:to|in)\s+(.+)$/i);
+  const placement = remainder.match(/^(.+?)\s+(?:to|in|for)\s+(.+)$/i);
   if (placement) {
     remainder = placement[1].trim();
     roomMention = placement[2].trim().replace(/^(?:the|my)\s+/i, '');
@@ -1253,7 +1296,11 @@ export function inventoryCreateSeedFromMessage(message: string, rooms: Array<{ i
   const normalizedName = normalizedInventoryPhrase(rawName);
   const meaningfulName = normalizedName && !GENERIC_INVENTORY_ITEM_NAMES.has(normalizedName) ? rawName.replace(/^\w/, (letter) => letter.toUpperCase()) : undefined;
   const resolvedRoom = roomMention
-    ? rooms.find((room) => normalizedInventoryPhrase(room.name) === normalizedInventoryPhrase(roomMention))
+    ? rooms.find((room) => {
+      const recorded = normalizedInventoryPhrase(room.name);
+      const mentioned = normalizedInventoryPhrase(roomMention);
+      return recorded === mentioned || `${recorded} room` === mentioned;
+    })
     : undefined;
   return {
     entered: {
