@@ -111,7 +111,7 @@ Fixed in code and covered by offline tests. None of it is deployed or browser-ve
 |---|---|---|
 | 24892672 | 1.587 | Label scan upload (every scan was rejected), RI-24 move target, CD-07, UH-13, UH-14/UH-15 hidden-row count |
 | 162e9ed5 | 1.588 | RI-10 consent per proposal, RI-17, RI-18, RI-23, FU-02 |
-| batch 3 | 1.589 | "Saved; view could not refresh" on receipts, RI-07, FU-01, UH-03, UI-08, RI-15 |
+| 0dfe6855 | 1.589 | "Saved; view could not refresh" on receipts, RI-07, FU-01, UH-03, UI-08, RI-15 |
 
 **Not code defects:** item 6 (two different Refrigerator records).
 
