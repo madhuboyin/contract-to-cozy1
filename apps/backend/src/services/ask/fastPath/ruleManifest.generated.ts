@@ -1022,7 +1022,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "HOA_COMPLIANCE_STATUS",
   "confidence": 0.96,
   "order": 74,
-  "hash": "8e68ed8a5aaace13",
+  "hash": "61975a63d72cad21",
   "condition": "hoaCompliancePattern.test(message) && !hoaComplianceOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
@@ -2480,7 +2480,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "REFINANCE_ANALYSIS",
   "confidence": 0.96,
   "order": 183,
-  "hash": "99d49792e08f128f",
+  "hash": "3b677d27f0288b06",
   "condition": "refinanceScenarioTypedPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:refinanceScenarioTypedPattern"
@@ -2544,10 +2544,197 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   ]
  },
  {
+  "id": "DET_REFINANCE_ANALYSIS_03",
+  "operationId": "REFINANCE_ANALYSIS",
+  "confidence": 0.9,
+  "order": 189,
+  "hash": "46736edfb4bac7c1",
+  "condition": "lateGapRefinanceAnalysis03Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapRefinanceAnalysis03Pattern"
+  ]
+ },
+ {
+  "id": "DET_DATA_POINT_READ_05",
+  "operationId": "DATA_POINT_READ",
+  "confidence": 0.9,
+  "order": 190,
+  "hash": "80ad09db60ba351c",
+  "condition": "lateGapDataPointRead05Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapDataPointRead05Pattern"
+  ]
+ },
+ {
+  "id": "DET_HOME_STATUS_BOARD_02",
+  "operationId": "HOME_STATUS_BOARD",
+  "confidence": 0.9,
+  "order": 191,
+  "hash": "8df8c36169faf5bc",
+  "condition": "lateGapHomeStatusBoard02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapHomeStatusBoard02Pattern"
+  ]
+ },
+ {
+  "id": "DET_MAINTENANCE_TASK_CREATE_03",
+  "operationId": "MAINTENANCE_TASK_CREATE",
+  "confidence": 0.9,
+  "order": 192,
+  "hash": "5cfae2fd8543647e",
+  "condition": "lateGapMaintenanceTaskCreate03Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapMaintenanceTaskCreate03Pattern"
+  ]
+ },
+ {
+  "id": "DET_MAINTENANCE_TASK_CREATE_04",
+  "operationId": "MAINTENANCE_TASK_CREATE",
+  "confidence": 0.9,
+  "order": 193,
+  "hash": "e572166838ed8e23",
+  "condition": "lateGapMaintenanceTaskCreate04Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapMaintenanceTaskCreate04Pattern"
+  ]
+ },
+ {
+  "id": "DET_MAINTENANCE_TASK_COMPLETE_02",
+  "operationId": "MAINTENANCE_TASK_COMPLETE",
+  "confidence": 0.9,
+  "order": 194,
+  "hash": "a062eee48f29e320",
+  "condition": "lateGapMaintenanceTaskComplete02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapMaintenanceTaskComplete02Pattern"
+  ]
+ },
+ {
+  "id": "DET_MAINTENANCE_FORECAST_02",
+  "operationId": "MAINTENANCE_FORECAST",
+  "confidence": 0.9,
+  "order": 195,
+  "hash": "54906ba229e90c6d",
+  "condition": "lateGapMaintenanceForecast02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapMaintenanceForecast02Pattern"
+  ]
+ },
+ {
+  "id": "DET_COVERAGE_COMPARISON_STATUS_02",
+  "operationId": "COVERAGE_COMPARISON_STATUS",
+  "confidence": 0.9,
+  "order": 196,
+  "hash": "f6010967e72486a8",
+  "condition": "lateGapCoverageComparisonStatus02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapCoverageComparisonStatus02Pattern"
+  ]
+ },
+ {
+  "id": "DET_CLAIM_FILE_02",
+  "operationId": "CLAIM_FILE",
+  "confidence": 0.9,
+  "order": 197,
+  "hash": "d41049a1392c9394",
+  "condition": "lateGapClaimFile02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapClaimFile02Pattern"
+  ]
+ },
+ {
+  "id": "DET_INTELLIGENCE_ENVELOPE_QUERY_03",
+  "operationId": "INTELLIGENCE_ENVELOPE_QUERY",
+  "confidence": 0.9,
+  "order": 198,
+  "hash": "ac6346cc957272e7",
+  "condition": "lateGapIntelligenceEnvelopeQuery03Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapIntelligenceEnvelopeQuery03Pattern"
+  ]
+ },
+ {
+  "id": "DET_REFINANCE_RATE_MONITOR_02",
+  "operationId": "REFINANCE_RATE_MONITOR",
+  "confidence": 0.9,
+  "order": 199,
+  "hash": "0c236ad5401800ce",
+  "condition": "lateGapRefinanceRateMonitor02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapRefinanceRateMonitor02Pattern"
+  ]
+ },
+ {
+  "id": "DET_ROOM_PLANT_RECOMMENDATIONS_02",
+  "operationId": "ROOM_PLANT_RECOMMENDATIONS",
+  "confidence": 0.9,
+  "order": 200,
+  "hash": "688b19dc8f099a4a",
+  "condition": "lateGapRoomPlantRecommendations02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapRoomPlantRecommendations02Pattern"
+  ]
+ },
+ {
+  "id": "DET_HOUSEHOLD_INVITATION_02",
+  "operationId": "HOUSEHOLD_INVITATION",
+  "confidence": 0.9,
+  "order": 201,
+  "hash": "8ccb3f9c89187170",
+  "condition": "lateGapHouseholdInvitation02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapHouseholdInvitation02Pattern"
+  ]
+ },
+ {
+  "id": "DET_GUIDANCE_JOURNEY_CREATE_02",
+  "operationId": "GUIDANCE_JOURNEY_CREATE",
+  "confidence": 0.9,
+  "order": 202,
+  "hash": "9fa3ad02df0c1754",
+  "condition": "lateGapGuidanceJourneyCreate02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapGuidanceJourneyCreate02Pattern"
+  ]
+ },
+ {
+  "id": "DET_HOME_DEADLINE_MONITOR_02",
+  "operationId": "HOME_DEADLINE_MONITOR",
+  "confidence": 0.9,
+  "order": 203,
+  "hash": "9dfc75d36d19ef3d",
+  "condition": "lateGapHomeDeadlineMonitor02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapHomeDeadlineMonitor02Pattern"
+  ]
+ },
+ {
+  "id": "DET_HOME_RECORD_EXPORT_02",
+  "operationId": "HOME_RECORD_EXPORT",
+  "confidence": 0.9,
+  "order": 204,
+  "hash": "4d25c4e16f3af436",
+  "condition": "lateGapHomeRecordExport02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapHomeRecordExport02Pattern"
+  ]
+ },
+ {
+  "id": "DET_BUYER_TASK_UPDATE_02",
+  "operationId": "BUYER_TASK_UPDATE",
+  "confidence": 0.9,
+  "order": 205,
+  "hash": "f4616fb09eef9d31",
+  "condition": "lateGapBuyerTaskUpdate02Pattern.test(message)",
+  "references": [
+   "askOperationRegistry.ts:lateGapBuyerTaskUpdate02Pattern"
+  ]
+ },
+ {
   "id": "DET_CAPABILITY_DISCOVERY_01",
   "operationId": "CAPABILITY_DISCOVERY",
   "confidence": 0.88,
-  "order": 189,
+  "order": 206,
   "hash": "759291bcb101c354",
   "condition": "explicitCapabilityPattern.test(message) || capabilityPattern.test(message)",
   "references": [
@@ -2559,7 +2746,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_COMMUNITY_UPDATES_01",
   "operationId": "COMMUNITY_UPDATES",
   "confidence": 0.95,
-  "order": 190,
+  "order": 207,
   "hash": "eab5ab270dff676a",
   "condition": "communityPattern.test(message) && !communityOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
@@ -2572,7 +2759,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_DATA_POINT_READ_03",
   "operationId": "DATA_POINT_READ",
   "confidence": 0.9,
-  "order": 191,
+  "order": 208,
   "hash": "884aad0bfb45343f",
   "condition": "!compoundCapabilityFilterPattern.test(message) && ((dataPointQuestionPattern.test(message) && (resolveDataPoint(message) || resolveDataPo...",
   "references": [
@@ -2630,7 +2817,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_BUYER_GUIDANCE_01",
   "operationId": "BUYER_GUIDANCE",
   "confidence": 0.9,
-  "order": 192,
+  "order": 209,
   "hash": "731803f612e5796c",
   "condition": "openBuyerGuidancePattern.test(message.trim())",
   "references": [
@@ -2641,7 +2828,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "id": "DET_GROUNDED_GUIDANCE_01",
   "operationId": "GROUNDED_GUIDANCE",
   "confidence": 0.55,
-  "order": 193,
+  "order": 210,
   "hash": "a32c61a5d6574186",
   "condition": "",
   "references": []

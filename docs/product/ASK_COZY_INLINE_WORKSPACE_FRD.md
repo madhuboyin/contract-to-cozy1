@@ -1,5 +1,34 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.584 — Browser re-run 2026-12-13: the prompts still failing on prod after batches 1–6 (2026-12-13; run report §10):** (1) *Late routes.* 19 deterministic rules sit after every other rule, so a message that already had a route keeps it. They cover:
+- what's still working (status board);
+- "i need to schedule a chimney sweep" and "create a reminder for … in april" (task create);
+- "just replaced …" and "done with the …" (task complete; buyer, closing and claim words excluded);
+- "likely to need service", "what repairs should i expect" and "forecast of home system upkeep" (forecast);
+- "are other insurers better" (coverage comparison);
+- "begin claim …" (claim file);
+- "registered/home insights" and "insights about my home" (intelligence);
+- "track rates" (rate monitor);
+- "suggest houseplants for a room" (room plants);
+- "give my son access" (household invitation);
+- "step by step plan" (guided plan);
+- "watch my expiration dates" and "notify me of upcoming deadlines" (deadline monitor);
+- "give me a pdf of everything" and "make a printable home report" (export);
+- "change the due date on a closing item" (buyer task update);
+- "what is/what about my mortgage rate" (refinance analysis, which states the recorded rate);
+- property-tax overdue/paid questions (data point).
+An INVENTORY_LOOKUP rule for "which items have missing details" was not added: that pool's rule versions are frozen for certification (certificationWave1Tuning). (2) *Named months.* "in april", "to may", "by october 15" give a due date (`namedMonthDueDate`), for both task create and reschedule. The task title drops the month and the words "reminder for". (3) *Preview gate.* A required slot is also found under its field name without the entity prefix (`maintenance_taskId` as `maintenanceUpdate.taskId`). "reschedule the chimney sweep to may" matched its task but was blocked as missing one. (4) *Typed grammar.* A serial number must contain a digit, because "serviced" read as `SER`+`viced`. "last serviced" is a field in the shared lexicon. Saved results accept "what i saved", "saved items", "open saved" and "bookmarked". "Which documents are missing for closing" is no longer read as missing claim documents when buying words appear and no claim is named. (5) *Answers.*
+- Tax payment status: the record holds amounts and due dates, never paid or overdue, and the answer says so.
+- A typed refinance command with nothing to act on says to ask "should I refinance" first. "Delete my refinance scenario" says scenarios can't be deleted; no surface deletes one.
+- "add a refinance scenario" opens the scenario planner.
+- "reopen the seller checklist item" shows the checklist instead of searching for an item called "seller checklist".
+- "Will my dishwasher last another 5 years" leads with the item's recorded expected end of life, or says there is none (`lifespanLead`).
+- An overdue-only or due-soon-only maintenance view counts only those tasks in its headline.
+- Room words map to recorded rooms when exactly one fits (bedroom→Master Bed, office→Study).
+- A quote comparison's scope drops the command words ("Deck").
+- A guided-plan topic drops "step by step" and condition words.
+Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves "add a refinance scenario" to REFINANCE_ANALYSIS. Sweep baseline rewritten; no regression.
+
 **Revision 1.583 — Browser run 2026-12-13, re-run of the failed prompts on prod (2026-12-13; run report §9):** (1) *Saved capital timelines made by an older model are stale.* The water heater was still missing from the cost, funding-goal and reserve-allocation answers after batch 1 shipped. Its category fix only applies when the timeline is recomputed, and an answer recomputed only when the home record changed. `runTimeline` now stamps `inputsSnapshot._modelVersion` with `CAPITAL_TIMELINE_MODEL_VERSION` (src/services/capitalTimelineModelVersion.ts). `isCapitalTimelineAnalysisStale` treats a different or missing version as stale, so the funding-goal and capital-plan answers rebuild the timeline. Bump the constant whenever the same home record would produce different timeline items. The item-cost read still never recomputes. When its timeline is stale and the named item is absent, it says “Your capital timeline is out of date, so the X isn’t on it yet” and suggests “show my capital plan”, rather than claiming the item is missing. (2) *Environment answer first.* The direct freeze/air-quality answer (1.579/1.580) was set as the ENVIRONMENT_REPORT block’s title and summary, but `EnvironmentReportBlock` never drew either. It now shows them above the dashboard. Tests: `capitalTimelineStaleness.test.js` (+1), `itemReplacementCost.test.js` (+1); fixtures in the item-cost, funding-goal and owner-prompt tests stamp the model version.
 
 **Revision 1.582 — Browser run 2026-12-13, batch 6: internal language shown to homeowners (2026-12-13; run report §5):** Copy only; no behaviour changes. (1) *Pickers.* The work-item picker ("Use the exact title or work-item id…"), the recall picker ("Use the match id…") and the claim-status picker ("…Ask will recheck the legal transition") now say "Use the buttons on an item, or tell me", with an example. The claim picker says the step is checked before anything is saved. "Finding id" and "Use the exact item title and say waive, pursue…" were already gone (1.579). (2) *Documents.* The empty review state says "Nothing from your documents needs review", not "no pending material extraction or inspection-report promotion gate". (3) *Refinance.* The headline when refinancing does not pay is "Refinancing doesn't look worth it right now", not "Current conditions do not meet the radar's actionable threshold". (4) *"Determination".* The following now use plain words: the coverage boundary ("A record review, not a coverage decision"), the coverage-review reason ("…can't say either way"), the renovation requirement action and form ("Record what was decided"), and the boundaries of guidance, project and permit records and sell/hold/rent. "FEMA flood determination" stays: it is the official name of that document. (5) *Equity.* Shown as a whole percent ("About 56% equity", not "55.86%"). "Outside your rollout" was already removed in 1.578. Tests: `tests/ask/browserRun20261213Batch6.test.js` (2), which scans the touched files' non-comment lines for each phrase.
@@ -234,7 +263,7 @@
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.583
+**Version:** 1.584
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

@@ -146,6 +146,7 @@
    "new closing task call the utilities"
   ],
   "BUYER_TASK_UPDATE": [
+   "change the due date on a closing item",
    "move the appraisal task to friday",
    "push the survey task out a week",
    "reassign the title task to my agent",
@@ -200,6 +201,7 @@
    "what steps remain for my insurance claim"
   ],
   "CLAIM_FILE": [
+   "begin claim hail damage",
    "file a warranty claim for my dishwasher",
    "i need to file a claim",
    "open a claim for the roof leak",
@@ -214,6 +216,7 @@
    "what is happening in my city"
   ],
   "COVERAGE_COMPARISON_STATUS": [
+   "are other insurers better than mine",
    "compare my policy to other quotes",
    "how does my insurance stack up against alternatives",
    "insurance quote comparison status",
@@ -293,6 +296,7 @@
    "begin a guided journey",
    "create a guidance journey",
    "help me plan a bathroom fix step by step",
+   "make a step by step plan for my kitchen repair",
    "start a guided plan for fixing my leaky roof",
    "walk me through dealing with a damp basement"
   ],
@@ -301,7 +305,8 @@
    "do i have hoa violations",
    "hoa status",
    "show my hoa records",
-   "what are my hoa dues"
+   "what are my hoa dues",
+   "what does the association require"
   ],
   "HOME_ACTIONS": [
    "give me my action list",
@@ -333,7 +338,9 @@
   "HOME_DEADLINE_MONITOR": [
    "alert me before my policy renews",
    "monitor my home deadlines",
-   "remind me when my warranty expires"
+   "notify me of upcoming deadlines",
+   "remind me when my warranty expires",
+   "watch my expiration dates"
   ],
   "HOME_DIGITAL_WILL": [
    "digital will for my home",
@@ -362,6 +369,8 @@
    "download my home record",
    "export my home records as a pdf",
    "export the warranty section",
+   "give me a pdf of everything about my home",
+   "make a printable home report",
    "save my home records as a file"
   ],
   "HOME_RECORD_EXPORT_STATUS": [
@@ -416,6 +425,7 @@
   ],
   "HOUSEHOLD_INVITATION": [
    "add my spouse to my account",
+   "give my son access to the house",
    "invite a family member",
    "invite my wife to the home",
    "send an invite to my roommate",
@@ -506,6 +516,7 @@
   "INTELLIGENCE_ENVELOPE_QUERY": [
    "any new intelligence on my house",
    "list the latest home intelligence",
+   "show registered insights",
    "what has the system noticed about my home",
    "what insights do you have about my home"
   ],
@@ -555,6 +566,7 @@
   "MAINTENANCE_FORECAST": [
    "forecast of home system upkeep",
    "predict upcoming maintenance",
+   "what is likely to need service in the next year",
    "what maintenance is predicted for my systems",
    "what repairs should i expect soon"
   ],
@@ -567,12 +579,16 @@
   ],
   "MAINTENANCE_TASK_COMPLETE": [
    "check off the furnace service",
+   "done with the dryer vent cleaning",
    "i finished cleaning the gutters",
+   "just replaced the smoke detector batteries",
    "mark the filter change as done",
    "the gutter task is complete"
   ],
   "MAINTENANCE_TASK_CREATE": [
    "add a task to clean the gutters",
+   "create a reminder for checking the smoke alarms in april",
+   "i need to schedule a chimney sweep",
    "new maintenance task replace water filter",
    "put dryer vent cleaning on my list",
    "remind me to change the furnace filter"
@@ -739,6 +755,7 @@
    "show recall matches"
   ],
   "REFINANCE_ANALYSIS": [
+   "add a refinance scenario",
    "can i get a better mortgage rate",
    "create a refinance what if at 5.5 percent",
    "is now a good time to refinance my mortgage",
@@ -749,7 +766,6 @@
    "would refinancing save me money"
   ],
   "REFINANCE_COMMAND": [
-   "add a refinance scenario",
    "change my refinance alert settings",
    "delete my refinance scenario",
    "record my loan estimate",
@@ -759,6 +775,7 @@
    "alert me when rates drop",
    "monitor interest rates",
    "tell me if mortgage rates fall below 6 percent",
+   "track rates",
    "watch mortgage rates for me",
    "what are current mortgage rates"
   ],
@@ -804,6 +821,7 @@
    "best low light plants for my office",
    "pet safe plants for my kitchen",
    "recommend plants for the bedroom",
+   "suggest houseplants for a room",
    "what plants are good for my living room"
   ],
   "SAVED_RESULTS": [

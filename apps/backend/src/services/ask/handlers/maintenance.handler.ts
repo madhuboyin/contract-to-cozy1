@@ -153,9 +153,13 @@ export function maintenanceCalmCopy(counts: {
   completedOnlyCount?: number;
   /** FR-PLAN-5: the homeowner asked for tasks with attached documents, and this read cannot check that, so the list is unfiltered and says so. */
   unappliedDocumentFilter?: boolean;
+  /** The homeowner narrowed to overdue or due-soon tasks ("what about the overdue ones?"): the headline counts only those (browser re-run 2026-12-13). */
+  focus?: 'OVERDUE' | 'DUE_SOON';
 }): { headline: string; supportLine?: string } {
   const { overdueCount, dueSoonCount, openCount, unscheduledCount, hiddenCompletedCount } = counts;
   let headline: string;
+  if (counts.focus === 'OVERDUE') return { headline: overdueCount > 0 ? `${plural(overdueCount, 'task is', 'tasks are')} overdue.` : 'No maintenance tasks are overdue.' };
+  if (counts.focus === 'DUE_SOON') return { headline: dueSoonCount > 0 ? `${plural(dueSoonCount, 'task is', 'tasks are')} due in the next 30 days.` : 'No maintenance tasks are due in the next 30 days.' };
   if (counts.completedOnlyCount !== undefined) {
     headline = counts.completedOnlyCount > 0 ? `${plural(counts.completedOnlyCount, 'completed task', 'completed tasks')} recorded.` : 'No completed maintenance tasks match.';
     return counts.unappliedDocumentFilter
@@ -226,6 +230,24 @@ function shiftedDateOnly(now: Date, timeZone: string, input: { days?: number; we
   return date.toISOString().slice(0, 10);
 }
 
+const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/**
+ * "in april", "to may", "by october 15": the next such date (the 1st when no day is named), this year or, once passed, next year. Browser run
+ * 2026-12-13: "reschedule the chimney sweep to may" and "create a reminder for checking the smoke alarms in april" had no due date.
+ */
+export function namedMonthDueDate(message: string, now: Date, timeZone: string): string | undefined {
+  const match = message.match(/\b(?:in|by|for|to|on|until|till|before|around)\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b)?/i);
+  if (!match) return undefined;
+  const month = MONTH_NAMES.indexOf(match[1].slice(0, 3).toLowerCase());
+  const day = match[2] ? Math.min(31, Math.max(1, Number(match[2]))) : 1;
+  const today = shiftedDateOnly(now, timeZone, {});
+  const [year, currentMonth, currentDay] = today.split('-').map(Number);
+  const passed = month + 1 < currentMonth || (month + 1 === currentMonth && day < currentDay);
+  const targetYear = passed ? year + 1 : year;
+  const lastDay = new Date(Date.UTC(targetYear, month + 1, 0)).getUTCDate();
+  return `${targetYear}-${String(month + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
 export function extractMaintenanceDueDate(message: string, now: Date, timeZone: string): string | undefined {
   const explicit = message.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1];
   if (explicit) return explicit;
@@ -234,7 +256,7 @@ export function extractMaintenanceDueDate(message: string, now: Date, timeZone: 
   if (/\bnext week\b/i.test(message)) return shiftedDateOnly(now, timeZone, { weeks: 1 });
   if (/\bnext month\b/i.test(message)) return shiftedDateOnly(now, timeZone, { months: 1 });
   const relative = message.match(/\bin\s+(\d{1,3})\s+(days?|weeks?|months?)\b/i);
-  if (!relative) return undefined;
+  if (!relative) return namedMonthDueDate(message, now, timeZone);
   const amount = Number(relative[1]);
   const unit = relative[2].toLowerCase();
   return shiftedDateOnly(now, timeZone, unit.startsWith('day') ? { days: amount } : unit.startsWith('week') ? { weeks: amount } : { months: amount });
@@ -1160,6 +1182,7 @@ export function buildMaintenanceStatusResult(input: {
       overdueCount, dueSoonCount, openCount: active.length, unscheduledCount,
       hiddenCompletedCount: showCompleted ? 0 : completed.length,
       ...(showCompleted && !showOpen ? { completedOnlyCount: filteredCompleted.length, unappliedDocumentFilter: asksForAttachedDocuments } : {}),
+      ...(!(showCompleted && !showOpen) && overdueOnly && !dueSoonOnly ? { focus: 'OVERDUE' as const } : !(showCompleted && !showOpen) && dueSoonOnly && !overdueOnly ? { focus: 'DUE_SOON' as const } : {}),
     }) : {}),
     // IW-PRES-013: answer-first chips, from the same counts as the body above.
     ...(!creationFocus && displayed && showCompleted && !showOpen ? { chips: [

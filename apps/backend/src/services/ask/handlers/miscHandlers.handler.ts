@@ -61,7 +61,8 @@ export function guidanceItemByWord<T extends { name: string }>(inventory: readon
 }
 
 export function guidanceScopeBlock(message: string): AskPresentationBlock {
-  const named = /\b(?:for|with|on|about)\s+(?:fixing\s+|repairing\s+|replacing\s+)?(?:my|our|the)\s+(?:leaky\s+|leaking\s+|broken\s+|old\s+)?([a-z][a-z ]{2,30}?)(?:[.?!]|$)/i.exec(message)?.[1]?.trim();
+  // "help me with my damp basement step by step": the trailing "step by step" and a condition word are not the item's name (browser re-run 2026-12-13).
+  const named = /\b(?:for|with|on|about)\s+(?:fixing\s+|repairing\s+|replacing\s+|dealing with\s+)?(?:my|our|the)\s+(?:(?:leaky|leaking|broken|old|damp|wet|cracked|noisy|clogged|flooded)\s+)?([a-z][a-z ]{2,30}?)(?:\s+step[- ]by[- ]step)?\s*(?:[.?!]|$)/i.exec(message)?.[1]?.trim();
   return named
     ? { type: 'SUMMARY', id: 'journey-scope', title: `Your ${named} isn’t a recorded item yet`, body: `A guided plan follows a recorded item so each step can update it. Add it to your home inventory first, then ask again. A plan can also cover a warranty, insurance, an inspection or cleaning.`, tone: 'DEFAULT', actions: [] }
     : { type: 'SUMMARY', id: 'journey-scope', title: 'What should the guided plan cover?', body: 'Name something recorded in your home, like your water heater or furnace, or a warranty, insurance, an inspection or cleaning.', tone: 'DEFAULT', actions: [] };
@@ -236,6 +237,32 @@ export function hvacConditionReadResult(
 /** A what-if run (FRD v1.466): the homeowner's own numbers, computed without saving. Absent for the ordinary analysis. */
 interface RepairReplaceWhatIf { overrides: RepairReplaceOverrides }
 
+const NUMBER_WORDS: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+/**
+ * "Will my dishwasher last another 5 years?", "how long will my fridge last": answered first from the item's recorded expected end of life, before the
+ * repair-or-replace verdict (browser run 2026-12-13: the answer was only "Replace now"). No recorded date means saying so, not guessing one.
+ */
+export function lifespanLead(message: string, item: { name: string; expectedExpiryDate?: Date | null }, verdict: string, now: Date = new Date()): { title?: string; lead: string } | null {
+  const yearsMatch = message.match(/\b(?:last|go|keep (?:going|running|working)|hold up)\s+(?:for\s+)?(?:another|more than|over|at least)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:more\s+)?years?\b/i);
+  const howLong = /\bhow (?:long|many (?:more )?years)\b.{0,40}\b(?:last|left|have)\b/i.test(message);
+  if (!yearsMatch && !howLong) return null;
+  const years = yearsMatch ? (NUMBER_WORDS[yearsMatch[1].toLowerCase()] ?? Number(yearsMatch[1])) : null;
+  const expiry = item.expectedExpiryDate ? new Date(item.expectedExpiryDate) : null;
+  if (!expiry || Number.isNaN(expiry.getTime())) {
+    return { lead: `Your record has no expected end-of-life date for the ${item.name}, so I can’t say how many years it has left. From its age and condition, the repair-or-replace model says ${verdict}.` };
+  }
+  const when = expiry.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  if (years == null) {
+    const left = (expiry.getTime() - now.getTime()) / (365.25 * 24 * 3600 * 1000);
+    return { title: left <= 0 ? `${item.name}: past its expected life` : `${item.name}: about ${Math.max(1, Math.round(left))} more year${Math.round(left) === 1 ? '' : 's'} expected`, lead: `Its expected end of life on record is ${when}.` };
+  }
+  const target = new Date(now); target.setUTCFullYear(target.getUTCFullYear() + years);
+  return expiry >= target
+    ? { title: `${item.name}: probably, by its expected life`, lead: `Its expected end of life on record is ${when}, more than ${years} year${years === 1 ? '' : 's'} away. Condition still matters: the repair-or-replace model says ${verdict}.` }
+    : { title: `${item.name}: probably not another ${years} year${years === 1 ? '' : 's'}`, lead: `Its expected end of life on record is ${when}, within ${years} year${years === 1 ? '' : 's'}.` };
+}
+
 export async function replacementGuidanceResult(userId: string, propertyId: string, message: string, focusedInventoryItemId: string | null | undefined, executionId: string, whatIf?: RepairReplaceWhatIf, options: { pure?: boolean; save?: boolean } = {}): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   const allItems = await prisma.inventoryItem.findMany({
@@ -353,6 +380,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
   }));
   const analysis = await replaceRepairService.runItemAnalysis(propertyId, item.id, userId, whatIf?.overrides, evaluation.contextVersion, { preview: Boolean(whatIf) || Boolean(options.pure) });
   const verdict = analysis.verdict.toLowerCase().replace(/_/g, ' ');
+  const lifespan = lifespanLead(message, item, verdict);
   const verdictLabel = verdict.charAt(0).toUpperCase() + verdict.slice(1);
   const rows = [
     { id: 'repair', values: { path: 'Estimated next repair', amount: analysis.estimatedNextRepairCostCents == null ? 'Not available' : money(analysis.estimatedNextRepairCostCents / 100), meaning: 'Modeled from category defaults, condition, and repair history' } },
@@ -388,8 +416,8 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     parameters: { inventoryItemId: item.id },
     captureRequests,
     blocks: [{
-      type: 'SUMMARY', id: 'repair-replace-guidance', title: `${item.name} — ${verdictLabel}`,
-      body: `${options.save ? 'Saved to this item’s record; other views will show this analysis. ' : ''}${whatIf ? `This is a what-if using ${whatIfSummary(whatIf.overrides).join(', ')}. Nothing was saved, and the item's recorded analysis is unchanged. ` : ''}${analysis.summary ?? `The canonical model currently indicates ${verdict}.`} Confidence is ${analysis.confidence.toLowerCase()}.${analysis.breakEvenMonths == null ? '' : ` Modeled break-even is about ${analysis.breakEvenMonths} months.`}`,
+      type: 'SUMMARY', id: 'repair-replace-guidance', title: lifespan?.title ?? `${item.name} — ${verdictLabel}`,
+      body: `${lifespan ? `${lifespan.lead} ` : ''}${options.save ? 'Saved to this item’s record; other views will show this analysis. ' : ''}${whatIf ? `This is a what-if using ${whatIfSummary(whatIf.overrides).join(', ')}. Nothing was saved, and the item's recorded analysis is unchanged. ` : ''}${analysis.summary ?? `The canonical model currently indicates ${verdict}.`} Confidence is ${analysis.confidence.toLowerCase()}.${analysis.breakEvenMonths == null ? '' : ` Modeled break-even is about ${analysis.breakEvenMonths} months.`}`,
       tone: ['REPLACE_NOW', 'REPLACE_SOON'].includes(analysis.verdict) ? 'CAUTION' : 'DEFAULT',
       // The complete canonical Repair vs Replace analysis is already rendered
       // below. Do not eject the homeowner to the legacy desktop surface. The one follow-up is a typed Ask action carrying this

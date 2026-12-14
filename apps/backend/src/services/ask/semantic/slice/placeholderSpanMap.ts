@@ -115,7 +115,8 @@ function collectMatches(
   };
 
   // 1. Serial numbers (e.g., SN-12345, SER-9981A)
-  const serialRegex = /\b(?:SN|SER|S\/N)[-#:]?\s*[A-Z0-9-]{4,}\b/gi;
+  // A serial holds a digit: without that, "serviced", "service" and "series" read as a serial (SER + viced) and the question lost its field (browser re-run 2026-12-13).
+  const serialRegex = /\b(?:SN|SER|S\/N)[-#:]?\s*(?=[A-Z-]*\d)[A-Z0-9-]{4,}\b/gi;
   for (const match of rawText.matchAll(serialRegex)) {
     if (match.index !== undefined) {
       pushIfNonOverlapping({

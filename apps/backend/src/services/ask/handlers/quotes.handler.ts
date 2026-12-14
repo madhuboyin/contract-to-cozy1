@@ -43,6 +43,20 @@ function serviceCategoryFromMessage(message: string): ServiceCategory | null {
   return /\bfor (?:the|my|our|a|an|new)\s+[a-z]{3,}/i.test(message) ? ServiceCategory.OTHER : null;
 }
 
+/**
+ * What the quotes are for, without the command words: "new quote comparison for the deck" -> "Deck" (browser re-run 2026-12-13: the preview's scope read
+ * "new quote comparison for the deck"). A message that is nothing but the command keeps its own words.
+ */
+export function quoteScopeFromMessage(message: string): string {
+  const stripped = message.trim()
+    .replace(/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:i\s+(?:want|need)\s+to\s+)?(?:start|create|make|open|set up|begin|add|do|run|build)?\s*(?:a|an|my)?\s*(?:new\s+)?(?:quote|bid|estimate)s?\s+(?:comparison|compare|review)s?\s*(?:for|on|of|about)?\s*/i, '')
+    .replace(/^(?:compare|comparing)\s+(?:the\s+)?(?:quotes|bids|estimates)\s+(?:for|on|of)\s+/i, '')
+    .replace(/^(?:the|my|our|a|an)\s+/i, '')
+    .replace(/[.!?]+$/, '')
+    .trim();
+  return stripped ? `${stripped.charAt(0).toUpperCase()}${stripped.slice(1)}` : message.trim();
+}
+
 async function quoteComparisonCreateResult(propertyId: string, message: string): Promise<AskOperationResult> {
   const serviceCategory = serviceCategoryFromMessage(message);
   if (!serviceCategory) return {
@@ -51,7 +65,7 @@ async function quoteComparisonCreateResult(propertyId: string, message: string):
     blocks: [{ type: 'SUMMARY', id: 'quote-workspace-scope', title: 'What service are the quotes for?', body: 'Name the service—such as roofing, plumbing, HVAC, electrical, cleaning, or painting—before creating the comparison workspace.', tone: 'CAUTION', actions: [] }],
     suggestions: [],
   };
-  const input = QuoteWorkspaceCommandInputSchema.parse({ serviceCategory, scopeSummary: message.slice(0, 1000) });
+  const input = QuoteWorkspaceCommandInputSchema.parse({ serviceCategory, scopeSummary: quoteScopeFromMessage(message).slice(0, 1000) });
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const contextVersion = await quoteWorkspaceContextVersion(propertyId);
   return {

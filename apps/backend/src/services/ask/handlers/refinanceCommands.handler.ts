@@ -165,7 +165,13 @@ registerCapabilityHandler('refinance.command', async (envelope) => {
     return refinanceCommandResult(envelope.userId, envelope.propertyId!, 'ADD_COMPARISON', null, envelope.message);
   }
   const kind = refinanceKindFromAction(launch?.actionId);
-  if (!kind || launch?.operationId !== 'REFINANCE_COMMAND' || launch.surface === 'ASK_REFRESH') return { status: 'NOT_APPLICABLE', reasonCode: 'ASK_REFINANCE_COMMAND_NOT_DIRECTLY_ROUTABLE', blocks: [summary('Start from your refinance outlook', 'Choose an action from the current refinance answer so the exact context is preserved.')], suggestions: [] };
+  if (!kind || launch?.operationId !== 'REFINANCE_COMMAND' || launch.surface === 'ASK_REFRESH') {
+    // Browser re-run 2026-12-13: a typed "delete my refinance scenario" bounced with "Start from your refinance outlook". No surface deletes a scenario.
+    if (/\b(?:delete|remove|erase|clear)\b.{0,30}\bscenarios?\b/i.test(envelope.message ?? '')) {
+      return { status: 'NOT_APPLICABLE', reasonCode: 'REFINANCE_SCENARIO_DELETE_NOT_SUPPORTED', blocks: [summary('Refinance scenarios can’t be deleted', 'A what-if scenario isn’t a record you can remove, here or anywhere else in the app. Nothing was changed. Ask “should I refinance” for your current outlook, or “what if I refinance at 5.5%” to try other numbers.')], suggestions: [] };
+    }
+    return { status: 'NOT_APPLICABLE', reasonCode: 'ASK_REFINANCE_COMMAND_NOT_DIRECTLY_ROUTABLE', blocks: [summary('Ask about refinancing first', 'Ask “should I refinance”, then choose the action you want on that answer, so it applies to your current loan details. Nothing was changed.')], suggestions: [] };
+  }
   return refinanceCommandResult(envelope.userId, envelope.propertyId!, kind, launch.entityId ?? null, envelope.message);
 });
 

@@ -61,12 +61,14 @@ function slotParameterKey(slot: string): string {
  * (browser run 2026-12-13: "replace my furnace" was blocked with "Needed details: inventory_itemId" though the furnace resolved).
  */
 function resultCarriesSlot(result: AskOperationResult, slot: string): boolean {
-  const key = slotParameterKey(slot);
+  // "maintenance_taskId" is carried as maintenanceTaskId, or as taskId inside the preview's own record (maintenanceUpdate.taskId); "reschedule the
+  // chimney sweep to may" matched its task but was blocked as missing one (browser re-run 2026-12-13).
+  const keys = new Set([slotParameterKey(slot), slot.includes('_') ? slot.slice(slot.indexOf('_') + 1) : slot]);
   const roots = [result.parameters, (result.confirmation as { parameters?: unknown } | null | undefined)?.parameters];
   const visit = (value: unknown, depth: number): boolean => {
     if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 2) return false;
     for (const [entryKey, entryValue] of Object.entries(value as Record<string, unknown>)) {
-      if (entryKey === key && typeof entryValue === 'string' && entryValue.trim()) return true;
+      if (keys.has(entryKey) && typeof entryValue === 'string' && entryValue.trim()) return true;
       if (visit(entryValue, depth + 1)) return true;
     }
     return false;

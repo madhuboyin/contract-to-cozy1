@@ -107,6 +107,9 @@ export function formatDataPointValue(point: DataPointDefinition, value: unknown)
     default: return String(value);
   }
 }
+/** A question about whether a property tax bill is paid, late or overdue. */
+export const TAX_PAYMENT_STATUS_QUESTION = /\btax(?:es| bills?)?\b.{0,40}\b(?:overdue|past due|late|delinquent|unpaid|paid(?: up)?)\b|\b(?:overdue|past due|late|delinquent|unpaid)\b.{0,20}\b(?:property\s+)?tax(?:es| bills?)?\b/i;
+
 const notice = (reasonCode: string, id: string, title: string, body: string): AskOperationResult => ({
   status: 'READY_WITH_LIMITATIONS', reasonCode, parameters: { sources: [] }, blocks: [{ type: 'SUMMARY', id, title, body, tone: 'CAUTION', actions: [] } as AskPresentationBlock], suggestions: [],
 });
@@ -365,6 +368,12 @@ export async function dataPointReadResult(
 ): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   const role = String(access.role);
+  // Browser run 2026-12-13: "are my property taxes overdue" / "what about the overdue taxes on my property?" A tax bill record holds amounts and due
+  // dates, never whether a bill was paid, so the question is answered as exactly that instead of a grammar refusal or a bill amount.
+  if (!forcedPoint && TAX_PAYMENT_STATUS_QUESTION.test(message)) {
+    return notice('DATA_POINT_TAX_PAYMENT_STATUS_NOT_RECORDED', 'data-point-tax-payment-status', 'I can’t tell whether your property taxes are paid',
+      'Your tax records hold bill amounts and due dates, but not whether a bill was paid or is overdue. Your county tax office or your mortgage servicer (if taxes are paid from escrow) can confirm it. Ask “what is my property tax bill” for the amount and due dates on record.');
+  }
   // The planner is pure: the property's timezone is read here and passed in, so calendar periods (this month, next week) use the property's calendar, not UTC.
   const timeZone = await propertyTimeZone(propertyId);
   const queryOutcome = forcedPoint ? ({ kind: 'NONE' } as const) : planDataPointQuery(message, new Date(), timeZone);

@@ -1227,7 +1227,7 @@ const buyerContractTimelinePattern = /\bcontract (?:timeline|dates?)\b|\bkey con
 const buyerNegotiationReadinessPattern = /\bwhat should i discuss\b.{0,40}\b(?:my )?agent\b.{0,40}\binspection\b|\bnegotiation readiness\b|\borganize (?:my|our) inspection negotiation\b|\bwhat should i ask the seller to fix\b|\bprepare (?:my|our) negotiation list\b|\binspection requests? for (?:the )?agent\b|\bwhich findings? should i negotiate\b|\bnegotiation\b.{0,40}\b(?:readiness|status|discuss)\b.{0,40}\b(?:closing|purchase|inspection)\b|\bseller (?:response|negotiation)\b.{0,40}\bstatus\b/i;
 const buyerInsuranceReadinessPattern = /\b(?:insurance (?:binder|quotes?)|(?:homeowners?|home) insurance (?:readiness|requirements?)|insurance readiness for closing|insurance (?:requirements?|proof|quotes?) (?:for|before) (?:my )?(?:closing|purchase)|what insurance do i need before closing|(?:closing|purchase) insurance|insured by closing)\b|\binsurance\b.{0,30}\b(?:ready|bound)\b.{0,25}\b(?:closing|purchase)\b/i;
 export const refinanceLoanEstimateTypedPattern = /\b(?:save|record|add|enter|log|upload|compare|new)\b.{0,25}\bloan estimates?\b/i;
-export const refinanceScenarioTypedPattern = /\b(?:create|make|run|start|try|test|build|open|new|show)\b.{0,20}\b(?:a |an |my )?refinanc\w*\s+(?:what[- ]if|scenario|simulation)\b|\brefinanc\w*\s+(?:what[- ]if|scenario)\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)|\bwhat if\b.{0,40}\brefinanc\w*\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)|\bwhat if\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)\b.{0,30}\brefinanc\w*/i;
+export const refinanceScenarioTypedPattern = /\b(?:create|make|run|start|try|test|build|open|new|show|add)\b.{0,20}\b(?:a |an |my )?refinanc\w*\s+(?:what[- ]if|scenario|simulation)\b|\brefinanc\w*\s+(?:what[- ]if|scenario)\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)|\bwhat if\b.{0,40}\brefinanc\w*\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)|\bwhat if\b.{0,30}\b\d{1,2}(?:\.\d{1,3})?\s*(?:%|percent)\b.{0,30}\brefinanc\w*/i;
 export const roofReplacementWhenPattern = /\bwhen\b.{0,30}\broof\b.{0,30}\b(?:need(?:s)?(?: to be)?|be|due (?:for|to be))\s+(?:replac\w*|redone|re-?roofed)\b|\bwhen\b.{0,25}\b(?:do|will|should) (?:i|we) (?:need|get) a new roof\b|\bhow (?:long|many (?:more )?years)\b.{0,25}\b(?:my|our|the) roof\b.{0,15}\b(?:last|left)\b/i;
 const buyerLoanEstimatesPattern = /\b(?:purchase|mortgage) loan estimates?\b|\b(?:my|the|compare|show|review|what)\b.{0,20}\b(?:lender|mortgage|loan) offers?\b|\bwhich lender is cheapest\b|\bcompare\b.{0,20}\b(?:my )?loan estimates?\b|\b(?:show|review|list)\b.{0,15}\b(?:my )?loan estimates?\b/i;
 const buyerCostReadinessPattern = /\bcost readiness\b|\b(?:recorded|near[- ]term) purchase costs?\b|\bwhat costs? are coming up after (?:the )?purchase\b|\bwhat will i pay right after buying\b|\bwhat should i budget immediately after closing\b|\bwhat could cost me money\b.{0,40}\b(?:first 90 days|closing|move[- ]in)\b|\bnear[- ]term costs?\b.{0,40}\bpurchase\b|\bwhat (?:will|could)\b.{0,30}\bcost\b.{0,40}\bthis (?:purchase|closing)\b|\bwhat (?:will|could)\b.{0,20}\bthis (?:purchase|closing)\b.{0,20}\bcost\b/i;
@@ -1788,6 +1788,43 @@ const dataPointQuestionPattern = /^\s*(?:what(?:'s|s)?|when(?:'s)?|who|which|how
  */
 const RESOLUTION_RULE_IDS = new WeakMap<object, string>();
 export const ruleIdOfResolution = (resolution: object): string | null => RESOLUTION_RULE_IDS.get(resolution) ?? null;
+
+// Browser re-run 2026-12-13: phrasings that reached no rule and dead-ended ("Nothing in your home record answers this") or were refused after a
+// classifier guess. Checked after every other rule, so a message that already had a route keeps it.
+// "what about my mortgage rate?", "what is my interest rate" (the refinance answer states the recorded rate next to the market rate)
+const lateGapRefinanceAnalysis03Pattern = /^\s*(?:and\s+)?(?:what(?:'s|’s| is)|what about|how about)\s+(?:my|our)\s+(?:current\s+)?(?:mortgage|loan|interest|home loan)\s+(?:interest\s+)?rate\s*[?.!]*\s*$/i;
+// "are my property taxes overdue", "what about the overdue taxes on my property?" (the data-point read says what the tax record can and cannot tell)
+const lateGapDataPointRead05Pattern = /\btax(?:es| bills?)?\b.{0,40}\b(?:overdue|past due|late|delinquent|unpaid|paid(?: up)?)\b|\b(?:overdue|past due|late|delinquent|unpaid)\b.{0,20}\b(?:property\s+)?tax(?:es| bills?)?\b/i;
+// "What's still working?"
+const lateGapHomeStatusBoard02Pattern = /^\s*(?:what(?:'s|’s| is| are)|which (?:things|items|systems|appliances) are)\s+(?:still\s+)?(?:working|in good (?:shape|condition)|ok(?:ay)?)\s*[?.!]*\s*$|^\s*what still works\s*[?.!]*\s*$/i;
+// "i need to schedule a chimney sweep"
+const lateGapMaintenanceTaskCreate03Pattern = /^\s*(?:i|we)\s+(?:need|want|have)\s+to\s+(?:schedule|book|arrange|set up)\s+(?:an?|the|my|our)\s+(?!.*\b(?:loan|mortgage|claim|inspection report|appraisal|closing)\b)[a-z][a-z /-]{2,50}?\s*[?.!]*\s*$/i;
+// "create a reminder for checking the smoke alarms in april"
+const lateGapMaintenanceTaskCreate04Pattern = /^\s*(?:please\s+)?(?:create|add|set(?: up)?|make)\s+(?:an?\s+)?reminder\s+(?:to|for|about)\s+(?:checking|cleaning|replacing|changing|testing|inspecting|servicing|flushing|draining|sealing|trimming|clearing|check|clean|replace|change|test|inspect|service|flush|drain|seal|trim|clear)\b/i;
+// "just replaced the smoke detector batteries", "done with the dryer vent cleaning"
+const lateGapMaintenanceTaskComplete02Pattern = /(?!.*\b(?:title|escrow|appraisal|closing|lender|loan|mortgage|buyer|walk-?through|contingenc\w*|step|milestone|claim)\b)(?:^\s*(?:(?:i|we)\s+)?(?:just|already)\s+(?:replaced|changed|cleaned|serviced|flushed|tested|swapped|inspected|finished)\s+(?:the|my|our)\s+\S|^\s*(?:(?:i'?m|i am|we'?re|we are)\s+)?(?:all\s+)?done with (?:the|my|our)\s+\S)/i;
+// "what is likely to need service in the next year", "what repairs should i expect soon", "forecast of home system upkeep"
+const lateGapMaintenanceForecast02Pattern = /\b(?:likely|expected|going) to need (?:service|servicing|repairs?|work|attention|maintenance)\b|\bwhat (?:repairs|maintenance|work|upkeep) should (?:i|we) expect\b|\bforecast of (?:my |the |our )?(?:home )?(?:systems? )?(?:upkeep|maintenance|repairs)\b/i;
+// "are other insurers better (than mine)"
+const lateGapCoverageComparisonStatus02Pattern = /\b(?:are|is|would) (?:other|another|different) (?:insurers?|insurance compan(?:y|ies)|carriers?|home ?owners? polic(?:y|ies)|polic(?:y|ies)) (?:be )?better\b/i;
+// "begin claim hail damage"
+const lateGapClaimFile02Pattern = /^\s*(?:please\s+)?(?:begin|start|open|file|make|submit)\s+(?:a\s+|an\s+|my\s+|new\s+)*claim\b(?!\s+(?:status|checklist))/i;
+// "show registered insights", "what insights do you have about my home"
+const lateGapIntelligenceEnvelopeQuery03Pattern = /\b(?:registered|home|house|property) insights\b|\binsights (?:do you have )?(?:about|on|for) (?:my|our|the) (?:home|house|property)\b/i;
+// "track rates"
+const lateGapRefinanceRateMonitor02Pattern = /^\s*(?:please\s+)?(?:track|watch|follow|monitor|keep an eye on)\s+(?:the\s+)?(?:mortgage\s+|interest\s+|refi(?:nance)?\s+)?rates(?:\s+for me)?\s*[?.!]*\s*$/i;
+// "suggest houseplants for a room"
+const lateGapRoomPlantRecommendations02Pattern = /\b(?:suggest|recommend|pick|choose)\s+(?:some\s+)?(?:house\s?plants|indoor plants|plants)\s+for\s+(?:a|my|the|one)\s+room\b/i;
+// "give my son access to the house"
+const lateGapHouseholdInvitation02Pattern = /\b(?:give|grant|let)\s+(?:my|our)\s+(?:son|daughter|wife|husband|partner|spouse|mom|mother|dad|father|parents?|kids?|child(?:ren)?|brother|sister|roommate|family(?: member)?)\s+(?:have\s+)?access\b/i;
+// "step by step plan for my kitchen repair", "help me with my damp basement step by step"
+const lateGapGuidanceJourneyCreate02Pattern = /\bstep[- ]by[- ]step (?:plan|guide)\b(?!.*\b(?:closing|loan|mortgage|claim)\b)|^\s*help me (?:with|fix|deal with) (?:my|the|our) .{3,50}\bstep[- ]by[- ]step\s*[?.!]*\s*$/i;
+// "watch my expiration dates", "notify me of upcoming deadlines"
+const lateGapHomeDeadlineMonitor02Pattern = /\b(?:watch|track|monitor|keep an eye on)\s+(?:my|our|the)\s+(?:expiration|expiry|renewal|warranty)\s+dates\b|\b(?:notify|remind|alert|tell)\s+me\s+(?:of|about)\s+(?:my\s+|any\s+)?(?:upcoming\s+)?(?:home\s+)?(?:deadlines|expirations|renewals)\b/i;
+// "give me a pdf of everything about my home", "make a printable home report"
+const lateGapHomeRecordExport02Pattern = /\b(?:give|send|make|create|generate|get|build)\s+(?:me\s+)?(?:a\s+)?(?:pdf|printable|print(?:ed)? copy)\b.{0,40}\b(?:home|house|everything|record|report)\b/i;
+// "change the due date on a closing item"
+const lateGapBuyerTaskUpdate02Pattern = /\b(?:change|move|update|set|push)\s+the\s+due date\s+(?:on|of|for)\s+(?:a|the|my)\s+(?:closing|buyer)(?: plan)?\s+(?:item|task)\b/i;
 
 export function resolveAskOperation(message: string): AskOperationResolution {
   const resolved = (operationId: AskOperationId, confidence: number, ruleId?: string): AskOperationResolution => {
@@ -2359,6 +2396,25 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (householdAccessSummaryPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('HOUSEHOLD_ACCESS_SUMMARY', 0.96, 'DET_HOUSEHOLD_ACCESS_SUMMARY_01');
   }
+  // Browser re-run 2026-12-13: phrasings that reached no rule and dead-ended ("Nothing in your home record answers this"), or were refused after a
+  // classifier guess. Checked here, after every other rule, so a message that already had a route keeps it.
+  if (lateGapRefinanceAnalysis03Pattern.test(message)) return resolved('REFINANCE_ANALYSIS', 0.9, 'DET_REFINANCE_ANALYSIS_03');
+  if (lateGapDataPointRead05Pattern.test(message)) return resolved('DATA_POINT_READ', 0.9, 'DET_DATA_POINT_READ_05');
+  if (lateGapHomeStatusBoard02Pattern.test(message)) return resolved('HOME_STATUS_BOARD', 0.9, 'DET_HOME_STATUS_BOARD_02');
+  if (lateGapMaintenanceTaskCreate03Pattern.test(message)) return resolved('MAINTENANCE_TASK_CREATE', 0.9, 'DET_MAINTENANCE_TASK_CREATE_03');
+  if (lateGapMaintenanceTaskCreate04Pattern.test(message)) return resolved('MAINTENANCE_TASK_CREATE', 0.9, 'DET_MAINTENANCE_TASK_CREATE_04');
+  if (lateGapMaintenanceTaskComplete02Pattern.test(message)) return resolved('MAINTENANCE_TASK_COMPLETE', 0.9, 'DET_MAINTENANCE_TASK_COMPLETE_02');
+  if (lateGapMaintenanceForecast02Pattern.test(message)) return resolved('MAINTENANCE_FORECAST', 0.9, 'DET_MAINTENANCE_FORECAST_02');
+  if (lateGapCoverageComparisonStatus02Pattern.test(message)) return resolved('COVERAGE_COMPARISON_STATUS', 0.9, 'DET_COVERAGE_COMPARISON_STATUS_02');
+  if (lateGapClaimFile02Pattern.test(message)) return resolved('CLAIM_FILE', 0.9, 'DET_CLAIM_FILE_02');
+  if (lateGapIntelligenceEnvelopeQuery03Pattern.test(message)) return resolved('INTELLIGENCE_ENVELOPE_QUERY', 0.9, 'DET_INTELLIGENCE_ENVELOPE_QUERY_03');
+  if (lateGapRefinanceRateMonitor02Pattern.test(message)) return resolved('REFINANCE_RATE_MONITOR', 0.9, 'DET_REFINANCE_RATE_MONITOR_02');
+  if (lateGapRoomPlantRecommendations02Pattern.test(message)) return resolved('ROOM_PLANT_RECOMMENDATIONS', 0.9, 'DET_ROOM_PLANT_RECOMMENDATIONS_02');
+  if (lateGapHouseholdInvitation02Pattern.test(message)) return resolved('HOUSEHOLD_INVITATION', 0.9, 'DET_HOUSEHOLD_INVITATION_02');
+  if (lateGapGuidanceJourneyCreate02Pattern.test(message)) return resolved('GUIDANCE_JOURNEY_CREATE', 0.9, 'DET_GUIDANCE_JOURNEY_CREATE_02');
+  if (lateGapHomeDeadlineMonitor02Pattern.test(message)) return resolved('HOME_DEADLINE_MONITOR', 0.9, 'DET_HOME_DEADLINE_MONITOR_02');
+  if (lateGapHomeRecordExport02Pattern.test(message)) return resolved('HOME_RECORD_EXPORT', 0.9, 'DET_HOME_RECORD_EXPORT_02');
+  if (lateGapBuyerTaskUpdate02Pattern.test(message)) return resolved('BUYER_TASK_UPDATE', 0.9, 'DET_BUYER_TASK_UPDATE_02');
   if (explicitCapabilityPattern.test(message) || capabilityPattern.test(message)) {
     return resolved('CAPABILITY_DISCOVERY', 0.88, 'DET_CAPABILITY_DISCOVERY_01');
   }

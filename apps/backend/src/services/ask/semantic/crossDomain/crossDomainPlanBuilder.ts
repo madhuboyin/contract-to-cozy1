@@ -958,8 +958,11 @@ function compileClauseSpecFromAnnotations(
     };
   }
 
-  // Missing claim documents
-  if (has('status.missing') && has('entity.claim_document')) {
+  // Missing claim documents. "Which documents are missing for closing" is about the home purchase, not a claim (browser run 2026-12-13): with buying
+  // words and no claim named, this is not the claim reading.
+  const buyingContext = has('time.period.before_closing') || ['closing', 'escrow', 'lender', 'mortgage', 'purchase', 'loan', 'buyer', 'underwriting']
+    .some((word) => options.clauseWords?.has(word));
+  if (has('status.missing') && has('entity.claim_document') && !(buyingContext && !has('entity.claim'))) {
     return {
       domainId: 'domain.claims',
       entityId: 'entity.claim',

@@ -130,10 +130,21 @@ export function recommendationResult(room: { roomId: string; name: string }, rec
 // Browser run 2026-12-13: "pet safe plants for my kitchen" showed the saved Dining set led by a plant marked Not pet-safe. A typed request names a
 // room and a pet constraint; the form is seeded with both and the saved sets shown are limited to them.
 export type PlantTypedConstraints = { roomId: string | null; roomName: string | null; petSafe: boolean };
+const ROOM_WORD_SYNONYMS: ReadonlyArray<readonly [RegExp, readonly RegExp[]]> = [
+  [/\b(?:bedroom|bed room)\b/, [/\bbed(?:room)?s?\b/i, /\bmaster\b/i, /\bprimary\b/i]],
+  [/\b(?:bathroom|bath room)\b/, [/\bbath(?:room)?s?\b/i, /\bpowder\b/i]],
+  [/\b(?:office|study)\b/, [/\boffice\b/i, /\bstudy\b/i, /\bden\b/i]],
+  [/\bliving room\b/, [/\bliving\b/i, /\bfamily room\b/i, /\blounge\b/i]],
+];
+
 export function plantTypedConstraints(message: string, rooms: ReadonlyArray<{ id: string; name: string }>): PlantTypedConstraints {
   const lower = ` ${message.toLowerCase()} `;
   const byWord = rooms.filter((room) => (room.name.toLowerCase().match(/[a-z]{3,}/g) ?? []).some((word) => lower.includes(` ${word} `) || lower.includes(` ${word}s `)));
-  const room = rooms.find((candidate) => lower.includes(` ${candidate.name.toLowerCase()} `)) ?? (byWord.length === 1 ? byWord[0] : null);
+  // A common room word names a room recorded under another name ("the bedroom" -> "Master Bed", "my office" -> "Study") when exactly one room fits
+  // (browser re-run 2026-12-13: "recommend plants for the bedroom" opened the form with no room chosen).
+  const synonymFragments = ROOM_WORD_SYNONYMS.find(([word]) => word.test(lower))?.[1] ?? null;
+  const bySynonym = synonymFragments ? rooms.filter((room) => synonymFragments.some((fragment) => fragment.test(room.name))) : [];
+  const room = rooms.find((candidate) => lower.includes(` ${candidate.name.toLowerCase()} `)) ?? (byWord.length === 1 ? byWord[0] : null) ?? (bySynonym.length === 1 ? bySynonym[0] : null);
   const named = room ? null : /\b(?:for|in)\s+(?:my|our|the)\s+([a-z]+(?:\s+room)?)\b/i.exec(message)?.[1] ?? null;
   return { roomId: room?.id ?? null, roomName: room?.name ?? named, petSafe: /\b(?:pet|pets|dog|dogs|cat|cats|non-?toxic)\b/i.test(message) };
 }

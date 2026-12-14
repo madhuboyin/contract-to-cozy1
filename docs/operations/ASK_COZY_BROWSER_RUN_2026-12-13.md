@@ -221,3 +221,50 @@ Run on an owner home not in buyer mode: 0/6 on 16 buyer operations. Most replies
   - "What about the overdue taxes on my property?" now gets "couldn't match 'property'". It no longer continues the maintenance list, but the wording is wrong.
   - "What about my mortgage rate?" still asks a clarifying question.
   - "recommend plants for the bedroom" opens the room form; the room isn't preselected.
+
+## 10. The remaining failures from §9 (2026-12-13, later; FRD 1.584)
+
+Code-traced and tested offline. Not checked on prod until the next deploy.
+
+**Fixed:**
+- *Dead ends and misroutes, now with a deterministic route:*
+  - "What's still working?"
+  - "i need to schedule a chimney sweep"
+  - "create a reminder for checking the smoke alarms in april" (titled "Checking the smoke alarms", due April 1)
+  - "just replaced the smoke detector batteries"
+  - "done with the dryer vent cleaning"
+  - "what is likely to need service in the next year"
+  - "what repairs should i expect soon"
+  - "forecast of home system upkeep"
+  - "are other insurers better"
+  - "begin claim hail damage"
+  - "show registered insights"
+  - "what insights do you have about my home"
+  - "track rates"
+  - "suggest houseplants for a room"
+  - "give my son access to the house"
+  - "step by step plan for my kitchen repair"
+  - "help me with my damp basement step by step"
+  - "watch my expiration dates"
+  - "notify me of upcoming deadlines"
+  - "give me a pdf of everything about my home"
+  - "make a printable home report"
+  - "change the due date on a closing item"
+  - "What about my mortgage rate?"
+- *Fixed in the answer itself:*
+  - "reschedule the chimney sweep to may": the preview gate didn't see the matched task, and "may" now gives a date.
+  - "when was my water heater last serviced": "serviced" was read as a serial number, and the grammar had no "last serviced".
+  - "show what i saved", "my saved items" and "open saved" are accepted by the saved-results grammar.
+  - "which documents are missing for closing" no longer gives the claims answer.
+  - "are my property taxes overdue" and the follow-up form answer plainly that tax records don't hold paid or overdue status.
+  - "add a refinance scenario" opens the scenario planner.
+  - "delete my refinance scenario" says scenarios can't be deleted.
+  - "reopen the seller checklist item" shows the checklist.
+  - "will my dishwasher last another 5 years" leads with the recorded expected end of life.
+  - "What about the overdue ones?" headline counts only the overdue tasks.
+  - "recommend plants for the bedroom" selects the Master Bed room.
+  - "new quote comparison for the deck" has scope "Deck".
+
+**Not fixed:**
+- "which items have missing details": the rule it needs belongs to a frozen certification pool (INVENTORY_LOOKUP). "which items are missing details" already works.
+- "remind me when my warranty expires": the two warranty records disagree. That's data, not code.

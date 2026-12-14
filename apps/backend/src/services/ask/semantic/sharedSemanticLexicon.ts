@@ -62,13 +62,14 @@ const BASIC_READ_REGISTRY_LEXEMES: readonly RegistryLexeme[] = [
   { role: 'ENTITY', semanticId: 'entity.sale_prep_profile', canonicalLabel: 'sale prep', reviewedAliases: ['sale prep profile', 'seller prep', 'seller prep profile'] },
   { role: 'ENTITY', semanticId: 'entity.sale_case', canonicalLabel: 'sale plan', reviewedAliases: ['sale case', 'home sale'] },
   { role: 'ENTITY', semanticId: 'entity.buyer_checklist', canonicalLabel: 'buyer journey', reviewedAliases: ['buyer checklist', 'buying journey', 'home purchase'] },
-  { role: 'ENTITY', semanticId: 'entity.saved_result', canonicalLabel: 'saved result', reviewedAliases: ['saved results', 'saved analysis', 'saved analyses', 'bookmarked result', 'bookmarked results'] },
+  { role: 'ENTITY', semanticId: 'entity.saved_result', canonicalLabel: 'saved result', reviewedAliases: ['saved results', 'saved analysis', 'saved analyses', 'bookmarked result', 'bookmarked results', 'saved items', 'saved item', 'saved answers', 'what i saved', 'what i have saved', 'what have i saved', 'what did i save', 'what i bookmarked', 'what have i bookmarked', 'bookmarks'] },
 
   // Fields for Phase 1 basic-read families (including item-cost, property core, maintenance, insurance, tax, closing)
   { role: 'FIELD', semanticId: 'field.inventory_item.purchase_cost', canonicalLabel: 'purchase cost', reviewedAliases: ['purchase price', 'cost', 'price', 'paid', 'pay'] },
   { role: 'FIELD', semanticId: 'field.inventory_item.replacement_cost', canonicalLabel: 'replacement cost', reviewedAliases: ['cost to replace', 'replacement estimate'] },
   { role: 'FIELD', semanticId: 'field.inventory_item.serial_number', canonicalLabel: 'serial number', reviewedAliases: ['serial'] },
   { role: 'FIELD', semanticId: 'field.inventory_item.model_number', canonicalLabel: 'model number', reviewedAliases: ['model'] },
+  { role: 'FIELD', semanticId: 'field.inventory_item.last_serviced_on', canonicalLabel: 'last service date', reviewedAliases: ['last serviced', 'last service', 'last service date', 'serviced last', 'last maintained', 'last tuned up'] },
   { role: 'FIELD', semanticId: 'field.inventory_item.installed_on', canonicalLabel: 'install date', reviewedAliases: ['installed on', 'installation date', 'when was installed', 'how old', 'installed', 'installation'] },
   { role: 'FIELD', semanticId: 'field.property.year_built', canonicalLabel: 'year built', reviewedAliases: ['built year', 'when was built', 'built', 'year of construction', 'construction year', 'how old is my home', 'how old is my house', 'age of my home', 'age of my house', 'age of the home', 'age of the house'] },
   { role: 'FIELD', semanticId: 'field.property.living_area', canonicalLabel: 'living area', reviewedAliases: ['square footage', 'sq ft', 'square feet', 'square foot', 'sqft', 'how big is my home', 'how big is my house', 'how large is my home', 'how large is my house', 'size of my home', 'size of my house'] },
@@ -156,7 +157,7 @@ const BASIC_READ_REGISTRY_LEXEMES: readonly RegistryLexeme[] = [
   { role: 'RELATION', semanticId: 'relation.inventory_item.age', canonicalLabel: 'older than', reviewedAliases: [] },
 
   // Jobs
-  { role: 'JOB', semanticId: 'job.saved_results.lookup', canonicalLabel: 'saved results', reviewedAliases: ['saved analyses', 'bookmarked results'] },
+  { role: 'JOB', semanticId: 'job.saved_results.lookup', canonicalLabel: 'saved results', reviewedAliases: ['saved analyses', 'bookmarked results', 'open saved', 'show saved', 'my saved'] },
   { role: 'JOB', semanticId: 'job.inventory.replacement_guidance', canonicalLabel: 'replacement guidance', reviewedAliases: ['repair or replace', 'should i repair or replace', 'should i replace', 'replace or repair'] },
   { role: 'JOB', semanticId: 'job.maintenance.create', canonicalLabel: 'schedule maintenance', reviewedAliases: ['create maintenance task', 'add maintenance task', 'schedule maintenance task', 'create upkeep task'] },
 

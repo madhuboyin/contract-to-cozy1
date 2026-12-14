@@ -101,7 +101,9 @@ export function exactEntityMatch<T extends { id: string }>(rows: readonly T[], m
 export function namedItemPhrase(message: string): string | null {
   const match = /\b(?:the|my|our|that)\s+([a-z][a-z' -]{1,40}?)\s+(?:item|task|one|to-?do)\b/i.exec(message);
   const phrase = match?.[1]?.trim().toLowerCase() ?? '';
-  return phrase && !/^(?:seller(?:[- ]prep)?|checklist|sale(?: prep)?|next|first|last|same|other)$/.test(phrase) ? phrase : null;
+  // Only generic words ("the seller checklist item", "the sale prep item") name no item (browser re-run 2026-12-13: "reopen the seller checklist item").
+  const generic = !phrase.replace(/\b(?:seller|sale|selling|listing|prep|checklist|readiness|maintenance|work|home|house)\b/g, '').replace(/[\s-]+/g, '');
+  return phrase && !generic && !/^(?:next|first|last|same|other)$/.test(phrase) ? phrase : null;
 }
 
 /** The rows whose title contains every word of the named phrase at a word start (plural/stem tolerant: "paint" matches "Painting"). */

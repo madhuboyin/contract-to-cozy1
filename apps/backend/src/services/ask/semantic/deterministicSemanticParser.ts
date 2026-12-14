@@ -289,6 +289,7 @@ const FIELD_OWNER_ENTITY: Readonly<Record<string, string>> = Object.freeze({
   'field.inventory_item.serial_number': 'entity.inventory_item',
   'field.inventory_item.model_number': 'entity.inventory_item',
   'field.inventory_item.installed_on': 'entity.inventory_item',
+  'field.inventory_item.last_serviced_on': 'entity.inventory_item',
   'field.maintenance_task.next_due_date': 'entity.maintenance_task',
   'field.maintenance_task.priority': 'entity.maintenance_task',
   'field.warranty.expiry_date': 'entity.warranty',
