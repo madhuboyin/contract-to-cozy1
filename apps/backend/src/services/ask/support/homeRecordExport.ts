@@ -12,9 +12,12 @@ export const HOME_RECORD_EXPORT_START_MESSAGE = 'Export my home record';
 // questions, so the word "export" or an explicit PDF/copy of the home record is required, never a bare noun or a bare "download".
 const EXPORT_OBJECT = /\b(?:my|our|the|all|everything|home|house|property|record|records|warrant(?:y|ies)|appliances?|inventory|rooms?|insurance|coverage|maintenance|systems?|details|facts)\b/i;
 const HOME_RECORD_COPY = /\b(?:pdf|copy|package|printout|printable)\b.{0,30}\b(?:of|for)\b.{0,24}\b(?:my|our|the)\b.{0,16}\b(?:home|house|property)\s+records?\b|\b(?:save|download|print|get)\b.{0,30}\b(?:my|our|the)\s+(?:home|house|property)\s+records?\b.{0,24}\b(?:pdf|file|copy)\b|\bdownload\b.{0,12}\b(?:my|our|the)\s+(?:home|house|property)\s+records?\b/i;
+// "give me a pdf of everything about my home", "make a printable home report": the router sends these here, so the handler accepts them too
+// (browser re-run 2026-12-13, after deploy: both answered "Say what to export").
+const HOME_RECORD_PRINTABLE = /\b(?:give|send|make|create|generate|get|build)\s+(?:me\s+)?(?:a\s+)?(?:pdf|printable|print(?:ed)? copy)\b.{0,40}\b(?:home|house|everything|record|report)\b/i;
 /** True when the message asks to export something about the home. */
 export const isHomeRecordExportRequest = (message: string): boolean =>
-  !isHomeRecordExportStatusRequest(message) && !isHomeRecordExportShareRequest(message) && ((/\bexport\b/i.test(message) && EXPORT_OBJECT.test(message)) || HOME_RECORD_COPY.test(message));
+  !isHomeRecordExportStatusRequest(message) && !isHomeRecordExportShareRequest(message) && ((/\bexport\b/i.test(message) && EXPORT_OBJECT.test(message)) || HOME_RECORD_COPY.test(message) || HOME_RECORD_PRINTABLE.test(message));
 
 /** "Is my export ready?", "export status", "how is my home record export going?". */
 export const isHomeRecordExportStatusRequest = (message: string): boolean =>

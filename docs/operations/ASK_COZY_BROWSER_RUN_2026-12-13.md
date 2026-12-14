@@ -268,3 +268,48 @@ Code-traced and tested offline. Not checked on prod until the next deploy.
 **Not fixed:**
 - "which items have missing details": the rule it needs belongs to a frozen certification pool (INVENTORY_LOOKUP). "which items are missing details" already works.
 - "remind me when my warranty expires": the two warranty records disagree. That's data, not code.
+
+## 11. Re-run on prod after the §10 deploy (2026-12-13; FRD 1.585)
+
+I sent the 40 §10 prompts in one new conversation on 94 Ashford Dr. Nothing was confirmed.
+
+**Working on prod (34):**
+- "What's still working?" → status board.
+- Chimney sweep task preview: due date not scheduled.
+- Smoke-alarm reminder: "Checking the smoke alarms", due 2027-04-01.
+- "just replaced the smoke detector batteries" → task picker. Two smoke tasks match.
+- The three forecast phrasings.
+- "are other insurers better" → coverage comparison.
+- "begin claim hail damage" → draft claim review.
+- Both insight phrasings.
+- "track rates" → rates.
+- "suggest houseplants for a room" → plant form.
+- "give my son access" → invitation form.
+- Both step-by-step plans:
+  - "Your kitchen repair isn’t a recorded item yet"
+  - "Your basement isn’t a recorded item yet"
+- "watch my expiration dates" and "notify me of upcoming deadlines" → deadline monitor. It says no future expiration is recorded, a data issue (see §10).
+- "What about my mortgage rate?" → refinance answer with the recorded rate.
+- "reschedule the chimney sweep to may" → reschedule preview.
+- "when was my water heater last serviced" → Sep 3, 2018.
+- "show what i saved", "my saved items" and "open saved" → saved library.
+- "add a refinance scenario" → Scenario Planner.
+- "delete my refinance scenario" → "can’t be deleted".
+- "reopen the seller checklist item" → checklist.
+- "will my dishwasher last another 5 years" → "Your record has no expected end-of-life date for the Dishwasher…".
+- "What about the overdue ones?" → "8 tasks are overdue."
+- "recommend plants for the bedroom" → form with Master selected.
+- Deck quote comparison: scope "Deck".
+
+**Still wrong, fixed in code (FRD 1.585):**
+- "done with the dryer vent cleaning" previewed "Chimney cleaning and inspection".
+- "give me a pdf of everything about my home" and "make a printable home report" answered "Say what to export".
+- "are my property taxes overdue" and the follow-up were withheld as "I’m not sure that answers your question".
+
+**Still wrong, waiting on an owner decision:**
+- "change the due date on a closing item" → "Nothing in your home record answers this".
+- "which documents are missing for closing" → clarification.
+
+Both are buyer-only operations, and this is an owned home. Routing leaves them out instead of saying the home isn’t in a purchase.
+
+**Unchanged:** "which items have missing details" (frozen rule pool, §10).

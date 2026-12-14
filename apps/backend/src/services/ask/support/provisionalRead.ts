@@ -19,6 +19,8 @@ export const DATA_POINT_LIMITATION_REASONS: ReadonlySet<string> = new Set([
   'DATA_POINT_NOT_RECORDED', 'DATA_POINT_ITEM_NOT_FOUND', 'DATA_POINT_NO_INVENTORY', 'DATA_POINT_AMBIGUOUS', 'DATA_POINT_NOT_IDENTIFIED', 'DATA_POINT_RESTRICTED',
   'DATA_POINT_PARAMETERS_UNSUPPORTED', 'DATA_POINT_REQUIRED_SLOT_MISSING', 'DATA_POINT_QUERY_AMBIGUOUS_KIND', 'DATA_POINT_QUERY_MEASURE_REQUIRED', 'DATA_POINT_QUERY_TOO_MANY_FILTERS',
   'DATA_POINT_SEMANTIC_AGREEMENT_REQUIRED', 'ASK_RECOVERY_IN_DOMAIN_NOT_UNDERSTOOD',
+  // Browser re-run 2026-12-13 (after deploy): "are my property taxes overdue" was withheld; the tax record holds no paid status, and saying so is the answer.
+  'DATA_POINT_TAX_PAYMENT_STATUS_NOT_RECORDED',
 ]);
 
 /** The data points a question names: the single resolved point, every point of a multi-part question, and the alternate a point may fall back to. */

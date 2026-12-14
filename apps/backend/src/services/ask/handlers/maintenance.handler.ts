@@ -499,6 +499,8 @@ function maintenanceCompletionSubject(message: string): string {
     .trim();
 }
 
+const MAINTENANCE_ACTION_WORDS = /^(?:clean|cleaning|cleaned|replace|replacing|replaced|replacement|check|checking|checked|test|testing|tested|inspect|inspecting|inspected|inspection|service|servicing|serviced|change|changing|changed|repair|repairing|repaired|flush|flushing|flushed|maintenance|maintain|seasonal|annual|monthly|yearly|quarterly|weekly|tune|clear|clearing|seal|sealing)$/;
+
 export function maintenanceCompletionMatch<T extends { title: string; inventoryItem?: { name: string } | null; room?: { name: string } | null }>(message: string, tasks: T[]): T | null {
   if (tasks.length === 1) return tasks[0];
   const subject = maintenanceCompletionSubject(message);
@@ -516,7 +518,14 @@ export function maintenanceCompletionMatch<T extends { title: string; inventoryI
   if (ranked[0]?.score >= 35 && ranked[0].score > (ranked[1]?.score ?? -1)) return ranked[0].task;
   // Browser run 2026-12-13: "reschedule the chimney sweep to may" found no task though only one task mentions a chimney. When exactly one task shares
   // a word with the request, that is the task.
-  const sharing = ranked.filter((entry) => entry.overlap > 0);
+  // Only a shared object word counts: "done with the dryer vent cleaning" shares only "cleaning" with "Chimney cleaning and inspection" and must not
+  // pick it (browser re-run 2026-12-13, after deploy).
+  const objectTokens = [...subjectTokens].filter((token) => !MAINTENANCE_ACTION_WORDS.test(token));
+  const sharing = ranked.filter((entry) => {
+    const text = [entry.task.title, entry.task.inventoryItem?.name, entry.task.room?.name].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const tokens = new Set(text.split(' ').filter((token) => token.length > 2).map(stem));
+    return objectTokens.some((token) => tokens.has(token));
+  });
   return sharing.length === 1 ? sharing[0].task : null;
 }
 

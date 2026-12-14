@@ -108,3 +108,21 @@ test('answers: tax status, lifespan, overdue focus, plant room, quote scope, sel
   assert.equal(namedItemPhrase('skip the paint item on my seller checklist'), 'paint');
   assert.equal(guidanceScopeBlock('help me with my damp basement step by step').title, 'Your basement isn’t a recorded item yet');
 });
+
+// Re-run on prod after the deploy of 17c970fb (report §11).
+test('after deploy: a shared action word does not pick a task, PDF/printable requests reach the export, and the tax-status notice is delivered', () => {
+  const { maintenanceCompletionMatch } = require('../../src/services/ask/handlers/maintenance.handler.ts');
+  const { isHomeRecordExportRequest, parseExportSections } = require('../../src/services/ask/support/homeRecordExport.ts');
+  const { groundedReadVerdict } = require('../../src/services/ask/support/provisionalRead.ts');
+  const tasks = ['Chimney cleaning and inspection', 'Test GFCI outlets', 'Gutter cleaning'].map((title) => ({ title }));
+  assert.equal(maintenanceCompletionMatch('done with the dryer vent cleaning', tasks), null);
+  assert.equal(maintenanceCompletionMatch('reschedule the chimney sweep to may', tasks)?.title, 'Chimney cleaning and inspection');
+  assert.equal(maintenanceCompletionMatch('done with the gutters', tasks)?.title, 'Gutter cleaning');
+  for (const message of ['give me a pdf of everything about my home', 'make a printable home report']) {
+    assert.ok(isHomeRecordExportRequest(message), message);
+    assert.equal(parseExportSections(message), null, `${message}: the whole record`);
+  }
+  assert.equal(isHomeRecordExportRequest('show my home report'), false);
+  const notice = { status: 'READY_WITH_LIMITATIONS', reasonCode: 'DATA_POINT_TAX_PAYMENT_STATUS_NOT_RECORDED', parameters: { sources: [] }, blocks: [{ type: 'SUMMARY', id: 'n', title: 't', body: 'b', tone: 'CAUTION', actions: [] }], suggestions: [] };
+  assert.equal(groundedReadVerdict('are my property taxes overdue', notice).outcome, 'PASS');
+});
