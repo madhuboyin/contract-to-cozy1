@@ -81,7 +81,9 @@ test('no plan: bare nouns, singular lookups, unknown qualifiers, out-of-range wi
 
 test('predicate count is capped and the where clause is built only from declared columns and operators', () => {
   const pl = get('which appliances are older than ten years');
-  const w = buildWhere('p1', pl); assert.equal(w.propertyId, 'p1'); assert.deepEqual(Object.keys(w.AND[0]), ['installedOn']);
+  const w = buildWhere('p1', pl); assert.equal(w.propertyId, 'p1');
+  // The inventory visibility rule (the Inventory page's own filter) comes first, then the plan's predicates.
+  assert.deepEqual(w.AND.map((clause) => Object.keys(clause)[0]), ['OR', 'NOT', 'installedOn']);
   assert.throws(() => buildWhere('p1', { ...pl, predicates: [{ field: 'name', op: 'lt', value: 1 }] }), /undeclared/);
   assert.throws(() => buildWhere('p1', { ...pl, predicates: [{ field: 'installedOn', op: 'equals', value: 'x' }] }), /not allowed/);
   assert.throws(() => buildWhere('p1', { ...pl, predicates: new Array(6).fill(pl.predicates[0]) }), /too many/);

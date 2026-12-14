@@ -165,3 +165,18 @@ test('validateImageUpload still rejects textual SVG disguised as PNG', () => {
   assert.equal(res.statusCode, 400);
   assert.match(res.payload.message, /SVG/);
 });
+
+test('validateImageUpload accepts a file from upload.fields() (label OCR "image" or "file" field)', () => {
+  const buffer = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)]);
+  for (const field of ['image', 'file']) {
+    const req = { files: { [field]: [{ buffer, mimetype: 'image/jpeg', originalname: 'label.jpg', size: buffer.length }] }, ip: '127.0.0.1' };
+    const res = createRes();
+    let nextCalled = false;
+    validateImageUpload(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true, field);
+    assert.equal(res.statusCode, 200, field);
+  }
+  const empty = createRes();
+  validateImageUpload({ files: { image: [] }, ip: '127.0.0.1' }, empty, () => assert.fail('next must not run'));
+  assert.equal(empty.statusCode, 400);
+});

@@ -969,6 +969,14 @@ export async function inventoryFieldValueError(propertyId: string, field: Invent
 
 // The property's own rooms, as SELECT options for the room link, with a leading "No room" entry -- capped like
 // every other inline room picker in this file.
+/** The one recorded room named after "to"/"into" in a move request, or null. */
+export function statedDestinationRoomId(message: string, options: readonly CorrectionOption[]): string | null {
+  const destination = message.match(/\b(?:to|into)\s+(?:the\s+|my\s+|our\s+)?(.+?)\s*[.!?]?\s*$/i)?.[1];
+  if (!destination) return null;
+  const matches = options.filter((option) => option.value !== INVENTORY_CORRECTION_NO_ROOM_VALUE && roomNameMatches(option.label, destination));
+  return matches.length === 1 ? String(matches[0].value) : null;
+}
+
 export async function inventoryRoomLinkOptions(propertyId: string): Promise<CorrectionOption[]> {
   const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 50, select: { id: true, name: true } });
   return [{ label: 'No room', value: INVENTORY_CORRECTION_NO_ROOM_VALUE }, ...rooms.map((room) => ({ label: room.name, value: room.id }))];
@@ -1225,9 +1233,11 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
     };
   }
   const stated = INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' ? message.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null : null;
-  // The room link always pre-selects the item's current room (or "No room") rather than extracting one from free
-  // text -- a raw id typed into a message would mean nothing, and the dropdown is the only supported way to choose one.
-  const proposed = isRoomLink ? (current ?? INVENTORY_CORRECTION_NO_ROOM_VALUE) : (stated && isValidDateEditInput(stated) ? stated : current);
+  // The room link pre-selects the destination only when the message names exactly one recorded room after "to"/"into"
+  // ("move my refrigerator to the basement"); otherwise it keeps the item's current room (or "No room") and the
+  // homeowner picks from the dropdown. A floor word ("downstairs") was already sent to a clarification above.
+  const statedRoomId = isRoomLink ? statedDestinationRoomId(message, dynamicOptions ?? []) : null;
+  const proposed = isRoomLink ? (statedRoomId ?? current ?? INVENTORY_CORRECTION_NO_ROOM_VALUE) : (stated && isValidDateEditInput(stated) ? stated : current);
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = inventoryItemContextVersion(selected);
   const input = InventoryItemCorrectionInputSchema.parse({ itemId: selected.id, field, value: proposed });

@@ -4,6 +4,7 @@
 import type { HouseholdRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import { visibleRecordWhere } from '../../homeRecordsAccess';
+import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { DATA_POINT_DEFINITIONS, READABLE_FIELDS, RELATION_ENTITIES, roleMayRead, type DataPointDefinition, type DataPointEntity } from './dataPointCatalogue';
 
 export const DATA_POINT_ITEM_ROW_CAP = 200;
@@ -212,12 +213,20 @@ export async function readDataPoint(propertyId: string, role: string, point: Dat
     const value = record[point.field] ?? null;
     return { point, status: isPresent(value) ? 'FOUND' : 'NOT_RECORDED', rows: [{ id: String(record.id), name: spec.display(record), value, roomName: null, limitation: spec.limitation?.(record) ?? null }] };
   }
-  const records: any[] = await (prisma as any)[spec.delegate].findMany({ where: { propertyId, ...(spec.roleWhere?.(role) ?? {}) }, select, take: DATA_POINT_ITEM_ROW_CAP });
+  const records: any[] = await (prisma as any)[spec.delegate].findMany({ where: { propertyId, ...(spec.roleWhere?.(role) ?? {}), ...(point.entity === 'InventoryItem' ? visibleInventoryItemWhere() : {}) }, select, take: DATA_POINT_ITEM_ROW_CAP });
   const named = records.map((r) => ({ r, id: String(r.id), name: spec.labels(r).join(' ') }));
   // A record is named when every significant word of one of its labels is in the message (matchItemsByName works on one label string; try each label).
   const hit = new Set<string>();
   for (const label of new Set(records.flatMap((r) => spec.labels(r)))) for (const m of matchItemsByName(message, records.filter((r) => spec.labels(r).includes(label)).map((r) => ({ id: String(r.id), name: label })))) hit.add(m.id);
   let chosen = named.filter((n) => hit.has(n.id)).map((n) => n.r);
+  // Most specific name wins (browser run 2026-12-14): "my basement furnace" names "Basement Furnace", not also "HVAC Furnace" through the furnace synonym.
+  // Specificity is how many words of the record's own label the message says; equal specificity keeps every match.
+  if (chosen.length > 1) {
+    const spoken = new Set(tokens(message));
+    const specificity = (r: any) => Math.max(...spec.labels(r).map((l: string) => tokens(String(l)).filter((t) => spoken.has(t)).length));
+    const top = Math.max(...chosen.map(specificity));
+    chosen = chosen.filter((r) => specificity(r) === top);
+  }
   if (!chosen.length && spec.listUnnamedUpTo > 0 && records.length > 0 && records.length <= spec.listUnnamedUpTo) chosen = records;
   // Several records and none named: ask which, never list them all unasked.
   if (!chosen.length && spec.listUnnamedUpTo > 0 && records.length > spec.listUnnamedUpTo && !named.some((n) => hit.has(n.id))) return { point, status: 'AMBIGUOUS', rows: records.slice(0, 8).map((r) => ({ id: String(r.id), name: spec.display(r), value: null, roomName: null })) };

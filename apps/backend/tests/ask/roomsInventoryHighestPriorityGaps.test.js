@@ -4,7 +4,7 @@ require('ts-node/register/transpile-only');
 
 const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage } = require('../../src/services/ask/handlers/inventory.handler.ts');
+const { inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage, statedDestinationRoomId } = require('../../src/services/ask/handlers/inventory.handler.ts');
 const { requestedRoomName, roomNameMatches } = require('../../src/services/ask/support/roomScope.ts');
 const { roomRenameRequestFromMessage } = require('../../src/services/ask/support/roomRenameSeed.ts');
 
@@ -64,4 +64,12 @@ test('conversational writes seed only explicit item, room, and rename values', (
   });
   assert.equal(inventoryCorrectionFieldFor('The furnace was put in around summer 2019, not 2021.'), 'installedOn');
   assert.equal(inventoryCorrectionFieldFor('Put the fridge downstairs instead.'), 'roomId');
+});
+
+test('a move names its destination only when exactly one recorded room matches', () => {
+  const options = [{ label: 'No room', value: 'NONE' }, { label: 'Kitchen', value: 'k' }, { label: 'Basement', value: 'b' }];
+  assert.equal(statedDestinationRoomId('Move my refrigerator to the basement.', options), 'b');
+  assert.equal(statedDestinationRoomId('Move the fridge into the cellar', options), 'b');
+  assert.equal(statedDestinationRoomId('Move my refrigerator to the garage.', options), null);
+  assert.equal(statedDestinationRoomId('Move my refrigerator', options), null);
 });

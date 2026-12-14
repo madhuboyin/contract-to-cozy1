@@ -170,12 +170,22 @@ export function scanBufferForThreats(buffer: Buffer, mimeType: string): ContentT
   return null;
 }
 
+// upload.single() sets req.file, upload.array() an array in req.files, and upload.fields() an object of arrays keyed by
+// field name (the label-OCR route accepts "image" or "file"). Reading only req.files[0] rejected every .fields() upload.
+function singleUploadedFile(req: Request): Express.Multer.File | undefined {
+  if (req.file) return req.file;
+  const files = (req as any).files as Express.Multer.File[] | Record<string, Express.Multer.File[] | undefined> | undefined;
+  if (!files) return undefined;
+  if (Array.isArray(files)) return files[0];
+  return Object.values(files).find((list) => Array.isArray(list) && list.length > 0)?.[0];
+}
+
 function buildValidator(
   allowedTypes: Set<string>,
   label: string
 ) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const file = req.file ?? (req as any).files?.[0];
+    const file = singleUploadedFile(req);
 
     if (!file) {
       res.status(400).json({ success: false, message: 'No file uploaded.' });

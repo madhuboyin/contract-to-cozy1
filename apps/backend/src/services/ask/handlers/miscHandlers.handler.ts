@@ -269,8 +269,8 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     where: { propertyId }, orderBy: [{ isVerified: 'desc' }, { updatedAt: 'desc' }], take: 200,
     select: { id: true, name: true, category: true, assetType: true, brand: true, model: true, condition: true, installedOn: true, purchasedOn: true, expectedExpiryDate: true, updatedAt: true },
   });
-  const query = message.toLowerCase().replace(/\b(?:when|should|i|we|repair|repairing|replace|replacing|replacement|versus|vs|my|our|the|is|it|time|good|to|do|about|thinking|considering|planning|on)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const isGenericItemNoun = /^(?:an?\s+)?(?:appliance|appliances|item|items|system|systems|unit|units|equipment|thing|things|one)$/.test(query);
+  const query = repairReplaceQueryNoun(message);
+  const isGenericItemNoun = isGenericRepairReplaceNoun(query);
   // HVAC stays first (the shared alias table has no HVAC entry, and an HVAC item hands off to the HVAC decision). Every other item the router sends
   // here resolves through the shared alias table, so "Kitchen Microwave" matches "is my microwave still good" and an unrecorded stove is named as a stove.
   const sharedAlias = findSpecificInventoryAlias(message);
@@ -1251,3 +1251,17 @@ registerCapabilityHandler('capture.evidence.confirm', async (envelope) => {
     ? evidenceAttachResult(envelope.userId, envelope.propertyId!, envelope.launchContext!.entityId as string, envelope.launchContext!.documentId as string, envelope.launchContext?.sourceExecutionId ?? null, envelope.launchContext!.entityType as EvidenceAttachTargetType)
     : captureNotDirectlyRoutableResult('evidence');
 });
+
+
+// What is left of a repair-or-replace question once its framing words are removed: the item the homeowner named.
+// Browser run 2026-12-14: "or" was not removed, so "Should I repair or replace my appliance?" left "or appliance", missed
+// the generic-noun picker and answered "I don't have an or appliance recorded".
+export function repairReplaceQueryNoun(message: string): string {
+  return message.toLowerCase()
+    .replace(/\b(?:when|should|i|we|repair|repairing|fix|fixing|replace|replacing|replacement|versus|vs|or|and|my|our|the|is|it|time|good|to|do|about|thinking|considering|planning|on)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function isGenericRepairReplaceNoun(query: string): boolean {
+  return /^(?:an?\s+)?(?:appliance|appliances|item|items|system|systems|unit|units|equipment|thing|things|one)$/.test(query);
+}

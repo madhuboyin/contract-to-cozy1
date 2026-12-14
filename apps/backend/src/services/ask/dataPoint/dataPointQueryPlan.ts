@@ -4,6 +4,7 @@
 // Anything outside a template yields no plan. A plan never contains free text from the message except validated numbers, years and enum words.
 import { DATA_POINT_BY_ID, type DataPointDefinition, type DataPointEntity } from './dataPointCatalogue';
 import { visibleRecordWhere } from '../../homeRecordsAccess';
+import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 
 export type QueryShape = 'LIST' | 'FILTER' | 'TOP_K' | 'AGGREGATE';
 export type FieldType = 'date' | 'money' | 'dollars' | 'percent' | 'enum';
@@ -69,7 +70,8 @@ const f = (point: string, type: FieldType, column: string, words: string[], labe
 export const QUERY_TEMPLATES: readonly QueryTemplate[] = Object.freeze([
   {
     id: 'inventory', entity: 'InventoryItem', delegate: 'inventoryItem', nouns: ['appliances', 'inventory items', 'household items', 'items in my inventory', 'everything in my home', 'everything in my house', 'all my appliances', 'all of my appliances', 'home systems', 'hvac items', 'hvac systems', 'hvac equipment', 'plumbing items'], singularNouns: ['appliance', 'inventory item', 'home system', 'hvac system'], plural: 'inventory items', singular: 'inventory item',
-    labelSelect: { name: true }, labelFields: ['name'], countFloor: 'VIEWER',
+    // The same visibility rule as the Inventory page (browser run 2026-12-14: "how many appliances" counted a hidden row, 10 vs the page's 9).
+    labelSelect: { name: true }, labelFields: ['name'], countFloor: 'VIEWER', baseWhere: visibleInventoryItemWhere() as Record<string, unknown>,
     fields: {
       installedOn: f('item.installedOn', 'date', 'installedOn', ['installed', 'install date', 'age', 'old', 'older', 'oldest', 'newest', 'newer'], 'installed'),
       purchasedOn: f('item.purchasedOn', 'date', 'purchasedOn', ['purchased', 'bought', 'purchase date'], 'purchased'),

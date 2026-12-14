@@ -55,7 +55,9 @@ test('the reader is property-scoped, capped, and selects only catalogued columns
   const calls = []; stub([{ id: 'i1', name: 'Refrigerator', serialNumber: 'SN1', room: { name: 'Kitchen' } }], calls);
   const r = await readDataPoint('p1', 'OWNER', resolveDataPoint('serial number of my fridge'), 'serial number of my fridge');
   assert.equal(r.status, 'FOUND');
-  assert.deepEqual(calls[0].where, { propertyId: 'p1' }); assert.equal(calls[0].take, 200);
+  assert.equal(calls[0].where.propertyId, 'p1'); assert.equal(calls[0].take, 200);
+  // Browser run 2026-12-14: the same visibility rule as the Inventory page, so a hidden row is never read or counted.
+  assert.deepEqual(calls[0].where.AND.map((clause) => Object.keys(clause)[0]), ['OR', 'NOT']);
   assert.deepEqual(Object.keys(calls[0].select).sort(), ['id', 'name', 'room', 'serialNumber']);
 });
 test('handler: value present, not recorded, item not in inventory, nothing identified', async () => {
@@ -836,4 +838,12 @@ test('home profile handler: reads the one property row (keyed by its id), format
   assert.match((await dataPointReadResult('u1', 'p1', 'what is my roof type')).blocks[0].body, /asphalt shingle/i);
   assert.equal((await dataPointReadResult('u1', 'p1', 'what kind of heating system do I have')).reasonCode, 'DATA_POINT_NOT_RECORDED');
   assert.deepEqual(built.parameters.sources[0].sourceType, 'Property');
+});
+test('browser run 2026-12-14 UH-13: the most specific item name wins over a shared synonym', async () => {
+  stub([
+    { id: 'f1', name: 'HVAC Furnace', serialNumber: null, room: null },
+    { id: 'f2', name: 'Basement Furnace', serialNumber: 'BF-1', room: { name: 'Basement' } },
+  ]);
+  const r = await readDataPoint('p1', 'OWNER', resolveDataPoint('what is the serial number of my basement furnace'), 'what is the serial number of my basement furnace');
+  assert.deepEqual(r.rows.map((row) => row.id), ['f2']);
 });

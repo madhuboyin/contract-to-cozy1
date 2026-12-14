@@ -30,7 +30,10 @@ export function buildWhere(propertyId: string, plan: QueryPlan, extra: Record<st
     and.push({ [field.column]: p.op === 'equals' ? value : { [p.op]: value } });
   }
   if (plan.excludesClosed && t.fields.status) and.push({ [t.fields.status.column]: { notIn: CLOSED_TASK } });
-  return { ...(t.scopeWhere ? t.scopeWhere(propertyId, role) : { propertyId }), ...(t.baseWhere ?? {}), ...(and.length ? { AND: and } : {}), ...extra };
+  // A base filter may carry its own AND list (the inventory visibility rule does); merge it with the plan's predicates instead of overwriting it.
+  const { AND: baseAnd, ...base } = (t.baseWhere ?? {}) as Record<string, unknown> & { AND?: Array<Record<string, unknown>> };
+  const allAnd = [...(Array.isArray(baseAnd) ? baseAnd : []), ...and];
+  return { ...(t.scopeWhere ? t.scopeWhere(propertyId, role) : { propertyId }), ...base, ...(allAnd.length ? { AND: allAnd } : {}), ...extra };
 }
 
 function labelOf(t: QueryTemplate, row: any): string {
