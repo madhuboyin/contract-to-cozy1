@@ -108,12 +108,35 @@ const EXECUTABLE_SIGNATURES: { reason: string; bytes: number[] }[] = [
   { reason: 'EMBEDDED_MACHO_EXECUTABLE', bytes: [0xcf, 0xfa, 0xed, 0xfe] },
 ];
 
-// None of the MIME types this validator accepts (PDF/JPEG/PNG/WEBP/HEIC/
-// XLSX) legitimately contain these sequences anywhere in the file, so any
-// occurrence at all is a genuine red flag, not just at offset 0.
-function findEmbeddedExecutable(buffer: Buffer): string | null {
+function bytesAfterLogicalEnd(buffer: Buffer, mimeType: string): Buffer {
+  if (mimeType === 'image/png') {
+    const iend = buffer.lastIndexOf(Buffer.from([0x49, 0x45, 0x4e, 0x44]));
+    return iend >= 4 && iend + 8 <= buffer.length ? buffer.subarray(iend + 8) : Buffer.alloc(0);
+  }
+  if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
+    const eoi = buffer.lastIndexOf(Buffer.from([0xff, 0xd9]));
+    return eoi >= 0 ? buffer.subarray(eoi + 2) : Buffer.alloc(0);
+  }
+  if (mimeType === 'image/webp' && buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF') {
+    const logicalEnd = 8 + buffer.readUInt32LE(4);
+    return logicalEnd <= buffer.length ? buffer.subarray(logicalEnd) : Buffer.alloc(0);
+  }
+  if (mimeType === PDF_TYPE) {
+    const eof = buffer.lastIndexOf(Buffer.from('%%EOF'));
+    return eof >= 0 ? buffer.subarray(eof + 5) : Buffer.alloc(0);
+  }
+  return Buffer.alloc(0);
+}
+
+// Compressed images and C2PA/JUMBF metadata can contain arbitrary two-byte
+// sequences such as "MZ" by chance. Treat an executable signature as a
+// polyglot only at byte zero or in data appended after the format's logical
+// end marker; never scan compressed image payloads as if they were files.
+function findEmbeddedExecutable(buffer: Buffer, mimeType: string): string | null {
+  const trailing = bytesAfterLogicalEnd(buffer, mimeType);
   for (const sig of EXECUTABLE_SIGNATURES) {
-    if (buffer.indexOf(Buffer.from(sig.bytes)) !== -1) return sig.reason;
+    const bytes = Buffer.from(sig.bytes);
+    if (buffer.subarray(0, bytes.length).equals(bytes) || trailing.indexOf(bytes) !== -1) return sig.reason;
   }
   return null;
 }
@@ -129,7 +152,7 @@ export interface ContentThreatFinding {
 }
 
 export function scanBufferForThreats(buffer: Buffer, mimeType: string): ContentThreatFinding | null {
-  const embedded = findEmbeddedExecutable(buffer);
+  const embedded = findEmbeddedExecutable(buffer, mimeType);
   if (embedded) return { reason: embedded, detail: embedded };
 
   // Share one buffer→string conversion between the text-based checks below.

@@ -888,6 +888,7 @@ export function inventoryCorrectionFieldFor(message: string, outcomeKey?: string
 function inventoryCorrectionField(message: string): InventoryCorrectionField | null {
   // "rename" is unambiguous. The bare noun "name" is checked last because an item's own title can contain it.
   if (/\brename\b/i.test(message)) return 'name';
+  if (/\b(?:move|relocate)\b.{0,80}\b(?:to|into)\b/i.test(message)) return 'roomId';
   if (/\breplacement\b.{0,12}\b(?:cost|price|value)\b/i.test(message)) return 'replacementCostCents';
   if (/\b(?:purchase[d]?|bought)\b.{0,12}\b(?:cost|price|amount)\b/i.test(message)) return 'purchaseCostCents';
   if (/\binstall(?:ed|ation)?\b/i.test(message)) return 'installedOn';

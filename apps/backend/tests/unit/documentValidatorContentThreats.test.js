@@ -42,7 +42,7 @@ function createRes() {
 }
 
 test('scanBufferForThreats flags an embedded PE executable inside an otherwise-valid buffer', () => {
-  const buffer = Buffer.concat([PDF_HEADER, Buffer.from('some content'), Buffer.from([0x4d, 0x5a, 0x90, 0x00])]);
+  const buffer = Buffer.concat([PDF_HEADER, Buffer.from('some content\n%%EOF'), Buffer.from([0x4d, 0x5a, 0x90, 0x00])]);
   const finding = scanBufferForThreats(buffer, 'application/pdf');
   assert.ok(finding);
   assert.equal(finding.reason, 'EMBEDDED_PE_EXECUTABLE');
@@ -78,8 +78,26 @@ test('scanBufferForThreats does not apply PDF-only keyword checks to non-PDF fil
   assert.equal(scanBufferForThreats(buffer, 'image/jpeg'), null);
 });
 
+test('scanBufferForThreats ignores executable-like bytes inside a valid PNG compressed payload', () => {
+  const buffer = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from('compressed bytes may contain MZ and \x7fELF by chance'),
+    Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0]),
+  ]);
+  assert.equal(scanBufferForThreats(buffer, 'image/png'), null);
+});
+
+test('scanBufferForThreats rejects an executable appended after a PNG IEND chunk', () => {
+  const buffer = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0]),
+    Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
+  ]);
+  assert.equal(scanBufferForThreats(buffer, 'image/png')?.reason, 'EMBEDDED_PE_EXECUTABLE');
+});
+
 test('validateDocumentUpload rejects an upload whose content trips a threat heuristic and audit-logs it', () => {
-  const maliciousBuffer = Buffer.concat([PDF_HEADER, Buffer.from([0x4d, 0x5a, 0x90, 0x00])]);
+  const maliciousBuffer = Buffer.concat([PDF_HEADER, Buffer.from('%%EOF'), Buffer.from([0x4d, 0x5a, 0x90, 0x00])]);
   const req = {
     file: {
       buffer: maliciousBuffer,

@@ -19,7 +19,7 @@ test('fresh phrasings: at least 90% reach the right operation end to end, and no
   assert.ok(hits / total >= 0.9, `fresh-phrasing recall ${hits}/${total}: ${misses.join(' | ')}`);
 });
 
-test('an uncertified rule may start only the closed set of confirmation-gated proposal operations (the three maintenance writes, the inventory add, the room add, the room rename, the warranty edit, the purchase date, the habit update and the three closing-task writes); it never claims a turn finally and never starts any other write', () => {
-  assert.deepEqual(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'ROOM_CREATE', 'ROOM_RENAME', 'WARRANTY_UPDATE', 'PROPERTY_PURCHASE_DATE_SET', 'HOME_HABIT_UPDATE', 'BUYER_TASK_CREATE', 'BUYER_TASK_COMPLETE', 'BUYER_TASK_UPDATE'].map(isProvisionalProposalOperation), Array(12).fill(true));
-  for (const other of ['ROOM_DELETE', 'HOME_RECORD_DELETE', 'INVENTORY_ITEM_CORRECT', 'EXPENSE_DELETE', 'MAINTENANCE_STATUS', 'GROUNDED_GUIDANCE']) assert.equal(isProvisionalProposalOperation(other), false, other);
+test('an uncertified rule may start only the closed set of confirmation-gated proposal operations; it never claims a turn finally and never starts any other write', () => {
+  assert.deepEqual(['MAINTENANCE_TASK_CREATE', 'MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK_COMPLETE', 'INVENTORY_ITEM_CREATE', 'INVENTORY_ITEM_CORRECT', 'ROOM_CREATE', 'ROOM_RENAME', 'WARRANTY_UPDATE', 'PROPERTY_PURCHASE_DATE_SET', 'HOME_HABIT_UPDATE', 'BUYER_TASK_CREATE', 'BUYER_TASK_COMPLETE', 'BUYER_TASK_UPDATE'].map(isProvisionalProposalOperation), Array(13).fill(true));
+  for (const other of ['ROOM_DELETE', 'HOME_RECORD_DELETE', 'EXPENSE_DELETE', 'MAINTENANCE_STATUS', 'GROUNDED_GUIDANCE']) assert.equal(isProvisionalProposalOperation(other), false, other);
 });
