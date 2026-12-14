@@ -121,6 +121,11 @@ function isTransientGeminiError(e: any) {
   return code === 429 || code === 500 || code === 503;
 }
 
+export const ROOM_SCAN_ANALYSIS_UNAVAILABLE = {
+  code: 'ROOM_SCAN_ANALYSIS_UNAVAILABLE',
+  message: 'Your photos were accepted, but AI analysis is temporarily unavailable. Please try the scan again.',
+} as const;
+
 export class RoomScanService {
   private maxImages = envInt('INVENTORY_ROOM_SCAN_MAX_IMAGES', 10);
   private maxImageBytes = envInt('INVENTORY_ROOM_SCAN_MAX_IMAGE_MB', 6) * 1024 * 1024;
@@ -387,7 +392,7 @@ export class RoomScanService {
     });
     if (!room) throw new APIError('Room not found', 404, 'ROOM_NOT_FOUND');
 
-    const provider = getRoomScanProvider();
+    const configuredProvider = String(process.env.ROOM_SCAN_PROVIDER || 'gemini').toLowerCase();
 
     const session = await prisma.inventoryRoomScanSession.create({
       data: {
@@ -395,13 +400,16 @@ export class RoomScanService {
         roomId: args.roomId,
         userId: args.userId,
         status: 'PROCESSING',
-        provider: provider.name,
+        provider: configuredProvider,
         expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
       },
       select: { id: true },
     });
 
     try {
+      // Resolve the provider only after the durable session exists. Configuration
+      // and upstream failures must still return the session required by the API contract.
+      const provider = getRoomScanProvider();
       const images = await this.preprocessImages(args.files);
 
       const s3Info = await this.uploadToS3IfConfigured({
@@ -594,13 +602,37 @@ export class RoomScanService {
 
       const imagesOut = await this.listSessionImages({ sessionId: session.id });
 
-      return { sessionId: session.id, drafts, images: imagesOut };
+      return { sessionId: session.id, status: 'COMPLETE' as const, drafts, images: imagesOut };
     } catch (e: any) {
+      logger.error({
+        sessionId: session.id,
+        propertyId: args.propertyId,
+        roomId: args.roomId,
+        provider: configuredProvider,
+        errorCode: e?.code,
+        statusCode: e?.statusCode || e?.status || e?.response?.status,
+        message: e?.message,
+      }, '[room-scan][analysis-unavailable]');
+
       await prisma.inventoryRoomScanSession.update({
         where: { id: session.id },
-        data: { status: 'FAILED', error: e?.message || 'Room scan failed' },
+        data: { status: 'FAILED', error: ROOM_SCAN_ANALYSIS_UNAVAILABLE.message },
       });
-      throw e;
+
+      let images: any[] = [];
+      try {
+        images = await this.listSessionImages({ sessionId: session.id });
+      } catch (imageError: any) {
+        logger.warn({ sessionId: session.id, message: imageError?.message }, '[room-scan][failed-images-unavailable]');
+      }
+
+      return {
+        sessionId: session.id,
+        status: 'FAILED' as const,
+        drafts: [],
+        images,
+        warning: ROOM_SCAN_ANALYSIS_UNAVAILABLE,
+      };
     }
   }
 

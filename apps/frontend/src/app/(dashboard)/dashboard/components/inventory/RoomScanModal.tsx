@@ -154,6 +154,18 @@ export default function RoomScanModal({
       // Phase 3 optional inline images
       setScanImages(safeArray((result as any)?.images));
 
+      if ((result as any)?.status === 'FAILED') {
+        const warning = (result as any)?.warning;
+        setDrafts([]);
+        setSelected({});
+        setError(
+          typeof warning?.message === 'string'
+            ? warning.message
+            : 'Your photos were accepted, but AI analysis is temporarily unavailable. Please try the scan again.'
+        );
+        return;
+      }
+
       const inlineDrafts = safeArray((result as any)?.drafts);
       if (inlineDrafts.length > 0) {
         setDrafts(inlineDrafts);

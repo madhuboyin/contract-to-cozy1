@@ -70,6 +70,7 @@ Copy code
   "success": true,
   "data": {
     "sessionId": "uuid",
+    "status": "COMPLETE",
     "drafts": [
       {
         "id": "uuid",
@@ -77,9 +78,18 @@ Copy code
         "category": "FURNITURE",
         "confidence": 0.65
       }
-    ]
+    ],
+    "images": []
   }
 }
+```
+
+If image intake succeeds but the configured vision provider cannot complete the
+analysis, the endpoint still returns the durable session with `status:
+"FAILED"`, an empty `drafts` array, and a structured warning with code
+`ROOM_SCAN_ANALYSIS_UNAVAILABLE`. The client keeps the photos available for a
+retry and must not create placeholder or fabricated inventory drafts.
+
 Behavior
 
 Always returns a sessionId

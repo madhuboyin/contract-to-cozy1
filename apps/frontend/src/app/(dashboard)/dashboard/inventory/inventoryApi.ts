@@ -497,8 +497,17 @@ export async function startRoomScanAi(propertyId: string, roomId: string, files:
 
   return {
     sessionId: typeof sessionId === 'string' ? sessionId : null,
+    status: payload?.status === 'FAILED' ? 'FAILED' : 'COMPLETE',
     drafts: Array.isArray(drafts) ? drafts : [],
-  } as { sessionId: string | null; drafts: any[] };
+    images: Array.isArray(payload?.images) ? payload.images : [],
+    warning: payload?.warning && typeof payload.warning === 'object' ? payload.warning : null,
+  } as {
+    sessionId: string | null;
+    status: 'COMPLETE' | 'FAILED';
+    drafts: any[];
+    images: any[];
+    warning: { code?: string; message?: string } | null;
+  };
 }
 
 

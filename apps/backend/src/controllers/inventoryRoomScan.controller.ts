@@ -41,8 +41,10 @@ export async function startRoomScan(req: CustomRequest, res: Response, next: Nex
       success: true,
       data: {
         sessionId: out.sessionId,
+        status: out.status,
         drafts: out.drafts || [],
         images: (out as any).images || [],
+        warning: 'warning' in out ? out.warning : undefined,
       },     
     });
   } catch (err) {
