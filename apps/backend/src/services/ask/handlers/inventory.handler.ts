@@ -40,6 +40,7 @@ import { staleSuggestedActionResult } from '../suggestedActions/staleSuggestedAc
 import { resolveTypedActionTarget } from '../suggestedActions/typedTarget';
 import { DEFAULT_CANDIDATE_SIGNALS, DEFAULT_CANDIDATE_TRAITS, type SuggestedNextActionCandidate } from '../suggestedActions/suggestedNextActionCandidate';
 import { diffEditorValues, editorToGroupSchema, readEditorAnswer, type RecordEditorDescriptor, type RecordEditorField } from '../recordEditor/recordEditor.contract';
+import { requestedRoomName, roomNameMatches } from '../support/roomScope';
 
 export const inventoryService = new InventoryService();
 
@@ -321,9 +322,11 @@ async function inventoryLookupCore(
   const incompleteFocus = refinement ? refinement.status === 'INCOMPLETE' : isIncompleteInventoryRequest(message);
   const lifecycleFocus = refinement ? refinement.status === 'LIFECYCLE' : /\b(?:end of life|nearing (?:replacement|expiry)|expir(?:e|y|ing)|oldest systems?)\b/i.test(message);
   const categoryFilter = refinement ? refinement.category : detectInventoryCategory(message);
+  const missingSerialFocus = !refinement && /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i.test(message);
   // The order: a refinement keeps or changes it; a fresh question may name one ("show my appliances oldest first"); otherwise as recorded.
   const ordering = refinement ? refinement.ordering : (orderingFromWords(INVENTORY_ORDERINGS, message) ?? INVENTORY_DEFAULT_ORDERING);
   const specific = refinement ? undefined : findSpecificInventoryAlias(message);
+  const roomScope = refinement ? null : requestedRoomName(message, allItems.map((item) => item.room?.name));
   // "The item details in each room" asks for every item, grouped by room, not for the items whose text happens to contain the word "room".
   const eachRoomFocus = !refinement && !specific && EACH_ROOM_PATTERN.test(message);
   // The declared "View this item" action sends `Show inventory item "<name>"`: resolve that quoted name exactly instead of
@@ -367,6 +370,12 @@ async function inventoryLookupCore(
     matches = outcome.items;
     attributeOutcome = outcome;
   }
+
+  // A named room is an intersection with every other inventory selector. It is
+  // never merely another search token, and an unrecorded room yields no match
+  // instead of leaking an item from a different location.
+  if (roomScope) matches = matches.filter((item) => roomNameMatches(item.room?.name, roomScope));
+  if (missingSerialFocus) matches = matches.filter((item) => !item.serialNumber?.trim() && !item.serialNo?.trim());
 
   if (incompleteFocus) {
     matches = matches.filter((item) => inventoryMissingFacts(item).length > 0)

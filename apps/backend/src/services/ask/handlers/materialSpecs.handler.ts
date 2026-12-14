@@ -13,6 +13,7 @@ import { MATERIAL_CATEGORY_LABELS } from '../support/materialSpecEditor';
 import { MATERIAL_SPEC_STATE_ACTION_IDS, MATERIAL_SPEC_STATE_MESSAGES, materialSpecDeletable } from '../support/materialSpecStateCommand';
 import { humanDate } from '../askFormatting';
 import { MATERIAL_SPECS_SHOW_ALL_ACTION_ID, MATERIAL_SPECS_SHOW_ALL_MESSAGE, materialCategoryFromMessage, materialSearchTerm } from '../support/materialSpecSearch';
+import { requestedRoomName, roomNameMatches } from '../support/roomScope';
 
 const materialSpecService = new MaterialSpecService();
 
@@ -156,8 +157,13 @@ async function materialSpecsResult(propertyId: string, canAdd: boolean, message 
       : materialSpecService.listSpecs(propertyId, category ? { category: category as never } : {}),
     materialSpecService.listExports(propertyId),
   ]);
+  const roomScope = requestedRoomName(message, view.specs.map((spec) => spec.room?.name));
+  const scopedView = roomScope
+    ? { ...view, specs: view.specs.filter((spec) => roomNameMatches(spec.room?.name, roomScope)), hasMore: false }
+    : view;
   const categoryLabel = category ? (MATERIAL_CATEGORY_LABELS as Record<string, string>)[category] ?? category.toLowerCase() : null;
-  return materialSpecsFromView(view, propertyId, canAdd, exportRows as unknown as MaterialExportRow[], new Date(), term ? { term } : categoryLabel ? { term: categoryLabel.toLowerCase(), category: true } : null);
+  const search = term ? { term } : categoryLabel ? { term: categoryLabel.toLowerCase(), category: true } : roomScope ? { term: roomScope } : null;
+  return materialSpecsFromView(scopedView, propertyId, canAdd, exportRows as unknown as MaterialExportRow[], new Date(), search);
 }
 
 registerCapabilityHandler('material-specs.list', async (envelope, deps) => {

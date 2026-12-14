@@ -79,10 +79,12 @@ function matchesMagicBytes(buffer: Buffer, mimeType: string): boolean {
 }
 
 function hasSvgSignature(buffer: Buffer): boolean {
-  // Detect SVG regardless of declared MIME type: look for the XML/SVG doctype
-  // in the first 512 bytes (after optional BOM / whitespace).
-  const head = buffer.slice(0, 512).toString('utf8').trimStart().toLowerCase();
-  return head.startsWith('<?xml') || head.startsWith('<svg') || head.includes('<svg ');
+  // SVG is a text format, so its document marker must be at the beginning after
+  // an optional UTF-8 BOM/whitespace. Binary formats can legitimately contain
+  // an embedded SVG thumbnail in metadata (notably C2PA PNGs); scanning anywhere
+  // in their first bytes falsely rejects the otherwise-valid image.
+  const head = buffer.slice(0, 512).toString('utf8').replace(/^\uFEFF/, '').trimStart().toLowerCase();
+  return head.startsWith('<?xml') || head.startsWith('<svg');
 }
 
 // ---------------------------------------------------------------------------

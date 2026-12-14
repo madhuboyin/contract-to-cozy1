@@ -18,6 +18,8 @@ import { APIError } from '../../../middleware/error.middleware';
 import { humanDate, money } from '../askFormatting';
 import { ensurePropertyAccess, MAX_RESULT_ITEMS } from '../askHandlerSupport';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { EACH_ROOM_PATTERN } from '../support/inventoryRoomGrouping';
+import { requestedRoomName, roomNameMatches } from '../support/roomScope';
 
 const COVERAGE_GROUP_LABELS: Record<CoverageReviewGroup, string> = {
   NO_COVERAGE: 'No coverage confirmed',
@@ -41,7 +43,10 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   const expiryFocus = /\b(?:expire|expiring|expiry|renewal)\b/i.test(message);
   const evidenceFocus = /\b(?:evidence|document|proof)\b/i.test(message);
   const largestFocus = /\b(?:largest|highest|biggest|most exposure|expensive|high[ -]?value)\b/i.test(message);
-  const scopedItems = inventoryItemId ? allItems.filter((item) => item.inventoryItemId === inventoryItemId) : allItems;
+  const roomScope = inventoryItemId ? null : requestedRoomName(message, allItems.map((item) => item.roomName));
+  const scopedItems = inventoryItemId
+    ? allItems.filter((item) => item.inventoryItemId === inventoryItemId)
+    : roomScope ? allItems.filter((item) => roomNameMatches(item.roomName, roomScope)) : allItems;
   const focused = (expiryFocus
     ? scopedItems.filter((item) => item.group === 'EXPIRED' || item.group === 'EXPIRING_SOON')
     : evidenceFocus
@@ -93,35 +98,40 @@ async function coverageResult(userId: string, propertyId: string, message: strin
     expectedContextVersion: evaluation.contextVersion,
   }] : [];
 
-  const grouped = new Map<CoverageReviewGroup, typeof focused>();
-  for (const item of focused) grouped.set(item.group, [...(grouped.get(item.group) ?? []), item]);
+  const groupByRoom = EACH_ROOM_PATTERN.test(message);
+  const grouped = new Map<string, typeof focused>();
+  for (const item of focused) {
+    const key = groupByRoom ? item.roomName ?? 'Not assigned to a room' : item.group;
+    grouped.set(key, [...(grouped.get(key) ?? []), item]);
+  }
   const groupOrder: CoverageReviewGroup[] = ['NO_COVERAGE', 'COVERAGE_UNCLEAR', 'EXPIRED', 'EXPIRING_SOON', 'EVIDENCE_MISSING'];
-  const sections = groupOrder.flatMap((group) => {
+  const sectionKeys = groupByRoom ? [...grouped.keys()].sort() : groupOrder;
+  const sections = sectionKeys.flatMap((group) => {
     const records = grouped.get(group) ?? [];
     if (!records.length) return [];
     return [{
-      id: group.toLowerCase(), title: COVERAGE_GROUP_LABELS[group], count: records.length,
+      id: group.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: groupByRoom ? group : COVERAGE_GROUP_LABELS[group as CoverageReviewGroup], count: records.length,
       items: records.slice(0, MAX_RESULT_ITEMS).map((item) => ({
         // An inventory item opens as the inline record (entityType), not as a link to the desktop inventory page.
-        id: item.inventoryItemId, title: item.itemName, entityType: 'INVENTORY_ITEM', description: item.detail, status: group,
+        id: item.inventoryItemId, title: item.itemName, entityType: 'INVENTORY_ITEM', description: item.detail, status: item.group,
         meta: [
           item.roomName ?? item.itemCategory?.toLowerCase().replace(/_/g, ' ') ?? 'Home inventory',
           item.exposureCents == null
             ? 'Replacement value not recorded'
             : `${new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency, maximumFractionDigits: 0 }).format(item.exposureCents / 100)} ${item.replacementValueSource === 'ESTIMATED' ? 'estimated' : 'recorded'} exposure`,
-          item.expiryDate ? `${group === 'EXPIRED' ? 'Expired' : 'Expires'} ${humanDate(item.expiryDate)}` : null,
+          item.expiryDate ? `${item.group === 'EXPIRED' ? 'Expired' : 'Expires'} ${humanDate(item.expiryDate)}` : null,
           item.coverageSources.length ? item.coverageSources.join(' + ') : 'No linked policy or warranty',
           item.missingContext.length ? `Needs: ${item.missingContext.map(coverageContextLabel).join(', ')}` : null,
         ].filter((value): value is string => Boolean(value)),
         href: null,
         actions: access.role === HouseholdRole.VIEWER ? undefined : [{
           id: 'edit-item-coverage',
-          label: group === 'NO_COVERAGE' || group === 'COVERAGE_UNCLEAR' ? 'Add coverage' : 'Update coverage',
+          label: item.group === 'NO_COVERAGE' || item.group === 'COVERAGE_UNCLEAR' ? 'Add coverage' : 'Update coverage',
           message: `Update the coverage information for "${item.itemName}".`,
           style: 'PRIMARY' as const,
           interactionType: 'MUTATE_RECORD' as const,
           operationId: 'COVERAGE_GAPS' as const,
-        }, ...(group === 'NO_COVERAGE' || group === 'EXPIRED' || group === 'EXPIRING_SOON' ? [{
+        }, ...(item.group === 'NO_COVERAGE' || item.group === 'EXPIRED' || item.group === 'EXPIRING_SOON' ? [{
           id: COVERAGE_ITEM_ANALYSIS_ACTION_ID, label: 'Is coverage worth it?', message: COVERAGE_ITEM_ANALYSIS_MESSAGE, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const,
           operationId: 'COVERAGE_ANALYSIS_RUN' as const, actionId: COVERAGE_ITEM_ANALYSIS_ACTION_ID, entityType: 'INVENTORY_ITEM', entityId: item.inventoryItemId,
         }] : [])],

@@ -1330,6 +1330,7 @@ const inventoryItemCorrectPattern = new RegExp(
   + String.raw`|(?!.*\b(?:task|checklist|reminder|maintenance|event|warranty|document|project|journey|room)\b)(?:\b(?:correct|fix|change|update|edit|set)\b.{0,40}\bname\b.{0,60}\b(?:inventory|appliance)\b|\b(?:inventory|appliance)\b.{0,60}\b(?:correct|fix|change|update|edit)\b.{0,30}\bname\b|\brename\b.{0,60}\b(?:inventory|appliance)\b|\b(?:inventory|appliance)\b.{0,60}\brename\b)`,
   'i',
 );
+const inventoryFieldWrongPattern = /\b(?:install(?:ed|ation)?|purchase[d]?|last[- ]serviced|service[d]?)\s+date\b.{0,45}\b(?:on|for)\b.{0,70}\b(?:furnace|air conditioner|heat pump|boiler|refrigerator|fridge|water heater|washer|dryer|dishwasher|appliance|inventory item)\b.{0,30}\b(?:is wrong|is incorrect|needs? correction|needs? updating)\b/i;
 // Free-text inventory creation is intentionally deterministic rather than fuzzy: require an explicit write verb at
 // the start, exclude other governed record types and detail-correction nouns, then let the handler resolve the room
 // against this property's canonical room list. The handler never treats arbitrary trailing text as a room.
@@ -1773,6 +1774,9 @@ const explicitCapabilityPattern = /\b(?:tool|something (?:available|to help)|any
 const snoozeDeferWording = /\b(?:snooz\w*|defer\w*|postpon\w*)\b/i;
 // "Which appliances have no serial number / warranty" filters inventory on a missing field; that is a computed data-point read, not the inventory list.
 const missingFieldFilterWording = /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?(?:serial|model|warrant(?:y|ies)|receipts?|photos?)\b/i;
+const inventoryMissingSerialListPattern = /\b(?:which|show|list|what)\b.{0,45}\b(?:appliances?|inventory items?)\b.{0,35}\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i;
+const inventoryRoomCountPattern = /\bhow many\b.{0,45}\b(?:inventory items?|appliances?|items?)\b.{0,25}\b(?:in|inside)\b.{0,20}\b(?:kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i;
+const inventoryMoveRoomPattern = /^\s*(?:please\s+)?(?:move|relocate)\b.{0,80}\b(?:to|into)\s+(?:my |our |the )?(?:kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i;
 // A request to change settings is a command, not the settings overview.
 const settingsChangeWording = /^\s*(?:please\s+)?(?:change|update|set|turn|enable|disable|edit|switch)\b/i;
 const capabilityPattern = /\b(what can you do|features? available|what features? (?:are|do you have|exist)|tool|something available|what can help|do you have(?!.{0,30}\babout\b)|help me with|refinanc|sell.*rent|compare.{0,40}(?:quotes?|bids?|proposals?|estimates?)|organize.{0,40}(?:records?|documents?|paperwork)|track.{0,40}(?:permits?|projects?)|plan.{0,40}(?:renovation|remodel|replacement)|savings?|rebates?|monitor)\b/i;
@@ -1995,7 +1999,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     if (/\bfor\s+(?:this\s+)?inventory\s+item\b/i.test(message)) return resolved('INVENTORY_ITEM_CORRECT', 0.99, 'DET_INVENTORY_ITEM_CORRECT_01');
     return resolved('INVENTORY_LOOKUP', 0.99, 'DET_INVENTORY_LOOKUP_01');
   }
-  if (inventoryItemCorrectPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((inventoryItemCorrectPattern.test(message) || inventoryFieldWrongPattern.test(message) || inventoryMoveRoomPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('INVENTORY_ITEM_CORRECT', 0.97, 'DET_INVENTORY_ITEM_CORRECT_02');
   }
   // "Add $500 to my reserve fund", "recalculate my reserve plan", "use the conservative posture" and "change my reserve plan" are requests to the
@@ -2148,6 +2152,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('COVERAGE_COMPARISON_STATUS', 0.96, 'DET_COVERAGE_COMPARISON_STATUS_01');
   }
   // Query shapes 4-6 (filter, top-k, aggregate) over warranties, policies, inventory and claims are computed by the generic reader; the lookups below only list, so they could not honor the predicate. Maintenance tasks keep their own status operation.
+  if ((inventoryMissingSerialListPattern.test(message) || inventoryRoomCountPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');
   // A detail only the data point can give (a buyer task or milestone, a sale item, a record version, a claim's amounts, number or children) is not answered by any list operation: "what is the status of my buyer task" must not
   // be read as a MAINTENANCE question. These entities have no dedicated read operation of their own, so the compound-cue point wins here.

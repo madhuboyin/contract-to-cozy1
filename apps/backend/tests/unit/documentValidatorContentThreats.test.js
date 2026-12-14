@@ -26,6 +26,7 @@ require.cache[loggerPath] = {
 const {
   scanBufferForThreats,
   validateDocumentUpload,
+  validateImageUpload,
   validatePdfUpload,
 } = require('../../src/utils/documentValidator.util.ts');
 
@@ -115,4 +116,34 @@ test('validatePdfUpload allows a clean PDF through to next()', () => {
   validatePdfUpload(req, res, () => { nextCalled = true; });
 
   assert.equal(nextCalled, true);
+});
+
+test('validateImageUpload allows a valid PNG with an embedded C2PA SVG metadata icon', () => {
+  const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const buffer = Buffer.concat([
+    pngMagic,
+    Buffer.alloc(80),
+    Buffer.from('jumbf c2pa manifest image/svg+xml <svg viewBox="0 0 16 16"></svg>'),
+  ]);
+  const req = { file: { buffer, mimetype: 'image/png', originalname: 'room-scan.png', size: buffer.length }, ip: '127.0.0.1' };
+  const res = createRes();
+  let nextCalled = false;
+
+  validateImageUpload(req, res, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, true);
+  assert.equal(res.statusCode, 200);
+});
+
+test('validateImageUpload still rejects textual SVG disguised as PNG', () => {
+  const buffer = Buffer.from('\uFEFF  <svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  const req = { file: { buffer, mimetype: 'image/png', originalname: 'fake.png', size: buffer.length }, ip: '127.0.0.1' };
+  const res = createRes();
+  let nextCalled = false;
+
+  validateImageUpload(req, res, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 400);
+  assert.match(res.payload.message, /SVG/);
 });
