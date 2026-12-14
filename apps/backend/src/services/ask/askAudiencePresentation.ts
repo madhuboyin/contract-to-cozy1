@@ -113,7 +113,7 @@ function lifecycleFraming(ownershipState: OnboardingOwnershipState | null): stri
 }
 
 // The ownership-stage sentence ("For an established home, this guidance emphasizes…") frames advice. A lookup ("what is in my kitchen"), a status read or an
-// honest "not recorded" answer is not advice, so it carries no such sentence; unknown ownership still gets the general-guidance notice.
+// honest "not recorded" answer is not advice, so it carries no such sentence; nor the unknown-stage notice.
 const FRAMED_FAMILIES = new Set(['DECISION_ANALYSIS', 'GENERAL_HOME_GUIDANCE', 'WORKFLOW_GUIDANCE']);
 export function isLifecycleFramingAnswer(operationId: AskOperationId | null | undefined, result: AskOperationResult): boolean {
   if (!operationId) return true;
@@ -139,8 +139,9 @@ export function applyAskAudiencePresentation(input: {
   operationId?: AskOperationId | null;
 }): AskOperationResult {
   const ownershipState = input.journeyContext?.ownershipState ?? null;
-  const framing = input.lifecycleFramingEnabled === false ? ''
-    : ownershipState && !isLifecycleFramingAnswer(input.operationId, input.result) ? '' : lifecycleFraming(ownershipState);
+  // Browser run 2026-12-14 (UH-03): a room list said "This is general home guidance because the ownership stage has not been confirmed". A lookup
+  // is not guidance whatever the stage, so the unknown-stage notice follows the same rule as the known-stage sentence.
+  const framing = input.lifecycleFramingEnabled === false || !isLifecycleFramingAnswer(input.operationId, input.result) ? '' : lifecycleFraming(ownershipState);
   const filteredBlocks = input.result.blocks
     .filter((block) => blockAllowed(block, input.householdRole))
     .map((block) => filterBlockActions(block, input.householdRole));

@@ -899,6 +899,19 @@ export function roomRenameConfirmation(room: { id: string; name: string }, field
   };
 }
 
+const GENERIC_ROOM_WORDS = new Set(['room', 'area', 'space', 'other']);
+/** Rooms whose kind the message names: the room type ("bedroom") or the last word of its name ("Guest bedroom"). */
+export function roomsOfNamedKind<T extends { name: string; type: unknown }>(message: string, rooms: readonly T[]): T[] {
+  const text = ` ${message.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  // "room", "area" and "space" name no kind: "Rename this room" is not about every room called "… Room".
+  const said = (word: string) => Boolean(word) && !GENERIC_ROOM_WORDS.has(word) && (text.includes(` ${word} `) || text.includes(` ${word}s `));
+  return rooms.filter((room) => {
+    const typeWord = String(room.type ?? '').toLowerCase().replace(/_/g, ' ').trim();
+    const lastNameWord = room.name.toLowerCase().trim().split(/\s+/).pop() ?? '';
+    return said(typeWord) || said(lastNameWord);
+  });
+}
+
 async function roomRenameResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (isRoomDeleteMessage(message)) return roomDeleteResult(userId, propertyId, launchContext);
@@ -919,19 +932,27 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   // BICC-1D.n: which room is read from the part of the request that says WHICH room, so a new name that contains another room's name ("Rename the Bedroom to Primary Bedroom") is not ambiguous.
   const request = roomRenameRequestFromMessage(message);
   const roomRows = rooms.map((room) => ({ ...room, title: room.name }));
-  const selected = (request.newName ? exactEntityMatch(roomRows, request.subject, launchContext) : null) ?? exactEntityMatch(roomRows, message, launchContext);
+  const matched = (request.newName ? exactEntityMatch(roomRows, request.subject, launchContext) : null) ?? exactEntityMatch(roomRows, message, launchContext);
+  // Browser run 2026-12-14 (RI-15): "Rename the bedroom" with two bedrooms listed all five rooms and asked for the exact name to be retyped. Rooms of
+  // the kind the message names ("bedroom") are offered when two or more match, each with its own action, so the homeowner picks one. A partial
+  // name match is not a choice then: "the bedroom" is not "Guest bedroom" when "Primary suite" is a bedroom too.
+  const kindMatches = roomsOfNamedKind(request.newName ? request.subject : message, rooms);
+  const namedInFull = (room: { name: string }) => ` ${message.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${room.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `);
+  const selected = matched && !launchContext?.entityId && kindMatches.length >= 2 && kindMatches.some((room) => room.id === matched.id) && !namedInFull(matched) ? null : matched;
   if (!selected) {
-    const sections = [{ id: 'rooms', title: 'Rooms', count: sourceTotal, items: rooms.slice(0, 20).map((room) => ({
-      id: room.id, title: room.name, description: null, meta: [readablePropertyValue(room.type)], status: null, href: null,
+    const offered = kindMatches.length >= 2 ? kindMatches : rooms;
+    const rowAction = roomRenameItemActions(true)?.filter((action) => action.id === (field === 'name' ? 'rename-room' : `correct-room-${field}`));
+    const sections = [{ id: 'rooms', title: kindMatches.length >= 2 ? 'Matching rooms' : 'Rooms', count: offered === rooms ? sourceTotal : offered.length, items: offered.slice(0, 20).map((room) => ({
+      id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', meta: [readablePropertyValue(room.type)], status: null, href: null, actions: rowAction,
     })) }];
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'ROOM_TARGET_REQUIRED',
       ...durableFreeTextClarification('ROOM_RENAME', `Which room should Ask ${field === 'name' ? 'rename' : `change the ${ROOM_CORRECTION_FIELDS[field].label} of`}? Use its exact current name.`),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'room-selection', title: field === 'name' ? 'Choose the room to rename' : `Choose the room whose ${ROOM_CORRECTION_FIELDS[field].label} to change`,
-        description: 'Use the exact room name in your next message; nothing has changed.',
+        description: kindMatches.length >= 2 ? `More than one room matches. Choose one, or say its name; nothing has changed.` : 'Choose a room, or say its name; nothing has changed.',
         sections,
-        collection: collectionDescriptor({ sourceTotal, fetchedCount: rooms.length, sections, nextPageAvailable: false }),
+        collection: collectionDescriptor({ sourceTotal: offered === rooms ? sourceTotal : offered.length, fetchedCount: offered.length, sections, nextPageAvailable: false }),
         actions: [],
       }],
       suggestions: [],

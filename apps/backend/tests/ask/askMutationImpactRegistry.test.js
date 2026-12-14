@@ -134,13 +134,22 @@ test('an answer whose refresh fails or returns the old answer is marked stale, k
     const { value, scope } = await reconciliation.runInReconciliationScope(() => executeOperation.reconcileAskExecutionSideEffects('u1', writer, {}, refresher({ a: behaviour })));
     assert.deepEqual(value.refreshedExecutions, [], behaviour);
     assert.deepEqual(value.staleExecutionIds, ['a'], behaviour);
-    assert.equal(value.attemptedAndFailed, true, behaviour);
+    // Browser run 2026-12-14: a sibling that is marked stale is shown on screen as possibly out of date, so the receipt carries no warning for it.
+    assert.equal(value.attemptedAndFailed, false, behaviour);
     assert.equal(updates.length, 1);
     assert.equal(updates[0].data.updatedAt.getTime(), t(1).getTime(), 'the answer keeps its updated time');
     assert.equal(updates[0].guard.getTime(), t(1).getTime(), 'a row that changed meanwhile is left alone');
     assert.deepEqual(reconciliation.staleMarkerFor(updates[0].data.parametersJson), { staleSince: updates[0].data.parametersJson.reconciliation.staleSince, becauseOperationId: 'WARRANTY_UPDATE' });
     assert.deepEqual([...scope.staleExecutionIds], ['a']);
   }
+});
+
+test('a sibling that could neither refresh nor be marked stale still puts a warning on the receipt', async () => {
+  install([row('a')]);
+  prisma.askExecution.updateMany = async () => ({ count: 0 });
+  const { value } = await reconciliation.runInReconciliationScope(() => executeOperation.reconcileAskExecutionSideEffects('u1', writer, {}, refresher({ a: 'THROW' })));
+  assert.deepEqual(value.staleExecutionIds, []);
+  assert.equal(value.attemptedAndFailed, true);
 });
 
 test('answers in other conversations are marked stale, not refreshed, newest per conversation and operation; commands are never touched', async () => {

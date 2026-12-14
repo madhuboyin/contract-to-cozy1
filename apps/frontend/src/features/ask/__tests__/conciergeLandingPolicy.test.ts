@@ -56,3 +56,16 @@ describe('Ask Cozy landing precedence', () => {
     expect(prompts.some((prompt) => prompt.question.toLowerCase().includes('refrigerator'))).toBe(false);
   });
 });
+
+// Browser run 2026-12-14 (UI-08): the panel on one item's page never offers a decision about a different item.
+describe('Ask Cozy panel on a record page', () => {
+  const washerPrompt = { id: 'inventory-decision-washer', categoryId: 'DECIDE' as const, categoryLabel: 'Decide', question: 'Should I repair or replace my Washer Dryer?', subject: { kind: 'INVENTORY_ITEM' as const, id: 'washer', label: 'Washer Dryer' }, context: { entityType: 'INVENTORY_ITEM', entityId: 'washer', capabilityId: 'replace-repair' }, source: 'PERSONALIZED' as const };
+  const home = () => view({ landingSpotlight: null, decisions: { state: 'EMPTY', href: '/decisions', items: [] } as never, priorityList: { state: 'EMPTY', rankingPolicyVersion: 'v1', generatedAt: '2026-08-14T12:00:00.000Z', truncated: false, href: '/actions', items: [] } as never, featuredPrompts: [washerPrompt] });
+
+  it('leaves out a prompt about a different inventory item on an item page, and keeps it elsewhere', () => {
+    expect(visibleConciergeFeaturedPrompts(home(), { entityType: 'INVENTORY_ITEM', entityId: 'refrigerator-1' }).map((p) => p.id)).not.toContain('inventory-decision-washer');
+    expect(visibleConciergeFeaturedPrompts(home(), { entityType: 'INVENTORY_ITEM', entityId: 'washer' }).map((p) => p.id)).toContain('inventory-decision-washer');
+    expect(visibleConciergeFeaturedPrompts(home()).map((p) => p.id)).toContain('inventory-decision-washer');
+    expect(visibleConciergeFeaturedPrompts(home(), { entityType: 'PROJECT_RECORD', entityId: 'p1' }).map((p) => p.id)).toContain('inventory-decision-washer');
+  });
+});

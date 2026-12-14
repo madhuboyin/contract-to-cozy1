@@ -104,7 +104,9 @@ test('a request whose room cannot be told from the words gets one focused questi
     assert.equal(result.status, 'NEEDS_ENTITY', item.message);
     assert.equal(result.confirmation, undefined, `${item.message}: no card`);
     assert.equal(result.parameters?.roomRename, undefined, `${item.message}: no proposal parameters`);
-    assert.match(JSON.stringify(result.blocks), /Kitchen/, `${item.message}: the recorded rooms are offered`);
+    // A named kind with several rooms ("the bedroom": Guest Room and Primary Bedroom) offers just those (browser run 2026-12-14, RI-15); otherwise every recorded room.
+    if (/\bbedroom\b/i.test(item.message)) assert.deepEqual(result.blocks[0].sections[0].items.map((row) => row.id), ['r-guest', 'r-primary'], item.message);
+    else assert.match(JSON.stringify(result.blocks), /Kitchen/, `${item.message}: the recorded rooms are offered`);
   }
   assert.equal(writes.length, 0);
 });

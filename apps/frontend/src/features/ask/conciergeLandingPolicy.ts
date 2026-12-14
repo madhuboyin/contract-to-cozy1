@@ -35,8 +35,11 @@ function spotlightSubject(view: ConciergeHomeView, spotlight: ConciergeLandingSp
 /**
  * Defense in depth for cached/rolling payloads: the spotlight and discovery
  * grid cannot repeat the same entity, exact question, or contextual prompt.
+ *
+ * `pageEntity`: the record the current page is about (the panel's route context). Browser run 2026-12-14 (UI-08): on the Refrigerator's
+ * page the panel offered "Should I repair or replace my Washer Dryer?". A prompt about a DIFFERENT record of the same kind is left out there.
  */
-export function visibleConciergeFeaturedPrompts(view: ConciergeHomeView): AskFeaturedPrompt[] {
+export function visibleConciergeFeaturedPrompts(view: ConciergeHomeView, pageEntity: { entityType: string; entityId: string } | null = null): AskFeaturedPrompt[] {
   const spotlight = resolveConciergeLandingSpotlight(view);
   const reservedSubjectKey = conciergeSubjectKey(spotlightSubject(view, spotlight));
   const subjectKeys = new Set<string>();
@@ -45,6 +48,7 @@ export function visibleConciergeFeaturedPrompts(view: ConciergeHomeView): AskFea
 
   const add = (prompt: AskFeaturedPrompt) => {
     if (visible.length >= 4) return;
+    if (pageEntity && prompt.context?.entityType === pageEntity.entityType && prompt.context.entityId !== pageEntity.entityId) return;
     if (spotlight?.kind === 'ATTENTION' && (
       prompt.id === `attention-${spotlight.entityId}`
       || (prompt.context?.entityType === 'HOME_ACTION' && prompt.context.entityId === spotlight.entityId)

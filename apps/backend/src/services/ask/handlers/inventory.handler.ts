@@ -103,15 +103,32 @@ export function inventoryLifecycleHorizon(now = new Date()): Date {
  * answer chips, from counts only (no model). Every number in the headline and the chips comes from the same records, so they
  * never disagree. "None missing" is said only about the records in this result and only for the facts Ask checks.
  */
+// Browser run 2026-12-14 (RI-07, FU-01): a question about one recorded field is answered as that filter, and says so.
+export type InventoryFieldFilter = 'NO_SERIAL' | 'WITH_WARRANTY' | 'WITHOUT_WARRANTY';
+const INVENTORY_FIELD_FILTER_PHRASE: Record<InventoryFieldFilter, string> = {
+  NO_SERIAL: 'no serial number recorded', WITH_WARRANTY: 'a warranty linked', WITHOUT_WARRANTY: 'no warranty linked',
+};
+const INVENTORY_WITHOUT_WARRANTY_PATTERN = /\b(?:no|without|missing|lack(?:s|ing)?|not under|not covered by)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
+const INVENTORY_WITH_WARRANTY_PATTERN = /\b(?:have|has|with|under|covered by)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
+export function inventoryWarrantyFilter(message: string): InventoryFieldFilter | null {
+  if (INVENTORY_WITHOUT_WARRANTY_PATTERN.test(message)) return 'WITHOUT_WARRANTY';
+  return INVENTORY_WITH_WARRANTY_PATTERN.test(message) ? 'WITH_WARRANTY' : null;
+}
+
 export function inventoryCalmCopy(counts: {
   matchCount: number; shownCount: number; missingCount: number; lifecycleCount: number; incompleteFocus: boolean; lifecycleFocus: boolean;
   /** The selected category, in the homeowner's words ("HVAC"), so a filtered headline says what it is about. */
   categoryLabel?: string | null;
+  /** A one-field filter the question named ("no serial number", "a warranty"): the headline states it, not a general missing-details count. */
+  fieldFilter?: InventoryFieldFilter | null;
 }): { headline: string; supportLine?: string; chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> } {
-  const { matchCount, shownCount, missingCount, lifecycleCount, incompleteFocus, lifecycleFocus, categoryLabel } = counts;
+  const { matchCount, shownCount, missingCount, lifecycleCount, incompleteFocus, lifecycleFocus, categoryLabel, fieldFilter } = counts;
   const scope = categoryLabel ? `${categoryLabel} ` : '';
   let headline: string;
-  if (incompleteFocus) {
+  if (fieldFilter) {
+    const noun = categoryLabel === 'Appliances' ? (matchCount === 1 ? 'appliance has' : 'appliances have') : `${scope}${matchCount === 1 ? 'item has' : 'items have'}`;
+    headline = `${matchCount} ${noun} ${INVENTORY_FIELD_FILTER_PHRASE[fieldFilter]}.`;
+  } else if (incompleteFocus) {
     headline = `${matchCount} ${scope}${matchCount === 1 ? 'record is' : 'records are'} missing details.`;
   } else if (lifecycleFocus) {
     headline = `${matchCount} ${scope}${matchCount === 1 ? 'item has' : 'items have'} a recorded end-of-life date in the next three years.`;
@@ -332,6 +349,8 @@ async function inventoryLookupCore(
   const qualitativeValueFocus = !refinement && /\b(?:expensive|valuable|high[ -]?value)\b/i.test(message) && !/\$|\b\d[\d,]*\b/.test(message);
   const categoryFilter = refinement ? refinement.category : detectInventoryCategory(message);
   const missingSerialFocus = !refinement && /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i.test(message);
+  const warrantyFilter = refinement || targetItemId ? null : inventoryWarrantyFilter(message);
+  const fieldFilter: InventoryFieldFilter | null = missingSerialFocus ? 'NO_SERIAL' : warrantyFilter;
   // The order: a refinement keeps or changes it; a fresh question may name one ("show my appliances oldest first"); otherwise as recorded.
   const ordering = refinement ? refinement.ordering : (orderingFromWords(INVENTORY_ORDERINGS, message) ?? INVENTORY_DEFAULT_ORDERING);
   const specific = refinement ? undefined : findSpecificInventoryAlias(message);
@@ -402,6 +421,9 @@ async function inventoryLookupCore(
   } else if (attributeFilter) {
     // The words of an attribute question ("older", "years", "poor") are not item names; the filter below decides, so no token search narrows first.
     matches = allItems;
+  } else if (fieldFilter) {
+    // "which items have a warranty", "which are missing a serial number": every item, then the field filter below; those words are not item names.
+    matches = allItems;
   } else if (roomScope && !roomlessTokens(tokens, roomScope).length) {
     // Only the room was named ("everything in the guest bedroom"): every item, then the room filter below.
     matches = allItems;
@@ -425,6 +447,7 @@ async function inventoryLookupCore(
   // instead of leaking an item from a different location.
   if (roomScope) matches = matches.filter((item) => roomNameMatches(item.room?.name, roomScope));
   if (missingSerialFocus) matches = matches.filter((item) => !item.serialNumber?.trim() && !item.serialNo?.trim());
+  if (warrantyFilter) matches = matches.filter((item) => Boolean(item.itemWarrantyId) === (warrantyFilter === 'WITH_WARRANTY'));
 
   if (incompleteFocus) {
     matches = matches.filter((item) => inventoryMissingFacts(item).length > 0)
@@ -461,7 +484,7 @@ async function inventoryLookupCore(
     };
   }
 
-  if (!matches.length && roomScope && !specific && !attributeFilter && !categoryFilter && !incompleteFocus && !lifecycleFocus && !missingSerialFocus && !roomlessTokens(tokens, roomScope).length) {
+  if (!matches.length && roomScope && !specific && !attributeFilter && !categoryFilter && !incompleteFocus && !lifecycleFocus && !fieldFilter && !roomlessTokens(tokens, roomScope).length) {
     const recorded = roomIsRecorded;
     return {
       status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_EMPTY', contextVersion: recordVersion,
@@ -480,7 +503,7 @@ async function inventoryLookupCore(
   if (!matches.length) {
     const roofOnProfile = await profileRoofAnswer(propertyId, message, recordVersion);
     if (roofOnProfile) return roofOnProfile;
-    const focus = attributeFilter ? `an inventory record that matches this (judged by ${attributeOutcome?.basis ?? 'the recorded fields'})` : incompleteFocus ? 'incomplete inventory records' : lifecycleFocus ? 'items with a recorded end-of-life date in the next three years' : 'a matching inventory record';
+    const focus = fieldFilter ? `an item with ${INVENTORY_FIELD_FILTER_PHRASE[fieldFilter]}` : attributeFilter ? `an inventory record that matches this (judged by ${attributeOutcome?.basis ?? 'the recorded fields'})` : incompleteFocus ? 'incomplete inventory records' : lifecycleFocus ? 'items with a recorded end-of-life date in the next three years' : 'a matching inventory record';
     return {
       status: 'ANSWERED', reasonCode: 'INVENTORY_MATCH_NOT_FOUND', contextVersion: recordVersion,
       blocks: [{
@@ -522,7 +545,7 @@ async function inventoryLookupCore(
   }
 
   // A refined list stays a list even at one row, so its chips (and the way back) never disappear.
-  const selectedItem = !refinement && matches.length === 1 ? matches[0] : null;
+  const selectedItem = !refinement && !fieldFilter && matches.length === 1 ? matches[0] : null;
   const lifecycleEvaluation = selectedItem
     ? await evaluateFeatureContext(propertyId, userId, {
       featureKey: 'REPAIR_REPLACE', operationKey: 'RUN_ANALYSIS', operationInput: { inventoryItemId: selectedItem.id },
@@ -554,7 +577,7 @@ async function inventoryLookupCore(
   // The answer-trust contract (askInventoryIntent) keys the list title on the words of THIS question, so a chip like "Only show HVAC
   // items" is titled "Inventory details" even when a status focus carried over from the prior view; the headline states the real scope.
   const listTitle = isIncompleteInventoryRequest(message) ? 'Incomplete inventory records' : isLifecycleInventoryRequest(message) ? 'Recorded lifecycle dates approaching' : 'Inventory details';
-  const freshCollection = !specific && !historyFocus && (genericList || eachRoomFocus || Boolean(categoryFilter) || incompleteFocus || lifecycleFocus || Boolean(attributeFilter));
+  const freshCollection = !specific && !historyFocus && (genericList || eachRoomFocus || Boolean(categoryFilter) || incompleteFocus || lifecycleFocus || Boolean(attributeFilter) || Boolean(fieldFilter));
   const collectionView = !selectedItem && (Boolean(refinement) || freshCollection);
   const activeStatus: InventoryStatusFilter = incompleteFocus ? 'INCOMPLETE' : lifecycleFocus ? 'LIFECYCLE' : 'ALL';
   const viewState = collectionView ? buildInventoryViewState(priorViewState, activeStatus, categoryFilter, ordering) : null;
@@ -568,7 +591,7 @@ async function inventoryLookupCore(
     // I-1: the calm anatomy for a list: a counted headline and chips. A single item keeps its own title and body (the calm answer shows
     // an undeclared summary as title plus plain text, so nothing is dropped). The full-record link also rides on the list (below).
     ...(selectedItem ? {} : inventoryCalmCopy({
-      matchCount: matches.length, shownCount: shown.length, incompleteFocus, lifecycleFocus, categoryLabel: categoryFilter ? INVENTORY_CATEGORY_LABELS[categoryFilter] : null,
+      matchCount: matches.length, shownCount: shown.length, incompleteFocus, lifecycleFocus, categoryLabel: categoryFilter ? INVENTORY_CATEGORY_LABELS[categoryFilter] : null, fieldFilter,
       missingCount: matches.filter((item) => inventoryMissingFacts(item).length > 0).length,
       lifecycleCount: matches.filter((item) => item.expectedExpiryDate && item.expectedExpiryDate <= inventoryLifecycleHorizon()).length,
     })),

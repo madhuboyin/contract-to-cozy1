@@ -341,7 +341,8 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const historyRailHasMore = historySearchActive ? !historySearchPending && Boolean(searchNextCursor) : Boolean(recentSessionsNextCursor);
   const historyRailIssue = sessionActionIssue ?? (historySearchActive ? searchIssue : recentSessionsIssue);
   const loadMoreHistory = historySearchActive ? loadMoreSearchSessions : loadMoreRecentSessions;
-  const personalizedFeaturedPrompts = concierge.view ? visibleConciergeFeaturedPrompts(concierge.view) : [];
+  const pageEntity = mode === 'panel' && routeContext && routeContext.propertyId === selectedPropertyId ? { entityType: routeContext.entityType, entityId: routeContext.entityId } : null;
+  const personalizedFeaturedPrompts = concierge.view ? visibleConciergeFeaturedPrompts(concierge.view, pageEntity) : [];
   const usingFallbackPrompts = personalizedFeaturedPrompts.length === 0;
   const featuredPrompts = usingFallbackPrompts ? fallbackPrompts : personalizedFeaturedPrompts;
   const latestExecutionId = latestExecution?.executionId ?? '';

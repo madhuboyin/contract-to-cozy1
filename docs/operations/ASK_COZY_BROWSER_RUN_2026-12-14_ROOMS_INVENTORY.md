@@ -101,3 +101,26 @@ Cause: `POST /properties/:propertyId/inventory/ocr/label` (`routes/inventory.rou
 Note: "Scan label" opens the live webcam preview immediately; it was not used (gallery only).
 
 Barcode and QR scans were not tested (camera-only).
+
+
+## Fix status (2026-12-14, after the run)
+
+Fixed in code and covered by offline tests. None of it is deployed or browser-verified yet. Re-run these on prod after deploy.
+
+| Commit | FRD | Prompts |
+|---|---|---|
+| 24892672 | 1.587 | Label scan upload (every scan was rejected), RI-24 move target, CD-07, UH-13, UH-14/UH-15 hidden-row count |
+| 162e9ed5 | 1.588 | RI-10 consent per proposal, RI-17, RI-18, RI-23, FU-02 |
+| batch 3 | 1.589 | "Saved; view could not refresh" on receipts, RI-07, FU-01, UH-03, UI-08, RI-15 |
+
+**Not code defects:** item 6 (two different Refrigerator records).
+
+**Open — owner decisions:**
+- RI-24 / RI-34: should "Move my refrigerator to the basement" correct the item's room, as 80d24ef3 does, or stay a clarification, as the library expects?
+- UH-14 / NG-09: what "appliances" means. The data-point count treats it as every inventory item; the inventory lookup treats it as the Appliance category.
+
+**Open — need more information:**
+- RI-06: the freshness "as of" date.
+- The add-item "Continue to review" loop (not reproduced).
+- Room-scan diagnosability: provider errors reach only the server log.
+- RI-11 (needs a viewer account) and RI-21/22 (room-scan provider unavailable): still blocked.

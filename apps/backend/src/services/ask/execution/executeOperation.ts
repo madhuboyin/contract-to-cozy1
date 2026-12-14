@@ -816,7 +816,11 @@ export async function reconcileAskExecutionSideEffects(userId: string, execution
     refreshedExecutions: delivered,
     staleExecutionIds: [...sourceOutcome.staleExecutionIds, ...siblingOutcome.staleExecutionIds, ...notDelivered],
     markedElsewhere: sourceOutcome.markedElsewhere + siblingOutcome.markedElsewhere,
-    attemptedAndFailed: sourceOutcome.attemptedAndFailed || siblingOutcome.attemptedAndFailed,
+    // Browser run 2026-12-14: every room and item save said "Saved; view could not refresh" because one EARLIER answer in a long session could
+    // not be re-run. A sibling that could not refresh is marked stale and shown on screen as possibly out of date with its own Refresh, so it
+    // does not also put a warning on the receipt. The receipt warns when the answer this save came from could not refresh, or when a failed
+    // sibling could not even be marked stale.
+    attemptedAndFailed: sourceOutcome.attemptedAndFailed || (siblingOutcome.attemptedAndFailed && siblingOutcome.staleExecutionIds.length === 0),
   };
   recordReconciliationOutcome({ refreshedExecutionIds: [...deliveredIds], staleExecutionIds: outcome.staleExecutionIds, markedElsewhere: outcome.markedElsewhere });
   return outcome;

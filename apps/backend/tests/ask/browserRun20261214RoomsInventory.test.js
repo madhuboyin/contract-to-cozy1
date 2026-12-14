@@ -104,3 +104,68 @@ test('RI-23: "show everything in the guest bedroom" says the recorded room is em
     assert.deepEqual(rows.sort(), ['dish', 'fridge']);
   });
 });
+
+// ---- UH-03: a lookup on a home whose ownership stage is unknown carries no "general home guidance" notice ----
+const { applyAskAudiencePresentation } = require('../../src/services/ask/askAudiencePresentation.ts');
+test('UH-03: the unknown-stage notice is for guidance answers, not a room list', () => {
+  const result = (reasonCode) => ({ status: 'ANSWERED', reasonCode, suggestions: [], blocks: [{ type: 'SUMMARY', id: 's', title: '1 room recorded', body: 'Kitchen.', tone: 'DEFAULT', actions: [] }] });
+  const rooms = applyAskAudiencePresentation({ result: result('INVENTORY_ROOMS_LISTED'), operationId: 'INVENTORY_LOOKUP', householdRole: 'OWNER', journeyContext: null, propertyId: 'p1' });
+  assert.doesNotMatch(JSON.stringify(rooms), /ownership stage has not been confirmed/);
+  assert.equal(rooms.blocks.length, 1);
+  const guidance = applyAskAudiencePresentation({ result: result('GROUNDED_GUIDANCE_ANSWERED'), operationId: 'GROUNDED_GUIDANCE', householdRole: 'OWNER', journeyContext: null, propertyId: 'p1' });
+  assert.match(guidance.blocks[0].body, /ownership stage has not been confirmed/);
+});
+
+// ---- RI-07 / FU-01: a one-field question is answered as that filter and says so ----
+const { inventoryWarrantyFilter } = require('../../src/services/ask/handlers/inventory.handler.ts');
+test('RI-07 / FU-01: warranty and serial-number questions filter the inventory and state the filter', async () => {
+  assert.equal(inventoryWarrantyFilter('Which of my appliances have warranties?'), 'WITH_WARRANTY');
+  assert.equal(inventoryWarrantyFilter('Which items have no warranty?'), 'WITHOUT_WARRANTY');
+  assert.equal(inventoryWarrantyFilter('Show my inventory'), null);
+  const withWarranty = (id, name, warrantyId, serialNo = 'S1') => ({ ...inventoryItem(id, name, 'Kitchen'), itemWarrantyId: warrantyId, serialNo });
+  const saved = InventoryService.prototype.listItems;
+  await withInventory(['Kitchen'], async () => {
+    InventoryService.prototype.listItems = async () => [withWarranty('fridge', 'Refrigerator', 'w1'), withWarranty('dish', 'Dishwasher', null, null), withWarranty('oven', 'Oven', null)];
+    const rows = (result) => result.blocks.flatMap((block) => (block.sections ?? []).flatMap((section) => section.items.map((item) => item.id))).sort();
+    const warranted = await lookup('Which of my appliances have warranties?');
+    assert.deepEqual(rows(warranted), ['fridge']);
+    assert.equal(warranted.blocks[0].headline, '1 appliance has a warranty linked.');
+    const unwarranted = await lookup('Which items have no warranty?');
+    assert.deepEqual(rows(unwarranted), ['dish', 'oven']);
+    assert.equal(unwarranted.blocks[0].headline, '2 items have no warranty linked.');
+    const noSerial = await lookup('Which items are missing a serial number?');
+    assert.deepEqual(rows(noSerial), ['dish']);
+    assert.equal(noSerial.blocks[0].headline, '1 item has no serial number recorded.');
+  });
+  InventoryService.prototype.listItems = saved;
+});
+
+// ---- RI-15: "Rename the bedroom" with two bedrooms offers those two, each with its own action ----
+const { roomsOfNamedKind } = require('../../src/services/ask/handlers/homeRecordWrites.handler.ts');
+test('RI-15: a rename that names a room kind matching several rooms offers just those rooms to choose from', async () => {
+  const rooms = [
+    { id: 'room-kitchen-1', name: 'Kitchen', type: 'KITCHEN', floorLevel: 1, updatedAt: new Date('2026-09-01') },
+    { id: 'room-guest-2', name: 'Guest bedroom', type: 'BEDROOM', floorLevel: 2, updatedAt: new Date('2026-09-01') },
+    { id: 'room-primary-3', name: 'Primary suite', type: 'BEDROOM', floorLevel: 2, updatedAt: new Date('2026-09-01') },
+    { id: 'room-office-4', name: 'Home Office', type: 'OFFICE', floorLevel: 1, updatedAt: new Date('2026-09-01') },
+  ];
+  assert.deepEqual(roomsOfNamedKind('Rename the bedroom.', rooms).map((room) => room.id), ['room-guest-2', 'room-primary-3']);
+  assert.deepEqual(roomsOfNamedKind('Rename the office', rooms).map((room) => room.id), ['room-office-4']);
+  const saved = { prisma: prismaModule.prisma, access: propertyAccess.resolvePropertyAccess };
+  prismaModule.prisma = new Proxy({}, { get(_t, model) {
+    if (model === 'then') return undefined;
+    if (model === 'inventoryRoom') return { findMany: async () => rooms, count: async () => rooms.length };
+    if (model === 'askExecution') return { findFirst: async () => null };
+    throw new Error(`Unexpected prisma.${String(model)} access`);
+  } });
+  propertyAccess.resolvePropertyAccess = async () => ({ role: 'OWNER', userId: 'u1', propertyId: 'p1' });
+  try {
+    const result = await capabilityInvoke('ROOM_RENAME', { userId: 'u1', propertyId: 'p1', message: 'Rename the bedroom.' }, { propertyAccess: { role: 'OWNER', userId: 'u1', propertyId: 'p1' } });
+    assert.equal(result.status, 'NEEDS_ENTITY');
+    const items = result.blocks[0].sections[0].items;
+    assert.deepEqual(items.map((item) => item.id), ['room-guest-2', 'room-primary-3']);
+    for (const item of items) { assert.equal(item.entityType, 'INVENTORY_ROOM'); assert.deepEqual(item.actions.map((action) => action.id), ['rename-room']); }
+    const named = await capabilityInvoke('ROOM_RENAME', { userId: 'u1', propertyId: 'p1', message: 'Rename the guest bedroom to Nursery' }, { propertyAccess: { role: 'OWNER', userId: 'u1', propertyId: 'p1' } });
+    assert.equal(named.status, 'NEEDS_CONFIRMATION', 'a room named in full is still chosen directly');
+  } finally { prismaModule.prisma = saved.prisma; propertyAccess.resolvePropertyAccess = saved.access; }
+});
