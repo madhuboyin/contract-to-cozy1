@@ -315,3 +315,21 @@ Both are buyer-only operations, and this is an owned home. Routing leaves them o
 **Unchanged:** "which items have missing details" (frozen rule pool, §10).
 
 **Owner ruling (2026-12-13):** a buyer question on a home that isn’t being bought should say the home isn’t in a purchase. That is now in code (FRD 1.586). The two closing prompts above should now answer "This home isn’t in a purchase". I haven't checked this on prod.
+
+## 12. Re-run on prod after the 1.585/1.586 deploy (2026-12-13)
+
+I sent 7 prompts in one new conversation on 94 Ashford Dr. Nothing was confirmed. All 7 now answer correctly:
+
+| Prompt | Prod answer |
+|---|---|
+| "done with the dryer vent cleaning" | "Which task did you complete?" picker; no longer previews the chimney task |
+| "give me a pdf of everything about my home" | Export review: PDF snapshot, only you can download |
+| "make a printable home report" | Same export review |
+| "are my property taxes overdue" | "I can’t tell whether your property taxes are paid", and who can confirm it |
+| "What about the overdue taxes on my property?" | Same answer |
+| "change the due date on a closing item" | "This home isn’t in a purchase … recorded as a home you own … No home record was changed." |
+| "which documents are missing for closing" | Same notice |
+
+**Still open:**
+- "which items have missing details" (frozen INVENTORY_LOOKUP rule pool, §10).
+- No future expiration recorded for deadline alerts (warranty data, §10).
