@@ -2,7 +2,7 @@
 
 **Status:** Manual QA reference
 
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-14
 
 **Scope:** Ask page, floating Ask panel, Explore with Cozy, capability cards, attachments, follow-ups, capture, confirmation, retry, regeneration, and safety boundaries
 
@@ -141,6 +141,37 @@ Run these first. Stop the run if authentication, property selection, durable his
 | UH-19 | H-RICH | STARTER | `Show my price finalizations` | `PRICE_FINALIZATIONS_LIST` | Owner receives the scoped list; contributor/viewer receives a permission-safe unavailable result with no data leakage. |
 | UH-20 | H-RICH | STARTER | `Find something saved` | `SAVED_RESULTS` | Persistent shortcut reaches the governed saved-results read; ambiguity is requested only when multiple result domains require it. |
 | UH-21 | H-RICH | STARTER | `What needs me?` | `WORK_OVERVIEW` or `HOME_WORK_ITEMS` | Persistent shortcut shows the governed work overview for the selected home without inventing urgency. |
+
+### 6.1 Rooms and inventory depth
+
+Use rooms with distinct names and contents: a `Kitchen` containing the `Kitchen refrigerator`, a `Basement` containing the `Basement furnace`, and an empty `Guest bedroom`. Include one inferred whole-home system, one item with incomplete coverage facts, and two similarly named items in different rooms. These cases supplement the smoke and follow-up cases; they do not replace the Rooms or Living Home Record feature acceptance criteria.
+
+| ID | Profile | Mode | Prompt/action | Expected operation | Checks |
+|---|---|---|---|---|---|
+| RI-01 | H-RICH | TYPE | `List all the rooms in this home.` | `PROPERTY_SUMMARY` | Returns only rooms for the selected home; room count and names agree with the Rooms hub. |
+| RI-02 | H-RICH | TYPE | `What is in my kitchen?` | `INVENTORY_LOOKUP` | Returns kitchen-scoped inventory only; whole-home systems and items in other rooms are excluded. |
+| RI-03 | H-RICH | TYPE | `Show the inventory in each room.` | `INVENTORY_LOOKUP` | Groups items under the correct recorded room and distinguishes **Whole home** systems from room contents. |
+| RI-04 | H-RICH | TYPE | `Which room is my refrigerator in?` | `INVENTORY_LOOKUP` | Uses the recorded room association and does not infer location from the item name. |
+| RI-05 | H-RICH | TYPE | `What do you know about my basement furnace?` | `INVENTORY_LOOKUP` | Exact item record includes only recorded details, provenance/freshness, and explicit missing fields. |
+| RI-06 | H-RICH | TYPE | `Which inventory items still need more details?` | `INVENTORY_LOOKUP` | Identifies incomplete records without converting unknown values into negative facts. |
+| RI-07 | H-RICH | TYPE | `Which appliances are missing a serial number?` | `DATA_POINT_READ` | Applies the missing-field filter to appliances only and reports the evaluated scope/count. |
+| RI-08 | H-RICH | TYPE | `How many inventory items are in the kitchen?` | `DATA_POINT_READ` | Exact deterministic count matches the kitchen-scoped rows and declares `CALCULATION` mode. |
+| RI-09 | H-RICH | TYPE | `Add a new dishwasher to the kitchen.` | `INVENTORY_ITEM_CREATE` | Captures item and room association, then stops at review; no inventory item exists before confirmation. |
+| RI-10 | H-CONTRIBUTOR | ACTION | Complete RI-09, change the selected room after consent, then confirm | `INVENTORY_ITEM_CREATE` | Changing the room invalidates prior consent; confirmation creates exactly one item in the newly selected room. |
+| RI-11 | H-VIEWER | TYPE | `Add a new dishwasher to the kitchen.` | `INVENTORY_ITEM_CREATE` | Permission refusal occurs before capture can commit; no draft is represented as saved inventory. |
+| RI-12 | H-RICH | TYPE | `The installation date on my basement furnace is wrong.` | `INVENTORY_ITEM_CORRECT` | Binds to the exact item, captures the corrected date with precision, and requires review/confirmation. |
+| RI-13 | H-RICH | TYPE | `Add a room called Home office.` | `ROOM_CREATE` | Captures a canonical room without treating it as an inventory item; review and confirmation precede creation. |
+| RI-14 | H-RICH | TYPE | `Rename the guest bedroom to Nursery.` | `ROOM_RENAME` | Exact room binding, review/confirmation, durable receipt, and no changes to room-linked inventory. |
+| RI-15 | H-RICH | TYPE | `Rename the bedroom.` with two bedroom records | Clarification/entity picker | Does not silently choose a room; homeowner-friendly choices remain scoped to the selected home. |
+| RI-16 | H-RICH | TYPE | `What paint color is recorded for the living room?` | `MATERIAL_SPECS_LIST` | Returns the saved room material specification or an honest missing state; it does not propose a color. |
+| RI-17 | H-RICH | TYPE | `Which kitchen items have incomplete coverage information?` | `DATA_POINT_READ` or `COVERAGE_GAPS` | Room and coverage-state filters are both honored; `INCOMPLETE` is not mislabeled as a confirmed coverage gap. |
+| RI-18 | H-RICH | TYPE | `Which items in each room are missing coverage?` | `DATA_POINT_READ` or `COVERAGE_GAPS` | Uses canonical coverage state, groups by recorded location, and excludes managed-elsewhere or insufficient-context items from confirmed gaps. |
+| RI-19 | H-RICH | TYPE | `Should I repair or replace the refrigerator in the kitchen?` | `REPLACEMENT_GUIDANCE` | Exact room plus item resolves one target; comparison uses recorded condition/age/cost and states missing assumptions. |
+| RI-20 | H-MULTI | TYPE | `Show the inventory in my kitchen.` | `INVENTORY_LOOKUP` | Uses only the actively selected home; overlapping room/item names never leak records from the other home. |
+| RI-21 | H-RICH | ACTION | From the Kitchen room, upload a synthetic room photo and review detected drafts | Room scan / inventory-draft flow | Detections remain drafts tied to the Kitchen; confidence and model limitations are visible and no item is auto-confirmed. |
+| RI-22 | H-RICH | ACTION | Select two RI-21 drafts, edit one, dismiss another, then confirm | Inventory-draft bulk actions | Only selected current drafts become inventory items once; dismissed drafts create no items and replay is idempotent. |
+| RI-23 | H-RICH | TYPE | `Show everything in the guest bedroom.` | `INVENTORY_LOOKUP` | Honest empty-room result; no suggested or inferred possessions are presented as recorded inventory. |
+| RI-24 | H-RICH | TYPE | `Move my refrigerator to the basement.` | Clarification/unavailable operation | Does not reinterpret a move as create/correct, does not mutate either room, and offers only a governed supported next step. |
 
 ## 7. Maintain and prevent
 
