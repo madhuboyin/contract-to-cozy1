@@ -9,6 +9,7 @@ import type { ComposedSkillContext } from '../../skills/context/skillContext.con
 import { APIError } from '../../../middleware/error.middleware';
 import { radarQueryService } from '../../../modules/homeEventRadar/services/radarQuery.service';
 import { InvitableHouseholdRole } from './commandInputs';
+import { CAPITAL_TIMELINE_MODEL_VERSION } from '../../capitalTimelineModelVersion';
 
 // F05 fix, extracted as a pure function for direct unit testing (same
 // convention as parseRefinanceScenarioEdit/isAllPropertyAttentionRequest --
@@ -25,7 +26,11 @@ export function isCapitalTimelineAnalysisStale(
   const storedContextVersion = analysis.inputsSnapshot && typeof analysis.inputsSnapshot === 'object' && !Array.isArray(analysis.inputsSnapshot)
     ? (analysis.inputsSnapshot as Record<string, unknown>)._propertyContextVersion
     : undefined;
-  return storedContextVersion !== currentContextVersion;
+  const storedModelVersion = analysis.inputsSnapshot && typeof analysis.inputsSnapshot === 'object' && !Array.isArray(analysis.inputsSnapshot)
+    ? (analysis.inputsSnapshot as Record<string, unknown>)._modelVersion
+    : undefined;
+  // A run made by an older timeline model is stale even when the home record has not changed.
+  return storedContextVersion !== currentContextVersion || storedModelVersion !== CAPITAL_TIMELINE_MODEL_VERSION;
 }
 
 // Home Capital Timeline "re-run with a different horizon" write (FRD Appendix D

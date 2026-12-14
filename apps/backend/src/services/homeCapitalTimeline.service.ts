@@ -1,4 +1,5 @@
 // apps/backend/src/services/homeCapitalTimeline.service.ts
+import { CAPITAL_TIMELINE_MODEL_VERSION } from './capitalTimelineModelVersion';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
 import {
@@ -625,6 +626,7 @@ export class HomeCapitalTimelineService {
         summary,
         inputsSnapshot: {
           _propertyContextVersion: options?.propertyContextVersion ?? null,
+          _modelVersion: CAPITAL_TIMELINE_MODEL_VERSION,
           inventoryItemCount: inventoryItems.length,
           overrideCount: overrides.length,
           horizonYears,

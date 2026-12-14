@@ -110,3 +110,114 @@ Run on an owner home not in buyer mode: 0/6 on 16 buyer operations. Most replies
 - Chrome throttles timers in a background tab to ~1/min. Use Web Worker timers.
 - The site CSP blocks fetching the corpus from GitHub; paste it in.
 - Re-sign-in every ~45 min; History reopens the same conversation.
+
+## 9. Re-run of the failed prompts after deploy (2026-12-13, later)
+
+**Where:** production, same home (94 Ashford Dr), one new Ask conversation, after batches 1–6 (a65bd635…4311a6e0) were deployed.
+**What:** 130 failed prompts from this report and its raw notes, plus the follow-up sequences, plus 4 follow-up checks typed afterwards (the Work overview sequence again, and two maintenance filters).
+**How graded:** the visible answer text, as before. No write was confirmed; every command stopped at its preview.
+
+**Fixed live (now answer the question):**
+- *Section 2 bugs:*
+  - "replace my furnace" and "replacing my furnace" go to the HVAC decision preview.
+  - "Is my AC unit still good?" and "how is my furnace doing" give a condition read, with no field names shown.
+  - "change my reserve fund contribution" offers choices.
+  - The two ownership-cost prompts answer in about 6 s ($488 a month).
+  - "should i repair or replace my water heater" has a verdict ("Water Heater — Repair and monitor").
+  - Task titles: "Dryer vent cleaning" and "Replace water filter".
+  - "where is my mortgage underwriting" no longer shows the property-value article.
+- *Wording:* "snooze that task for a week", "accept this action" and "postpone it until next month" ask which item to act on. "Should I replace my dehumidifier?" says no dehumidifier is recorded.
+- *Single facts:*
+  - "how many bathrooms are there": 2.5 bathrooms.
+  - "what has the system noticed about my home": home intelligence (no longer household access).
+  - "is there a tool for budgeting repairs": yes, the Budget Planner.
+  - "which tasks are snoozed": none are snoozed.
+  - "is my export ready": expired, with "ask to export again", no longer "ask again in a moment".
+- *Roof:* "when will my roof need replacing" now gives the roof window.
+- *Mortgage rates:* "what are current mortgage rates" states 30-year 7.23% and 15-year 6.51%. "create a refinance what if at 5.5 percent" runs the what-if. The refinance headline is plain words.
+- *Budget:* "how much budget … next 5 years" says "About $11,720 over 5 years".
+- *Property brief:* "prepare a property brief", "make a brief for my insurer" and "create a home brief to send" open the brief workflow. "share my property brief" says where the share controls are.
+- *Materials and projects:*
+  - Flooring, tile and fixtures questions say nothing of that kind is recorded.
+  - "list completed projects": none completed.
+  - "what contractors am i working with": none recorded.
+- *Upgrades:* the resale-value questions say the planner doesn't estimate resale value. "compare solar vs heat pump" says neither is saved.
+- *Plants:* "pet safe plants for my kitchen" now leads with kitchen plants.
+- *Rent:* "how much rent can i charge" leads with "About $4,253 a month in rent".
+- *Guided plans and quotes:*
+  - "start a guided plan for fixing my leaky roof" says the roof isn't a recorded item.
+  - "new quote comparison for the deck" reaches a preview. Its scope field reads "new quote", which is wrong.
+- *Permits:* "will i need permits for a kitchen remodel" says the kitchen remodel isn't recorded, no longer answering about the deck project.
+- *Seller prep:*
+  - "skip the paint item" and "mark the repair item not worth doing" show matching items.
+  - "i want to pursue the staging item" reaches a preview.
+- *Inspections:* the findings and compare prompts say there is no report, no longer "Choose a report".
+- *Claims:*
+  - "show my claim checklist" and "what is left to do on my claim" ask which claim.
+  - "checklist for my water damage claim" shows 0 of 5 items done.
+  - The claim pickers use plain words.
+- *Financing:* "About 56% equity".
+- *Baby:* "we are expecting a baby…" leads with getting the house ready for a baby.
+- *Recent changes:* "summarize updates from the last 30 days" says "10 recent changes from the last 30 days".
+- *HVAC preference:* "remember that i prefer a heat pump" now says honestly that it can't save that preference and what it can remember.
+- *Follow-ups:*
+  - After maintenance, "And the completed ones?" shows the 11 completed tasks.
+  - After Work overview, it says "6 items are finished".
+  - After Home Actions, "Which ones are high priority?" shows the 4 Now items.
+  - "How about in the budget?" answers from the Budget Planner.
+  - "What about the overdue taxes on my property?" no longer continues the maintenance list.
+
+**Still wrong after the deploy, and fixed in this commit:**
+- **Water heater still missing** from the capital timeline: the cost, funding-goal and reserve-allocation answers all said so.
+  - Batch 1's category mapping only applies when the timeline is recomputed.
+  - Answers recompute only when the home record changes, so prod kept serving the analysis saved before the fix.
+  - Fix:
+    - A saved analysis now records the timeline model version that made it (`CAPITAL_TIMELINE_MODEL_VERSION`), and an analysis from an older model counts as stale.
+    - The funding-goal and capital-plan answers then rebuild it.
+    - The item-cost read still never recomputes (a rule its tests pin). When its timeline is stale and the item is absent, it says the timeline is out of date and how to refresh it, instead of "I don't see a water heater".
+- **"is it going to freeze tonight" and "air quality today"** showed the full dashboard with no direct answer.
+  - The backend has set the answer as the block's title since batch 3/4.
+  - The frontend `EnvironmentReportBlock` never drew the block's title or summary.
+  - Fix: it now shows them above the dashboard.
+
+**Still failing (not addressed by batches 1–6):**
+- *Dead ends ("Nothing in your home record answers this"):*
+  - "What's still working?"
+  - "i need to schedule a chimney sweep"
+  - "just replaced the smoke detector batteries"
+  - "what is likely to need service in the next year"
+  - "are other insurers better"
+  - "begin claim hail damage"
+  - "show registered insights"
+  - "track rates"
+  - "suggest houseplants for a room"
+  - "give my son access to the house"
+  - "step by step plan for my kitchen repair"
+  - "watch my expiration dates"
+  - "notify me of upcoming deadlines"
+  - "give me a pdf of everything about my home"
+- *Misroutes:*
+  - "create a reminder for checking the smoke alarms in april" → HVAC decision.
+  - "done with the dryer vent cleaning" → inventory lookup.
+  - "make a printable home report" → inspection reports.
+  - "change the due date on a closing item" → maintenance task.
+  - "which documents are missing for closing" → claims.
+- *Refused by the relevance check:*
+  - "what repairs should i expect soon"
+  - "forecast of home system upkeep"
+  - "which items have missing details"
+  - "what insights do you have about my home"
+  - "when was my water heater last serviced"
+- *Reaches a command but not a preview:*
+  - "reschedule the chimney sweep to may" still says "I need one more detail".
+  - "add a refinance scenario" and "delete my refinance scenario" bounce to "Start from your refinance outlook".
+  - "reopen the seller checklist item" looks for an item called "seller checklist".
+- *Saved results:* "show what i saved", "my saved items" and "open saved" → "I need a clearer saved-results question".
+- *Other:*
+  - "help me with my damp basement step by step" → "Tell me what outcome you want".
+  - "will my dishwasher last another 5 years" → "Replace now" (doesn't answer the years).
+  - "remind me when my warranty expires" → warranty conflict (data).
+  - "What about the overdue ones?" shows the overdue group, but the headline still counts all 13 open tasks.
+  - "What about the overdue taxes on my property?" now gets "couldn't match 'property'". It no longer continues the maintenance list, but the wording is wrong.
+  - "What about my mortgage rate?" still asks a clarifying question.
+  - "recommend plants for the bedroom" opens the room form; the room isn't preselected.

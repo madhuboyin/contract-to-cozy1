@@ -51,6 +51,11 @@ export async function itemReplacementCostResult(userId: string, propertyId: stri
       return notice('ITEM_COST_TIMELINE_REQUIRED', 'item-cost-no-timeline', 'There is no capital timeline for your home yet',
         'The cost of a new item comes from your home’s capital timeline, which is built from the systems and appliances on record. Add the item with its age and condition, then ask again.');
     }
+    // A stale timeline may simply predate the item (or the model that places it), so say that rather than that the item is missing.
+    if (stale && spoken) {
+      return notice('ITEM_COST_TIMELINE_STALE', 'item-cost-no-item', `Your capital timeline is out of date, so the ${spoken} isn’t on it yet`,
+        `Ask “show my capital plan” to refresh it from your home record, then ask about the ${spoken} again.`);
+    }
     return notice('ITEM_COST_ITEM_NOT_ON_TIMELINE', 'item-cost-no-item', spoken ? `I don’t see a ${spoken} in your capital timeline` : 'Tell me which item you mean',
       spoken ? `Your timeline covers the systems and appliances recorded for your home. If the ${spoken} is not recorded, add it with its age and condition and I’ll state what a new one costs.` : 'Name the roof, HVAC, water heater or an appliance.');
   }

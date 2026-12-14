@@ -919,6 +919,14 @@ export function EnvironmentReportBlock({
 
   return (
     <div className="space-y-4">
+      {/* The answer first: the block's title and summary carry the direct answer to "is it going to freeze tonight" or "air quality today"
+          (browser run 2026-12-13), which the dashboard below never showed. */}
+      {block.title ? (
+        <div data-testid="environment-report-answer">
+          <h3 className="text-lg font-semibold tracking-tight text-slate-900">{block.title}</h3>
+          {block.summary ? <p className="mt-1 text-sm text-slate-600">{block.summary}</p> : null}
+        </div>
+      ) : null}
       {/* 1. TOP COMMAND HEADER & INTERACTIVE CATEGORY PILLS */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">

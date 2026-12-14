@@ -7,6 +7,7 @@ const { buildFundingPlan } = require('../../src/services/ask/support/itemFunding
 const { profileRoofTimelineItem } = require('../../src/services/ask/support/profileRoof.ts');
 const { resolveAskOperation, getAskOperationDefinition } = require('../../src/services/ask/askOperationRegistry.ts');
 const { prisma } = require('../../src/lib/prisma.ts');
+const { CAPITAL_TIMELINE_MODEL_VERSION } = require('../../src/services/capitalTimelineModelVersion.ts');
 const propertyAccessService = require('../../src/services/propertyAccess.service.ts');
 const financialContext = require('../../src/services/financialContext/context.ts');
 const { HomeCapitalTimelineService } = require('../../src/services/homeCapitalTimeline.service.ts');
@@ -60,7 +61,7 @@ function stub({ items, analysis = true, roofYear = null, stale = false }) {
   financialContext.getFinancialContextDecisions = async () => ({ contextVersion: stale ? 'ctx-new' : 'ctx-1' });
   prisma.property.findUnique = async () => ({ roofReplacementYear: roofYear });
   HomeCapitalTimelineService.prototype.getLatestTimeline = async () => (analysis ? {
-    horizonYears: 10, confidence: 'MEDIUM', computedAt: new Date(2026, 10, 1), inputsSnapshot: { _propertyContextVersion: 'ctx-1' }, items,
+    horizonYears: 10, confidence: 'MEDIUM', computedAt: new Date(2026, 10, 1), inputsSnapshot: { _propertyContextVersion: 'ctx-1', _modelVersion: CAPITAL_TIMELINE_MODEL_VERSION }, items,
   } : null);
   // a read must never run the timeline
   HomeCapitalTimelineService.prototype.runTimeline = async () => { throw new Error('the cost read must not recompute the timeline'); };
@@ -127,4 +128,13 @@ test('handler: a dated question also declares the figure grown to that date', as
   const target = result.parameters.quantities.find((q) => q.basis === 'TARGET');
   assert.ok(target);
   assert.equal(target.targetLabel, 'in 5 years');
+});
+
+test('handler: an item missing from a stale timeline is said to be out of date, not missing (browser run 2026-12-13: water heater)', async () => {
+  stub({ items: [roofItem], stale: true });
+  const result = await itemReplacementCostResult('u1', 'p1', 'what does a replacement water heater cost', NOW);
+  assert.equal(result.reasonCode, 'ITEM_COST_TIMELINE_STALE');
+  const summary = result.blocks.find((b) => b.id === 'item-cost-no-item');
+  assert.match(summary.title, /out of date/);
+  assert.doesNotMatch(summary.title, /I don’t see/);
 });

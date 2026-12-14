@@ -9,6 +9,7 @@ require('ts-node/register');
 // askOrchestrator.service.ts, same convention as parseRefinanceScenarioEdit
 // and isAllPropertyAttentionRequest.
 const { isCapitalTimelineAnalysisStale } = require('../../src/services/ask/askOrchestrator.service.ts');
+const { CAPITAL_TIMELINE_MODEL_VERSION } = require('../../src/services/capitalTimelineModelVersion.ts');
 
 test('no analysis at all is not "stale" -- it is absent, a different case the caller handles separately', () => {
   assert.equal(isCapitalTimelineAnalysisStale(null, 'context-v1'), false);
@@ -16,7 +17,7 @@ test('no analysis at all is not "stale" -- it is absent, a different case the ca
 });
 
 test('a matching stored contextVersion is not stale', () => {
-  const analysis = { inputsSnapshot: { _propertyContextVersion: 'context-v1', inventoryItemCount: 3 } };
+  const analysis = { inputsSnapshot: { _propertyContextVersion: 'context-v1', _modelVersion: CAPITAL_TIMELINE_MODEL_VERSION, inventoryItemCount: 3 } };
   assert.equal(isCapitalTimelineAnalysisStale(analysis, 'context-v1'), false);
 });
 
@@ -38,4 +39,9 @@ test('an inputsSnapshot with no _propertyContextVersion field is treated as stal
 test('a malformed (array) inputsSnapshot is treated as stale, not thrown', () => {
   const analysis = { inputsSnapshot: ['not', 'an', 'object'] };
   assert.equal(isCapitalTimelineAnalysisStale(analysis, 'context-v1'), true);
+});
+
+test('a run made by an older timeline model is stale even when the home record has not changed (browser run 2026-12-13: water heater)', () => {
+  assert.equal(isCapitalTimelineAnalysisStale({ inputsSnapshot: { _propertyContextVersion: 'context-v1', inventoryItemCount: 3 } }, 'context-v1'), true);
+  assert.equal(isCapitalTimelineAnalysisStale({ inputsSnapshot: { _propertyContextVersion: 'context-v1', _modelVersion: '2020-01-01' } }, 'context-v1'), true);
 });

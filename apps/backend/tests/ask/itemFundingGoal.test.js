@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { CAPITAL_TIMELINE_MODEL_VERSION } = require('../../src/services/capitalTimelineModelVersion.ts');
 require('ts-node/register');
 
 const { parseTargetDate } = require('../../src/services/ask/support/targetDate.ts');
@@ -161,7 +162,7 @@ function stub({ items, balanceCents = 0, lines = [], contributions = [], invento
   prisma.inventoryItem.count = async () => inventoryCount;
   HomeCapitalTimelineService.prototype.getLatestTimeline = async () => ({
     horizonYears: 10, confidence: 'MEDIUM', computedAt: new Date(2026, 10, 1),
-    inputsSnapshot: { _propertyContextVersion: 'ctx-1' }, items,
+    inputsSnapshot: { _propertyContextVersion: 'ctx-1', _modelVersion: CAPITAL_TIMELINE_MODEL_VERSION }, items,
   });
   homeReserveFundService.getSummary = async () => ({ posture: 'MODERATE', currentBalanceCents: balanceCents, lastRecalculatedAt: new Date(2026, 10, 1) });
   homeReserveFundService.listLineItems = async () => lines;

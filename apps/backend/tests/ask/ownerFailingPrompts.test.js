@@ -3,6 +3,7 @@
 const test = require('node:test'); const assert = require('node:assert/strict');
 require('ts-node/register');
 const { prisma } = require('../../src/lib/prisma.ts');
+const { CAPITAL_TIMELINE_MODEL_VERSION } = require('../../src/services/capitalTimelineModelVersion.ts');
 const propertyAccessService = require('../../src/services/propertyAccess.service.ts');
 const { handleDataPointRead } = require('../../src/services/ask/handlers/dataPointRead.handler.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
@@ -45,7 +46,7 @@ function stubCost({ items, analysis = true }) {
   propertyAccessService.resolvePropertyAccess = async () => ({ propertyId: 'p1', userId: 'u1', role: 'OWNER', isOwner: true });
   financialContext.getFinancialContextDecisions = async () => ({ contextVersion: 'ctx-1' });
   prisma.property = { findUnique: async () => ({ roofReplacementYear: null }) };
-  HomeCapitalTimelineService.prototype.getLatestTimeline = async () => (analysis ? { horizonYears: 10, confidence: 'MEDIUM', computedAt: new Date(2026, 10, 1), inputsSnapshot: { _propertyContextVersion: 'ctx-1' }, items } : null);
+  HomeCapitalTimelineService.prototype.getLatestTimeline = async () => (analysis ? { horizonYears: 10, confidence: 'MEDIUM', computedAt: new Date(2026, 10, 1), inputsSnapshot: { _propertyContextVersion: 'ctx-1', _modelVersion: CAPITAL_TIMELINE_MODEL_VERSION }, items } : null);
 }
 const furnace = { id: 'ti-f', category: 'HVAC', windowStart: new Date(2031, 10, 1), windowEnd: new Date(2031, 10, 1), confidence: 'MEDIUM', estimatedCostMinCents: 800_000, estimatedCostMaxCents: 1_200_000, inventoryItem: { name: 'Furnace' } };
 test('"How much would a new furnace cost?" starts the cost read; a figure, a dated figure and an honest notice are delivered', async () => {
