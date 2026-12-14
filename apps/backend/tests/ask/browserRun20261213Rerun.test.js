@@ -126,3 +126,23 @@ test('after deploy: a shared action word does not pick a task, PDF/printable req
   const notice = { status: 'READY_WITH_LIMITATIONS', reasonCode: 'DATA_POINT_TAX_PAYMENT_STATUS_NOT_RECORDED', parameters: { sources: [] }, blocks: [{ type: 'SUMMARY', id: 'n', title: 't', body: 'b', tone: 'CAUTION', actions: [] }], suggestions: [] };
   assert.equal(groundedReadVerdict('are my property taxes overdue', notice).outcome, 'PASS');
 });
+
+// Owner ruling 2026-12-13: a buyer question on a home that isn't being bought says so, instead of a guess.
+test('stage mismatch: a matched buyer-only rule claims the turn on an owned home, and the notice says the home is not in a purchase', () => {
+  const { audienceApplicabilityResult } = require('../../src/services/ask/support/answerGuards.ts');
+  const options = { localRoutingEnabled: true, classifierEnabled: true, embeddingRetrievalEnabled: true, propertyId: 'p' };
+  for (const [message, operationId] of [['change the due date on a closing item', 'BUYER_TASK_UPDATE'], ['which documents are missing for closing', 'BUYER_DOCUMENT_READINESS']]) {
+    const withoutStage = resolveAskRoutingCascade(message, { ...options, eligibleOperationIds: ['GROUNDED_GUIDANCE', 'MAINTENANCE_STATUS'] });
+    assert.notEqual(withoutStage.operation?.operationId, operationId, `${message}: an ineligible operation is still not offered`);
+    const decision = resolveAskRoutingCascade(message, { ...options, eligibleOperationIds: ['GROUNDED_GUIDANCE', 'MAINTENANCE_STATUS'], stageInapplicableOperationIds: [operationId] });
+    assert.equal(decision.stage, 'DETERMINISTIC', message);
+    assert.equal(decision.operation?.operationId, operationId, message);
+  }
+  const owned = audienceApplicabilityResult({ outcome: 'INAPPLICABLE_EXPLAIN', allowed: false, discoverable: false, reasonCode: 'ASK_AUDIENCE_INAPPLICABLE', policyVersion: '1', operatingMode: 'OWNING' }, 'p', 'OWNER', ['BUYING']);
+  assert.equal(owned.blocks[0].title, 'This home isn’t in a purchase');
+  assert.match(owned.blocks[0].body, /recorded as a home you own/);
+  const permission = audienceApplicabilityResult({ outcome: 'INAPPLICABLE_BLOCK', allowed: false, discoverable: false, reasonCode: 'ASK_PERMISSION_REQUIRED', policyVersion: '1', operatingMode: 'OWNING' }, 'p', 'VIEWER', ['BUYING']);
+  assert.notEqual(permission.blocks[0].title, 'This home isn’t in a purchase', 'a permission block keeps its own copy');
+  const general = audienceApplicabilityResult({ outcome: 'INAPPLICABLE_EXPLAIN', allowed: false, discoverable: false, reasonCode: 'ASK_AUDIENCE_INAPPLICABLE', policyVersion: '1', operatingMode: 'OWNING' }, 'p', 'OWNER', ['BUYING', 'SELLING']);
+  assert.equal(general.blocks[0].title, 'This capability does not fit the home’s current stage');
+});

@@ -18,13 +18,33 @@ import { readAskOperationalControls } from '../../../config/askOperationalContro
 import { mapPersistedExecution } from './executionState';
 import { HOME_JOURNEY_SET_MESSAGE } from './homeSettingsConstants';
 
+const STAGE_NOUN: Readonly<Record<string, string>> = { OWNING: 'a home you own', SELLING: 'a home you’re selling', BUYING: 'a home you’re buying' };
+
+/** "This home isn’t in a purchase": a buying-only request on an owned or selling home (and the selling-only counterpart). */
+export function stageMismatchCopy(eligibleModes: ReadonlyArray<string> | undefined, operatingMode: string): { title: string; body: string } | null {
+  const recorded = STAGE_NOUN[operatingMode];
+  if (!eligibleModes || !recorded || eligibleModes.includes(operatingMode)) return null;
+  if (eligibleModes.length === 1 && eligibleModes[0] === 'BUYING') {
+    return { title: 'This home isn’t in a purchase', body: `Closing tasks, purchase documents and other buying steps belong to a home you’re buying. This home is recorded as ${recorded}, so there’s nothing here to change or check. No home record was changed.` };
+  }
+  if (eligibleModes.length === 1 && eligibleModes[0] === 'SELLING') {
+    return { title: 'This home isn’t being sold', body: `Listing and sale steps belong to a home you’re selling. This home is recorded as ${recorded}, so there’s nothing here to change or check. No home record was changed.` };
+  }
+  return null;
+}
+
 export function audienceApplicabilityResult(
   decision: AskAudienceApplicabilityDecision,
   propertyId?: string | null,
   householdRole?: HouseholdRole | null,
+  /** The stages the operation serves: a buying-only (or selling-only) request on a home in another stage is said plainly (owner ruling 2026-12-13). */
+  eligibleModes?: ReadonlyArray<string>,
 ): AskOperationResult {
   const contextRequired = decision.outcome === 'CONTEXT_REQUIRED';
   const blocked = decision.outcome === 'INAPPLICABLE_BLOCK';
+  const stageCopy = !contextRequired && decision.reasonCode !== 'ASK_PERMISSION_REQUIRED' && decision.reasonCode !== 'ASK_ACCOUNT_ROLE_NOT_ELIGIBLE'
+    ? stageMismatchCopy(eligibleModes, decision.operatingMode)
+    : null;
   const correctionAction = contextRequired && propertyId && householdRole !== 'VIEWER'
     ? [{
       id: 'review-home-journey',
@@ -41,11 +61,11 @@ export function audienceApplicabilityResult(
     blocks: [{
       type: 'BOUNDARY',
       id: 'ask-audience-applicability',
-      title: contextRequired ? 'A little home context is needed' : 'This capability does not fit the home’s current stage',
+      title: stageCopy?.title ?? (contextRequired ? 'A little home context is needed' : 'This capability does not fit the home’s current stage'),
       severity: 'INFO',
-      body: contextRequired
+      body: stageCopy?.body ?? (contextRequired
         ? 'Ask can still help with general home-record questions, but this request needs a confirmed buying, owning, or selling stage before it can give reliable guidance.'
-        : `This request is not applicable to the selected home’s ${decision.operatingMode.toLowerCase()} stage. No home record was changed.`,
+        : `This request is not applicable to the selected home’s ${decision.operatingMode.toLowerCase()} stage. No home record was changed.`),
       suggestions: ['Summarize my home record', 'What maintenance is pending?', 'What should I plan for next?'],
       actions: correctionAction,
     }],

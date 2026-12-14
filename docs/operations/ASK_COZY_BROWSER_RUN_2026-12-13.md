@@ -313,3 +313,5 @@ I sent the 40 §10 prompts in one new conversation on 94 Ashford Dr. Nothing was
 Both are buyer-only operations, and this is an owned home. Routing leaves them out instead of saying the home isn’t in a purchase.
 
 **Unchanged:** "which items have missing details" (frozen rule pool, §10).
+
+**Owner ruling (2026-12-13):** a buyer question on a home that isn’t being bought should say the home isn’t in a purchase. That is now in code (FRD 1.586). The two closing prompts above should now answer "This home isn’t in a purchase". I haven't checked this on prod.

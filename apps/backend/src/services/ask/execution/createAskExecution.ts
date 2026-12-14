@@ -24,7 +24,8 @@ import { askCompositionTotal, askOperationalOutcomesTotal, askRecoveryOutcomeTot
 import { type AskAccountRole } from '../askAccountEligibility';
 import { ASK_OPERATION_DEFINITIONS, getAskOperationDefinition, hasCoverageComparisonWording, isReadOnlyOperation, type AskOperationId, type AskOperationResult } from '../askOperationRegistry';
 import { runConversationalCaptureForTurn } from '../conversationalUnderstanding/conversationalCapture';
-import { asInputJson, askFailureBlocks, askFailureStatus, assertSkillResultBlocksAllowed, audienceTelemetryFor, discoverableAskOperationIds, ensureAskServiceAccountEligibility, ensurePropertyAccess, enterAskPropertyTimezoneContext, mapPersistedExecution, preservedExecutionHistory, propertySummary, recordAskAnswerTrustMetrics, terminalStatus, withAskTimeout } from '../askHandlerSupport';
+import { evaluateAskOperationAvailability } from '../support/answerGuards';
+import { asInputJson, askFailureBlocks, askFailureStatus, assertSkillResultBlocksAllowed, audienceTelemetryFor, ensureAskServiceAccountEligibility, ensurePropertyAccess, enterAskPropertyTimezoneContext, mapPersistedExecution, preservedExecutionHistory, propertySummary, recordAskAnswerTrustMetrics, terminalStatus, withAskTimeout } from '../askHandlerSupport';
 import { executeOperation } from '../execution/executeOperation';
 import { classifyLaunchedOutcome, recordHandoffOutcome, resolveHandoffAttribution, type AskHandoffAttribution } from './askHandoffTelemetry';
 import { propertyScopeForAskRouting, resolveAskRoutingCascade, type AskRoutingDecision } from '../askRoutingCascade';
@@ -219,9 +220,12 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
   const initialPropertyAccess = executionPropertyId
     ? await ensurePropertyAccess(userId, executionPropertyId)
     : null;
-  const eligibleOperationIds = await discoverableAskOperationIds({
+  const operationAvailability = await evaluateAskOperationAvailability({
     propertyId: executionPropertyId, propertyAccess: initialPropertyAccess, controls,
   });
+  const eligibleOperationIds = [...operationAvailability].filter(([, reason]) => reason === null).map(([operationId]) => operationId);
+  // A buyer-only operation on an owned home (and the like) is not offered, but a rule that names it is answered with the stage notice (owner ruling 2026-12-13).
+  const stageInapplicableOperationIds = [...operationAvailability].filter(([, reason]) => reason === 'AUDIENCE').map(([operationId]) => operationId);
   await enterAskPropertyTimezoneContext(executionPropertyId);
   // FR-NRM-1 / FR-PRV-1: the authorised property's own names (insurers, contractors, lenders, household members) are protected from spelling correction and from the model payload. Loaded only AFTER the property is authorised.
   const knownNames = executionPropertyId && initialPropertyAccess ? await loadKnownNames(executionPropertyId) : [];
@@ -567,6 +571,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
       classifierEnabled: controls.constrainedClassifierEnabled,
       embeddingRetrievalEnabled: controls.embeddingRetrievalEnabled,
       eligibleOperationIds,
+      stageInapplicableOperationIds,
       propertyId: executionPropertyId,
       launchEntityId: input.launchContext?.entityId,
       knownNames,

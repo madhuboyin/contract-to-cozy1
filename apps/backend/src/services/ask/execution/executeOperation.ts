@@ -306,6 +306,7 @@ export async function executeOperationCore(
         audienceDecision,
         controls.audiencePolicyEnabled ? input.propertyId : null,
         householdRole,
+        audiencePolicy.eligibleOperatingModes,
       );
     }
   }

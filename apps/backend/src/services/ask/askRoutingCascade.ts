@@ -116,6 +116,12 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
   localMinimumConfidence?: number;
   ambiguityMargin?: number;
   eligibleOperationIds?: Iterable<AskOperationId>;
+  /**
+   * Operations left out of `eligibleOperationIds` only because they don't fit the home's stage (a buyer-only operation on an owned home). A matched
+   * rule still claims the turn for one, so execution answers with the stage notice ("This home isn’t in a purchase") instead of a guess
+   * (owner ruling 2026-12-13).
+   */
+  stageInapplicableOperationIds?: Iterable<AskOperationId>;
   classifierEnabled?: boolean;
   embeddingRetrievalEnabled?: boolean;
   language?: AskLanguageCode;
@@ -178,7 +184,7 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
     return { language, operation: direct, stage: 'REMOTE_FALLBACK', candidates: [], requiresClarification: false, entityResolution: null, socialTurn };
   }
   // A matched rule claims the request. Certification was dropped (owner ruling 2026-12-05): with no rule certified, most typed requests ended in "which did you mean?".
-  if (directRule && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId))) {
+  if (directRule && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(direct.operationId) || [...(options.stageInapplicableOperationIds ?? [])].includes(direct.operationId))) {
     return { language, operation: direct, stage: 'DETERMINISTIC', candidates: [{ operationId: direct.operationId, language, confidence: direct.confidence, confidenceBand: 'HIGH', reasonCodes: ['FAST_PATH_RULE'] }], requiresClarification: false, entityResolution: resolveAskEntityState({ message, operationId: direct.operationId, propertyId: options.propertyId, launchEntityId: options.launchEntityId, requiresProperty: direct.requiresProperty }), fastPathLineage: { ruleId: directRule.id, version: directRule.version, status: directRule.status === 'CERTIFIED' ? 'CERTIFIED' : 'DEMOTED' } };
   }
   // Seasonal home care is a launch-only operation, so no rule governs it, yet the same question typed by hand ("What home care should I do this season?")
