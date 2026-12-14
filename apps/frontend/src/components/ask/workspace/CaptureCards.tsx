@@ -193,6 +193,13 @@ export function editableFieldDisplay(field: AskConfirmationEditableField, value:
   return value;
 }
 
+// A short, stable digest of a proposal (djb2): enough to give each distinct proposal its own attempt-key slot.
+function confirmationProposalDigest(value: string): string {
+  let hash = 5381;
+  for (let index = 0; index < value.length; index += 1) hash = ((hash << 5) + hash + value.charCodeAt(index)) | 0;
+  return (hash >>> 0).toString(36);
+}
+
 export function ConfirmationCard({ executionId, confirmation, onCompleted, autoFocus = false, onAccessLost }: { executionId: string; confirmation: AskConfirmation; onCompleted: (execution: AskExecutionResponse) => void; autoFocus?: boolean; onAccessLost: () => void }) {
   const calm = useCalmAnswers();
   const fieldCount = confirmation.fields.length + confirmation.editableFields.length;
@@ -216,14 +223,18 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
   // slot, not stay pinned to whatever version the component first mounted
   // with.
   const [idempotencyKey, setIdempotencyKey] = useState('');
+  // Browser run 2026-12-14 (RI-10): a re-submitted capture form can return a different proposal at the same version
+  // (the room changed from Kitchen to Basement, still version 1). Consent and the attempt key follow the proposal itself.
+  const proposalKey = `${confirmation.confirmationId}:${confirmation.version}:${JSON.stringify(confirmation.fields)}`;
+  const attemptStorageKey = `${confirmationAttemptStorageKey(executionId, confirmation.version)}:${confirmationProposalDigest(proposalKey)}`;
   useEffect(() => {
-    const key = confirmationAttemptStorageKey(executionId, confirmation.version);
+    const key = attemptStorageKey;
     const existing = window.sessionStorage.getItem(key);
     if (existing) { setIdempotencyKey(existing); return; }
     const created = newId();
     window.sessionStorage.setItem(key, created);
     setIdempotencyKey(created);
-  }, [executionId, confirmation.version]);
+  }, [attemptStorageKey]);
   // Editable-field state (CONF-002/CONF-003). Keyed only off
   // confirmation.version, not the editableFields array itself (a fresh
   // array reference every render) -- resyncing on every render would wipe
@@ -244,7 +255,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
     // against the NEW proposal without ever re-affirming consent for it.
     setConsent(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmation.version]);
+  }, [confirmation.version, proposalKey]);
   const saveEdit = async (key: string) => {
     setEditSaving(true); setEditError(null);
     try {
@@ -271,7 +282,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
     try {
       const response = await api.confirmAskExecution(executionId, { confirmationVersion: confirmation.version, idempotencyKey, consentConfirmed: true });
       if (!response.success || !response.data) throw new Error(response.message || 'Could not complete this action.');
-      window.sessionStorage.removeItem(confirmationAttemptStorageKey(executionId, confirmation.version));
+      window.sessionStorage.removeItem(attemptStorageKey);
       onCompleted(response.data);
     } catch (caught) {
       // External review [P1]: same redaction as saveEdit/cancel below --
@@ -284,7 +295,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
         const reconciled = await api.getAskExecution(executionId);
         if (reconciled.success && reconciled.data && reconciled.data.status !== 'NEEDS_CONFIRMATION') {
           onCompleted(reconciled.data);
-          if (reconciled.data.status !== 'RUNNING' && reconciled.data.status !== 'OUTCOME_UNKNOWN') window.sessionStorage.removeItem(confirmationAttemptStorageKey(executionId, confirmation.version));
+          if (reconciled.data.status !== 'RUNNING' && reconciled.data.status !== 'OUTCOME_UNKNOWN') window.sessionStorage.removeItem(attemptStorageKey);
           return;
         }
       } catch (reconcileError) {

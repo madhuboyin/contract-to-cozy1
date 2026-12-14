@@ -32,3 +32,19 @@ describe('ConfirmationCard review card arrival', () => {
     expect(container.querySelector('[data-ask-review-card]')).not.toHaveFocus();
   });
 });
+
+// Browser run 2026-12-14 (RI-10): re-submitting the add-item form changed the room from Kitchen to Basement while the
+// proposal kept version 1, and the consent box stayed checked for a proposal the homeowner had not reviewed.
+describe('ConfirmationCard consent follows the proposal', () => {
+  it('clears consent when the proposed fields change at the same version', () => {
+    const { fireEvent } = jest.requireActual('@testing-library/react');
+    const view = render(<ConfirmationCard executionId="e1" confirmation={confirmation} onCompleted={jest.fn()} onAccessLost={jest.fn()} />);
+    const box = screen.getByRole('checkbox') as HTMLInputElement;
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    view.rerender(<ConfirmationCard executionId="e1" confirmation={{ ...confirmation }} onCompleted={jest.fn()} onAccessLost={jest.fn()} />);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    view.rerender(<ConfirmationCard executionId="e1" confirmation={{ ...confirmation, fields: [{ label: 'Area', value: 'Basement' }] }} onCompleted={jest.fn()} onAccessLost={jest.fn()} />);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  });
+});

@@ -57,6 +57,12 @@ function inventorySearchTokens(message: string): string[] {
     .filter((token) => token.length > 2 && !INVENTORY_QUERY_STOP_WORDS.has(token));
 }
 
+/** The search tokens left once the named room's own words are removed ("guest bedroom" is a room, not an item name). */
+function roomlessTokens(tokens: readonly string[], roomName: string): string[] {
+  const roomWords = new Set(inventorySearchTokens(roomName));
+  return tokens.filter((token) => !roomWords.has(token));
+}
+
 function inventoryItemSearchText(item: Awaited<ReturnType<InventoryService['listItems']>>[number]): string {
   return [
     item.name, item.category, item.assetType, item.brand, item.model, item.manufacturer, item.modelNumber,
@@ -329,7 +335,16 @@ async function inventoryLookupCore(
   // The order: a refinement keeps or changes it; a fresh question may name one ("show my appliances oldest first"); otherwise as recorded.
   const ordering = refinement ? refinement.ordering : (orderingFromWords(INVENTORY_ORDERINGS, message) ?? INVENTORY_DEFAULT_ORDERING);
   const specific = refinement ? undefined : findSpecificInventoryAlias(message);
-  const roomScope = refinement ? null : requestedRoomName(message, allItems.map((item) => item.room?.name));
+  // Browser run 2026-12-14 (RI-23): a recorded room with no items is still a room. Its name comes from the room list, so
+  // "show everything in the guest bedroom" is an honest empty-room answer, not an item search for "guest bedroom".
+  const namedRoom = refinement ? null : requestedRoomName(message, allItems.map((item) => item.room?.name));
+  // requestedRoomName also answers with a common room word ("guest bedroom"); only a room that holds an item counts here.
+  const itemRoomScope = namedRoom && allItems.some((item) => roomNameMatches(item.room?.name, namedRoom)) ? namedRoom : null;
+  const emptyRecordedRooms = refinement || targetItemId || itemRoomScope || !/\b(?:in|inside)\s+(?:the\s+|my\s+|our\s+)?[a-z]/i.test(message)
+    ? [] : (await prisma.inventoryRoom.findMany({ where: { propertyId }, select: { name: true }, take: 200 })).map((room) => room.name);
+  const roomScope = itemRoomScope ?? (refinement ? null : requestedRoomName(message, emptyRecordedRooms)) ?? namedRoom;
+  // A common room word the home has not recorded ("garage") still narrows to nothing, as before; only a recorded room is "empty".
+  const roomIsRecorded = Boolean(itemRoomScope) || (roomScope !== null && emptyRecordedRooms.some((name) => roomNameMatches(name, roomScope)));
   // "The item details in each room" asks for every item, grouped by room, not for the items whose text happens to contain the word "room".
   const eachRoomFocus = !refinement && !specific && EACH_ROOM_PATTERN.test(message);
   // The declared "View this item" action sends `Show inventory item "<name>"`: resolve that quoted name exactly instead of
@@ -387,6 +402,9 @@ async function inventoryLookupCore(
   } else if (attributeFilter) {
     // The words of an attribute question ("older", "years", "poor") are not item names; the filter below decides, so no token search narrows first.
     matches = allItems;
+  } else if (roomScope && !roomlessTokens(tokens, roomScope).length) {
+    // Only the room was named ("everything in the guest bedroom"): every item, then the room filter below.
+    matches = allItems;
   } else if (!genericList && tokens.length) {
     const scored = allItems.map((item) => ({
       item,
@@ -438,6 +456,22 @@ async function inventoryLookupCore(
         actions: [
           ...(access.role !== HouseholdRole.VIEWER ? [inventoryAddItemAction()] : []),
         ],
+      }],
+      suggestions: [],
+    };
+  }
+
+  if (!matches.length && roomScope && !specific && !attributeFilter && !categoryFilter && !incompleteFocus && !lifecycleFocus && !missingSerialFocus && !roomlessTokens(tokens, roomScope).length) {
+    const recorded = roomIsRecorded;
+    return {
+      status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_EMPTY', contextVersion: recordVersion,
+      blocks: [{
+        type: 'SUMMARY', id: 'inventory-room-empty', title: recorded ? `Nothing is recorded in the ${roomScope} yet` : `There is no ${roomScope} recorded for this home`,
+        body: recorded
+          ? `The ${roomScope} is a recorded room with no inventory items in it. Ask won’t guess what is in a room; add items to record them.`
+          : `This home has ${allItems.length} visible inventory item${allItems.length === 1 ? '' : 's'}, none of them in a room called ${roomScope}.`,
+        tone: 'DEFAULT',
+        actions: access.role !== HouseholdRole.VIEWER ? [inventoryAddItemAction()] : [inventoryShowAllAction()],
       }],
       suggestions: [],
     };
@@ -1423,7 +1457,9 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
     parameters: { inventoryCreate: suppliedInput, inventoryCreateContextVersion: contextVersion, sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'inventory-create-review', title: 'Review this item', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
-      confirmationId: `inventory-create-${createHash('sha256').update(`${propertyId}:${suppliedInput.name}:${suppliedInput.category}`).digest('hex').slice(0, 12)}-1`, version: 1,
+      // Browser run 2026-12-14 (RI-10): the id covers every proposed field, so a changed room or brand is a new proposal
+      // (the review card then clears its consent), not the same one re-shown.
+      confirmationId: `inventory-create-${createHash('sha256').update(`${propertyId}:${JSON.stringify(Object.entries(suppliedInput).sort(([a], [b]) => a.localeCompare(b)))}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add "${suppliedInput.name}" to your inventory?`,
       description: 'This adds the item to your inventory and refreshes related coverage analysis.',
       fields: [

@@ -55,6 +55,8 @@ const REUSABLE_PRIOR_STATUSES: AskExecutionStatus[] = [
 const FOLLOW_UP_LOOKBACK_MS = 30 * 60 * 1000;
 
 const ENTITY_CONTINUATION_PATTERN = /\b(?:complete|finish|mark|update|reschedule|cancel|archive|reopen)\b.{0,25}\b(it|that one|this one|that task|this task|the other one)\b/i;
+// Browser run 2026-12-14 (FU-02): "What about its coverage?" / "Is it covered?" right after an answer about one inventory item.
+export const ITEM_COVERAGE_FOLLOW_UP_PATTERN = /^\s*(?:(?:and|so)\s+)?(?:(?:what|how)\s+about\s+|what(?:'s|’s| is)\s+)?(?:its|it’s|it's)\s+(?:coverage|insurance coverage|warranty coverage)\s*[?.!]?\s*$|^\s*(?:and\s+)?is\s+it\s+(?:covered|insured)\s*[?.!]?\s*$/i;
 const FILTER_CONTINUATION_PATTERN = /^\s*(?:only|just|now show|now only show|instead show|filter to|show only|and only)\b/i;
 // Audit Phase 4: conversational ways of narrowing the list just shown ("What about the overdue ones?", "Which ones are urgent?", "How about in the
 // kitchen?", "And the completed ones?"). They are rewritten, for routing and parsing only, into the "Only show ..." wording every list handler already
@@ -395,7 +397,8 @@ export async function resolveAskFollowUpMessage(input: {
   const isSellHoldRentVagueFollowup = SELL_HOLD_RENT_VAGUE_FOLLOWUP_PATTERN.test(input.message);
   const isAboutPriorAnswer = isQuestionAboutPriorAnswer(input.message);
   const isConversationalFilterLead = CONVERSATIONAL_FILTER_LEAD.test(input.message);
-  if (!entityMatch && !isFilterContinuation && !isConversationalFilterLead && !isEnvelopePagination && !isSpecialistContinuation && !isMonitorVagueFollowup && !isSellHoldRentVagueFollowup && !isAboutPriorAnswer) return fallback;
+  const isItemCoverageFollowUp = ITEM_COVERAGE_FOLLOW_UP_PATTERN.test(input.message);
+  if (!entityMatch && !isItemCoverageFollowUp && !isFilterContinuation && !isConversationalFilterLead && !isEnvelopePagination && !isSpecialistContinuation && !isMonitorVagueFollowup && !isSellHoldRentVagueFollowup && !isAboutPriorAnswer) return fallback;
 
   // BICC-CTX-001/003: the structured conversation summary gates continuation. A declared control is pinned to one specific execution and bypasses it; an
   // ordinary follow-up does not continue from a result that belongs to a home the person has since left.
@@ -408,6 +411,16 @@ export async function resolveAskFollowUpMessage(input: {
   if (!prior || !prior.operationId) return fallback;
   const restated = restateFollowUpAboutPriorAnswer(input.message, prior.operationId);
   if (restated) return { effectiveMessage: restated, forcedOperationId: null, sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false };
+
+  if (isItemCoverageFollowUp) {
+    // The prior answer named exactly one inventory item and the conversation summary agrees: the coverage review for that exact item, by id.
+    // Anything else (a list, a disagreeing summary) falls back to the normal route, which asks which item is meant.
+    const canonical = singularEntityOf(prior.resultJson);
+    const agreed = canonical !== null && canonical.entityType === 'INVENTORY_ITEM' && continuation?.summary.referencedResult?.executionId === prior.id
+      && continuation.summary.activeEntities.some((entity) => entity.entityType === canonical.entityType && entity.entityId === canonical.entityId);
+    if (agreed && canonical) return { effectiveMessage: 'Review the coverage for this inventory item.', forcedOperationId: 'COVERAGE_GAPS', sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false, launchEntity: { entityType: canonical.entityType, entityId: canonical.entityId } };
+    return fallback;
+  }
 
   if (entityMatch) {
     // BICC-CTX-002: "complete it" resolves by the entity's CANONICAL id when the prior answer named exactly one maintenance task and the conversation summary

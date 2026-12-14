@@ -75,7 +75,12 @@ export type CoverageReviewItem = {
  * detectCoverageGaps, this intentionally preserves uncertainty and missing
  * evidence instead of collapsing the result to actionable uncovered items.
  */
-export async function getCoverageReviewItems(propertyId: string): Promise<CoverageReviewItem[]> {
+/**
+ * `includeAllIncomplete`: an item whose coverage information is incomplete is kept even below the materiality threshold.
+ * A question about incomplete coverage INFORMATION is about every item the Inventory page marks incomplete, not only the
+ * ones large enough to be a coverage gap (browser run 2026-12-14, RI-17).
+ */
+export async function getCoverageReviewItems(propertyId: string, options: { includeAllIncomplete?: boolean } = {}): Promise<CoverageReviewItem[]> {
   const today = new Date();
   const [items, responsibilities] = await Promise.all([
     prisma.inventoryItem.findMany({
@@ -100,7 +105,8 @@ export async function getCoverageReviewItems(propertyId: string): Promise<Covera
       recordGroup: presentation.recordGroup,
       exposureCents: presentation.effectiveReplacementCostCents,
     });
-    if (!isMaterialCandidate || ['NOT_REQUIRED', 'MANAGED_ELSEWHERE'].includes(presentation.coverageState)) return [];
+    const keptAsIncomplete = options.includeAllIncomplete && presentation.coverageState === 'INCOMPLETE';
+    if ((!isMaterialCandidate && !keptAsIncomplete) || ['NOT_REQUIRED', 'MANAGED_ELSEWHERE'].includes(presentation.coverageState)) return [];
 
     const warrantyDocuments = warranty?.documents.length ?? 0;
     const insuranceDocuments = item.insurancePolicy?.documents.length ?? 0;

@@ -21,6 +21,12 @@ import { collectionDescriptor } from '../support/collectionDescriptor';
 import { EACH_ROOM_PATTERN } from '../support/inventoryRoomGrouping';
 import { requestedRoomName, roomNameMatches } from '../support/roomScope';
 
+const WHOLE_HOME_SECTION = 'Whole home';
+const coverageCategoryLabel = (value: string): string => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
+
+// Browser run 2026-12-14 (RI-17): a question about incomplete or unclear coverage information.
+export const INCOMPLETE_COVERAGE_PATTERN = /\b(?:incomplete|unclear|unknown|uncertain|not sure)\b[^.?!]*\bcoverage\b|\bcoverage\b[^.?!]*\b(?:incomplete|unclear|unknown|uncertain)\b|\bmissing coverage (?:info|information|details)\b/i;
+
 const COVERAGE_GROUP_LABELS: Record<CoverageReviewGroup, string> = {
   NO_COVERAGE: 'No coverage confirmed',
   COVERAGE_UNCLEAR: 'Coverage unclear',
@@ -39,7 +45,9 @@ function coverageContextLabel(value: string): string {
 
 async function coverageResult(userId: string, propertyId: string, message: string, inventoryItemId?: string | null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
-  const allItems = await getCoverageReviewItems(propertyId);
+  // "incomplete coverage information", "which items is coverage unclear for": the unclear state only, never confirmed gaps.
+  const incompleteFocus = !inventoryItemId && INCOMPLETE_COVERAGE_PATTERN.test(message);
+  const allItems = await getCoverageReviewItems(propertyId, { includeAllIncomplete: incompleteFocus });
   const expiryFocus = /\b(?:expire|expiring|expiry|renewal)\b/i.test(message);
   const evidenceFocus = /\b(?:evidence|document|proof)\b/i.test(message);
   const largestFocus = /\b(?:largest|highest|biggest|most exposure|expensive|high[ -]?value)\b/i.test(message);
@@ -47,7 +55,9 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   const scopedItems = inventoryItemId
     ? allItems.filter((item) => item.inventoryItemId === inventoryItemId)
     : roomScope ? allItems.filter((item) => roomNameMatches(item.roomName, roomScope)) : allItems;
-  const focused = (expiryFocus
+  const focused = (incompleteFocus
+    ? scopedItems.filter((item) => item.group === 'COVERAGE_UNCLEAR')
+    : expiryFocus
     ? scopedItems.filter((item) => item.group === 'EXPIRED' || item.group === 'EXPIRING_SOON')
     : evidenceFocus
       ? scopedItems.filter((item) => item.group === 'EVIDENCE_MISSING' || item.group === 'COVERAGE_UNCLEAR')
@@ -101,11 +111,13 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   const groupByRoom = EACH_ROOM_PATTERN.test(message);
   const grouped = new Map<string, typeof focused>();
   for (const item of focused) {
-    const key = groupByRoom ? item.roomName ?? 'Not assigned to a room' : item.group;
+    // An item with no room is a whole-home item (roof, furnace, water heater), as the Inventory page and the add form call it.
+    const key = groupByRoom ? item.roomName ?? WHOLE_HOME_SECTION : item.group;
     grouped.set(key, [...(grouped.get(key) ?? []), item]);
   }
   const groupOrder: CoverageReviewGroup[] = ['NO_COVERAGE', 'COVERAGE_UNCLEAR', 'EXPIRED', 'EXPIRING_SOON', 'EVIDENCE_MISSING'];
-  const sectionKeys = groupByRoom ? [...grouped.keys()].sort() : groupOrder;
+  // Recorded rooms alphabetically, whole-home items last.
+  const sectionKeys = groupByRoom ? [...grouped.keys()].sort((a, b) => Number(a === WHOLE_HOME_SECTION) - Number(b === WHOLE_HOME_SECTION) || a.localeCompare(b)) : groupOrder;
   const sections = sectionKeys.flatMap((group) => {
     const records = grouped.get(group) ?? [];
     if (!records.length) return [];
@@ -115,7 +127,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
         // An inventory item opens as the inline record (entityType), not as a link to the desktop inventory page.
         id: item.inventoryItemId, title: item.itemName, entityType: 'INVENTORY_ITEM', description: item.detail, status: item.group,
         meta: [
-          item.roomName ?? item.itemCategory?.toLowerCase().replace(/_/g, ' ') ?? 'Home inventory',
+          item.roomName ?? (item.itemCategory ? coverageCategoryLabel(item.itemCategory) : null) ?? 'Home inventory',
           item.exposureCents == null
             ? 'Replacement value not recorded'
             : `${new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency, maximumFractionDigits: 0 }).format(item.exposureCents / 100)} ${item.replacementValueSource === 'ESTIMATED' ? 'estimated' : 'recorded'} exposure`,
@@ -145,7 +157,9 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   const confirmedGapCount = scopedItems.filter((item) => item.group === 'NO_COVERAGE' || item.group === 'EXPIRED').length;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'coverage-summary',
-    title: focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
+    title: incompleteFocus
+      ? focused.length ? `${focused.length} item${focused.length === 1 ? ' has' : 's have'} incomplete coverage information${roomScope ? ` in the ${roomScope}` : ''}` : `No item${roomScope ? ` in the ${roomScope}` : ''} has incomplete coverage information`
+      : focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
     body: scopedItems.length
       ? `${confirmedGapCount} confirmed missing or expired, ${unclearCount} unclear, and ${scopedItems.filter((item) => item.group === 'EVIDENCE_MISSING').length} missing supporting evidence. Unknown records remain separate from confirmed gaps.`
       : 'No material item-level issue is surfaced from the recorded inventory, policies, warranties, responsibilities, and evidence. This is a record review—not a guarantee that every loss is covered.',
@@ -157,7 +171,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   }];
   if (sections.length) blocks.push({
     type: 'GROUPED_LIST', filters: [], id: 'coverage-groups', title: 'Coverage review',
-    description: `${expiryFocus ? 'Showing expired and soon-to-expire records. ' : evidenceFocus ? 'Showing unclear records and missing evidence. ' : ''}Managed-elsewhere and coverage-not-required items are excluded.`,
+    description: `${incompleteFocus ? 'Showing items whose coverage information is incomplete; confirmed gaps are not included. ' : expiryFocus ? 'Showing expired and soon-to-expire records. ' : evidenceFocus ? 'Showing unclear records and missing evidence. ' : ''}Managed-elsewhere and coverage-not-required items are excluded.`,
     sections,
     collection: collectionDescriptor({ sourceTotal: focused.length, fetchedCount: focused.length, sections, nextPageAvailable: false }),
     actions: [],

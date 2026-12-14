@@ -268,3 +268,23 @@ test('the real checks are scoped to the user and the home', async () => {
     assert.deepEqual(calls[2][1].where, { id: { in: ['e-old', 'e-new'] }, userId: 'u1', status: 'EXPIRED' });
   } finally { prisma.propertyMaintenanceTask.findMany = originals.task; prisma.inventoryItem.findMany = originals.item; prisma.askExecution.findMany = originals.exec; }
 });
+
+// Browser run 2026-12-14 (FU-02): after an answer about one inventory item, "What about its coverage?" reviews that exact item's coverage.
+test('"what about its coverage" after one inventory item reviews that item by its canonical id', async () => {
+  const { ITEM_COVERAGE_FOLLOW_UP_PATTERN } = require('../../src/services/ask/askFollowUpContext.ts');
+  const one = stub([turn('i1', 'p2', 2, { operationId: 'INVENTORY_LOOKUP', resultJson: list([{ id: 'item-3', title: 'Refrigerator', entityType: 'INVENTORY_ITEM', meta: [] }]) })]);
+  try {
+    for (const message of ['What about its coverage?', 'Is it covered?', 'and its coverage']) {
+      const out = await resolve({ message });
+      assert.equal(out.forcedOperationId, 'COVERAGE_GAPS', message);
+      assert.deepEqual(out.launchEntity, { entityType: 'INVENTORY_ITEM', entityId: 'item-3' }, message);
+    }
+  } finally { one.restore(); }
+  const two = stub([turn('i2', 'p2', 2, { operationId: 'INVENTORY_LOOKUP', resultJson: list([{ id: 'a', title: 'Washer', entityType: 'INVENTORY_ITEM', meta: [] }, { id: 'b', title: 'Dryer', entityType: 'INVENTORY_ITEM', meta: [] }]) })]);
+  try {
+    const out = await resolve({ message: 'What about its coverage?' });
+    assert.equal(out.forcedOperationId, null, 'two items listed: never guess which one');
+    assert.equal(out.launchEntity ?? null, null);
+  } finally { two.restore(); }
+  for (const message of ['What coverage gaps do I have?', 'Which items are missing coverage?', 'What about its warranty expiry next year and the roof?']) assert.equal(ITEM_COVERAGE_FOLLOW_UP_PATTERN.test(message), false, message);
+});

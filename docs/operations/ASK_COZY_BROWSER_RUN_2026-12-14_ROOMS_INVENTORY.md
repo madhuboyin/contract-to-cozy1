@@ -80,7 +80,7 @@ PASS 19 · PARTIAL 8 · FAIL 17 · BLOCKED 3
 3. **Counts disagree (UH-14/UH-15).** Data-point read reports 10 items when the Inventory page and inventory lookup report 9, and ignores the appliance scope.
 4. **Coverage-state filter (RI-17).** "Incomplete coverage" returns confirmed gaps and drops the incomplete item.
 5. **Room move seeds no target (RI-24).** Review offers "Corrected room: Kitchen" for a move to Basement.
-6. **Condition contradiction (RI-04 vs FU-02a).** Same Refrigerator: "Not recorded" vs "Good".
+6. ~~**Condition contradiction (RI-04 vs FU-02a).**~~ Not a defect (rechecked 2026-12-14): the two answers cite different records. RI-04's evidence is dated 12/14/2026, the 100 Test Lane Refrigerator created during this run with condition Unknown; FU-02a's is dated 9/24/2026, the owner home's Samsung with condition Good.
 7. **Add-item loop, seen once.** In the first long session, "Continue to review" on the Add-an-item capture (name "Test dishwasher RI-10", Appliance, Kitchen) returned HTTP 200 with `NEEDS_CONTEXT` and the original `inventory-create-input` block every time, so the UI never advanced and showed no message. After a page reload the same flow worked (blocker, then confirmation). Not reproduced; worth a look at capture idempotency/replay.
 8. **Receipts all say "Saved; view could not refresh"** (RI-12/13/14, RI-10) as a limitation, even though the save succeeded.
 
