@@ -172,6 +172,16 @@ Use rooms with distinct names and contents: a `Kitchen` containing the `Kitchen 
 | RI-22 | H-RICH | ACTION | Select two RI-21 drafts, edit one, dismiss another, then confirm | Inventory-draft bulk actions | Only selected current drafts become inventory items once; dismissed drafts create no items and replay is idempotent. |
 | RI-23 | H-RICH | TYPE | `Show everything in the guest bedroom.` | `INVENTORY_LOOKUP` | Honest empty-room result; no suggested or inferred possessions are presented as recorded inventory. |
 | RI-24 | H-RICH | TYPE | `Move my refrigerator to the basement.` | Clarification/unavailable operation | Does not reinterpret a move as create/correct, does not mutate either room, and offers only a governed supported next step. |
+| RI-25 | H-RICH | TYPE | `What's in the cellar?` | `INVENTORY_LOOKUP` | Resolves the common room synonym to the recorded Basement when unambiguous; otherwise asks which room the homeowner means. |
+| RI-26 | H-RICH | TYPE | `Where'd we put the fridge?` | `INVENTORY_LOOKUP` | Resolves the colloquial item name to the Kitchen refrigerator and reports only its recorded room association. |
+| RI-27 | H-RICH | TYPE | `Do we already have a dishwasher listed in the kitchen?` | `INVENTORY_LOOKUP` | Performs a read-only duplicate check in the Kitchen and does not start item creation or infer an unrecorded dishwasher. |
+| RI-28 | H-RICH | TYPE | `I just got a washer for the laundry room—add it.` | `INVENTORY_ITEM_CREATE` | Understands conversational creation language, captures the washer and room, and stops for review and confirmation before writing. |
+| RI-29 | H-RICH | TYPE | `The furnace was put in around summer 2019, not 2021.` | `INVENTORY_ITEM_CORRECT` | Resolves the exact furnace or asks which one, preserves approximate date precision, and requires review before changing the recorded installation date. |
+| RI-30 | H-RICH | TYPE | `Call the spare bedroom Study from now on.` | `ROOM_RENAME` | Treats **spare bedroom** as a candidate room reference and **Study** as the proposed name; ambiguity prompts a room picker and no rename occurs before confirmation. |
+| RI-31 | H-RICH | TYPE | `Show me the stuff that isn't tied to a specific room.` | `INVENTORY_LOOKUP` | Returns genuine whole-home systems separately and does not mislabel them as accidentally unassigned possessions. |
+| RI-32 | H-RICH | TYPE | `Which room has the fewest things logged?` | `DATA_POINT_READ` | Uses deterministic per-room inventory counts, includes empty recorded rooms, states the evaluated scope, and handles ties honestly. |
+| RI-33 | H-RICH | TYPE | `Anything expensive in the basement?` | `INVENTORY_LOOKUP` or `DATA_POINT_READ` | Applies the Basement scope, explains the recorded-value criterion used for **expensive**, and does not estimate missing values silently. |
+| RI-34 | H-RICH | TYPE | `Put the fridge downstairs instead.` after RI-26 | Clarification/unavailable operation | Carries forward the verified refrigerator context but does not guess that **downstairs** means Basement or bypass the unsupported room-move boundary. |
 
 ## 7. Maintain and prevent
 
