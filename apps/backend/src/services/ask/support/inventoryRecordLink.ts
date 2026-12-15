@@ -38,7 +38,8 @@ export function parseRecordLinkMessage(message: string): RecordLinkRequest | nul
 /** The rows whose text carries every word; when none does, the rows carrying any of them; when none of those either, every row (the person still chooses). */
 export function narrowByWords<Row>(rows: readonly Row[], text: (row: Row) => string, wanted: readonly string[]): { rows: Row[]; narrowed: boolean } {
   if (!wanted.length) return { rows: [...rows], narrowed: false };
-  const has = (row: Row, word: string) => new RegExp(`\\b${word.replace(/[^a-z0-9]/g, '')}`, 'i').test(text(row));
+  // Home Record titles are often file names ("manual_furnace_carrier_59mn7"); "_" is a word character, so the words are split on _ - . first.
+  const has = (row: Row, word: string) => new RegExp(`\\b${word.replace(/[^a-z0-9]/g, '')}`, 'i').test(text(row).replace(/[_.-]+/g, ' '));
   const all = rows.filter((row) => wanted.every((word) => has(row, word)));
   if (all.length) return { rows: all, narrowed: true };
   const some = rows.filter((row) => wanted.some((word) => has(row, word)));

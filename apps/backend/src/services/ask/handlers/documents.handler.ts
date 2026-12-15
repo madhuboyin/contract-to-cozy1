@@ -156,7 +156,8 @@ export function namedDocumentFocus(message: string): { word: string; qualifier: 
   const qualifier = match[1] && !NAME_QUALIFIER_STOP.has(match[1].toLowerCase()) ? match[1].toLowerCase() : null;
   return { word, qualifier };
 }
-const mentions = (document: PropertyDocument, word: string): boolean => new RegExp(`\\b${word.replace(/[^a-z0-9 ]/g, '')}`, 'i').test(`${document.title} ${document.description ?? ''}`);
+// File-name titles ("manual_furnace_carrier_59mn7") join words with _ - . ; "_" is a word character, so \b never fired and "furnace manual" matched nothing (SU-57 re-run).
+const mentions = (document: PropertyDocument, word: string): boolean => new RegExp(`\\b${word.replace(/[^a-z0-9 ]/g, '')}`, 'i').test(`${document.title} ${document.description ?? ''}`.replace(/[_.-]+/g, ' '));
 export function documentsNamed(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): PropertyDocument[] {
   const named = documents.filter((document) => mentions(document, focus.word));
   const qualified = focus.qualifier ? named.filter((document) => mentions(document, focus.qualifier as string)) : [];
@@ -343,7 +344,12 @@ async function documentLookupResult(userId: string, propertyId: string, message:
   const kindFilter = focus.kind;
   const isFiltered = verificationFilter !== 'ALL' || kindFilter !== null || Boolean(!continuing && namedDocumentFocus(message));
   const namedFocus = !continuing ? namedDocumentFocus(message) : null;
-  if (namedFocus && view === 'CURRENT' && DOCUMENT_VERSION_QUESTION.test(message)) return documentVersionResult(documentsNamed(scope, namedFocus), namedFocus);
+  if (namedFocus && view === 'CURRENT' && DOCUMENT_VERSION_QUESTION.test(message)) {
+    const versionDocs = documentsNamed(scope, namedFocus);
+    // When no document carries the describing word, the list is every manual: the heading must not call them "furnace manuals".
+    const describedFocus = namedFocus.qualifier && !versionDocs.some((document) => mentions(document, namedFocus.qualifier as string)) ? { ...namedFocus, qualifier: null } : namedFocus;
+    return documentVersionResult(versionDocs, describedFocus);
+  }
   const named = namedFocus ? documentsNamed(scope, namedFocus) : scope;
   const matched = named.filter((document) => (!kindFilter || document.kind === kindFilter) && (verificationFilter === 'ALL' || (document.verification ?? 'UNVERIFIED') === verificationFilter));
   const present = { kinds: presentKinds, pending: scope.some((document) => document.verification === 'PENDING'), rejected: scope.some((document) => document.verification === 'REJECTED') };

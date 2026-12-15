@@ -36,6 +36,22 @@ async function emitInventoryDraftConfirmedChange(
   });
 }
 
+/** Home systems a label can name. Checked only when the label is not one of the one-per-home appliances (majorAppliance.util). Order matters: a water heater
+ *  label can mention "gas" or "heat"; "heat pump" is checked before "air conditioner" because heat-pump plates often say "air conditioner / heat pump". */
+export const LABEL_SYSTEM_KINDS = {
+  WATER_HEATER: { label: 'Water heater', category: 'PLUMBING', pattern: /\b(water\s*heater|tankless)\b/ },
+  BOILER: { label: 'Boiler', category: 'HVAC', pattern: /\bboiler\b/ },
+  FURNACE: { label: 'Furnace', category: 'HVAC', pattern: /\b(furnace|air\s*handler)\b/ },
+  HEAT_PUMP: { label: 'Heat pump', category: 'HVAC', pattern: /\bheat\s*pump\b/ },
+  AIR_CONDITIONER: { label: 'Air conditioner', category: 'HVAC', pattern: /\b(air\s*conditioner|condensing\s*unit|central\s*air)\b/ },
+} as const;
+export type LabelSystemKind = keyof typeof LABEL_SYSTEM_KINDS;
+export function inferLabelSystemKind(text: string | null | undefined): LabelSystemKind | null {
+  const normalized = String(text ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ');
+  if (!normalized.trim()) return null;
+  return (Object.keys(LABEL_SYSTEM_KINDS) as LabelSystemKind[]).find((kind) => LABEL_SYSTEM_KINDS[kind].pattern.test(normalized)) ?? null;
+}
+
 export class InventoryDraftService {
   async createDraftFromOcr(args: {
     propertyId: string;
@@ -111,12 +127,16 @@ export class InventoryDraftService {
     // Browser re-run 2026-12-15: a label draft has no name or category, so the item was named after its model number ("SHP78CM5N") and the
     // one-per-major-appliance rule never saw it. The appliance type comes from the name the person typed, else from the label's own text.
     const namedType = inferMajorApplianceType(d.name);
+    const namedSystem = namedType ? null : inferLabelSystemKind(d.name);
     const session = !namedType && !d.category && d.sessionId
       ? await Promise.resolve().then(() => prisma.inventoryOcrSession.findUnique({ where: { id: d.sessionId as string }, select: { rawText: true } })).catch(() => null)
       : null;
     const labelType = namedType ?? inferMajorApplianceType(session?.rawText ?? null);
-    const category = d.category || (labelType ? 'APPLIANCE' : null);
-    const itemName = d.name || (labelType ? formatMajorApplianceType(labelType) : null)
+    // Browser re-run 2026-12-15 (later): a water-heater label is not one of the one-per-home appliances, so it was named "RHEEM XE50T10H45U0", filed as Other and
+    // added beside the existing Water Heater. A home system named on the label (water heater, furnace, boiler, heat pump, air conditioner) names and files the item.
+    const systemKind = labelType ? null : (namedSystem ?? inferLabelSystemKind(session?.rawText ?? null));
+    const category = d.category || (labelType ? 'APPLIANCE' : systemKind ? LABEL_SYSTEM_KINDS[systemKind].category : null);
+    const itemName = d.name || (labelType ? formatMajorApplianceType(labelType) : systemKind ? LABEL_SYSTEM_KINDS[systemKind].label : null)
       || [d.manufacturer, d.modelNumber].filter(Boolean).join(' ') || 'New item';
     const applianceIdentity = majorApplianceIdentityForCreate({ name: labelType ? formatMajorApplianceType(labelType) : itemName, category });
 
@@ -141,6 +161,20 @@ export class InventoryDraftService {
           where: { propertyId, OR: [{ serialNumber: { not: null } }, { serialNo: { not: null } }] }, select: { id: true, name: true, serialNumber: true, serialNo: true },
         })).find((row) => [row.serialNumber, row.serialNo].some((value) => (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '') === serial));
         if (sameSerial) throw new APIError(`“${sameSerial.name}” already has this serial number, so nothing was added.`, 409, 'INVENTORY_ITEM_DUPLICATE_SERIAL', { existingItemId: sameSerial.id });
+      }
+      // A home can have two furnaces, so a system is not one-per-home. But an existing item of the same kind that could be this unit (no serial recorded,
+      // or the same model) is a likely duplicate: nothing is added, and the person is pointed at that item. A unit whose serial differs from every existing one is added.
+      if (systemKind) {
+        const sameKind = (await tx.inventoryItem.findMany({
+          where: { propertyId }, select: { id: true, name: true, serialNumber: true, serialNo: true, modelNumber: true, model: true },
+        })).filter((row) => inferLabelSystemKind(row.name) === systemKind);
+        const norm = (value: string | null | undefined) => (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const model = norm(d.modelNumber || d.model);
+        const likely = sameKind.find((row) => (!norm(row.serialNumber) && !norm(row.serialNo)) || (model.length >= 4 && [row.modelNumber, row.model].some((value) => norm(value) === model)));
+        if (likely) {
+          const kind = LABEL_SYSTEM_KINDS[systemKind].label.toLowerCase();
+          throw new APIError(`“${likely.name}” is already in your inventory and may be this same ${kind}, so nothing was added. Add these details to “${likely.name}” instead.`, 409, 'INVENTORY_ITEM_LIKELY_DUPLICATE', { existingItemId: likely.id });
+        }
       }
       const created = await tx.inventoryItem.create({
         data: {

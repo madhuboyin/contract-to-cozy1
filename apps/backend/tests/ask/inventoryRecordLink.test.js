@@ -28,9 +28,9 @@ const ITEMS = [
   { id: 'i-furnace-a', name: 'Attic furnace', category: 'HVAC', updatedAt: T, room: null },
 ];
 const RECORDS = [
-  { id: 'r-manual', title: 'manual furnace carrier 59mn7', description: null, recordType: 'OTHER', updatedAt: T, currentVersionId: 'v1' },
-  { id: 'r-fridge-manual', title: 'manual refrigerator lg', description: null, recordType: 'OTHER', updatedAt: T, currentVersionId: 'v2' },
-  { id: 'r-receipt', title: 'receipt dishwasher', description: null, recordType: 'RECEIPT', updatedAt: T, currentVersionId: 'v3' },
+  { id: 'r-manual', title: 'manual_furnace_carrier_59mn7', description: null, recordType: 'OTHER', updatedAt: T, currentVersionId: 'v1' },
+  { id: 'r-fridge-manual', title: 'manual_refrigerator_lg_lrmvs3006s', description: null, recordType: 'OTHER', updatedAt: T, currentVersionId: 'v2' },
+  { id: 'r-receipt', title: 'receipt_dishwasher', description: null, recordType: 'RECEIPT', updatedAt: T, currentVersionId: 'v3' },
 ];
 
 function withHome({ role = 'OWNER', items = ITEMS, records = RECORDS, existingLink = null } = {}) {
@@ -85,7 +85,7 @@ test('the chosen item and record make a confirmation; anything outside the offer
     assert.equal(review.status, 'NEEDS_CONFIRMATION');
     assert.equal(review.parameters.recordLinkItemId, 'i-furnace-a');
     assert.equal(review.parameters.recordLinkPurpose, 'MANUAL');
-    assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['Attic furnace (Whole home or no room)', 'manual furnace carrier 59mn7', 'manual']);
+    assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['Attic furnace (Whole home or no room)', 'manual_furnace_carrier_59mn7', 'manual']);
     const outside = await inventoryRecordLinkResult('user-1', 'prop-1', request, { answer: { itemId: 'i-fridge', recordId: 'r-manual' }, launch });
     assert.equal(outside.reasonCode, 'INVENTORY_RECORD_LINK_OPTION_UNAVAILABLE');
     await assert.rejects(inventoryRecordLinkResult('user-1', 'prop-1', request, { answer: { itemId: 'i-furnace-a', recordId: 'r-manual' }, launch: { ...launch, itemIds: ['i-furnace-b'] } }), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');

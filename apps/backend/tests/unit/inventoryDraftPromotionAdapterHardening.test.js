@@ -240,3 +240,36 @@ test('a label draft is named for the appliance its label shows, and a second one
     delete prismaMock.inventoryOcrSession;
   }
 });
+
+test('a water-heater label is named and filed as one, and an existing water heater that may be the same unit stops the add (prod re-run 2026-12-15)', async () => {
+  const { inferLabelSystemKind } = require('../../src/services/inventoryDraft.service.ts');
+  assert.equal(inferLabelSystemKind('RATING PLATE - ELECTRIC WATER HEATER\nRHEEM'), 'WATER_HEATER');
+  assert.equal(inferLabelSystemKind('Basement furnace'), 'FURNACE');
+  assert.equal(inferLabelSystemKind('HVAC Furnace'), 'FURNACE');
+  assert.equal(inferLabelSystemKind('Water Heater'), 'WATER_HEATER');
+  assert.equal(inferLabelSystemKind('Refrigerator'), null);
+  prismaMock.inventoryOcrSession = { findUnique: async () => ({ rawText: 'RATING PLATE - ELECTRIC WATER HEATER\nRHEEM\nMODEL XE50T10H45U0\nSERIAL RH202408194521' }) };
+  const findMany = txMock.inventoryItem.findMany;
+  try {
+    draftForFind = draft({ manufacturer: 'RHEEM', modelNumber: 'XE50T10H45U0', serialNumber: 'RH202408194521' });
+    // No water heater yet: added as "Water heater", Plumbing.
+    itemCreateCalls.length = 0;
+    await service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1');
+    assert.equal(itemCreateCalls[0].name, 'Water heater');
+    assert.equal(itemCreateCalls[0].category, 'PLUMBING');
+    assert.equal(itemCreateCalls[0].sourceHash, null, 'a system is not one-per-home');
+    // The existing Water Heater has no serial: it may be this unit, so nothing is added.
+    txMock.inventoryItem.findMany = async () => [{ id: 'wh-1', name: 'Water Heater', serialNumber: null, serialNo: null, modelNumber: null, model: null }];
+    itemCreateCalls.length = 0;
+    await assert.rejects(service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1'), (err) => err.code === 'INVENTORY_ITEM_LIKELY_DUPLICATE' && err.details.existingItemId === 'wh-1' && /“Water Heater” is already in your inventory/.test(err.message));
+    assert.equal(itemCreateCalls.length, 0);
+    // A second unit whose serial differs from the existing one (and a different model) is added.
+    txMock.inventoryItem.findMany = async () => [{ id: 'wh-1', name: 'Water Heater', serialNumber: 'OTHER-555', serialNo: null, modelNumber: 'PROG50', model: null }];
+    itemCreateCalls.length = 0;
+    await service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1');
+    assert.equal(itemCreateCalls.length, 1);
+  } finally {
+    txMock.inventoryItem.findMany = findMany;
+    delete prismaMock.inventoryOcrSession;
+  }
+});

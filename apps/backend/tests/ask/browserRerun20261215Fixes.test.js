@@ -87,6 +87,10 @@ test('SU-57/58: manuals are found by title, and a version question is recognised
   assert.deepEqual(namedDocumentFocus('Which version of my furnace manual is current?'), { word: 'manual', qualifier: 'furnace' });
   assert.deepEqual(documentsNamed(docs, namedDocumentFocus('Which version of my furnace manual is current?')).map((d) => d.id), ['a']);
   assert.ok(DOCUMENT_VERSION_QUESTION.test('Which version of my furnace manual is current?'));
+  // Prod re-run: real titles are file names joined with "_"; "furnace" must still be found, and the refrigerator manual must not be called a furnace manual.
+  const files = [doc('f', 'manual_furnace_carrier_59mn7'), doc('r', 'manual_refrigerator_lg_lrmvs3006s')];
+  assert.deepEqual(documentsNamed(files, namedDocumentFocus('Which version of my furnace manual is current?')).map((d) => d.id), ['f']);
+  assert.deepEqual(documentsNamed(files, namedDocumentFocus('Which manuals are on file?')).map((d) => d.id), ['f', 'r']);
   assert.ok(!DOCUMENT_VERSION_QUESTION.test('Which manuals are on file?'));
   assert.equal(namedDocumentFocus('Show my documents.'), null);
 });

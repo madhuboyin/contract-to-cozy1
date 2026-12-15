@@ -320,3 +320,42 @@ Notes on what 1.599 does:
 - **CP-01:** the matcher no longer produces this match, but the toy-recall match row already on prod stays until it is removed.
 - **Stale label draft:** corrected the next time the draft is opened.
 - **Room scan retry:** still creates a new session, because the photos are not kept server-side without object storage.
+
+## Re-run on prod in Ask Cozy after the 1.599 + 1.600 deploy (2026-12-15, later)
+
+Typed into the **Ask Cozy** workspace on 94 Ashford Dr (files attached through the composer's + menu). An earlier pass of the same prompts through the Ask API gave the same answers.
+
+| ID / failure | Result | What happened |
+|---|---|---|
+| SU-55 (failure 8) | **FAIL** | "Attach the furnace manual to my furnace." → "Which HVAC decision should Ask abandon?" (`HVAC_DECISION_ABANDON`). Cause: the new command's rule matched, but the routing cascade only lets an uncertified rule start a write when its operation is in `PROVISIONAL_PROPOSAL_OPERATIONS`; `INVENTORY_ITEM_RECORD_LINK` was not, so the local classifier chose. Fixed locally (added to the set, cascade test added); not yet pushed or deployed. |
+| RI-03 (failure 10) | PASS | Whole-home systems are under **Whole home · 4**. |
+| RI-08 (failure 3) | PASS | "3 inventory items in Kitchen", answer type Calculated. |
+| RI-24 (failure 4) | PASS | "I can't move an item between rooms. Nothing changed." with the correction offer. Owner decision on the intended behaviour still open. |
+| FU-02 (failure 5) | PASS | After "What do you know about my refrigerator?", "What about its coverage?" reviews the Refrigerator's coverage. |
+| CP-01 (failure 10) | PARTIAL | The toy-recall match on the Basement furnace still shows (the existing match row stays until removed); the warranty half is declined as "a live list or count". |
+| SU-17 (failure 10) | PASS | Names all three + menu choices, including "Scan an appliance label". |
+| SU-57 (failure 8) | **FAIL (new)** | "Which version of my furnace manual is current?" lists 2 documents "titled as a furnace manual", including `manual_refrigerator_lg_lrmvs3006s`. The match takes any one of the words. |
+| SU-58 | PASS | Both documents on file are manuals and both are listed; "Find the Carrier warranty I added today." → no warranties recorded (true: no warranty file is on record now). |
+| SU-56 | PARTIAL (unchanged) | Still "Nothing in your home record answers this"; does not say a furnace manual is saved but unread. |
+| SU-08 / SU-45 / AT-12 / SU-44 (failure 2) | PASS | Chat attachment: SU-08 and SU-45 quote Page 1 (16 x 25 x 4, MERV 11) and Page 2 (fault codes) exactly, "From your documents"; AT-12 declines to summarize; a new conversation's "What did that manual say?" does not see the file. |
+| Chat "Save to Home Records" on a duplicate (failure 7) | PASS | Saving the attached furnace manual reopened the existing record; still 2 documents on file. |
+| Stale label draft (failure 9) | PASS | Water-heater draft reopened with Brand **RHEEM** (was "RATING PLATE - ELECTRIC"); the serial-as-UPC barcode is now empty. Minor: the empty field still shows "83% sure". |
+| Label confirm duplicate rule and name (failure 6) | **FAIL** | "Add to inventory" on the water-heater draft added a second item, **"RHEEM XE50T10H45U0"**, category **Other**, beside the existing Water Heater (Plumbing). Name from the model, type not recognised, so the one-per-appliance rule did not apply. |
+| Dishwasher label rescan | Not testable | Its file is in the Home Records trash (from the cleanup), so the scan says "The file was removed. It stays in the Home Records trash for 30 days" with only "Add another file" — a small dead end of its own. |
+| `.txt` upload error (failure 10) | PARTIAL | No HEIC in the list and no Retry, but the message reads `File type "text/plain" is not allowed.` |
+| Room scan items, Gemini (failure 1) | Not run | Room scan needs Gemini, still unconfirmed. |
+
+### Test records added on 94 Ashford Dr in this re-run
+
+| Record | Detail |
+|---|---|
+| Inventory item "RHEEM XE50T10H45U0" | From the failure-6 test (category Other, no room). |
+| Chat attachment `manual_furnace_carrier_59mn7.pdf` | Two copies (one per test session); removed automatically after 24 h. |
+| Unfinished Ask runs | "Attach the furnace manual to my furnace." (HVAC abandon question) shows as Unfinished on the Ask home. |
+
+### Fixes after this re-run (FRD 1.601, not yet re-run on prod)
+
+- **SU-55:** routing fixed in `37cce026` (typed request now starts the item and record picker). The picker also matched record titles wrongly: file names like `manual_furnace_carrier_59mn7` never matched "furnace", so both manuals would have been offered. Fixed.
+- **SU-57:** the same file-name problem; the refrigerator manual is no longer listed as a furnace manual.
+- **Failure 6:** the 1.599 fix covered only one-per-home appliances (dishwasher, refrigerator, …); a water heater was not one. Labels for water heaters, furnaces, boilers, heat pumps and air conditioners now name and file the item, and an existing item of the same kind that could be the same unit stops the add.
+- The test item "RHEEM XE50T10H45U0" is still on 94 Ashford Dr.
