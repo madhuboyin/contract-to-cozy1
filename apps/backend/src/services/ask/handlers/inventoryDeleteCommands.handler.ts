@@ -53,7 +53,7 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
   const contextVersion = inventoryItemContextVersion(item as never);
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_DELETE_CONFIRMATION_REQUIRED', contextVersion,
-    parameters: { inventoryDelete: { kind: 'ITEM', id: item.id }, inventoryDeleteContextVersion: contextVersion, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
+    parameters: { inventoryDelete: { kind: 'ITEM', id: item.id }, inventoryItemId: item.id, inventoryDeleteContextVersion: contextVersion, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'inventory-delete-review', title: `Review deleting ${item.name}`, body: 'No shared-home record has changed yet. Deleting cannot be undone.', tone: 'CAUTION', actions: [] }],
     confirmation: confirmationFor('item', item.id, item.name, 'This removes the item from the shared home inventory. Documents linked to it stay in Home Records but are unlinked. Dependent coverage and replace-or-repair analyses are marked for refresh.',
       [{ label: 'Item', value: item.name }, ...(item.room?.name ? [{ label: 'Room', value: item.room.name }] : []), { label: 'Linked documents', value: String(item._count.documents) }], expiresAt),

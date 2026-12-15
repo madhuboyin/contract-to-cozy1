@@ -393,7 +393,7 @@ async function inventoryLookupCore(
   const attributeFilter = refinement || targetItemId || specific ? null : parseInventoryAttributeFilter(message);
   let attributeOutcome: FilterOutcome<unknown> | null = null;
 
-  if (emptyRoomsFocus) {
+  if (emptyRoomsFocus && !roomCountsFocus) {
     const rooms = await prisma.inventoryRoom.findMany({
       where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
