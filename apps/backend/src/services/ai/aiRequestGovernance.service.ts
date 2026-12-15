@@ -167,6 +167,21 @@ function usageFrom(result: unknown): { prompt: number; completion: number } {
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Provider statuses a retry cannot change: bad request, bad key, billing (402, e.g. depleted prepaid credits), forbidden, unknown model. */
+const NON_RETRYABLE_PROVIDER_STATUSES = new Set([400, 401, 402, 403, 404]);
+
+function providerStatus(error: unknown): number | null {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : null;
+}
+
+/** An open circuit and a non-retryable provider status end the attempts at once; anything else (timeouts, 429, 5xx, network) may be retried. */
+export function isRetryableAIError(error: unknown): boolean {
+  if (error instanceof AICircuitOpenError) return false;
+  const status = providerStatus(error);
+  return status === null || !NON_RETRYABLE_PROVIDER_STATUSES.has(status);
+}
+
 export async function executeGovernedAIRequest<T>(input: {
   routeId: string;
   model: string;
@@ -189,7 +204,12 @@ export async function executeGovernedAIRequest<T>(input: {
   const backoffMs = positiveInt(env.AI_REQUEST_RETRY_BACKOFF_MS, registered.retryPolicy.backoffMs || 250);
   const startedAt = Date.now();
   let lastError: unknown;
+  // The provider's own error, kept even when a later attempt is refused by the circuit that this error reopened. Logging only the last
+  // attempt's error hid every real failure behind "circuit is open" (browser run 2026-12-15: a Gemini 402 was never logged).
+  let providerError: unknown;
+  let attempts = 0;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    attempts = attempt;
     try {
       const value = await runThroughCircuit(input.routeId, circuitConfig(env, timeoutMs), () => withTimeout(input.work, { timeoutMs, operation: input.routeId }));
       const usage = usageFrom(value);
@@ -206,14 +226,24 @@ export async function executeGovernedAIRequest<T>(input: {
       return value;
     } catch (error) {
       lastError = error;
+      if (!(error instanceof AICircuitOpenError) && providerError === undefined) providerError = error;
+      if (!isRetryableAIError(error)) break;
       if (attempt < maxAttempts) await pause(backoffMs * attempt);
     }
   }
+  const failure = providerError ?? lastError;
   requestTotal.inc({ route: input.routeId, model: input.model, outcome: 'failure' });
   requestDuration.observe({ route: input.routeId, model: input.model, outcome: 'failure' }, (Date.now() - startedAt) / 1000);
-  logger.warn({ err: lastError, routeId: input.routeId, model: input.model }, '[AI-GOVERNANCE] request exhausted retry policy');
-  await store().recordRouteHealth(input.routeId, 'FAILURE', unhealthyThreshold, lastError instanceof Error ? lastError.message.slice(0, 500) : 'AI provider request failed.');
-  throw lastError;
+  logger.warn(
+    { err: failure, routeId: input.routeId, model: input.model, attempts, providerStatus: providerStatus(providerError), refusedByCircuitOnly: providerError === undefined },
+    '[AI-GOVERNANCE] request exhausted retry policy',
+  );
+  // Shared health keeps the provider's message. A request the circuit refused without reaching the provider is not a new failure and must
+  // not overwrite that message with "circuit is open".
+  if (providerError !== undefined) {
+    await store().recordRouteHealth(input.routeId, 'FAILURE', unhealthyThreshold, providerError instanceof Error ? providerError.message.slice(0, 500) : 'AI provider request failed.');
+  }
+  throw failure;
 }
 
 export function resetAIRequestGovernanceForTests(): void {

@@ -365,3 +365,48 @@ test('5C: the admin projection shows shared health, labels last-known readings, 
   assert.equal(projection.mapAIRegistryHealth(entry, {}, { snapshot, source: 'SHARED', sharedUnavailable: false }).status, 'UNKNOWN', 'no credential configured');
   assert.equal(projection.mapAIRegistryHealth(entry, env, null).status, 'UNKNOWN');
 });
+
+// Browser run 2026-12-15: Gemini answered 402 (prepaid credits depleted), but only the last attempt's error was logged and saved to shared
+// health. The first attempt reopened the circuit, attempts 2-3 were refused, and every log and the health message said "circuit is open".
+const providerFailure = (status, message) => Object.assign(new Error(message), { status });
+
+test('retry: a provider status a retry cannot change (402 billing, 401/403 key, 404 model) is tried once and is what is thrown and kept', async () => {
+  for (const status of [400, 401, 402, 403, 404]) {
+    governance.resetAIRequestGovernanceForTests();
+    const env = { AI_REQUEST_MAX_ATTEMPTS: '3', AI_REQUEST_RETRY_BACKOFF_MS: '1', AI_CIRCUIT_FAILURE_THRESHOLD: '5' };
+    let runs = 0;
+    await assert.rejects(
+      governance.executeGovernedAIRequest({ routeId: 'ai:ask', model: 'm', env, work: async () => { runs += 1; throw providerFailure(status, `provider said ${status}`); } }),
+      (error) => error.status === status,
+    );
+    assert.equal(runs, 1, `status ${status} is not retried`);
+    assert.equal((await governance.getAIRouteHealth('ai:ask')).snapshot.message, `provider said ${status}`);
+  }
+  assert.equal(governance.isRetryableAIError(providerFailure(503, 'busy')), true);
+  assert.equal(governance.isRetryableAIError(providerFailure(429, 'slow down')), true);
+  assert.equal(governance.isRetryableAIError(new Error('socket hang up')), true);
+  governance.resetAIRequestGovernanceForTests();
+});
+
+test('retry: when the provider error reopens the circuit, that error (not "circuit is open") is thrown and kept, and no further attempt is made', async () => {
+  governance.resetAIRequestGovernanceForTests();
+  // Threshold 1: the first provider failure opens the circuit, so attempt 2 would be refused.
+  const env = { AI_REQUEST_MAX_ATTEMPTS: '3', AI_REQUEST_RETRY_BACKOFF_MS: '1', AI_CIRCUIT_FAILURE_THRESHOLD: '1', AI_CIRCUIT_OPEN_MS: '60000' };
+  let runs = 0;
+  await assert.rejects(
+    governance.executeGovernedAIRequest({ routeId: 'ai:ask', model: 'm', env, work: async () => { runs += 1; throw providerFailure(503, 'upstream busy'); } }),
+    /upstream busy/,
+  );
+  assert.equal(runs, 1);
+  assert.equal((await governance.getAIRouteHealth('ai:ask')).snapshot.message, 'upstream busy');
+  // A request the open circuit refuses never reached the provider: it is still refused, but the kept provider message stays.
+  await assert.rejects(
+    governance.executeGovernedAIRequest({ routeId: 'ai:ask', model: 'm', env, work: async () => { runs += 1; return {}; } }),
+    (error) => error.code === 'AI_CIRCUIT_OPEN',
+  );
+  assert.equal(runs, 1);
+  const health = (await governance.getAIRouteHealth('ai:ask')).snapshot;
+  assert.equal(health.message, 'upstream busy', 'a refusal does not overwrite the provider error');
+  assert.equal(health.consecutiveFailures, 1, 'a refusal is not counted as another provider failure');
+  governance.resetAIRequestGovernanceForTests();
+});
