@@ -17,6 +17,53 @@ export const insurancePolicyKindFromMessage = (message: string): InsurancePolicy
 export const INSURANCE_POLICY_CAPTURE_KEY = 'INSURANCE_POLICY_INPUTS';
 export const INSURANCE_POLICY_ENTITY_TYPE = 'INSURANCE_POLICY';
 
+const INSURANCE_POLICY_NOUN = /\b(?:homeowners?|insurance|renters?|flood)\s+polic(?:y|ies)\b|\binsurance\s+premium\b|\b(?:my|our|the)\s+(?:home(?:owners?)?\s+)?polic(?:y|ies)\b/i;
+const POLICY_WRITE_VERB = /\b(add|record|save|enter|create|edit|update|change|correct|delete|remove)\b/i;
+
+/**
+ * Typed policy commands use the same governed form and confirmation as row actions. Keep this
+ * deliberately narrower than general insurance language: it requires a policy noun and an
+ * explicit write verb, so comparisons, claims, reminders and coverage questions stay reads.
+ */
+export function insurancePolicyKindFromTypedMessage(message: string): InsurancePolicyKind | null {
+  const exact = insurancePolicyKindFromMessage(message);
+  if (exact) return exact;
+  if (!INSURANCE_POLICY_NOUN.test(message)) return null;
+  const verb = message.match(POLICY_WRITE_VERB)?.[1]?.toLowerCase();
+  if (!verb) return null;
+  if (verb === 'delete' || verb === 'remove') return 'DELETE';
+  if (verb === 'edit' || verb === 'update' || verb === 'change' || verb === 'correct') return 'EDIT';
+  return 'ADD';
+}
+
+const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const isoDate = (text: string): string | undefined => {
+  const direct = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1];
+  if (direct) return direct;
+  const named = text.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/);
+  if (!named) return undefined;
+  const month = monthNames.findIndex((value) => value === named[1].toLowerCase() || value.startsWith(named[1].toLowerCase()));
+  if (month < 0) return undefined;
+  const date = new Date(Date.UTC(Number(named[3]), month, Number(named[2])));
+  return date.getUTCFullYear() === Number(named[3]) && date.getUTCMonth() === month && date.getUTCDate() === Number(named[2]) ? date.toISOString().slice(0, 10) : undefined;
+};
+
+/** Values that can be safely prefilled from a typed add/edit request. Missing values stay blank. */
+export function insurancePolicySeedFromMessage(message: string): Partial<InsurancePolicyForm> {
+  const seed: Partial<InsurancePolicyForm> = {};
+  const carrier = message.match(/\b(?:add|record|save|enter|create)\s+(?:my\s+)?(.+?)\s+(?:homeowners?|homeowner|renters?|flood|insurance)\s+polic(?:y|ies)\b/i)?.[1]
+    ?? message.match(/\b(?:edit|update|change|correct|delete|remove)\s+(?:my\s+|the\s+)?(.+?)\s+(?:homeowners?\s+|insurance\s+)?polic(?:y|ies)\b/i)?.[1];
+  if (carrier?.trim() && !/^(?:an?|the|my|our|this)$/i.test(carrier.trim())) seed.carrierName = carrier.trim();
+  const number = message.match(/\b(?:ending|number|#)\s*([A-Za-z0-9-]{3,60})\b/i)?.[1];
+  if (number) seed.policyNumber = number;
+  const premium = message.match(/\$\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per\s+year|a\s+year|annually|annual)?/i)?.[1];
+  if (premium) seed.premiumAmount = Number(premium.replace(/,/g, ''));
+  const expiryText = message.match(/\b(?:expir(?:e|es|ing|ation)|expiry|ends?)\b.{0,20}?((?:20\d{2}-\d{2}-\d{2})|(?:[A-Za-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2}))/i)?.[1];
+  const expiryDate = expiryText ? isoDate(expiryText) : undefined;
+  if (expiryDate) seed.expiryDate = expiryDate;
+  return seed;
+}
+
 /**
  * A question about the homeowner's own insurance policies (as records), not about comparing, claiming, reminding or saving on them. The coverage
  * comparison, review, deadline-monitor, claim and savings patterns are matched earlier in the router; this only has to stay narrow.

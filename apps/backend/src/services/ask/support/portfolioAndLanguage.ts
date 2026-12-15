@@ -31,6 +31,15 @@ export function isPortfolioQuestion(message: string): boolean {
   return PORTFOLIO_PATTERNS.some((pattern) => pattern.test(message));
 }
 
+/**
+ * Ask is bound to the home selected in the UI. A request that explicitly names a different
+ * household home must not silently run against that selected home; the user must switch first.
+ */
+export function isNamedOtherHomeQuestion(message: string): boolean {
+  if (CANDIDATE_HOMES_WORDING.test(message)) return false;
+  return /\b(?:my|our)\s+(?:other|second|third|rental|investment|vacation|beach|primary)\s+(?:home|house|property|condo|apartment|rental|townhome)\b/i.test(message);
+}
+
 // ---------------- language ----------------
 const NON_LATIN_LETTER = /[Ѐ-ӿ֐-׿؀-ۿऀ-ॿ฀-๿぀-ヿ㐀-鿿가-힯]/g;
 const LETTER = /\p{L}/gu;

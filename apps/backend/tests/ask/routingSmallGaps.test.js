@@ -10,6 +10,21 @@ const { canonicalCapabilityRegistry, matchCapabilityGoal } = require('../../src/
 const eligible = Object.values(ASK_OPERATION_DEFINITIONS).map((definition) => definition.operationId).filter((id) => !id.startsWith('BUYER_'));
 const route = (message) => resolveAskRoutingCascade(message, { propertyId: 'p1', eligibleOperationIds: eligible });
 
+test('warranty and insurance browser prompts reach their canonical operations', () => {
+  const cases = [
+    ['How many insurance policies do I have recorded?', 'DATA_POINT_READ'],
+    ['When does my policy expire?', 'DATA_POINT_READ'],
+    ['Add my State Farm homeowners policy ending 4321, $1,850 per year, expiring June 30, 2027.', 'COVERAGE_COMMAND'],
+    ['Change my QA Test Insurance policy expiration to June 30, 2027.', 'COVERAGE_COMMAND'],
+    ['Change my insurance premium to free dollars.', 'COVERAGE_COMMAND'],
+    ['Delete my QA Test Insurance policy.', 'COVERAGE_COMMAND'],
+    ['Delete my QA Test Warranty Co warranty.', 'WARRANTY_UPDATE'],
+    ['Keep the QA Test Warranty Co warranty record and archive the conflicting one.', 'WARRANTY_UPDATE'],
+    ['Open the recall details and tell me what to do if my appliance has no active warranty.', 'RECALL_REVIEW'],
+  ];
+  for (const [message, operationId] of cases) assert.equal(resolveAskOperation(message).operationId, operationId, message);
+});
+
 // Review follow-ups 6-10 (2026-11-07).
 test('writing down work done on an item is neither a new inventory item nor a history lookup', () => {
   for (const message of ['add a repair to my water heater history', 'log a repair on my dishwasher', 'add a service record to my furnace', 'record a repair for my furnace', 'add a repair event']) {

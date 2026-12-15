@@ -5,7 +5,7 @@
 // policy, contact an insurer or bind coverage. Adding a quote (FRD v1.366) goes through addCoverageComparisonOption, the route's own call, from a Home Record
 // the owner picks. Not here: adding another verified policy term, and the property-level coverage analysis run and simulation.
 import { confirmInsurancePolicy, insurancePolicyCommandResult } from './insurancePolicyCommands.handler';
-import { insurancePolicyKindFromMessage } from '../support/insurancePolicyCommand';
+import { insurancePolicyKindFromTypedMessage } from '../support/insurancePolicyCommand';
 import { createHash } from 'node:crypto';
 import { HouseholdRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
@@ -253,10 +253,10 @@ export async function coverageCommandResult(userId: string, propertyId: string, 
 
 registerCapabilityHandler('coverage.command', async (envelope) => {
   const launch = envelope.launchContext;
-  const policyKind = insurancePolicyKindFromMessage(envelope.message);
+  const policyKind = insurancePolicyKindFromTypedMessage(envelope.message);
   if (policyKind) {
-    if (launch?.operationId !== 'COVERAGE_COMMAND' || launch.surface === 'ASK_REFRESH' || (policyKind !== 'ADD' && !launch.entityId)) return notRoutable();
-    return insurancePolicyCommandResult(envelope.userId, envelope.propertyId!, { kind: policyKind, entityId: launch.entityId ?? null, sourceExecutionId: launch.sourceExecutionId ?? null });
+    if (launch?.surface === 'ASK_REFRESH' || (launch?.operationId && launch.operationId !== 'COVERAGE_COMMAND')) return notRoutable();
+    return insurancePolicyCommandResult(envelope.userId, envelope.propertyId!, { kind: policyKind, entityId: launch?.entityId ?? null, sourceExecutionId: launch?.sourceExecutionId ?? null }, undefined, envelope.message);
   }
   const kind = coverageCommandKindFromMessage(envelope.message);
   if (!kind || launch?.operationId !== 'COVERAGE_COMMAND' || launch.surface === 'ASK_REFRESH' || !launch.entityId) return notRoutable();

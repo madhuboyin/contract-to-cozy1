@@ -13,7 +13,7 @@ import { deleteWarranty, resolveWarrantyConflict } from '../../home-management.s
 import { getConflictedWarrantyGroups } from '../../coverageConflict.service';
 import { warrantyContextVersion } from '../suggestedActions/domainVersions';
 import { receiptFollowUpAction } from '../support/receiptFollowUps';
-import { WARRANTY_DELETE_MESSAGE, WARRANTY_KEEP_MESSAGE } from '../support/warrantyRemoval';
+import { isWarrantyDeleteRequest, isWarrantyKeepRequest } from '../support/warrantyRemoval';
 
 type Launch = CreateAskExecutionRequest['launchContext'];
 const stale = (message: string, code = 'ASK_CONTEXT_VERSION_CONFLICT') => Object.assign(new Error(message), { code });
@@ -21,8 +21,8 @@ const note = (reasonCode: string, title: string, body: string): AskOperationResu
   status: 'NOT_APPLICABLE', reasonCode, blocks: [{ type: 'SUMMARY', id: 'warranty-removal-unavailable', title, body, tone: 'CAUTION', actions: [] }], suggestions: [],
 });
 
-export const isWarrantyDeleteMessage = (message: string) => message.trim() === WARRANTY_DELETE_MESSAGE;
-export const isWarrantyKeepMessage = (message: string) => message.trim() === WARRANTY_KEEP_MESSAGE;
+export const isWarrantyDeleteMessage = isWarrantyDeleteRequest;
+export const isWarrantyKeepMessage = isWarrantyKeepRequest;
 
 const ownProfile = (userId: string) => prisma.homeownerProfile.findFirst({ where: { userId }, select: { id: true } });
 const SELECT = { id: true, providerName: true, category: true, expiryDate: true, updatedAt: true } as const;
@@ -31,7 +31,13 @@ export async function warrantyRemovalResult(userId: string, propertyId: string, 
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return note('WARRANTY_REMOVAL_PERMISSION', 'A contributor or owner is required', 'Your role cannot change warranties. Nothing changed.');
   const profile = await ownProfile(userId);
-  const warranty = launch?.entityId && profile ? await prisma.warranty.findFirst({ where: { id: launch.entityId, propertyId, homeownerProfileId: profile.id }, select: SELECT }) : null;
+  let warranty = launch?.entityId && profile ? await prisma.warranty.findFirst({ where: { id: launch.entityId, propertyId, homeownerProfileId: profile.id }, select: SELECT }) : null;
+  if (!warranty && !launch?.entityId && profile) {
+    const own = await prisma.warranty.findMany({ where: { propertyId, homeownerProfileId: profile.id }, orderBy: { expiryDate: 'asc' }, take: 200, select: SELECT });
+    const text = message.toLowerCase();
+    const named = own.filter((candidate) => text.includes(candidate.providerName.toLowerCase()));
+    warranty = named.length === 1 ? named[0] : own.length === 1 ? own[0] : null;
+  }
   if (!warranty) return note('WARRANTY_REMOVAL_NOT_AVAILABLE', 'Ask can only remove warranties you added', 'This warranty is gone or belongs to another household member. Nothing changed.');
   const keep = isWarrantyKeepMessage(message);
   const contextVersion = warrantyContextVersion(warranty);

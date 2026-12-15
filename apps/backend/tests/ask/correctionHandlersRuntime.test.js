@@ -1995,7 +1995,9 @@ function installWarranty({ conflict = [wRow('w-1', 'Acme'), wRow('w-2', 'Beta'),
   models.homeownerProfile = { findFirst: async () => ({ id: 'hp-1' }) };
   models.warranty = {
     findFirst: async ({ where }) => (where.homeownerProfileId === 'hp-1' && mine.includes(where.id) ? conflict.find((row) => row.id === where.id) ?? null : null),
-    findMany: async ({ where }) => where.homeownerProfileId ? conflict.filter((row) => where.id.in.includes(row.id) && mine.includes(row.id)).map((row) => ({ id: row.id })) : conflict,
+    findMany: async ({ where }) => where.homeownerProfileId
+      ? conflict.filter((row) => (!where.id?.in || where.id.in.includes(row.id)) && mine.includes(row.id)).map((row) => (where.id?.in ? { id: row.id } : row))
+      : conflict,
   };
   homeManagement.deleteWarranty = async (...args) => { calls.deleteWarranty = args; };
   homeManagement.resolveWarrantyConflict = async (...args) => { calls.resolveWarranty = args; return { keptWarrantyId: args[0], removedWarrantyIds: ['w-2'], propertyId: 'p1' }; };
@@ -2006,6 +2008,9 @@ test('warranty delete: review first, then the canonical delete scoped to the req
   const originalDelete = homeManagement.deleteWarranty; const originalResolve = homeManagement.resolveWarrantyConflict;
   try {
     installWarranty();
+    const typed = await warrantyRemovalResult('u1', 'p1', 'Delete my Acme warranty.', undefined);
+    assert.equal(typed.status, 'NEEDS_CONFIRMATION');
+    assert.match(typed.confirmation.title, /Acme/);
     const review = await wLaunch('Delete this warranty.', 'w-1');
     assert.equal(review.status, 'NEEDS_CONFIRMATION');
     assert.equal(calls.deleteWarranty, undefined);

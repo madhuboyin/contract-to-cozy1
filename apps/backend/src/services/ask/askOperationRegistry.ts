@@ -5,7 +5,7 @@ import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roo
 import { WARRANTY_EDIT_NAMED_REQUEST, WARRANTY_FIELD_WRONG_REQUEST } from './support/warrantyUpdateSeed';
 import { parseInventoryAttributeFilter } from './support/inventoryAttributeFilter';
 import { emergencyClauses, isNonActiveFraming } from './support/emergencyFraming';
-import { detectUnsupportedLanguage, isPortfolioQuestion } from './support/portfolioAndLanguage';
+import { detectUnsupportedLanguage, isNamedOtherHomeQuestion, isPortfolioQuestion } from './support/portfolioAndLanguage';
 import { resolveDataPointsMulti, isReserveFactQuestion, isDataPointDetailQuestion, isDataPointOnlyQuestion, isSaleProfileQuestion, resolveDataPoint } from './dataPoint/dataPointCatalogue';
 import { parseProjectPermitFilter } from './support/projectPermitFilter';
 import { isDataPointComputedQuery, isDataPointQuery } from './dataPoint/dataPointQueryPlan';
@@ -20,7 +20,7 @@ import type { AskFollowUpNomination, SkillHandoffSuggestion } from '../skills/sk
 import type { SuggestedNextActionCandidate } from './suggestedActions/suggestedNextActionCandidate';
 import { createAskOperationSemanticContract, validateAskSemanticContract, type AskOperationSemanticContract } from './askTrust.contract';
 import { validateAskOperationSemanticPackages } from './askOperationSemanticPackages';
-import { insurancePoliciesOtherIntentPattern, insurancePoliciesPattern } from './support/insurancePolicyCommand';
+import { insurancePoliciesOtherIntentPattern, insurancePoliciesPattern, insurancePolicyKindFromTypedMessage } from './support/insurancePolicyCommand';
 import { communityOtherIntentPattern, communityPattern } from './support/communityUpdates';
 import { parseReserveFundMessage } from './support/reserveFundMessage';
 import { EACH_ROOM_PATTERN } from './support/inventoryRoomGrouping';
@@ -31,6 +31,7 @@ import { isRenovationCaseOverviewRequest, isRenovationRequirementsRequest, isRen
 import { isPermitTrackerReadRequest } from './support/permitTrackerRead';
 import { isFinancingRequest } from './support/financingRead';
 import { parseRecordLinkMessage } from './support/inventoryRecordLink';
+import { isWarrantyDeleteRequest, isWarrantyKeepRequest } from './support/warrantyRemoval';
 
 export type AskIntentFamily =
   | 'RECORD_QUERY'
@@ -1380,6 +1381,9 @@ const quoteComparisonCreatePattern = /\bcompare\b.{0,40}\b(?:quotes?|bids?|estim
 const quoteReviewOtherOwnerPattern = /\b(?:hvac|furnace|a\/c|ac|air conditioner|heat pump|boiler)\b|\bfinali[sz]ed\b|\b(?:insurance|policy|policies|coverage)\b|\bestimate\s+(?:what|how|the|its|my|our|their)\b|\b(?:to|against|vs\.?)\s+(?:the\s+)?market\b|(?:\boverdue\s+maintenance\b(?![^.?]*\b(?:quotes?|bids?|proposals?)\b))/i;
 const quoteComparisonReviewPattern = /\b(?:compare|review|show|evaluate|which)\b.{0,70}\b(?:quotes?|bids?|proposals?|estimates?)\b|\b(?:quotes?|bids?|proposals?)\b.{0,70}\b(?:compare|comparison|best|cheapest|differences?|review|stack up)\b/i;
 const homeDeadlineMonitorPattern = /\b(?:notify|alert|remind|monitor|tell me)\b.{0,80}\b(?:(?:important\s+)?home deadlines?|maintenance|task|warranty|insurance|policy|coverage)\b(?:.{0,50}\b(?:due|expire|expires|expiring|renewal)\b)?|\b(?:warranty|insurance|policy|coverage)\b.{0,50}\b(?:expire|expires|expiring|renewal)\b.{0,80}\b(?:notify|alert|remind|monitor|tell me)\b/i;
+const insurancePolicyCountPattern = /^\s*(?:how many|count)\b.{0,45}\binsurance\s+polic(?:y|ies)\b/i;
+const insurancePolicyExpiryPattern = /^\s*(?:when|what date)\b.{0,35}\b(?:insurance\s+)?polic(?:y|ies)\b.{0,20}\b(?:expire|expires|expiring|expiration|expiry|renew|renews|renewal|end|ends)\b|^\s*when\s+(?:does|do|will)\s+(?:my|our|the)\s+(?:insurance\s+)?polic(?:y|ies)\s+(?:expire|renew|end)/i;
+const recallWithoutWarrantyPattern = /\brecall\b.{0,100}\b(?:no|without|lacks?)\b.{0,20}\b(?:active\s+)?warrant(?:y|ies)\b|\b(?:no|without|lacks?)\b.{0,20}\b(?:active\s+)?warrant(?:y|ies)\b.{0,100}\brecall\b/i;
 const capitalReservePattern = /\b(?:long[- ]term (?:home )?savings plan|save for (?:replacing|replacement of) (?:my |the )?(?:hvac|roof|furnace|water heater)|set aside for (?:big|major|large) repairs?|plan reserves?\b.{0,30}\b(?:roof|hvac|furnace|water heater|replacement|home|house)|capital reserves?(?: (?:plan|outlook|forecast|status|fund|projection))?|reserve (?:plan|outlook|forecast)|reserve fund|sinking fund|capital timeline|capital plan|(?:increase|raise|lower|reduce|boost|bump)\s+(?:my |the |our )?reserve contributions?|reserve (?:balance|shortfall|posture)s?|monthly reserve|major replacements?|(?:big|large|major|upcoming|coming|expected) (?:home )?(?:expenses?|costs?|repairs?|replacements?)(?: (?:are|is|will be))?(?: (?:coming|due|expected|ahead))? (?:in|over|within|during|for) (?:the )?(?:next|coming) (?:\d+|few|several|five|ten|three|two) (?:years?|months?)|future home expenses?|how much should i save|how much should i (?:reserve|set aside).{0,60}(?:replace|replacement)|budget for (?:my )?(?:roof|hvac|systems?|replacements?))\b/i;
 const propertyTaxAppealPattern = /\b(?:property tax(?:es)?|assessment|assessed value|tax class|tax exemption)\b.{0,80}\b(?:appeal|contest|challenge|readiness|overassessed|too high|evidence|deadline)\b|\b(?:appeal|contest|challenge|lower|reduce)\b.{0,60}\b(?:property tax(?:es)?|assessment|assessed value|tax class|exemption)\b|\bam i overassessed\b/i;
 const renovationPermitPattern = /\b(?:renovation|remodel|addition|project|permit|inspection|hoa)\b.{0,80}\b(?:ready|readiness|start|require|needed|block|blocking|blockers?|compliance|status)\b|\b(?:do i|will i|does my)\b.{0,25}\b(?:need|require)\b.{0,25}\bpermits?\b|\b(?:what|which) permits?\b.{0,30}\b(?:remodel|renovation|addition|deck|project)\b.{0,15}\bneed\b|\bpull a permit\b|\b(?:can i start|am i ready|what is blocking|what are the blockers?)\b.{0,60}\b(?:renovation|remodel|project|work)\b/i;
@@ -1860,7 +1864,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('OUT_OF_SCOPE_BOUNDARY', 0.99, 'DET_OUT_OF_SCOPE_BOUNDARY_01');
   }
   // BICC-PORT-003: a question about several homes is not answered for the selected home as if it represented the portfolio.
-  if (isPortfolioQuestion(message)) {
+  if (isPortfolioQuestion(message) || isNamedOtherHomeQuestion(message)) {
     return resolved('OUT_OF_SCOPE_BOUNDARY', 0.99, 'DET_OUT_OF_SCOPE_BOUNDARY_02');
   }
   // BICC-UX-009: English is the v1 understanding language; another language gets a respectful recovery, not a guess.
@@ -1995,6 +1999,12 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if ((roomRenamePattern.test(message) || conversationalRoomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('ROOM_RENAME', 0.97, 'DET_ROOM_RENAME_01');
   }
+  if ((isWarrantyDeleteRequest(message) || isWarrantyKeepRequest(message)) && !explicitCapabilityPattern.test(message)) {
+    return resolved('WARRANTY_UPDATE', 0.98, 'DET_WARRANTY_UPDATE_02');
+  }
+  if (insurancePolicyKindFromTypedMessage(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('COVERAGE_COMMAND', 0.98, 'DET_COVERAGE_COMMAND_02');
+  }
   if ((warrantyCorrectPattern.test(message) || WARRANTY_EDIT_NAMED_REQUEST.test(message) || WARRANTY_FIELD_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('WARRANTY_UPDATE', 0.97, 'DET_WARRANTY_UPDATE_01');
   }
@@ -2064,6 +2074,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (quoteComparisonReviewPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\bcan you help me\b/i.test(message)
     && !quoteReviewOtherOwnerPattern.test(message)) {
     return resolved('QUOTE_COMPARISON_REVIEW', 0.97, 'DET_QUOTE_COMPARISON_REVIEW_01');
+  }
+  // A recall plus missing-warranty question is a recall review, not a request to monitor a warranty deadline.
+  if (recallWithoutWarrantyPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('RECALL_REVIEW', 0.98, 'DET_RECALL_REVIEW_02');
   }
   // "Tell me the priority of my gutter task" asks for a detail; it is not a request to be notified about a deadline.
   if (homeDeadlineMonitorPattern.test(message) && !(dataPointQuestionPattern.test(message) && isDataPointDetailQuestion(message))) {
@@ -2167,6 +2181,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('COVERAGE_COMPARISON_STATUS', 0.96, 'DET_COVERAGE_COMPARISON_STATUS_01');
   }
+  if ((insurancePolicyCountPattern.test(message) || insurancePolicyExpiryPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
+    return resolved('DATA_POINT_READ', 0.98, 'DET_DATA_POINT_READ_07');
+  }
   // Query shapes 4-6 (filter, top-k, aggregate) over warranties, policies, inventory and claims are computed by the generic reader; the lookups below only list, so they could not honor the predicate. Maintenance tasks keep their own status operation.
   if (inventoryMissingSerialListPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (inventoryRoomCountPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.97, 'DET_DATA_POINT_READ_06');
@@ -2205,7 +2222,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (workOverviewPattern.test(message)) return resolved('WORK_OVERVIEW', 0.95, 'DET_WORK_OVERVIEW_01');
   if (savedResultsPattern.test(message)) return resolved('SAVED_RESULTS', 0.95, 'DET_SAVED_RESULTS_01');
   if (recallMatchUpdatePattern.test(message)) return resolved('RECALL_MATCH_UPDATE', 0.98, 'DET_RECALL_MATCH_UPDATE_01');
-  if (recallReviewPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((recallReviewPattern.test(message) || recallWithoutWarrantyPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('RECALL_REVIEW', 0.96, 'DET_RECALL_REVIEW_01');
   }
   if (documentPromotionConfirmPattern.test(message)) return resolved('DOCUMENT_PROMOTION_CONFIRM', 0.98, 'DET_DOCUMENT_PROMOTION_CONFIRM_01');

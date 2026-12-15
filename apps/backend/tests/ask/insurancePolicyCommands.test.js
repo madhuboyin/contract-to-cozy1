@@ -11,7 +11,7 @@ const { confirmCapabilityInvoke } = require('../../src/services/ask/confirmCapab
 const { capabilityInvoke } = require('../../src/services/ask/capabilityHandlerRegistry.ts');
 const { getAskDomainCommandByOperation } = require('../../src/services/ask/askDomainCommandRegistry.ts');
 const { insurancePoliciesResult, insurancePolicyCommandResult } = require('../../src/services/ask/handlers/insurancePolicyCommands.handler.ts');
-const { parseInsurancePolicyAnswer, insurancePolicyChanges, maskedPolicyNumber, insurancePolicyKindFromMessage } = require('../../src/services/ask/support/insurancePolicyCommand.ts');
+const { parseInsurancePolicyAnswer, insurancePolicyChanges, insurancePolicyKindFromTypedMessage, insurancePolicySeedFromMessage, maskedPolicyNumber, insurancePolicyKindFromMessage } = require('../../src/services/ask/support/insurancePolicyCommand.ts');
 const homeManagement = require('../../src/services/home-management.service.ts');
 const propertyAccess = require('../../src/services/propertyAccess.service.ts');
 
@@ -60,6 +60,26 @@ test('form rules: premium above zero, real dates, expiry after start, default co
   assert.equal(insurancePolicyKindFromMessage('Delete this insurance policy.'), 'DELETE');
   assert.equal(insurancePolicyKindFromMessage('Show my insurance policies'), null);
   assert.deepEqual(insurancePolicyChanges(ok.data, { ...ok.data, premiumAmount: 2200, policyNumber: 'ZZ-111122' }).map((change) => [change.field, change.before, change.after]), [['policyNumber', 'ending 8877', 'ending 1122'], ['premiumAmount', '$2,100.00', '$2,200.00']]);
+});
+
+test('typed policy commands are classified narrowly and safely prefill parsed values', () => {
+  const message = 'Add my State Farm homeowners policy ending 4321, $1,850 per year, expiring June 30, 2027.';
+  assert.equal(insurancePolicyKindFromTypedMessage(message), 'ADD');
+  assert.equal(insurancePolicyKindFromTypedMessage('Change my State Farm insurance policy expiration to June 30, 2027.'), 'EDIT');
+  assert.equal(insurancePolicyKindFromTypedMessage('Delete my State Farm insurance policy.'), 'DELETE');
+  assert.equal(insurancePolicyKindFromTypedMessage('Compare my insurance policy with alternatives.'), null);
+  assert.deepEqual(insurancePolicySeedFromMessage(message), { carrierName: 'State Farm', policyNumber: '4321', premiumAmount: 1850, expiryDate: '2027-06-30' });
+});
+
+test('typed add and edit requests open the existing governed forms and resolve a named owned policy', async () => {
+  const add = await insurancePolicyCommandResult('u1', 'p1', { kind: 'ADD' }, undefined, 'Add my Allstate homeowners policy ending 8877, $2,100 per year, expiring June 30, 2028.');
+  assert.equal(add.reasonCode, 'INSURANCE_POLICY_ADD_INPUT_REQUIRED');
+  assert.equal(add.captureRequests[0].currentAnswer.carrierName, 'Allstate');
+  assert.equal(add.captureRequests[0].currentAnswer.expiryDate, '2028-06-30');
+
+  const edit = await insurancePolicyCommandResult('u1', 'p1', { kind: 'EDIT' }, undefined, 'Change my State Farm insurance policy expiration to June 30, 2027.');
+  assert.equal(edit.reasonCode, 'INSURANCE_POLICY_EDIT_INPUT_REQUIRED');
+  assert.equal(edit.captureRequests[0].currentAnswer.expiryDate, '2027-06-30');
 });
 
 test('the list shows every policy for the home with who recorded it; Edit and Delete only on the caller\'s own, Add only to the profile that owns the home; a viewer gets no actions', async () => {
@@ -173,9 +193,9 @@ test('delete: review first, then the canonical delete scoped to the caller\'s pr
   await assert.rejects(() => invoke(review.parameters), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT');
 });
 
-test('the coverage.command capability routes the declared messages only from a launched action, never from a typed message or a refresh', async () => {
+test('the coverage.command capability accepts typed policy commands, while refresh stays non-routable', async () => {
   const typed = await capabilityInvoke('COVERAGE_COMMAND', { userId: 'u1', propertyId: 'p1', message: 'Delete this insurance policy.' });
-  assert.equal(typed.status, 'NOT_APPLICABLE');
+  assert.equal(typed.status, 'NEEDS_CONFIRMATION');
   const refresh = await capabilityInvoke('COVERAGE_COMMAND', { userId: 'u1', propertyId: 'p1', message: 'Delete this insurance policy.', launchContext: { surface: 'ASK_REFRESH', operationId: 'COVERAGE_COMMAND', entityId: 'pol-1' } });
   assert.equal(refresh.status, 'NOT_APPLICABLE');
   const launched = await capabilityInvoke('COVERAGE_COMMAND', { userId: 'u1', propertyId: 'p1', message: 'Delete this insurance policy.', launchContext: { surface: 'ASK_WORKSPACE', operationId: 'COVERAGE_COMMAND', entityType: 'INSURANCE_POLICY', entityId: 'pol-1' } });

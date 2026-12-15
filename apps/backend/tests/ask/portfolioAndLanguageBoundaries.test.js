@@ -38,6 +38,12 @@ test('single-home questions are not portfolio questions', () => {
   for (const message of SINGLE_HOME) assert.equal(isPortfolioQuestion(message), false, message);
 });
 
+test('a named different household home fails closed instead of using the selected home', () => {
+  for (const message of ['Show the insurance policy for my rental home.', 'Show the warranty for the air conditioner in my vacation house.']) {
+    assert.equal(resolveAskOperation(message).operationId, 'OUT_OF_SCOPE_BOUNDARY', message);
+  }
+});
+
 test('the portfolio boundary explains the limit and offers to choose a home; it does not answer for the selected home', async () => {
   const result = await capabilityInvoke('OUT_OF_SCOPE_BOUNDARY', { userId: 'u1', propertyId: 'p1', message: PORTFOLIO[0] });
   assert.equal(result.status, 'OUT_OF_SCOPE');

@@ -14,7 +14,7 @@ import { humanDate } from '../askFormatting';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import * as HomeManagementService from '../../home-management.service';
 import {
-  INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_CAPTURE_KEY, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES, insurancePolicyChanges, maskedPolicyNumber, money, parseInsurancePolicyAnswer,
+  INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_CAPTURE_KEY, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES, insurancePolicyChanges, insurancePolicySeedFromMessage, maskedPolicyNumber, money, parseInsurancePolicyAnswer,
   type InsurancePolicyForm, type InsurancePolicyKind,
 } from '../support/insurancePolicyCommand';
 
@@ -120,7 +120,7 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Par
 
 type Launch = { kind: InsurancePolicyKind; entityId?: string | null; sourceExecutionId?: string | null };
 
-export async function insurancePolicyCommandResult(userId: string, propertyId: string, launch: Launch, supplied?: Record<string, unknown>): Promise<AskOperationResult> {
+export async function insurancePolicyCommandResult(userId: string, propertyId: string, launch: Launch, supplied?: Record<string, unknown>, message = ''): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return { status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'insurance-policy-permission', title: 'A contributor or owner can change insurance policies', body: 'Your role can view this home but not change it. Nothing has changed.', tone: 'CAUTION', actions: [backAction] }], suggestions: [] };
   const profileId = await ownProfileId(userId);
@@ -141,7 +141,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
     if (!supplied) return {
       status: 'NEEDS_CONTEXT', reasonCode: 'INSURANCE_POLICY_ADD_INPUT_REQUIRED', contextVersion, parameters: launchParameters,
       blocks: [{ type: 'SUMMARY', id: 'insurance-policy-add-input', title: 'Add an insurance policy', body: 'Nothing has been saved yet. Enter the policy, then review it.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture('ADD', contextVersion)], suggestions: [],
+      captureRequests: [formCapture('ADD', contextVersion, insurancePolicySeedFromMessage(message))], suggestions: [],
     };
     const parsed = parseInsurancePolicyAnswer(supplied);
     if (!parsed.success) return invalid(parsed);
@@ -156,7 +156,13 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
     };
   }
 
-  const row: PolicyRow | null = launch.entityId ? await prisma.insurancePolicy.findFirst({ where: { id: launch.entityId, propertyId, homeownerProfileId: profileId }, select: SELECT }) : null;
+  let row: PolicyRow | null = launch.entityId ? await prisma.insurancePolicy.findFirst({ where: { id: launch.entityId, propertyId, homeownerProfileId: profileId }, select: SELECT }) : null;
+  if (!row && !launch.entityId) {
+    const owned = await prisma.insurancePolicy.findMany({ where: { propertyId, homeownerProfileId: profileId }, orderBy: { expiryDate: 'asc' }, take: 50, select: SELECT });
+    const text = message.toLowerCase();
+    const named = owned.filter((candidate) => text.includes(candidate.carrierName.toLowerCase()));
+    row = named.length === 1 ? named[0] : owned.length === 1 ? owned[0] : null;
+  }
   if (!row) return unavailable('INSURANCE_POLICY_NOT_AVAILABLE', 'Ask can only change policies you recorded', 'This policy is gone or was recorded by another household member. Nothing has changed.');
   const contextVersion = versionOf(row);
   const current = formOf(row);
@@ -173,7 +179,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
   if (!supplied) return {
     status: 'NEEDS_CONTEXT', reasonCode: 'INSURANCE_POLICY_EDIT_INPUT_REQUIRED', contextVersion, parameters: launchParameters,
     blocks: [{ type: 'SUMMARY', id: 'insurance-policy-edit-input', title: `Change the ${row.carrierName} policy`, body: 'The form shows what is recorded. Change what is wrong, then review the changes.', tone: 'DEFAULT', actions: [] }],
-    captureRequests: [formCapture('EDIT', contextVersion, current)], suggestions: [],
+    captureRequests: [formCapture('EDIT', contextVersion, { ...current, ...insurancePolicySeedFromMessage(message) })], suggestions: [],
   };
   const parsed = parseInsurancePolicyAnswer(supplied);
   if (!parsed.success) return invalid(parsed);
