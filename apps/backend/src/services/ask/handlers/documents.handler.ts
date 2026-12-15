@@ -165,7 +165,7 @@ export function documentsNamed(documents: readonly PropertyDocument[], focus: { 
 }
 export const DOCUMENT_VERSION_QUESTION = /\b(?:which|what)\b.{0,20}\bversions?\b|\bversions?\b.{0,40}\b(?:current|latest|newest)\b|\b(?:is|are)\b.{0,30}\b(?:current|latest|newest) (?:version|copy)\b/i;
 
-async function documentVersionResult(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): Promise<AskOperationResult> {
+export async function documentVersionResult(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): Promise<AskOperationResult> {
   const label = [focus.qualifier, focus.word].filter(Boolean).join(' ');
   const records = documents.filter((document) => document.source === 'HOME_RECORD');
   if (!records.length) {
@@ -195,7 +195,9 @@ async function documentVersionResult(documents: readonly PropertyDocument[], foc
     status: 'ANSWERED', reasonCode: 'DOCUMENT_VERSION_ANSWERED', suggestions: [],
     blocks: [{
       type: 'SUMMARY', id: 'document-lookup-summary',
-      title: single && singleCurrent ? `Version ${singleCurrent.versionNumber} of “${single.title}” is current` : `${items.length} documents are titled as a ${label}`,
+      // A file-name title ("manual_furnace_carrier_59mn7") in Ask's own heading reads as an internal code to the answer check, which blocked the whole answer
+      // (prod re-run 2026-12-15); the heading shows it with spaces. The list below keeps the record's own title.
+      title: single && singleCurrent ? `Version ${singleCurrent.versionNumber} of “${single.title.replace(/_+/g, ' ').trim()}” is current` : `${items.length} documents are titled as a ${label}`,
       body: single && singleCurrent
         ? `${single.versions.length > 1 ? `It replaced ${single.versions.length - 1 === 1 ? 'one earlier version, which is still kept' : `${single.versions.length - 1} earlier versions, which are still kept`}.` : 'It is the only version on file.'} Ask uses the current version unless you name an earlier one.`
         : 'Each one\'s current version is listed below; earlier versions are kept, never overwritten.',

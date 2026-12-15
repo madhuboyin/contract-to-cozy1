@@ -1,6 +1,8 @@
+import { logger } from '../../../lib/logger';
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { linkedRecordsByEntity } from '../../entityLinkedRecords.service';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { applyInventoryAttributeFilter, parseInventoryAttributeFilter, unjudgedSentence, type FilterOutcome } from '../support/inventoryAttributeFilter';
 import { missingCorrectableFields } from '../support/inventoryMissingFields';
@@ -76,15 +78,19 @@ function inventoryItemSearchText(item: Awaited<ReturnType<InventoryService['list
 export type InventoryMissingFactsInput = {
   brand: string | null; manufacturer: string | null; model: string | null; modelNumber: string | null;
   serialNo: string | null; serialNumber: string | null; purchasedOn: Date | null;
-  documents: readonly unknown[]; linkedWarranties?: readonly unknown[]; insurancePolicyId: string | null; coverageEvidenceStatus: string;
+  documents: readonly unknown[]; homeRecordLinks?: readonly unknown[]; linkedWarranties?: readonly unknown[]; insurancePolicyId: string | null; coverageEvidenceStatus: string;
 };
 
 const CORRECTABLE_FIELD_FACT_LABEL = { brand: 'Brand or manufacturer', model: 'Model', serialNo: 'Serial number', purchasedOn: 'Purchase date' } as const;
 
+/** Legacy documents plus Home Records linked to the item (the desktop item screens show both, F6-3); before 2026-12-15 Ask counted only the legacy ones,
+ *  so a manual attached in Ask (SU-55) still read "0 documents". */
+export const itemDocumentCount = (item: { documents: readonly unknown[]; homeRecordLinks?: readonly unknown[] }) => item.documents.length + (item.homeRecordLinks?.length ?? 0);
+
 export function inventoryMissingFacts(item: InventoryMissingFactsInput): string[] {
   return [
     ...missingCorrectableFields(item).map((field) => CORRECTABLE_FIELD_FACT_LABEL[field]),
-    item.documents.length ? null : 'Documents',
+    itemDocumentCount(item) ? null : 'Documents',
     item.linkedWarranties?.length || item.insurancePolicyId || item.coverageEvidenceStatus !== 'UNKNOWN' ? null : 'Coverage evidence',
   ].filter((value): value is string => Boolean(value));
 }
@@ -201,7 +207,7 @@ const priorInventoryOrdering = (prior: AskViewState): string => (isOrderingId(IN
 type InventoryRow = Awaited<ReturnType<InventoryService['listItems']>>[number];
 const FAR = Number.POSITIVE_INFINITY;
 /** Sorts a copy by the chosen order; an item with no value for it goes last, and a tie keeps the order it came in. */
-export function orderInventory(items: readonly InventoryRow[], ordering: string): InventoryRow[] {
+export function orderInventory<Row extends InventoryRow>(items: readonly Row[], ordering: string): Row[] {
   const by: Record<string, (item: InventoryRow) => number | string> = {
     NAME: (item) => item.name.toLowerCase(),
     OLDEST: (item) => item.purchasedOn?.getTime() ?? FAR,
@@ -323,7 +329,12 @@ async function inventoryLookupCore(
   capture: { itemIds: string[] },
 ): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
-  const allItems = await inventoryService.listItems(propertyId, {});
+  const listed = await inventoryService.listItems(propertyId, {});
+  // The linked Home Records only add to the document count; if they cannot be read the inventory is still answered, with its legacy documents.
+  const linkedRecords = await Promise.resolve()
+    .then(() => linkedRecordsByEntity({ propertyId, entityType: 'INVENTORY_ITEM', entityIds: listed.map((item) => item.id), role: access.role }))
+    .catch((error: unknown) => { logger.warn({ err: error, propertyId }, '[ASK] linked Home Records could not be read for the inventory answer'); return new Map<string, unknown[]>(); });
+  const allItems = listed.map((item) => ({ ...item, homeRecordLinks: linkedRecords.get(item.id) ?? [] }));
   capture.itemIds = allItems.map((item) => item.id);
   const recordVersion = createHash('sha256').update(JSON.stringify(allItems.map((item) => ({ id: item.id, updatedAt: item.updatedAt })))).digest('hex');
   if (!allItems.length) {
@@ -643,7 +654,7 @@ async function inventoryLookupCore(
             identity || 'Brand/model not recorded',
             lifecycleDate ? `Purchased ${humanDate(lifecycleDate)}` : 'Purchase date not recorded',
             item.expectedExpiryDate ? `Expected lifecycle date ${humanDate(item.expectedExpiryDate)}` : null,
-            `${item.documents.length} document${item.documents.length === 1 ? '' : 's'}`,
+            `${itemDocumentCount(item)} document${itemDocumentCount(item) === 1 ? '' : 's'}`,
             item.isVerified ? 'Verified record' : 'Not verified',
           ].filter((value): value is string => Boolean(value)),
           status: item.condition, href: null,

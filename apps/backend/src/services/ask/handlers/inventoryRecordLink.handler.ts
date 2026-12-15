@@ -50,13 +50,16 @@ async function activeRecords(propertyId: string, role: HouseholdRole): Promise<R
 async function candidates(propertyId: string, role: HouseholdRole, request: RecordLinkRequest) {
   const items = narrowByWords(await currentItems(propertyId), (item) => `${item.name} ${item.category.replace(/_/g, ' ')} ${item.room?.name ?? ''}`, request.itemWords);
   const records = await activeRecords(propertyId, role);
-  const kind = narrowByWords(records, (record) => `${record.title} ${record.description ?? ''} ${record.recordType.replace(/_/g, ' ')}`, request.recordWord === 'record' || request.recordWord === 'document' || request.recordWord === 'file' ? [] : [request.recordWord]);
-  const named = narrowByWords(kind.rows, (record) => `${record.title} ${record.description ?? ''}`, request.recordQualifiers);
+  const kind = narrowByWords(records, (record) => `${recordLabel(record)} ${record.description ?? ''} ${record.recordType.replace(/_/g, ' ')}`, request.recordWord === 'record' || request.recordWord === 'document' || request.recordWord === 'file' ? [] : [request.recordWord]);
+  const named = narrowByWords(kind.rows, (record) => `${recordLabel(record)} ${record.description ?? ''}`, request.recordQualifiers);
   return { items: items.rows.slice(0, MAX_OPTIONS), itemsNarrowed: items.narrowed, records: named.rows.slice(0, MAX_OPTIONS), recordsNarrowed: kind.narrowed };
 }
 
 export const recordLinkFormVersion = (itemIds: readonly string[], recordIds: readonly string[]) => sha(`inventory-record-link:${[...itemIds].sort().join(',')}|${[...recordIds].sort().join(',')}`);
 export const recordLinkConfirmVersion = (item: { id: string; updatedAt: Date }, record: { id: string; updatedAt: Date }) => sha(`inventory-record-link:${item.id}:${item.updatedAt.toISOString()}:${record.id}:${record.updatedAt.toISOString()}`);
+// A record saved under its file name ("manual_furnace_carrier_59mn7") reads as an internal code to the answer check, which replaced the whole success receipt
+// with "details could not be shown" (prod re-run 2026-12-15). Ask shows the title with its underscores as spaces; the record itself is not renamed.
+const recordLabel = (record: { title: string }) => record.title.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 const itemLabel = (item: ItemRow) => `${item.name}${item.room?.name ? ` (${item.room.name})` : ' (Whole home or no room)'}`;
 
 function captureRequest(items: ItemRow[], records: RecordRow[], request: RecordLinkRequest, version: string): AskCaptureRequest {
@@ -66,7 +69,7 @@ function captureRequest(items: ItemRow[], records: RecordRow[], request: RecordL
     helpText: 'Choose the exact item and the exact Home Record. Ask never picks one for you, and nothing is linked until you confirm.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'itemId', label: 'Item', required: true, inputSchema: { type: 'SINGLE_SELECT', options: items.map((item) => ({ label: itemLabel(item), value: item.id })) } },
-      { key: 'recordId', label: 'Home Record', required: true, inputSchema: { type: 'SINGLE_SELECT', options: records.map((record) => ({ label: record.title, value: record.id })) } },
+      { key: 'recordId', label: 'Home Record', required: true, inputSchema: { type: 'SINGLE_SELECT', options: records.map((record) => ({ label: recordLabel(record), value: record.id })) } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: {}, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this link; nothing is linked until you confirm', confirmationText: null,
     expectedContextVersion: version,
@@ -105,7 +108,7 @@ export async function inventoryRecordLinkResult(userId: string, propertyId: stri
   if (already) {
     return {
       status: 'COMPLETED', reasonCode: 'INVENTORY_RECORD_ALREADY_LINKED', suggestions: [],
-      blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inventory-record-link-${item.id}`, title: 'Already attached', status: 'COMPLETED', description: `“${record.title}” is already attached to ${item.name} as its ${PURPOSE_WORD[request.purpose]}. Nothing was changed.`, details: [{ label: 'Item', value: itemLabel(item) }, { label: 'Home Record', value: record.title }], actions: [] }],
+      blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inventory-record-link-${item.id}`, title: 'Already attached', status: 'COMPLETED', description: `“${recordLabel(record)}” is already attached to ${item.name} as its ${PURPOSE_WORD[request.purpose]}. Nothing was changed.`, details: [{ label: 'Item', value: itemLabel(item) }, { label: 'Home Record', value: recordLabel(record) }], actions: [] }],
     };
   }
   const confirmVersion = recordLinkConfirmVersion(item, record);
@@ -113,11 +116,11 @@ export async function inventoryRecordLinkResult(userId: string, propertyId: stri
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_RECORD_LINK_CONFIRMATION_REQUIRED', contextVersion: confirmVersion,
     parameters: { recordLinkLaunch: launch, recordLinkItemId: item.id, recordLinkRecordId: record.id, recordLinkPurpose: request.purpose, recordLinkVersion: confirmVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'inventory-record-link-review', title: `Attach “${record.title}” to ${item.name}`, body: 'Nothing has changed yet. Confirm to attach this Home Record to the item.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'inventory-record-link-review', title: `Attach “${recordLabel(record)}” to ${item.name}`, body: 'Nothing has changed yet. Confirm to attach this Home Record to the item.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `inventory-record-link-${item.id}-${record.id}-1`, version: 1, title: `Attach this ${PURPOSE_WORD[request.purpose]}?`,
       description: 'The record stays in your Home Records and is linked to this item. The item and the record are not otherwise changed.',
-      fields: [{ label: 'Item', value: itemLabel(item) }, { label: 'Home Record', value: record.title }, { label: 'Attached as', value: PURPOSE_WORD[request.purpose] }],
+      fields: [{ label: 'Item', value: itemLabel(item) }, { label: 'Home Record', value: recordLabel(record) }, { label: 'Attached as', value: PURPOSE_WORD[request.purpose] }],
       editableFields: [], confirmLabel: `Attach ${PURPOSE_WORD[request.purpose]}`, consentText: 'I confirm this record belongs to this item.', expiresAt: expiresAt.toISOString(),
     },
     suggestions: [],
@@ -150,8 +153,8 @@ async function confirmInventoryRecordLink(ctx: ConfirmCapabilityContext): Promis
     status: 'COMPLETED', reasonCode: existing ? 'INVENTORY_RECORD_ALREADY_LINKED' : 'INVENTORY_RECORD_LINKED', suggestions: [],
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `inventory-record-link-${itemId}`, title: existing ? 'Already attached' : `${PURPOSE_WORD[purpose].charAt(0).toUpperCase()}${PURPOSE_WORD[purpose].slice(1)} attached`, status: 'COMPLETED',
-      description: `“${record.title}” is attached to ${item.name}. It stays in your Home Records.`,
-      details: [{ label: 'Item', value: itemLabel(item) }, { label: 'Home Record', value: record.title }, { label: 'Attached as', value: PURPOSE_WORD[purpose] }], actions: [],
+      description: `“${recordLabel(record)}” is attached to ${item.name}. It stays in your Home Records.`,
+      details: [{ label: 'Item', value: itemLabel(item) }, { label: 'Home Record', value: recordLabel(record) }, { label: 'Attached as', value: PURPOSE_WORD[purpose] }], actions: [],
     }],
   };
   return { result, artifactType: 'PROPERTY_RECORD_LINK', artifactId: linkId as string, refreshedExecutions: [] };

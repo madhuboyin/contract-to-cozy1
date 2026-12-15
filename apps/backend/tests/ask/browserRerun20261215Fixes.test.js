@@ -112,3 +112,18 @@ test('a refused file type does not offer HEIC when HEIC cannot be read', () => {
   assert.equal(validateAttachment({ declaredMimeType: 'text/plain', bytes: text }).message, 'Choose a PDF, JPEG or PNG file.');
   assert.match(validateAttachment({ declaredMimeType: 'text/plain', bytes: text, canConvertHeic: true }).message, /HEIC/);
 });
+
+test('SU-57 prod re-run: one furnace manual saved under its file name is answered, not blocked as an internal code', async () => {
+  const { prisma } = require('../../src/lib/prisma.ts');
+  const { documentVersionResult } = require('../../src/services/ask/handlers/documents.handler.ts');
+  const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator.ts');
+  const saved = prisma.propertyRecord;
+  const created = new Date('2026-12-15T10:00:00Z');
+  prisma.propertyRecord = { findMany: async () => [{ id: 'f', title: 'manual_furnace_carrier_59mn7', currentVersionId: 'v1', versions: [{ id: 'v1', versionNumber: 1, originalFileName: 'manual_furnace_carrier_59mn7.pdf', createdAt: created }] }] };
+  try {
+    const result = await documentVersionResult([{ id: 'f', title: 'manual_furnace_carrier_59mn7', description: null, kind: 'OTHER', kindLabel: 'Other', source: 'HOME_RECORD' }], { word: 'manual', qualifier: 'furnace' });
+    assert.equal(result.blocks[0].title, 'Version 1 of “manual furnace carrier 59mn7” is current');
+    const checked = validateAskAnswerTrust({ question: 'Which version of my furnace manual is current?', operationId: 'DOCUMENT_LOOKUP', result, propertyId: 'p' });
+    assert.ok(!checked.trust.reasonCodes.includes('INTERNAL_PRESENTATION_TOKEN'), JSON.stringify(checked.trust.reasonCodes));
+  } finally { prisma.propertyRecord = saved; }
+});

@@ -85,7 +85,7 @@ test('the chosen item and record make a confirmation; anything outside the offer
     assert.equal(review.status, 'NEEDS_CONFIRMATION');
     assert.equal(review.parameters.recordLinkItemId, 'i-furnace-a');
     assert.equal(review.parameters.recordLinkPurpose, 'MANUAL');
-    assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['Attic furnace (Whole home or no room)', 'manual_furnace_carrier_59mn7', 'manual']);
+    assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['Attic furnace (Whole home or no room)', 'manual furnace carrier 59mn7', 'manual']);
     const outside = await inventoryRecordLinkResult('user-1', 'prop-1', request, { answer: { itemId: 'i-fridge', recordId: 'r-manual' }, launch });
     assert.equal(outside.reasonCode, 'INVENTORY_RECORD_LINK_OPTION_UNAVAILABLE');
     await assert.rejects(inventoryRecordLinkResult('user-1', 'prop-1', request, { answer: { itemId: 'i-furnace-a', recordId: 'r-manual' }, launch: { ...launch, itemIds: ['i-furnace-b'] } }), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');
@@ -100,6 +100,11 @@ test('confirming links the record to the item as its manual; a stale confirmatio
     const parameters = { recordLinkItemId: item.id, recordLinkRecordId: record.id, recordLinkPurpose: 'MANUAL', recordLinkVersion: recordLinkConfirmVersion(item, record) };
     const done = await confirmCapabilityInvoke(OP, ctx(parameters));
     assert.equal(done.result.reasonCode, 'INVENTORY_RECORD_LINKED');
+    // Prod re-run 2026-12-15: a file-name title read as an internal code and the whole receipt was replaced with "details could not be shown".
+    const { validateAskConfirmedCompletion } = require('../../src/services/ask/askAnswerTrustValidator.ts');
+    const checked = validateAskConfirmedCompletion({ question: 'Attach the furnace manual to my furnace.', operationId: OP, propertyId: 'prop-1', householdRole: 'OWNER', result: done.result });
+    assert.notEqual(checked.result.status, 'FAILED_RETRYABLE', JSON.stringify(checked.trust.reasonCodes));
+    assert.match(done.result.blocks[0].description, /manual furnace carrier 59mn7/);
     assert.equal(done.artifactId, 'link-1');
     assert.deepEqual({ ...home.links[0], label: undefined }, { propertyId: 'prop-1', recordId: 'r-manual', userId: 'user-1', role: 'OWNER', entityType: 'INVENTORY_ITEM', entityId: 'i-furnace-a', purpose: 'MANUAL', label: undefined });
     await assert.rejects(confirmCapabilityInvoke(OP, ctx({ ...parameters, recordLinkVersion: 'old' })), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');
@@ -133,4 +138,14 @@ test('the full routing cascade starts the link command from a typed request (pro
     assert.equal(decision.operation.operationId, OP, message);
     assert.equal(decision.stage, 'PROVISIONAL', message);
   }
+});
+
+test('an item\'s document count includes the Home Records linked to it, so an attached manual is not "0 documents"', () => {
+  const { inventoryMissingFacts, itemDocumentCount } = require('../../src/services/ask/handlers/inventory.handler.ts');
+  const item = { brand: 'Carrier', manufacturer: null, model: 'X', modelNumber: null, serialNo: 'S', serialNumber: null, purchasedOn: new Date('2020-01-01'), documents: [], linkedWarranties: [], insurancePolicyId: 'p', coverageEvidenceStatus: 'KNOWN' };
+  assert.equal(itemDocumentCount(item), 0);
+  assert.ok(inventoryMissingFacts(item).includes('Documents'));
+  const linked = { ...item, homeRecordLinks: [{ linkId: 'l1' }] };
+  assert.equal(itemDocumentCount(linked), 1);
+  assert.ok(!inventoryMissingFacts(linked).includes('Documents'));
 });

@@ -358,4 +358,25 @@ Typed into the **Ask Cozy** workspace on 94 Ashford Dr (files attached through t
 - **SU-55:** routing fixed in `37cce026` (typed request now starts the item and record picker). The picker also matched record titles wrongly: file names like `manual_furnace_carrier_59mn7` never matched "furnace", so both manuals would have been offered. Fixed.
 - **SU-57:** the same file-name problem; the refrigerator manual is no longer listed as a furnace manual.
 - **Failure 6:** the 1.599 fix covered only one-per-home appliances (dishwasher, refrigerator, …); a water heater was not one. Labels for water heaters, furnaces, boilers, heat pumps and air conditioners now name and file the item, and an existing item of the same kind that could be the same unit stops the add.
-- The test item "RHEEM XE50T10H45U0" is still on 94 Ashford Dr.
+- The test item "RHEEM XE50T10H45U0" was deleted with the owner's OK (2026-12-15).
+
+## Re-run on prod in Ask Cozy after the 1.601 deploy (2026-12-15, evening)
+
+| ID / failure | Result | What happened |
+|---|---|---|
+| SU-55 | PASS, then a receipt bug | "Attach the furnace manual to my furnace." → "Which item, and which manual?" with Basement furnace and HVAC Furnace, nothing pre-chosen; the record step offered only `manual_furnace_carrier_59mn7`; the review card (Item, Home Record, Attached as manual, consent box) gated **Attach manual**. After confirming: "Saved — Your change was saved, but its details could not be shown here." The file-name title tripped the answer check's internal-code rule (`INTERNAL_PRESENTATION_TOKEN`), so the receipt was replaced. |
+| SU-55 follow-up | **FAIL** | "What do you know about my basement furnace?" still says "0 documents": Ask's inventory answer counted only legacy documents, never linked Home Records (the desktop screens count both). |
+| SU-57 | **FAIL (new form)** | Now one document matches, and its heading "Version 1 of “manual_furnace_carrier_59mn7” is current" was blocked by the same internal-code rule: "I couldn't verify this answer". |
+| Failure 6 (water-heater label) | PASS | A fresh scan of the same label (re-encoded so it is a new file) → **Add to inventory** → "“Water Heater” is already in your inventory and may be this same water heater, so nothing was added. Add these details to “Water Heater” instead." Gap vs SU-34: no button to open that item. Draft rejected afterwards. |
+
+### Test records added in this re-run
+
+| Record | Detail |
+|---|---|
+| Home Record link | `manual_furnace_carrier_59mn7` linked to **Basement furnace** as its manual (SU-55 confirm). |
+| Home Record `scan_appliance_label_water_heater_rerun.jpg` | Re-encoded copy of the water-heater label, from the failure-6 test; its draft was rejected. |
+
+### Fixes after this re-run (FRD 1.602, not yet pushed)
+
+- SU-55 receipt and SU-57 heading show file-name titles with spaces in Ask's own copy, so the internal-code rule no longer blocks them.
+- Ask's inventory answer counts Home Records linked to an item in "N documents" and in the "Documents" missing detail.
