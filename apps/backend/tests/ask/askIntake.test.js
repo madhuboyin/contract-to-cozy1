@@ -71,6 +71,7 @@ function install(initial = {}) {
   homeRecordsExtractionService.promoteExpense = async () => { calls.push(['promote']); };
   homeRecordsService.trash = async (args) => { calls.push(['trash', args]); state.record.lifecycleStatus = 'TRASHED'; };
   homeRecordsService.create = async (args) => { calls.push(['create', args]); return { record: { id: 'r1' } }; };
+  homeRecordsService.startTextExtraction = (versionId) => { calls.push(['fullText', versionId]); };
   homeRecordsService.addLink = async (args) => { calls.push(['link', args]); };
   InventoryDraftService.prototype.dismissDraft = async () => { calls.push(['dismissDraft']); };
   InventoryDraftService.prototype.confirmDraftToInventoryItem = async () => { calls.push(['confirmDraft']); return { id: 'item-1' }; };
@@ -119,6 +120,7 @@ test('nothing is sent to a model until the disclosure is acknowledged; a label i
   const view = await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
   assert.ok(names().includes('ocr'));
   assert.ok(!names().includes('model'), 'a label is never sent to the AI service');
+  assert.ok(!names().includes('fullText'), 'nor is its full text extracted by the AI service');
   assert.deepEqual(view.provenance.reader, { status: 'AVAILABLE', value: { kind: 'LOCAL_OCR', name: 'Text recognition on our server' } });
   assert.equal(view.kind, 'APPLIANCE_LABEL');
 });
@@ -340,6 +342,7 @@ test('adding a file keeps the original as an unplaced Home Record first and vali
   assert.equal(create.recordType, 'OTHER');
   assert.equal(create.title, 'Policy 2026');
   assert.equal(create.sensitivity, 'INSURANCE');
+  assert.equal(create.deferTextExtraction, true, 'saving the file sends nothing to an AI service; full text waits for the person to agree');
   for (const [bad, options, code] of [[file({ mimetype: 'application/zip' }), {}, 'ASK_INTAKE_TYPE_UNSUPPORTED'], [file({ size: 11 * 1024 * 1024 }), {}, 'ASK_INTAKE_TOO_LARGE'], [file(), { sensitivity: 'PUBLIC' }, 'ASK_INVALID_REQUEST']]) {
     await assert.rejects(() => intake.stageAskIntakeFile(ctx, bad, options), (error) => error.code === code, code);
   }
@@ -391,4 +394,16 @@ test('typing in a detail refuses what the file\'s kind does not need, a detail t
   install({ record: { recordType: 'OTHER' } });
   await assert.rejects(() => intake.supplyAskIntakeDetail(ctx, 'r1', { fieldKey: 'policyNumber', value: 'X' }), (error) => error.code === 'ASK_INTAKE_NOT_READ');
   assert.equal(calls.some((call) => call[0] === 'candidate.create'), false, 'nothing was written by a refused request');
+});
+
+// Browser run 2026-12-15: saving a file in Ask sent it to Gemini for full-text extraction before the person agreed to AI processing.
+test('full-text extraction starts only after the person agrees to AI processing, and only once', async () => {
+  install();
+  await assert.rejects(() => intake.analyzeAskIntake(ctx, 'r1', { kind: 'RECEIPT' }), (error) => error.code === 'ASK_INTAKE_DISCLOSURE_NOT_ACKNOWLEDGED');
+  assert.ok(!names().includes('fullText'), 'no agreement, no full-text extraction');
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'RECEIPT', acknowledgedProcessing: true });
+  assert.equal(calls.filter((call) => call[0] === 'fullText').length, 1);
+  install({ record: { currentVersion: version({ textExtractedAt: new Date() }) } });
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'RECEIPT', acknowledgedProcessing: true });
+  assert.ok(!names().includes('fullText'), 'text already extracted is not extracted again');
 });

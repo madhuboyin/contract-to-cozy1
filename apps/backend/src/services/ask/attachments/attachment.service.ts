@@ -219,6 +219,8 @@ export const attachmentService = {
     const result = await homeRecordsService.create({
       propertyId: row.scopeId, userId, role, title, recordType: input.recordType, sensitivity: input.sensitivity, visibility: input.visibility,
       file: { buffer: bytes, originalname: row.originalFileName, mimetype: row.detectedMimeType ?? row.declaredMimeType, size: bytes.length },
+      // Saving a chat file is not agreement to AI processing; it stays searchable by title until it is read with consent.
+      deferTextExtraction: true,
     });
     const updated = await prisma.askChatAttachment.update({ where: { id: row.id }, data: { state: 'PROMOTED', promotedRecordId: result.record.id } });
     return { recordId: result.record.id, attachment: toView(updated as unknown as Row) };

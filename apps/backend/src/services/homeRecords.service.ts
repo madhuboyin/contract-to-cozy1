@@ -38,6 +38,11 @@ type CreateRecordInput = {
   retainUntil?: Date | null;
   effectiveFrom?: Date | null;
   effectiveTo?: Date | null;
+  /**
+   * The caller has promised the person that nothing is sent to an AI service until they agree (Ask's "Add a file"
+   * and attachment save). Full-text extraction then waits for that agreement: see startTextExtraction().
+   */
+  deferTextExtraction?: boolean;
 };
 
 type ListOptions = {
@@ -610,7 +615,7 @@ export class HomeRecordsService {
       throw storageFailure(error, { propertyId: input.propertyId, recordId });
     }
 
-    this.extractVersionText(versionId, input.file.buffer, input.file.mimetype);
+    if (!input.deferTextExtraction) this.extractVersionText(versionId, input.file.buffer, input.file.mimetype);
 
     const created = await prisma.propertyRecord.findUniqueOrThrow({
         where: { id: recordId },
@@ -995,6 +1000,11 @@ export class HomeRecordsService {
   // environment/test that doesn't set the key — this file has never
   // depended on that key before and shouldn't start requiring it just to
   // be imported.
+  /** Full-text extraction for a version saved with deferTextExtraction, once the person has agreed to AI processing. */
+  startTextExtraction(versionId: string, buffer: Buffer, mimeType: string): void {
+    this.extractVersionText(versionId, buffer, mimeType);
+  }
+
   private extractVersionText(versionId: string, buffer: Buffer, mimeType: string): void {
     void (async () => {
       try {

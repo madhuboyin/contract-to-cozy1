@@ -197,6 +197,7 @@ test('promotion requires reviewed metadata, copies into canonical Home Records o
     assert.equal(f.rows[0].deleteAfter, deadline, 'canonical promotion does not extend the ephemeral copy');
     assert.equal(created.length, 1);
     assert.deepEqual(created[0].file.buffer, PDF);
+    assert.equal(created[0].deferTextExtraction, true, 'saving a chat file is not agreement to AI processing');
     const again = await attachmentService.promote('u1', attachment.id, metadata, deps(f));
     assert.equal(again.recordId, 'record-1');
     assert.equal(created.length, 1, 'a retry links the already-created canonical record');

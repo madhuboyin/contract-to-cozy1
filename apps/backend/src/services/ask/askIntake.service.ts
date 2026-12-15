@@ -199,6 +199,8 @@ export async function stageAskIntakeFile(ctx: AskIntakeContext, file: { buffer: 
   const title = file.originalname.replace(/\.[^.]+$/, '').trim().slice(0, 240) || 'Uploaded file';
   const { record } = await homeRecordsService.create({
     propertyId: ctx.propertyId, role: ctx.role, userId: ctx.userId, file, title, recordType: 'OTHER', sensitivity, visibility: 'HOUSEHOLD',
+    // The dialog says nothing is sent to an AI service until the person agrees; full text is extracted in analyzeAskIntake after that.
+    deferTextExtraction: true,
   });
   return getAskIntake(ctx, record.id);
 }
@@ -240,12 +242,19 @@ export async function analyzeAskIntake(ctx: AskIntakeContext, recordId: string, 
   const mime = version.mimeType;
   if (requested === 'APPLIANCE_LABEL' && mime === 'application/pdf') throw invalid('A label has to be a photo.', 'ASK_INTAKE_KIND_NOT_FOR_FILE');
   if (requested === 'INSPECTION_REPORT' && mime !== 'application/pdf') throw invalid('An inspection report has to be a PDF.', 'ASK_INTAKE_KIND_NOT_FOR_FILE');
+  // The person agreed to AI processing, so the full-text extraction deferred at upload (search over the file's text) starts
+  // where the file is actually read by the model, never for a refused request or a label photo (read on this server only).
+  const startFullText = async (buffer?: Buffer) => {
+    if (version.textExtractedAt) return;
+    homeRecordsService.startTextExtraction(version.id, buffer ?? await readOriginal(version.storageKey), mime);
+  };
 
   let kind: AskIntakeKind;
   let insights: DocumentInsights | undefined;
   if (requested === 'AUTO') {
     const buffer = await readOriginal(version.storageKey);
     insights = await documentIntelligenceService.analyzeDocument(buffer, mime);
+    await startFullText(buffer);
     const envelope = documentInsightsToExtractionEnvelope(insights, { documentVersionId: version.id });
     if (envelope.parseStatus === 'FAILED') {
       return { ...existing, choice: { reason: 'We could not read this file automatically. Tell us what it is.', options: optionsFor(mime) } };
@@ -267,6 +276,7 @@ export async function analyzeAskIntake(ctx: AskIntakeContext, recordId: string, 
     // until the person accepts it and asks for the report to be created.
     const buffer = await readOriginal(version.storageKey);
     const { findings, rawFindingCount } = await extractInspectionFindings(buffer);
+    await startFullText(buffer);
     await setRecordType(record.id, RECORD_TYPE_FOR_KIND[kind]);
     const citation = `AI extraction from "${version.originalFileName}"`;
     await prisma.extractedFactCandidate.createMany({
@@ -294,6 +304,7 @@ export async function analyzeAskIntake(ctx: AskIntakeContext, recordId: string, 
   }
 
   await setRecordType(record.id, RECORD_TYPE_FOR_KIND[kind]);
+  if (requested !== 'AUTO') await startFullText();
   await homeRecordsExtractionService.runExtraction({ propertyId: ctx.propertyId, recordId: record.id, versionId: version.id, role: ctx.role, insights });
   return getAskIntake(ctx, record.id);
 }
