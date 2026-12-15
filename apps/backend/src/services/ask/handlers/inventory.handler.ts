@@ -359,6 +359,8 @@ async function inventoryLookupCore(
   const lifecycleFocus = refinement ? refinement.status === 'LIFECYCLE' : /\b(?:end of life|nearing (?:replacement|expiry)|expir(?:e|y|ing)|oldest systems?)\b/i.test(message);
   const unassignedFocus = !refinement && /\b(?:isn'?t|is not|aren'?t|are not)\s+(?:tied|assigned|linked)\s+to\s+(?:a|any)\s+(?:specific\s+)?room\b/i.test(message);
   const fewestRoomFocus = !refinement && /\bwhich room\b.{0,35}\b(?:fewest|least)\b.{0,25}\b(?:things|items|stuff)\b/i.test(message);
+  const emptyRoomsFocus = !refinement && /\bwhich rooms?\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\bempty rooms?\b/i.test(message);
+  const roomCountsFocus = !refinement && /\bhow many\b.{0,25}\b(?:inventory\s+)?(?:items?|things?|appliances?)\b.{0,25}\bin\s+each\s+room\b|\b(?:item|inventory)\s+counts?\s+(?:per|by|for\s+each)\s+room\b/i.test(message);
   const qualitativeValueFocus = !refinement && /\b(?:expensive|valuable|high[ -]?value)\b/i.test(message) && !/\$|\b\d[\d,]*\b/.test(message);
   const categoryFilter = refinement ? refinement.category : detectInventoryCategory(message);
   const missingSerialFocus = !refinement && /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i.test(message);
@@ -390,6 +392,57 @@ async function inventoryLookupCore(
   // Condition, age, install or purchase year, cost and "oldest": answered from the recorded fields, never guessed (support/inventoryAttributeFilter.ts).
   const attributeFilter = refinement || targetItemId || specific ? null : parseInventoryAttributeFilter(message);
   let attributeOutcome: FilterOutcome<unknown> | null = null;
+
+  if (emptyRoomsFocus) {
+    const rooms = await prisma.inventoryRoom.findMany({
+      where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
+    });
+    const empty = rooms.filter((room) => room._count.items === 0);
+    return {
+      status: 'ANSWERED', reasonCode: 'INVENTORY_EMPTY_ROOMS', contextVersion: recordVersion,
+      calculationProvenance: 'AUTHORITATIVE_ONLY',
+      blocks: [{
+        type: 'SUMMARY', id: 'inventory-empty-rooms',
+        title: !rooms.length
+          ? 'No rooms are recorded'
+          : empty.length === 0
+            ? `All ${rooms.length} recorded rooms have inventory`
+            : `${empty.length} of ${rooms.length} recorded ${rooms.length === 1 ? 'room has' : 'rooms have'} no inventory`,
+        body: !rooms.length
+          ? 'Add rooms first to track per-room inventory.'
+          : empty.length === 0
+            ? `Every recorded room has at least one inventory item. Whole-home systems are not counted as a room.`
+            : `${empty.map((room) => room.name).join(', ')}. Checked all ${rooms.length} recorded rooms; whole-home systems are excluded from room counts.`,
+        tone: 'DEFAULT', actions: [],
+      }], suggestions: [],
+    };
+  }
+
+  if (roomCountsFocus) {
+    const rooms = await prisma.inventoryRoom.findMany({
+      where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
+    });
+    const wholeHomeCount = allItems.filter((item) => !item.roomId).length;
+    const roomItemTotal = rooms.reduce((sum, room) => sum + room._count.items, 0);
+    const emptyCount = rooms.filter((room) => room._count.items === 0).length;
+    const breakdown = rooms.map((room) => `${room.name}: ${room._count.items}`).join(' · ');
+    return {
+      status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_COUNTS', contextVersion: recordVersion,
+      calculationProvenance: 'AUTHORITATIVE_ONLY',
+      blocks: [{
+        type: 'SUMMARY', id: 'inventory-room-counts',
+        title: `${allItems.length} total items across ${rooms.length} recorded ${rooms.length === 1 ? 'room' : 'rooms'}${wholeHomeCount ? ` and ${wholeHomeCount} whole-home` : ''}`,
+        body: [
+          rooms.length ? `${breakdown}.` : 'No rooms are recorded yet.',
+          wholeHomeCount > 0 ? `Whole-home (not assigned to a room): ${wholeHomeCount}.` : null,
+          `${roomItemTotal} room-assigned item${roomItemTotal === 1 ? '' : 's'} (${emptyCount} empty room${emptyCount === 1 ? '' : 's'} included).`,
+        ].filter(Boolean).join(' '),
+        tone: 'DEFAULT', actions: [],
+      }], suggestions: [],
+    };
+  }
 
   if (fewestRoomFocus) {
     const rooms = await prisma.inventoryRoom.findMany({
@@ -1271,7 +1324,7 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
       suggestions: [],
     };
   }
-  if (isInventoryDeleteMessage(message)) return inventoryDeleteResult(userId, propertyId, launchContext);
+  if (isInventoryDeleteMessage(message)) return inventoryDeleteResult(userId, propertyId, launchContext, message);
   if (isItemDocumentsMessage(message)) return itemDocumentsResult(userId, propertyId, launchContext);
   const items = await inventoryService.listItems(propertyId, {});
   // A selected suggestion's item is authoritative: gone or changed since it was offered means stale, never a title match.
@@ -1421,13 +1474,16 @@ export function inventoryCreateSeedFromMessage(message: string, rooms: Array<{ i
   if (!match) return null;
   let remainder = match[1].trim();
   remainder = remainder.replace(/^(?:an?\s+inventory\s+record\s+for\s+)/i, '');
+  const explicitlyNoRoom = /\bwith\s+no\s+room\b/i.test(remainder);
+  remainder = remainder.replace(/\s+with\s+no\s+room\b/i, '').trim();
+  remainder = remainder.replace(/\s+as\s+(?:an?\s+)?(?:appliance|hvac(?:\s+system)?|plumbing(?:\s+item)?|electrical(?:\s+item)?|safety(?:\s+item)?|whole[- ]home\s+system)\b/i, '').trim();
   let roomMention: string | undefined;
   const placement = remainder.match(/^(.+?)\s+(?:to|in|for)\s+(.+)$/i);
   if (placement) {
     remainder = placement[1].trim();
     roomMention = placement[2].trim().replace(/^(?:the|my)\s+/i, '');
   }
-  const rawName = remainder.replace(/^(?:(?:some|a|an|the|new)\s+)+/i, '').trim();
+  const rawName = remainder.replace(/^(?:(?:some|a|an|the|new|another)\s+)+/i, '').trim();
   const normalizedName = normalizedInventoryPhrase(rawName);
   const meaningfulName = normalizedName && !GENERIC_INVENTORY_ITEM_NAMES.has(normalizedName) ? rawName.replace(/^\w/, (letter) => letter.toUpperCase()) : undefined;
   const resolvedRoom = roomMention
@@ -1437,10 +1493,11 @@ export function inventoryCreateSeedFromMessage(message: string, rooms: Array<{ i
       return recorded === mentioned || `${recorded} room` === mentioned;
     })
     : undefined;
+  const inferredCategory = meaningfulName ? inferredInventoryCategory(meaningfulName) : undefined;
   return {
     entered: {
-      ...(meaningfulName ? { name: meaningfulName, category: inferredInventoryCategory(meaningfulName) } : {}),
-      ...(resolvedRoom ? { roomId: resolvedRoom.id } : {}),
+      ...(meaningfulName ? { name: meaningfulName, category: inferredCategory } : {}),
+      ...(resolvedRoom ? { roomId: resolvedRoom.id } : explicitlyNoRoom ? { roomId: INVENTORY_NO_ROOM_VALUE } : {}),
     },
     ...(roomMention && !resolvedRoom ? { unresolvedRoomName: roomMention } : {}),
   };

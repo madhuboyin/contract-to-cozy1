@@ -889,7 +889,9 @@ export function roomRenameConfirmation(room: { id: string; name: string }, field
     confirmationId: `room-${field === 'name' ? 'rename' : `correct-${field}`}-${room.id}-${version}`, version,
     title: field === 'name' ? `Rename "${room.name}"?` : `Change the ${meta.label} of "${room.name}"?`,
     description: 'This updates the room and refreshes related coverage analysis.',
-    fields: [{ label: 'Room', value: room.name }, ...(field === 'name' ? [{ label: 'Current name', value: room.name }] : [{ label: 'Field', value: meta.label }, { label: 'Current value', value: roomFieldDisplay(field, current) }])],
+    fields: field === 'name'
+      ? [{ label: 'Current name', value: room.name }]
+      : [{ label: 'Room', value: room.name }, { label: 'Field', value: meta.label }, { label: 'Current value', value: roomFieldDisplay(field, current) }],
     editableFields: [{
       key: 'value', label: field === 'name' ? 'New room name' : `New ${meta.label}`, type: meta.kind, value: proposed ?? '',
       ...(meta.kind === 'SELECT' ? { options: [...(meta.options ?? [])] } : {}),
@@ -915,7 +917,7 @@ export function roomsOfNamedKind<T extends { name: string; type: unknown }>(mess
 
 async function roomRenameResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
-  if (isRoomDeleteMessage(message)) return roomDeleteResult(userId, propertyId, launchContext);
+  if (isRoomDeleteMessage(message)) return roomDeleteResult(userId, propertyId, launchContext, message);
   if (isRoomMoreMessage(message)) return roomDetailResult(userId, propertyId, launchContext);
   // A viewer can see rooms but not change them: no review card they could not confirm.
   if (access.role === HouseholdRole.VIEWER) {
@@ -968,6 +970,23 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   const stated = field === 'name' ? request.newName : null;
   // A type or floor level is always picked on the card, starting from what is recorded now.
   const proposed = field === 'name' ? (stated && stated.toLowerCase() !== selected.name.toLowerCase() ? stated : selected.name) : current;
+  if (field === 'name' && stated) {
+    const normalizedProposed = stated.trim().replace(/\s+/g, ' ').toLowerCase();
+    const conflict = rooms.find((room) => room.id !== selected.id && room.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedProposed);
+    if (conflict) {
+      return {
+        status: 'NEEDS_CLARIFICATION', reasonCode: 'ROOM_RENAME_DUPLICATE_NAME', contextVersion: roomContextVersion(selected),
+        ...durableFreeTextClarification('ROOM_RENAME', `A room named "${conflict.name}" already exists. What different name would you like for ${selected.name}?`),
+        blocks: [{
+          type: 'SUMMARY', id: 'room-rename-duplicate',
+          title: `A room named "${conflict.name}" already exists`,
+          body: `Choose a different name for ${selected.name}. Room names are compared without regard to capital letters or extra spaces. Neither room nor its linked inventory has changed.`,
+          tone: 'CAUTION', actions: [],
+        }],
+        suggestions: [],
+      };
+    }
+  }
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = roomContextVersion(selected);
   const input = RoomRenameInputSchema.parse({ roomId: selected.id, field, value: proposed });

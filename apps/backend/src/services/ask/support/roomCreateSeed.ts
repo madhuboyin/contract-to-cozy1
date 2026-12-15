@@ -29,8 +29,8 @@ export function roomCreateSeedFromMessage(message: string): RoomCreateSeed | nul
   const text = message.trim();
   if (!ROOM_CREATE_REQUEST.test(text)) return null;
   const seed: RoomCreateSeed = {};
-  const named = text.match(/\b(?:called|named|labell?ed|titled)\s+(?:the\s+)?["“']?([A-Za-z0-9][A-Za-z0-9'&\- ]{0,59}?)["”']?(?=\s+(?:on|in|at|for|upstairs|downstairs|to|with|and|that|which)\b|[.!?,;]|$)/i)
-    ?? text.match(/\brooms?\s*[:\-]\s*["“']?([A-Za-z0-9][A-Za-z0-9'&\- ]{0,59}?)["”']?(?=\s+(?:on|in|at|for|upstairs|downstairs)\b|[.!?,;]|$)/i);
+  const named = text.match(/\b(?:called|named|labell?ed|titled)\s+(?:the\s+)?["“']?\s*([A-Za-z0-9][A-Za-z0-9'&\- ]{0,59}?)\s*["”']?(?=\s+(?:on|in|at|for|upstairs|downstairs|to|with|and|that|which)\b|[.!?,;]|$)/i)
+    ?? text.match(/\brooms?\s*[:\-]\s*["“']?\s*([A-Za-z0-9][A-Za-z0-9'&\- ]{0,59}?)\s*["”']?(?=\s+(?:on|in|at|for|upstairs|downstairs)\b|[.!?,;]|$)/i);
   const name = named ? cleanName(named[1]) : '';
   if (name && name.length <= 80) seed.name = titleCase(name);
   // The type is read from what precedes the name ("add a living room called Den"), then from the stated name ("called Office"); with no name, from the whole request ("add a basement room").

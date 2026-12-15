@@ -1847,6 +1847,11 @@ const lateGapBuyerTaskUpdate02Pattern = /\b(?:change|move|update|set|push)\s+the
 
 const uploadOrScanGuidancePattern = /\b(?:how (?:do|can) i|want to|need to|can i|help me)\s+(?:upload|attach|scan|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture|appliance label|product label|room)\b|^\s*(?:please\s+)?(?:upload|attach|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture)\b|\bscan\s+(?:a|my|the|this)\s+(?:receipt|invoice|warrant(?:y|ies)|manual|appliance label|product label|room|kitchen|basement|bedroom|living room|garage|laundry room)\b/i;
 
+const typedRoomDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:[a-z0-9'\- ]{1,40}\s+)?room\b(?!\s+(?:checklist|item|plant|note|task)\b)/i;
+const typedInventoryDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:inventory\s+item\s+)?(?!.*(?:\broom\b|\bwarrant(?:y|ies)\b|\bpolic(?:y|ies)\b|\bchecklist\b|\btask\b|\bconversation\b|\bnote\b|\bpreference\b|\bevent\b|\bdocument\b|\bclaim\b|\bproject\b|\breminder\b))[a-z0-9'\- ]{2,50}[.!?]?\s*$/i;
+const inventoryWithoutWarrantyListPattern = /\b(?:show|list|which|what)\b.{0,30}\b(?:appliances?|inventory(?:\s+items?)?|items?|systems?)\b.{0,30}\b(?:without|no|missing|not covered by|not under)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
+const inventoryRoomCountsGroupedPattern = /\bhow many\b.{0,25}\b(?:inventory\s+)?(?:items?|things?|appliances?)\b.{0,25}\bin\s+each\s+room\b|\b(?:item|inventory)\s+counts?\s+(?:per|by|for\s+each)\s+room\b/i;
+
 export function resolveAskOperation(message: string): AskOperationResolution {
   const resolved = (operationId: AskOperationId, confidence: number, ruleId?: string): AskOperationResolution => {
     const resolution: AskOperationResolution = { ...getAskOperationDefinition(operationId), confidence };
@@ -2003,7 +2008,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (isPurchaseDateRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('PROPERTY_PURCHASE_DATE_SET', 0.97, 'DET_PROPERTY_PURCHASE_DATE_SET_01');
   }
-  if ((roomRenamePattern.test(message) || conversationalRoomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message)) && !explicitCapabilityPattern.test(message)) {
+  if ((roomRenamePattern.test(message) || conversationalRoomRenamePattern.test(message) || ROOM_NOUN_RENAME_REQUEST.test(message) || ROOM_NAME_WRONG_REQUEST.test(message) || typedRoomDeletePattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('ROOM_RENAME', 0.97, 'DET_ROOM_RENAME_01');
   }
   if ((isWarrantyDeleteRequest(message) || isWarrantyKeepRequest(message)) && !explicitCapabilityPattern.test(message)) {
@@ -2032,7 +2037,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     if (/\bfor\s+(?:this\s+)?inventory\s+item\b/i.test(message)) return resolved('INVENTORY_ITEM_CORRECT', 0.99, 'DET_INVENTORY_ITEM_CORRECT_01');
     return resolved('INVENTORY_LOOKUP', 0.99, 'DET_INVENTORY_LOOKUP_01');
   }
-  if ((inventoryItemCorrectPattern.test(message) || inventoryFieldWrongPattern.test(message) || conversationalInventoryDateCorrectionPattern.test(message) || inventoryMoveRoomPattern.test(message) || conversationalInventoryRoomMovePattern.test(message)) && !explicitCapabilityPattern.test(message)) {
+  if ((inventoryItemCorrectPattern.test(message) || inventoryFieldWrongPattern.test(message) || conversationalInventoryDateCorrectionPattern.test(message) || inventoryMoveRoomPattern.test(message) || conversationalInventoryRoomMovePattern.test(message) || typedInventoryDeletePattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('INVENTORY_ITEM_CORRECT', 0.97, 'DET_INVENTORY_ITEM_CORRECT_02');
   }
   // "Add $500 to my reserve fund", "recalculate my reserve plan", "use the conservative posture" and "change my reserve plan" are requests to the
@@ -2192,7 +2197,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('DATA_POINT_READ', 0.98, 'DET_DATA_POINT_READ_07');
   }
   // Query shapes 4-6 (filter, top-k, aggregate) over warranties, policies, inventory and claims are computed by the generic reader; the lookups below only list, so they could not honor the predicate. Maintenance tasks keep their own status operation.
-  if (inventoryMissingSerialListPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
+  if ((inventoryMissingSerialListPattern.test(message) || inventoryWithoutWarrantyListPattern.test(message) || inventoryRoomCountsGroupedPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (inventoryRoomCountPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.97, 'DET_DATA_POINT_READ_06');
   if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');
   // A detail only the data point can give (a buyer task or milestone, a sale item, a record version, a claim's amounts, number or children) is not answered by any list operation: "what is the status of my buyer task" must not

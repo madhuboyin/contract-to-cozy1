@@ -365,7 +365,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
       {editError && <p className="mt-2 text-sm text-red-700" role="alert">{editError}</p>}
       <label className={calm ? 'flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:border-teal-300/80' : 'mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-violet-200 bg-white p-3 text-sm text-slate-700'}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-700" /><span>{confirmation.consentText}</span></label>
       {expired && <p className="mt-3 text-sm text-amber-700">This review expired. Ask again to use current settings.</p>}{error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><button type="button" disabled={saving} onClick={() => void cancel()} className="min-h-10 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button><button type="button" disabled={!consent || saving || expired || Boolean(editingKey) || confirmation.editableFields.some((field) => !field.optional && !field.value)} onClick={() => void confirm()} className="min-h-10 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">{saving ? 'Working…' : confirmation.confirmLabel}</button></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><button type="button" disabled={saving} onClick={() => void cancel()} className="min-h-10 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button><button type="button" disabled={!consent || saving || expired || Boolean(editingKey) || confirmation.editableFields.some((field) => !field.optional && !field.value)} onClick={() => void confirm()} className={cn('min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50', /^delete\b/i.test(confirmation.confirmLabel) ? 'bg-red-700 hover:bg-red-800' : 'bg-teal-700 hover:bg-teal-800')}>{saving ? 'Working…' : confirmation.confirmLabel}</button></div>
     </section>
   );
 }
@@ -1075,7 +1075,34 @@ export function InlineCaptureCard({
             <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">{renderFinancingChoice('hasSecondMortgage')}{renderFinancingChoice('hasPMI')}</div>
             <div className="border-t border-slate-100 pt-3 sm:max-w-xs">{renderFinancingRow('secondBalance')}</div>
           </>}
-        </div> : activeGroupFields.map((field, fieldIndex) => {
+        </div> : compactInventoryCreate ? (() => {
+          const requiredFields = activeGroupFields.filter((field) => field.required);
+          const optionalFields = activeGroupFields.filter((field) => !field.required);
+          const filledOptionalCount = optionalFields.filter((field) => values[field.key] !== null && values[field.key] !== undefined && values[field.key] !== '').length;
+          return <div className="space-y-3 md:col-span-2">
+            <div className="grid gap-3 md:grid-cols-2">
+              {requiredFields.map((field) => (
+                <div key={field.key} className={field.key === 'name' || field.key === 'category' ? 'md:col-span-2' : undefined}>
+                  <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
+                </div>
+              ))}
+            </div>
+            {optionalFields.length > 0 && (
+              <details open={filledOptionalCount > 0} className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-2">
+                <summary className="cursor-pointer select-none text-xs font-semibold text-slate-700 hover:text-teal-800">
+                  Optional details — brand, model, dates, cost ({filledOptionalCount > 0 ? `${filledOptionalCount} filled` : `${optionalFields.length} fields`})
+                </summary>
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  {optionalFields.map((field) => (
+                    <div key={field.key} className={field.inputSchema.type === 'LONG_TEXT' ? 'md:col-span-2' : undefined}>
+                      <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>;
+        })() : activeGroupFields.map((field, fieldIndex) => {
           const inventoryCreateFullWidth = compactInventoryCreate && (field.key === 'name' || field.key === 'category');
           const fullWidth = compactMaintenanceTask
             ? field.key === 'title' || field.key === 'description'

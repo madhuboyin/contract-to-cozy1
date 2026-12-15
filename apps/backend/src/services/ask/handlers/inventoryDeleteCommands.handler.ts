@@ -3,7 +3,7 @@ import { prisma } from '../../../lib/prisma';
 import type { CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import type { AskOperationResult } from '../askOperationRegistry';
 import type { ConfirmCapabilityContext, ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
-import { ensurePropertyAccess } from '../askHandlerSupport';
+import { ensurePropertyAccess, exactEntityMatch } from '../askHandlerSupport';
 import { inventoryItemContextVersion, roomContextVersion } from '../suggestedActions/domainVersions';
 import { INVENTORY_DELETE_MESSAGE, ROOM_DELETE_MESSAGE } from '../support/inventoryDeleteCommand';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
@@ -30,14 +30,24 @@ const confirmationFor = (kind: 'item' | 'room', id: string, name: string, descri
   confirmLabel: `Delete ${kind}`, consentText: `I authorize deleting this ${kind} from the shared home record.`, expiresAt: expiresAt.toISOString(),
 });
 
-export const isInventoryDeleteMessage = (message: string) => message.trim() === INVENTORY_DELETE_MESSAGE;
-export const isRoomDeleteMessage = (message: string) => message.trim() === ROOM_DELETE_MESSAGE;
+const TYPED_ROOM_DELETE_PATTERN = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:[a-z0-9'\- ]{1,40}\s+)?room\b(?!\s+(?:checklist|item|plant|note|task)\b)/i;
+const TYPED_INVENTORY_DELETE_PATTERN = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:inventory\s+item\s+)?(?!.*(?:\broom\b|\bwarrant(?:y|ies)\b|\bpolic(?:y|ies)\b|\bchecklist\b|\btask\b|\bconversation\b|\bnote\b|\bpreference\b|\bevent\b|\bdocument\b|\bclaim\b|\bproject\b|\breminder\b))[a-z0-9'\- ]{2,50}[.!?]?\s*$/i;
 
-export async function inventoryDeleteResult(userId: string, propertyId: string, launch: Launch): Promise<AskOperationResult> {
+export const isInventoryDeleteMessage = (message: string) => message.trim() === INVENTORY_DELETE_MESSAGE || TYPED_INVENTORY_DELETE_PATTERN.test(message);
+export const isRoomDeleteMessage = (message: string) => message.trim() === ROOM_DELETE_MESSAGE || TYPED_ROOM_DELETE_PATTERN.test(message);
+
+export async function inventoryDeleteResult(userId: string, propertyId: string, launch: Launch, message?: string): Promise<AskOperationResult> {
   await ensurePropertyAccess(userId, propertyId);
-  const item = launch?.entityId ? await prisma.inventoryItem.findFirst({
+  let item = launch?.entityId ? await prisma.inventoryItem.findFirst({
     where: { id: launch.entityId, propertyId }, select: { id: true, name: true, category: true, updatedAt: true, room: { select: { name: true } }, _count: { select: { documents: true } } },
   }) : null;
+  if (!item && message) {
+    const items = await prisma.inventoryItem.findMany({
+      where: { propertyId }, select: { id: true, name: true, category: true, updatedAt: true, room: { select: { name: true } }, _count: { select: { documents: true } } }, take: 200,
+    });
+    const matched = exactEntityMatch(items.map((row) => ({ ...row, title: row.name })), message, launch);
+    item = matched ? items.find((row) => row.id === matched.id) ?? null : null;
+  }
   if (!item) return gone('item');
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = inventoryItemContextVersion(item as never);
@@ -51,11 +61,18 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
   };
 }
 
-export async function roomDeleteResult(userId: string, propertyId: string, launch: Launch): Promise<AskOperationResult> {
+export async function roomDeleteResult(userId: string, propertyId: string, launch: Launch, message?: string): Promise<AskOperationResult> {
   await ensurePropertyAccess(userId, propertyId);
-  const room = launch?.entityId ? await prisma.inventoryRoom.findFirst({
+  let room = launch?.entityId ? await prisma.inventoryRoom.findFirst({
     where: { id: launch.entityId, propertyId }, select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } },
   }) : null;
+  if (!room && message) {
+    const rooms = await prisma.inventoryRoom.findMany({
+      where: { propertyId }, select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } }, take: 200,
+    });
+    const matched = exactEntityMatch(rooms.map((row) => ({ ...row, title: row.name })), message, launch);
+    room = matched ? rooms.find((row) => row.id === matched.id) ?? null : null;
+  }
   if (!room) return gone('room');
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = roomContextVersion(room as never);
