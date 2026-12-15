@@ -35,6 +35,7 @@ export { saleReadinessItemConflictDescription, editInspectionFindingResolveConfi
 export { editHomeEventRadarFeedbackConfirmation } from './handlers/radarConfirm.handler';
 export { HOME_EVENT_VISIBILITY_MESSAGE, InspectionResolutionSchema, isCapitalTimelineAnalysisStale, isValidDateEditInput, parseCapitalTimelineHorizonRequest, preservedExecutionHistory } from './askHandlerSupport';
 import './handlers/inventoryAskActions';
+import './handlers/inventoryRecordLink.handler';
 import './execution/executeOperation';
 import './handlers/propertyTaxEvidenceCommands.handler';
 import './handlers/propertyTaxDocumentFactsCommands.handler';

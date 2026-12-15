@@ -305,6 +305,10 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_TERM_REVIEW_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'COVERAGE_TERM_REVIEW_REVIEW_HOME_ACTIONS'),
   ],
+  INVENTORY_ITEM_RECORD_LINK: [
+    recipe('Review home inventory', 'Show my home inventory', 'INVENTORY_LOOKUP', 'REVIEW_HOME_INVENTORY', 'INVENTORY_RECORD_LINK_REVIEW_INVENTORY'),
+    recipe('Review home documents', 'Show my home documents', 'DOCUMENT_LOOKUP', 'REVIEW_DOCUMENTS', 'INVENTORY_RECORD_LINK_REVIEW_DOCUMENTS'),
+  ],
   MAINTENANCE_EVIDENCE_ATTACH: [
     recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'MAINTENANCE_EVIDENCE_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'MAINTENANCE_EVIDENCE_REVIEW_HOME_ACTIONS'),

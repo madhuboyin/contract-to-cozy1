@@ -313,6 +313,7 @@ export const RESULT_OWNERSHIP_RELATIONSHIPS: Readonly<Record<string, readonly st
   COVERAGE_RECORD_CHECK: operationSpecificContinuationOutcomeKeys('COVERAGE_RECORD_CHECK'),
   COVERAGE_TERM_REVIEW: operationSpecificContinuationOutcomeKeys('COVERAGE_TERM_REVIEW'),
   MAINTENANCE_EVIDENCE_ATTACH: operationSpecificContinuationOutcomeKeys('MAINTENANCE_EVIDENCE_ATTACH'),
+  INVENTORY_ITEM_RECORD_LINK: operationSpecificContinuationOutcomeKeys('INVENTORY_ITEM_RECORD_LINK'),
   COVERAGE_ANALYSIS_RUN: operationSpecificContinuationOutcomeKeys('COVERAGE_ANALYSIS_RUN'),
   COVERAGE_COMMAND: operationSpecificContinuationOutcomeKeys('COVERAGE_COMMAND'),
   SAVINGS_OPPORTUNITIES: operationSpecificContinuationOutcomeKeys('SAVINGS_OPPORTUNITIES'),

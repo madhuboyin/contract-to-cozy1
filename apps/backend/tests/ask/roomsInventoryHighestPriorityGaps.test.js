@@ -76,7 +76,7 @@ test('home-document wording routes to the document lookup', () => {
     'Which version of my furnace manual is current?',
   ]) assert.equal(resolveAskOperation(message).operationId, 'DOCUMENT_LOOKUP', message);
   assert.equal(resolveAskOperation('Find the Carrier warranty I added today.').operationId, 'WARRANTY_LOOKUP');
-  assert.equal(resolveAskOperation('Attach the furnace manual to my furnace.').operationId, 'CAPABILITY_DISCOVERY');
+  assert.equal(resolveAskOperation('Attach the furnace manual to my furnace.').operationId, 'INVENTORY_ITEM_RECORD_LINK');
 });
 
 test('a move names its destination only when exactly one recorded room matches', () => {

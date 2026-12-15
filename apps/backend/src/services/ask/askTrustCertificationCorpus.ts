@@ -387,6 +387,7 @@ export const ASK_CERTIFIED_DIRECT_ANSWERS: Readonly<Record<AskOperationId, strin
   INSPECTION_FINDINGS_CHECK: "The \"Act on findings\" step is completed after confirmation, once every finding the journey is about has a decision.",
   COVERAGE_RECORD_CHECK: "The journey step is completed on the active policy or warranty record you have saved, after confirmation, for the record shown.",
   COVERAGE_TERM_REVIEW: "Your current policy or warranty terms for the selected journey step are marked as reviewed after confirmation, for the terms you were shown.",
+  INVENTORY_ITEM_RECORD_LINK: "The Home Record you chose is attached to the inventory item you chose, only after you confirm; the record stays in your Home Records and nothing else changes.",
   MAINTENANCE_EVIDENCE_ATTACH: "The Home Records you chose are attached to the maintenance task as evidence after confirmation, and the journey step is updated only if the task is completed and linked to it.",
   COVERAGE_ANALYSIS_RUN: 'The coverage check for the selected journey step runs and is saved only after you confirm; no policy is changed and no insurer is contacted.',
   COVERAGE_COMMAND: 'Your coverage step is shown and saved only after you confirm; no policy is changed and no insurer is contacted.',

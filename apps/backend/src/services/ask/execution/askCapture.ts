@@ -68,6 +68,8 @@ import { GUIDANCE_STEP_DECLARE_CAPTURE_KEY, GUIDANCE_STEP_DECLARE_MESSAGE, Guida
 import { guidanceStepDeclareResult } from '../handlers/guidanceStepDeclare.handler';
 import { MAINTENANCE_EVIDENCE_CAPTURE_KEY, MAINTENANCE_LINK_CAPTURE_KEY, MaintenanceEvidenceAnswerSchema, MaintenanceLinkAnswerSchema } from '../support/maintenanceEvidenceAttach';
 import { evidenceContextVersion, maintenanceEvidenceAttachResult, maintenanceTaskLinkResult } from '../handlers/maintenanceEvidenceAttach.handler';
+import { INVENTORY_RECORD_LINK_CAPTURE_KEY, InventoryRecordLinkAnswerSchema } from '../support/inventoryRecordLink';
+import { inventoryRecordLinkResult, recordLinkFormVersion, type RecordLinkLaunch } from '../handlers/inventoryRecordLink.handler';
 import { isNegotiationEditScenario, isNegotiationStartScenario, NEGOTIATION_EDIT_SCENARIO_SPECS, NEGOTIATION_SHIELD_START_CAPTURE_KEY, NEGOTIATION_START_SCENARIO_SPECS, parseNegotiationStartAnswer } from '../support/negotiationShieldStart';
 import { negotiationShieldEditContextVersion, negotiationShieldEditResult } from '../handlers/negotiationShieldEdit.handler';
 import { HOME_DIGITAL_WILL_EDITOR_CAPTURE_KEY, HOME_DIGITAL_WILL_METADATA_CAPTURE_KEY, HomeDigitalWillContactInputSchema, HomeDigitalWillEntryInputSchema, HomeDigitalWillMetadataInputSchema, HomeDigitalWillSectionInputSchema, homeDigitalWillEditorResult, homeDigitalWillMetadataResult, homeDigitalWillPlanVersion, type HomeDigitalWillEditorKind } from '../handlers/homeDigitalWillCreate.handler';
@@ -1221,6 +1223,22 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     captureId = input.idempotencyKey;
     capturedContextVersion = input.expectedContextVersion;
     canonicalOwner = 'GuidanceManualDeclaration';
+  } else if (execution.operationId === 'INVENTORY_ITEM_RECORD_LINK') {
+    // SU-55: the item and the Home Record the person chose. The handler re-reads both lists and refuses an answer outside them or a list that changed.
+    const storedParameters = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson) ? execution.parametersJson as Record<string, unknown> : {};
+    const linkLaunch = storedParameters.recordLinkLaunch as RecordLinkLaunch | undefined;
+    if (input.captureKey !== INVENTORY_RECORD_LINK_CAPTURE_KEY || !linkLaunch?.request || !Array.isArray(linkLaunch.itemIds) || !Array.isArray(linkLaunch.recordIds)) {
+      throw Object.assign(new Error('This form is no longer active. Ask again to attach the record.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+    }
+    if (input.expectedContextVersion !== recordLinkFormVersion(linkLaunch.itemIds, linkLaunch.recordIds)) {
+      throw Object.assign(new Error('Your items or Home Records changed while this form was open. Ask again to see the current ones.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
+    }
+    const linkAnswer = InventoryRecordLinkAnswerSchema.safeParse(input.answer);
+    if (!linkAnswer.success) throw Object.assign(new Error('Choose an item and a Home Record.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    result = await inventoryRecordLinkResult(userId, execution.propertyId, linkLaunch.request, { answer: linkAnswer.data, launch: linkLaunch });
+    captureId = input.idempotencyKey;
+    capturedContextVersion = input.expectedContextVersion;
+    canonicalOwner = 'PropertyRecordLink';
   } else if (execution.operationId === 'MAINTENANCE_EVIDENCE_ATTACH') {
     const storedParameters = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson)
       ? execution.parametersJson as Record<string, unknown>

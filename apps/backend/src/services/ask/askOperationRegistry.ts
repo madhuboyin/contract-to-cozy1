@@ -30,6 +30,7 @@ import { isItemPremiumCausalRequest, isRiskMitigationPlanRequest } from './suppo
 import { isRenovationCaseOverviewRequest, isRenovationRequirementsRequest, isRenovationComplianceRequest, isRenovationRetroactiveRequest } from './support/renovationCaseOverview';
 import { isPermitTrackerReadRequest } from './support/permitTrackerRead';
 import { isFinancingRequest } from './support/financingRead';
+import { parseRecordLinkMessage } from './support/inventoryRecordLink';
 
 export type AskIntentFamily =
   | 'RECORD_QUERY'
@@ -251,6 +252,7 @@ export type AskOperationId =
   | 'COVERAGE_RECORD_CHECK'
   | 'COVERAGE_TERM_REVIEW'
   | 'MAINTENANCE_EVIDENCE_ATTACH'
+  | 'INVENTORY_ITEM_RECORD_LINK'
   // Read the coverage review: the questions worth asking about the confirmed facts on the household's policy (register P0 Coverage Intelligence). Read-only; never generates a review.
   | 'COVERAGE_REVIEW_STATUS'
   // Read the saved loss-prevention plan (the Risk Premium Optimizer's plan), ranked by the premium driver each step addresses and then by readiness (register: Coverage & Premium Review "Reduce loss risk"). Read-only, primary owner; never prepares or changes a plan, and never promises a saving.
@@ -592,6 +594,7 @@ export const ASK_INTERNAL_OPERATION_IDS: ReadonlySet<AskOperationId> = new Set<A
   'COVERAGE_RECORD_CHECK',
   'COVERAGE_TERM_REVIEW',
   'MAINTENANCE_EVIDENCE_ATTACH',
+  'INVENTORY_ITEM_RECORD_LINK',
   'HOME_UPGRADE_COMMAND',
   'PERMIT_TRACKER_COMMAND',
   'NEGOTIATION_SHIELD_BUYER_COMMAND',
@@ -995,6 +998,7 @@ export const ASK_OPERATION_DEFINITIONS: Readonly<Record<AskOperationId, AskOpera
   INSPECTION_FINDINGS_CHECK: definition('INSPECTION_FINDINGS_CHECK', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'inspection-findings.check', ['SUMMARY', 'WORKFLOW_PROGRESS', 'BOUNDARY']),
   COVERAGE_RECORD_CHECK: definition('COVERAGE_RECORD_CHECK', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'coverage-record.check', ['SUMMARY', 'WORKFLOW_PROGRESS', 'BOUNDARY']),
   COVERAGE_TERM_REVIEW: definition('COVERAGE_TERM_REVIEW', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'coverage-term.review', ['SUMMARY', 'WORKFLOW_PROGRESS', 'BOUNDARY']),
+  INVENTORY_ITEM_RECORD_LINK: definition('INVENTORY_ITEM_RECORD_LINK', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'inventory.record-link', ['SUMMARY', 'WORKFLOW_PROGRESS', 'BOUNDARY'], ['INVENTORY_ITEM']),
   MAINTENANCE_EVIDENCE_ATTACH: definition('MAINTENANCE_EVIDENCE_ATTACH', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'maintenance.evidence-attach', ['SUMMARY', 'WORKFLOW_PROGRESS', 'BOUNDARY']),
   COVERAGE_ANALYSIS_RUN: definition('COVERAGE_ANALYSIS_RUN', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'coverage.analysis-run', ['SUMMARY', 'WORKFLOW_PROGRESS', 'BOUNDARY']),
   COVERAGE_COMMAND: definition('COVERAGE_COMMAND', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'coverage.command', ['SUMMARY', 'WORKFLOW_PROGRESS', 'LIMITATION', 'BOUNDARY'], ['INVENTORY_ITEM']),
@@ -1978,6 +1982,11 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // BICC-1D.n: a typed habit request that says "habit" ("Snooze the gutter cleaning habit", "Mark the filter habit done"); decided before the maintenance task rules, which would otherwise claim "mark ... done" and "add ... to my routine".
   if (isHabitUpdateRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('HOME_HABIT_UPDATE', 0.97, 'DET_HOME_HABIT_UPDATE_01');
+  }
+  // SU-55: "Attach the furnace manual to my furnace." links a Home Record to an item: a verb that links, a record word, and an item after "to/with". Decided before the
+  // item-create, correction and upload-guidance rules, which took it as "add an item" or "how do I upload". "How do I attach …" stays guidance (it does not parse).
+  if (parseRecordLinkMessage(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('INVENTORY_ITEM_RECORD_LINK', 0.97, 'DET_INVENTORY_ITEM_RECORD_LINK_01');
   }
   // BICC-1D.n: a typed purchase-date request ("Set my purchase date to ...", "I bought the house on ...") opens the purchase-date form; decided before the generic correction and lookup rules.
   if (isPurchaseDateRequest(message) && !explicitCapabilityPattern.test(message)) {

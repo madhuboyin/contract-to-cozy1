@@ -529,6 +529,7 @@ export const ASK_OPERATION_DOMAIN_OWNERSHIP: Readonly<Record<AskOperationId, Sem
   MAINTENANCE_BUDGET_FORECAST: 'domain.maintenance',
   MAINTENANCE_TEMPLATES_BROWSE: 'domain.maintenance',
   MAINTENANCE_EVIDENCE_ATTACH: 'domain.maintenance',
+  INVENTORY_ITEM_RECORD_LINK: 'domain.inventory',
   SEASONAL_HOME_CARE: 'domain.maintenance',
   SEASONAL_CHECKLIST_SETUP: 'domain.maintenance',
   SEASONAL_ITEM_COMMAND: 'domain.maintenance',
