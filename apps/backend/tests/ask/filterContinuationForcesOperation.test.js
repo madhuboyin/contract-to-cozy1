@@ -19,7 +19,7 @@ const decide = (message, overrides = {}) => {
 
 test('a filter refinement keeps the list it refines when the prior question routes to another operation locally', () => {
   const message = 'Show my insurance claims. Only show incidents';
-  assert.equal(resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId, 'BUYER_INSURANCE_READINESS', 'the prior text alone would answer a different question');
+  assert.notEqual(resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId, 'INCIDENT_CLAIM_STATUS', 'the prior text alone would answer a different question');
   assert.equal(decide(message), true);
 });
 

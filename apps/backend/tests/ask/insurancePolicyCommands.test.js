@@ -75,11 +75,11 @@ test('typed add and edit requests open the existing governed forms and resolve a
   const add = await insurancePolicyCommandResult('u1', 'p1', { kind: 'ADD' }, undefined, 'Add my Allstate homeowners policy ending 8877, $2,100 per year, expiring June 30, 2028.');
   assert.equal(add.reasonCode, 'INSURANCE_POLICY_ADD_INPUT_REQUIRED');
   assert.equal(add.captureRequests[0].currentAnswer.carrierName, 'Allstate');
-  assert.equal(add.captureRequests[0].currentAnswer.expiryDate, '2028-06-30');
+  assert.deepEqual(add.captureRequests[0].currentAnswer.expiryDate, { precision: 'EXACT_DATE', value: '2028-06-30' });
 
   const edit = await insurancePolicyCommandResult('u1', 'p1', { kind: 'EDIT' }, undefined, 'Change my State Farm insurance policy expiration to June 30, 2027.');
   assert.equal(edit.reasonCode, 'INSURANCE_POLICY_EDIT_INPUT_REQUIRED');
-  assert.equal(edit.captureRequests[0].currentAnswer.expiryDate, '2027-06-30');
+  assert.deepEqual(edit.captureRequests[0].currentAnswer.expiryDate, { precision: 'EXACT_DATE', value: '2027-06-30' });
 });
 
 test('the list shows every policy for the home with who recorded it; Edit and Delete only on the caller\'s own, Add only to the profile that owns the home; a viewer gets no actions', async () => {
@@ -164,6 +164,9 @@ test('edit: the review lists only what changes; confirm sends only those fields;
   const first = await launch('EDIT', 'pol-1');
   assert.equal(first.status, 'NEEDS_CONTEXT');
   assert.equal(first.captureRequests[0].currentAnswer.carrierName, 'State Farm');
+  // IP-09 (browser run 2026-12-15): the edit form shows the recorded dates in the date inputs' own shape, not blank.
+  assert.deepEqual(first.captureRequests[0].currentAnswer.startDate, { precision: 'EXACT_DATE', value: '2026-01-01' });
+  assert.deepEqual(first.captureRequests[0].currentAnswer.expiryDate, { precision: 'EXACT_DATE', value: '2027-01-01' });
   const answer = { carrierName: 'State Farm', policyNumber: 'SF-123456', coverageType: 'Homeowner', premiumAmount: 1900, startDate: '2026-01-01', expiryDate: '2027-06-30' };
   const review = await insurancePolicyCommandResult('u1', 'p1', { kind: 'EDIT', entityId: 'pol-1' }, answer);
   assert.equal(review.status, 'NEEDS_CONFIRMATION');

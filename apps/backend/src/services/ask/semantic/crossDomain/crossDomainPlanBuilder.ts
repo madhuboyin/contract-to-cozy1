@@ -896,8 +896,11 @@ function compileClauseSpecFromAnnotations(
     }
   }
 
-  // Expired / out of warranty
-  if (has('entity.warranty') && has('status.expired')) {
+  // Expired / out of warranty. "When does my roof warranty expire?" or "...run out?" asks for a date, not for the expired records: "expire" is within one
+  // letter of "expired" and "out" is an alias, so a question that says "when", or never says "expired"/"out", is left to the expiry-date read.
+  const words = options.clauseWords;
+  const asksForExpiredRecords = !words || ((words.has('expired') || words.has('out')) && !words.has('when'));
+  if (has('entity.warranty') && has('status.expired') && asksForExpiredRecords) {
     return {
       domainId: 'domain.warranties_coverage',
       entityId: 'entity.warranty',

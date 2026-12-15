@@ -1,7 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
-import { detectUnsupportedLanguage, isPortfolioQuestion } from '../support/portfolioAndLanguage';
+import { detectUnsupportedLanguage, isNamedOtherHomeQuestion, isPortfolioQuestion } from '../support/portfolioAndLanguage';
 import { EMERGENCY_BOUNDARY_BODY, EMERGENCY_BOUNDARY_SUGGESTIONS, EMERGENCY_BOUNDARY_TITLE } from '../support/emergencyBoundary';
 import { HouseholdRole, MaintenanceTaskStatus } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -839,6 +839,21 @@ function portfolioBoundaryResult(): AskOperationResult {
   };
 }
 
+// IP-28/WA-28: "the insurance policy for my rental home" names a home other than the selected one. Nothing is answered from the selected home and
+// nothing about another home is shown; the person switches homes first.
+function otherHomeBoundaryResult(): AskOperationResult {
+  return {
+    status: 'OUT_OF_SCOPE',
+    reasonCode: 'ASK_OTHER_HOME_NAMED',
+    blocks: [{
+      type: 'BOUNDARY', id: 'other-home-boundary', title: 'Switch to that home first', severity: 'INFO',
+      body: 'Your question names a different home from the one selected, and I answer only for the selected home so I do not mix them up. Choose that home from the home selector, then ask again. Nothing was looked up.',
+      suggestions: [],
+    }],
+    suggestions: [],
+  };
+}
+
 // BICC-UX-009: English is the v1 understanding language. The reply is respectful and does not discard the question (it stays in the conversation).
 function unsupportedLanguageResult(): AskOperationResult {
   return {
@@ -1114,6 +1129,7 @@ registerCapabilityHandler('boundary.out-of-scope', async (envelope) => {
   const message = envelope.message ?? '';
   if (isTaxFilingRequest(message)) return taxFilingBoundaryResult();
   if (isPortfolioQuestion(message)) return portfolioBoundaryResult();
+  if (isNamedOtherHomeQuestion(message)) return otherHomeBoundaryResult();
   if (detectUnsupportedLanguage(message).unsupported) return unsupportedLanguageResult();
   return outOfScopeResult();
 });

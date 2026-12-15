@@ -85,10 +85,10 @@ const BASIC_READ_REGISTRY_LEXEMES: readonly RegistryLexeme[] = [
   { role: 'FIELD', semanticId: 'field.property.cooling_type', canonicalLabel: 'cooling type', reviewedAliases: ['type of cooling', 'kind of cooling', 'type of cooling system', 'kind of cooling system', 'type of air conditioning', 'kind of air conditioning'] },
   { role: 'FIELD', semanticId: 'field.maintenance_task.next_due_date', canonicalLabel: 'next due date', reviewedAliases: ['due date', 'due', 'overdue', 'pending'] },
   { role: 'FIELD', semanticId: 'field.maintenance_task.priority', canonicalLabel: 'priority', reviewedAliases: ['urgent', 'high priority'] },
-  { role: 'FIELD', semanticId: 'field.warranty.expiry_date', canonicalLabel: 'warranty expiration date', reviewedAliases: ['warranty expiry', 'warranty expires'] },
+  { role: 'FIELD', semanticId: 'field.warranty.expiry_date', canonicalLabel: 'warranty expiration date', reviewedAliases: ['warranty expiry', 'warranty expires', 'warranty expiration', 'warranty runs out', 'warranty run out', 'warranty ends'] },
   { role: 'FIELD', semanticId: 'field.insurance_policy.deductible', canonicalLabel: 'deductible', reviewedAliases: ['insurance deductible', 'policy deductible'] },
   { role: 'FIELD', semanticId: 'field.insurance_policy.premium_amount', canonicalLabel: 'premium', reviewedAliases: ['insurance premium', 'policy premium'] },
-  { role: 'FIELD', semanticId: 'field.insurance_policy.expiry_date', canonicalLabel: 'policy expiration date', reviewedAliases: ['policy expiry', 'insurance expires'] },
+  { role: 'FIELD', semanticId: 'field.insurance_policy.expiry_date', canonicalLabel: 'policy expiration date', reviewedAliases: ['policy expiry', 'insurance expires', 'policy expires', 'policy expiration', 'policy renews', 'policy renewal', 'policy runs out', 'policy run out', 'policy ends'] },
   { role: 'FIELD', semanticId: 'field.tax_bill.tax_amount', canonicalLabel: 'tax amount', reviewedAliases: ['tax bill amount', 'property tax amount', 'amount', 'how much', 'owe', 'total', 'paying'] },
   { role: 'FIELD', semanticId: 'field.reserve_fund.balance', canonicalLabel: 'reserve balance', reviewedAliases: ['reserve fund balance'] },
   { role: 'FIELD', semanticId: 'field.reserve_fund.monthly_contribution', canonicalLabel: 'monthly reserve contribution', reviewedAliases: ['reserve contribution', 'reserve fund contribution', 'monthly contribution'] },
@@ -178,7 +178,7 @@ const BASIC_READ_REGISTRY_LEXEMES: readonly RegistryLexeme[] = [
       'not in', 'not', 'no', 'missing',
     ],
   },
-  { role: 'POLARITY', semanticId: 'polarity.positive', canonicalLabel: 'with', reviewedAliases: ['have', 'has', 'having'] },
+  { role: 'POLARITY', semanticId: 'polarity.positive', canonicalLabel: 'with', reviewedAliases: ['have', 'has', 'having', 'recorded', 'on file'] },
 
   // Time / Due-status qualifiers & Boolean coordinators
   { role: 'TIME', semanticId: 'time.maintenance.overdue', canonicalLabel: 'overdue', reviewedAliases: ['past due'] },

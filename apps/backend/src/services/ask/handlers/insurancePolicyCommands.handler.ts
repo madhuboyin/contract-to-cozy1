@@ -101,7 +101,9 @@ export async function insurancePoliciesResult(userId: string, propertyId: string
 }
 
 function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Partial<InsurancePolicyForm>): AskCaptureRequest {
-  const answer = Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value !== undefined && value !== '' && value !== 0));
+  // IP-09: the date inputs take { precision, value }; a bare "2027-06-30" left both dates blank in the edit form. validateInsurancePolicyForm accepts either shape.
+  const answer = Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value !== undefined && value !== '' && value !== 0)
+    .map(([key, value]) => ((key === 'startDate' || key === 'expiryDate') && typeof value === 'string' ? [key, { precision: 'EXACT_DATE', value: value.slice(0, 10) }] : [key, value])));
   return {
     requirementId: 'insurance-policy-inputs', captureKey: INSURANCE_POLICY_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
     title: kind === 'ADD' ? 'Add an insurance policy' : 'Change this insurance policy', question: kind === 'ADD' ? 'What does the policy say?' : 'What should change?',

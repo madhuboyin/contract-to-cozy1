@@ -1,0 +1,3 @@
+// WA-19/WA-26: "which appliances have an open recall and no active warranty", "which recalled appliances do not have an active warranty" ask for
+// both conditions at once. Shared by the routing rule (RECALL_REVIEW) and the recall handler, which applies the warranty half. Pure text, no imports.
+export const RECALL_WITHOUT_ACTIVE_WARRANTY = /\brecall(?:s|ed)?\b.{0,100}\b(?:no|without|lacks?|lacking|not\s+have|don'?t\s+have|doesn'?t\s+have|do\s+not\s+have|does\s+not\s+have)\b.{0,20}\b(?:an?\s+)?(?:active\s+)?warrant(?:y|ies)\b|\b(?:no|without|lacks?|lacking)\b.{0,20}\b(?:active\s+)?warrant(?:y|ies)\b.{0,100}\brecall(?:s|ed)?\b/i;

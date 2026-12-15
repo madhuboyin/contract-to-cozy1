@@ -12,6 +12,9 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { type CorrectionOption } from '../askCorrectionFields';
 import { ensurePropertyAccess, exactEntityMatch, type RecallResolution } from '../askHandlerSupport';
 import { listPropertyRecallMatches } from '../../recalls.service';
+import { prisma } from '../../../lib/prisma';
+import { recordedWarrantyState } from '../../warrantyCanonicalModel';
+import { RECALL_WITHOUT_ACTIVE_WARRANTY } from '../support/recallWarranty';
 import { guidanceStepIdFromSourceExecution, launchedGuidanceStepId, resolveGuidanceRecallStep } from '../support/guidanceStepBinding';
 
 const RECALL_STATUS_LABEL: Record<string, string> = {
@@ -148,10 +151,53 @@ async function recallMatchUpdateResult(userId: string, propertyId: string, messa
   };
 }
 
-async function recallReviewResult(userId: string, propertyId: string): Promise<AskOperationResult> {
+
+type OpenRecallMatch = Awaited<ReturnType<typeof listPropertyRecallMatches>>[number];
+
+/**
+ * Splits open recall matches by the recalled item's recorded warranty state, using the canonical coverage rule (recordedWarrantyState): an
+ * active warranty linked to the item, or an active whole-home plan recorded as COVERED for it, is an active warranty. A plan whose coverage of the
+ * item is not recorded is "unclear", never counted either way. A match with no linked inventory item cannot be checked and says so.
+ */
+export async function recallMatchesByWarranty(propertyId: string, open: readonly OpenRecallMatch[], now: Date = new Date()) {
+  const itemIds = [...new Set(open.map((match) => match.inventoryItem?.id ?? (match as { inventoryItemId?: string | null }).inventoryItemId ?? null).filter((id): id is string => Boolean(id)))];
+  const active = itemIds.length ? await prisma.warranty.findMany({
+    where: { propertyId, startDate: { lte: now }, expiryDate: { gte: now }, OR: [{ inventoryItemId: { in: itemIds } }, { applicabilities: { some: { inventoryItemId: { in: itemIds } } } }] },
+    select: { id: true, inventoryItemId: true, applicabilities: { where: { inventoryItemId: { in: itemIds } }, select: { inventoryItemId: true, status: true } } },
+  }) : [];
+  const withoutWarranty: OpenRecallMatch[] = []; const unclear: OpenRecallMatch[] = []; const covered: OpenRecallMatch[] = []; const unlinked: OpenRecallMatch[] = [];
+  for (const match of open) {
+    const itemId = match.inventoryItem?.id ?? (match as { inventoryItemId?: string | null }).inventoryItemId ?? null;
+    if (!itemId) { unlinked.push(match); continue; }
+    const itemWarrantyCount = active.filter((warranty) => warranty.inventoryItemId === itemId).length;
+    const plans = active.flatMap((warranty) => warranty.applicabilities.filter((row) => row.inventoryItemId === itemId));
+    const state = recordedWarrantyState({
+      itemWarrantyCount,
+      applicablePropertyPlanCount: plans.filter((row) => row.status === 'COVERED').length,
+      excludedPropertyPlanCount: plans.filter((row) => row.status === 'EXCLUDED').length,
+      unknownPropertyPlanCount: plans.filter((row) => row.status === 'UNKNOWN').length,
+      coverageEvidenceStatus: 'RECORDED',
+    });
+    if (state === 'ITEM_WARRANTY_RECORDED' || state === 'PROPERTY_PLAN_APPLICABLE') covered.push(match);
+    else if (state === 'UNKNOWN' || state === 'CONFLICTED') unclear.push(match);
+    else withoutWarranty.push(match);
+  }
+  return { withoutWarranty, unclear, covered, unlinked };
+}
+
+const recallItem = (role: HouseholdRole) => (match: OpenRecallMatch) => ({
+  id: match.id,
+  title: match.inventoryItem?.name ? `${match.recall.title} — ${match.inventoryItem.name}` : match.recall.title,
+  description: match.recall.hazard ?? match.recall.summary ?? null,
+  meta: [String(match.recall.severity).toLowerCase(), RECALL_STATUS_LABEL[match.status] ?? String(match.status), match.recall.remedy ? `Remedy: ${match.recall.remedy}` : null].filter((value): value is string => Boolean(value)),
+  status: String(match.status), href: null, actions: recallMatchItemActionsFor(role, match),
+});
+
+async function recallReviewResult(userId: string, propertyId: string, message = ''): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   const matches = await listPropertyRecallMatches(propertyId);
   const open = matches.filter((match) => match.status === 'OPEN' || match.status === 'NEEDS_CONFIRMATION');
+  if (RECALL_WITHOUT_ACTIVE_WARRANTY.test(message)) return recallWithoutWarrantyResult(access.role, propertyId, open);
 
   if (open.length === 0) {
     return {
@@ -203,6 +249,34 @@ async function recallReviewResult(userId: string, propertyId: string): Promise<A
   };
 }
 
-registerCapabilityHandler('recalls.review', async (envelope) => recallReviewResult(envelope.userId, envelope.propertyId!));
+async function recallWithoutWarrantyResult(role: HouseholdRole, propertyId: string, open: readonly OpenRecallMatch[]): Promise<AskOperationResult> {
+  const { withoutWarranty, unclear, unlinked } = await recallMatchesByWarranty(propertyId, open);
+  const boundary = {
+    type: 'BOUNDARY' as const, id: 'recall-warranty-boundary', title: 'Recorded information only',
+    body: 'An active warranty here means one recorded in your Home Record, linked to the item or a whole-home plan recorded as covering it. It does not decide whether a repair or remedy is covered.',
+    severity: 'INFO' as const, suggestions: [],
+  };
+  if (open.length === 0) {
+    return { status: 'ANSWERED', reasonCode: 'NO_OPEN_RECALL_MATCHES', blocks: [{ type: 'EMPTY_STATE', id: 'recall-review-empty', title: 'No open recall matches', body: 'Ask found no unresolved product recall matches for items recorded in this home, so no recalled item lacks a warranty.', actions: [] }, boundary], suggestions: [] };
+  }
+  const sections = [
+    ...(withoutWarranty.length ? [{ id: 'no-warranty', title: 'No active warranty recorded', count: withoutWarranty.length, items: withoutWarranty.map(recallItem(role)) }] : []),
+    ...(unclear.length ? [{ id: 'unclear', title: 'Warranty coverage not recorded either way', count: unclear.length, items: unclear.map(recallItem(role)) }] : []),
+    ...(unlinked.length ? [{ id: 'unlinked', title: 'Not linked to an item, so its warranty cannot be checked', count: unlinked.length, items: unlinked.map(recallItem(role)) }] : []),
+  ];
+  const n = withoutWarranty.length;
+  return {
+    status: 'ANSWERED', reasonCode: n ? 'RECALL_MATCHES_WITHOUT_WARRANTY' : 'NO_RECALL_MATCHES_WITHOUT_WARRANTY',
+    blocks: [{
+      type: 'SUMMARY', id: 'recall-warranty-summary',
+      title: n ? `${n} recalled item${n === 1 ? ' has' : 's have'} no active warranty recorded` : 'Every recalled item has an active warranty recorded',
+      body: `Checked ${open.length} open recall match${open.length === 1 ? '' : 'es'} against the warranties recorded for each item.${unclear.length ? ` ${unclear.length} could not be decided because a whole-home plan's coverage of the item is not recorded.` : ''}${unlinked.length ? ` ${unlinked.length} ${unlinked.length === 1 ? 'is' : 'are'} not linked to an inventory item.` : ''}`,
+      tone: n ? 'CAUTION' : 'DEFAULT', actions: [],
+    }, ...(sections.length ? [{ type: 'GROUPED_LIST' as const, filters: [], id: 'recall-warranty-matches', title: 'Recall matches by warranty', sections, actions: [] }] : []), boundary],
+    suggestions: [],
+  };
+}
+
+registerCapabilityHandler('recalls.review', async (envelope) => recallReviewResult(envelope.userId, envelope.propertyId!, envelope.message));
 
 registerCapabilityHandler('recalls.update', async (envelope) => recallMatchUpdateResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.launchContext));

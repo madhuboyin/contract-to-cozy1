@@ -1361,7 +1361,9 @@ function executeNewStackFacet(
       (w) => w.propertyId === snapshot.propertyId && Boolean(w.expiryDate) && localYmdInTimeZone(w.expiryDate, snapshot.timezone) < refLocalYmd,
     );
     const rows = expired.map((w) => ({ id: w.id, label: w.providerName, subtitle: `Expired ${w.expiryDate}` }));
-    const summary = `${expired.length} expired warranty record(s): ${expired.map((w) => w.providerName).join(', ')}.`;
+    const summary = expired.length
+      ? `${expired.length} expired warranty record${expired.length === 1 ? '' : 's'}: ${expired.map((w) => w.providerName).join(', ')}.`
+      : 'None of the warranties recorded for this home has expired. That reflects the Home Record only: it does not mean anything is or is not covered.';
     const finalized = finalizeReceiptAndPresentation({
       facet,
       snapshot,

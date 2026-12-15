@@ -114,8 +114,24 @@ const WHICH_OF_THOSE_PATTERN = /^\s*which of (?:those|these|them)\b\s*(.{3,80}?)
 const ASSUMPTIONS_FOLLOWUP_PATTERN = /^\s*(?:what|which) (?:assumptions|inputs|numbers|figures|rates)(?: did you (?:use|assume)| (?:are|were) (?:used|behind (?:this|that|it)))\s*[?.!]*\s*$/i;
 const ASSUMPTIONS_TOPIC: Readonly<Record<string, string>> = { OWNERSHIP_COSTS: 'the ownership costs', BREAK_EVEN_ANALYSIS: 'the break-even analysis', CAPITAL_RESERVE_PLAN: 'the reserve plan' };
 
+// IP-26b (browser run 2026-12-15): "When does it run out?" right after a policy or warranty question. "It" is the policy or warranty that question named.
+const IT_DATE_FOLLOWUP_PATTERN = /^\s*(?:and\s+|so\s+)?when\s+(?:does|will|did)\s+(?:it|that(?:\s+one)?|this(?:\s+one)?)\s+(?:run\s+out|expire|end|renew|lapse|start|begin)\s*[?.!]*\s*$/i;
+
 /** The wording the follow-up reader must not skip past before it looks at the previous answer. */
-export const isQuestionAboutPriorAnswer = (message: string): boolean => WHICH_OF_THOSE_PATTERN.test(message) || ASSUMPTIONS_FOLLOWUP_PATTERN.test(message);
+export const isQuestionAboutPriorAnswer = (message: string): boolean => WHICH_OF_THOSE_PATTERN.test(message) || ASSUMPTIONS_FOLLOWUP_PATTERN.test(message) || IT_DATE_FOLLOWUP_PATTERN.test(message);
+
+/** "When does it run out?" restated against the policy or warranty the prior question named, or null when the prior question named neither. */
+export function restateDateFollowUp(message: string, priorMessage: string | null | undefined): string | null {
+  const asked = IT_DATE_FOLLOWUP_PATTERN.exec(message);
+  if (!asked || !priorMessage) return null;
+  const verb = /^(?:start|begin)$/i.test(asked[0].match(/(start|begin)\s*[?.!]*\s*$/i)?.[1] ?? '') ? 'start' : 'expire';
+  if (/\bwarrant(?:y|ies)\b/i.test(priorMessage)) {
+    const named = /\b(?:my|the|our)\s+((?:[\w&'.-]+\s+){0,4}?)(?:home\s+)?warranty\b/i.exec(priorMessage)?.[1]?.trim();
+    return named ? `When does my ${named} warranty ${verb}?` : null;
+  }
+  if (/\b(?:insurance|polic(?:y|ies)|homeowners?\s+coverage)\b/i.test(priorMessage)) return `When does my insurance policy ${verb}?`;
+  return null;
+}
 
 /**
  * A short question about the answer just shown ("Which of those have warranties?", "What assumptions did you use?") restated so the routing rules see what it is about.
@@ -413,7 +429,7 @@ export async function resolveAskFollowUpMessage(input: {
   }
   const prior = await findRecentPriorExecution(input.sessionId, input.propertyId, input.declaredSourceExecutionId);
   if (!prior || !prior.operationId) return fallback;
-  const restated = restateFollowUpAboutPriorAnswer(input.message, prior.operationId);
+  const restated = restateFollowUpAboutPriorAnswer(input.message, prior.operationId) ?? restateDateFollowUp(input.message, prior.message);
   if (restated) return { effectiveMessage: restated, forcedOperationId: null, sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false };
 
   if (isItemCoverageFollowUp) {

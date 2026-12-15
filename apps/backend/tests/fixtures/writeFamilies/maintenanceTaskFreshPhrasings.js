@@ -49,13 +49,14 @@ const HOUSEHOLD_INVITATION = ['Invite my roommate jamie@example.com with viewer 
 // SU-55: link a saved Home Record to one inventory item.
 const RECORD_LINK = ['Attach the furnace manual to my furnace.', 'Link the dishwasher receipt to my dishwasher', 'Connect the water heater warranty with my water heater', 'Add the receipt to my refrigerator', 'Put the Carrier manual with the basement furnace', 'Associate the washer invoice with my washing machine'];
 // None of these is a request to create, complete or change a task on the maintenance list, or to add an inventory item.
+// "Delete the <provider> warranty" is no longer a negative: since cda35ea0 a typed warranty delete is a WARRANTY_UPDATE command (DET_WARRANTY_UPDATE_02).
 const NEGATIVE = [
   'Complete my profile', 'Complete the purchase of the home', 'Mark my calendar for the closing date', 'I finished the renovation project', 'Add a task to my renovation project', 'Create a quote comparison for the roof',
   'Remove the old furnace filter before installing the new one', 'How do I mark a task as done?', 'What tasks did I complete this year?', 'Delete my account', 'Move the couch to the garage',
   'Update my mailing address', 'Change the thermostat to 70 degrees', 'Set a reminder for my dentist appointment', 'Assign a value to my home', 'Snooze my notifications', 'Cancel my subscription',
   'What is in the playroom?', 'Show me the rooms in my house', 'Delete the playroom', 'Which floor is the home office on?',
   'Rename the sunroom door to Patio Door', 'Rename the study guide to Final Notes', 'What is the name of my office?', 'Rename the loft ladder to Attic Ladder', 'Rename my playlist to Road Trip',
-  'Show me the Cinch warranty', 'Delete the Liberty warranty', 'Update the warranty claim for the Choice plan', 'What does the Amica warranty cover?', 'File a claim on the Choice warranty',
+  'Show me the Cinch warranty', 'Update the warranty claim for the Choice plan', 'What does the Amica warranty cover?', 'File a claim on the Choice warranty',
   'Set the purchase date for the refrigerator', 'What was the purchase date of my home?', 'We bought a new couch on 2021-05-05', 'Update my closing date to 2025-01-15', 'I bought the house recently',
   'When was the water heater last serviced?', 'What is my gutter habit streak?', 'Skip the HVAC visit', 'Snooze my notifications', 'Stop suggesting dinner ideas',
   'Which closing tasks are overdue?', 'Is my closing still on schedule?', 'Show me the buyer plan', 'What is my loan balance?',

@@ -138,7 +138,7 @@ test('the 60-day and expired questions filter server-side by the same status the
   assert.deepEqual(items(build('Which warranties have expired?', records)).map((item) => item.id), ['c']);
   const none = build('Which warranties expire within 60 days?', [warranty('a', { expiryDate: day(300) })]);
   assert.equal(none.blocks[0].title, 'No recorded warranty matches warranties expiring within 60 days');
-  assert.deepEqual(warrantyFocus('Which warranties expire soon?'), { expiring: true, expired: false, category: null, categoryLabel: null, item: null });
+  assert.deepEqual(warrantyFocus('Which warranties expire soon?'), { expiring: true, expired: false, needsReview: false, category: null, categoryLabel: null, item: null });
 });
 
 test('an empty record is not read as "nothing is covered"', () => {
@@ -194,7 +194,7 @@ test('the questions this operation owns route here; coverage gaps, claims, corre
   for (const message of [
     'Show my warranties', 'Is my roof warranty still active?', 'Which warranties expire within 60 days?', 'What warranty information is recorded for my HVAC?',
     'Do I have a recorded warranty for my water heater?', 'What does my HVAC warranty cover?', 'Which warranties expire soon?', 'Is my roof still under warranty?',
-    'How long is the warranty on the dishwasher good for?', 'When does the warranty on our furnace run out?', 'Does our water heater still have a warranty on file?',
+    'How long is the warranty on the dishwasher good for?', 'Does our water heater still have a warranty on file?',
   ]) assert.equal(route(message), 'WARRANTY_LOOKUP', message);
   assert.equal(route('Which items are missing warranty coverage?'), 'COVERAGE_GAPS');
   assert.equal(route('What coverage gaps does my home have?'), 'COVERAGE_GAPS');
@@ -203,6 +203,8 @@ test('the questions this operation owns route here; coverage gaps, claims, corre
   assert.equal(route('Correct the expiry date on my warranty'), 'WARRANTY_UPDATE');
   assert.equal(route('Remind me when my warranty expires'), 'HOME_DEADLINE_MONITOR');
   assert.notEqual(route('Add a warranty to my home record'), 'WARRANTY_LOOKUP');
+  // Browser run 2026-12-15: "run out" is now expiry-date wording, so this single-warranty fact goes to the data-point reader, like "...expire?" already did.
+  assert.equal(route('When does the warranty on our furnace run out?'), 'DATA_POINT_READ');
 });
 
 test('the operation is fully registered: a VIEWER-floor record read, its own skill and adapter, and an audience policy', () => {

@@ -17,7 +17,8 @@ export const insurancePolicyKindFromMessage = (message: string): InsurancePolicy
 export const INSURANCE_POLICY_CAPTURE_KEY = 'INSURANCE_POLICY_INPUTS';
 export const INSURANCE_POLICY_ENTITY_TYPE = 'INSURANCE_POLICY';
 
-const INSURANCE_POLICY_NOUN = /\b(?:homeowners?|insurance|renters?|flood)\s+polic(?:y|ies)\b|\binsurance\s+premium\b|\b(?:my|our|the)\s+(?:home(?:owners?)?\s+)?polic(?:y|ies)\b/i;
+// IP-22: the carrier may sit between "my" and "policy" ("Change my State Farm policy expiration"): up to three words, none of them a warranty, claim or quote word.
+const INSURANCE_POLICY_NOUN = /\b(?:homeowners?|insurance|renters?|flood)\s+polic(?:y|ies)\b|\binsurance\s+premium\b|\b(?:my|our|the)\s+(?:(?!(?:warrant\w*|claims?|quotes?|return|privacy|cancellation|refund)\b)[a-z0-9&'.-]+\s+){0,3}polic(?:y|ies)\b/i;
 const POLICY_WRITE_VERB = /\b(add|record|save|enter|create|edit|update|change|correct|delete|remove)\b/i;
 
 /**

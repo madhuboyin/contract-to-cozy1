@@ -19,6 +19,7 @@ import { containsFilterContinuation } from '../askFollowUpContext';
 import { isOrderingId, orderingChips, orderingFromWords, withOrdering, type OrderingOption } from '../support/collectionOrdering';
 import { resolvePropertyPlanApplicabilityForItem } from '../../warrantyApplicability.service';
 import { parseRecallWarrantyAsk, recallsWithWarrantyResult, type LinkedWarrantyStatus } from './recallsWithWarranty';
+import { warrantyName } from '../support/warrantyName';
 
 // Warranties capability slice, W-1 (FRD v1.124; ACUI Warranties certification). A deterministic record read: what the Home Record
 // says about this home's warranties. It reads the same property-scoped rows the Warranties route does
@@ -85,19 +86,41 @@ const ITEM_TERMS: ReadonlyArray<{ label: string; test: RegExp; terms: readonly s
   { label: 'garage door', test: /\bgarage door\b/i, terms: ['garage door'] },
 ];
 
-export type WarrantyFocus = { expiring: boolean; expired: boolean; category: string | null; categoryLabel: string | null; item: { label: string; terms: readonly string[] } | null };
+export type WarrantyFocus = { expiring: boolean; expired: boolean; needsReview?: boolean; category: string | null; categoryLabel: string | null; item: { label: string; terms: readonly string[] } | null };
 
 /** What this question asks about, from its own words. Nothing is remembered between questions (refinements are W-2). */
 /** FR-PLAN-5: the homeowner also named a recall, which this read has no relation for. */
 export const WARRANTY_RECALL_CONDITION = /\brecall(?:s|ed)?\b/i;
 
+export const WARRANTY_NEEDS_REVIEW_REQUEST = /\bneeds? (?:a )?(?:date )?review\b|\bdates? (?:that )?needs? review\b|\b(?:no|without|missing|lacks?|lacking)\s+(?:an?\s+)?(?:expir\w*|end)\s+dates?\b|\bno expir\w*\b/i;
+
+/**
+ * WA-24: the provider a lookup names. A recorded provider named in full is that provider; otherwise a capitalised name before
+ * "warranty"/"record" ("Find my Choice Home Warranty record") is a provider this home has no warranty from. Category and item words are not providers.
+ */
+export function warrantyProviderFocus(message: string, providers: readonly string[]): { named: string[]; unmatched: string | null } {
+  const text = message.toLowerCase();
+  const named = [...new Set(providers.filter((provider) => provider.trim() && text.includes(provider.toLowerCase())))];
+  if (named.length) return { named, unmatched: null };
+  // Case matters for the name (capitalised words), not for the sentence's first word ("Find my ...").
+  const phrase = message.replace(/^\s*[A-Z]/, (first) => first.toLowerCase()).match(/\b(?:find|show|open|get|pull up|where is)\s+(?:me\s+)?(?:my|the|our)\s+((?:[A-Z][\w&'.-]*\s+){0,3}[A-Z][\w&'.-]*)\s+(?:home\s+)?(?:warranty|warranties|record|plan)\b/)?.[1]?.trim() ?? null;
+  // "Choice Home Warranty" names the company; its trailing "Home Warranty" is not the home-warranty-plan category.
+  const core = phrase?.replace(/\s+(?:home\s+)?warrant(?:y|ies)$/i, '').trim() ?? '';
+  if (!core || CATEGORY_TERMS.some((entry) => entry.test.test(core)) || ITEM_TERMS.some((entry) => entry.test.test(core))) return { named: [], unmatched: null };
+  const words = core.toLowerCase().split(/\s+/).filter(Boolean);
+  const partial = providers.filter((provider) => words.every((word) => provider.toLowerCase().split(/[^a-z0-9&'.-]+/).includes(word)));
+  return partial.length ? { named: partial, unmatched: null } : { named: [], unmatched: phrase! };
+}
+
 export function warrantyFocus(message: string): WarrantyFocus {
   const category = CATEGORY_TERMS.find((entry) => entry.test.test(message)) ?? null;
   const item = ITEM_TERMS.find((entry) => entry.test.test(message)) ?? null;
-  const expired = /\b(?:already )?(?:expired|lapsed|ran out|run out)\b/i.test(message);
+  // WA-06/WA-25: "warranties that need review", "warranties with no expiration date": a missing or invalid date is the Needs review status, never active or expired.
+  const needsReview = WARRANTY_NEEDS_REVIEW_REQUEST.test(message);
+  const expired = !needsReview && /\b(?:already )?(?:expired|lapsed|ran out|run out)\b/i.test(message);
   const isWhenExpiryQuestion = /^\s*when\b/i.test(message) && !/\b(?:soon|next|within|this (?:year|month|week))\b/i.test(message);
-  const expiring = !expired && !isWhenExpiryQuestion && /\b(?:expir(?:e|es|ing)|runs? out|running out|ends?|ending)\b/i.test(message);
-  return { expiring, expired, category: category?.category ?? null, categoryLabel: category?.label ?? null, item: item ? { label: item.label, terms: item.terms } : null };
+  const expiring = !expired && !needsReview && !isWhenExpiryQuestion && /\b(?:expir(?:e|es|ing)|runs? out|running out|ends?|ending)\b/i.test(message);
+  return { expiring, expired, needsReview, category: category?.category ?? null, categoryLabel: category?.label ?? null, item: item ? { label: item.label, terms: item.terms } : null };
 }
 
 export function warrantyCalmCopy(counts: {
@@ -266,10 +289,23 @@ function warrantiesFromRecordsInner(input: {
   const focus: WarrantyFocus = refinement
     ? { expiring: false, expired: false, category: refinement.category, categoryLabel: refinement.category ? CATEGORY_WORDS[refinement.category] ?? null : null, item: null }
     : warrantyFocus(message);
-  const statusFilter: WarrantyStatusFilter = refinement ? refinement.status : focus.expiring ? 'EXPIRING' : focus.expired ? 'EXPIRED' : 'ALL';
+  const statusFilter: WarrantyStatusFilter = refinement ? refinement.status : focus.needsReview ? 'NEEDS_REVIEW' : focus.expiring ? 'EXPIRING' : focus.expired ? 'EXPIRED' : 'ALL';
   const enriched = records.map((record) => ({ record, status: warrantyStatus(record, propertyId, now) }));
   let matched = enriched;
   if (focus.category) matched = matched.filter((entry) => entry.record.category === focus.category);
+  const provider = !refinement && !focus.item ? warrantyProviderFocus(message, records.map((record) => record.providerName)) : { named: [], unmatched: null };
+  if (provider.unmatched) {
+    return {
+      status: 'ANSWERED', reasonCode: 'WARRANTY_MATCH_NOT_FOUND',
+      blocks: [{
+        type: 'SUMMARY', id: 'warranty-no-match', title: `No warranty from ${provider.unmatched} is recorded`,
+        body: `This home has ${records.length} recorded ${records.length === 1 ? 'warranty' : 'warranties'}, from ${[...new Set(records.map((record) => record.providerName))].join(', ')}. None is from ${provider.unmatched}. That reflects the Home Record only: it does not mean anything is or is not covered.`,
+        tone: 'DEFAULT', actions: canWrite ? [addAction] : [],
+      }, BOUNDARY],
+      suggestions: [],
+    };
+  }
+  if (provider.named.length) matched = matched.filter((entry) => provider.named.includes(entry.record.providerName));
   if (focus.item) {
     const terms = focus.item.terms;
     matched = matched.filter((entry) => {
@@ -313,7 +349,7 @@ function warrantiesFromRecordsInner(input: {
   }
 
   if (matched.length === 0) {
-    const scope = focus.item?.label ?? (focus.categoryLabel ? `${focus.categoryLabel} warranties` : expiringThisYear ? 'warranties expiring this year' : focus.expiring ? `warranties expiring within ${WARRANTY_EXPIRING_DAYS} days` : focus.expired ? 'expired warranties' : 'a matching warranty');
+    const scope = focus.item?.label ?? (focus.categoryLabel ? `${focus.categoryLabel} warranties${focus.needsReview ? ' with dates that need review' : ''}` : focus.needsReview ? 'warranties with dates that need review (a missing or invalid date)' : expiringThisYear ? `warranties expiring in ${now.getFullYear()}` : focus.expiring ? `warranties expiring within ${WARRANTY_EXPIRING_DAYS} days` : focus.expired ? 'expired warranties' : 'a matching warranty');
     return {
       status: 'ANSWERED', reasonCode: 'WARRANTY_MATCH_NOT_FOUND',
       blocks: [{
@@ -583,7 +619,7 @@ export async function warrantyExpiryReminderCandidates(
     return [{
       source: 'OPERATION_RESULT' as const,
       sourceOperationId: context.sourceOperationId,
-      label: `Remind me before the ${provider} warranty expires`,
+      label: `Remind me before the ${warrantyName(provider)} expires`,
       message: `Remind me before the ${warranty.providerName} warranty expires.`,
       operationId: 'HOME_DEADLINE_MONITOR',
       interactionType: 'MUTATE_RECORD' as const,

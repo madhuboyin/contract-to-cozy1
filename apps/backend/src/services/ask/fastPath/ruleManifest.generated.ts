@@ -595,7 +595,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "COVERAGE_COMMAND",
   "confidence": 0.98,
   "order": 45,
-  "hash": "d1c4a2421c989884",
+  "hash": "5fab3d8ea0cb96e5",
   "condition": "insurancePolicyKindFromTypedMessage(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
@@ -881,11 +881,12 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "RECALL_REVIEW",
   "confidence": 0.98,
   "order": 66,
-  "hash": "fdab1d46d963881d",
+  "hash": "7cfffbe6c269a96b",
   "condition": "recallWithoutWarrantyPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
-   "askOperationRegistry.ts:recallWithoutWarrantyPattern"
+   "askOperationRegistry.ts:recallWithoutWarrantyPattern",
+   "support/recallWarranty.ts:RECALL_WITHOUT_ACTIVE_WARRANTY"
   ]
  },
  {
@@ -1367,7 +1368,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "DATA_POINT_READ",
   "confidence": 0.93,
   "order": 98,
-  "hash": "17e69ca539ed15ae",
+  "hash": "136cb4d42d08306a",
   "condition": "isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "../homeRecordsAccess.ts:visibleRecordWhere",
@@ -1666,12 +1667,13 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "RECALL_REVIEW",
   "confidence": 0.96,
   "order": 120,
-  "hash": "8bc2d10958588f44",
+  "hash": "af24ff5b526407c1",
   "condition": "(recallReviewPattern.test(message) || recallWithoutWarrantyPattern.test(message)) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
    "askOperationRegistry.ts:recallReviewPattern",
-   "askOperationRegistry.ts:recallWithoutWarrantyPattern"
+   "askOperationRegistry.ts:recallWithoutWarrantyPattern",
+   "support/recallWarranty.ts:RECALL_WITHOUT_ACTIVE_WARRANTY"
   ]
  },
  {
@@ -2881,7 +2883,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "DATA_POINT_READ",
   "confidence": 0.9,
   "order": 216,
-  "hash": "1cff09ac5fff97d4",
+  "hash": "0432b6613e2adb54",
   "condition": "!compoundCapabilityFilterPattern.test(message) && ((dataPointQuestionPattern.test(message) && (resolveDataPoint(message) || resolveDataPo...",
   "references": [
    "../homeRecordsAccess.ts:visibleRecordWhere",

@@ -31,6 +31,7 @@ import { HomeEventUpdateInputSchema } from '../support/commandInputs';
 import { loadEventAddOptions } from '../support/homeEventAddEditor';
 import { HOME_EVENT_EDITOR_SELECT, homeEventEditorChanges, homeEventEditorDescriptor, homeEventEditorValues, homeEventUpdateDescription, validateHomeEventEditorAnswer, type HomeEventEditorRow } from '../support/homeEventEditor';
 import { validateWarrantyEditorAnswer, warrantyEditorChanges, warrantyEditorDescriptor, warrantyEditorNotes, warrantyEditorValues, type WarrantyEditorRow } from '../support/warrantyEditor';
+import { warrantyName } from '../support/warrantyName';
 
 export const householdService = new HouseholdService();
 
@@ -527,7 +528,7 @@ export function warrantyUpdateCaptureRequest(row: WarrantyEditorRow, entered?: R
   const descriptor = warrantyEditorDescriptor(row);
   return {
     requirementId: `warranty-update-${row.id}`, captureKey: WARRANTY_UPDATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'KNOWN',
-    title: 'Edit warranty', question: `What should change on the ${row.providerName} warranty?`,
+    title: 'Edit warranty', question: `What should change on the ${warrantyName(row.providerName)}?`,
     helpText: 'Change anything below. You will review only what changed before it is saved.',
     inputSchema: editorToGroupSchema(descriptor), currentAnswer: entered ?? descriptor.original,
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null,
@@ -749,7 +750,7 @@ export async function warrantyUpdateResult(
   }
   const contextVersion = warrantyContextVersion(selected);
   const sourceExecutionId = launchContext?.sourceExecutionId ?? null;
-  const editorBlock = { type: 'SUMMARY' as const, id: 'warranty-update-input', title: `Edit the ${selected.providerName} warranty`, body: 'Nothing has been saved yet. Change what you need, then review only what changed.', tone: 'DEFAULT' as const, actions: [] };
+  const editorBlock = { type: 'SUMMARY' as const, id: 'warranty-update-input', title: `Edit the ${warrantyName(selected.providerName)}`, body: 'Nothing has been saved yet. Change what you need, then review only what changed.', tone: 'DEFAULT' as const, actions: [] };
   if (!submitted) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_UPDATE_INPUT_REQUIRED', contextVersion,
@@ -795,7 +796,7 @@ export async function warrantyUpdateResult(
 
 export function warrantyUpdateConfirmation(warranty: { id: string; providerName: string }, changes: readonly RecordEditorChange[], notes: readonly string[], version: number, expiresAt: Date) {
   return {
-    confirmationId: `warranty-update-${warranty.id}-${version}`, version, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to the ${warranty.providerName} warranty?`,
+    confirmationId: `warranty-update-${warranty.id}-${version}`, version, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to the ${warrantyName(warranty.providerName)}?`,
     description: `This writes through the canonical warranty service, the same record the Warranties page edits, and refreshes dependent coverage analysis.${notes.length ? ` ${notes.join(' ')}` : ''}`,
     fields: [{ label: 'Warranty', value: warranty.providerName }, ...changes.map((change) => ({ label: change.label, value: `${change.before} \u2192 ${change.after}` }))],
     editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the warranty record.', expiresAt: expiresAt.toISOString(),

@@ -34,5 +34,7 @@ test('none of the rules of a provisional proposal operation is certified, so non
 
 test('the set is closed: an operation outside it is not made a provisional proposal by a rule that matches', () => {
   assert.ok(PROVISIONAL_PROPOSAL_OPERATIONS.size >= 12);
-  for (const operationId of ['MAINTENANCE_TASK_DELETE', 'HOME_RECORD_EXPORT_SHARE', 'PROPERTY_TAX_APPEAL_COMMAND', 'COVERAGE_COMMAND', 'NOTIFICATION_COMMAND']) assert.equal(PROVISIONAL_PROPOSAL_OPERATIONS.has(operationId), false, operationId);
+  // COVERAGE_COMMAND joined the set (browser run 2026-12-15, FRD 1.603): typed policy add/edit/delete always end in a review the person confirms.
+  assert.equal(PROVISIONAL_PROPOSAL_OPERATIONS.has('COVERAGE_COMMAND'), true);
+  for (const operationId of ['MAINTENANCE_TASK_DELETE', 'HOME_RECORD_EXPORT_SHARE', 'PROPERTY_TAX_APPEAL_COMMAND', 'EXPENSE_DELETE', 'NOTIFICATION_COMMAND']) assert.equal(PROVISIONAL_PROPOSAL_OPERATIONS.has(operationId), false, operationId);
 });

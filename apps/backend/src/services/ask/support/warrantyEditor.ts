@@ -4,6 +4,7 @@ import { WarrantyCategory } from '@prisma/client';
 import { correctionDateString, correctionMoneyFromDollars } from '../askCorrectionFields';
 import { diffEditorValues, readEditorAnswer, type RecordEditorDescriptor, type RecordEditorErrors, type RecordEditorField } from '../recordEditor/recordEditor.contract';
 import { warrantyContextVersion } from '../suggestedActions/domainVersions';
+import { warrantyName } from './warrantyName';
 
 const CATEGORY_LABELS: Record<WarrantyCategory, string> = {
   APPLIANCE: 'Appliance', HVAC: 'HVAC', ROOFING: 'Roofing', PLUMBING: 'Plumbing', ELECTRICAL: 'Electrical',
@@ -51,7 +52,7 @@ export const warrantyEditorValues = (row: WarrantyEditorRow): Record<string, str
 });
 
 export const warrantyEditorDescriptor = (row: WarrantyEditorRow): RecordEditorDescriptor => ({
-  recordLabel: `${row.providerName} warranty`,
+  recordLabel: warrantyName(row.providerName),
   sections: WARRANTY_EDITOR_SECTIONS,
   fields: WARRANTY_EDITOR_FIELDS,
   original: warrantyEditorValues(row),

@@ -342,8 +342,8 @@ async function coverageComparisonStatusResult(userId: string, propertyId: string
         id: 'coverage-comparison-not-started',
         title: 'No coverage comparison started yet',
         body: canChange
-          ? 'Your verified policy is on file, but no comparison against it has been started. Start one to line quotes or other policy terms up against it.'
-          : 'Your verified policy is on file, but no comparison against it has been started. A contributor or owner can start one.',
+          ? 'The policy you confirmed is on file, but no comparison against it has been started. Start one to line quotes or other policy terms up against it.'
+          : 'The policy you confirmed is on file, but no comparison against it has been started. A contributor or owner can start one.',
         tone: 'DEFAULT',
         actions: canChange ? [{
           id: COVERAGE_COMMAND_ACTION_IDS.START, label: 'Start a comparison', interactionType: 'START_WORKFLOW' as const, message: COVERAGE_COMMAND_MESSAGES.START,

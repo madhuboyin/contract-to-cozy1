@@ -17,6 +17,7 @@ import { MORE_RECORD_DETAIL_READERS } from './askRecordDetailSections';
 
 export * from './askRecordDetailSupport';
 import { authorizeAskRecordSection, AskRecordSectionUnavailableError } from './askRecordCollections.service';
+import { warrantyName } from './support/warrantyName';
 
 async function readRoomDetail(context: DetailContext, roomId: string): Promise<DetailBody> {
   const room = await prisma.inventoryRoom.findFirst({
@@ -114,7 +115,7 @@ async function readWarrantyDetail(context: DetailContext, warrantyId: string): P
     ...(warranty._count.documents > 0 ? [{ label: `${warranty._count.documents} ${warranty._count.documents === 1 ? 'document' : 'documents'}`, kindLabel: 'Attached documents', broken: null }] : []),
   ];
   return {
-    title: `${warranty.providerName} warranty`,
+    title: warrantyName(warranty.providerName),
     facts: [
       fact('Status', WARRANTY_STATUS_TEXT[status.key]), fact('Coverage type', readable(warranty.category)), fact('Starts', day(warranty.startDate)), fact('Expires', day(warranty.expiryDate)),
       fact('Coverage details', warranty.coverageDetails), presence('Policy number', warranty.policyNumber), presence('Cost', warranty.cost),

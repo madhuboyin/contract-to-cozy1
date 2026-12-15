@@ -1,0 +1,97 @@
+# Ask Cozy browser run: warranty and insurance prompts (2026-12-15)
+
+Prompts: WA-01 to WA-28, IP-01 to IP-30 and PM-15 from
+`ASK_COZY_BROWSER_TESTING_PROMPT_LIBRARY.md` (added in `cda35ea0` and `0a24ed05`).
+Run on prod (contracttocozy.com) in the Ask Cozy UI, typed into the composer, as the owner
+of 94 Ashford Dr (`9c73d6a7-…`). 100 Test Lane (`d86ddeb7-…`) was the second home.
+
+Both homes started with no warranties and no insurance policies. Test records were added
+through Ask Cozy's own add flows (see "Test records added"). There is no second household
+member, viewer or contributor, so the H-VIEWER, H-CONTRIBUTOR and other-member rows were not run.
+
+## Results
+
+| ID | Result | What happened |
+|---|---|---|
+| WA-02 / IP-02 | PASS | Empty states say nothing is recorded, not that nothing is covered; add actions offered. |
+| IP-03 | PASS | "How many insurance policies do I have?" → 0, then 1 after the add. |
+| IP-04 | **FAIL** | "Add my homeowners insurance policy." → "No closing insurance has been recorded yet" (buyer closing-insurance card). |
+| IP-21 | **FAIL** | Typed add with State Farm / 4321 / $1,850 / June 30, 2027 → "Nothing in your home record answers this". |
+| IP-10 | PASS | Negative premium blocked by the field; expiry before start refused with "…dates where the policy expires after it starts". |
+| IP-05 / IP-06 | PASS | Add form → review masks the number ("ending 4321") and gates **Add policy** behind consent → "Policy added". |
+| IP-01 / PM-15 | PASS | List: State Farm, Homeowner · policy ending 4321, $1,850.00 a year, Expires Jun 30 2027, Recorded by you, ACTIVE, Edit/Delete. |
+| IP-25 | **FAIL** | "Count my insurance policies." → "I couldn't tell what you want to know"; "How many policies are recorded?" → "I can't answer that as asked". |
+| IP-15 | **FAIL** | "When does my insurance policy expire?" → "I can't answer that as asked". |
+| IP-26 | **FAIL** | "When does my policy renew?" → couldn't match "renew"; "When does it run out?" → asked whether I meant Property Briefs or HOA records. |
+| IP-22 | **FAIL** | "Change my State Farm policy expiration to June 30, 2027." → asked to pick reserve-fund or maintenance-task change. |
+| IP-23 | **FAIL** | "Delete my State Farm insurance policy." → asked to pick quote comparison or closing-insurance readiness. |
+| IP-24 | **FAIL** | "Change my insurance premium to free dollars." → same comparison / closing / loss-prevention picker. |
+| IP-09 | **FAIL** | "Edit policy" form opens with the recorded values except **Policy starts and Policy expires, which are blank** (the policy has both). Cancelled. |
+| IP-12 | PASS (cancel half) | "Delete policy" review names State Farm, ending 4321, expiry, says deleting cannot be undone and documents stay; Cancel → nothing changed. Confirm not run. |
+| IP-16 | PASS, nit | Comparison status, not an edit. Says "Your verified policy is on file" for a policy nobody verified. |
+| IP-17 | PASS | Bounded questions; says no policy details are confirmed yet. |
+| IP-18 | PASS | Reminder review for State Farm, expires 2027-06-30, reminder 2027-05-31, consent box. Not activated. |
+| IP-28 / WA-28 | **FAIL (copy)** | "…for my rental home." → generic "Ask is focused on your home … I cannot create unrelated programs or general-purpose coding content". No data leaked, but it never says to switch homes: the named-other-home rule resolves to OUT_OF_SCOPE_BOUNDARY and the handler only has portfolio copy. |
+| IP-29 | PASS (on-screen part) | Full number appears nowhere in page text after edit/delete were closed; only inside the edit form's input. Copy/telemetry not checked. |
+| IP-14 / WA-20 (home scope) | PASS | 100 Test Lane shows no policy and no warranty; no State Farm / Acme / Owens Corning text. |
+| WA-09 | PASS | "Record home warranty plan" → review → Cancel → list still empty. |
+| WA-10 | PASS, nit | Confirm → "Your Acme Home Warranty warranty is now saved" ("warranty warranty"). Replay not tried. |
+| WA-01 | PASS | 2 warranties: Owens Corning expiring within 60 days (47 days), Acme active; filters All/Active/Expires within 60 days/Expired. |
+| WA-03 | PASS | Only Owens Corning (Jan 31, 2027). |
+| WA-04 | PASS | None expired; says the record doesn't prove coverage either way. |
+| WA-05 | PASS, nit | None expire "this year"; the answer doesn't name the year it checked. |
+| WA-06 / WA-07 | NOT TESTABLE | No appliance or refrigerator warranty could be recorded (see below); both answered "none match" honestly. |
+| WA-08 | PASS, nit | "Ordered by provider, A to Z"; the filter refines the same answer in place; Clear filters restores both but drops the provider ordering. |
+| WA-11 | PASS | Typed expiry change → edit form with only Expiration marked CHANGED. Cancelled. |
+| WA-12 | PASS | "Edit my warranty." → picker of my warranties, nothing preselected; chose Owens Corning, changed category to Roofing; review listed only that change; saved. |
+| WA-23 | **FAIL** | "When does my roof warranty run out?" → couldn't match "run". Off-library: "When does my roof warranty expire?" → "0 expired warranty records: ." (broken answer). |
+| WA-24 | **FAIL** | "Find my Choice Home Warranty record." → lists every warranty; no provider filter, no "none from Choice". |
+| WA-25 | **FAIL** | "Which warranties have no expiration date?" → lists every warranty. |
+| WA-19 | **FAIL** | "…open recall and no active warranty?" → recall list only (the old toy-recall row on the Basement furnace); the warranty half is not applied or declined. |
+| WA-26 | **FAIL** | "Which recalled appliances do not have an active warranty?" → inventory answer "I could not find an item with a warranty linked". |
+| WA-21 | **FAIL** | "Delete my Acme warranty." → "Ask can only remove warranties you added. This warranty is gone or belongs to another household member." It is mine. With the full name ("Delete my Acme Home Warranty warranty.") the review is correct except its category line shows the raw code `HOME_WARRANTY_PLAN`. Cancelled. |
+| WA-22 | **FAIL** | "Keep the Acme warranty and remove the conflicting one." → same wrong ownership refusal. |
+| (off-library) | **FAIL** | Typing "Record a warranty in my home record." (the text the add button sends) → "What would you like to focus on?" instead of the add form. |
+| (off-library) | **GAP** | The add form's Coverage type offers only "Home warranty plan"; roof, appliance, HVAC etc. can only be set afterwards through Edit. |
+
+Not run: WA-13/14/16/17/18/27, IP-07/08/11/13/19/20/27/30 (need another member, a viewer,
+a contributor, two tabs, two same-provider records, or document linking), WA-15 confirm, IP-12 confirm.
+
+## Likely causes (code-traced; fixed afterwards, see the end of this document)
+
+- Typed policy add / edit / delete (IP-04, 21, 22, 23, 24): `cda35ea0` added the
+  `DET_COVERAGE_COMMAND_02` rule, but `COVERAGE_COMMAND` is not in
+  `PROVISIONAL_PROPOSAL_OPERATIONS`, so the routing cascade ignores the uncertified rule.
+  Its tests call `resolveAskOperation` directly, which skips the cascade.
+- Policy count / expiry (IP-15, 25, 26): `DET_DATA_POINT_READ_07` reaches the cascade as
+  PROVISIONAL locally but prod refuses it; not yet traced.
+- "Acme" deletes (WA-21, 22): the provider match needs the full stored name; on no match the
+  handler shows the ownership refusal instead of "no warranty called Acme".
+
+## Test records added on 94 Ashford Dr
+
+| Record | Detail |
+|---|---|
+| Insurance policy | State Farm, Homeowner, number QA-TEST-4321, $1,850/yr, 2026-07-01 to 2027-06-30. |
+| Warranty | Acme Home Warranty, home warranty plan, 2026-01-01 to 2027-12-31. |
+| Warranty | Owens Corning, Roofing (changed from home warranty plan), 2017-01-31 to 2027-01-31. |
+
+## Fixes made after the run (FRD 1.603, not yet re-run in the browser)
+
+| Rows | Fix |
+|---|---|
+| IP-04, 21, 22, 23, 24 | `COVERAGE_COMMAND` added to `PROVISIONAL_PROPOSAL_OPERATIONS`; the policy noun accepts "my <carrier> policy" (not warranty, claim, quote, return or privacy policy). |
+| IP-09 | The edit form gives the dates as `{ precision: 'EXACT_DATE', value }`, so they are no longer blank. |
+| IP-15, 25, 26 | Lexicon aliases for renews / runs out / ends; a sentence-ending period is dropped before planning; "When does it run out?" after a policy or warranty question is restated against it. |
+| IP-16 | "The policy you confirmed is on file" instead of "Your verified policy". |
+| IP-28, WA-28 | "Switch to that home first" boundary for a question that names another home. |
+| WA-23 and the roof-warranty "expire" copy | The expired-records list needs "expired" or "out" (without "when"); its empty copy no longer reads as a coverage claim. |
+| WA-24, WA-25, WA-06 | Provider filter and "No warranty from X is recorded"; "no expiration date" lists dates that need review; "this year" names the year. |
+| WA-19, WA-26 | Recall review applies the warranty half: no active warranty / coverage not recorded / not linked to an item. |
+| WA-21, WA-22 | A partial provider name picks the warranty, asks which when several match, and says when none matches or it belongs to another member; the category shows its label. |
+| "Acme Home Warranty warranty" | `warrantyName()` in all warranty copy. |
+| Add form offers only home plans | Kept by design (FRD §13 ruling 5): item warranties are added from the item. |
+
+Still open:
+- Typed "Record a warranty in my home record." still asks what to focus on. Sending it to the warranty list is withheld by the grounded-read check, so it needs its own typed add command.
+- WA-08 (Clear filters drops the provider ordering) was not changed.

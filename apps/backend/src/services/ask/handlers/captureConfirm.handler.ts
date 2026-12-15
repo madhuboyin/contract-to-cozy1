@@ -18,6 +18,7 @@ import { reconcileAskExecutionSideEffects } from '../execution/executeOperation'
 import { inventoryViewItemAction } from './inventoryAskActions';
 import { captureEventResult } from '../askHandlerSupport';
 import { receiptFollowUpAction } from '../support/receiptFollowUps';
+import { warrantyName } from '../support/warrantyName';
 
 async function confirmCaptureFact(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
   const { execution, userId, parameters, command } = ctx;
@@ -289,7 +290,7 @@ async function confirmCaptureWarranty(ctx: ConfirmCapabilityContext): Promise<Co
     status: 'COMPLETED', reasonCode: 'WARRANTY_CAPTURED',
     blocks: [{
       type: 'SUMMARY', id: `warranty-captured-${warranty.id}`, title: 'Recorded to your property record', tone: 'POSITIVE',
-      body: `Your ${providerName} warranty is now saved to your Living Home Record.`,
+      body: `Your ${warrantyName(String(providerName))} is now saved to your Living Home Record.`,
       actions: [receiptFollowUpAction('PROPERTY_RECORD')],
     }],
     confirmation: null, suggestions: [],

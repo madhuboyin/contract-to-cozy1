@@ -39,8 +39,9 @@ const ambiguous = (message) => ({ kind: 'AMBIGUOUS', message });
 const AMBIGUOUS = [ambiguous('Edit this warranty'), ambiguous('Update the warranty for the water heater'), ambiguous('Change my warranty provider to Frontdoor'), ambiguous('Edit the Allstate warranty')];
 
 // Not "edit a warranty": no edit form.
+// "Delete the <provider> warranty" is no longer a negative: since cda35ea0 a typed warranty delete is a WARRANTY_UPDATE command (DET_WARRANTY_UPDATE_02).
 const NEGATIVE = [
-  'Add a warranty for my dishwasher', 'Show my warranties', 'When does my State Farm warranty expire?', 'Delete the Sears warranty', 'File a claim on my warranty', 'Update the warranty claim', 'Rename the warranty',
+  'Add a warranty for my dishwasher', 'Show my warranties', 'When does my State Farm warranty expire?', 'File a claim on my warranty', 'Update the warranty claim', 'Rename the warranty',
   'Change the expiry date of my insurance policy', 'Update my homeowner insurance policy', 'Change the cost of my dishwasher', 'Correct the start date of my lease', 'Edit my profile', 'Is my roof covered by a warranty?',
 ].map((message) => ({ kind: 'NEGATIVE', message }));
 
