@@ -288,3 +288,16 @@ test('"what about its coverage" after one inventory item reviews that item by it
   } finally { two.restore(); }
   for (const message of ['What coverage gaps do I have?', 'Which items are missing coverage?', 'What about its warranty expiry next year and the roof?']) assert.equal(ITEM_COVERAGE_FOLLOW_UP_PATTERN.test(message), false, message);
 });
+
+// Browser re-run 2026-12-15 (FU-02 on prod): the item answer also asked for optional details (NEEDS_CONTEXT), so the newest SETTLED turn was the earlier fridge answer.
+test('"what about its coverage" follows the item just shown even when that answer also asked for details', async () => {
+  const s = stub([
+    turn('fridge', 'p2', 6, { operationId: 'INVENTORY_LOOKUP', resultJson: list([{ id: 'item-fridge', title: 'Refrigerator', entityType: 'INVENTORY_ITEM', meta: [] }]) }),
+    turn('furnace', 'p2', 2, { status: 'NEEDS_CONTEXT', operationId: 'INVENTORY_LOOKUP', resultJson: list([{ id: 'item-furnace', title: 'Basement furnace', entityType: 'INVENTORY_ITEM', meta: [] }]) }),
+  ]);
+  try {
+    const out = await resolve({ message: 'What about its coverage?' });
+    assert.equal(out.forcedOperationId, 'COVERAGE_GAPS');
+    assert.deepEqual(out.launchEntity, { entityType: 'INVENTORY_ITEM', entityId: 'item-furnace' });
+  } finally { s.restore(); }
+});

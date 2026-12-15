@@ -41,6 +41,7 @@ export const REGISTERED_PRESENTATION_TOKEN_LABELS: Readonly<Record<string, strin
   LOW_PRIORITY: 'low priority',
   REPLACE_SOON: 'replace soon',
   NEEDS_REPAIR: 'needs repair',
+  NEW_CONDITION: 'new condition',
   GOOD_CONDITION: 'good condition',
   FAIR_CONDITION: 'fair condition',
   POOR_CONDITION: 'poor condition',

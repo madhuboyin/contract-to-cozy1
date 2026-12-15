@@ -220,6 +220,16 @@ function buildDynamicPlaceholderCandidates(
   return [...itemCandidates, ...roomCandidates];
 }
 
+/**
+ * The row state for a stored inventory condition. Browser re-run 2026-12-15: "Which room is my refrigerator in?" showed condition "Not recorded" for a
+ * fridge recorded as GOOD, because a one-word code has no presentation label. Stored values map to the slice's own codes; UNKNOWN shows no state.
+ */
+const STORED_CONDITION_STATE: Readonly<Record<string, string>> = { NEW: 'NEW_CONDITION', GOOD: 'GOOD_CONDITION', FAIR: 'FAIR_CONDITION', POOR: 'POOR_CONDITION' };
+export function inventoryConditionStateCode(condition: string | null | undefined): string | undefined {
+  if (!condition || condition === 'UNKNOWN') return undefined;
+  return STORED_CONDITION_STATE[condition] ?? condition;
+}
+
 /** How an item whose install date is not recorded is treated while evaluating an age condition: it is evaluated both ways, and an item whose result differs is unknown. */
 type AgeMode = 'RECORDED' | 'ASSUME_OLDER' | 'ASSUME_NOT_OLDER';
 
@@ -1018,7 +1028,9 @@ function executeValidatedSlicePlan(input: {
           ],
           stateCode: facet.relations.some((r) => r.semanticRelationId === 'relation.inventory_item.warranty')
             ? warranty.state
-            : item.condition,
+            : inventoryConditionStateCode(item.condition),
+          // The inventory list's condition column reads the row status (the stored condition), as it does for the inventory lookup's own rows.
+          ...(facet.relations.some((r) => r.semanticRelationId === 'relation.inventory_item.warranty') ? { status: warranty.state } : item.condition && item.condition !== 'UNKNOWN' ? { status: String(item.condition) } : {}),
           groupKey: room?.name ?? item.category,
         };
       });

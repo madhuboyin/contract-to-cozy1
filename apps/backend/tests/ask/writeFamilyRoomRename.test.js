@@ -227,3 +227,11 @@ test('UND-011: a write is never composed with a read or another write; it opens 
     assert.notEqual(decision.kind, 'COMPOSE', message);
   }
 });
+
+test('browser re-run 2026-12-15 (RI-14): renaming a room that is gone to a name another room has never proposes renaming that room to itself', async () => {
+  rooms = rooms.filter((room) => room.id !== 'r-guest');
+  const result = await askFamily('Rename the guest room to Kitchen.');
+  assert.notEqual(result.status, 'NEEDS_CONFIRMATION');
+  assert.equal(result.parameters?.roomRename, undefined);
+  assert.equal(writes.length, 0);
+});

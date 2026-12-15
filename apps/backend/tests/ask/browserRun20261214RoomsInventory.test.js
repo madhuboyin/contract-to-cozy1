@@ -48,7 +48,7 @@ test('RI-17: incomplete coverage information lists the unclear items in the room
 });
 
 test('RI-18: per-room grouping calls an item with no room "Whole home", lists it last, and capitalises categories', async () => {
-  const items = [reviewItem('roof', { roomName: null, itemCategory: 'ROOF_EXTERIOR' }), reviewItem('dish'), reviewItem('heater', { roomName: null, itemCategory: 'PLUMBING', group: 'COVERAGE_UNCLEAR' })];
+  const items = [reviewItem('roof', { roomName: null, itemCategory: 'ROOF_EXTERIOR' }), reviewItem('dish'), reviewItem('heater', { roomName: null, itemCategory: 'PLUMBING', group: 'COVERAGE_UNCLEAR' }), reviewItem('furnace', { roomName: null, itemCategory: 'HVAC' })];
   await withCoverage(items, async (calls) => {
     const result = await ask('Which items in each room are missing coverage?');
     assert.equal(calls[0].includeAllIncomplete, false);
@@ -56,6 +56,8 @@ test('RI-18: per-room grouping calls an item with no room "Whole home", lists it
     assert.deepEqual(sections.map((section) => section.title), ['Kitchen', 'Whole home']);
     const roof = sections[1].items.find((item) => item.id === 'roof');
     assert.equal(roof.meta[0], 'Roof exterior');
+    assert.equal(sections[1].items.find((item) => item.id === 'heater').meta[0], 'Plumbing');
+    assert.equal(sections[1].items.find((item) => item.id === 'furnace').meta[0], 'HVAC');
   });
 });
 
@@ -96,6 +98,21 @@ test('RI-23: "show everything in the guest bedroom" says the recorded room is em
     const result = await lookup('Show everything in the garage.');
     assert.equal(result.reasonCode, 'INVENTORY_ROOM_EMPTY');
     assert.equal(result.blocks[0].title, 'There is no garage recorded for this home');
+  });
+  // Browser re-run 2026-12-15: the guest bedroom had been renamed, and "cellar" is the Basement.
+  await withInventory(['Kitchen', 'Nursery'], async () => {
+    const result = await lookup('Show everything in the guest bedroom.');
+    assert.equal(result.reasonCode, 'INVENTORY_ROOM_EMPTY');
+    assert.equal(result.blocks[0].title, 'There is no guest bedroom recorded for this home');
+  });
+  await withInventory(['Kitchen'], async () => {
+    const saved = InventoryService.prototype.listItems;
+    InventoryService.prototype.listItems = async () => [inventoryItem('furnace', 'Basement furnace', 'Basement'), inventoryItem('fridge', 'Refrigerator', 'Kitchen')];
+    try {
+      const result = await lookup("What's in the cellar?");
+      const rows = result.blocks.flatMap((block) => (block.sections ?? []).flatMap((section) => section.items.map((item) => item.id)));
+      assert.deepEqual(rows, ['furnace']);
+    } finally { InventoryService.prototype.listItems = saved; }
   });
   await withInventory(['Kitchen', 'Guest bedroom'], async (roomQueries) => {
     const result = await lookup('Show everything in the kitchen.');
@@ -168,4 +185,14 @@ test('RI-15: a rename that names a room kind matching several rooms offers just 
     const named = await capabilityInvoke('ROOM_RENAME', { userId: 'u1', propertyId: 'p1', message: 'Rename the guest bedroom to Nursery' }, { propertyAccess: { role: 'OWNER', userId: 'u1', propertyId: 'p1' } });
     assert.equal(named.status, 'NEEDS_CONFIRMATION', 'a room named in full is still chosen directly');
   } finally { prismaModule.prisma = saved.prisma; propertyAccess.resolvePropertyAccess = saved.access; }
+});
+
+// ---- Re-run 2026-12-15: the slice read showed "Not recorded" condition for a fridge recorded as GOOD ----
+const { inventoryConditionStateCode } = require('../../src/services/ask/semantic/slice/sliceExecutor.ts');
+const { humanizePresentationToken } = require('../../src/services/ask/semantic/containment/presentationHumanizer.ts');
+test('a stored inventory condition becomes a labelled row state; Unknown shows none', () => {
+  assert.equal(humanizePresentationToken(inventoryConditionStateCode('GOOD')), 'good condition');
+  assert.equal(humanizePresentationToken(inventoryConditionStateCode('NEW')), 'new condition');
+  assert.equal(inventoryConditionStateCode('UNKNOWN'), undefined);
+  assert.equal(inventoryConditionStateCode(null), undefined);
 });

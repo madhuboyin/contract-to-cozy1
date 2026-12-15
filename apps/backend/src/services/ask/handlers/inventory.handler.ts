@@ -40,7 +40,7 @@ import { staleSuggestedActionResult } from '../suggestedActions/staleSuggestedAc
 import { resolveTypedActionTarget } from '../suggestedActions/typedTarget';
 import { DEFAULT_CANDIDATE_SIGNALS, DEFAULT_CANDIDATE_TRAITS, type SuggestedNextActionCandidate } from '../suggestedActions/suggestedNextActionCandidate';
 import { diffEditorValues, editorToGroupSchema, readEditorAnswer, type RecordEditorDescriptor, type RecordEditorField } from '../recordEditor/recordEditor.contract';
-import { requestedRoomName, roomNameMatches } from '../support/roomScope';
+import { requestedRoomName, roomNameMatches, roomScopeWords, statedRoomPhrase } from '../support/roomScope';
 
 export const inventoryService = new InventoryService();
 
@@ -59,8 +59,9 @@ function inventorySearchTokens(message: string): string[] {
 
 /** The search tokens left once the named room's own words are removed ("guest bedroom" is a room, not an item name). */
 function roomlessTokens(tokens: readonly string[], roomName: string): string[] {
-  const roomWords = new Set(inventorySearchTokens(roomName));
-  return tokens.filter((token) => !roomWords.has(token));
+  // Compared in normalized form, so "cellar" is the Basement's own word (browser re-run 2026-12-15, RI-25).
+  const roomWords = new Set(roomScopeWords(roomName));
+  return tokens.filter((token) => !roomWords.has(roomScopeWords(token)[0] ?? token));
 }
 
 function inventoryItemSearchText(item: Awaited<ReturnType<InventoryService['listItems']>>[number]): string {
@@ -361,7 +362,9 @@ async function inventoryLookupCore(
   const itemRoomScope = namedRoom && allItems.some((item) => roomNameMatches(item.room?.name, namedRoom)) ? namedRoom : null;
   const emptyRecordedRooms = refinement || targetItemId || itemRoomScope || !/\b(?:in|inside)\s+(?:the\s+|my\s+|our\s+)?[a-z]/i.test(message)
     ? [] : (await prisma.inventoryRoom.findMany({ where: { propertyId }, select: { name: true }, take: 200 })).map((room) => room.name);
-  const roomScope = itemRoomScope ?? (refinement ? null : requestedRoomName(message, emptyRecordedRooms)) ?? namedRoom;
+  const anyRoomScope = itemRoomScope ?? (refinement ? null : requestedRoomName(message, emptyRecordedRooms)) ?? namedRoom;
+  // A room word the home has not recorded is answered in the person's own words: "the guest bedroom", not "bedroom" (browser re-run 2026-12-15, RI-23).
+  const roomScope = anyRoomScope && !itemRoomScope && !emptyRecordedRooms.some((name) => roomNameMatches(name, anyRoomScope)) ? (statedRoomPhrase(message, anyRoomScope) ?? anyRoomScope) : anyRoomScope;
   // A common room word the home has not recorded ("garage") still narrows to nothing, as before; only a recorded room is "empty".
   const roomIsRecorded = Boolean(itemRoomScope) || (roomScope !== null && emptyRecordedRooms.some((name) => roomNameMatches(name, roomScope)));
   // "The item details in each room" asks for every item, grouped by room, not for the items whose text happens to contain the word "room".

@@ -39,6 +39,52 @@ function findLabeledValue(text: string, re: RegExp): string | null {
   return v.length ? v : null;
 }
 
+
+// ---- Label field readers (browser re-run 2026-12-15) ----
+// A label printed "MODEL NO.: DW-4500X / SERIAL NO.: SN7Q2K9X4410 / MFG DATE: 2023-03" was read as brand "MFG", model "SERIAL" and serial
+// "DATE": the brand pattern returned its own label word, "NO." was not accepted before the colon, and the nearby-identifier fallback took the
+// LAST word within reach (the next line's label). Label words are never values, and the nearest identifier wins.
+const LABEL_WORDS = new Set(['MODEL', 'MOD', 'SERIAL', 'NO', 'NUMBER', 'DATE', 'MFG', 'MFD', 'MFR', 'BRAND', 'MAKE', 'MANUFACTURER', 'TYPE', 'PART', 'SKU', 'UPC', 'LOT']);
+const IDENTIFIER = /^[A-Z0-9][A-Z0-9\-./]{2,}$/;
+
+function isLabelWord(token: string): boolean {
+  return LABEL_WORDS.has(token.replace(/[^A-Z]/gi, '').toUpperCase());
+}
+
+/** The first identifier-looking token after a label, within the same line, skipping label words ("NO.", "NUMBER"). */
+function valueAfterLabel(upperText: string, label: RegExp): string | null {
+  for (const line of upperText.split('\n')) {
+    const m = line.match(label);
+    if (!m || m.index === undefined) continue;
+    const rest = line.slice(m.index + m[0].length).replace(/^[\s:#.\-]+/, '');
+    for (const raw of rest.split(/[\s:#]+/)) {
+      const token = raw.replace(/[.,;]+$/, '');
+      if (!token || isLabelWord(token)) continue;
+      return IDENTIFIER.test(token) ? cleanValue(token) : null;
+    }
+  }
+  return null;
+}
+
+export function labeledModelNumber(upperText: string): string | null {
+  return valueAfterLabel(upperText, /\bMODEL\b/) ?? valueAfterLabel(upperText, /\bM\/N\b/) ?? valueAfterLabel(upperText, /\bMOD\b/);
+}
+
+export function labeledSerialNumber(upperText: string): string | null {
+  return valueAfterLabel(upperText, /\bSERIAL\b/) ?? valueAfterLabel(upperText, /\bS\/N\b/) ?? valueAfterLabel(upperText, /\bSN\b/);
+}
+
+/** A brand after a brand label on the same line. "MFG" followed by "DATE" is a manufacture date, not a maker. */
+export function labeledManufacturer(text: string): string | null {
+  for (const line of text.split('\n')) {
+    const m = line.match(/\b(?:BRAND|MANUFACTURER|MFR|MAKE|MFG(?!\s*\.?\s*DATE)|MFD\s+BY)\b\s*[:#\-]?\s*([A-Za-z0-9& .,'-]{2,})/i);
+    if (!m?.[1]) continue;
+    const value = cleanValue(m[1]);
+    if (value && !isLabelWord(value.split(' ')[0])) return value;
+  }
+  return null;
+}
+
 /**
  * UPC/EAN detection (12 or 13 digits)
  * Use digits-only scan across whole text (more robust than token regex on noisy OCR).
@@ -347,8 +393,7 @@ export async function extractLabelFieldsFromImage(
 
     // Manufacturer: try labeled first, then heuristic top-line fallback
     let manufacturerReason: 'labeled' | 'heuristic' = 'heuristic';
-    let manufacturer =
-      findLabeledValue(t, /\b(BRAND|MANUFACTURER|MFR|MFG|MAKE)\b\s*[:#\-]?\s*([A-Za-z0-9& .,'-]{2,})/i);
+    let manufacturer = labeledManufacturer(t);
 
     if (manufacturer) manufacturerReason = 'labeled';
 
@@ -371,29 +416,10 @@ export async function extractLabelFieldsFromImage(
       }
     }
 
-    // Model number: stronger label patterns + vicinity fallback
-    const modelNumber =
-      findLabeledValue(upper, /\bMODEL(?:\s*(?:NO|NUMBER|#))?\b\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-./]{2,})\b/i) ||
-      findLabeledValue(upper, /\bM\/N\b\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-./]{2,})\b/i) ||
-      findLabeledValue(upper, /\bMOD(?:EL)?\b\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-./]{2,})\b/i) ||
-      (() => {
-        const compact = upper.replace(/\s+/g, ' ');
-        const m = compact.match(/\bMODEL\b.{0,25}\b([A-Z0-9][A-Z0-9\-./]{3,})\b/);
-        return m?.[1] ? cleanValue(m[1]) : null;
-      })();
+    // Model and serial number: labeled value first, then the nearest identifier after the label (see the helpers above)
+    const modelNumber = labeledModelNumber(upper);
+    let serialNumber = labeledSerialNumber(upper);
 
-    // Serial number: stronger label patterns + vicinity fallback
-    let serialNumber =
-      findLabeledValue(upper, /\bSERIAL(?:\s*(?:NO|NUMBER|#))?\b\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-./]{3,})\b/i) ||
-      findLabeledValue(upper, /\bS\/N\b\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-./]{3,})\b/i) ||
-      findLabeledValue(upper, /\bSN\b\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-./]{3,})\b/i) ||
-      (() => {
-        const compact = upper.replace(/\s+/g, ' ');
-        const m = compact.match(/\bSERIAL\b.{0,25}\b([A-Z0-9][A-Z0-9\-./]{3,})\b/);
-        return m?.[1] ? cleanValue(m[1]) : null;
-      })();
-
-    
       // ✅ NEW fallback: detect lot/serial around EXP/LOT/BATCH lines
       let serialReason = serialNumber ? 'labeled' : 'none';
       

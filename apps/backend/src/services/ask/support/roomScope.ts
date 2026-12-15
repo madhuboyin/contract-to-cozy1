@@ -21,6 +21,20 @@ export function requestedRoomName(message: string, recordedNames: readonly (stri
   return null;
 }
 
+/** The words of a room name or phrase, normalized the same way room names are matched ("cellar" reads as "basement"). */
+export function roomScopeWords(value: string): string[] {
+  return normalized(value).split(' ').filter(Boolean);
+}
+
+/**
+ * The room phrase after "in"/"inside" at the end of a question ("everything in the guest bedroom" → "guest bedroom"), when it ends with the given room word.
+ * Used when the home has no room of that name, so the answer can say which room is not recorded instead of a bare room word.
+ */
+export function statedRoomPhrase(message: string, roomWord: string): string | null {
+  const phrase = message.match(/\b(?:in|inside)\s+(?:the\s+|my\s+|our\s+)?([a-z][a-z' ]{1,40}?)\s*[?.!]*\s*$/i)?.[1]?.trim().toLowerCase() ?? null;
+  return phrase && normalized(phrase).endsWith(normalized(roomWord)) && phrase.split(/\s+/).length <= 3 ? phrase : null;
+}
+
 export function roomNameMatches(actual: string | null | undefined, requested: string): boolean {
   return Boolean(actual) && normalized(actual!) === normalized(requested);
 }

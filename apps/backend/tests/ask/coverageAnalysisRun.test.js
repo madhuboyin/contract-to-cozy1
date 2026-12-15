@@ -285,7 +285,7 @@ test('item coverage comparison (FRD v1.492): the form, a review of exactly the n
 test('the coverage gap cards offer "Is coverage worth it?" only to a contributor or owner and only where coverage is missing or ending', () => {
   const source = fs.readFileSync(require.resolve('../../src/services/ask/handlers/coverage.handler.ts'), 'utf8');
   assert.match(source, /access\.role === HouseholdRole\.VIEWER \? undefined/);
-  assert.match(source, /group === 'NO_COVERAGE' \|\| group === 'EXPIRED' \|\| group === 'EXPIRING_SOON'/);
+  assert.match(source, /item\.group === 'NO_COVERAGE' \|\| item\.group === 'EXPIRED' \|\| item\.group === 'EXPIRING_SOON'/);
   assert.match(source, /operationId: 'COVERAGE_ANALYSIS_RUN' as const, actionId: COVERAGE_ITEM_ANALYSIS_ACTION_ID, entityType: 'INVENTORY_ITEM', entityId: item\.inventoryItemId/);
 });
 

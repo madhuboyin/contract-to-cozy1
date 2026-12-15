@@ -22,7 +22,8 @@ import { EACH_ROOM_PATTERN } from '../support/inventoryRoomGrouping';
 import { requestedRoomName, roomNameMatches } from '../support/roomScope';
 
 const WHOLE_HOME_SECTION = 'Whole home';
-const coverageCategoryLabel = (value: string): string => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
+// Acronym categories stay as written ("HVAC", not "Hvac").
+const coverageCategoryLabel = (value: string): string => (/^[A-Z]{2,4}$/.test(value) ? value : value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' '));
 
 // Browser run 2026-12-14 (RI-17): a question about incomplete or unclear coverage information.
 export const INCOMPLETE_COVERAGE_PATTERN = /\b(?:incomplete|unclear|unknown|uncertain|not sure)\b[^.?!]*\bcoverage\b|\bcoverage\b[^.?!]*\b(?:incomplete|unclear|unknown|uncertain)\b|\bmissing coverage (?:info|information|details)\b/i;

@@ -124,3 +124,53 @@ Fixed in code and covered by offline tests. None of it is deployed or browser-ve
 - The add-item "Continue to review" loop (not reproduced).
 - Room-scan diagnosability: provider errors reach only the server log.
 - RI-11 (needs a viewer account) and RI-21/22 (room-scan provider unavailable): still blocked.
+
+## Re-run on prod after the 1.587–1.589 deploy (2026-12-15)
+
+Same owner home (94 Ashford Dr) and test home (100 Test Lane); every rooms/inventory prompt run again on contracttocozy.com. "Fixed in 1.590" means the fix is in code and tests, **not yet deployed or re-verified on prod**.
+
+### Deployed fixes that now pass on prod
+
+| ID | Result on prod |
+|---|---|
+| RI-07 | "5 appliances have no serial number recorded." |
+| FU-01 | Warranty filter applied ("I could not find an item with a warranty linked"; none have one). |
+| UH-13 | Answers for Basement furnace only. |
+| UH-14 / UH-15 | 10 items; $2,500 from 2 items, 8 unrecorded. "Appliances" still means all inventory (owner decision, open). |
+| RI-17 | Only Oven Range listed as incomplete coverage information. |
+| RI-18 | "Whole home" section, sorted last; no "NOT ASSIGNED". |
+| RI-24 | Proposes Basement as the new room (previously re-proposed Kitchen). |
+| RI-34 | Asks which recorded room "downstairs" means. |
+| RI-23 (nursery) | "Nothing is recorded in the Nursery yet". |
+| RI-30, RI-15 | Picker offers only the two bedrooms, each with its own action. |
+| RI-10 | Consent cleared when the room changed (Basement → Laundry); confirm created exactly one item ("Test dehumidifier RI-10 rerun"); receipt has no "view could not refresh". |
+| UH-03 | Test home: "1 room recorded", no unknown-stage notice. |
+| UI-08 | Refrigerator item page: panel prompts no longer name another item. |
+| Label scan (desktop) | Upload now reaches OCR and creates a draft (the 1.587 fix works). |
+
+Also OK: RI-01, RI-02, RI-03, RI-05, RI-06, RI-08, RI-16, RI-19, RI-20, RI-26, RI-27, RI-28, RI-29 (asks which furnace), RI-31, RI-32, RI-33 (asks for a dollar threshold), RI-13, CD-07/NG-01 (item picker), NG-08 (asks which reading), SM-04.
+
+### New or remaining failures, fixed in 1.590
+
+| ID | What happened | Fix |
+|---|---|---|
+| FU-02 | "What about its coverage?" after the basement furnace answer still asked what to focus on. | The item answer is NEEDS_CONTEXT (it offers to collect details), which is never the summary's referenced result; the read now needs only the item among active entities. |
+| RI-04 / RI-26 / NG-09 | Condition "Not recorded" for the fridge recorded as Good (FU-02a confirms Good). A list with one Unknown item headed its column "Warranty" and showed "Recorded". | Slice rows map stored conditions and carry status; UNKNOWN no longer selects the warranty column. |
+| RI-23 (guest bedroom) | "I could not find a matching inventory record". | "There is no guest bedroom recorded for this home". |
+| RI-25 | "What's in the cellar?" found nothing although "cellar" normalises to Basement. | Room words compared in normalised form. |
+| RI-14 | Guest bedroom already renamed to Nursery: proposed renaming Nursery to Nursery. | The room the new name belongs to is never the subject. |
+| RI-18 | Category "Hvac". | "HVAC". |
+| Label scan | Brand "MFG", Model "SERIAL", Serial "DATE", each at 90%, from the synthetic label. | Label readers take the first identifier after the label; label words are never values; "MFG DATE" is not a brand. |
+| Save a file (Ask) | 201 + "An unexpected error occurred"; retry: "This exact file is already in your Home Records". | Failed create removes its record; duplicate check ignores FAILED versions; 503 "nothing was saved"; error middleware no longer keeps a 2xx status. |
+
+### Blocked or open (not code fixed here)
+
+- **Prod file storage is failing for every Ask file path.** `POST /api/ask/attachments` → 503 `ATTACHMENT_STORAGE_FAILED`; Home Records intake (`/api/ask/properties/:id/intake/files`) → INTERNAL_ERROR (storage upload). So the test warranty, manual and receipt could not be added from Ask, and the Ask label scan (which goes through the same intake) could not run. This is server storage configuration (S3 bucket/credentials); kubectl access from this machine fails certificate verification, so the server log was not read. One orphan record from the first warranty attempt exists on prod. After 1.590 is deployed it no longer blocks a retry.
+- **Room scan has no Ask entry point.** "Scan my kitchen to find appliances." returns the kitchen inventory list. Room scan exists only on the desktop Room page (and its AI provider was unavailable in the first run). Building an Ask room scan is a product decision.
+- **Recall match false positive.** "Which appliances have no warranty, and which of those have open recalls?" (CP-01) shows a children's squishy-toy recall (OKK Trading) matched to the Basement furnace at "critical". The worker matcher (`recallMatching.service.ts`) matches manufacturer by substring containment, so a short or generic manufacturer string can match anything. The matched values are stored on the match row (`matchedOn`); query `select "matchedOn" from "RecallMatch" where "inventoryItemId" = '<Basement furnace id>'` to see which strings matched before changing the rule.
+- **One record per major appliance.** RI-09 "Add a new dishwasher to the kitchen" → "A dishwasher is already recorded"; "Add a new chest freezer to the garage" → "A refrigerator is already recorded" (a freezer counts as a refrigerator). This is the writer's shared rule (`inventory.service.ts` / `majorAppliance.util.ts`); whether a second fridge, freezer or dishwasher is allowed is an owner decision.
+- **RI-12** "The installation date on my basement furnace is wrong." opens the correction with the current date pre-filled as the new value (2019-07-01 → 2019-07-01). Acceptable as an edit form; noted.
+- **RI-13** "Add a room called Home office." pre-fills "Home Office", which already exists; the form says to use an unused name.
+- **RI-06** freshness badge says "as of 7/25/2026" for a list that includes items changed on 12/14 (oldest observation by design).
+- RI-11 still needs a viewer account.
+- Pre-existing test failure unrelated to this work: `attachmentUpload.test.js` "deterministic content-threat checks run even without an antivirus engine" fails at HEAD and before batch 1.

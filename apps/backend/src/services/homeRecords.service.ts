@@ -151,6 +151,16 @@ async function publicVersion<T extends {
   };
 }
 
+/**
+ * A file that could not be written to storage is reported as that (503), not as an unexpected error: the person is told nothing was saved and
+ * can try again. An APIError from the storage step passes through unchanged.
+ */
+export function storageFailure(error: unknown, context: { propertyId: string; recordId: string }): APIError {
+  if (error instanceof APIError) return error;
+  logger.error({ err: error, ...context }, 'home record file storage failed');
+  return new APIError('Your file could not be stored right now, so nothing was saved. Try again in a little while.', 503, 'PROPERTY_RECORD_STORAGE_UNAVAILABLE');
+}
+
 export class HomeRecordsService {
   // Batched rather than per-record so list() stays a single extra query
   // regardless of how many records are on the page.
@@ -509,7 +519,9 @@ export class HomeRecordsService {
     const checksum = sha256(input.file.buffer);
     const duplicate = await prisma.propertyRecordVersion.findFirst({
       // Duplicate content is judged among the records this role can see: the conflict body carries a record id, which must never be one the caller cannot read.
-      where: { sha256: checksum, record: { propertyId: input.propertyId, ...visibleWhere(input.role) } },
+      // A version whose file never reached storage (scanStatus FAILED) is not a copy of anything: counting it blocked every retry with
+      // "This exact file already exists" after a storage failure (browser re-run 2026-12-15).
+      where: { sha256: checksum, scanStatus: { not: 'FAILED' }, record: { propertyId: input.propertyId, ...visibleWhere(input.role) } },
       select: { id: true, recordId: true, versionNumber: true },
     });
     if (duplicate) {
@@ -593,11 +605,9 @@ export class HomeRecordsService {
         }),
       ]);
     } catch (error) {
-      await prisma.propertyRecordVersion.update({
-        where: { id: versionId },
-        data: { scanStatus: 'FAILED' },
-      }).catch(() => undefined);
-      throw error;
+      // Nothing was stored, so the new record is removed (its version cascades) rather than left behind as an empty record.
+      await prisma.propertyRecord.delete({ where: { id: recordId } }).catch(() => undefined);
+      throw storageFailure(error, { propertyId: input.propertyId, recordId });
     }
 
     this.extractVersionText(versionId, input.file.buffer, input.file.mimetype);
@@ -729,7 +739,7 @@ export class HomeRecordsService {
         where: { id: versionId },
         data: { scanStatus: 'FAILED' },
       }).catch(() => undefined);
-      throw error;
+      throw storageFailure(error, { propertyId: input.propertyId, recordId: input.recordId });
     }
 
     this.extractVersionText(versionId, input.file.buffer, input.file.mimetype);

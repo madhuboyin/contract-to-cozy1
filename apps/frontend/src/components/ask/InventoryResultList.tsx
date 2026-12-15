@@ -380,7 +380,9 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
       const renderedItems = section.items.slice(0, controls ? visible : section.items.length);
       const normalizedSectionTitle = section.title.replace(/\s*·.*$/, '').trim().toLowerCase();
       const sharedScope = section.items.length > 0 && section.items.every((item) => item.meta[0]?.trim().toLowerCase() === normalizedSectionTitle) ? normalizedSectionTitle : null;
-      const warrantyResult = section.items.some((item) => Boolean(item.status && WARRANTY_STATES.has(item.status)));
+      // UNKNOWN is also a condition, so it never decides the column alone (browser re-run 2026-12-15: a list with one Unknown-condition item headed its
+      // column "Warranty" and showed every Good item as "Recorded").
+      const warrantyResult = section.items.some((item) => Boolean(item.status && item.status !== 'UNKNOWN' && WARRANTY_STATES.has(item.status)));
       const showDetailsColumn = section.items.some((item) => usefulMeta(item, sharedScope).length > 0);
       const sectionActionEffects = collectActionEffects(
         renderedItems.flatMap((item) =>

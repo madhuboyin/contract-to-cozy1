@@ -415,8 +415,10 @@ export async function resolveAskFollowUpMessage(input: {
   if (isItemCoverageFollowUp) {
     // The prior answer named exactly one inventory item and the conversation summary agrees: the coverage review for that exact item, by id.
     // Anything else (a list, a disagreeing summary) falls back to the normal route, which asks which item is meant.
+    // A read, so the conversation summary need only still hold that item: an item answer that also asked for optional details (NEEDS_CONTEXT) is
+    // not a "settled" turn and so never the summary's referenced result (browser re-run 2026-12-15: "what do you know about my basement furnace").
     const canonical = singularEntityOf(prior.resultJson);
-    const agreed = canonical !== null && canonical.entityType === 'INVENTORY_ITEM' && continuation?.summary.referencedResult?.executionId === prior.id
+    const agreed = canonical !== null && canonical.entityType === 'INVENTORY_ITEM' && continuation !== null
       && continuation.summary.activeEntities.some((entity) => entity.entityType === canonical.entityType && entity.entityId === canonical.entityId);
     if (agreed && canonical) return { effectiveMessage: 'Review the coverage for this inventory item.', forcedOperationId: 'COVERAGE_GAPS', sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false, launchEntity: { entityType: canonical.entityType, entityId: canonical.entityId } };
     return fallback;

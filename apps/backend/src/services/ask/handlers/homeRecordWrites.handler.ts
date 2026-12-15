@@ -932,7 +932,10 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   // BICC-1D.n: which room is read from the part of the request that says WHICH room, so a new name that contains another room's name ("Rename the Bedroom to Primary Bedroom") is not ambiguous.
   const request = roomRenameRequestFromMessage(message);
   const roomRows = rooms.map((room) => ({ ...room, title: room.name }));
-  const matched = (request.newName ? exactEntityMatch(roomRows, request.subject, launchContext) : null) ?? exactEntityMatch(roomRows, message, launchContext);
+  // Browser re-run 2026-12-15 (RI-14): "Rename the guest bedroom to Nursery" after the guest bedroom had become the Nursery bound the whole message to the
+  // Nursery and proposed renaming it to itself. The room the new name already belongs to is never the room being renamed.
+  const fallbackRows = request.newName ? roomRows.filter((room) => room.name.trim().toLowerCase() !== request.newName!.trim().toLowerCase()) : roomRows;
+  const matched = (request.newName ? exactEntityMatch(roomRows, request.subject, launchContext) : null) ?? exactEntityMatch(fallbackRows, message, launchContext);
   // Browser run 2026-12-14 (RI-15): "Rename the bedroom" with two bedrooms listed all five rooms and asked for the exact name to be retyped. Rooms of
   // the kind the message names ("bedroom") are offered when two or more match, each with its own action, so the homeowner picks one. A partial
   // name match is not a choice then: "the bedroom" is not "Guest bedroom" when "Primary suite" is a bedroom too.
@@ -947,7 +950,7 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
     })) }];
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'ROOM_TARGET_REQUIRED',
-      ...durableFreeTextClarification('ROOM_RENAME', `Which room should Ask ${field === 'name' ? 'rename' : `change the ${ROOM_CORRECTION_FIELDS[field].label} of`}? Use its exact current name.`),
+      ...durableFreeTextClarification('ROOM_RENAME', `Which room should Ask ${field === 'name' ? 'rename' : `change the ${ROOM_CORRECTION_FIELDS[field].label} of`}? Choose one above, or say its name.`),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'room-selection', title: field === 'name' ? 'Choose the room to rename' : `Choose the room whose ${ROOM_CORRECTION_FIELDS[field].label} to change`,
         description: kindMatches.length >= 2 ? `More than one room matches. Choose one, or say its name; nothing has changed.` : 'Choose a room, or say its name; nothing has changed.',

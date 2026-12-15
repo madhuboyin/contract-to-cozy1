@@ -65,7 +65,9 @@ export const errorHandler = (
   let statusCode =
     typeof apiErr?.statusCode === 'number'
       ? apiErr.statusCode
-      : (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
+      // Only an error status set earlier is kept: a handler that called res.status(201) before the awaited work threw must not answer
+      // "201 Created" with an error body (browser re-run 2026-12-15, Ask file intake).
+      : (res.statusCode >= 400 ? res.statusCode : 500);
 
   let message = apiErr?.message || error.message || 'An unexpected error occurred';
   let errorCode = apiErr?.code || 'INTERNAL_ERROR';

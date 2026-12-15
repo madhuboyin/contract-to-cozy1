@@ -387,3 +387,15 @@ test('a warranty result labels the status directly and removes repeated shared s
   expect(screen.getByText('Kitchen · 2')).toBeInTheDocument();
   expect(screen.queryByText('Kitchen')).not.toBeInTheDocument();
 });
+
+// Browser re-run 2026-12-15: one Unknown-condition item turned the column into "Warranty" and showed every Good item as "Recorded".
+test('an Unknown condition does not make an inventory list a warranty list', () => {
+  const mixed = { ...block, sections: [{ ...block.sections[0], items: [
+    { ...block.sections[0].items[0], status: 'UNKNOWN' }, block.sections[0].items[1], block.sections[0].items[2],
+  ] }] };
+  render(<List response={{ ...execution(), blocks: [mixed] } as AskExecutionResponse} />);
+  expect(screen.getByRole('columnheader', { name: 'Condition' })).toBeInTheDocument();
+  expect(screen.queryByRole('columnheader', { name: 'Warranty' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Recorded')).not.toBeInTheDocument();
+  expect(screen.getAllByText('Good').length).toBeGreaterThan(0);
+});
