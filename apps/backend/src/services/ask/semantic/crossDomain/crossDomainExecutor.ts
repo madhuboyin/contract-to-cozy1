@@ -479,16 +479,24 @@ function finalizeReceiptAndPresentation(input: {
 } {
   // Rows of a kind whose domain renderer reads live records need the metadata that renderer requires (MAINTENANCE_DOCUMENT_RENDERER_REQUIREMENTS in the FRD): a maintenance row carries its
   // task's status. The producers build rows with an id and a label; the status is the snapshot's own, never guessed.
+  const humanInventoryCategory = (cat: string): string =>
+    cat === 'HVAC' ? 'HVAC' : cat === 'ROOF_EXTERIOR' ? 'Roof & exterior' : cat === 'SMART_HOME' ? 'Smart home' : cat.charAt(0) + cat.slice(1).toLowerCase().replace(/_/g, ' ');
   const maintenanceStatusById = RECORD_KIND_OF_SOURCE_TYPE[input.sourceType] === 'MAINTENANCE_TASK'
     ? new Map(input.snapshot.maintenanceTasks.map((task) => [task.id, task.status]))
     : null;
-  const inventoryConditionById = RECORD_KIND_OF_SOURCE_TYPE[input.sourceType] === 'INVENTORY_ITEM'
-    ? new Map(input.snapshot.extendedItems.filter((item) => Boolean(item.condition)).map((item) => [item.id, item.condition as string]))
+  const inventoryMetaById = RECORD_KIND_OF_SOURCE_TYPE[input.sourceType] === 'INVENTORY_ITEM'
+    ? new Map(input.snapshot.extendedItems.map((item) => [item.id, { condition: item.condition, category: item.category ? humanInventoryCategory(item.category) : null }]))
     : null;
   const sourceRows = maintenanceStatusById
     ? input.rows.map((row) => (row.status || !maintenanceStatusById.get(row.id) ? row : { ...row, status: maintenanceStatusById.get(row.id) }))
-    : inventoryConditionById
-      ? input.rows.map((row) => (row.status || !inventoryConditionById.get(row.id) ? row : { ...row, status: inventoryConditionById.get(row.id) }))
+    : inventoryMetaById
+      ? input.rows.map((row) => {
+          const info = inventoryMetaById.get(row.id);
+          if (!info) return row;
+          const nextStatus = row.status ?? (info.condition ?? undefined);
+          const nextMeta = row.meta?.length ? row.meta : (info.category ? [info.category] : undefined);
+          return { ...row, ...(nextStatus ? { status: nextStatus } : {}), ...(nextMeta ? { meta: nextMeta } : {}) };
+        })
       : input.rows;
   const resolvedRecordIds = sourceRows.map((r) => r.id);
   const cleanRows = sourceRows.map((r) => ({ ...r, label: humanizeEnumTokens(r.label), ...(r.subtitle ? { subtitle: humanizeEnumTokens(r.subtitle) } : {}) }));
@@ -995,9 +1003,11 @@ function executeNewStackFacet(
     }));
     const noun = applianceOnly ? (matches.length === 1 ? 'appliance' : 'appliances') : 'inventory item(s)';
     const verb = applianceOnly && matches.length === 1 ? (eitherMissing ? 'is' : 'has') : (eitherMissing ? 'are' : 'have');
-    const summary = eitherMissing
-      ? `${matches.length} ${noun} ${verb} missing a manual, a receipt, or both: ${matches.map((m) => m.name).join(', ')}.`
-      : `${matches.length} ${noun} ${verb} neither a manual nor a receipt: ${matches.map((m) => m.name).join(', ')}.`;
+    const summary = matches.length === 0
+      ? (eitherMissing ? `All ${applianceOnly ? 'appliances' : 'inventory items'} have both a manual and a receipt linked.` : `No ${applianceOnly ? 'appliances' : 'inventory items'} are missing both a manual and a receipt.`)
+      : facet.projection === 'COUNT'
+        ? (eitherMissing ? `${matches.length} ${noun} ${verb} missing a manual, a receipt, or both.` : `${matches.length} ${noun} ${verb} neither a manual nor a receipt.`)
+        : 'Select any item below to view details or attach documents.';
     const finalized = finalizeReceiptAndPresentation({
       facet,
       snapshot,
@@ -1269,15 +1279,11 @@ function executeNewStackFacet(
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     const rows = missing.map((record) => ({ id: record.id, label: record.name }));
     const projection: SemanticReadReceipt['projection'] = facet.projection === 'COUNT' ? 'COUNT' : facet.projection === 'DETAIL' ? 'DETAIL' : 'LIST';
-    const names = `${missing.slice(0, 10).map((record) => record.name).join('; ')}${missing.length > 10 ? `; and ${missing.length - 10} more` : ''}`;
-    const summary = [
-      missing.length === 0
-        ? `None of your inventory items is missing a ${label}.`
-        : projection === 'COUNT'
-          ? `${missing.length} of your items ${missing.length === 1 ? 'has' : 'have'} no ${label} recorded.`
-          : `${names} ${missing.length === 1 ? 'has' : 'have'} no ${label} recorded.`,
-      ...(missing.length > 0 ? ['“Not recorded” means nothing is saved for it yet, not that it does not exist.'] : []),
-    ].join(' ');
+    const summary = missing.length === 0
+      ? `None of your inventory items is missing a ${label}.`
+      : projection === 'COUNT'
+        ? `${missing.length} of your items ${missing.length === 1 ? 'has' : 'have'} no ${label} recorded. “Not recorded” means nothing is saved for it yet, not that it does not exist.`
+        : '“Not recorded” means nothing is saved for it yet, not that it does not exist.';
     const finalized = finalizeReceiptAndPresentation({
       facet,
       snapshot,

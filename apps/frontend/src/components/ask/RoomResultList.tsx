@@ -170,10 +170,10 @@ export function RoomResultList({ block, propertyId, disabled, onAction, onAccess
   const roomDetail = (roomId: string, item: Item) => <RoomDetail key={roomId} roomId={roomId} expectedPropertyId={propertyId} fallbackItem={item} disabled={disabled} onAction={onAction} onAccessLost={onAccessLost} onClose={closeDetail} />;
 
   return <section className={cn('overflow-hidden', focused ? '' : 'rounded-2xl border border-slate-200 bg-white')} data-display-pattern={layout === 'MAP' ? 'room_map' : undefined}>
-    {!focused && <div className="border-b border-slate-100 p-4">
+    {!focused && <div className="border-b border-slate-100 px-4 py-3">
       <h3 className="font-semibold text-slate-950">{block.title}</h3>
-      {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
-      {onChooseLayout && <div className="mt-3 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label={`View ${block.title}`}>
+      {block.description && <p className="mt-0.5 text-xs text-slate-500">{block.description}</p>}
+      {onChooseLayout && <div className="mt-2 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label={`View ${block.title}`}>
         {(['MAP', 'LIST'] as const).map((option) => <button key={option} type="button" aria-pressed={layout === option} onClick={() => onChooseLayout(option)}
           className={cn('min-h-8 rounded-lg px-2.5 text-xs font-semibold', layout === option ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:bg-white')}>{option === 'MAP' ? 'Room map' : 'List'}</button>)}
       </div>}
@@ -181,24 +181,24 @@ export function RoomResultList({ block, propertyId, disabled, onAction, onAccess
     {layout === 'MAP' && <div className="border-b border-slate-100">
       {allRooms.length === 0 ? <p className="p-4 text-sm text-slate-500">No rooms are recorded yet.</p>
         : <RoomMapView items={allRooms} disabled={Boolean(disabled)} onItemAction={(entityType, entityId, message, operationId, interactionType) => onAction?.(entityType, entityId, message, operationId, interactionType)} onOpenRoom={openDetail} />}
-      {total > allRooms.length && <p className="px-4 pb-4 text-sm text-slate-500">+{total - allRooms.length} more rooms are available through the full Rooms collection.</p>}
+      {total > allRooms.length && <p className="px-4 pb-3 text-sm text-slate-500">+{total - allRooms.length} more rooms are available through the full Rooms collection.</p>}
     </div>}
-    {layout === 'LIST' && block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
+    {layout === 'LIST' && block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 px-4 py-3">
       <h4 className="font-semibold">{section.title} · {section.count}</h4>
       {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No rooms are recorded yet.</p>}
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-2 space-y-1.5">
         {section.items.map((item) => {
           const selected = controls?.view.selectedTaskId === item.id;
-          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border p-3 outline-offset-2', selected ? 'border-teal-600 bg-teal-50' : 'border-transparent bg-slate-50')}>
+          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border px-3 py-2 outline-offset-2', selected ? 'border-teal-600 bg-teal-50' : 'border-transparent bg-slate-50')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button type="button" data-room-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailRoomId === item.id} aria-controls={`room-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
+              <button type="button" data-room-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailRoomId === item.id} aria-controls={`room-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-8 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
               {item.status && <span className="text-xs text-slate-600">{item.status.replace(/_/g, ' ')}</span>}
             </div>
-            {item.meta.length > 0 && <p className="mt-1 text-xs text-slate-600">{item.meta.join(' · ')}</p>}
+            {item.meta.length > 0 && <p className="mt-0.5 text-xs text-slate-600">{item.meta.join(' · ')}</p>}
           </li>;
         })}
       </ul>
-      {section.count > section.items.length && <p className="mt-3 text-sm text-slate-500">+{section.count - section.items.length} more rooms are available through the full Rooms collection.</p>}
+      {section.count > section.items.length && <p className="mt-2 text-sm text-slate-500">+{section.count - section.items.length} more rooms are available through the full Rooms collection.</p>}
     </div>)}
     {detailRoomId && detailItem && <div data-inline-room-detail="" className="border-b border-slate-100">{roomDetail(detailRoomId, detailItem)}</div>}
     {block.actions.some((action) => action.href || action.interactionType === 'START_WORKFLOW') && <div data-ask-action-footer="" className={cn('flex flex-wrap gap-2 text-sm font-semibold text-teal-800', focused ? 'px-4 pb-2 pt-3' : 'px-4 py-3')}>{block.actions.map((action) => action.href ? <span key={action.id}>{link(action.href, <>{action.label}<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>)}</span> : action.interactionType === 'START_WORKFLOW' ? <ActionLink key={action.id} action={action} /> : null)}</div>}

@@ -538,7 +538,7 @@ async function inventoryLookupCore(
           // /inventory before the homeowner even confirmed which item they meant.
           items: matches.slice(0, MAX_RESULT_ITEMS).map((item) => ({
             id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', actions: inventoryCorrectionItemActions(access.role !== HouseholdRole.VIEWER), description: [item.brand ?? item.manufacturer, item.model ?? item.modelNumber].filter(Boolean).join(' ') || null,
-            meta: [item.room?.name, item.category.toLowerCase().replace(/_/g, ' '), `Updated ${humanDate(item.updatedAt) ?? 'date unavailable'}`].filter((value): value is string => Boolean(value)),
+            meta: [item.room?.name, inventoryCategoryLabel(item.category), `Updated ${humanDate(item.updatedAt) ?? 'date unavailable'}`].filter((value): value is string => Boolean(value)),
             status: item.condition, href: null,
           })),
         }],
@@ -639,7 +639,7 @@ async function inventoryLookupCore(
           id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', actions: itemActions,
           description: incompleteFocus && missingFacts.length ? `Missing: ${missingFacts.join(', ')}` : item.notes,
           meta: [
-            item.room?.name ?? item.category.toLowerCase().replace(/_/g, ' '),
+            item.room?.name ?? inventoryCategoryLabel(item.category),
             identity || 'Brand/model not recorded',
             lifecycleDate ? `Purchased ${humanDate(lifecycleDate)}` : 'Purchase date not recorded',
             item.expectedExpiryDate ? `Expected lifecycle date ${humanDate(item.expectedExpiryDate)}` : null,
@@ -753,7 +753,7 @@ registerCapabilityHandler('inventory.lookup', async (envelope) => inventoryLooku
 type InventoryFieldKind = 'DATE' | 'TEXT' | 'TEXTAREA' | 'SELECT' | 'MONEY';
 
 
-export const inventoryCategoryLabel = (value: string): string => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
+export const inventoryCategoryLabel = (value: string): string => value === 'HVAC' ? 'HVAC' : value === 'ROOF_EXTERIOR' ? 'Roof & exterior' : value === 'SMART_HOME' ? 'Smart home' : value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
 
 const INVENTORY_CONDITION_OPTIONS: readonly CorrectionOption[] = [
   { label: 'New', value: 'NEW' }, { label: 'Good', value: 'GOOD' }, { label: 'Fair', value: 'FAIR' },

@@ -167,38 +167,53 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
     if (!loading) headingRef.current?.focus();
   }, [loading]);
 
+  const detailFields = item ? [
+    { label: 'Category', value: fieldLabel(item.category) },
+    { label: 'Condition', value: fieldLabel(item.condition) },
+    { label: 'Room', value: item.room?.name ?? 'Not recorded' },
+    { label: 'Brand', value: item.brand ?? (item as { manufacturer?: string | null }).manufacturer ?? 'Not recorded' },
+    { label: 'Model', value: item.model ?? (item as { modelNumber?: string | null }).modelNumber ?? 'Not recorded' },
+    { label: 'Serial number', value: item.serialNo ?? (item as { serialNumber?: string | null }).serialNumber ?? 'Not recorded' },
+    { label: 'Installed', value: formatDate(item.installedOn) },
+    { label: 'Purchased', value: formatDate(item.purchasedOn) },
+    { label: 'Last serviced', value: formatDate(item.lastServicedOn) },
+    { label: 'Purchase cost', value: formatCents(item.purchaseCostCents, item.currency) },
+    { label: 'Replacement cost', value: formatCents(item.replacementCostCents, item.currency) },
+    { label: 'Verification', value: item.isVerified ? 'Verified record' : 'Not verified' },
+  ] : [];
+  const recordedFields = detailFields.filter((f) => f.value !== 'Not recorded');
+  const unrecordedLabels = detailFields.filter((f) => f.value === 'Not recorded').map((f) => f.label);
+
   return (
-    <aside className="border-t border-teal-100 bg-teal-50/40 p-4" aria-labelledby={`inventory-detail-${itemId}`}>
+    <aside className="border-t border-teal-100 bg-teal-50/40 p-3.5" aria-labelledby={`inventory-detail-${itemId}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-700">Item detail</p>
-          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-1 text-lg font-semibold text-slate-950 outline-none">{item?.name ?? fallbackItem.title}</h4>
-          <p className="mt-0.5 text-xs font-medium text-slate-500">{canEdit ? 'Editing available' : 'View only'}</p>
+          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-0.5 text-base font-semibold text-slate-950 outline-none">{item?.name ?? fallbackItem.title}</h4>
+          <p className="text-xs font-medium text-slate-500">{canEdit ? 'Editing available' : 'View only'}</p>
         </div>
-        <button type="button" onClick={onClose} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-white" aria-label={backLabel ?? `Close item detail for ${fallbackItem.title}`}>{backLabel ? <><ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" />{backLabel}</> : <X className="h-4 w-4" />}</button>
+        <button type="button" onClick={onClose} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-white" aria-label={backLabel ?? `Close item detail for ${fallbackItem.title}`}>{backLabel ? <><ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" />{backLabel}</> : <X className="h-4 w-4" />}</button>
       </div>
-      {loading && <p className="mt-4 flex items-center gap-2 text-sm text-slate-600" role="status"><Loader2 className="h-4 w-4 animate-spin" />Loading the current inventory record…</p>}
-      {error && <div className="mt-4 rounded-xl border border-amber-200 bg-white p-3" role="alert">
+      {loading && <p className="mt-3 flex items-center gap-2 text-sm text-slate-600" role="status"><Loader2 className="h-4 w-4 animate-spin" />Loading the current inventory record…</p>}
+      {error && <div className="mt-3 rounded-xl border border-amber-200 bg-white p-3" role="alert">
         <p className="text-sm font-semibold text-amber-900">{error === 'ITEM_NOT_FOUND' ? 'Item no longer exists' : 'Could not verify the current item'}</p>
         <p className="mt-1 text-sm text-slate-700">{error === 'ITEM_NOT_FOUND' ? 'This item was removed after the Ask result was created.' : 'The current canonical record could not be loaded.'}</p>
         <p className="mt-2 text-xs text-slate-500">The conversation remains available. Refresh this Ask result to reconcile with your home inventory.</p>
       </div>}
       {item && <>
-        {item.notes && <p className="mt-3 text-sm leading-6 text-slate-700">{item.notes}</p>}
-        <dl className="mt-4 grid gap-x-5 gap-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-0.5 font-medium text-slate-900">{fieldLabel(item.category)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Condition</dt><dd className="mt-0.5 font-medium text-slate-900">{fieldLabel(item.condition)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Room</dt><dd className="mt-0.5 font-medium text-slate-900">{item.room?.name ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Brand</dt><dd className="mt-0.5 font-medium text-slate-900">{item.brand ?? (item as { manufacturer?: string | null }).manufacturer ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Model</dt><dd className="mt-0.5 font-medium text-slate-900">{item.model ?? (item as { modelNumber?: string | null }).modelNumber ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Serial number</dt><dd className="mt-0.5 font-medium text-slate-900">{item.serialNo ?? (item as { serialNumber?: string | null }).serialNumber ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Installed</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(item.installedOn)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Purchased</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(item.purchasedOn)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Last serviced</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(item.lastServicedOn)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Purchase cost</dt><dd className="mt-0.5 font-medium text-slate-900">{formatCents(item.purchaseCostCents, item.currency)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Replacement cost</dt><dd className="mt-0.5 font-medium text-slate-900">{formatCents(item.replacementCostCents, item.currency)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Verification</dt><dd className="mt-0.5 font-medium text-slate-900">{item.isVerified ? 'Verified record' : 'Not verified'}</dd></div>
-        </dl>
+        {item.notes && <p className="mt-2 text-sm leading-5 text-slate-700">{item.notes}</p>}
+        <div className="mt-2.5 rounded-xl border border-slate-200 bg-white p-3">
+          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {recordedFields.map((field) => (
+              <div key={field.label}><dt className="text-[11px] text-slate-500">{field.label}</dt><dd className="font-medium text-slate-900">{field.value}</dd></div>
+            ))}
+          </dl>
+          {unrecordedLabels.length > 0 && (
+            <p className="mt-2.5 border-t border-slate-100 pt-2 text-xs text-slate-500">
+              <span className="font-medium text-slate-600">Not recorded:</span> {unrecordedLabels.join(', ')}
+            </p>
+          )}
+        </div>
         {onAction && <CorrectionActions actions={(fallbackItem.actions ?? []).filter((action) => action.id !== COMPLETE_MISSING_DETAILS_ACTION_ID)} subject={item.name} entityType={fallbackItem.entityType} entityId={fallbackItem.id} disabled={disabled} onAction={onAction} />}
         {onAction && fallbackItem.actions !== undefined && (
           <AttachEvidenceControl
@@ -209,7 +224,7 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
             onAttached={(documentId) => onAction(fallbackItem.entityType, fallbackItem.id, EVIDENCE_ATTACH_MESSAGES.INVENTORY_ITEM, 'CAPTURE_EVIDENCE_CONFIRM', 'MUTATE_RECORD', documentId)}
           />
         )}
-        <p className="mt-3 text-xs text-slate-500">{item.documents?.length ?? 0} document{(item.documents?.length ?? 0) === 1 ? '' : 's'} · {item.warranty ? 'Warranty on file' : 'No warranty on file'} · Current canonical record · updated {formatDate(item.updatedAt)}</p>
+        <p className="mt-2.5 text-xs text-slate-500">{item.documents?.length ?? 0} document{(item.documents?.length ?? 0) === 1 ? '' : 's'} · {item.warranty ? 'Warranty on file' : 'No warranty on file'} · Current canonical record · updated {formatDate(item.updatedAt)}</p>
       </>}
     </aside>
   );
@@ -257,7 +272,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
   };
 
   return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-    <div className={cn('border-b border-slate-100 p-4', calm && 'border-b-0 pb-2 pt-3')}>
+    <div className={cn('border-b border-slate-100 px-4 py-3', calm && 'border-b-0 pb-1.5 pt-2')}>
       <h3 className="font-semibold text-slate-950">{block.title}</h3>
       {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
       {block.filters.length > 0 && (calm
@@ -400,40 +415,40 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
             .map((action) => action.label),
         ),
       );
-      return <div key={section.id} className={cn('border-b border-slate-100 p-4', calm && 'border-b-0 pt-2')}>
+      return <div key={section.id} className={cn('border-b border-slate-100 px-4 py-2.5', calm && 'border-b-0 pb-2 pt-1')}>
         <h4 className="font-semibold">{section.title} · {section.count}</h4>
         {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No matching items.</p>}
-        <div className="mt-2.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="mt-1.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <table className="block w-full text-left text-sm md:table" aria-label={`${section.title} inventory items`}>
             <thead className="hidden border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 md:table-header-group">
               <tr>
-                <th scope="col" className="px-4 py-2.5 md:w-[23%] md:min-w-[165px]">Item</th>
-                {showDetailsColumn && <th scope="col" className="px-4 py-2.5">Details</th>}
-                <th scope="col" className="px-4 py-2.5 md:w-[13%] md:whitespace-nowrap">{warrantyResult ? 'Warranty' : 'Condition'}</th>
-                <th scope="col" className="px-4 py-2.5 md:w-[1%] md:whitespace-nowrap"><span className="sr-only">Next step and details</span></th>
+                <th scope="col" className={cn('px-3.5 py-2', showDetailsColumn ? 'md:w-[24%] md:min-w-[165px]' : 'md:w-auto')}>Item</th>
+                {showDetailsColumn && <th scope="col" className="px-3.5 py-2">Details</th>}
+                <th scope="col" className={cn('px-3.5 py-2 md:whitespace-nowrap', showDetailsColumn ? 'md:w-[13%]' : 'md:w-[1%]')}>{warrantyResult ? 'Warranty' : 'Condition'}</th>
+                <th scope="col" className="px-3.5 py-2 md:w-[1%] md:whitespace-nowrap"><span className="sr-only">Next step and details</span></th>
               </tr>
             </thead>
             <tbody className="block divide-y divide-slate-100 bg-white md:table-row-group">
           {renderedItems.map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
-            const directActions = (item.actions ?? []).filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === REVIEW_COVERAGE_ACTION_ID || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)));
+            const directActions = (item.actions ?? []).filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === REVIEW_COVERAGE_ACTION_ID || action.id === 'select-inventory-item-correct' || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)));
             const meta = usefulMeta(item, sharedScope);
             const { primary: primaryMeta, missing: missingMeta, verified } = splitMetaTiers(meta);
             const statusText = compactStatus(item.status, warrantyResult);
             const statusTone = statusPillTone(statusText);
-            return <tr key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('block p-3.5 outline-offset-2 transition-colors hover:bg-slate-50/70 md:table-row md:p-0', selected && 'bg-teal-50/60 hover:bg-teal-50/80')}>
-              <th scope="row" className="block md:table-cell md:px-4 md:py-3.5 md:align-middle">
+            return <tr key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('block p-3 outline-offset-2 transition-colors hover:bg-slate-50/70 md:table-row md:p-0', selected && 'bg-teal-50/60 hover:bg-teal-50/80')}>
+              <th scope="row" className="block md:table-cell md:px-3.5 md:py-2 md:align-middle">
                 <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline md:min-h-0 md:py-0.5">{item.title}</button>
-                {item.description && <p className="mt-0.5 text-xs font-normal leading-5 text-slate-500">{item.description}</p>}
+                {item.description && <p className="mt-0.5 text-xs font-normal leading-4 text-slate-500">{item.description}</p>}
               </th>
               {showDetailsColumn && (
-                <td className="mt-1.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-middle">
+                <td className="mt-1 block md:mt-0 md:table-cell md:px-3.5 md:py-2 md:align-middle">
                   <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Details:</span>
                   {meta.length === 0 ? <span className="text-slate-400">—</span> : (
                     <div className="space-y-0.5">
                       {primaryMeta.length > 0 && <p className="text-[13px] leading-5 text-slate-700">{primaryMeta.join(' · ')}</p>}
                       {(missingMeta.length > 0 || verified) && (
-                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-5 text-slate-400">
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-4 text-slate-400">
                           {missingMeta.length > 0 && <span>{missingMeta.join(' · ')}</span>}
                           {verified && (
                             <span className="inline-flex items-center gap-1 font-medium text-emerald-700/90">
@@ -446,14 +461,14 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                   )}
                 </td>
               )}
-              <td className="mt-1.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-middle md:whitespace-nowrap">
+              <td className="mt-1 block md:mt-0 md:table-cell md:px-3.5 md:py-2 md:align-middle md:whitespace-nowrap">
                 <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">{warrantyResult ? 'Warranty' : 'Condition'}:</span>
                 <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', statusTone.pill)}>
                   {statusTone.dot && <span className={cn('h-1.5 w-1.5 rounded-full', statusTone.dot)} aria-hidden="true" />}
                   {statusText}
                 </span>
               </td>
-              <td className="mt-2.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:text-right md:align-middle md:whitespace-nowrap">
+              <td className="mt-2 block md:mt-0 md:table-cell md:px-3.5 md:py-2 md:text-right md:align-middle md:whitespace-nowrap">
                 <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap md:justify-end">
                   {directActions.length > 0 && onAction && directActions.map((action) => {
                     const parsed = splitActionEffect(action.label);
