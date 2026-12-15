@@ -52,9 +52,12 @@ export const isoDate = (text: string): string | undefined => {
 /** Values that can be safely prefilled from a typed add/edit request. Missing values stay blank. */
 export function insurancePolicySeedFromMessage(message: string): Partial<InsurancePolicyForm> {
   const seed: Partial<InsurancePolicyForm> = {};
-  const carrier = message.match(/\b(?:add|record|save|enter|create)\s+(?:my\s+)?(.+?)\s+(?:homeowners?|homeowner|renters?|flood|insurance)\s+polic(?:y|ies)\b/i)?.[1]
+  const rawCarrier = message.match(/\b(?:add|record|save|enter|create)\s+(?:my\s+)?(.+?)\s+(?:homeowners?|homeowner|renters?|flood|insurance)\s+polic(?:y|ies)\b/i)?.[1]
     ?? message.match(/\b(?:edit|update|change|correct|delete|remove)\s+(?:my\s+|the\s+)?(.+?)\s+(?:homeowners?\s+|insurance\s+)?polic(?:y|ies)\b/i)?.[1];
-  if (carrier?.trim() && !/^(?:an?|the|my|our|this)$/i.test(carrier.trim())) seed.carrierName = carrier.trim();
+  const cleanedCarrier = rawCarrier?.trim().replace(/\s+(?:homeowners?|homeowner|renters?|flood|insurance)$/i, '').trim();
+  if (cleanedCarrier && !/^(?:an?|the|my|our|this|current|existing|new|home|house|property|homeowners?|renters?|flood|insurance|coverage|polic(?:y|ies))$/i.test(cleanedCarrier)) {
+    seed.carrierName = cleanedCarrier;
+  }
   const number = message.match(/\b(?:ending|number|#)\s*([A-Za-z0-9-]{3,60})\b/i)?.[1];
   if (number) seed.policyNumber = number;
   const premium = message.match(/\$\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per\s+year|a\s+year|annually|annual)?/i)?.[1];

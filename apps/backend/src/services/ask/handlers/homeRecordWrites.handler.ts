@@ -720,20 +720,24 @@ export async function warrantyUpdateResult(
   const [warranties, sourceTotal] = await Promise.all([prisma.warranty.findMany({
     where: { propertyId }, orderBy: { expiryDate: 'asc' }, take: 200, select: WARRANTY_EDIT_SELECT,
   }), prisma.warranty.count({ where: { propertyId, homeownerProfile: { userId } } })]);
+  const warrantyRows = warranties.map((warranty) => ({ ...warranty, title: warranty.providerName }));
   const selected = submitted
     ? warranties.find((warranty) => warranty.id === submitted.warrantyId) ?? null
-    : exactEntityMatch(warranties.map((warranty) => ({ ...warranty, title: warranty.providerName })), Object.keys(seededValues).length ? request.subject : message, launchContext);
+    : (Object.keys(seededValues).length ? exactEntityMatch(warrantyRows, request.subject, launchContext) : null)
+      ?? exactEntityMatch(warrantyRows, message, launchContext);
   if (!selected) {
     const mine = warranties.filter((warranty) => warranty.homeownerProfile.userId === userId);
     const sections = [{ id: 'warranties', title: 'Your warranties', count: sourceTotal, items: mine.slice(0, 20).map((warranty) => ({
-      id: warranty.id, title: warranty.providerName, description: null, meta: [`Expires ${humanDate(warranty.expiryDate) ?? 'date unavailable'}`], status: null, href: null,
+      id: warranty.id, title: warranty.providerName, entityType: 'WARRANTY' as const, description: null,
+      meta: [`Expires ${humanDate(warranty.expiryDate) ?? 'date unavailable'}`], status: null, href: null,
+      actions: [{ id: 'edit-warranty', label: 'Edit this warranty', message: WARRANTY_EDIT_MESSAGE, style: 'PRIMARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'WARRANTY_UPDATE' as const }],
     })) }];
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'WARRANTY_TARGET_REQUIRED',
-      ...durableFreeTextClarification('WARRANTY_UPDATE', 'Which warranty should Ask edit? Use its exact provider name.'),
+      ...durableFreeTextClarification('WARRANTY_UPDATE', 'Which warranty should Ask edit? Select one above or enter its provider name.'),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'warranty-selection', title: 'Choose the warranty to edit',
-        description: 'Only warranties you added can be edited here. Use the exact provider name in your next message; nothing has changed.',
+        description: 'Only warranties you added can be edited here. Select one below or enter its provider name; nothing has changed.',
         sections,
         collection: collectionDescriptor({ sourceTotal, fetchedCount: mine.length, sections, nextPageAvailable: false }),
         actions: [],
@@ -797,7 +801,7 @@ export async function warrantyUpdateResult(
 export function warrantyUpdateConfirmation(warranty: { id: string; providerName: string }, changes: readonly RecordEditorChange[], notes: readonly string[], version: number, expiresAt: Date) {
   return {
     confirmationId: `warranty-update-${warranty.id}-${version}`, version, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to the ${warrantyName(warranty.providerName)}?`,
-    description: `This writes through the canonical warranty service, the same record the Warranties page edits, and refreshes dependent coverage analysis.${notes.length ? ` ${notes.join(' ')}` : ''}`,
+    description: `This updates your warranty record and refreshes dependent coverage analysis.${notes.length ? ` ${notes.join(' ')}` : ''}`,
     fields: [{ label: 'Warranty', value: warranty.providerName }, ...changes.map((change) => ({ label: change.label, value: `${change.before} \u2192 ${change.after}` }))],
     editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the warranty record.', expiresAt: expiresAt.toISOString(),
   };

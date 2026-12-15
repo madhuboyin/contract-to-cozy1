@@ -116,7 +116,7 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Par
       { key: 'startDate', label: 'Policy starts', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
       { key: 'expiryDate', label: 'Policy expires', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: { coverageType: 'Homeowner', ...answer }, allowNotSure: false, destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: contextVersion,
+    currentAnswer: { coverageType: 'Homeowner', ...answer }, allowNotSure: false, destinationLabel: null, confirmationText: null, expectedContextVersion: contextVersion,
   } as AskCaptureRequest;
 }
 
@@ -153,7 +153,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
       parameters: { insurancePolicy: { kind: 'ADD', input: form }, insurancePolicyContextVersion: contextVersion, ...launchParameters, ...base },
       blocks: review(`Review the ${form.carrierName} policy`, 'DEFAULT', 'No shared-home record has changed yet.'),
       confirmation: confirmation(`add-${sha(`${form.carrierName}:${form.policyNumber}:${form.startDate}`).slice(0, 12)}`, `Add the ${form.carrierName} policy?`, 'This records the policy under your homeowner profile and refreshes coverage analysis. The values are saved as confirmed policy facts.', 'Add policy',
-        [{ label: 'Insurance company', value: form.carrierName }, { label: 'Policy number', value: maskedPolicyNumber(form.policyNumber) }, { label: 'Coverage type', value: form.coverageType }, { label: 'Annual premium', value: money(form.premiumAmount) }, { label: 'Starts', value: form.startDate }, { label: 'Expires', value: form.expiryDate }]),
+        [{ label: 'Insurance company', value: form.carrierName }, { label: 'Policy number', value: maskedPolicyNumber(form.policyNumber) }, { label: 'Coverage type', value: form.coverageType }, { label: 'Annual premium', value: money(form.premiumAmount) }, { label: 'Starts', value: humanDate(new Date(`${form.startDate}T00:00:00.000Z`)) ?? form.startDate }, { label: 'Expires', value: humanDate(new Date(`${form.expiryDate}T00:00:00.000Z`)) ?? form.expiryDate }]),
       captureRequests: [formCapture('ADD', contextVersion, form)], suggestions: [],
     };
   }
@@ -174,7 +174,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
     parameters: { insurancePolicy: { kind: 'DELETE', policyId: row.id }, insurancePolicyContextVersion: contextVersion, ...launchParameters, ...base },
     blocks: review(`Review deleting the ${row.carrierName} policy`, 'CAUTION', 'No shared-home record has changed yet. Deleting cannot be undone.'),
     confirmation: confirmation(`delete-${row.id}`, `Delete the ${row.carrierName} policy?`, 'This permanently removes the policy, and coverage analysis and the risk premium view are refreshed without it. Documents stay in Home Records.', 'Delete policy',
-      [{ label: 'Insurance company', value: row.carrierName }, { label: 'Policy number', value: maskedPolicyNumber(row.policyNumber) }, { label: 'Expires', value: current.expiryDate || 'Not recorded' }]),
+      [{ label: 'Insurance company', value: row.carrierName }, { label: 'Policy number', value: maskedPolicyNumber(row.policyNumber) }, { label: 'Expires', value: humanDate(row.expiryDate) ?? 'Not recorded' }]),
     suggestions: [],
   };
 

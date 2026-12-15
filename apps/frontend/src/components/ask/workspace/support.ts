@@ -117,7 +117,7 @@ export const capturePolicy = {
   ENHANCEMENT_ACCURACY: { eyebrow: 'Improve this answer', note: null, border: 'border-sky-200 bg-sky-50/80' },
   SCENARIO_INPUT: { eyebrow: 'Scenario detail', note: null, border: 'border-sky-200 bg-sky-50/80' },
   PREFERENCE_INPUT: { eyebrow: 'Your preference', note: null, border: 'border-sky-200 bg-sky-50/80' },
-  WORKFLOW_INPUT: { eyebrow: 'Complete this workflow', note: null, border: 'border-sky-200 bg-sky-50/80' },
+  WORKFLOW_INPUT: { eyebrow: 'Details needed', note: null, border: 'border-sky-200 bg-sky-50/80' },
 } satisfies Record<AskCaptureRequest['classification'], { eyebrow: string; note: string | null; border: string }>;
 
 export function useConciergeHome(propertyId?: string, retryKey = 0, landing = true) {
