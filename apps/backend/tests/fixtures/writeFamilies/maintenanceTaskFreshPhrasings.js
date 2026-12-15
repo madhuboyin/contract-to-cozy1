@@ -46,6 +46,8 @@ const BUYER_TASK_CREATE = ['Add a closing task to compare homeowners insurance q
 const BUYER_TASK_COMPLETE = ['Mark the earnest money escrow task done', 'I finished the lender task', 'The title search closing task is complete', 'Check off the survey task', 'Tick off the movers closing task', 'Mark the homeowners insurance task as finished'];
 const BUYER_TASK_UPDATE = ['Reschedule the survey task to 2026-12-29', 'Assign the appraisal task to Sarah', 'Unassign the walkthrough task', 'Push the lender closing task to 2027-01-12', 'Move the escrow task to 2026-12-21', 'Reassign the title task to sarah@example.com'];
 const HOUSEHOLD_INVITATION = ['Invite my roommate jamie@example.com with viewer access', 'Add my partner drew@example.org as a contributor', 'Share my home with my spouse lee@example.net as read only', 'Invite a family member ari@example.com to help manage the home', 'Send a household invitation to kai@example.com as viewer', 'Add household member ren@example.co who can complete tasks'];
+// SU-55: link a saved Home Record to one inventory item.
+const RECORD_LINK = ['Attach the furnace manual to my furnace.', 'Link the dishwasher receipt to my dishwasher', 'Connect the water heater warranty with my water heater', 'Add the receipt to my refrigerator', 'Put the Carrier manual with the basement furnace', 'Associate the washer invoice with my washing machine'];
 // None of these is a request to create, complete or change a task on the maintenance list, or to add an inventory item.
 const NEGATIVE = [
   'Complete my profile', 'Complete the purchase of the home', 'Mark my calendar for the closing date', 'I finished the renovation project', 'Add a task to my renovation project', 'Create a quote comparison for the roof',
@@ -58,4 +60,4 @@ const NEGATIVE = [
   'When was the water heater last serviced?', 'What is my gutter habit streak?', 'Skip the HVAC visit', 'Snooze my notifications', 'Stop suggesting dinner ideas',
   'Which closing tasks are overdue?', 'Is my closing still on schedule?', 'Show me the buyer plan', 'What is my loan balance?',
 ];
-module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, PURCHASE_DATE, HOME_HABIT, BUYER_TASK_CREATE, BUYER_TASK_COMPLETE, BUYER_TASK_UPDATE, HOUSEHOLD_INVITATION, NEGATIVE });
+module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, PURCHASE_DATE, HOME_HABIT, BUYER_TASK_CREATE, BUYER_TASK_COMPLETE, BUYER_TASK_UPDATE, HOUSEHOLD_INVITATION, RECORD_LINK, NEGATIVE });

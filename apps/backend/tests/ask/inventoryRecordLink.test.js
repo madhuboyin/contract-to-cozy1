@@ -125,3 +125,12 @@ test('an existing link is reported, not duplicated; a viewer and a home with no 
     assert.equal((await invoke('Attach the furnace manual to my furnace.', { surface: 'ASK_REFRESH' })).reasonCode, 'INVENTORY_RECORD_LINK_NOT_UNDERSTOOD', 'a refresh never reopens the form');
   } finally { home.restore(); }
 });
+
+test('the full routing cascade starts the link command from a typed request (provisional proposal), not only resolveAskOperation', () => {
+  const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
+  for (const message of ['Attach the furnace manual to my furnace.', 'Link the dishwasher receipt to my dishwasher.']) {
+    const decision = resolveAskRoutingCascade(message, { localRoutingEnabled: true, classifierEnabled: true, embeddingRetrievalEnabled: true, propertyId: 'prop-1' });
+    assert.equal(decision.operation.operationId, OP, message);
+    assert.equal(decision.stage, 'PROVISIONAL', message);
+  }
+});
