@@ -1,6 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { applyInventoryAttributeFilter, parseInventoryAttributeFilter, unjudgedSentence, type FilterOutcome } from '../support/inventoryAttributeFilter';
 import { missingCorrectableFields } from '../support/inventoryMissingFields';
 import { listedItems, sourceRef, withSources } from '../composition/sourceAuthorization';
@@ -1440,6 +1441,31 @@ export async function inventoryCreateBlocker(propertyId: string, input: Inventor
   return null;
 }
 
+/**
+ * Possible duplicates of an item about to be added (owner request 2026-12-15). Only major appliances were refused as duplicates; any other item
+ * could be recorded twice. The review now lists an existing item with the same name in the same room (case and extra spaces ignored), and any
+ * item with the same serial number (case, spaces and dashes ignored). This warns and never blocks: two identical lamps in one room are real.
+ */
+export const inventoryNameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+export const inventorySerialKey = (serial: string): string => serial.replace(/[\s-]+/g, '').toUpperCase();
+
+export async function inventoryDuplicateCandidates(propertyId: string, input: { name: string; roomId: string; serialNo?: string | null }): Promise<Array<{ id: string; name: string; roomName: string | null; reason: 'SAME_NAME_IN_ROOM' | 'SAME_SERIAL' }>> {
+  const roomId = input.roomId === INVENTORY_NO_ROOM_VALUE ? null : input.roomId;
+  const items = await prisma.inventoryItem.findMany({
+    where: { propertyId, ...visibleInventoryItemWhere() },
+    select: { id: true, name: true, roomId: true, serialNo: true, serialNumber: true, room: { select: { name: true } } },
+  });
+  const nameKey = inventoryNameKey(input.name);
+  const serialKey = input.serialNo ? inventorySerialKey(input.serialNo) : null;
+  const found: Array<{ id: string; name: string; roomName: string | null; reason: 'SAME_NAME_IN_ROOM' | 'SAME_SERIAL' }> = [];
+  for (const item of items) {
+    const sameSerial = Boolean(serialKey) && [item.serialNo, item.serialNumber].some((value) => value && inventorySerialKey(value) === serialKey);
+    const sameNameInRoom = inventoryNameKey(item.name) === nameKey && (item.roomId ?? null) === roomId;
+    if (sameSerial || sameNameInRoom) found.push({ id: item.id, name: item.name, roomName: item.room?.name ?? null, reason: sameSerial ? 'SAME_SERIAL' : 'SAME_NAME_IN_ROOM' });
+  }
+  return found.slice(0, 5);
+}
+
 export async function inventoryItemCreateResult(userId: string, propertyId: string, suppliedInput: InventoryCreateInput | undefined, sourceExecutionId: string | null, initialRoomId?: string | null, initialSeed?: InventoryCreateSeed): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) {
@@ -1478,16 +1504,31 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
   }
   const roomName = suppliedInput.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole-home)' : rooms.find((room) => room.id === suppliedInput.roomId)?.name ?? '';
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  const duplicates = await inventoryDuplicateCandidates(propertyId, suppliedInput);
+  const sameSerial = duplicates.some((duplicate) => duplicate.reason === 'SAME_SERIAL');
+  const duplicateWarning = duplicates.length === 0 ? null
+    : sameSerial ? 'An item with this serial number is already recorded. Open it to check before adding a second record.'
+      : `"${duplicates[0].name}" is already recorded in ${duplicates[0].roomName ? `the ${duplicates[0].roomName}` : 'this home with no room'}. Open it to check, or add this one if it is a second item.`;
+  const duplicateBlocks: AskOperationResult['blocks'] = duplicates.length === 0 ? [] : [
+    { type: 'SUMMARY', id: 'inventory-create-possible-duplicate', title: sameSerial ? 'This serial number is already recorded' : 'This item may already be recorded', body: duplicateWarning!, tone: 'CAUTION', actions: [] },
+    {
+      type: 'GROUPED_LIST', id: 'inventory-create-duplicates', title: 'Already recorded', recordKind: 'INVENTORY_ITEM', filters: [], actions: [],
+      sections: [{ id: 'already-recorded', title: 'Already recorded', count: duplicates.length, items: duplicates.map((duplicate) => ({
+        id: duplicate.id, title: duplicate.name, entityType: 'INVENTORY_ITEM', description: duplicate.reason === 'SAME_SERIAL' ? 'Same serial number' : 'Same name in the same room',
+        meta: [duplicate.roomName ?? 'No room'], status: null, href: null,
+      })) }],
+    },
+  ];
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_CREATE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { inventoryCreate: suppliedInput, inventoryCreateContextVersion: contextVersion, sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'inventory-create-review', title: 'Review this item', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'inventory-create-review', title: 'Review this item', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] }, ...duplicateBlocks],
     confirmation: {
       // Browser run 2026-12-14 (RI-10): the id covers every proposed field, so a changed room or brand is a new proposal
       // (the review card then clears its consent), not the same one re-shown.
       confirmationId: `inventory-create-${createHash('sha256').update(`${propertyId}:${JSON.stringify(Object.entries(suppliedInput).sort(([a], [b]) => a.localeCompare(b)))}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add "${suppliedInput.name}" to your inventory?`,
-      description: 'This adds the item to your inventory and refreshes related coverage analysis.',
+      description: duplicateWarning ? `${duplicateWarning} Adding creates a separate record.` : 'This adds the item to your inventory and refreshes related coverage analysis.',
       fields: [
         { label: 'Item name', value: suppliedInput.name }, { label: 'Category', value: inventoryCategoryLabel(suppliedInput.category) }, { label: 'Room', value: roomName },
         ...(suppliedInput.brand ? [{ label: 'Brand', value: suppliedInput.brand }] : []),

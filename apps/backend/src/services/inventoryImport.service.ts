@@ -1,4 +1,5 @@
 // apps/backend/src/services/inventoryImport.service.ts
+import { roomNameKey } from './inventoryRoomRules';
 import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -163,7 +164,7 @@ export class InventoryImportService {
 
     const roomByName = new Map<string, { id: string; name: string }>();
     for (const r of existingRooms) {
-      roomByName.set(r.name.trim().toLowerCase(), r);
+      roomByName.set(roomNameKey(r.name), r);
     }
 
     const batchId = uuidv4();
@@ -229,7 +230,7 @@ export class InventoryImportService {
       let roomId: string | null = null;
       const roomName = asString(r['Room']);
       if (roomName) {
-        const key = roomName.toLowerCase();
+        const key = roomNameKey(roomName);
         const existing = roomByName.get(key);
         if (existing) {
           roomId = existing.id;

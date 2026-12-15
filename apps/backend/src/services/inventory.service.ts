@@ -1,5 +1,6 @@
 // apps/backend/src/services/inventory.service.ts
 import { prisma } from '../lib/prisma';
+import { findRoomNameClash, normalizeRoomName } from './inventoryRoomRules';
 import { APIError } from '../middleware/error.middleware';
 import { InventoryItemCategory, type Prisma } from '@prisma/client';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsModule, AnalyticsFeature } from './analytics';
@@ -230,8 +231,12 @@ export class InventoryService {
     const type = String((input as any)?.type || 'OTHER');
     const name =
       (input as any)?.name && String((input as any).name).trim()
-        ? String((input as any).name).trim()
+        ? normalizeRoomName(String((input as any).name))
         : this.roomDisplayNameFromType(type);
+    // The unique index compares names exactly; "basement" must not sit beside "Basement".
+    if (await findRoomNameClash(propertyId, name)) {
+      throw new APIError('Room name already exists for this property', 409, 'ROOM_ALREADY_EXISTS');
+    }
 
     try {
       return await prisma.inventoryRoom.create({
@@ -259,6 +264,12 @@ export class InventoryService {
       select: { id: true },
     });
     if (!room) throw new APIError('Room not found', 404, 'ROOM_NOT_FOUND');
+    if (typeof patch?.name === 'string') {
+      patch = { ...patch, name: normalizeRoomName(patch.name) };
+      if (await findRoomNameClash(propertyId, patch.name, roomId)) {
+        throw new APIError('Room name already exists for this property', 409, 'ROOM_ALREADY_EXISTS');
+      }
+    }
 
     try {
       return await prisma.inventoryRoom.update({

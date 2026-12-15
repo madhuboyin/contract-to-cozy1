@@ -39,7 +39,12 @@ test.beforeEach(() => {
   // Reads only. Any write-shaped prisma call fails the test loudly: a proposal must not touch the record.
   prismaModule.prisma = new Proxy({}, { get(_t, model) {
     if (model === 'then') return undefined;
-    if (model === 'inventoryRoom') return { findFirst: async ({ where }) => rooms.find((room) => room.propertyId === where.propertyId && room.name === where.name) ?? null };
+    if (model === 'inventoryRoom') return {
+      findFirst: async ({ where }) => rooms.find((room) => room.propertyId === where.propertyId && room.name === where.name) ?? null,
+      findMany: async ({ where }) => rooms.filter((room) => room.propertyId === where.propertyId).map(({ id, name }) => ({ id, name })),
+      findUnique: async ({ where }) => rooms.find((room) => room.id === where.id) ?? null,
+    };
+    if (model === 'property') return { findUnique: async () => ({ basementConfiguration: 'UNKNOWN', foundationType: null }) };
     throw new Error(`Unexpected prisma.${String(model)} access`);
   } });
   inventoryHandler.inventoryService.createRoom = async (propertyId, data) => { writes.push({ name: 'createRoom', propertyId, data }); const row = { id: `r-new-${writes.length}`, propertyId, name: data.name, createdAt: new Date() }; rooms.push(row); return row; };

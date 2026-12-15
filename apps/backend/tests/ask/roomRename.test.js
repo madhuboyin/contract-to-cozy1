@@ -53,7 +53,7 @@ test('propose never writes; confirm writes a patch narrowed to the one field bei
 });
 
 test('name uniqueness is checked in propose-edit and confirm; rename action is contributor-and-up on the rooms producer', () => {
-  assert.match(body('async function roomRenameNameError(', 'function roomRenameItemActions('), /id: \{ not: roomId \}/);
+  assert.match(body('async function roomRenameNameError(', 'function roomRenameItemActions('), /findRoomNameClash\(propertyId, name, roomId\)/);
   assert.match(body('async function editRoomRenameConfirmation(', 'const EDIT_CONFIRMATION_HANDLERS'), /roomCorrectionValueError\(/);
   assert.match(body('async function roomCorrectionValueError(', 'function roomCorrectionNormalized('), /roomRenameNameError\(/, 'the name field still uses the uniqueness check');
   assert.match(body('function roomRenameItemActions(', 'function roomRenameConfirmation('), /if \(!canManage\) return undefined;/);

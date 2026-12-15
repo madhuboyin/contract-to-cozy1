@@ -1,6 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { findRoomNameClash } from '../../inventoryRoomRules';
 import { PROPERTY_AREA_CAPTURE_FEATURE, PROPERTY_AREA_CAPTURE_OPERATION } from '../../../modules/propertyContext/catalog/featureRequirementRegistry';
 import { getFactDefinition } from '../../../modules/propertyContext/catalog/factCatalog';
 import { AskExecution, HouseholdRole, Prisma } from '@prisma/client';
@@ -666,14 +667,16 @@ async function confirmRoomCreate(ctx: ConfirmCapabilityContext): Promise<Confirm
   if (!candidate.success) throw Object.assign(new Error('The room to add is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
   const { type, name, floorLevel } = candidate.data;
   const propertyId = execution.propertyId!;
-  const existing = await prisma.inventoryRoom.findFirst({ where: { propertyId, name }, select: { id: true, createdAt: true } });
+  // Compared by name key (case and extra spaces ignored), the same rule the review applied.
+  const clash = await findRoomNameClash(propertyId, name);
+  const existing = clash ? await prisma.inventoryRoom.findUnique({ where: { id: clash.id }, select: { id: true, createdAt: true } }) : null;
   let roomId: string;
   let alreadyAdded = false;
   if (existing) {
     // createRoom has no idempotency key: a same-named room created since this execution began is this execution's own
     // earlier write (a lease-reclaim retry), not a clash with something else.
     if (existing.createdAt.getTime() < execution.createdAt.getTime()) {
-      throw Object.assign(new Error(`A room named "${name}" already exists in this home.`), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
+      throw Object.assign(new Error(`A room named "${clash!.name}" already exists in this home.`), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
     }
     roomId = existing.id;
     alreadyAdded = true;

@@ -146,10 +146,9 @@ const roomParams = (value = 'Chef kitchen', version = roomVersion) => ({ roomRen
 function roomModel({ name = 'Kitchen', clash = false, missing = false, type = 'KITCHEN', floorLevel = null } = {}) {
   models.inventoryRoom = {
     count: async () => 2,
-    findFirst: async ({ where }) => {
-      if (where.id && where.id.not) return clash ? { id: 'room-other' } : null; // name-uniqueness probe
-      return missing ? null : { id: 'room-1', propertyId: 'p1', name, type, floorLevel, updatedAt: roomUpdatedAt };
-    },
+    findFirst: async () => (missing ? null : { id: 'room-1', propertyId: 'p1', name, type, floorLevel, updatedAt: roomUpdatedAt }),
+    // name-uniqueness probe: every room of the home, compared by key
+    findMany: async () => [...(missing ? [] : [{ id: 'room-1', name }]), ...(clash ? [{ id: 'room-other', name: 'CHEF  kitchen' }] : [])],
   };
 }
 
@@ -1258,7 +1257,12 @@ test('Add event: an extraction-created pending event still edits through its own
 // ── Add a room (user-initiated) ──
 const roomAddEnvelope = (launchContext, message = 'Add a room to my home record.') => ({ userId: 'u1', propertyId: 'p1', message, launchContext });
 const declaredRoomAdd = { surface: 'ASK_WORKSPACE', operationId: 'ROOM_CREATE', sourceExecutionId: 'source-summary-1' };
-const noRooms = () => { models.inventoryRoom = { findFirst: async () => null }; };
+// Room names are compared by key (case and extra spaces ignored) over the home's rooms; a basement room also reads the home profile.
+const roomsAre = (list, profile = { basementConfiguration: 'UNKNOWN', foundationType: null }) => {
+  models.inventoryRoom = { findFirst: async () => list[0] ?? null, findMany: async () => list, findUnique: async ({ where }) => list.find((room) => room.id === where.id) ?? null };
+  models.property = { findUnique: async () => profile };
+};
+const noRooms = () => roomsAre([]);
 
 test('Add room: the declared action returns the empty form (type, required name, optional floor), carries the source list, and writes nothing', async () => {
   noRooms();
@@ -1321,7 +1325,7 @@ test('Add room: a valid submission builds the review card and keeps the form for
   const noFloor = await roomCreateResult('u1', 'p1', { type: 'BEDROOM', name: 'Guest room', floorLevel: null }, null);
   assert.ok(!noFloor.confirmation.fields.some((field) => field.label === 'Floor level'));
 
-  models.inventoryRoom = { findFirst: async () => ({ id: 'room-existing' }) };
+  roomsAre([{ id: 'room-existing', name: 'Home Office' }]);
   const clash = await roomCreateResult('u1', 'p1', { type: 'OFFICE', name: 'Home office', floorLevel: null }, null);
   assert.equal(clash.status, 'NEEDS_CONTEXT');
   assert.equal(clash.reasonCode, 'ROOM_NAME_ALREADY_USED');
@@ -1346,14 +1350,14 @@ test('ROOM_CREATE confirm creates the room with a narrowed body and repeats the 
 });
 
 test('ROOM_CREATE confirm refuses a name another room already has (created before this execution) and never writes', async () => {
-  models.inventoryRoom = { findFirst: async () => ({ id: 'room-old', createdAt: new Date('2026-01-01T00:00:00.000Z') }) };
+  roomsAre([{ id: 'room-old', name: 'home  office', createdAt: new Date('2026-01-01T00:00:00.000Z') }]);
   assert.equal(await codeOf(invoke('ROOM_CREATE', roomCreateParams())), 'ASK_INVALID_CONFIRMATION_EDIT');
   assert.equal(calls.createRoom.length, 0);
   assert.equal(calls.markers.length, 0);
 });
 
 test('ROOM_CREATE confirm recognises its own earlier write on a retry (same-named room created since the execution began) and does not write again', async () => {
-  models.inventoryRoom = { findFirst: async () => ({ id: 'room-mine', createdAt: new Date('2026-09-20T00:00:05.000Z') }) };
+  roomsAre([{ id: 'room-mine', name: 'Home office', createdAt: new Date('2026-09-20T00:00:05.000Z') }]);
   const { result, artifactId } = await invoke('ROOM_CREATE', roomCreateParams());
   assert.equal(result.status, 'COMPLETED');
   assert.equal(result.blocks[0].title, 'Room already added');

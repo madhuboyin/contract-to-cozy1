@@ -1,4 +1,5 @@
 // apps/backend/src/services/propertyApplianceInventory.service.ts
+import { findRoomNameClash } from './inventoryRoomRules';
 
 import { Prisma, InventoryItemCategory, RoomType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -48,10 +49,7 @@ async function ensureRoomId(propertyId: string, roomType: RoomType): Promise<str
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
     .join(' ');
 
-  const byName = await prisma.inventoryRoom.findFirst({
-    where: { propertyId, name: fallbackName },
-    select: { id: true },
-  });
+  const byName = await findRoomNameClash(propertyId, fallbackName);
   if (byName?.id) return byName.id;
 
   const created = await prisma.inventoryRoom.create({

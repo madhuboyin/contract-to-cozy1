@@ -38,7 +38,7 @@ test.beforeEach(() => {
   prismaModule.prisma = new Proxy({}, { get(_t, model) {
     if (model === 'then') return undefined;
     if (model === 'inventoryRoom') return { findMany: async ({ where }) => rooms.filter((room) => room.propertyId === where.propertyId && (!where.id || room.id === where.id)).map(({ id, name }) => ({ id, name })) };
-    if (model === 'inventoryItem') return { findFirst: async ({ where }) => items.find((item) => item.propertyId === where.propertyId && (where.sourceHash ? item.sourceHash === where.sourceHash : item.name === where.name && item.category === where.category && (!where.createdAt || item.createdAt >= where.createdAt.gte))) ?? null };
+    if (model === 'inventoryItem') return { findMany: async ({ where }) => items.filter((item) => item.propertyId === where.propertyId).map((item) => ({ id: item.id, name: item.name, roomId: item.roomId ?? null, serialNo: item.serialNo ?? null, serialNumber: null, room: null })), findFirst: async ({ where }) => items.find((item) => item.propertyId === where.propertyId && (where.sourceHash ? item.sourceHash === where.sourceHash : item.name === where.name && item.category === where.category && (!where.createdAt || item.createdAt >= where.createdAt.gte))) ?? null };
     throw new Error(`Unexpected prisma.${String(model)} access`);
   } });
   // The real service inserts one item; createdAt is the moment of the write, which is what the lease-reclaim retry check compares with the execution's start.

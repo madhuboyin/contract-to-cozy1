@@ -855,8 +855,8 @@ async function roomRenameNameError(propertyId: string, roomId: string, value: un
   if (typeof value !== 'string' || !value.trim()) return 'Enter the new room name.';
   const name = value.trim();
   if (name.length > 80) return 'A room name can be at most 80 characters.';
-  const clash = await prisma.inventoryRoom.findFirst({ where: { propertyId, name, id: { not: roomId } }, select: { id: true } });
-  return clash ? 'Another room in this home already has that name.' : null;
+  const clash = await findRoomNameClash(propertyId, name, roomId);
+  return clash ? `Another room in this home is already named "${clash.name}".` : null;
 }
 
 // A homeowner-facing reason the proposed value is unusable for this field, else null.
@@ -1006,6 +1006,7 @@ export const ROOM_ADD_MESSAGE = 'Add a room to my home record.';
 export const ROOM_CREATE_CAPTURE_KEY = 'ROOM_CREATE_INPUTS';
 
 import { roomCreateSeedFromMessage, type RoomCreateSeed } from '../support/roomCreateSeed';
+import { basementProfileConflict, findRoomNameClash } from '../../inventoryRoomRules';
 import { roomRenameRequestFromMessage } from '../support/roomRenameSeed';
 import { warrantyUpdateRequestFromMessage } from '../support/warrantyUpdateSeed';
 
@@ -1040,31 +1041,40 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
   }
   const contextVersion = roomCreateContextVersion(propertyId);
   if (!suppliedInput) {
+    // A typed request that names a room the home already has ("Add a room called Home office" beside "Home Office") says so up front.
+    const seededClash = initialSeed?.name ? await findRoomNameClash(propertyId, initialSeed.name) : null;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'ROOM_CREATE_INPUT_REQUIRED', contextVersion,
       parameters: { sourceExecutionId },
-      blocks: [{ type: 'SUMMARY', id: 'room-create-input', title: 'Add a room', body: 'Nothing has been added yet. Enter the details, then review them before the room is added.', tone: 'DEFAULT', actions: [] }],
+      blocks: [seededClash
+        ? { type: 'SUMMARY', id: 'room-create-name-used', title: `This home already has a room named "${seededClash.name}"`, body: 'Choose a different name, or use the room you already have. Nothing has been added.', tone: 'CAUTION', actions: [] }
+        : { type: 'SUMMARY', id: 'room-create-input', title: 'Add a room', body: 'Nothing has been added yet. Enter the details, then review them before the room is added.', tone: 'DEFAULT', actions: [] }],
       captureRequests: [roomCreateCaptureRequest(contextVersion, initialSeed as Partial<RoomCreateInput> | undefined)], suggestions: [],
     };
   }
-  const clash = await prisma.inventoryRoom.findFirst({ where: { propertyId, name: suppliedInput.name }, select: { id: true } });
+  const clash = await findRoomNameClash(propertyId, suppliedInput.name);
   if (clash) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'ROOM_NAME_ALREADY_USED', contextVersion,
       parameters: { sourceExecutionId },
-      blocks: [{ type: 'SUMMARY', id: 'room-create-name-used', title: `A room named "${suppliedInput.name}" already exists`, body: 'Choose a different name. Nothing has been added.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'room-create-name-used', title: `A room named "${clash.name}" already exists`, body: 'Choose a different name. Names are compared without regard to capital letters or extra spaces. Nothing has been added.', tone: 'CAUTION', actions: [] }],
       captureRequests: [roomCreateCaptureRequest(contextVersion, suppliedInput)], suggestions: [],
     };
   }
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  // A basement room on a home whose profile says it has none is still allowed (the profile may be wrong), but the review says so.
+  const basementConflict = await basementProfileConflict(propertyId, suppliedInput);
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'ROOM_CREATE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { roomCreate: suppliedInput, roomCreateContextVersion: contextVersion, sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'room-create-review', title: 'Review this room', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [
+      { type: 'SUMMARY', id: 'room-create-review', title: 'Review this room', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] },
+      ...(basementConflict ? [{ type: 'SUMMARY' as const, id: 'room-create-basement-profile', title: 'Your home profile says there is no basement', body: `${basementConflict} If the room is right, you can still add it; then correct the home profile so checklists and risk estimates use the right facts.`, tone: 'CAUTION' as const, actions: [] }] : []),
+    ],
     confirmation: {
       confirmationId: `room-create-${createHash('sha256').update(`${propertyId}:${suppliedInput.name}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add the room "${suppliedInput.name}"?`,
-      description: 'This adds the room to your home record and refreshes related coverage analysis.',
+      description: basementConflict ? `${basementConflict} This adds the room to your home record and refreshes related coverage analysis; it does not change the home profile.` : 'This adds the room to your home record and refreshes related coverage analysis.',
       fields: [
         { label: 'Room name', value: suppliedInput.name }, { label: 'Type', value: roomTypeLabel(suppliedInput.type) },
         ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor level', value: String(suppliedInput.floorLevel) }] : []),
