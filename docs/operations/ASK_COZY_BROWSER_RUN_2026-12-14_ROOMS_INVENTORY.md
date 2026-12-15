@@ -174,3 +174,11 @@ Also OK: RI-01, RI-02, RI-03, RI-05, RI-06, RI-08, RI-16, RI-19, RI-20, RI-26, R
 - **RI-06** freshness badge says "as of 7/25/2026" for a list that includes items changed on 12/14 (oldest observation by design).
 - RI-11 still needs a viewer account.
 - Pre-existing test failure unrelated to this work: `attachmentUpload.test.js` "deterministic content-threat checks run even without an antivirus engine" fails at HEAD and before batch 1.
+
+### Follow-up 2026-12-15: room and item validation (e0cafcca, FRD 1.591)
+
+- Room names are compared without regard to case or extra spaces everywhere rooms are added or renamed (Ask, `inventoryService`, appliance sync, spreadsheet import).
+- A Basement room on a home whose profile says no basement (or a slab, crawl-space, pier-and-beam or raised foundation) is allowed, with a warning on the review card.
+- Ask's add-item review warns about an item with the same name in the same room, or the same serial number. It never blocks.
+- **Storage after the 1.590 deploy:** saving a file from Ask now says "Your file could not be stored right now, so nothing was saved", so the upload to S3 still fails. The pod reads `S3_BUCKET`/`S3_REGION`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` from `s3-reports-secret` with no `S3_ENDPOINT`. Report exports write under `reports/`, Home Records under `property-records/`, and Ask attachments under `ask-attachments/`. If that key's IAM policy covers only `reports/*`, every Home Records and Ask upload would fail like this. The API log line `home record file storage failed` (added in 1.590) carries the AWS error that settles it.
+- Two tests fail after later commits (37e9f52b–46248549), not after e0cafcca: `roomAndHomeFactQuestions` "questions about the items in a room…" and `correctionHandlersRuntime` "inventory propose: each field kind…". Both pass at e0cafcca.
