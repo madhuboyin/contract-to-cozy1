@@ -281,7 +281,7 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
   }
   const candidate = InventoryItemCorrectionInputSchema.safeParse(parameters.inventoryCorrection);
   if (!candidate.success) throw Object.assign(new Error('The inventory correction is invalid.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
-  const { itemId, field, value } = candidate.data;
+  const { itemId, field, value, datePrecision, dateRangeEnd } = candidate.data;
   const invalid = await inventoryFieldValueError(execution.propertyId!, field, value);
   if (invalid || typeof value !== 'string') throw Object.assign(new Error(invalid ?? 'Enter the corrected value before confirming.'), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
   const normalized = inventoryFieldNormalized(field, value);
@@ -294,14 +294,22 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
   // concurrent change. updateItem is a plain overwrite, so this is also the
   // only replay guard the write needs.
   const previous = inventoryFieldCurrent(item, field);
-  const alreadyApplied = previous === (field === INVENTORY_ROOM_LINK_FIELD ? (normalized === INVENTORY_CORRECTION_NO_ROOM_VALUE ? null : normalized) : normalized);
+  const valueAlreadyApplied = previous === (field === INVENTORY_ROOM_LINK_FIELD ? (normalized === INVENTORY_CORRECTION_NO_ROOM_VALUE ? null : normalized) : normalized);
+  const storedRangeEnd = (item as Record<string, unknown>)[`${field}RangeEnd`];
+  const storedRangeEndDay = storedRangeEnd instanceof Date ? storedRangeEnd.toISOString().slice(0, 10) : storedRangeEnd ? String(storedRangeEnd).slice(0, 10) : null;
+  const precisionAlreadyApplied = !datePrecision || !(`${field}Precision` in item) || ((item as Record<string, unknown>)[`${field}Precision`] === datePrecision
+    && (!dateRangeEnd || storedRangeEndDay === dateRangeEnd));
+  const alreadyApplied = valueAlreadyApplied && precisionAlreadyApplied;
   if (!alreadyApplied && parameters.inventoryCorrectionContextVersion !== inventoryItemContextVersion(item)) {
     throw Object.assign(new Error('This inventory item changed while confirmation was open. Review it and try again.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
   }
   if (!alreadyApplied) {
     const combinedBlocker = await inventoryCorrectionBlocker(execution.propertyId!, item, field, normalized);
     if (combinedBlocker) throw Object.assign(new Error(combinedBlocker), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
-    await inventoryService.updateItem(execution.propertyId!, item.id, inventoryFieldPatch(field, normalized));
+    const precisionPatch = datePrecision && (field === 'installedOn' || field === 'purchasedOn')
+      ? { [`${field}Precision`]: datePrecision, [`${field}RangeEnd`]: dateRangeEnd ? new Date(`${dateRangeEnd}T00:00:00.000Z`) : null }
+      : {};
+    await inventoryService.updateItem(execution.propertyId!, item.id, { ...inventoryFieldPatch(field, normalized), ...precisionPatch });
     // The traditional item PATCH controller (not the service) marks these five analyses stale; repeat them so an
     // Ask correction has the same downstream effect (a changed date, cost or condition alters replace-or-repair,
     // coverage and risk analyses).
@@ -872,7 +880,8 @@ export async function editInventoryItemCorrectConfirmation(
   if (!item) throw Object.assign(new Error('The selected inventory item is no longer available.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
   const combinedBlocker = await inventoryCorrectionBlocker(execution.propertyId!, item, existing.data.field, valueEdit);
   if (combinedBlocker) throw Object.assign(new Error(combinedBlocker), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
-  const updatedInput = InventoryItemCorrectionInputSchema.parse({ ...existing.data, value: valueEdit });
+  const isPrecisionDate = existing.data.field === 'installedOn' || existing.data.field === 'purchasedOn';
+  const updatedInput = InventoryItemCorrectionInputSchema.parse({ ...existing.data, value: valueEdit, ...(isPrecisionDate ? { datePrecision: 'EXACT_DATE', dateRangeEnd: undefined } : {}) });
   const nextVersion = input.confirmationVersion + 1;
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const dynamicOptions = existing.data.field === INVENTORY_ROOM_LINK_FIELD ? await inventoryRoomLinkOptions(execution.propertyId!) : undefined;

@@ -113,6 +113,8 @@ export const InventoryItemCorrectionInputSchema = z.object({
   field: z.enum(['name', 'installedOn', 'purchasedOn', 'lastServicedOn', 'condition', 'brand', 'model', 'serialNo', 'purchaseCostCents', 'replacementCostCents', 'notes', 'category', 'roomId']),
   // null until the homeowner supplies (or edits in) a value; confirm rejects null.
   value: z.string().max(2000).nullable(),
+  datePrecision: z.enum(['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE', 'UNKNOWN']).optional(),
+  dateRangeEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 }).strict();
 
 export const optionalShortText = (max: number) => z.string().trim().max(max).nullish().transform((value) => (value ? value : null));

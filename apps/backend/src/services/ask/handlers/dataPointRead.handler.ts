@@ -26,6 +26,7 @@ import { dataPointReadGrammarAgreement, PRISMA_ENTITY_TO_BASIC_READ_SUBJECT, typ
 import { buildSemanticReadReceipt } from '../semantic/semanticExecutionReceipt';
 import { verifySemanticReadReceiptEntailment } from '../semantic/semanticReceiptEntailment';
 import { humanizePresentationToken } from '../semantic/containment/presentationHumanizer';
+import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { parseDeterministicSemanticRequest } from '../semantic/deterministicSemanticParser';
 import { executeSliceOnProperty } from '../semantic/slice/sliceExecutor';
 import { type DynamicPlaceholderEntityCandidate } from '../semantic/slice/placeholderSpanMap';
@@ -373,6 +374,24 @@ export async function dataPointReadResult(
   if (!forcedPoint && TAX_PAYMENT_STATUS_QUESTION.test(message)) {
     return notice('DATA_POINT_TAX_PAYMENT_STATUS_NOT_RECORDED', 'data-point-tax-payment-status', 'I can’t tell whether your property taxes are paid',
       'Your tax records hold bill amounts and due dates, but not whether a bill was paid or is overdue. Your county tax office or your mortgage servicer (if taxes are paid from escrow) can confirm it. Ask “what is my property tax bill” for the amount and due dates on record.');
+  }
+  const roomCount = !forcedPoint && message.match(/\bhow many\b.{0,45}\b(?:inventory items?|appliances?|items?)\b.{0,25}\b(?:in|inside)\b.{0,20}\b(kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i);
+  if (roomCount) {
+    const roomName = roomCount[1];
+    const total = await prisma.inventoryItem.count({
+      where: { propertyId, ...visibleInventoryItemWhere(), room: { name: { equals: roomName, mode: 'insensitive' } } },
+    });
+    const label = roomName.replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const asOf = new Date().toISOString();
+    return {
+      status: 'ANSWERED', calculationProvenance: 'AUTHORITATIVE_ONLY',
+      parameters: { sources: [{ ...sourceRef('Property', propertyId) }], dataPointQuery: { snapshot: true, shape: 'AGGREGATE', template: 'inventory-room-count', asOf } },
+      blocks: [
+        { type: 'SUMMARY', id: 'inventory-room-count-summary', title: `${total} ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}`, body: `You have ${total} recorded ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}.`, tone: 'DEFAULT', actions: [] },
+        { type: 'EVIDENCE', id: 'inventory-room-count-evidence', title: 'Where this comes from', items: [{ label: `Inventory assigned to ${label}`, source: 'Home inventory record', observedAt: asOf }] },
+      ],
+      suggestions: [],
+    };
   }
   // The planner is pure: the property's timezone is read here and passed in, so calendar periods (this month, next week) use the property's calendar, not UTC.
   const timeZone = await propertyTimeZone(propertyId);

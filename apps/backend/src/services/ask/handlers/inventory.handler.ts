@@ -1106,6 +1106,18 @@ export function inventoryFieldPatch(field: InventoryCorrectionField, normalized:
   return { [field]: normalized };
 }
 
+export function approximateInventorySeason(message: string): { value: string; datePrecision: 'RANGE'; dateRangeEnd: string; label: string } | null {
+  const match = message.match(/\b(?:around\s+)?(spring|summer|fall|autumn|winter)\s+(19\d{2}|20\d{2})\b/i);
+  if (!match) return null;
+  const season = match[1].toLowerCase() === 'autumn' ? 'fall' : match[1].toLowerCase();
+  const year = Number(match[2]);
+  const ranges: Record<string, [string, string]> = {
+    spring: [`${year}-03-01`, `${year}-05-31`], summer: [`${year}-06-01`, `${year}-08-31`],
+    fall: [`${year}-09-01`, `${year}-11-30`], winter: [`${year}-12-01`, `${year + 1}-02-${(year + 1) % 4 === 0 ? '29' : '28'}`],
+  };
+  return { value: ranges[season][0], datePrecision: 'RANGE', dateRangeEnd: ranges[season][1], label: `${season[0].toUpperCase()}${season.slice(1)} ${year}` };
+}
+
 // `dynamicOptions` is only ever passed for the room link (its option list is the property's live rooms, not a
 // static one); every other field resolves its label from its own static `meta.options`.
 export function inventoryFieldDisplay(field: InventoryCorrectionField, value: string | null, dynamicOptions?: readonly CorrectionOption[]): string {
@@ -1237,6 +1249,16 @@ export function inventoryCorrectionConfirmation(item: { id: string; name: string
 
 async function inventoryItemCorrectResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
   await ensurePropertyAccess(userId, propertyId);
+  if (/^\s*(?:please\s+)?(?:move|relocate)\b/i.test(message)) {
+    return {
+      status: 'READY_WITH_LIMITATIONS', reasonCode: 'INVENTORY_PHYSICAL_MOVE_UNAVAILABLE',
+      blocks: [
+        { type: 'LIMITATION', id: 'inventory-physical-move-unavailable', severity: 'INFO', title: 'I can’t move an item between rooms', body: 'Nothing changed. I can correct the room recorded for an inventory item if the saved record is wrong.' },
+        { type: 'SUMMARY', id: 'inventory-room-correction-next-step', title: 'Is the recorded room wrong?', body: 'Use the governed correction flow to update only the saved inventory record.', tone: 'DEFAULT', actions: [{ id: 'correct-inventory-room', label: 'Correct the recorded room', message: 'Correct the room of this inventory item.', operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'START_WORKFLOW', style: 'PRIMARY' }] },
+      ],
+      suggestions: [],
+    };
+  }
   if (isInventoryDeleteMessage(message)) return inventoryDeleteResult(userId, propertyId, launchContext);
   if (isItemDocumentsMessage(message)) return itemDocumentsResult(userId, propertyId, launchContext);
   const items = await inventoryService.listItems(propertyId, {});
@@ -1304,7 +1326,8 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
     };
   }
   const stated = INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' ? message.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null : null;
-  if (INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' && !stated && typedTarget.kind !== 'TARGET' && current) {
+  const approximateSeason = field === 'installedOn' || field === 'purchasedOn' ? approximateInventorySeason(message) : null;
+  if (INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' && !stated && !approximateSeason && typedTarget.kind !== 'TARGET' && current) {
     const label = INVENTORY_CORRECTION_FIELDS[field].label;
     const currentNote = current ? ` Currently recorded as ${current}.` : '';
     return {
@@ -1319,14 +1342,16 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
       suggestions: [],
     };
   }
-  // The room link pre-selects the destination only when the message names exactly one recorded room after "to"/"into"
-  // ("move my refrigerator to the basement"); otherwise it keeps the item's current room (or "No room") and the
-  // homeowner picks from the dropdown. A floor word ("downstairs") was already sent to a clarification above.
+  // Record-correction wording can pre-select an exact recorded destination; physical "move" requests returned the
+  // unavailable-operation boundary above. A floor word ("downstairs") was already sent to a clarification above.
   const statedRoomId = isRoomLink ? statedDestinationRoomId(message, dynamicOptions ?? []) : null;
-  const proposed = isRoomLink ? (statedRoomId ?? current ?? INVENTORY_CORRECTION_NO_ROOM_VALUE) : (stated && isValidDateEditInput(stated) ? stated : current);
+  const proposed = isRoomLink ? (statedRoomId ?? current ?? INVENTORY_CORRECTION_NO_ROOM_VALUE) : (approximateSeason?.value ?? (stated && isValidDateEditInput(stated) ? stated : current));
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = inventoryItemContextVersion(selected);
-  const input = InventoryItemCorrectionInputSchema.parse({ itemId: selected.id, field, value: proposed });
+  const input = InventoryItemCorrectionInputSchema.parse({
+    itemId: selected.id, field, value: proposed,
+    ...(approximateSeason ? { datePrecision: approximateSeason.datePrecision, dateRangeEnd: approximateSeason.dateRangeEnd } : stated && (field === 'installedOn' || field === 'purchasedOn') ? { datePrecision: 'EXACT_DATE' } : {}),
+  });
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_CORRECTION_CONFIRMATION_REQUIRED', contextVersion,
     parameters: {
@@ -1334,7 +1359,9 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
     blocks: [{ type: 'SUMMARY', id: 'inventory-correct-review', title: `Review this ${INVENTORY_CORRECTION_FIELDS[field].label} correction`, body: 'No shared-home record has changed yet. Enter the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
-    confirmation: inventoryCorrectionConfirmation(selected, field, current, proposed, 1, expiresAt, dynamicOptions),
+    confirmation: approximateSeason
+      ? { ...inventoryCorrectionConfirmation(selected, field, current, proposed, 1, expiresAt, dynamicOptions), fields: [{ label: 'Item', value: selected.name }, { label: 'Current value', value: inventoryFieldDisplay(field, current, dynamicOptions) }, { label: 'Corrected approximate date', value: approximateSeason.label }], editableFields: [] }
+      : inventoryCorrectionConfirmation(selected, field, current, proposed, 1, expiresAt, dynamicOptions),
     suggestions: [],
   };
 }

@@ -4,13 +4,13 @@ require('ts-node/register/transpile-only');
 
 const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage, statedDestinationRoomId } = require('../../src/services/ask/handlers/inventory.handler.ts');
+const { approximateInventorySeason, inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage, statedDestinationRoomId } = require('../../src/services/ask/handlers/inventory.handler.ts');
 const { requestedRoomName, roomNameMatches } = require('../../src/services/ask/support/roomScope.ts');
 const { roomRenameRequestFromMessage } = require('../../src/services/ask/support/roomRenameSeed.ts');
 
 test('room and inventory priority prompts route to the operation that can honor their scope', () => {
   const expected = new Map([
-    ['How many inventory items are in the kitchen?', 'INVENTORY_LOOKUP'],
+    ['How many inventory items are in the kitchen?', 'DATA_POINT_READ'],
     ['Which appliances are missing a serial number?', 'INVENTORY_LOOKUP'],
     ['The installation date on my basement furnace is wrong.', 'INVENTORY_ITEM_CORRECT'],
     ['Move my refrigerator to the basement.', 'INVENTORY_ITEM_CORRECT'],
@@ -64,6 +64,13 @@ test('conversational writes seed only explicit item, room, and rename values', (
   });
   assert.equal(inventoryCorrectionFieldFor('The furnace was put in around summer 2019, not 2021.'), 'installedOn');
   assert.equal(inventoryCorrectionFieldFor('Put the fridge downstairs instead.'), 'roomId');
+  assert.deepEqual(approximateInventorySeason('The furnace was put in around summer 2019, not 2021.'), {
+    value: '2019-06-01', datePrecision: 'RANGE', dateRangeEnd: '2019-08-31', label: 'Summer 2019',
+  });
+});
+
+test('home-document wording routes to the document lookup', () => {
+  assert.equal(resolveAskOperation('Which documents are on file for my home?').operationId, 'DOCUMENT_LOOKUP');
 });
 
 test('a move names its destination only when exactly one recorded room matches', () => {
