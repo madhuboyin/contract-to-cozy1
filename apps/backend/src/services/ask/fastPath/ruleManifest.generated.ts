@@ -1357,7 +1357,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "WARRANTY_LOOKUP",
   "confidence": 0.96,
   "order": 95,
-  "hash": "1aacd4f06afd635f",
+  "hash": "d47049ca5aace186",
   "condition": "warrantyLookupPattern.test(message) && !warrantyLookupOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
@@ -1625,7 +1625,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "DOCUMENT_LOOKUP",
   "confidence": 0.95,
   "order": 118,
-  "hash": "8ff40b21e3871406",
+  "hash": "7e0edbeb34742fef",
   "condition": "documentLookupPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:documentLookupPattern",
@@ -2779,7 +2779,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "CAPABILITY_DISCOVERY",
   "confidence": 0.88,
   "order": 209,
-  "hash": "8887a7383a927d1a",
+  "hash": "4232cb21bcfbc31a",
   "condition": "explicitCapabilityPattern.test(message) || capabilityPattern.test(message) || uploadOrScanGuidancePattern.test(message)",
   "references": [
    "askOperationRegistry.ts:capabilityPattern",

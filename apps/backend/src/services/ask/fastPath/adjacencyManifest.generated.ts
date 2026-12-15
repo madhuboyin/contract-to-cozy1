@@ -111,6 +111,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "WARRANTY_LOOKUP": {
+  "CAPABILITY_DISCOVERY": [
+   "Add a warranty to my home record"
+  ],
   "CLAIM_FILE": [
    "File a claim for my broken furnace"
   ],
@@ -188,6 +191,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "DOCUMENT_PROMOTION_REVIEW": {
+  "CAPABILITY_DISCOVERY": [
+   "Upload a new document"
+  ],
   "DOCUMENT_PROMOTION_CONFIRM": [
    "Confirm this extraction now"
   ]

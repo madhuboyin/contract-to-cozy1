@@ -25,6 +25,9 @@ export async function startRoomScan(req: CustomRequest, res: Response, next: Nex
     if (!userId) throw new APIError('Authentication required', 401, 'AUTH_REQUIRED');
 
     const files = pickUploadedFiles(req);
+    if (files.length < 3 || files.length > 10) {
+      throw new APIError('Upload 3–10 room photos.', 400, 'ROOM_SCAN_IMAGE_COUNT_INVALID');
+    }
     const out = await svc.runRoomScan({ propertyId, roomId, userId, files });
 
     analyticsEmitter.track({

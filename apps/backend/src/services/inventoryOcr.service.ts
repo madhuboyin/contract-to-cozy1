@@ -83,6 +83,15 @@ const BRAND_LABEL = String.raw`\b(?:BRAND|MANUFACTURER|MFR|MAKE|MFG(?!\s*\.?\s*D
 const HEADING_WORDS = new Set(['RATING', 'PLATE', 'LABEL', 'DATA', 'INFORMATION', 'INFO', 'SPECIFICATIONS', 'NAMEPLATE']);
 export function labeledManufacturer(text: string): string | null {
   const lines = text.split('\n');
+  // Prefer an explicit BRAND label anywhere in the OCR output. Rating-plate headings commonly begin with
+  // "MANUFACTURER", and must never win merely because they occur above "BRAND: RHEEM".
+  for (const line of lines) {
+    const explicitBrand = line.match(/\bBRAND\s*[:#-]\s*([A-Za-z0-9& .,'-]{2,})/i);
+    if (explicitBrand?.[1]) {
+      const value = cleanValue(explicitBrand[1]);
+      if (value && !looksLikeOcrGarbageBrand(value)) return value;
+    }
+  }
   for (const pattern of [new RegExp(`${BRAND_LABEL}\\s*[:#]\\s*([A-Za-z0-9& .,'-]{2,})`, 'i'), new RegExp(`${BRAND_LABEL}\\s*-?\\s*([A-Za-z0-9& .,'-]{2,})`, 'i')]) {
     for (const line of lines) {
       const m = line.match(pattern);

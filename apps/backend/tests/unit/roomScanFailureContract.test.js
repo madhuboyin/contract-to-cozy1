@@ -28,4 +28,8 @@ test('room scan provider failures return the stable degraded contract', () => {
   assert.match(client, /status: payload\?\.status === 'FAILED' \? 'FAILED' : 'COMPLETE'/);
   assert.match(modal, /result as any\)\?\.status === 'FAILED'/);
   assert.match(modal, /setError\(/);
+  assert.match(controller, /files\.length < 3 \|\| files\.length > 10/);
+  assert.match(modal, /files\.length < 3 \|\| files\.length > 10/);
+  assert.match(modal, /Try these photos again/);
+  assert.match(modal, /image\/jpeg/);
 });

@@ -139,6 +139,15 @@ export default function RoomScanModal({
 
   async function runScan() {
     setError(null);
+    if (files.length < 3 || files.length > 10) {
+      setError('Choose 3–10 room photos before starting the scan.');
+      return;
+    }
+    const unsupported = files.find((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
+    if (unsupported) {
+      setError(`“${unsupported.name}” is not a supported room photo. Use JPEG, PNG, or WEBP.`);
+      return;
+    }
     setBusy(true);
 
     try {
@@ -300,7 +309,14 @@ export default function RoomScanModal({
                   capture="environment"
                   onChange={(e) => {
                     const next = Array.from(e.target.files || []);
-                    setFiles((prev) => [...prev, ...next].slice(0, 10));
+                    const combined = [...files, ...next].slice(0, 10);
+                    const unsupported = combined.find((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
+                    if (unsupported) {
+                      setError(`“${unsupported.name}” is not a supported room photo. Use JPEG, PNG, or WEBP.`);
+                      return;
+                    }
+                    setError(null);
+                    setFiles(combined);
                   }}
                   className="text-sm"
                   disabled={busy}
@@ -308,7 +324,7 @@ export default function RoomScanModal({
 
                 <button
                   onClick={runScan}
-                  disabled={busy || files.length === 0}
+                  disabled={busy || files.length < 3 || files.length > 10}
                   className="rounded-xl px-4 py-2 text-sm font-medium border border-black/10 hover:bg-black/5 disabled:opacity-50"
                 >
                   {busy ? 'Scanning…' : `Scan (${files.length || 0} photos)`}
@@ -333,6 +349,23 @@ export default function RoomScanModal({
                   Selected: {effectiveSelectedIds.length}
                 </span>
               </div>
+
+              {error ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSessionId(null);
+                    setDrafts([]);
+                    setSelected({});
+                    setScanImages([]);
+                    setError(null);
+                  }}
+                  disabled={busy}
+                  className="rounded-xl px-4 py-2 text-sm font-medium border border-black/10 hover:bg-black/5 disabled:opacity-50"
+                >
+                  Try these photos again
+                </button>
+              ) : null}
 
               {dupCount > 0 ? (
                 <label className="flex items-center gap-2 text-sm rounded-xl border border-black/10 p-3">

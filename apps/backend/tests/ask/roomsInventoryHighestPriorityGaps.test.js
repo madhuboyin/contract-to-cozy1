@@ -70,7 +70,13 @@ test('conversational writes seed only explicit item, room, and rename values', (
 });
 
 test('home-document wording routes to the document lookup', () => {
-  assert.equal(resolveAskOperation('Which documents are on file for my home?').operationId, 'DOCUMENT_LOOKUP');
+  for (const message of [
+    'Which documents are on file for my home?',
+    'Which manuals are on file?',
+    'Which version of my furnace manual is current?',
+  ]) assert.equal(resolveAskOperation(message).operationId, 'DOCUMENT_LOOKUP', message);
+  assert.equal(resolveAskOperation('Find the Carrier warranty I added today.').operationId, 'WARRANTY_LOOKUP');
+  assert.equal(resolveAskOperation('Attach the furnace manual to my furnace.').operationId, 'CAPABILITY_DISCOVERY');
 });
 
 test('a move names its destination only when exactly one recorded room matches', () => {

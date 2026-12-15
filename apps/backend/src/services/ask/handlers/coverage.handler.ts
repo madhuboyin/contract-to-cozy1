@@ -27,6 +27,7 @@ const coverageCategoryLabel = (value: string): string => (/^[A-Z]{2,4}$/.test(va
 
 // Browser run 2026-12-14 (RI-17): a question about incomplete or unclear coverage information.
 export const INCOMPLETE_COVERAGE_PATTERN = /\b(?:incomplete|unclear|unknown|uncertain|not sure)\b[^.?!]*\bcoverage\b|\bcoverage\b[^.?!]*\b(?:incomplete|unclear|unknown|uncertain)\b|\bmissing coverage (?:info|information|details)\b/i;
+export const MISSING_COVERAGE_PATTERN = /\b(?:missing|without|no)\s+(?:any\s+)?coverage\b|\bcoverage\s+(?:is\s+)?missing\b/i;
 
 const COVERAGE_GROUP_LABELS: Record<CoverageReviewGroup, string> = {
   NO_COVERAGE: 'No coverage confirmed',
@@ -48,6 +49,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   const access = await ensurePropertyAccess(userId, propertyId);
   // "incomplete coverage information", "which items is coverage unclear for": the unclear state only, never confirmed gaps.
   const incompleteFocus = !inventoryItemId && INCOMPLETE_COVERAGE_PATTERN.test(message);
+  const missingFocus = !inventoryItemId && !incompleteFocus && MISSING_COVERAGE_PATTERN.test(message);
   const allItems = await getCoverageReviewItems(propertyId, { includeAllIncomplete: incompleteFocus });
   const expiryFocus = /\b(?:expire|expiring|expiry|renewal)\b/i.test(message);
   const evidenceFocus = /\b(?:evidence|document|proof)\b/i.test(message);
@@ -58,6 +60,8 @@ async function coverageResult(userId: string, propertyId: string, message: strin
     : roomScope ? allItems.filter((item) => roomNameMatches(item.roomName, roomScope)) : allItems;
   const focused = (incompleteFocus
     ? scopedItems.filter((item) => item.group === 'COVERAGE_UNCLEAR')
+    : missingFocus
+      ? scopedItems.filter((item) => item.group === 'NO_COVERAGE')
     : expiryFocus
     ? scopedItems.filter((item) => item.group === 'EXPIRED' || item.group === 'EXPIRING_SOON')
     : evidenceFocus
@@ -172,7 +176,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   }];
   if (sections.length) blocks.push({
     type: 'GROUPED_LIST', filters: [], id: 'coverage-groups', title: 'Coverage review',
-    description: `${incompleteFocus ? 'Showing items whose coverage information is incomplete; confirmed gaps are not included. ' : expiryFocus ? 'Showing expired and soon-to-expire records. ' : evidenceFocus ? 'Showing unclear records and missing evidence. ' : ''}Managed-elsewhere and coverage-not-required items are excluded.`,
+    description: `${incompleteFocus ? 'Showing items whose coverage information is incomplete; confirmed gaps are not included. ' : missingFocus ? 'Showing items with no coverage confirmed; expiring and unclear records are not included. ' : expiryFocus ? 'Showing expired and soon-to-expire records. ' : evidenceFocus ? 'Showing unclear records and missing evidence. ' : ''}Managed-elsewhere and coverage-not-required items are excluded.`,
     sections,
     collection: collectionDescriptor({ sourceTotal: focused.length, fetchedCount: focused.length, sections, nextPageAvailable: false }),
     actions: [],
