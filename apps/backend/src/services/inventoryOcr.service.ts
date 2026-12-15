@@ -74,15 +74,30 @@ export function labeledSerialNumber(upperText: string): string | null {
   return valueAfterLabel(upperText, /\bSERIAL\b/) ?? valueAfterLabel(upperText, /\bS\/N\b/) ?? valueAfterLabel(upperText, /\bSN\b/);
 }
 
-/** A brand after a brand label on the same line. "MFG" followed by "DATE" is a manufacture date, not a maker. */
+/**
+ * A brand after a brand label on the same line. "MFG" followed by "DATE" is a manufacture date, not a maker.
+ * A label written with a separator ("BRAND: RHEEM") wins over one without, so a heading such as
+ * "MANUFACTURER RATING PLATE - ELECTRIC WATER HEATER" is never read as the brand when the label also says "BRAND: RHEEM".
+ */
+const BRAND_LABEL = String.raw`\b(?:BRAND|MANUFACTURER|MFR|MAKE|MFG(?!\s*\.?\s*DATE)|MFD\s+BY)\b`;
+const HEADING_WORDS = new Set(['RATING', 'PLATE', 'LABEL', 'DATA', 'INFORMATION', 'INFO', 'SPECIFICATIONS', 'NAMEPLATE']);
 export function labeledManufacturer(text: string): string | null {
-  for (const line of text.split('\n')) {
-    const m = line.match(/\b(?:BRAND|MANUFACTURER|MFR|MAKE|MFG(?!\s*\.?\s*DATE)|MFD\s+BY)\b\s*[:#\-]?\s*([A-Za-z0-9& .,'-]{2,})/i);
-    if (!m?.[1]) continue;
-    const value = cleanValue(m[1]);
-    if (value && !isLabelWord(value.split(' ')[0])) return value;
+  const lines = text.split('\n');
+  for (const pattern of [new RegExp(`${BRAND_LABEL}\\s*[:#]\\s*([A-Za-z0-9& .,'-]{2,})`, 'i'), new RegExp(`${BRAND_LABEL}\\s*-?\\s*([A-Za-z0-9& .,'-]{2,})`, 'i')]) {
+    for (const line of lines) {
+      const m = line.match(pattern);
+      if (!m?.[1]) continue;
+      const value = cleanValue(m[1]);
+      const first = value?.split(' ')[0] ?? '';
+      if (value && !isLabelWord(first) && !HEADING_WORDS.has(first.toUpperCase())) return value;
+    }
   }
   return null;
+}
+
+/** A barcode candidate whose digits sit on a serial, model, lot or date line is part of that value, not a UPC. */
+export function digitsBelongToLabeledValue(rawText: string, digits: string): boolean {
+  return rawText.split(/\r?\n/).some((l) => /\b(SERIAL|S\/N|SN|MODEL|M\/N|MOD|EXP|EXPIR|EXPIRATION|LOT|BATCH|DATE|MFG|MFD)\b/i.test(l) && l.replace(/\D/g, '').includes(digits));
 }
 
 /**
@@ -434,12 +449,7 @@ export async function extractLabelFieldsFromImage(
       let upc = findBarcodeDigits(t);
 
       // Reject if it appears on EXP/LOT line (likely not UPC)
-      if (upc) {
-        const expLineHasUpc = rawText
-          .split(/\r?\n/)
-          .some((l) => upc && /\b(EXP|EXPIR|EXPIRATION|LOT|BATCH)\b/i.test(l) && l.replace(/\D/g, '').includes(upc));
-        if (expLineHasUpc) upc = null;
-      }
+      if (upc && digitsBelongToLabeledValue(rawText, upc)) upc = null;
 
       // If UPC-A (12 digits), validate check digit. If invalid, drop it.
       if (upc && upc.length === 12 && !isValidUpcA(upc)) {
