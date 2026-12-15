@@ -600,50 +600,16 @@ class APIClient {
     }
   }
 
+  /**
+   * File uploads go through request(), which already sends FormData untouched and adds CSRF, and which also refreshes an expired
+   * session and retries. The separate fetch this used to make had no refresh, so an upload after a deploy or a long idle failed with the
+   * server's raw "No token provided" (browser run 2026-12-15) while every other call recovered.
+   */
   private async formDataRequest<T>(
     endpoint: string,
     formData: FormData
   ): Promise<APIResponse<T>> {
-    const headers: Record<string, string> = {};
-
-    if (this.shouldAttachCsrf(endpoint, 'POST')) {
-      const csrfToken = await this.getCsrfToken();
-      if (csrfToken) {
-        headers['x-csrf-token'] = csrfToken;
-      }
-    }
-
-    try {
-        const response = await fetch(`${this.baseURL}${endpoint}`, {
-            method: 'POST', // File uploads are typically POST
-            // Do NOT set Content-Type header; let the browser set it for FormData
-            credentials: 'include',
-            headers,
-            body: formData,
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || data.success === false) {
-          const errorMessage =
-            (data?.error && (typeof data.error === 'string' ? data.error : data.error.message)) ||
-            data?.message ||
-            `HTTP Error: ${response.status}`;
-
-          // FIX: Throw error
-          throw new APIError(errorMessage, response.status, data);
-        }
-
-        return data; // This is the APIResponse
-        
-    } catch (error) {
-        console.error('API Form Data Request Error:', error);
-        // FIX: Re-throw custom errors, otherwise throw generic network error
-        if (error instanceof APIError) {
-            throw error;
-        }
-        throw new APIError('Network error or session issue during file upload.', 'NETWORK');
-    }
+    return this.request<T>(endpoint, { method: 'POST', body: formData });
   }
 
   async postFormData<T>(endpoint: string, formData: FormData): Promise<APIResponse<T>> {

@@ -161,6 +161,8 @@ export async function getAskIntake(ctx: AskIntakeContext, recordId: string): Pro
     id: draft.id, status: draft.status === 'CONFIRMED' ? 'CONFIRMED' : draft.status === 'DISMISSED' ? 'DISMISSED' : 'DRAFT',
     fields: LABEL_FIELDS.map(({ key, label }) => ({ key, label, value: (draft as unknown as Record<string, string | null>)[key] ?? null, confidence: ((draft.confidenceJson as Record<string, number> | null) ?? {})[key] ?? null })),
     itemId: labelItem?.id ?? null,
+    roomId: draft.roomId ?? null,
+    rooms: await prisma.inventoryRoom.findMany({ where: { propertyId: ctx.propertyId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   } : null;
 
   const modelReader: AskIntakeFacet<{ kind: 'MODEL' | 'LOCAL_OCR'; name: string }> = kind === 'APPLIANCE_LABEL'
@@ -374,7 +376,7 @@ export async function promoteAskIntake(ctx: AskIntakeContext, recordId: string):
   return getAskIntake(ctx, recordId);
 }
 
-const LABEL_PATCH_KEYS = ['manufacturer', 'modelNumber', 'serialNumber', 'upc', 'sku', 'name'] as const;
+const LABEL_PATCH_KEYS = ['manufacturer', 'modelNumber', 'serialNumber', 'upc', 'sku', 'name', 'roomId'] as const;
 
 export async function updateAskIntakeLabel(ctx: AskIntakeContext, recordId: string, patch: Partial<Record<(typeof LABEL_PATCH_KEYS)[number], string | null>>): Promise<AskIntakeView> {
   await loadRecord(ctx, recordId);

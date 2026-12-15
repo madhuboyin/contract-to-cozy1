@@ -27,13 +27,33 @@ export const FAILURE_COPY: Record<string, string> = {
   INSPECTION_NO_ACCEPTED_FINDINGS: 'Accept at least one finding first.',
   ASK_INTAKE_FINDING_NOT_EDITABLE: 'A finding can be accepted or rejected here. You can edit it after it is added.',
   ASK_INTAKE_NOT_FOUND: 'That file could not be found. It may have been removed.',
+  // Reading depends on an outside AI service; when it fails, the file is still saved and can be read later or kept unread.
+  AI_CIRCUIT_OPEN: 'Cozy can’t read files right now. Your file is saved; try reading it again later, or keep it without reading.',
+  AI_UPSTREAM_ERROR: 'Cozy can’t read files right now. Your file is saved; try reading it again later, or keep it without reading.',
+  AI_TIMEOUT: 'Reading this file took too long. Your file is saved; try again, or keep it without reading.',
+  AI_RATE_LIMITED: 'Too many files are being read right now. Your file is saved; try again in a minute.',
+  PROPERTY_RECORD_STORAGE_UNAVAILABLE: 'Your file could not be stored right now, so nothing was saved. Try again in a little while.',
+  NO_TOKEN: 'Your sign-in has expired. Reload the page to sign in again; nothing was saved.',
+  INVALID_TOKEN: 'Your sign-in has expired. Reload the page to sign in again; nothing was saved.',
+  TOKEN_EXPIRED: 'Your sign-in has expired. Reload the page to sign in again; nothing was saved.',
 };
 
-/** What the person sees for a failure: our own plain sentence for a known code, else the server's message, else a calm default. */
+function failureStatus(caught: unknown): number | string | null {
+  const status = (caught as { status?: unknown } | null)?.status;
+  return typeof status === 'number' || typeof status === 'string' ? status : null;
+}
+
+/**
+ * What the person sees for a failure: our own plain sentence for a known code; the server's own sentence only for a request the person can
+ * fix (a 4xx other than sign-in); otherwise the step's calm default. A server fault, a proxy error page or a dropped connection never shows
+ * raw text such as "Network error. Please check your connection." or "upstream failures" (browser run 2026-12-15).
+ */
 export function intakeFailureMessage(caught: unknown, fallback: string): string {
   const code = askFailureCode(caught);
   if (code && FAILURE_COPY[code]) return FAILURE_COPY[code];
-  return caught instanceof Error && caught.message && !/^HTTP Error/.test(caught.message) ? caught.message : fallback;
+  const status = failureStatus(caught);
+  const personCanFix = typeof status === 'number' && status >= 400 && status < 500 && status !== 401;
+  return personCanFix && caught instanceof Error && caught.message && !/^HTTP Error|^Request failed|^Invalid server response/.test(caught.message) ? caught.message : fallback;
 }
 
 export function formatBytes(bytes: number): string {

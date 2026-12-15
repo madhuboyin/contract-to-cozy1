@@ -156,6 +156,9 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   }, []);
   // UX-07 (consolidated plan 1C): a file dropped on the workspace or pasted into the composer seeds the existing intake dialog.
   const [intakeSeedFiles, setIntakeSeedFiles] = useState<File[] | null>(null);
+  // UI review 2026-12-15 item 5: a chat file saved to Home Records continues in the Add a file steps, not a second form.
+  const [intakeResumeRecordId, setIntakeResumeRecordId] = useState<string | null>(null);
+  const continueChatFileInHomeRecords = (recordId: string) => { setAttachOpen(false); setIntakeResumeRecordId(recordId); openFileIntake(attachOpenerRef.current ?? textareaRef.current ?? document.body); };
   const seedFileIntake = (files: FileList | File[], opener: HTMLElement | null) => {
     setIntakeSeedFiles(Array.from(files));
     openFileIntake(opener ?? textareaRef.current ?? document.body);
@@ -398,7 +401,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
         {latestExecution && composerAffordances.map((affordance) => <AttachEvidenceControl key={affordance.id} variant="composer" label={affordance.label}
           event={{ entityType: affordance.target.entityType, id: affordance.target.id, title: affordance.target.title }} propertyId={selectedPropertyId} disabled={loading || !sessionId}
           onAttached={(documentId) => void ask(affordance.target.message, undefined, { entityType: affordance.target.entityType, entityId: affordance.target.id, sourceExecutionId: latestExecution.executionId, operationId: 'CAPTURE_EVIDENCE_CONFIRM', documentId })} />)}
-        <ComposerToolsMenu disabled={loading} embedded={placement === 'hero' && calm} canAttachChatFile={Boolean(selectedPropertyId || lifecycleMode === 'PROSPECTIVE_BUYER')} attachedCount={attachedCount} onAttachChatFile={(opener) => { attachOpenerRef.current = opener; setAttachOpen(true); }} onAddHomeRecordFile={(opener) => openFileIntake(opener)} onOpenCandidates={(opener) => { candidatesOpenerRef.current = opener; setCandidatesOpen(true); }} />
+        <ComposerToolsMenu disabled={loading} embedded={placement === 'hero' && calm} canAttachChatFile={Boolean(selectedPropertyId || lifecycleMode === 'PROSPECTIVE_BUYER')} attachedCount={attachedCount} onAttachChatFile={(opener) => { attachOpenerRef.current = opener; setAttachOpen(true); }} onAddHomeRecordFile={(opener) => openFileIntake(opener)} onScanLabel={selectedPropertyId ? (opener) => openFileIntake(opener, null, 'APPLIANCE_LABEL') : undefined} onOpenCandidates={(opener) => { candidatesOpenerRef.current = opener; setCandidatesOpen(true); }} />
         {lifecycleMode === 'PROSPECTIVE_BUYER' && <button type="button" onClick={() => setLifecycleMode(null)} data-ask-buyer-mode="" aria-label="Looking to buy. Turn off" title="Looking to buy. Select to turn off." className="shrink-0 self-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100">Looking to buy ×</button>}
         <VoiceInputButton large={placement === 'hero' && !calm} embedded={placement === 'hero' && calm} disabled={loading || !sessionId} getValue={() => inputRef.current}
           onChange={(value) => { setInput(value); if (sessionId) window.localStorage.setItem(draftStorageKey(selectedPropertyId, sessionId), value); }} />
@@ -413,9 +416,9 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   return (
     <AskInlineContext.Provider value={inlineApi}>
     <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes'); }} />
-    <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} onCountChange={setAttachedCount} />
+    <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} onCountChange={setAttachedCount} onContinueInHomeRecords={continueChatFileInHomeRecords} />
     <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
-    <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} />
+    <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} resumeRecordId={intakeResumeRecordId} onResumeConsumed={() => setIntakeResumeRecordId(null)} />
     <div data-ask-layout={mode === 'page' ? 'full-window' : 'panel'} onDragOver={(event) => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer?.files?.length) return; event.preventDefault(); if (!loading) seedFileIntake(event.dataTransfer.files, null); }} className={cn('flex min-h-0 flex-col', mode === 'page' ? 'h-full bg-white' : 'h-full bg-slate-50', calm && 'ask-calm')}>
       {/* Safe-area padding only changes anything on the mobile full-screen
           sheet (mode="panel" below the lg breakpoint, where this header sits

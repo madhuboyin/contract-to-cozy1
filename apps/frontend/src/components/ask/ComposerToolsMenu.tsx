@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { FolderPlus, Home, ImagePlus, Plus } from 'lucide-react';
+import { FolderPlus, Home, ImagePlus, Plus, ScanLine } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 /**
@@ -15,6 +15,7 @@ export function ComposerToolsMenu({
   attachedCount = 0,
   onAttachChatFile,
   onAddHomeRecordFile,
+  onScanLabel,
   onOpenCandidates,
 }: {
   disabled?: boolean;
@@ -23,6 +24,8 @@ export function ComposerToolsMenu({
   attachedCount?: number;
   onAttachChatFile: (opener: HTMLButtonElement) => void;
   onAddHomeRecordFile: (opener: HTMLButtonElement) => void;
+  /** Opens Add a file preset to an appliance label, read on our own server, so a label scan is findable without knowing it lives under Home Records. */
+  onScanLabel?: (opener: HTMLButtonElement) => void;
   onOpenCandidates: (opener: HTMLButtonElement) => void;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -70,6 +73,15 @@ export function ComposerToolsMenu({
             <span className="block text-xs text-slate-500">Permanent · warranty, receipt, or inspection</span>
           </span>
         </DropdownMenuItem>
+        {onScanLabel && (
+          <DropdownMenuItem onSelect={() => onScanLabel(opener())} className="items-start gap-2.5 py-2">
+            <ScanLine className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-slate-900">Scan an appliance label</span>
+              <span className="block text-xs text-slate-500">Brand, model and serial from a photo</span>
+            </span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => onOpenCandidates(opener())} className="items-start gap-2.5 py-2">
           <Home className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />

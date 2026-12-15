@@ -95,17 +95,36 @@ describe('ComposerAttachButton', () => {
     expect(await screen.findByText(/will be removed shortly/)).toBeInTheDocument();
   });
 
-  it('reviews document metadata before explicitly promoting a separate Home Record', async () => {
-    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
+  // UI review 2026-12-15 item 5: one way into Home Records. The chat file is kept as Add a file keeps one, then the Add a file steps take over.
+  it('saves a chat file only on an explicit choice of who can see it, then hands it to the Add a file steps', async () => {
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [{ ...stored, fileName: 'receipt_dishwasher_2026.jpg' }] } });
     mocked.promoteAskAttachment.mockResolvedValue({ success: true, data: { recordId: 'record-1', attachment: { ...stored, state: 'PROMOTED', promotedRecordId: 'record-1' } } });
-    await open();
+    const onContinue = jest.fn();
+    await open({ onContinueInHomeRecords: onContinue });
     fireEvent.click(await screen.findByRole('button', { name: 'Save to Home Records' }));
-    expect(screen.getByText(/Removing the chat copy later will not remove that record/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Confirm and save' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'WARRANTY' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm and save' }));
-    await waitFor(() => expect(mocked.promoteAskAttachment).toHaveBeenCalledWith('att1', { confirmed: true, title: 'policy', recordType: 'WARRANTY', sensitivity: 'STANDARD', visibility: 'HOUSEHOLD' }));
-    expect(await screen.findByText(/saved to Home Records/)).toBeInTheDocument();
+    expect(screen.getByText(/removing the chat copy later will not remove that record/)).toBeVisible();
+    expect(screen.queryByLabelText('Document type')).toBeNull();
+    expect(mocked.promoteAskAttachment).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Who can see this file/), { target: { value: 'FINANCIAL' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(mocked.promoteAskAttachment).toHaveBeenCalledWith('att1', { confirmed: true, title: 'receipt dishwasher 2026', recordType: 'OTHER', sensitivity: 'FINANCIAL', visibility: 'HOUSEHOLD' }));
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith('record-1'));
+  });
+
+  it('a chat file already saved but never finished reopens in the Add a file steps', async () => {
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [{ ...stored, state: 'PROMOTED', promotedRecordId: 'record-9' }] } });
+    const onContinue = jest.fn();
+    await open({ onContinueInHomeRecords: onContinue });
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with policy.pdf in Home Records' }));
+    expect(onContinue).toHaveBeenCalledWith('record-9');
+    expect(screen.queryByRole('button', { name: 'Save to Home Records' })).toBeNull();
+  });
+
+  it('the file card states the file once, without repeating the banner', async () => {
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
+    await open();
+    expect(await screen.findByText('policy.pdf')).toBeInTheDocument();
+    expect(screen.queryByText(/Ask about it in your next message/)).toBeNull();
   });
 
   it('allows prospective buyers to attach files to a candidate home and hides Home Records promotion for candidate files', async () => {

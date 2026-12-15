@@ -22,6 +22,8 @@ const detailSchema = z.object({ fieldKey: z.string().trim().min(1).max(60), valu
 const labelPatchSchema = z.object({
   name: z.string().max(160).nullable().optional(), manufacturer: z.string().max(160).nullable().optional(), modelNumber: z.string().max(160).nullable().optional(),
   serialNumber: z.string().max(160).nullable().optional(), upc: z.string().max(160).nullable().optional(), sku: z.string().max(160).nullable().optional(),
+  // The room the item goes into; the draft service checks it belongs to this home.
+  roomId: z.string().uuid().nullable().optional(),
 });
 
 function context(req: CustomRequest): AskIntakeContext {

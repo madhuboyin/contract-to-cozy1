@@ -128,6 +128,8 @@ export class InventoryDraftService {
       const created = await tx.inventoryItem.create({
         data: {
           propertyId,
+          // Same as bulkConfirm: the room chosen on the draft (Ask label scan, 2026-12-15) goes onto the item.
+          roomId: d.roomId || null,
           name: itemName,
           category: d.category || 'OTHER',
           condition: d.condition || 'UNKNOWN',

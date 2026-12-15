@@ -107,7 +107,9 @@ export interface AskIntakeView {
   /** The same details with their field keys; `hasRow` is false when the reader found nothing, so there is no row to edit and the person types it in. */
   missingRequiredFields: Array<{ fieldKey: string; label: string; hasRow: boolean }>;
   /** The draft inventory item when the file is a label. Not an inventory item until confirmed. */
-  labelDraft: { id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISMISSED'; fields: Array<{ key: string; label: string; value: string | null; confidence: number | null }>; itemId: string | null } | null;
+  labelDraft: { id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISMISSED'; fields: Array<{ key: string; label: string; value: string | null; confidence: number | null }>; itemId: string | null;
+    /** The room the item will be added to, chosen on the draft; rooms are this home's rooms to choose from. */
+    roomId: string | null; rooms: Array<{ id: string; name: string }> } | null;
   /** The inspection report created from the file. Its findings are reviewed in Ask; none is added to the home before that. */
   inspection: { reportId: string; status: string; findingCount: number } | null;
   /** What was created from this file, once confirmed. */

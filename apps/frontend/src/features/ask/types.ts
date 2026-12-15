@@ -1576,7 +1576,7 @@ export interface AskIntakeView {
   missingRequired: string[];
   /** Required details still missing; `hasRow` false means the reader found nothing, so the person types it in. */
   missingRequiredFields?: Array<{ fieldKey: string; label: string; hasRow: boolean }>;
-  labelDraft: { id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISMISSED'; fields: Array<{ key: string; label: string; value: string | null; confidence: number | null }>; itemId: string | null } | null;
+  labelDraft: { id: string; status: 'DRAFT' | 'CONFIRMED' | 'DISMISSED'; fields: Array<{ key: string; label: string; value: string | null; confidence: number | null }>; itemId: string | null; roomId?: string | null; rooms?: Array<{ id: string; name: string }> } | null;
   inspection: { reportId: string; status: string; findingCount: number } | null;
   result: { entityType: 'WARRANTY' | 'EXPENSE' | 'INSURANCE_POLICY' | 'INVENTORY_ITEM'; entityId: string } | null;
   provenance: {

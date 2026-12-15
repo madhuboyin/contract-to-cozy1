@@ -32,7 +32,8 @@ export function preflightProblem(file: { name: string; size: number; type: strin
 
 export function stateLabel(state: string): string {
   switch (state) {
-    case 'READY': return 'Ready. Ask about it in your next message.';
+    // The banner after adding a file already says to ask about it; the card only states the file's state.
+    case 'READY': return 'Ready';
     case 'ANALYZING': return 'Being read…';
     case 'ANALYZED': return 'Read';
     case 'FAILED': return 'Could not be saved';

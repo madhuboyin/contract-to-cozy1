@@ -198,7 +198,7 @@ export class DocumentIntelligenceService {
 
       const text = response.text;
       if (!text) {
-        throw new APIError('AI service returned an empty response', 502, 'AI_EMPTY_RESPONSE');
+        throw new APIError('AI service returned an empty response', 503, 'AI_EMPTY_RESPONSE');
       }
       logger.info(
         { responseLength: text.length },
@@ -265,7 +265,9 @@ export class DocumentIntelligenceService {
       }
 
       logger.error({ err: error }, '[DOC-INTELLIGENCE] Analysis error');
-      throw new APIError('Failed to analyze document with AI service.', 502, 'AI_UPSTREAM_ERROR');
+      // 503, not 502: the edge proxy replaces an origin 502 with its own page, which the browser saw as a dropped connection
+      // ("Network error. Please check your connection.", browser run 2026-12-15). The provider failure is the service being unavailable.
+      throw new APIError('Failed to analyze document with AI service.', 503, 'AI_UPSTREAM_ERROR');
     }
   }
 

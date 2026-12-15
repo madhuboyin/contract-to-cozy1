@@ -16,17 +16,23 @@ const PRIMARY_LINK = 'inline-flex min-h-11 items-center justify-center rounded-x
  * involves, then each proposed detail is accepted, edited, rejected or left for later. Nothing reaches the home without "Add to my home" or
  * "Add to inventory". Every step has a keyboard and form path: the camera, drop and paste are shortcuts to the same file chooser.
  */
-export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef, onRecordChanged, presetKind, seedFiles, onSeedConsumed }: { presetKind?: AskIntakeKind;
+export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef, onRecordChanged, presetKind, seedFiles, onSeedConsumed, resumeRecordId, onResumeConsumed }: { presetKind?: AskIntakeKind;
+  /** A file already in Home Records to open where it was left (a chat file handed over by "Save to Home Records"). */
+  resumeRecordId?: string | null; onResumeConsumed?: () => void;
   // UX-07: files dropped or pasted on the workspace/composer arrive here and take the same one-file path as the dialog's own drop; nothing uploads before the dialog opens.
   seedFiles?: File[] | null; onSeedConsumed?: () => void; open: boolean; onOpenChange: (open: boolean) => void; propertyId: string | undefined; returnFocusRef?: React.RefObject<HTMLElement | null>; onRecordChanged?: () => void }) {
   const intake = useAskIntake(propertyId, open);
-  const { view, config, busy, error } = intake;
+  const { view, config, busy, error, notice } = intake;
   const [kept, setKept] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const reportedRecordId = useRef<string | null>(null);
+  // The error sits next to the step's buttons and is scrolled to: at the top of a scrolled dialog it was out of sight, so "Read this file"
+  // looked like it did nothing (browser run 2026-12-15).
+  const errorRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [error]);
 
-  useEffect(() => { if (!open) { intake.reset(); setKept(false); setProblem(null); setDragging(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!open) { intake.reset(); setKept(false); setProblem(null); setDragging(false); autoRead.current = null; } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) { reportedRecordId.current = null; return; }
     if (!view?.recordId || reportedRecordId.current === view.recordId) return;
@@ -34,12 +40,29 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
     onRecordChanged?.();
   }, [onRecordChanged, open, view?.recordId]);
 
+  // "Scan an appliance label": the photo is read on our own server, so there is no AI disclosure to agree to and no type to choose; the
+  // label is read as soon as it is kept. A PDF chosen here falls back to the normal read step.
+  const labelScan = presetKind === 'APPLIANCE_LABEL';
+  const autoRead = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || autoRead.current === view.recordId) return;
+    if (!view.provenance.original.mimeType.startsWith('image/')) return;
+    autoRead.current = view.recordId;
+    void intake.read('APPLIANCE_LABEL', false);
+  }, [open, labelScan, view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const accept = (files: ArrayLike<File> | null | undefined, sensitivity = 'STANDARD') => {
     if (view || busy) return;
     const { file, problem: issue } = pickSingleFile(files);
     setProblem(issue);
     if (file) void intake.upload(file, sensitivity);
   };
+  useEffect(() => {
+    if (!open || !resumeRecordId || !config || view || busy) return;
+    void intake.resume(resumeRecordId, 'Saved to Home Records. Say what it is and choose whether Cozy reads it.');
+    onResumeConsumed?.();
+  }, [open, resumeRecordId, config, view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!open || !seedFiles || !config || view || busy) return;
     accept(seedFiles);
@@ -59,7 +82,7 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
   else if (!config) body = intake.configFailed
     ? <p className="text-sm text-amber-950" role="alert">This could not be loaded. <button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>Reload the page</button></p>
     : <p className="text-sm text-slate-600" role="status">Loading…</p>;
-  else if (!view) body = <IntakePicker config={config} busy={busy === 'UPLOADING'} problem={problem} onFile={(file, sensitivity) => accept([file], sensitivity)} />;
+  else if (!view) body = <IntakePicker config={config} busy={busy === 'UPLOADING'} problem={problem} labelScan={labelScan} onFile={(file, sensitivity) => accept([file], sensitivity)} />;
   else if (view.state === 'DISCARDED') body = (
     <div className="space-y-3"><p className="text-sm text-slate-800" role="status">The file was removed. It stays in the Home Records trash for 30 days in case you change your mind.</p><button type="button" className={LINK} onClick={startOver}>Add another file</button></div>
   );
@@ -67,6 +90,7 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
     <div className="space-y-3"><p className="text-sm text-slate-800" role="status">Kept in your Home Records without being read. Nothing was added to your home.</p>
       <div className="flex flex-wrap gap-2"><button type="button" className={PRIMARY_LINK} onClick={() => askAbout(originalQuestion())}>Show it in my documents</button><button type="button" className={LINK} onClick={startOver}>Add another file</button></div></div>
   );
+  else if (view.state === 'UPLOADED' && labelScan && busy === 'READING') body = <p className="text-sm text-slate-700" role="status">Reading the label…</p>;
   else if (view.state === 'UPLOADED') body = (
     <IntakeReadStep presetKind={presetKind} key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} view={view} config={config} busy={busy === 'READING' || busy === 'SAVING'}
       onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => setKept(true)} onDiscard={() => void intake.discard()} />
@@ -95,12 +119,13 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
         onDragOver={(event) => { if (!view) { event.preventDefault(); setDragging(true); } }} onDragLeave={() => setDragging(false)} onDrop={onDrop} onPaste={onPaste}
       >
         <div className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-4 pr-16">
-          <DialogTitle className="text-lg font-semibold text-slate-950">Add a file to your home</DialogTitle>
-          <DialogDescription id="ask-intake-description" className="mt-1 text-sm text-slate-600">Add a document or photo. Cozy proposes the details; you decide what is added.</DialogDescription>
+          <DialogTitle className="text-lg font-semibold text-slate-950">{labelScan ? 'Scan an appliance label' : 'Add a file to your home'}</DialogTitle>
+          <DialogDescription id="ask-intake-description" className="mt-1 text-sm text-slate-600">{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : 'Add a document or photo. Cozy proposes the details; you decide what is added.'}</DialogDescription>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite" aria-busy={busy !== null}>
-          {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-intake-error>{error}</p>}
+          {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status" data-intake-notice>{notice}</p>}
           {body}
+          {error && <p ref={errorRef} className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-intake-error>{error}</p>}
           {view && view.state !== 'DISCARDED' && !kept && <IntakeProvenance view={view} onOpenOriginal={() => askAbout(originalQuestion())} />}
         </div>
       </DialogContent>

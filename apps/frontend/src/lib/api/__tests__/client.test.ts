@@ -34,8 +34,9 @@ describe('validateFile (via uploadDocument)', () => {
       type: 'application/pdf',
     });
 
-    // Mock fetch so the network request doesn't actually fire
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    // Mock fetch so the network request doesn't actually fire. Uploads go through request() like every other POST,
+    // so the CSRF token fetch and the upload both receive this response.
+    (global.fetch as jest.Mock).mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ success: true, data: {} }),

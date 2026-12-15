@@ -10,25 +10,42 @@ const PRIMARY = `${BUTTON} bg-emerald-950 text-white hover:bg-emerald-900`;
 const SECONDARY = `${BUTTON} border border-slate-300 bg-white text-slate-900 hover:bg-slate-50`;
 
 /** Step 1: choose a file. A file chooser is the main path; the camera, drop and paste are additions, never the only way (FR-INPUT-005). */
-export function IntakePicker({ config, busy, onFile, problem }: { config: AskIntakeConfig; busy: boolean; onFile: (file: File, sensitivity: string) => void; problem: string | null }) {
+export function IntakePicker({ config, busy, onFile, problem, labelScan = false }: { config: AskIntakeConfig; busy: boolean; onFile: (file: File, sensitivity: string) => void; problem: string | null; labelScan?: boolean }) {
   const chooser = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [sensitivity, setSensitivity] = useState('STANDARD');
-  const accept = config.acceptedTypes.join(',');
+  const accept = labelScan ? config.acceptedTypes.filter((type) => type.startsWith('image/')).join(',') : config.acceptedTypes.join(',');
   const take = (list: FileList | null, input: HTMLInputElement | null) => { const file = list?.[0]; if (input) input.value = ''; if (file) onFile(file, sensitivity); };
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Step 1 of 3 · Choose file</p>
-        <p className="mt-1 text-sm font-semibold text-slate-900">Your file is saved to Home Records first.</p>
-        <p className="mt-0.5 text-sm text-slate-600">Cozy won&apos;t read it until you review the next step and approve.</p>
-      </div>
+      {labelScan ? (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Step 1 of 2 · Photo of the label</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Photograph the appliance&apos;s rating plate or label.</p>
+          <p className="mt-0.5 text-sm text-slate-600">It is read on our own server, not by an AI service. You check the details before anything is added to your inventory.</p>
+        </div>
+      ) : (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Step 1 of 3 · Choose file</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Your file is saved to Home Records first.</p>
+          <p className="mt-0.5 text-sm text-slate-600">Cozy won&apos;t read it until you review the next step and approve.</p>
+        </div>
+      )}
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center" data-intake-dropzone>
-        <p className="text-sm font-semibold text-slate-900">Add a PDF or photo</p>
-        <p className="mt-1 text-xs text-slate-600">A warranty, receipt, insurance policy, inspection report, or an appliance label. Up to {formatBytes(config.maxBytes)}. You can also drop or paste a file here.</p>
+        <p className="text-sm font-semibold text-slate-900">{labelScan ? 'Add a photo of the label' : 'Add a PDF or photo'}</p>
+        <p className="mt-1 text-xs text-slate-600">{labelScan ? `A clear, straight-on photo works best. Up to ${formatBytes(config.maxBytes)}.` : `A warranty, receipt, insurance policy, inspection report, or an appliance label. Up to ${formatBytes(config.maxBytes)}. You can also drop or paste a file here.`}</p>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
-          <button type="button" className={PRIMARY} disabled={busy} onClick={() => chooser.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="h-4 w-4" aria-hidden="true" />}{busy ? 'Saving…' : 'Choose and save a file'}</button>
-          <button type="button" className={SECONDARY} disabled={busy} onClick={() => camera.current?.click()}><Camera className="h-4 w-4" aria-hidden="true" />Take and save a photo</button>
+          {labelScan ? (
+            <>
+              <button type="button" className={PRIMARY} disabled={busy} onClick={() => camera.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Camera className="h-4 w-4" aria-hidden="true" />}{busy ? 'Saving…' : 'Take a photo'}</button>
+              <button type="button" className={SECONDARY} disabled={busy} onClick={() => chooser.current?.click()}><FileUp className="h-4 w-4" aria-hidden="true" />Choose a photo</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className={PRIMARY} disabled={busy} onClick={() => chooser.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="h-4 w-4" aria-hidden="true" />}{busy ? 'Saving…' : 'Choose and save a file'}</button>
+              <button type="button" className={SECONDARY} disabled={busy} onClick={() => camera.current?.click()}><Camera className="h-4 w-4" aria-hidden="true" />Take and save a photo</button>
+            </>
+          )}
         </div>
         <input ref={chooser} type="file" accept={accept} className="sr-only" tabIndex={-1} aria-label="Choose a file to add" onChange={(event) => take(event.target.files, chooser.current)} />
         <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Take a photo to add" onChange={(event) => take(event.target.files, camera.current)} />
@@ -221,9 +238,23 @@ export function IntakeLabelReview({ view, busy, onSave, onConfirm, onReject }: {
   const draft = view.labelDraft!;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(draft.fields.map((field) => [field.key, field.value ?? ''])));
   const [name, setName] = useState('');
-  const dirty = draft.fields.some((field) => (values[field.key] ?? '') !== (field.value ?? ''));
+  const [roomId, setRoomId] = useState(draft.roomId ?? '');
+  const rooms = draft.rooms ?? [];
+  const roomChanged = roomId !== (draft.roomId ?? '');
+  const dirty = draft.fields.some((field) => (values[field.key] ?? '') !== (field.value ?? '')) || roomChanged;
   const empty = draft.fields.every((field) => !(values[field.key] ?? '').trim());
-  const save = () => onSave({ ...Object.fromEntries(draft.fields.map((field) => [field.key, values[field.key]?.trim() || null])), ...(name.trim() ? { name: name.trim() } : {}) });
+  const save = () => onSave({ ...Object.fromEntries(draft.fields.map((field) => [field.key, values[field.key]?.trim() || null])), ...(name.trim() ? { name: name.trim() } : {}), ...(roomChanged ? { roomId: roomId || null } : {}) });
+  // A barcode or SKU is rarely on a rating plate: shown when one was read, otherwise kept under "More details" instead of two empty boxes.
+  const isExtra = (key: string) => key === 'upc' || key === 'sku';
+  const field = (item: (typeof draft.fields)[number]) => {
+    const confidence = item.confidence === null ? null : confidenceLabel(item.confidence);
+    return (
+      <div key={item.key}><label className="text-sm font-semibold text-slate-900" htmlFor={`ask-intake-label-${item.key}`}>{item.label}{confidence ? <span className={`ml-2 text-xs font-normal ${confidence.low ? 'text-amber-800' : 'text-slate-600'}`}>{confidence.text}</span> : null}</label>
+        <input id={`ask-intake-label-${item.key}`} value={values[item.key] ?? ''} maxLength={160} onChange={(event) => setValues((current) => ({ ...current, [item.key]: event.target.value }))} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm" /></div>
+    );
+  };
+  const shown = draft.fields.filter((item) => !isExtra(item.key) || item.value);
+  const extra = draft.fields.filter((item) => isExtra(item.key) && !item.value);
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-700" role="status">Cozy read these details from the label. Check them against the photo. This is a draft; it is not in your inventory yet.</p>
@@ -231,19 +262,25 @@ export function IntakeLabelReview({ view, busy, onSave, onConfirm, onReject }: {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><label className="text-sm font-semibold text-slate-900" htmlFor="ask-intake-label-name">Name (optional)</label>
           <input id="ask-intake-label-name" value={name} maxLength={160} onChange={(event) => setName(event.target.value)} placeholder="For example, Water heater" className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm" /></div>
-        {draft.fields.map((field) => {
-          const confidence = field.confidence === null ? null : confidenceLabel(field.confidence);
-          return (
-            <div key={field.key}><label className="text-sm font-semibold text-slate-900" htmlFor={`ask-intake-label-${field.key}`}>{field.label}{confidence ? <span className={`ml-2 text-xs font-normal ${confidence.low ? 'text-amber-800' : 'text-slate-600'}`}>{confidence.text}</span> : null}</label>
-              <input id={`ask-intake-label-${field.key}`} value={values[field.key] ?? ''} maxLength={160} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm" /></div>
-          );
-        })}
+        {shown.map(field)}
+        {rooms.length > 0 && (
+          <div className="sm:col-span-2"><label className="text-sm font-semibold text-slate-900" htmlFor="ask-intake-label-room">Room</label>
+            <select id="ask-intake-label-room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              <option value="">No room yet</option>
+              {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+            </select></div>
+        )}
       </div>
+      {extra.length > 0 && (
+        <details className="rounded-xl border border-slate-200 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold text-slate-900">More details (barcode, SKU)</summary>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">{extra.map(field)}</div></details>
+      )}
       <div className="flex flex-wrap gap-2">
         {(dirty || name.trim()) && <button type="button" className={SECONDARY} disabled={busy} onClick={save}>Save changes</button>}
         <button type="button" className={PRIMARY} disabled={busy || dirty || Boolean(name.trim()) || empty} onClick={onConfirm} title={dirty || name.trim() ? 'Save your changes first' : undefined}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}Add to inventory</button>
         <button type="button" className={SECONDARY} disabled={busy} onClick={onReject}>Reject</button>
       </div>
+      {(dirty || name.trim()) && <p className="text-xs text-slate-600">Save your changes, then add it to your inventory.</p>}
     </div>
   );
 }

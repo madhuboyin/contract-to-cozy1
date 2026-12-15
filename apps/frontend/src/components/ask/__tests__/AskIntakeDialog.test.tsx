@@ -391,6 +391,8 @@ describe('ComposerIntakeButton', () => {
   });
 });
 
+function freshMocks() { for (const mock of Object.values(mocks)) mock.mockReset(); mocks.getAskIntakeConfig.mockResolvedValue({ success: true, data: config() }); }
+
 describe('intake presentation', () => {
   it('only allows adding once a needed detail is decided and none is missing', () => {
     const base = view({ candidates: [candidate({ reviewStatus: 'PENDING' })] });
@@ -412,5 +414,77 @@ describe('intake presentation', () => {
     expect(intakeFailureMessage(new Error('HTTP Error: 500'), 'fallback')).toBe('fallback');
     expect(pickSingleFile([pdf(), pdf()]).problem).toBe('Add one file at a time.');
     expect(pickSingleFile([]).file).toBeNull();
+  });
+
+  // UI review 2026-12-15: raw server or proxy text ("Network error. Please check your connection.", "upstream failures", "No token
+  // provided") reached the person; only a request they can fix shows the server's own sentence.
+  it('never shows raw server, proxy or sign-in text; a fixable request keeps its own sentence', () => {
+    const failure = (message: string, status: number | string, code?: string) => Object.assign(new Error(message), { status, ...(code ? { payload: { error: { code } } } : {}) });
+    expect(intakeFailureMessage(failure('Network error. Please check your connection.', 'NETWORK'), 'step default')).toBe('step default');
+    expect(intakeFailureMessage(failure('Invalid server response format (502)', 502), 'step default')).toBe('step default');
+    expect(intakeFailureMessage(failure('Document analysis is temporarily unavailable due to upstream failures.', 503, 'AI_CIRCUIT_OPEN'), 'step default')).toMatch(/^Cozy can’t read files right now. Your file is saved/);
+    expect(intakeFailureMessage(failure('Failed to analyze document with AI service.', 503, 'AI_UPSTREAM_ERROR'), 'step default')).toMatch(/Your file is saved/);
+    expect(intakeFailureMessage(failure('No token provided', 401, 'NO_TOKEN'), 'step default')).toMatch(/sign-in has expired/);
+    expect(intakeFailureMessage(failure('No token provided', 401), 'step default')).toBe('step default');
+    expect(intakeFailureMessage(failure('Choose a type for this file.', 400), 'step default')).toBe('Choose a type for this file.');
+  });
+
+  it('shows a failure next to the step it belongs to, after the step, not at the top of a scrolled dialog', async () => {
+    freshMocks();
+    mocks.uploadAskIntakeFile.mockResolvedValue(ok(view()));
+    mocks.analyzeAskIntake.mockRejectedValue(Object.assign(new Error('x'), { status: 503, payload: { error: { code: 'AI_UPSTREAM_ERROR' } } }));
+    renderDialog();
+    await upload();
+    fireEvent.click(await screen.findByLabelText(/I understand this file will be sent/));
+    fireEvent.click(screen.getByRole('button', { name: 'Read this file' }));
+    const alert = await screen.findByText(/Cozy can’t read files right now/);
+    const readButton = screen.getByRole('button', { name: 'Read this file' });
+    expect(readButton.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('adding a file that is already kept opens that file where it was left instead of a dead end', async () => {
+    freshMocks();
+    mocks.uploadAskIntakeFile.mockRejectedValue(Object.assign(new Error('This exact file already exists in Home Records.'), { status: 409, payload: { error: { code: 'PROPERTY_RECORD_DUPLICATE_CONTENT', details: { recordId: 'rec-old', versionId: 'v', versionNumber: 1 } } } }));
+    mocks.getAskIntake.mockResolvedValue(ok(view({ recordId: 'rec-old' })));
+    renderDialog();
+    await upload();
+    expect(await screen.findByText(/already in your Home Records, so Cozy picked it up where you left off/)).toBeInTheDocument();
+    expect(mocks.getAskIntake).toHaveBeenCalledWith('home-1', 'rec-old');
+    expect(screen.getByRole('button', { name: 'Read this file' })).toBeInTheDocument();
+    expect(screen.queryByText(/This exact file is already in your Home Records\./)).toBeNull();
+  });
+
+  it('a chat file saved to Home Records opens at the reading step, with no second upload', async () => {
+    freshMocks();
+    mocks.getAskIntake.mockResolvedValue(ok(view({ recordId: 'record-1' })));
+    const consumed = jest.fn();
+    render(<AskInlineContext.Provider value={{ launch, openExecution: jest.fn() }}><AskIntakeDialog open onOpenChange={jest.fn()} propertyId="home-1" resumeRecordId="record-1" onResumeConsumed={consumed} /></AskInlineContext.Provider>);
+    expect(await screen.findByText(/Saved to Home Records. Say what it is and choose whether Cozy reads it/)).toBeInTheDocument();
+    expect(mocks.getAskIntake).toHaveBeenCalledWith('home-1', 'record-1');
+    expect(mocks.uploadAskIntakeFile).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Read this file' })).toBeInTheDocument();
+    expect(consumed).toHaveBeenCalled();
+  });
+
+  it('"Scan an appliance label" asks for a photo, reads it on our server at once with no AI acknowledgement, and lets the person pick a room', async () => {
+    freshMocks();
+    const photo = view({ provenance: { ...view().provenance, original: { ...view().provenance.original, mimeType: 'image/jpeg', fileName: 'label.jpg' } } });
+    const draft = view({ state: 'REVIEW', kind: 'APPLIANCE_LABEL', labelDraft: { id: 'd1', status: 'DRAFT', itemId: null, roomId: null, rooms: [{ id: 'room-b', name: 'Basement' }],
+      fields: [{ key: 'manufacturer', label: 'Brand', value: 'Rheem', confidence: 0.9 }, { key: 'upc', label: 'Barcode (UPC)', value: null, confidence: null }] } });
+    mocks.uploadAskIntakeFile.mockResolvedValue(ok(photo));
+    mocks.analyzeAskIntake.mockResolvedValue(ok(draft));
+    mocks.updateAskIntakeLabel.mockResolvedValue(ok({ ...draft, labelDraft: { ...draft.labelDraft!, roomId: 'room-b' } }));
+    render(<AskInlineContext.Provider value={{ launch, openExecution: jest.fn() }}><AskIntakeDialog open onOpenChange={jest.fn()} propertyId="home-1" presetKind="APPLIANCE_LABEL" /></AskInlineContext.Provider>);
+    expect(await screen.findByText('Scan an appliance label')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Choose a file to add')).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
+    fireEvent.change(screen.getByLabelText('Choose a file to add'), { target: { files: [new File(['x'], 'label.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(mocks.analyzeAskIntake).toHaveBeenCalledWith('home-1', 'rec-1', { kind: 'APPLIANCE_LABEL', acknowledgedProcessing: false, inspection: undefined }));
+    expect(await screen.findByLabelText('Room')).toBeInTheDocument();
+    expect(screen.getByText('More details (barcode, SKU)')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Room'), { target: { value: 'room-b' } });
+    expect(screen.getByRole('button', { name: 'Add to inventory' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(mocks.updateAskIntakeLabel).toHaveBeenCalledWith('home-1', 'rec-1', expect.objectContaining({ roomId: 'room-b' })));
   });
 });

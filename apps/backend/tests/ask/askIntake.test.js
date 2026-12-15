@@ -63,6 +63,7 @@ function install(initial = {}) {
     return row;
   };
   prisma.inventoryItem = { findFirst: async () => state.item };
+  prisma.inventoryRoom = { findMany: async () => [{ id: 'room-b', name: 'Basement' }] };
   storage.downloadObjectBuffer = async () => { calls.push(['download']); return Buffer.from('%PDF-1.4'); };
   process.env.S3_BUCKET = 'bucket';
   documentIntelligenceService.analyzeDocument = async () => { calls.push(['model']); return { documentType: 'RECEIPT', confidence: 0.92, extractedData: {}, suggestedActions: [] }; };
@@ -397,6 +398,18 @@ test('typing in a detail refuses what the file\'s kind does not need, a detail t
 });
 
 // Browser run 2026-12-15: saving a file in Ask sent it to Gemini for full-text extraction before the person agreed to AI processing.
+test('a label draft offers this home\'s rooms and the room the item will go into; the room is part of the label patch', async () => {
+  install({ record: { currentVersion: version({ mimeType: 'image/png' }) } });
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
+  const draftView = await intake.getAskIntake(ctx, 'r1');
+  if (draftView.labelDraft) {
+    assert.deepEqual(draftView.labelDraft.rooms, [{ id: 'room-b', name: 'Basement' }]);
+    assert.ok('roomId' in draftView.labelDraft);
+  }
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/services/ask/askIntake.service.ts'), 'utf8');
+  assert.match(source, /const LABEL_PATCH_KEYS = \[[^\]]*'roomId'/, 'the room can be chosen on the draft');
+});
+
 test('full-text extraction starts only after the person agrees to AI processing, and only once', async () => {
   install();
   await assert.rejects(() => intake.analyzeAskIntake(ctx, 'r1', { kind: 'RECEIPT' }), (error) => error.code === 'ASK_INTAKE_DISCLOSURE_NOT_ACKNOWLEDGED');

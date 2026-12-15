@@ -18,7 +18,7 @@ describe('chat attachment helpers (MM-002)', () => {
     expect(preflightProblem({ name: 'photo', size: 1000, type: 'image/heif' })).toMatch(/HEIC/);
   });
   it('says what a state means and when the file goes away', () => {
-    expect(stateLabel('READY')).toMatch(/Ask about it/);
+    expect(stateLabel('READY')).toBe('Ready'); // the banner after adding says to ask about it; the card does not repeat it
     expect(stateLabel('FAILED')).toMatch(/Could not/);
     const now = new Date('2026-11-25T12:00:00Z');
     expect(expiresLabel('2026-11-26T12:00:00Z', now)).toBe('Removed automatically in about 24 hours');

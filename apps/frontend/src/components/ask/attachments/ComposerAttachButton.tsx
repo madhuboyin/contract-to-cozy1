@@ -4,17 +4,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/api/client';
+import { SENSITIVITY_CHOICES } from '@/components/ask/intake/intakePresentation';
 import { CHAT_ATTACHMENT_ACCEPT, expiresLabel, formatFileSize, preflightProblem, stateLabel, typeLabel, type ChatAttachment } from '@/features/ask/chatAttachments';
 
+const PRIMARY = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-800 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600';
 const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:opacity-50';
 
 interface Pending { key: string; file: File; error: string | null; busy: boolean; previewUrl: string | null }
 
 /**
  * MM-001/002: add a photo or PDF to this conversation only. It shows the file's preview, type and size, its state, and lets the person remove it or retry a failed upload.
- * It is kept for a day at most and is not saved to Home Records unless the person separately reviews and confirms promotion. Nothing is read until the person asks.
+ * It is kept for a day at most and is not saved to Home Records unless the person separately confirms. Nothing is read until the person asks.
+ *
+ * Saving a chat file to Home Records is the same flow as "Save a file to Home Records" (UI review 2026-12-15, item 5): the person says who can see it,
+ * the file is kept as an unread record exactly as Add a file keeps one, and the Add a file steps take over (what it is, agreement to reading, reading, review).
+ * There is no second form with its own document-type list.
  */
-export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false, open: controlledOpen, onOpenChange, hideTrigger = false, returnFocusRef, onCountChange }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; returnFocusRef?: React.RefObject<HTMLElement | null>; onCountChange?: (count: number) => void }) {
+export function ComposerAttachButton({ propertyId, candidateId, buyerMode = false, sessionId, disabled, embedded = false, open: controlledOpen, onOpenChange, hideTrigger = false, returnFocusRef, onCountChange, onContinueInHomeRecords }: { propertyId: string | undefined; candidateId?: string; buyerMode?: boolean; sessionId?: string; disabled?: boolean; embedded?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; returnFocusRef?: React.RefObject<HTMLElement | null>; onCountChange?: (count: number) => void;
+  /** Hands a saved chat file to the Add a file steps. Without it, saving still keeps the file and says so. */
+  onContinueInHomeRecords?: (recordId: string) => void }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
   const setOpen = (next: boolean) => { if (onOpenChange) onOpenChange(next); else setUncontrolledOpen(next); };
@@ -26,10 +34,8 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
   const [status, setStatus] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [promoting, setPromoting] = useState<ChatAttachment | null>(null);
-  const [promotionTitle, setPromotionTitle] = useState('');
-  const [recordType, setRecordType] = useState('');
-  const [sensitivity, setSensitivity] = useState<'STANDARD' | 'PERSONAL' | 'FINANCIAL' | 'INSURANCE' | 'CLAIM' | 'SECURITY' | 'LEGAL'>('STANDARD');
-  const [visibility, setVisibility] = useState<'HOUSEHOLD' | 'OWNER_ONLY'>('HOUSEHOLD');
+  const [sensitivity, setSensitivity] = useState('STANDARD');
+  const [saving, setSaving] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -105,14 +111,19 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
       await load();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'The file could not be removed. Try again.'); }
   };
+  // Kept as Add a file keeps a file: type Other until it is read, the household can see it, the title is the file's name in words.
   const promote = async () => {
-    if (!promoting || !recordType || !promotionTitle.trim()) return;
+    if (!promoting || saving) return;
+    setSaving(true); setError(null);
     try {
-      const response = await api.promoteAskAttachment(promoting.id, { confirmed: true, title: promotionTitle.trim(), recordType, sensitivity, visibility });
-      if (!response.success) throw new Error(response.message || 'The file could not be saved to Home Records.');
+      const response = await api.promoteAskAttachment(promoting.id, { confirmed: true, title: readableTitle(promoting.fileName), recordType: 'OTHER', sensitivity, visibility: 'HOUSEHOLD' });
+      if (!response.success || !response.data) throw new Error(response.message || 'The file could not be saved to Home Records.');
+      setPromoting(null);
+      if (onContinueInHomeRecords) { onContinueInHomeRecords(response.data.recordId); return; }
       setStatus(`${promoting.fileName} saved to Home Records. Its chat copy will still be removed on schedule.`);
-      setPromoting(null); setPromotionTitle(''); setRecordType(''); await load();
+      await load();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'The file could not be saved to Home Records.'); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -158,13 +169,17 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
               </li>
             ))}
             {(files ?? []).map((file) => (
-              <li key={file.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
-                <span className="grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-xs text-slate-600" aria-hidden="true">{typeLabel(file.type) === 'PDF' ? 'PDF' : 'Photo'}</span>
-                <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-medium text-slate-900">{file.fileName}</span>
-                  <span className="block text-slate-600">{typeLabel(file.type)} · {formatFileSize(file.sizeBytes)} · {stateLabel(file.state)}</span>
-                  <span className="block text-xs text-slate-500">{expiresLabel(file.deleteAfter)}</span></span>
-                <span className="flex flex-wrap gap-2">
-                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setPromotionTitle(file.fileName.replace(/\.[^.]+$/, '')); setRecordType(''); setSensitivity('STANDARD'); setVisibility('HOUSEHOLD'); }}>Save to Home Records</button>}
+              // Name and details get the full width; the actions sit on their own row, so a long file name is never cut to a few characters
+              // and the status no longer wraps over six lines beside two wide buttons (UI review 2026-12-15).
+              <li key={file.id} className="space-y-2 px-3 py-3">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-xs text-slate-600" aria-hidden="true">{typeLabel(file.type) === 'PDF' ? 'PDF' : 'Photo'}</span>
+                  <span className="min-w-0 flex-1 text-sm"><span className="block break-all font-medium text-slate-900">{file.fileName}</span>
+                    <span className="block text-slate-600">{typeLabel(file.type)} · {formatFileSize(file.sizeBytes)} · {stateLabel(file.state)} <span className="text-xs text-slate-500">· {expiresLabel(file.deleteAfter)}</span></span></span>
+                </div>
+                <span className="flex flex-wrap justify-end gap-2">
+                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setSensitivity('STANDARD'); }}>Save to Home Records</button>}
+                  {file.scopeKind === 'PROPERTY' && file.promotedRecordId && onContinueInHomeRecords && <button type="button" className={BUTTON} onClick={() => onContinueInHomeRecords(file.promotedRecordId as string)} aria-label={`Continue with ${file.fileName} in Home Records`}>Continue in Home Records</button>}
                   <button type="button" className={BUTTON} onClick={() => void remove(file)} aria-label={`Remove ${file.fileName}`}>Remove</button>
                 </span>
               </li>
@@ -172,15 +187,13 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
           </ul>
           {promoting && (
             <section className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3" aria-label={`Save ${promoting.fileName} to Home Records`}>
-              <p className="text-sm font-semibold text-slate-900">Review before saving</p>
-              <p className="text-xs text-slate-600">This creates a separate Home Record visible to your household. Removing the chat copy later will not remove that record.</p>
-              <label className="block text-sm font-medium text-slate-800">Title<input className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={promotionTitle} onChange={(event) => setPromotionTitle(event.target.value)} /></label>
-              <label className="block text-sm font-medium text-slate-800">Document type<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={recordType} onChange={(event) => setRecordType(event.target.value)}><option value="">Choose a type</option><option value="WARRANTY">Warranty</option><option value="RECEIPT">Receipt</option><option value="INSPECTION_REPORT">Inspection report</option><option value="INVOICE">Invoice</option><option value="CONTRACT">Contract</option><option value="PERMIT">Permit</option><option value="INSURANCE_POLICY">Insurance policy</option><option value="PHOTO">Photo</option><option value="OTHER">Other</option></select></label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block text-sm font-medium text-slate-800">Sensitivity<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={sensitivity} onChange={(event) => setSensitivity(event.target.value as typeof sensitivity)}><option value="STANDARD">Standard</option><option value="PERSONAL">Personal</option><option value="FINANCIAL">Financial</option><option value="INSURANCE">Insurance</option><option value="CLAIM">Claim</option><option value="SECURITY">Security</option><option value="LEGAL">Legal</option></select></label>
-                <label className="block text-sm font-medium text-slate-800">Visibility<select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="HOUSEHOLD">Household</option><option value="OWNER_ONLY">Owner only</option></select></label>
-              </div>
-              <div className="flex gap-2"><button type="button" className={BUTTON} disabled={!recordType || !promotionTitle.trim()} onClick={() => void promote()}>Confirm and save</button><button type="button" className={BUTTON} onClick={() => setPromoting(null)}>Cancel</button></div>
+              <p className="text-sm font-semibold text-slate-900">Save {promoting.fileName} to Home Records</p>
+              <p className="text-xs text-slate-600">It is kept as a separate record; removing the chat copy later will not remove that record. Next you can say what it is and choose whether Cozy reads it.</p>
+              <label className="block text-sm font-medium text-slate-800">Who can see this file
+                <select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={sensitivity} onChange={(event) => setSensitivity(event.target.value)}>
+                  {SENSITIVITY_CHOICES.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}: {choice.hint}</option>)}
+                </select></label>
+              <div className="flex flex-wrap gap-2"><button type="button" className={PRIMARY} disabled={saving} onClick={() => void promote()}>{saving ? 'Saving…' : onContinueInHomeRecords ? 'Save and continue' : 'Save'}</button><button type="button" className={BUTTON} disabled={saving} onClick={() => setPromoting(null)}>Cancel</button></div>
             </section>
           )}
           {files !== null && !files.length && !pending.length && <p className="text-sm text-slate-700">No files in this conversation yet.</p>}
@@ -195,4 +208,10 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
       </Dialog>
     </>
   );
+}
+
+/** "receipt_dishwasher_purchase_2026.jpg" → "receipt dishwasher purchase 2026": the record's title reads as words. */
+export function readableTitle(fileName: string): string {
+  const words = fileName.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (words || 'Saved file').slice(0, 240);
 }

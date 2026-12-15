@@ -127,6 +127,17 @@ test('confirmDraftToInventoryItem creates the item, marks the draft CONFIRMED, a
   assert.deepEqual(lifespanRecalcCalls, [item.id]);
 });
 
+test('confirmDraftToInventoryItem puts the item in the room chosen on the draft, as bulkConfirm does', async () => {
+  draftForFind = draft({ roomId: 'room-b' });
+  itemCreateCalls.length = 0;
+  await service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1');
+  assert.equal(itemCreateCalls[0].roomId, 'room-b');
+  draftForFind = draft();
+  itemCreateCalls.length = 0;
+  await service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1');
+  assert.equal(itemCreateCalls[0].roomId, null, 'no room chosen stays no room');
+});
+
 test('confirmDraftToInventoryItem rejects a draft that is not in DRAFT state, with no side effects', async () => {
   draftForFind = draft({ status: 'CONFIRMED' });
   itemCreateCalls.length = 0;

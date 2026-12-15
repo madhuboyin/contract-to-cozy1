@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 import type { AskIntakeConfig, AskIntakeKind, AskIntakeView } from '@/features/ask/types';
-import { askServiceIsPaused } from '../workspace/support';
+import { askFailureCode, askServiceIsPaused } from '../workspace/support';
 import { intakeFailureMessage } from './intakePresentation';
 
 export type AskIntakeBusy = 'UPLOADING' | 'READING' | 'SAVING' | null;
@@ -18,6 +18,7 @@ export function useAskIntake(propertyId: string | undefined, enabled: boolean) {
   const [busy, setBusy] = useState<AskIntakeBusy>(null);
   const [error, setError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -31,15 +32,21 @@ export function useAskIntake(propertyId: string | undefined, enabled: boolean) {
     return () => { cancelled = true; };
   }, [enabled, config]);
 
-  const run = useCallback(async (kind: Exclude<AskIntakeBusy, null>, fallback: string, work: () => Promise<{ success: boolean; data?: AskIntakeView; message?: string }>): Promise<AskIntakeView | null> => {
+  const run = useCallback(async (
+    kind: Exclude<AskIntakeBusy, null>, fallback: string, work: () => Promise<{ success: boolean; data?: AskIntakeView; message?: string }>,
+    recover?: (caught: unknown) => Promise<AskIntakeView | null>,
+  ): Promise<AskIntakeView | null> => {
     setBusy(kind);
     setError(null);
+    setNotice(null);
     try {
       const response = await work();
       if (!response.success || !response.data) throw new Error(response.message || fallback);
       if (mounted.current) setView(response.data);
       return response.data;
     } catch (caught) {
+      const recovered = recover ? await recover(caught).catch(() => null) : null;
+      if (recovered) return recovered;
       if (askServiceIsPaused(caught)) { if (mounted.current) setPaused(true); } else if (mounted.current) setError(intakeFailureMessage(caught, fallback));
       return null;
     } finally {
@@ -47,12 +54,34 @@ export function useAskIntake(propertyId: string | undefined, enabled: boolean) {
     }
   }, []);
 
-  const upload = useCallback((file: File, sensitivity: string) => propertyId
-    ? run('UPLOADING', 'The file could not be added. Try again.', () => api.uploadAskIntakeFile(propertyId, file, sensitivity))
+  // The same file added again is the one already kept: open it where it was left (unread, in review, done) instead of a dead end
+  // ("This exact file is already in your Home Records", browser run 2026-12-15). The server only names a record this person can see.
+  const resumeDuplicate = useCallback(async (caught: unknown): Promise<AskIntakeView | null> => {
+    if (!propertyId || askFailureCode(caught) !== 'PROPERTY_RECORD_DUPLICATE_CONTENT') return null;
+    const recordId = (caught as { payload?: { error?: { details?: { recordId?: unknown } } } }).payload?.error?.details?.recordId;
+    if (typeof recordId !== 'string') return null;
+    const response = await api.getAskIntake(propertyId, recordId);
+    if (!response.success || !response.data || !mounted.current) return null;
+    setView(response.data);
+    setNotice('This file is already in your Home Records, so Cozy picked it up where you left off.');
+    return response.data;
+  }, [propertyId]);
+
+  /** Opens a file already in Home Records where it was left (a chat file just saved, or one closed before it was read). */
+  const resume = useCallback((recordId: string, notice?: string) => propertyId
+    ? run('UPLOADING', 'That file could not be opened. Try again.', async () => {
+      const response = await api.getAskIntake(propertyId, recordId);
+      if (response.success && notice) setNotice(notice);
+      return response;
+    })
     : Promise.resolve(null), [propertyId, run]);
 
+  const upload = useCallback((file: File, sensitivity: string) => propertyId
+    ? run('UPLOADING', 'The file could not be added. Try again.', () => api.uploadAskIntakeFile(propertyId, file, sensitivity), resumeDuplicate)
+    : Promise.resolve(null), [propertyId, run, resumeDuplicate]);
+
   const read = useCallback((kind: AskIntakeKind | 'AUTO', acknowledgedProcessing: boolean, inspection?: { reportType: string; inspectionDate: string }) => (propertyId && view)
-    ? run('READING', 'The file could not be read. Try again, or keep it without reading.', () => api.analyzeAskIntake(propertyId, view.recordId, { kind, acknowledgedProcessing, inspection }))
+    ? run('READING', 'The file could not be read just now. Your file is saved; try again, or keep it without reading.', () => api.analyzeAskIntake(propertyId, view.recordId, { kind, acknowledgedProcessing, inspection }))
     : Promise.resolve(null), [propertyId, view, run]);
 
   const reviewCandidate = useCallback((candidateId: string, action: 'CONFIRM' | 'CORRECT' | 'REJECT', value?: string) => (propertyId && view)
@@ -83,7 +112,7 @@ export function useAskIntake(propertyId: string | undefined, enabled: boolean) {
     ? run('SAVING', 'The file could not be removed. Try again.', () => api.discardAskIntake(propertyId, view.recordId))
     : Promise.resolve(null), [propertyId, view, run]);
 
-  const reset = useCallback(() => { setView(null); setError(null); setBusy(null); }, []);
+  const reset = useCallback(() => { setView(null); setError(null); setBusy(null); setNotice(null); }, []);
 
-  return { config, configFailed, view, busy, error, paused, upload, read, reviewCandidate, supplyDetail, addToHome, saveLabel, confirmLabel, rejectLabel, discard, reset, clearError: () => setError(null), setError };
+  return { config, configFailed, view, busy, error, notice, paused, upload, resume, read, reviewCandidate, supplyDetail, addToHome, saveLabel, confirmLabel, rejectLabel, discard, reset, clearError: () => setError(null), setError };
 }
