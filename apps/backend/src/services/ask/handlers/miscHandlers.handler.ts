@@ -31,6 +31,7 @@ import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, G
 import { inventoryAddItemAction, inventoryShowAllAction } from './inventoryAskActions';
 import { warrantyContextVersion } from '../suggestedActions/domainVersions';
 import { staleSuggestedActionResult } from '../suggestedActions/staleSuggestedActionResult';
+import { isWarrantyAddRequest, matchItemsForWarranty, warrantyAddItemPhrase, warrantyAddSeedFromMessage } from '../support/warrantyAdd';
 import { EVENT_ADD_MESSAGE, EVIDENCE_ATTACH_TARGET_TYPES, type EvidenceAttachTargetType, eventAddResult, evidenceAttachResult, WARRANTY_ADD_MESSAGE, warrantyAddResult } from '../handlers/homeRecordWrites.handler';
 import { hvacDecisionStartResult } from '../handlers/hvacDecision.handler';
 import { extractMaintenanceCompletionInput, maintenanceCompletionMatch, maintenanceMonitorSubject, maintenanceTaskCompleteResult, maintenanceTaskUpdateResult, maintenanceTaskVersion, maintenanceWorkflowVersion } from '../handlers/maintenance.handler';
@@ -1227,10 +1228,50 @@ registerCapabilityHandler('capture.warranty.confirm', async (envelope) => {
     && envelope.launchContext.surface !== 'ASK_REFRESH'
     && envelope.message === WARRANTY_ADD_MESSAGE;
   const itemId = envelope.launchContext?.entityType === 'INVENTORY_ITEM' && typeof envelope.launchContext.entityId === 'string' ? envelope.launchContext.entityId : null;
-  return declaredAddAction
-    ? warrantyAddResult(envelope.userId, envelope.propertyId!, envelope.launchContext?.sourceExecutionId ?? null, itemId)
-    : captureNotDirectlyRoutableResult('warranty');
+  if (declaredAddAction) return warrantyAddResult(envelope.userId, envelope.propertyId!, envelope.launchContext?.sourceExecutionId ?? null, itemId);
+  // FRD 1.605: a typed add opens the same form. It never replays on refresh, and nothing is saved before the review is confirmed.
+  if (envelope.launchContext?.surface !== 'ASK_REFRESH' && isWarrantyAddRequest(envelope.message ?? '')) return typedWarrantyAddResult(envelope.userId, envelope.propertyId!, envelope.message ?? '');
+  return captureNotDirectlyRoutableResult('warranty');
 });
+
+/**
+ * A typed warranty add. With no item named, it opens the whole-home plan form, as the warranty list's own add action does (FRD §13 ruling 5: an item's
+ * warranty is recorded for that item). With an item named, it opens that item's form when exactly one recorded item matches, asks which when several
+ * do, and says so when none does. Only stated values are pre-filled.
+ */
+export async function typedWarrantyAddResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
+  const seed = warrantyAddSeedFromMessage(message);
+  const { homePlan, ...values } = seed;
+  const phrase = homePlan ? null : warrantyAddItemPhrase(message);
+  if (!phrase) return warrantyAddResult(userId, propertyId, null, null, values);
+  const access = await ensurePropertyAccess(userId, propertyId);
+  if (access.role === HouseholdRole.VIEWER) return warrantyAddResult(userId, propertyId, null, null, values);
+  const items = await prisma.inventoryItem.findMany({ where: { propertyId }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 500 });
+  const matches = matchItemsForWarranty(phrase, items);
+  if (matches.length === 1) return warrantyAddResult(userId, propertyId, null, matches[0].id, values);
+  const addPlan = { id: 'add-warranty', label: 'Record home warranty plan', interactionType: 'START_WORKFLOW' as const, message: WARRANTY_ADD_MESSAGE, operationId: 'CAPTURE_WARRANTY_CONFIRM', style: 'SECONDARY' as const };
+  if (matches.length === 0) {
+    return {
+      status: 'NOT_APPLICABLE', reasonCode: 'WARRANTY_ADD_ITEM_NOT_FOUND',
+      blocks: [{
+        type: 'SUMMARY', id: 'warranty-add-item-not-found', title: `No item called “${phrase}” is recorded`,
+        body: 'A warranty for one appliance or system is recorded on that item, so add the item first, or name it as it appears in your inventory. A whole-home warranty plan can be recorded now. Nothing has been saved.',
+        tone: 'CAUTION', actions: [addPlan],
+      }],
+      suggestions: [],
+    };
+  }
+  return {
+    status: 'NEEDS_ENTITY', reasonCode: 'WARRANTY_ADD_ITEM_AMBIGUOUS',
+    blocks: [{
+      type: 'SUMMARY', id: 'warranty-add-item-choice', title: `Which ${phrase} is the warranty for?`,
+      body: `Several recorded items match: ${matches.slice(0, 8).map((item) => item.name).join(', ')}${matches.length > 8 ? ', and more' : ''}. Reply with the item's full name. Nothing has been saved.`,
+      tone: 'DEFAULT', actions: [],
+    }],
+    ...durableFreeTextClarification('CAPTURE_WARRANTY_CONFIRM', `Which ${phrase} is the warranty for? Use its full name.`),
+    suggestions: [],
+  };
+}
 
 // Phase 3 evidence-upload add slice (design approved 2026-09-22): a homeowner-initiated evidence attach, reached
 // only from the declared "Attach evidence" control on a HomeEvent's inline detail. Unlike CAPTURE_EVIDENCE_CONFIRM's

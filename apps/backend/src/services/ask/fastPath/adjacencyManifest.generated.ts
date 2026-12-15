@@ -111,8 +111,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "WARRANTY_LOOKUP": {
-  "CAPABILITY_DISCOVERY": [
-   "Add a warranty to my home record"
+  "CAPTURE_WARRANTY_CONFIRM": [
+   "Add a warranty to my home record",
+   "Record a warranty in my home record"
   ],
   "CLAIM_FILE": [
    "File a claim for my broken furnace"

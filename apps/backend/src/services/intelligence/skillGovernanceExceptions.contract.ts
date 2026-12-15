@@ -65,7 +65,7 @@ export interface SkillGovernanceException {
 /** Entry paths each class may declare. A record may not declare a path outside its class. */
 export const SKILL_GOVERNANCE_ALLOWED_ENTRY_PATHS: Readonly<Record<SkillGovernanceExceptionClass, readonly SkillGovernanceEntryPath[]>> = Object.freeze({
   INTENTIONAL_PLATFORM: ['ORCHESTRATOR_BOUNDARY', 'MESSAGE_ROUTING'],
-  INTERNAL_CAPTURE: ['PROGRAMMATIC_CAPTURE'],
+  INTERNAL_CAPTURE: ['PROGRAMMATIC_CAPTURE', 'DECLARED_ACTION', 'DETERMINISTIC_TYPED_ROUTE'],
   LAUNCH_ONLY: ['LAUNCH_CONTEXT'],
   DETERMINISTIC_TYPED_READ: ['DETERMINISTIC_TYPED_ROUTE', 'LAUNCH_CONTEXT'],
   GOVERNED_INTERNAL_COMMAND: ['DECLARED_ACTION', 'DETERMINISTIC_TYPED_ROUTE'],
@@ -113,12 +113,31 @@ register([
   'CAPTURE_EVENT_CONFIRM',
   'CAPTURE_EVIDENCE_CONFIRM',
   'CAPTURE_FACT_CONFIRM',
-  'CAPTURE_WARRANTY_CONFIRM',
 ], {
   classification: 'INTERNAL_CAPTURE',
   reason: 'Child confirmation card created programmatically by conversational capture from an extracted candidate; never proposed from a raw homeowner message. Added to the carve-out after a production boot crash (2026-09-13).',
   governingReference: 'services/ask/conversationalUnderstanding/conversationalCapture.ts; ' + IW_CONF,
   allowedEntryPaths: ['PROGRAMMATIC_CAPTURE'],
+  equivalentControls: ['CAPABILITY_GUARD', 'CONFIRMATION'],
+});
+
+// Commands with a declared action and the typed request it stands for: insurance policy add/edit/delete (cda35ea0, FRD 1.603, DET_COVERAGE_COMMAND_02)
+// and SU-55 record linking (DET_INVENTORY_ITEM_RECORD_LINK_01).
+register(['COVERAGE_COMMAND', 'INVENTORY_ITEM_RECORD_LINK'], {
+  classification: 'GOVERNED_INTERNAL_COMMAND',
+  reason: 'Homeowner command excluded from fuzzy message routing, reached from a server-declared action or a deterministic typed request; every write is confirmation-gated through its domain-command entry.',
+  governingReference: IW_CONF + '; ' + COVERAGE_MATRIX + '; services/ask/support/insurancePolicyCommand.ts; record-link parser',
+  allowedEntryPaths: ['DECLARED_ACTION', 'DETERMINISTIC_TYPED_ROUTE'],
+  equivalentControls: ['CAPABILITY_GUARD', 'CONFIRMATION', 'DECLARED_ACTION_ALLOWLIST'],
+});
+
+// The warranty capture also has a user-started add: the list's "Record home warranty plan" and an item's "Record warranty" actions, and (FRD 1.605) the
+// typed request they stand for. Every path opens the same form, then a review the person confirms.
+register(['CAPTURE_WARRANTY_CONFIRM'], {
+  classification: 'INTERNAL_CAPTURE',
+  reason: 'Confirmation card created by conversational capture from an extracted candidate, or a user-started add from a declared add action or a deterministic typed add request (FRD 1.605). Excluded from fuzzy routing; every path ends in a review the person confirms.',
+  governingReference: 'services/ask/conversationalUnderstanding/conversationalCapture.ts; services/ask/support/warrantyAdd.ts; ' + IW_CONF,
+  allowedEntryPaths: ['PROGRAMMATIC_CAPTURE', 'DECLARED_ACTION', 'DETERMINISTIC_TYPED_ROUTE'],
   equivalentControls: ['CAPABILITY_GUARD', 'CONFIRMATION'],
 });
 
@@ -170,7 +189,6 @@ register([
   'CAPITAL_TIMELINE_COMMAND',
   'CLAIM_ACTIVITY_COMMAND',
   'COVERAGE_ANALYSIS_RUN',
-  'COVERAGE_COMMAND',
   'COVERAGE_RECORD_CHECK',
   'COVERAGE_TERM_REVIEW',
   'DIY_PROJECT_NOTE_COMMAND',
@@ -194,7 +212,6 @@ register([
   'INSPECTION_FINDING_DECISION_COMMAND',
   'INSPECTION_REPORT_COMMAND',
   'INSPECTION_REPORT_REVIEW',
-  'INVENTORY_ITEM_RECORD_LINK',
   'MAINTENANCE_EVIDENCE_ATTACH',
   'MATERIAL_SPEC_ADD',
   'NEGOTIATION_SHIELD_BUYER_COMMAND',

@@ -545,7 +545,7 @@ export function warrantyUpdateCaptureRequest(row: WarrantyEditorRow, entered?: R
 // Phase 3 add slice: start a user-initiated warranty add. Returns the empty form; submitting it resumes through
 // the existing CAPTURE_WARRANTY_EDIT path (validation, ISO date normalisation, confirmation card) and confirming
 // writes through the existing confirmCaptureWarranty / captureWarranty writer.
-export async function warrantyAddResult(userId: string, propertyId: string, sourceExecutionId: string | null, itemId: string | null = null): Promise<AskOperationResult> {
+export async function warrantyAddResult(userId: string, propertyId: string, sourceExecutionId: string | null, itemId: string | null = null, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) {
     return {
@@ -568,7 +568,7 @@ export async function warrantyAddResult(userId: string, propertyId: string, sour
     status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_ADD_INPUT_REQUIRED', contextVersion,
     parameters: { captureOrigin: USER_ADD_ORIGIN, sourceExecutionId, ...(item ? { inventoryItemId: item.id, inventoryItemName: item.name } : {}) },
     blocks: [{ type: 'SUMMARY', id: 'warranty-add-input', title: item ? 'Record warranty' : 'Record home warranty plan', body: 'Nothing has been saved yet. Enter the details, then review them before the warranty is added.', tone: 'DEFAULT', actions: [] }],
-    captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name } : undefined)],
+    captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name } : undefined, seed)],
     suggestions: [],
   };
 }

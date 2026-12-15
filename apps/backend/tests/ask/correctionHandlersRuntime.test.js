@@ -627,15 +627,15 @@ test('Record warranty: the declared action returns the empty capture form, reusi
   assert.equal(calls.captureWarranty.length, 0, 'proposing writes nothing');
 });
 
-test('Record warranty: a refresh, a message that merely names the operation, or a missing declared action keeps the original not-routable boundary', async () => {
-  for (const launchContext of [
-    { surface: 'ASK_REFRESH', sourceExecutionId: 'exec-1' },
-    { surface: 'ASK_WORKSPACE', operationId: 'PROPERTY_SUMMARY' },
-    undefined,
-  ]) {
+test('Record warranty: a refresh or a message that is not an add keeps the not-routable boundary; the typed add itself opens the form (FRD 1.605)', async () => {
+  const refreshed = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', addEnvelope({ surface: 'ASK_REFRESH', sourceExecutionId: 'exec-1' }));
+  assert.equal(refreshed.reasonCode, 'ASK_CAPTURE_NOT_DIRECTLY_ROUTABLE');
+  assert.equal(refreshed.captureRequests, undefined);
+  // FRD 1.605: typing the add request (with no declared action, or under another operation's launch context) opens the same whole-home plan form.
+  for (const launchContext of [{ surface: 'ASK_WORKSPACE', operationId: 'PROPERTY_SUMMARY' }, undefined]) {
     const result = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', addEnvelope(launchContext));
-    assert.equal(result.reasonCode, 'ASK_CAPTURE_NOT_DIRECTLY_ROUTABLE', JSON.stringify(launchContext));
-    assert.equal(result.captureRequests, undefined);
+    assert.equal(result.reasonCode, 'WARRANTY_ADD_INPUT_REQUIRED', JSON.stringify(launchContext));
+    assert.equal(result.captureRequests[0].title, 'Record home warranty plan');
   }
   const typed = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', { ...addEnvelope(declaredAdd), message: 'I bought a warranty from Acme' });
   assert.equal(typed.reasonCode, 'ASK_CAPTURE_NOT_DIRECTLY_ROUTABLE');

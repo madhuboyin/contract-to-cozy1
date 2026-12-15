@@ -33,6 +33,7 @@ import { isFinancingRequest } from './support/financingRead';
 import { parseRecordLinkMessage } from './support/inventoryRecordLink';
 import { isWarrantyDeleteRequest, isWarrantyKeepRequest } from './support/warrantyRemoval';
 import { RECALL_WITHOUT_ACTIVE_WARRANTY } from './support/recallWarranty';
+import { isWarrantyAddRequest } from './support/warrantyAdd';
 
 export type AskIntentFamily =
   | 'RECORD_QUERY'
@@ -1987,6 +1988,11 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   // BICC-1D.n: a typed habit request that says "habit" ("Snooze the gutter cleaning habit", "Mark the filter habit done"); decided before the maintenance task rules, which would otherwise claim "mark ... done" and "add ... to my routine".
   if (isHabitUpdateRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('HOME_HABIT_UPDATE', 0.97, 'DET_HOME_HABIT_UPDATE_01');
+  }
+  // FRD 1.605: a typed "record a warranty" opens the same add form as the list's and the item's add actions; nothing is saved before review and confirm.
+  // Before the record-link rule: "Add a warranty for my dishwasher" records a warranty; a warranty document ("the warranty card") is excluded and links.
+  if (isWarrantyAddRequest(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('CAPTURE_WARRANTY_CONFIRM', 0.97, 'DET_CAPTURE_WARRANTY_CONFIRM_01');
   }
   // SU-55: "Attach the furnace manual to my furnace." links a Home Record to an item: a verb that links, a record word, and an item after "to/with". Decided before the
   // item-create, correction and upload-guidance rules, which took it as "add an item" or "how do I upload". "How do I attach …" stays guidance (it does not parse).

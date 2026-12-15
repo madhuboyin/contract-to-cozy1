@@ -120,6 +120,6 @@ Same home and records, typed into Ask Cozy. Write reviews were cancelled; nothin
 | WA-19 / WA-26 | PASS | "1 recalled item has no active warranty recorded" (the toy-recall row on the Basement furnace), with its recall actions. |
 | WA-21 | PASS | "Delete my Acme warranty." → review "Delete the Acme Home Warranty?", Category "Home warranty plan". Cancelled. |
 | WA-22 | PASS, nit | No conflict exists, so "This warranty is no longer in a conflict. Nothing changed." ("no longer" implies there was one). |
-| Typed "Record a warranty in my home record." | OPEN (known) | Still "What would you like to focus on?" (now suggesting the PDF export). Needs its own typed add command. |
+| Typed "Record a warranty in my home record." | OPEN → built (FRD 1.605) | Still "What would you like to focus on?" on this deploy. The typed warranty add command was built afterwards; not yet re-run on prod. |
 
 Not re-run: WA-08 (unchanged), WA-10 receipt wording (needs a new add).

@@ -38,7 +38,7 @@ export function insurancePolicyKindFromTypedMessage(message: string): InsuranceP
 }
 
 const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-const isoDate = (text: string): string | undefined => {
+export const isoDate = (text: string): string | undefined => {
   const direct = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1];
   if (direct) return direct;
   const named = text.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/);
