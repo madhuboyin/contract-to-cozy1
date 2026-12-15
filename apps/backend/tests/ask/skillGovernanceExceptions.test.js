@@ -38,7 +38,7 @@ test('the classification counts are the reviewed Phase 1 result', () => {
     INTERNAL_CAPTURE: 5,
     LAUNCH_ONLY: 3,
     DETERMINISTIC_TYPED_READ: 5,
-    GOVERNED_INTERNAL_COMMAND: 65,
+    GOVERNED_INTERNAL_COMMAND: 66,
     TEMPORARY_GAP: 25,
   });
 });
@@ -140,6 +140,6 @@ test('the inventory reports the exception class and route reachability for every
   const inventory = buildAskArchitectureInventory();
   assert.equal(inventory.skilllessOperations.every((row) => row.exceptionClass !== null), true);
   assert.deepEqual(inventory.governanceDrift, { skilllessUnlisted: [], listedButSkillOwned: [], listedButUnknown: [] });
-  assert.equal(inventory.skilllessByExceptionClass.GOVERNED_INTERNAL_COMMAND, 65);
+  assert.equal(inventory.skilllessByExceptionClass.GOVERNED_INTERNAL_COMMAND, 66);
   assert.equal(inventory.skilllessOperations.find((row) => row.operationId === 'NOTIFICATIONS_OVERVIEW').deterministicRouteReachable, true);
 });
