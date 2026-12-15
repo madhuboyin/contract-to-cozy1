@@ -1250,18 +1250,28 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
   const aliasMatches = alias ? itemRows.filter((item) => alias.terms.some((term) => containsWholeWord(inventoryItemSearchText(item), term))) : [];
   const selected = typedTarget.kind === 'TARGET' ? typedTarget.row : exactEntityMatch(itemRows, message, launchContext) ?? (aliasMatches.length === 1 ? aliasMatches[0] : null);
   if (!selected) {
-    const sections = [{ id: 'items', title: 'Inventory items', count: items.length, items: items.slice(0, 20).map((item) => ({
+    const candidates = aliasMatches.length > 1 ? aliasMatches : items;
+    const humanCategory = (cat: string) => INVENTORY_CATEGORY_LABELS[cat as InventoryCategoryFilter] ?? cat.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+    const sections = [{ id: 'items', title: aliasMatches.length > 1 ? 'Matching items' : 'Inventory items', count: candidates.length, items: candidates.slice(0, 20).map((item) => ({
       id: item.id, title: item.name, entityType: 'INVENTORY_ITEM' as const, description: null,
-      meta: [item.room?.name, item.category.toLowerCase().replace(/_/g, ' ')].filter((value): value is string => Boolean(value)), status: item.condition, href: null,
+      meta: [item.room?.name, humanCategory(item.category)].filter((value): value is string => Boolean(value)), status: item.condition, href: null,
+      actions: [{
+        id: 'select-inventory-item-correct',
+        label: 'Correct this item',
+        interactionType: 'MUTATE_RECORD' as const,
+        message,
+        operationId: 'INVENTORY_ITEM_CORRECT' as const,
+        style: 'PRIMARY' as const,
+      }],
     })) }];
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'INVENTORY_ITEM_TARGET_REQUIRED',
-      ...durableFreeTextClarification('INVENTORY_ITEM_CORRECT', 'Which inventory item should Ask correct? Use its exact name.'),
+      ...durableFreeTextClarification('INVENTORY_ITEM_CORRECT', aliasMatches.length > 1 ? `More than one item matches. Which one should Ask correct?` : 'Which inventory item should Ask correct? Use its exact name.'),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'inventory-entity-selection', title: 'Choose the item to correct',
-        description: 'Use the exact item name in your next message; nothing has changed.',
+        description: aliasMatches.length > 1 ? 'Select the matching item below, or use its exact name in your next message; nothing has changed.' : 'Select an item below or use its exact name in your next message; nothing has changed.',
         sections,
-        collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections, nextPageAvailable: false }),
+        collection: collectionDescriptor({ sourceTotal: candidates.length, fetchedCount: candidates.length, sections, nextPageAvailable: false }),
         actions: [],
       }],
       suggestions: [],
@@ -1294,6 +1304,21 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
     };
   }
   const stated = INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' ? message.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1] ?? null : null;
+  if (INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' && !stated && typedTarget.kind !== 'TARGET' && current) {
+    const label = INVENTORY_CORRECTION_FIELDS[field].label;
+    const currentNote = current ? ` Currently recorded as ${current}.` : '';
+    return {
+      status: 'NEEDS_CLARIFICATION', reasonCode: 'INVENTORY_CORRECTION_DATE_REQUIRED',
+      ...durableFreeTextClarification('INVENTORY_ITEM_CORRECT', `What should the corrected ${label} be for ${selected.name}? Use YYYY-MM-DD (for example, 2020-06-15).`),
+      blocks: [{
+        type: 'SUMMARY', id: 'inventory-correct-date-needed',
+        title: `What should the ${label} be for ${selected.name}?`,
+        body: `Give the corrected date (YYYY-MM-DD) before opening a confirmation.${currentNote} Nothing has changed.`,
+        tone: 'CAUTION', actions: [],
+      }],
+      suggestions: [],
+    };
+  }
   // The room link pre-selects the destination only when the message names exactly one recorded room after "to"/"into"
   // ("move my refrigerator to the basement"); otherwise it keeps the item's current room (or "No room") and the
   // homeowner picks from the dropdown. A floor word ("downstairs") was already sent to a clarification above.

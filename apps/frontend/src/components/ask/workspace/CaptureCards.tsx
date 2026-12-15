@@ -920,7 +920,7 @@ export function InlineCaptureCard({
   if (calm && request.presentation !== 'FORM' && !fullFormChosen && canAskConversationally(request) && schema.type === 'GROUP') {
     return <ConversationalCapture request={request} fields={schema.fields} values={values} saving={saving} error={error} autoFocus={autoFocus} onSwitchToForm={() => setFullFormChosen(true)}
       onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} onSubmit={(final) => void save(null, false, final)}
-      onCancel={workItemForm ? () => void cancelContinuityWorkflow() : undefined} cancelling={cancelling} />;
+      onCancel={(workItemForm || request.classification === 'WORKFLOW_INPUT') ? () => void cancelContinuityWorkflow() : undefined} cancelling={cancelling} />;
   }
 
   return (<>
@@ -1120,9 +1120,9 @@ export function InlineCaptureCard({
           <span>{request.confirmationText ?? 'I confirm this information can be saved to the home record.'}</span>
         </label>
       )}
-      <div className={cn('flex flex-wrap items-center gap-2', (refinanceScenario || decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm) && cn('justify-between border-t border-slate-100 pt-3', sellHoldRentAssumptions ? 'mt-3' : 'mt-4'), !refinanceScenario && !decisionInputWorkflow && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactEventAdd && !workItemForm && (compactProjectCreate ? 'mt-3' : 'mt-4'))}>
+      <div className={cn('flex flex-wrap items-center gap-2', (refinanceScenario || decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm || request.classification === 'WORKFLOW_INPUT') && cn('justify-between border-t border-slate-100 pt-3', sellHoldRentAssumptions ? 'mt-3' : 'mt-4'), !refinanceScenario && !decisionInputWorkflow && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactEventAdd && !workItemForm && request.classification !== 'WORKFLOW_INPUT' && (compactProjectCreate ? 'mt-3' : 'mt-4'))}>
         <div className="flex flex-wrap items-center gap-2">
-          {(decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm) && <button type="button" disabled={saving || cancelling} onClick={() => void cancelContinuityWorkflow()} className="min-h-10 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">{cancelling ? 'Cancelling…' : decisionInputWorkflow ? 'Back to comparison' : 'Cancel'}</button>}
+          {(decisionInputWorkflow || compactContinuityPlan || compactPlantAdvisor || compactServicePriceCheck || compactEventAdd || workItemForm || request.classification === 'WORKFLOW_INPUT') && <button type="button" disabled={saving || cancelling} onClick={() => void cancelContinuityWorkflow()} className="min-h-10 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">{cancelling ? 'Cancelling…' : decisionInputWorkflow ? 'Back to comparison' : 'Cancel'}</button>}
           {sellHoldRentAssumptions && assumptionFieldByKey.has('resetAll') && (
             <button type="button" disabled={saving} onClick={() => setValues((current) => ({ ...current, resetAll: current.resetAll === 'YES' ? 'NO' : 'YES' }))} className={cn('min-h-10 rounded-xl px-3 py-2 text-xs font-semibold transition disabled:opacity-50', values.resetAll === 'YES' ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900')}>
               {values.resetAll === 'YES' ? 'Resetting all to defaults (Undo)' : 'Reset to defaults'}

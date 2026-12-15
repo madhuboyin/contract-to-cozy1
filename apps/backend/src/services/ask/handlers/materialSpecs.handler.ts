@@ -71,7 +71,7 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
   const addActions = canAdd ? [{ id: MATERIAL_SPEC_ADD_ACTION_ID, label: 'Add a material', interactionType: 'START_WORKFLOW' as const, message: MATERIAL_SPEC_ADD_MESSAGE, operationId: 'MATERIAL_SPEC_ADD', style: 'PRIMARY' as const }] : [];
   const boundary: AskPresentationBlock = {
     type: 'BOUNDARY', id: 'material-specs-boundary', title: 'As recorded, not checked against the product',
-    body: 'Products, colours and suppliers are what was recorded for this home. Confirm a colour or product with the supplier before buying a match, since formulas and product lines change.',
+    body: 'Products, colors and suppliers are what was recorded for this home. Confirm a color or product with the supplier before buying a match, since formulas and product lines change.',
     severity: 'INFO', suggestions: [],
   };
   const specs = view.specs;
@@ -82,7 +82,9 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
       status: 'ANSWERED', reasonCode: 'MATERIAL_SPECS_SEARCH_EMPTY',
       blocks: [{
         type: 'SUMMARY', id: 'material-specs-summary', title: search.category ? `No ${search.term} is recorded` : `No recorded material matches “${search.term}”`,
-        body: search.category ? `None of your recorded materials is ${search.term}. Add it from here, or show the whole list.` : 'The search looks at each material\'s name, supplier, product, colour code, SKU and notes, among the materials still in use. Try another word, or show the whole list.',
+        body: search.category
+          ? `None of your recorded materials is ${search.term}. ${canAdd ? 'Add it from here, or show the whole list.' : 'Show the whole list to see all recorded materials.'}`
+          : 'The search looks at each material\'s name, supplier, product, color code, SKU and notes, among the materials still in use. Try another word, or show the whole list.',
         tone: 'DEFAULT', actions: [showAll, ...addActions].slice(0, 3),
       }, boundary],
       suggestions: [],
@@ -93,7 +95,7 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
       status: 'ANSWERED', reasonCode: 'MATERIAL_SPECS_EMPTY',
       blocks: [{
         type: 'SUMMARY', id: 'material-specs-summary', title: 'No materials recorded yet',
-        body: 'Material Specs keeps the paint colours, tile, flooring, fixtures and suppliers used in this home so you can match them later. None have been recorded for this home yet.',
+        body: 'Material Specs keeps the paint colors, tile, flooring, fixtures and suppliers used in this home so you can match them later. None have been recorded for this home yet.',
         tone: 'DEFAULT', actions: addActions,
       }, boundary],
       suggestions: [],
@@ -116,7 +118,7 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
   if (view.hasMore) {
     blocks.push({
       type: 'LIMITATION', id: 'material-specs-limit', title: `Showing the first ${specs.length} materials`,
-      body: search ? 'More materials match than this. Add another word, such as a room or a colour code, to narrow it.' : 'This home has more recorded materials than this. Search by a product, supplier or colour code, such as “find paint SW 7008”, to narrow it.', severity: 'INFO',
+      body: search ? 'More materials match than this. Add another word, such as a room or a color code, to narrow it.' : 'This home has more recorded materials than this. Search by a product, supplier or color code, such as “find paint SW 7008”, to narrow it.', severity: 'INFO',
     });
   }
   blocks.push({

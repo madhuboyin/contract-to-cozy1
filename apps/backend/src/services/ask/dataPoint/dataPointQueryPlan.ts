@@ -82,7 +82,7 @@ export const QUERY_TEMPLATES: readonly QueryTemplate[] = Object.freeze([
     },
     enumWords: {
       condition: { new: 'NEW', good: 'GOOD', fair: 'FAIR', poor: 'POOR', unknown: 'UNKNOWN' },
-      category: { hvac: 'HVAC', plumbing: 'PLUMBING', electrical: 'ELECTRICAL', roof: 'ROOF_EXTERIOR', safety: 'SAFETY', 'smart home': 'SMART_HOME', furniture: 'FURNITURE', electronics: 'ELECTRONICS' },
+      category: { appliance: 'APPLIANCE', appliances: 'APPLIANCE', hvac: 'HVAC', plumbing: 'PLUMBING', electrical: 'ELECTRICAL', roof: 'ROOF_EXTERIOR', safety: 'SAFETY', 'smart home': 'SMART_HOME', furniture: 'FURNITURE', electronics: 'ELECTRONICS' },
     },
     dateField: 'installedOn',
   },
@@ -388,7 +388,7 @@ export function planDataPointQuery(message: string, now: Date = new Date(), time
     const field = template.fields[key];
     for (const [word, value] of Object.entries(words).sort((a, b) => b[0].length - a[0].length)) {
       const rx = key === 'condition' ? new RegExp(`\\b${word} condition\\b`) : key === 'priority' ? new RegExp(word === 'urgent' ? '\\burgent\\b' : `\\b${word} priority\\b`) : new RegExp(`\\b${word}\\b`);
-      if (key === 'category' && template.id === 'inventory' && !/\bcategory\b|\bhvac\b|\bplumbing\b|\belectrical\b|\bsafety\b|\bfurniture\b|\belectronics\b/.test(text)) continue;
+      if (key === 'category' && template.id === 'inventory' && !/\bcategory\b|\bappliances?\b|\bhvac\b|\bplumbing\b|\belectrical\b|\bsafety\b|\bfurniture\b|\belectronics\b/.test(text)) continue;
       if (key === 'category' && template.id === 'saleItems' && !/\bcategory\b/.test(text)) continue;
       if (key === 'status' && (template.id === 'tasks' || template.id === 'buyerTasks') && /\boverdue\b/.test(text)) continue;
       if (rx.test(text) && !predicates.some((p) => p.field === key)) { push({ field: key, op: 'equals', value, describe: key === 'status' ? value.toLowerCase().replace(/_/g, ' ') : key === 'condition' ? `${value.toLowerCase()} condition` : `${field.label} ${value.toLowerCase().replace(/_/g, ' ')}` }); break; }

@@ -46,7 +46,9 @@ export type InventoryItemActionHandler = (entityType: string | null | undefined,
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'Not recorded';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleDateString();
+  if (Number.isNaN(date.getTime())) return 'Not recorded';
+  const isUtcDateOnly = /^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.000)?Z)?$/.test(value.trim());
+  return isUtcDateOnly ? date.toLocaleDateString(undefined, { timeZone: 'UTC' }) : date.toLocaleDateString();
 }
 
 function formatCents(cents: number | null | undefined, currency: string): string {
@@ -55,8 +57,15 @@ function formatCents(cents: number | null | undefined, currency: string): string
     : new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  HVAC: 'HVAC',
+  ROOF_EXTERIOR: 'Roof & exterior',
+  SMART_HOME: 'Smart home',
+};
+
 function fieldLabel(value: string | null | undefined): string {
-  return value ? value.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase()) : 'Not recorded';
+  if (!value) return 'Not recorded';
+  return FIELD_LABELS[value] ?? value.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
 const WARRANTY_STATES = new Set(['NO_LINK_RECORDED', 'EXPLICIT_NO_COVERAGE', 'UNKNOWN', 'CONFLICTED_LINKS', 'PROPERTY_PLAN_LINKED', 'ITEM_WARRANTY_LINKED', 'BOTH_CONSISTENT']);
@@ -180,9 +189,9 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
           <div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-0.5 font-medium text-slate-900">{fieldLabel(item.category)}</dd></div>
           <div><dt className="text-xs text-slate-500">Condition</dt><dd className="mt-0.5 font-medium text-slate-900">{fieldLabel(item.condition)}</dd></div>
           <div><dt className="text-xs text-slate-500">Room</dt><dd className="mt-0.5 font-medium text-slate-900">{item.room?.name ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Brand</dt><dd className="mt-0.5 font-medium text-slate-900">{item.brand ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Model</dt><dd className="mt-0.5 font-medium text-slate-900">{item.model ?? 'Not recorded'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Serial number</dt><dd className="mt-0.5 font-medium text-slate-900">{item.serialNo ?? 'Not recorded'}</dd></div>
+          <div><dt className="text-xs text-slate-500">Brand</dt><dd className="mt-0.5 font-medium text-slate-900">{item.brand ?? (item as { manufacturer?: string | null }).manufacturer ?? 'Not recorded'}</dd></div>
+          <div><dt className="text-xs text-slate-500">Model</dt><dd className="mt-0.5 font-medium text-slate-900">{item.model ?? (item as { modelNumber?: string | null }).modelNumber ?? 'Not recorded'}</dd></div>
+          <div><dt className="text-xs text-slate-500">Serial number</dt><dd className="mt-0.5 font-medium text-slate-900">{item.serialNo ?? (item as { serialNumber?: string | null }).serialNumber ?? 'Not recorded'}</dd></div>
           <div><dt className="text-xs text-slate-500">Installed</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(item.installedOn)}</dd></div>
           <div><dt className="text-xs text-slate-500">Purchased</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(item.purchasedOn)}</dd></div>
           <div><dt className="text-xs text-slate-500">Last serviced</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(item.lastServicedOn)}</dd></div>

@@ -552,7 +552,8 @@ export function answerFirstFallback(answeredParts: number, otherParts: number, a
     const which = answeredParts === 2 ? 'Both parts' : `All ${answeredParts} parts`;
     return answered ? `${which} of your question are answered below.` : `${which} are addressed below${limits}.`;
   }
-  const lead = `${answeredParts} of your ${total} parts ${answered ? 'are answered' : 'are addressed'} below${answered ? '' : limits}`;
+  const verb = answeredParts === 1 ? (answered ? 'is answered' : 'is addressed') : (answered ? 'are answered' : 'are addressed');
+  const lead = `${answeredParts} of your ${total} parts ${verb} below${answered ? '' : limits}`;
   return `${lead}. The rest ${otherParts === 1 ? 'is' : 'are'} explained after ${answeredParts === 1 ? 'it' : 'them'}.`;
 }
 

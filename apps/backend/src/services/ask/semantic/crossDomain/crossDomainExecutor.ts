@@ -482,9 +482,14 @@ function finalizeReceiptAndPresentation(input: {
   const maintenanceStatusById = RECORD_KIND_OF_SOURCE_TYPE[input.sourceType] === 'MAINTENANCE_TASK'
     ? new Map(input.snapshot.maintenanceTasks.map((task) => [task.id, task.status]))
     : null;
+  const inventoryConditionById = RECORD_KIND_OF_SOURCE_TYPE[input.sourceType] === 'INVENTORY_ITEM'
+    ? new Map(input.snapshot.extendedItems.filter((item) => Boolean(item.condition)).map((item) => [item.id, item.condition as string]))
+    : null;
   const sourceRows = maintenanceStatusById
     ? input.rows.map((row) => (row.status || !maintenanceStatusById.get(row.id) ? row : { ...row, status: maintenanceStatusById.get(row.id) }))
-    : input.rows;
+    : inventoryConditionById
+      ? input.rows.map((row) => (row.status || !inventoryConditionById.get(row.id) ? row : { ...row, status: inventoryConditionById.get(row.id) }))
+      : input.rows;
   const resolvedRecordIds = sourceRows.map((r) => r.id);
   const cleanRows = sourceRows.map((r) => ({ ...r, label: humanizeEnumTokens(r.label), ...(r.subtitle ? { subtitle: humanizeEnumTokens(r.subtitle) } : {}) }));
   const cleanTitle = humanizeEnumTokens(input.title);
@@ -980,11 +985,19 @@ function executeNewStackFacet(
       return expr.kind === 'AND' ? expr.operands.every((operand) => evaluateDocuments(operand, item)) : expr.operands.some((operand) => evaluateDocuments(operand, item));
     };
     const eitherMissing = facet.where?.kind === 'OR';
-    const matches = visibleItems.filter((item) => evaluateDocuments(facet.where, item));
-    const rows = matches.map((m) => ({ id: m.id, label: m.name }));
+    const applianceOnly = /\bappliances?\b/i.test(facet.sourceSpan.text) && !/\binventory items?\b/i.test(facet.sourceSpan.text);
+    const scopedItems = applianceOnly ? visibleItems.filter((item) => item.category === 'APPLIANCE') : visibleItems;
+    const matches = scopedItems.filter((item) => evaluateDocuments(facet.where, item));
+    const rows = matches.map((m) => ({
+      id: m.id,
+      label: m.name,
+      ...(m.condition ? { status: m.condition } : {}),
+    }));
+    const noun = applianceOnly ? (matches.length === 1 ? 'appliance' : 'appliances') : 'inventory item(s)';
+    const verb = applianceOnly && matches.length === 1 ? (eitherMissing ? 'is' : 'has') : (eitherMissing ? 'are' : 'have');
     const summary = eitherMissing
-      ? `${matches.length} inventory item(s) are missing a manual, a receipt, or both: ${matches.map((m) => m.name).join(', ')}.`
-      : `${matches.length} inventory item(s) have neither a manual nor a receipt: ${matches.map((m) => m.name).join(', ')}.`;
+      ? `${matches.length} ${noun} ${verb} missing a manual, a receipt, or both: ${matches.map((m) => m.name).join(', ')}.`
+      : `${matches.length} ${noun} ${verb} neither a manual nor a receipt: ${matches.map((m) => m.name).join(', ')}.`;
     const finalized = finalizeReceiptAndPresentation({
       facet,
       snapshot,
@@ -994,7 +1007,9 @@ function executeNewStackFacet(
       sourceType: 'InventoryItem',
       predicateIds: evaluateWherePredicates(facet.where),
       rows,
-      title: eitherMissing ? 'Items missing a manual or a receipt' : 'Items without manual or receipt',
+      title: applianceOnly
+        ? (eitherMissing ? 'Appliances missing a manual or a receipt' : 'Appliances without manual or receipt')
+        : (eitherMissing ? 'Items missing a manual or a receipt' : 'Items without manual or receipt'),
       summaryBody: summary,
       variantId: 'variant.inventory_missing_docs',
     });
@@ -3598,12 +3613,17 @@ function buildCrossDomainOperationResult(execution: CrossDomainExecutionResult):
 
   if (execution.status === 'CLARIFY' && execution.clarification) {
     const card = crossDomainClarificationCard(execution.clarification);
+    const summaryBody = execution.clarification.reasonCode === 'AMBIGUOUS_NEGATIVE_COORDINATION'
+      ? 'Choose whether you mean items missing at least one document, or items missing both.'
+      : card.clarification.options.length > 0
+        ? 'Choose one of the options below to continue.'
+        : card.clarification.question;
     const blocks: AskPresentationBlock[] = [
       {
         type: 'SUMMARY',
         id: 'cross-domain-clarification-required',
         title: 'Please clarify what you mean',
-        body: card.clarification.question,
+        body: summaryBody,
         tone: 'CAUTION',
         actions: [],
       },
