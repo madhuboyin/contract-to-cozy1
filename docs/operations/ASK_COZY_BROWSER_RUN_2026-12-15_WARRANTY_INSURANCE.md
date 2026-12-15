@@ -95,3 +95,31 @@ a contributor, two tabs, two same-provider records, or document linking), WA-15 
 Still open:
 - Typed "Record a warranty in my home record." still asks what to focus on. Sending it to the warranty list is withheld by the grounded-read check, so it needs its own typed add command.
 - WA-08 (Clear filters drops the provider ordering) was not changed.
+
+## Prod re-run after deploying 244c1e83 (2026-12-15, evening)
+
+Same home and records, typed into Ask Cozy. Write reviews were cancelled; nothing was saved or deleted.
+
+| ID | Result | What happened |
+|---|---|---|
+| IP-25 | PASS | "Count my insurance policies." → 1 insurance policy. |
+| IP-15 | PASS | "Your State Farm policy expires Jun 30, 2027." |
+| IP-26 | PASS | "When does my policy renew?" and the follow-up "When does it run out?" → Jun 30, 2027. |
+| IP-04 | PASS | Typed add opens the Add an insurance policy form. Cancelled. |
+| IP-21 | PASS | Form pre-filled: State Farm, 4321, Homeowner, 1850, expires 06/30/2027; start left blank (not stated). Cancelled. |
+| IP-22 / IP-09 | PASS | Typed edit opens Change this insurance policy with every recorded value, including start 07/01/2026 and expiry 06/30/2027. Cancelled. |
+| IP-23 | PASS | Delete review: State Farm, ending 4321, expires 2027-06-30, cannot be undone, documents stay. Cancelled. |
+| IP-24 | PASS | "Change my insurance premium to free dollars." stays in the policy editor. Cancelled. |
+| IP-16 | PASS | "The policy you confirmed is on file…". |
+| IP-28 / WA-28 | **FAIL → fixed locally** | Empty answer card. The handler returned the new `other-home-boundary` block, but the answer trust pass removes any OUT_OF_SCOPE_BOUNDARY block whose id is not allowlisted (`askAnswerTrustPolicy.ts`). Id added; test runs handler + trust pass. |
+| WA-23 | PASS | "When does my roof warranty run out?" and "…expire?" → "Your Owens Corning warranty expires Jan 31, 2027." |
+| WA-24 | PASS | "No warranty from Choice Home Warranty is recorded", lists Owens Corning and Acme Home Warranty, offers the add action. |
+| WA-25 | PASS | "None match warranties with dates that need review (a missing or invalid date)"; both records have valid dates. |
+| WA-06 | PASS | Category and needs-review intersect: none match. |
+| WA-05 | PASS | "…warranties expiring in 2026". |
+| WA-19 / WA-26 | PASS | "1 recalled item has no active warranty recorded" (the toy-recall row on the Basement furnace), with its recall actions. |
+| WA-21 | PASS | "Delete my Acme warranty." → review "Delete the Acme Home Warranty?", Category "Home warranty plan". Cancelled. |
+| WA-22 | PASS, nit | No conflict exists, so "This warranty is no longer in a conflict. Nothing changed." ("no longer" implies there was one). |
+| Typed "Record a warranty in my home record." | OPEN (known) | Still "What would you like to focus on?" (now suggesting the PDF export). Needs its own typed add command. |
+
+Not re-run: WA-08 (unchanged), WA-10 receipt wording (needs a new add).

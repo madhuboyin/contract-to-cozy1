@@ -116,3 +116,16 @@ test('copy: no "warranty warranty"; "When does it run out?" follows the prior po
   assert.equal(restateDateFollowUp('When does it run out?', 'What maintenance is due?'), null);
   assert.ok(isNamedOtherHomeQuestion('Show the insurance policy for my rental home.'));
 });
+
+test('IP-28/WA-28: the switch-home reply survives the answer trust pass (prod re-run showed an empty card before its block id was allowlisted)', async () => {
+  require('../../src/services/ask/askOrchestrator.service.ts');
+  const { capabilityInvoke } = require('../../src/services/ask/capabilityHandlerRegistry.ts');
+  const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator');
+  for (const message of ['Show the insurance policy for my rental home.', 'Show the HVAC warranty for my rental home.']) {
+    const result = await capabilityInvoke('OUT_OF_SCOPE_BOUNDARY', { userId: 'u1', propertyId: 'p1', message });
+    assert.equal(result.reasonCode, 'ASK_OTHER_HOME_NAMED', message);
+    const checked = validateAskAnswerTrust({ question: message, operationId: 'OUT_OF_SCOPE_BOUNDARY', result, propertyId: 'p1' }).result;
+    assert.deepEqual(checked.blocks.map((b) => b.id), ['other-home-boundary'], message);
+    assert.match(checked.blocks[0].body, /home selector/);
+  }
+});
