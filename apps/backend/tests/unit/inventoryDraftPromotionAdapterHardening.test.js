@@ -210,3 +210,33 @@ test('createDraftFromOcr writes the OCR session id to sessionId, not scanSession
   require.cache[draftPrismaPath] = { id: draftPrismaPath, filename: draftPrismaPath, loaded: true, exports: originalExports };
   delete require.cache[require.resolve('../../src/services/inventoryDraft.service.ts')];
 });
+
+// Browser re-run 2026-12-15: a label draft has no name or category. The item was named after its model number and the one-per-major-appliance rule never
+// saw it, so a second dishwasher label added a second dishwasher. The type now comes from the label's own text.
+test('a label draft is named for the appliance its label shows, and a second one of a major appliance is refused', async () => {
+  prismaMock.inventoryOcrSession = { findUnique: async () => ({ rawText: 'BOSCH\nDISHWASHER\nMODEL SHP78CM5N\nSERIAL FD9901' }) };
+  try {
+    draftForFind = draft({ manufacturer: 'Bosch', modelNumber: 'SHP78CM5N', serialNumber: 'FD9901' });
+    itemCreateCalls.length = 0;
+    await service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1');
+    assert.equal(itemCreateCalls[0].name, 'Dishwasher');
+    assert.equal(itemCreateCalls[0].category, 'APPLIANCE');
+    assert.equal(itemCreateCalls[0].sourceHash, 'property_appliance::DISHWASHER');
+
+    const findUnique = txMock.inventoryItem.findUnique;
+    txMock.inventoryItem.findUnique = async () => ({ id: 'existing-dishwasher' });
+    itemCreateCalls.length = 0;
+    await assert.rejects(service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1'), (err) => err.code === 'APPLIANCE_ALREADY_EXISTS' && err.details.existingItemId === 'existing-dishwasher');
+    assert.equal(itemCreateCalls.length, 0);
+    txMock.inventoryItem.findUnique = findUnique;
+
+    // The same serial already on another item is the same physical item scanned twice.
+    prismaMock.inventoryOcrSession = { findUnique: async () => ({ rawText: 'ACME\nMODEL X1' }) };
+    const findMany = txMock.inventoryItem.findMany;
+    txMock.inventoryItem.findMany = async () => [{ id: 'item-x', name: 'Basement freezer', serialNumber: 'fd-9901', serialNo: null }];
+    await assert.rejects(service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1'), (err) => err.code === 'INVENTORY_ITEM_DUPLICATE_SERIAL');
+    txMock.inventoryItem.findMany = findMany;
+  } finally {
+    delete prismaMock.inventoryOcrSession;
+  }
+});

@@ -8,7 +8,7 @@ import { listedItems, sourceRef, withSources } from '../composition/sourceAuthor
 import { isItemDocumentsMessage, itemDocumentsResult } from './inventoryDocumentCommands.handler';
 import { inventoryDeleteResult, isInventoryDeleteMessage } from './inventoryDeleteCommands.handler';
 import { INVENTORY_DELETE_MESSAGE } from '../support/inventoryDeleteCommand';
-import { EACH_ROOM_PATTERN, groupRowsByRoom } from '../support/inventoryRoomGrouping';
+import { EACH_ROOM_PATTERN, groupRowsByRoom, WHOLE_HOME_CATEGORIES } from '../support/inventoryRoomGrouping';
 import { containsWholeWord } from '../support/wholeWord';
 import { findSpecificInventoryAlias } from '../support/inventoryItemAliases';
 import { ITEM_DOCUMENTS_MESSAGE } from '../support/roomDetailCommand';
@@ -667,7 +667,8 @@ async function inventoryLookupCore(
     const grouped = blocks.find((block) => block.type === 'GROUPED_LIST' && block.id === 'inventory-results');
     if (grouped && grouped.type === 'GROUPED_LIST') {
       const roomByItemId = new Map(shown.map((item) => [item.id, item.room?.name ?? null]));
-      grouped.sections = groupRowsByRoom(grouped.sections.flatMap((section) => section.items), (row) => roomByItemId.get(row.id));
+      const wholeHomeIds = new Set(shown.filter((item) => WHOLE_HOME_CATEGORIES.has(String(item.category))).map((item) => item.id));
+      grouped.sections = groupRowsByRoom(grouped.sections.flatMap((section) => section.items), (row) => roomByItemId.get(row.id), (row) => wholeHomeIds.has(row.id));
       grouped.description = 'Grouped by the room each item is recorded in.';
     }
   }

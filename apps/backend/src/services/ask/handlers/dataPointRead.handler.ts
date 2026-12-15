@@ -1,6 +1,7 @@
 // DATA_POINT_READ (reliability FRD D12, Phase 1b): "what is the serial number of my fridge", "when was my furnace installed", "what did I pay for my dryer".
 // A STANDARD, read-only fact read through the one allowlisted template in dataPoint/dataPointReader.ts. No side effects; a value that is not recorded is said plainly,
 // with the authorised way to add it, and never guessed (FR-REC-2 MISSING_RECORD_DATA).
+import { INVENTORY_ROOM_COUNT_QUESTION, INVENTORY_ROOM_COUNT_TEMPLATE } from '../support/inventoryRoomCount';
 import { recallsWithWarrantyAnswer } from './warranties.handler';
 import { clarifiedDocumentModeFrom, clarifiedQuoteIdsFrom, clarifiedReadingFrom } from '../support/clarificationContract';
 import type { NegativeOrReading } from '../semantic/deterministicSemanticParser';
@@ -375,7 +376,7 @@ export async function dataPointReadResult(
     return notice('DATA_POINT_TAX_PAYMENT_STATUS_NOT_RECORDED', 'data-point-tax-payment-status', 'I can’t tell whether your property taxes are paid',
       'Your tax records hold bill amounts and due dates, but not whether a bill was paid or is overdue. Your county tax office or your mortgage servicer (if taxes are paid from escrow) can confirm it. Ask “what is my property tax bill” for the amount and due dates on record.');
   }
-  const roomCount = !forcedPoint && message.match(/\bhow many\b.{0,45}\b(?:inventory items?|appliances?|items?)\b.{0,25}\b(?:in|inside)\b.{0,20}\b(kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i);
+  const roomCount = !forcedPoint && message.match(INVENTORY_ROOM_COUNT_QUESTION);
   if (roomCount) {
     const roomName = roomCount[1];
     const total = await prisma.inventoryItem.count({
@@ -385,7 +386,7 @@ export async function dataPointReadResult(
     const asOf = new Date().toISOString();
     return {
       status: 'ANSWERED', calculationProvenance: 'AUTHORITATIVE_ONLY',
-      parameters: { sources: [{ ...sourceRef('Property', propertyId) }], dataPointQuery: { snapshot: true, shape: 'AGGREGATE', template: 'inventory-room-count', asOf } },
+      parameters: { sources: [{ ...sourceRef('Property', propertyId) }], dataPointQuery: { snapshot: true, shape: 'AGGREGATE', template: INVENTORY_ROOM_COUNT_TEMPLATE, roomName: roomName.toLowerCase(), asOf } },
       blocks: [
         { type: 'SUMMARY', id: 'inventory-room-count-summary', title: `${total} ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}`, body: `You have ${total} recorded ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}.`, tone: 'DEFAULT', actions: [] },
         { type: 'EVIDENCE', id: 'inventory-room-count-evidence', title: 'Where this comes from', items: [{ label: `Inventory assigned to ${label}`, source: 'Home inventory record', observedAt: asOf }] },

@@ -111,6 +111,26 @@ describe('ComposerAttachButton', () => {
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith('record-1'));
   });
 
+  // Browser re-run 2026-12-15: the same file already in Home Records stopped at "This exact file already exists"; it now reopens that record.
+  it('saving a file that is already in Home Records reopens that record instead of stopping', async () => {
+    mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [stored] } });
+    mocked.promoteAskAttachment.mockRejectedValue(Object.assign(new Error('This exact file already exists in Home Records.'), { status: 409, payload: { success: false, error: { code: 'PROPERTY_RECORD_DUPLICATE_CONTENT', details: { recordId: 'record-existing' } } } }));
+    const onContinue = jest.fn();
+    await open({ onContinueInHomeRecords: onContinue });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to Home Records' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith('record-existing'));
+    expect(screen.queryByText(/already exists/)).toBeNull();
+  });
+
+  it('a file the server refuses for what it is offers no Retry', async () => {
+    mocked.uploadAskAttachment.mockRejectedValue(Object.assign(new Error('The file’s contents do not match its type. Re-save or re-export it and try again.'), { status: 400 }));
+    await open();
+    pick(new File(['%PDF-1.4'], 'policy.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText(/contents do not match its type/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry policy.pdf' })).toBeNull();
+  });
+
   it('a chat file already saved but never finished reopens in the Add a file steps', async () => {
     mocked.listAskAttachments.mockResolvedValue({ success: true, data: { attachments: [{ ...stored, state: 'PROMOTED', promotedRecordId: 'record-9' }] } });
     const onContinue = jest.fn();

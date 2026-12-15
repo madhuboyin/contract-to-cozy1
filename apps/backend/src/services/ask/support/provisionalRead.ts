@@ -10,6 +10,7 @@ import { parseDeterministicSemanticRequest } from '../semantic/deterministicSema
 import { parseCrossDomainSemanticRequest } from '../semantic/crossDomain/crossDomainPlanBuilder';
 import { SemanticReadReceiptSchema } from '../semantic/semanticExecutionReceipt';
 import { APPLIANCE_FILTER_PHRASES } from './applianceFilterPhrases';
+import { INVENTORY_ROOM_COUNT_TEMPLATE, roomNamedByCountQuestion } from './inventoryRoomCount';
 import { verifyReceiptPopulation, verifySemanticReadReceiptEntailment } from '../semantic/semanticReceiptEntailment';
 
 export interface GroundedReadVerdict { readonly outcome: 'PASS' | 'FAIL'; readonly reasonCodes: readonly string[] }
@@ -110,6 +111,14 @@ export function groundedReadVerdict(question: string, result: AskOperationResult
     return { outcome: 'FAIL', reasonCodes: ['PROVISIONAL_READ_NOT_GROUNDED', sawCompleteFacet && planMismatch ? 'SEMANTIC_RECEIPT_PLAN_MISMATCH' : 'TYPED_GRAMMAR_DISAGREES'] };
   }
   // 2. a computed answer (list, count, total, ranking, absence, change over time): the question must itself plan to the same template
+  // The room count is answered by the handler directly, not through the planner: grounded when the question is a room-count question about the same room.
+  if (parameters.dataPointQuery?.template === INVENTORY_ROOM_COUNT_TEMPLATE) {
+    const asked = roomNamedByCountQuestion(question);
+    const answered = (parameters.dataPointQuery as { roomName?: string }).roomName;
+    return asked && asked === answered && Array.isArray(parameters.sources) && parameters.sources.length > 0
+      ? { outcome: 'PASS', reasonCodes: ['PROVISIONAL_READ_GROUNDED'] }
+      : { outcome: 'FAIL', reasonCodes: ['PROVISIONAL_READ_NOT_GROUNDED', 'QUESTION_DOES_NOT_PLAN_TO_THIS_QUERY'] };
+  }
   if (parameters.dataPointQuery?.template) {
     const template = parameters.dataPointQuery.template;
     const plan = planDataPointQuery(question);

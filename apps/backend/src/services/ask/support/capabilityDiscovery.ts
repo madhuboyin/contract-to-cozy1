@@ -56,7 +56,7 @@ export async function capabilityResult(
         type: 'SUMMARY',
         id: 'capability-upload-scan-guidance',
         title: 'Use the + button in the composer to scan or upload a file',
-        body: 'Select the + button (“Add files or compare homes”) in the Ask Cozy composer, then choose: “Save a file to Home Records” for receipts, warranties, manuals, insurance policies, inspection reports, or appliance labels (PDF, JPEG, PNG, or WebP up to 10 MB — Cozy proposes details and nothing is saved until you review and confirm); or “Ask about a photo or PDF” for temporary 24-hour Q&A in this conversation (PDF, JPEG, or PNG).',
+        body: 'Select the + button (“Add files or compare homes”) in the Ask Cozy composer, then choose: “Save a file to Home Records” for receipts, warranties, manuals, insurance policies, or inspection reports (PDF, JPEG, PNG, or WebP up to 10 MB — Cozy proposes details and nothing is saved until you review and confirm); “Scan an appliance label” to photograph a rating plate and add the appliance to a room from its brand, model, and serial number (nothing is added until you confirm); or “Ask about a photo or PDF” for temporary 24-hour Q&A in this conversation (PDF, JPEG, or PNG).',
         tone: 'DEFAULT',
         actions: [],
       }],

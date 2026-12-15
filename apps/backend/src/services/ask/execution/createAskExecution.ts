@@ -7,7 +7,7 @@ import { fairHousingResult } from '../support/fairHousing';
 import { loadFairHousingHistory } from '../support/fairHousingHistory';
 import { buyerGuidanceResult } from '../support/buyerGuidance';
 import { attachedDocumentResult } from '../attachments/attachedDocument';
-import { MIN_DOCUMENT_PREFILTER } from '../support/attachedDocumentRequest';
+import { MIN_DOCUMENT_PREFILTER, classifyAttachedDocumentRequest } from '../support/attachedDocumentRequest';
 import { classifyLatency } from '../support/latencyClass';
 import { carriedSlotsFromSummary, loadConversationSummary } from '../conversationSummary';
 import type { Slots } from '../composition/slots';
@@ -383,7 +383,9 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
   let declinedComposition: { reason: string; clauseCount: number } | null = null;
   // FR-GATE-3 c1: set only when deterministic decomposition positively certified that every clause of the full message routes to the one operation answering it.
   let segmentationCertified = false;
-  if (!internal.composition && executionPropertyId && !input.launchContext?.operationId && !input.suggestedActionSelection) {
+  // A two-part question about the file attached here is answered from that file, facet by facet, never split into home-record reads (browser re-run 2026-12-15, SU-08).
+  const attachedFileQuestion = attachmentContext && Boolean(classifyAttachedDocumentRequest(input.message));
+  if (!internal.composition && !attachedFileQuestion && executionPropertyId && !input.launchContext?.operationId && !input.suggestedActionSelection) {
     const decomposition = decomposeForComposition(input.message, { eligibleOperationIds: new Set(eligibleOperationIds), knownNames });
     segmentationCertified = decomposition.kind === 'SINGLE' && decomposition.reason === 'SAME_OPERATION';
     // Same authored-path inputs as the real routing call below, so a buyer-mode or attached-file question that gets an authored answer there is never sent to the planner here (BICC-1B.1).
@@ -749,17 +751,20 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     forcedOperationId, routingStage: routingDecision.stage, routingRequiresClarification: routingDecision.requiresClarification,
     routedOperationId: routingDecision.operation.operationId, isFilterRefinement: followUp.isFilterRefinement && !declaredItemActionOperationId && forcedOperationId === followUp.forcedOperationId,
     declaredItemAction: Boolean(declaredItemActionOperationId), contextual: Boolean(contextualOperationId),
+    continuesPriorEntity: Boolean(followUp.continuesPriorEntity) && !declaredItemActionOperationId && forcedOperationId === followUp.forcedOperationId,
   });
   // Browser run 2026-12-13: "And the completed ones?" after a list continued that list, but the relevance check then scored the short follow-up as if
   // routing had guessed the operation and withheld the answer. A follow-up that continues the prior answer had its operation chosen by the conversation.
   // Only a narrowing of a list (a read) qualifies; a command follow-up ("complete it") keeps every check.
-  const continuedFromPriorAnswer = shouldForceOperation && !declaredItemActionOperationId && followUp.isFilterRefinement
+  const continuedFromPriorAnswer = shouldForceOperation && !declaredItemActionOperationId && (followUp.isFilterRefinement || Boolean(followUp.continuesPriorEntity))
     && Boolean(followUp.forcedOperationId) && forcedOperationId === followUp.forcedOperationId && Boolean(followUp.sourceExecutionId)
     && isReadOnlyOperation(forcedOperationId as AskOperationId);
   const operation = shouldForceOperation
     ? { ...getAskOperationDefinition(forcedOperationId as AskOperationId), confidence: 1 }
     : routingDecision.operation;
   const operationDefinition = getAskOperationDefinition(operation.operationId);
+  // The conversation chose the operation (a list narrowed, or a read about the one item just shown), so routing's own "which did you mean?" no longer applies.
+  if (shouldForceOperation && routingDecision.requiresClarification) routingDecision = { ...routingDecision, requiresClarification: false };
   // BICC-D42: in "Looking to buy" with no home selected, an operation that needs a property is declined plainly instead of guessing one.
   // Candidate homes and general buyer guidance need no property and are not affected; an emergency or other boundary is never replaced.
   if (session.lifecycleMode === 'PROSPECTIVE_BUYER' && !executionPropertyId && operationDefinition.requiresProperty
@@ -956,7 +961,9 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     }
     markStage('TRUST_VALIDATION', operation.operationId);
     if (validation) recordAskAnswerTrustMetrics(operation.operationId, validation);
-    assertSkillResultBlocksAllowed(operation.operationId, result, skillTelemetryTrace);
+    // An attached-file answer is built by the file reader, not by the operation routing fell back to, so that operation's block list does not describe it. Checking it
+    // against GROUNDED_GUIDANCE's list turned every file answer (TABLE, EMPTY_STATE, LIMITATION) into FAILED_TERMINAL (browser re-run 2026-12-15).
+    if (!routingDecision.attachedDocument) assertSkillResultBlocksAllowed(operation.operationId, result, skillTelemetryTrace);
     // Composition FRD FR-DEC-4: a message the decomposer declined is answered by the single best operation, and the response says which part was not answered.
     // FR-REC-2: a result that already is one of the recovery outcomes (an out-of-domain boundary, a missing record value) is counted under that outcome's own code.
     const recoveredAs = recoveryCodeForReason(result.reasonCode);

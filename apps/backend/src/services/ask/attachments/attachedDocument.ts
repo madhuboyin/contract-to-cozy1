@@ -151,9 +151,13 @@ export async function attachedDocumentResult(input: { userId: string; sessionId:
     await prisma.askChatAttachment.updateMany({ where: { id: still.id, userId: input.userId, state: 'READY' }, data: { state: 'ANALYZED', analysisCompletedAt: completed, deleteAfter: deleteAfterFor({ state: 'ANALYZED', uploadedAt: still.uploadedAt, analysisCompletedAt: completed }) } });
   }
 
-  const query = (input.request as { query: string }).query;
+  const { query, facets } = input.request as { query: string; facets?: string[] };
   const ocr = pdf.sourceKind === 'OCR';
-  const matches = findPassages(passagesFromPages(pdf.pages), query);
+  const passages = passagesFromPages(pdf.pages);
+  // A two-part question is searched part by part, so one part's words never crowd out the other's passages; each passage is shown once, in page order.
+  const matches = facets && facets.length > 1
+    ? [...new Map(facets.flatMap((facet) => findPassages(passages, facet)).map((m) => [m.id, m] as const)).values()].sort((a, b) => a.page - b.page || a.index - b.index)
+    : findPassages(passages, query);
   const support = assessPassageSupport(query, matches, pdf.truncated);
   const supportWarning = support.reasons.length
     ? ` Support may be ${support.incomplete ? 'incomplete' : 'limited'}${support.conflicting ? ' or conflicting' : ''}: ${support.reasons.join(' ')}`

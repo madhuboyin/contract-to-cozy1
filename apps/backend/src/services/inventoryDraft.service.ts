@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
 import { applianceOracleService } from './applianceOracle.service';
 import { logger } from '../lib/logger';
-import { majorApplianceIdentityForCreate } from './majorAppliance.util';
+import { formatMajorApplianceType, inferMajorApplianceType, majorApplianceIdentityForCreate } from './majorAppliance.util';
 import { emitPropertyChangeWithTransaction } from '../propertyChanges/propertyChange.service';
 import type { Prisma } from '@prisma/client';
 
@@ -108,8 +108,17 @@ export class InventoryDraftService {
     if (d.sku) technicalSpecs.sku = d.sku;
 
     const hasTechSpecs = Object.keys(technicalSpecs).length > 0;
-    const itemName = d.name || d.modelNumber || d.manufacturer || 'New item';
-    const applianceIdentity = majorApplianceIdentityForCreate({ name: itemName, category: d.category });
+    // Browser re-run 2026-12-15: a label draft has no name or category, so the item was named after its model number ("SHP78CM5N") and the
+    // one-per-major-appliance rule never saw it. The appliance type comes from the name the person typed, else from the label's own text.
+    const namedType = inferMajorApplianceType(d.name);
+    const session = !namedType && !d.category && d.sessionId
+      ? await Promise.resolve().then(() => prisma.inventoryOcrSession.findUnique({ where: { id: d.sessionId as string }, select: { rawText: true } })).catch(() => null)
+      : null;
+    const labelType = namedType ?? inferMajorApplianceType(session?.rawText ?? null);
+    const category = d.category || (labelType ? 'APPLIANCE' : null);
+    const itemName = d.name || (labelType ? formatMajorApplianceType(labelType) : null)
+      || [d.manufacturer, d.modelNumber].filter(Boolean).join(' ') || 'New item';
+    const applianceIdentity = majorApplianceIdentityForCreate({ name: labelType ? formatMajorApplianceType(labelType) : itemName, category });
 
     // HI-DOC-003/005 promotion-adapter hardening: transactional (the item
     // create and draft-status transition previously ran as two independent
@@ -123,7 +132,15 @@ export class InventoryDraftService {
           where: { propertyId_sourceHash: { propertyId, sourceHash: applianceIdentity.sourceHash } },
           select: { id: true },
         });
-        if (existing) throw new APIError('A matching major appliance already exists for this property.', 409, 'APPLIANCE_ALREADY_EXISTS');
+        if (existing) throw new APIError(`A ${formatMajorApplianceType(applianceIdentity.type).toLowerCase()} is already in your inventory, so nothing was added. Add these details to that item instead.`, 409, 'APPLIANCE_ALREADY_EXISTS', { existingItemId: existing.id });
+      }
+      // The same physical item scanned twice: an identical serial number already on this home's inventory.
+      const serial = (d.serialNumber || d.serialNo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (serial.length >= 4) {
+        const sameSerial = (await tx.inventoryItem.findMany({
+          where: { propertyId, OR: [{ serialNumber: { not: null } }, { serialNo: { not: null } }] }, select: { id: true, name: true, serialNumber: true, serialNo: true },
+        })).find((row) => [row.serialNumber, row.serialNo].some((value) => (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '') === serial));
+        if (sameSerial) throw new APIError(`“${sameSerial.name}” already has this serial number, so nothing was added.`, 409, 'INVENTORY_ITEM_DUPLICATE_SERIAL', { existingItemId: sameSerial.id });
       }
       const created = await tx.inventoryItem.create({
         data: {
@@ -131,7 +148,7 @@ export class InventoryDraftService {
           // Same as bulkConfirm: the room chosen on the draft (Ask label scan, 2026-12-15) goes onto the item.
           roomId: d.roomId || null,
           name: itemName,
-          category: d.category || 'OTHER',
+          category: category || 'OTHER',
           condition: d.condition || 'UNKNOWN',
           brand: d.brand || null,
           model: d.model || null,

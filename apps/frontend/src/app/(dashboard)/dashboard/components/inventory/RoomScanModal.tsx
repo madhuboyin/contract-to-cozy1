@@ -21,6 +21,22 @@ type Props = {
   onCompleted?: (sessionId: string) => void;
 };
 
+const MAX_ROOM_PHOTOS = 10;
+
+// What to capture depends on the room: living-room advice ("entertainment wall, seating area") in a kitchen was wrong (browser re-run 2026-12-15).
+function roomSurfacesTip(roomName: string | null | undefined): string {
+  const name = String(roomName || '').toLowerCase();
+  if (/kitchen|pantry/.test(name)) return 'Include major surfaces: counters, the range and refrigerator, the sink, cabinets.';
+  if (/bath|powder/.test(name)) return 'Include the vanity, toilet, tub or shower, and the exhaust fan.';
+  if (/bed|nursery/.test(name)) return 'Include the bed wall, dressers, closet, and any window units.';
+  if (/laundry|utility|mud/.test(name)) return 'Include the washer and dryer, the water heater or sink, and shelving.';
+  if (/garage|shop/.test(name)) return 'Include the door opener, workbench, storage, and any freezer or water heater.';
+  if (/basement|attic|mechanical/.test(name)) return 'Include the furnace, water heater, electrical panel, and storage.';
+  if (/office|study|den/.test(name)) return 'Include the desk, electronics, shelving, and storage.';
+  if (/dining/.test(name)) return 'Include the table, sideboard, lighting, and storage.';
+  return 'Include major surfaces: entertainment wall, seating area, storage.';
+}
+
 function safeArray(v: any): any[] {
   return Array.isArray(v) ? v : [];
 }
@@ -41,6 +57,7 @@ export default function RoomScanModal({
   const [drafts, setDrafts] = useState<any[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Phase 2 UX toggles
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
@@ -296,7 +313,7 @@ export default function RoomScanModal({
                 <div className="font-medium">Tips</div>
                 <ul className="list-disc ml-5 mt-1 opacity-80 space-y-1">
                   <li>Stand near the doorway and capture corners.</li>
-                  <li>Include major surfaces: entertainment wall, seating area, storage.</li>
+                  <li>{roomSurfacesTip(roomName)}</li>
                   <li>Avoid extreme zoom; use wide shots.</li>
                 </ul>
               </div>
@@ -309,7 +326,10 @@ export default function RoomScanModal({
                   capture="environment"
                   onChange={(e) => {
                     const next = Array.from(e.target.files || []);
-                    const combined = [...files, ...next].slice(0, 10);
+                    const all = [...files, ...next];
+                    const combined = all.slice(0, MAX_ROOM_PHOTOS);
+                    // Photos past the limit used to vanish without a word.
+                    setNotice(all.length > MAX_ROOM_PHOTOS ? `A scan uses up to ${MAX_ROOM_PHOTOS} photos, so ${all.length - MAX_ROOM_PHOTOS === 1 ? 'the last photo was' : `the last ${all.length - MAX_ROOM_PHOTOS} photos were`} left out.` : null);
                     const unsupported = combined.find((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
                     if (unsupported) {
                       setError(`“${unsupported.name}” is not a supported room photo. Use JPEG, PNG, or WEBP.`);
@@ -327,9 +347,10 @@ export default function RoomScanModal({
                   disabled={busy || files.length < 3 || files.length > 10}
                   className="rounded-xl px-4 py-2 text-sm font-medium border border-black/10 hover:bg-black/5 disabled:opacity-50"
                 >
-                  {busy ? 'Scanning…' : `Scan (${files.length || 0} photos)`}
+                  {busy ? 'Scanning…' : `Scan (${files.length || 0} photo${files.length === 1 ? '' : 's'})`}
                 </button>
               </div>
+              {notice ? <p role="status" className="text-sm text-amber-800">{notice}</p> : null}
             </>
           ) : (
             <>
@@ -354,11 +375,13 @@ export default function RoomScanModal({
                 <button
                   type="button"
                   onClick={() => {
+                    // Scans the photos already chosen in one step, rather than returning to the picker for a second click.
                     setSessionId(null);
                     setDrafts([]);
                     setSelected({});
                     setScanImages([]);
                     setError(null);
+                    void runScan();
                   }}
                   disabled={busy}
                   className="rounded-xl px-4 py-2 text-sm font-medium border border-black/10 hover:bg-black/5 disabled:opacity-50"

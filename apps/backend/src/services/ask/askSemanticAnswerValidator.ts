@@ -43,6 +43,10 @@ export interface AskSemanticAnswerRelevanceResult {
 
 const SUCCESS_STATUSES = new Set(['ANSWERED', 'COMPLETED', 'READY_WITH_LIMITATIONS']);
 
+const AUTHORED_LIMITATION_RESULT_CODES: Partial<Record<AskOperationId, readonly string[]>> = {
+  INVENTORY_ITEM_CORRECT: ['INVENTORY_PHYSICAL_MOVE_UNAVAILABLE'],
+};
+
 const AUTHORED_GUIDE_RESULT_CODES: Partial<Record<AskOperationId, readonly string[]>> = {
   HOME_BASICS_GUIDE: ['HOME_BASICS_READY'],
   SEASONAL_HOME_CARE: ['SEASONAL_HOME_CARE_READY', 'SEASONAL_HOME_CARE_NO_GENERAL_TASKS'],
@@ -111,6 +115,15 @@ export function validateAskSemanticAnswerRelevance(input: {
       outcome: 'PASS', selectedOperationId: input.operationId, competingOperationId: null,
       selectedOperationScore: 1, competingOperationScore: 0, questionAnswerScore: 1,
       reasonCodes: ['HONEST_NO_ANSWER_STATED'],
+    });
+  }
+  // An authored limitation the operation itself states for a request it deliberately does not perform ("Move my refrigerator to the basement": rooms are
+  // corrected, items are not physically moved). Scoring it against other operations replaced the honest answer with a "which request?" card (browser run 2026-12-15, RI-24).
+  if (AUTHORED_LIMITATION_RESULT_CODES[input.operationId]?.includes(input.result.reasonCode ?? '')) {
+    return finish({
+      outcome: 'PASS', selectedOperationId: input.operationId, competingOperationId: null,
+      selectedOperationScore: 1, competingOperationScore: 0, questionAnswerScore: 1,
+      reasonCodes: ['AUTHORED_LIMITATION_STATED'],
     });
   }
   const answer = projectAskSemanticResponse(input.result.blocks);

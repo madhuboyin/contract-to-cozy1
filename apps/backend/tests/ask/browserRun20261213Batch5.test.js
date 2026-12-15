@@ -22,7 +22,7 @@ test('follow-ups: the narrowing is rewritten for the prior list, and a continued
   assert.equal(validateAskSemanticAnswerRelevance({ question: 'Only show the completed ones', operationId: 'WORK_OVERVIEW', result: list }).outcome, 'FAIL');
   // So the execution treats a read-only filter continuation as chosen by the conversation, and only for the relevance check.
   const source = fs.readFileSync(path.join(__dirname, '../../src/services/ask/execution/createAskExecution.ts'), 'utf8');
-  assert.match(source, /const continuedFromPriorAnswer = shouldForceOperation && !declaredItemActionOperationId && followUp\.isFilterRefinement/);
+  assert.match(source, /const continuedFromPriorAnswer = shouldForceOperation && !declaredItemActionOperationId && \(followUp\.isFilterRefinement \|\| Boolean\(followUp\.continuesPriorEntity\)\)/);
   assert.match(source, /isReadOnlyOperation\(forcedOperationId as AskOperationId\)/);
   assert.match(source, /routedDeterministically: routingDecision\.stage === 'DETERMINISTIC' \|\| continuedFromPriorAnswer, operationConfirmedByUser/);
   assert.doesNotMatch(source, /Boolean\(declaredItemActionOperationId\) \|\| continuedFromPriorAnswer/, 'the command-preview gate is unchanged');

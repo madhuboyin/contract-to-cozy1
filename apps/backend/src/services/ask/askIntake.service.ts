@@ -11,6 +11,7 @@ import { documentInsightsToExtractionEnvelope, DOCUMENT_INTELLIGENCE_MODEL_ID } 
 import { createInspectionReportFromFindings, extractInspectionFindings, type ExtractedFinding } from '../inspectionExtraction.service';
 import { describeLocation, excerptHash } from '../documentLocationEvidence';
 import { scanLabelToDraft } from '../inventoryLabelScan.service';
+import { staleLabelFieldCorrections } from '../inventoryOcr.service';
 import { InventoryDraftService } from '../inventoryDraft.service';
 import { downloadObjectBuffer } from '../storage/reportStorage';
 import {
@@ -77,10 +78,21 @@ async function loadRecord(ctx: AskIntakeContext, recordId: string) {
 }
 
 async function findLabelDraft(ctx: AskIntakeContext, recordId: string) {
-  return prisma.inventoryDraftItem.findFirst({
+  const draft = await prisma.inventoryDraftItem.findFirst({
     where: { propertyId: ctx.propertyId, userId: ctx.userId, explanationJson: { path: ['intake', 'recordId'], equals: recordId } },
     orderBy: { createdAt: 'desc' },
   });
+  if (!draft || draft.status !== 'DRAFT') return draft;
+  // Reopening a label read under older rules shows what the current rules read from the same label text (browser re-run 2026-12-15).
+  // Only a draft with a brand or barcode can carry these values; a failed lookup or update leaves the draft as it was and never blocks reopening it.
+  if (!draft.manufacturer && !draft.upc) return draft;
+  try {
+    const session = draft.sessionId ? await prisma.inventoryOcrSession.findUnique({ where: { id: draft.sessionId }, select: { rawText: true } }) : null;
+    const patch = staleLabelFieldCorrections(draft, session?.rawText ?? null);
+    return Object.keys(patch).length ? await prisma.inventoryDraftItem.update({ where: { id: draft.id }, data: patch }) : draft;
+  } catch {
+    return draft;
+  }
 }
 
 async function findInspectionReport(ctx: AskIntakeContext, recordId: string) {

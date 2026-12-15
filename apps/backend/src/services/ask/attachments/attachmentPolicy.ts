@@ -53,7 +53,8 @@ export function validateAttachment(input: { declaredMimeType: string; bytes: Uin
   if (input.bytes.length === 0) return { ok: false, code: 'EMPTY', message: 'That file is empty. Choose another file.' };
   if (input.bytes.length > max) return { ok: false, code: 'TOO_LARGE', message: `That file is larger than ${Math.floor(max / (1024 * 1024))} MB. Choose a smaller file or a lower-resolution photo.` };
   const type = sniffAttachmentType(input.bytes);
-  if (!type) return { ok: false, code: 'TYPE_NOT_ALLOWED', message: 'Choose a PDF, JPEG, PNG, HEIC or HEIF file.' };
+  // HEIC is listed only where it can be read: offering it and then refusing it was a contradiction (browser re-run 2026-12-15).
+  if (!type) return { ok: false, code: 'TYPE_NOT_ALLOWED', message: input.canConvertHeic ? 'Choose a PDF, JPEG, PNG, HEIC or HEIF file.' : 'Choose a PDF, JPEG or PNG file.' };
   const declared = input.declaredMimeType.toLowerCase().split(';')[0].trim();
   const sameFamily = declared === type || (type.startsWith('image/he') && declared.startsWith('image/he')) || (declared === 'image/jpg' && type === 'image/jpeg');
   if (declared && declared !== 'application/octet-stream' && !sameFamily) return { ok: false, code: 'TYPE_MISMATCH', message: 'The file’s contents do not match its type. Re-save or re-export it and try again.' };

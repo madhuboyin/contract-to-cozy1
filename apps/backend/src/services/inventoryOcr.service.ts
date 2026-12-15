@@ -110,6 +110,23 @@ export function digitsBelongToLabeledValue(rawText: string, digits: string): boo
 }
 
 /**
+ * Browser re-run 2026-12-15: a label draft read before the heading and labeled-digit rules kept "RATING PLATE - ELECTRIC" as its brand and the serial's digits as a
+ * barcode, and reopening it showed them again. The values the current rules would refuse, checked against the label's own OCR text: a heading as the brand is
+ * replaced by the labeled brand (or cleared), and a barcode made of the serial's (or another labeled value's) digits is cleared. Nothing else is touched.
+ */
+export function staleLabelFieldCorrections(draft: { manufacturer: string | null; upc: string | null; serialNumber: string | null }, rawText: string | null): { manufacturer?: string | null; upc?: null } {
+  const patch: { manufacturer?: string | null; upc?: null } = {};
+  const brandWords = (draft.manufacturer ?? '').toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+  if (brandWords.length && brandWords.some((word) => HEADING_WORDS.has(word))) {
+    const relabeled = rawText ? labeledManufacturer(rawText) : null;
+    if (relabeled !== draft.manufacturer) patch.manufacturer = relabeled;
+  }
+  if (draft.upc && (upcIsSerialDigits(draft.upc, draft.serialNumber) || (rawText && digitsBelongToLabeledValue(rawText, draft.upc)))) patch.upc = null;
+  return patch;
+}
+const upcIsSerialDigits = (upc: string, serial: string | null): boolean => Boolean(serial) && (serial as string).replace(/\D/g, '').includes(upc);
+
+/**
  * UPC/EAN detection (12 or 13 digits)
  * Use digits-only scan across whole text (more robust than token regex on noisy OCR).
  */
@@ -459,6 +476,8 @@ export async function extractLabelFieldsFromImage(
 
       // Reject if it appears on EXP/LOT line (likely not UPC)
       if (upc && digitsBelongToLabeledValue(rawText, upc)) upc = null;
+      // A serial printed on the line after its label carries its digits there too; those digits are the serial, not a barcode.
+      if (upc && upcIsSerialDigits(upc, serialNumber)) upc = null;
 
       // If UPC-A (12 digits), validate check digit. If invalid, drop it.
       if (upc && upc.length === 12 && !isValidUpcA(upc)) {

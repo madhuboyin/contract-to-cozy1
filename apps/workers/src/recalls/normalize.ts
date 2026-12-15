@@ -17,9 +17,18 @@ export function normManufacturer(s?: string | null): string {
       .replace(/[^a-z0-9]/g, ''); // aggressive: remove punctuation/spaces
   }
   
+  const GENERIC_COMPANY_WORDS = new Set(['inc', 'incorporated', 'llc', 'ltd', 'limited', 'co', 'corp', 'corporation', 'company', 'companies', 'group', 'trading', 'international', 'intl', 'industries', 'industrial', 'manufacturing', 'mfg', 'products', 'home', 'usa', 'us', 'america', 'the', 'and', 'of', 'brands', 'enterprises', 'global', 'holdings', 'technology', 'technologies', 'appliances', 'electronics']);
+
+  /**
+   * Same maker when one name's words all appear, in order, as whole words of the other ("ge" and "ge appliances").
+   * Raw substring containment matched across word boundaries, so an unrelated toy importer's name matched a furnace maker (browser re-run 2026-12-15, CP-01).
+   */
   export function includesEither(a: string, b: string): boolean {
     if (!a || !b) return false;
-    return a.includes(b) || b.includes(a);
+    // A name made only of company words ("trading", "inc", "home products") says nothing about who made the item.
+    const distinctive = (name: string) => name.split(' ').some((word) => !GENERIC_COMPANY_WORDS.has(word));
+    const contains = (outer: string, inner: string) => distinctive(inner) && ` ${outer} `.includes(` ${inner} `);
+    return contains(a, b) || contains(b, a);
   }
 
   /**

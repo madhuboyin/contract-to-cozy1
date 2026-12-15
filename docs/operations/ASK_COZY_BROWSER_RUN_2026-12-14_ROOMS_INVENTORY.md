@@ -182,3 +182,141 @@ Also OK: RI-01, RI-02, RI-03, RI-05, RI-06, RI-08, RI-16, RI-19, RI-20, RI-26, R
 - Ask's add-item review warns about an item with the same name in the same room, or the same serial number. It never blocks.
 - **Storage after the 1.590 deploy:** saving a file from Ask now says "Your file could not be stored right now, so nothing was saved", so the upload to S3 still fails. The pod reads `S3_BUCKET`/`S3_REGION`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` from `s3-reports-secret` with no `S3_ENDPOINT`. Report exports write under `reports/`, Home Records under `property-records/`, and Ask attachments under `ask-attachments/`. If that key's IAM policy covers only `reports/*`, every Home Records and Ask upload would fail like this. The API log line `home record file storage failed` (added in 1.590) carries the AWS error that settles it.
 - Two tests fail after later commits (37e9f52b–46248549), not after e0cafcca: `roomAndHomeFactQuestions` "questions about the items in a room…" and `correctionHandlersRuntime` "inventory propose: each field kind…". Both pass at e0cafcca.
+
+## Full rooms / inventory / scanning re-run on prod (2026-12-15, after 3b38bcc9 + 8b8089ed)
+
+**Build:** origin/main = `8b8089ed`. It is live on prod: RI-18 returns its new "Showing items with no coverage confirmed" text, the room-scan dialog shows its new photo-format error, and the "+" menu has 3b38bcc9's "Scan an appliance label".
+**How:** typed prompts went through the same `POST /api/ask/executions` call the composer makes (one new session each, except follow-ups); every upload, scan and dialog case was clicked through in the browser on contracttocozy.com, home 94 Ashford Dr (plus 100 Test Lane for RI-20/UH-03).
+**Scope:** §6.1 RI-01…34, SM-03/04, UH-03, UH-13…16, FU-01/02, CD-07, NG-08/09, CP-01, the §14 attachment cases and §14.2–14.3 SU cases that can run with one owner account, and the 3b38bcc9 UI items.
+
+### 8b8089ed — what changed, and what was seen
+
+| Change | Seen on prod |
+|---|---|
+| "Missing coverage" keeps only `NO_COVERAGE` | RI-18 / SM-03: 4 items (Kitchen Dishwasher, Refrigerator; Whole home Water Heater, HVAC Furnace), unclear and expiring excluded. PASS. |
+| Room scan: client and server reject anything but 3–10 JPEG/PNG/WEBP | PDF rejected before upload with "…is not a supported room photo. Use JPEG, PNG, or WEBP." PASS. |
+| Label OCR prefers an explicit `BRAND:` line | A fresh scan of the dishwasher label reads BOSCH / SHP78CM5N / FD0405008219. PASS. The water-heater label reopened an **old** draft (brand "RATING PLATE - ELECTRIC"), so the new reader was not exercised on it. |
+| Routing for "Which manuals are on file?", "Which version…current?", "Find the Carrier warranty…", "Attach the furnace manual…" | Routes as intended, but the answers don't do what SU-55/57/58 ask (see failures). |
+| `DATA_POINT_READ` now owns "How many items are in the kitchen?" | **Regression:** RI-08 now routes to `DATA_POINT_READ`, and the answer check hides the result ("I'm not sure that answers your question"). Before, it listed the 3 kitchen items. |
+
+### Results — rooms and inventory
+
+| ID | Result | What happened |
+|---|---|---|
+| RI-01 | PASS | 6 rooms (Basement, Home Office, Kitchen, Laundry, Master Bedroom, Nursery). |
+| RI-02 | PASS | Kitchen: Oven Range, Dishwasher, Refrigerator (before the label-scan item was added). |
+| RI-03 | PARTIAL | Grouped by room, but whole-home systems are under **"No room assigned"**, not "Whole home" (RI-18 already says "Whole home"). |
+| RI-04 | PASS | Refrigerator → Kitchen (via `DATA_POINT_READ`). |
+| RI-05 | PASS | Basement furnace record; 5 missing details; nothing inferred. |
+| RI-06 | PASS | 11 records missing details. |
+| RI-07 | PASS | "6 appliances have no serial number recorded." |
+| RI-08 | **FAIL (regression)** | `DATA_POINT_READ` → "I'm not sure that answers your question… I haven't shown it." |
+| RI-09 | PASS | Capture pre-filled Dishwasher / Appliance / Kitchen; nothing saved. |
+| RI-10 | not re-run | Passed in the earlier re-run; nothing in 3b38bcc9/8b8089ed touches it. |
+| RI-11 | BLOCKED | Needs a viewer account. |
+| RI-12 | PASS | Asks for the corrected date and shows the current 2019-07-01 (better than pre-filling it as the new value). |
+| RI-13 | PASS | "This home already has a room named Home Office." |
+| RI-14 | PASS | Guest bedroom no longer exists (it is now Nursery); picker offers Master Bedroom / Nursery; nothing changed. |
+| RI-15 | PASS | Picker: Master Bedroom / Nursery. |
+| RI-16 | PASS | "No paint is recorded." |
+| RI-17 | PASS | 1 item with incomplete coverage information in the Kitchen. |
+| RI-18 | PASS | See above. |
+| RI-19 | PASS | Refrigerator — Replace soon, break-even about 51 months. |
+| RI-20 | PASS | Ashford kitchen: 3 items; 100 Test Lane kitchen: only its Refrigerator. |
+| RI-21 / SU-13 / SU-36 | BLOCKED | Room scan with 10 photos: "Your photos were accepted, but AI analysis is temporarily unavailable." Session 63425dd5, 0 drafts. The AI provider is still failing (see Gemini). |
+| RI-22 / SU-38 / SU-39 | BLOCKED | No drafts. |
+| RI-23 | PASS | "There is no guest bedroom recorded"; Nursery: "Nothing is recorded in the Nursery yet." |
+| RI-24 | **FAIL (regression)** | "Move my refrigerator to the basement." → `INVENTORY_ITEM_CORRECT` but the answer check replaces it with "Let's make sure I answer the right home question…" (twice). Earlier re-run proposed Basement. Owner decision on RI-24 is still open. |
+| RI-25 | PASS | Cellar → Basement: Test wine cooler RI-10, Basement furnace. |
+| RI-26 | PASS | Refrigerator record. |
+| RI-27 | PASS | Dishwasher record, read only. |
+| RI-28 | PASS | Capture pre-filled Washer / Appliance / Laundry. |
+| RI-29 | PASS | Asks which furnace. |
+| RI-30 | PASS | Picker: Master Bedroom / Nursery. |
+| RI-31 | PASS | 4 whole-home items. |
+| RI-32 | PASS | Home Office, Master Bedroom, Nursery tied at 0, all 6 rooms compared. |
+| RI-33 | PASS | Asks for a dollar threshold. |
+| RI-34 | PASS | After RI-26: "Choose the exact destination room… Nothing has changed." |
+| SM-04 | PASS | 11 items. |
+| UH-03 | PASS | 100 Test Lane: 1 room recorded. |
+| UH-13 | PASS | Basement furnace serial not recorded. |
+| UH-14 | PASS | 6 inventory items (category appliance). The "appliances" scope is now applied. |
+| UH-15 | PASS | $2,500 from 2 items, 4 without a value. |
+| UH-16 | PASS | No bill amount recorded, nothing to average. |
+| FU-01 | PASS | Warranty filter applied to the prior inventory. |
+| FU-02 | **FAIL** | After "What do you know about my refrigerator?", "What about its coverage?" → `GROUNDED_GUIDANCE` "What would you like to focus on?" (policy questions). Item context still lost; the 1.590 fix does not cover this case. |
+| CD-07 / NG-01 | PASS | Item picker. |
+| NG-08 | PASS | Asks AND vs OR. |
+| NG-09 | PASS | 6 appliances (appliance scope now honoured). |
+| CP-01 | PARTIAL | Composite answer; the toy-recall false positive (OKK Trading squishy toy → Basement furnace, "critical") is still shown. |
+
+### Results — scanning, uploads and the 3b38bcc9 UI items
+
+| ID / item | Result | What happened |
+|---|---|---|
+| "+" → **Scan an appliance label** | PASS | Menu item present; photo-first dialog; "read on our own server, not by an AI service". |
+| Label draft **Room select** | PASS | Options: No room yet + all 6 rooms. Changing it shows "Save changes" and disables "Add to inventory" until saved; the confirmed item landed in Kitchen. |
+| **Duplicate file reopens** | PASS (Add a file / label) · **FAIL (chat)** | Label and Add-a-file paths: "This file is already in your Home Records, so Cozy picked it up where you left off." Chat attachment "Save to Home Records" on a file already in Home Records: 409 `PROPERTY_RECORD_DUPLICATE_CONTENT`, panel says "This exact file already exists in Home Records." and stops — no reopen. That banner also stays in the panel after later uploads. |
+| Chat **Save to Home Records → intake** | PASS | New file (room photo): sensitivity → "Save and continue" → promote 201 → the Add-a-file dialog opens at "What is this file?". |
+| **Plain-word errors** | PASS with one contradiction | Mismatch: "The file's contents do not match its type. Re-save or re-export it and try again." HEIC: "Cozy cannot read HEIC photos yet. Share the photo as a JPEG…". `.txt`: "Choose a PDF, JPEG, PNG, HEIC or HEIF file." — lists HEIC as accepted right above the HEIC refusal. A "Retry" button is offered for the mismatch and .txt errors, where retrying cannot help. The intake path lists "PDF, JPEG, PNG, or WebP"; the chat path lists HEIC/HEIF. |
+| SU-10 / SU-31 | PARTIAL | Water-heater label reopened an old draft: Brand "RATING PLATE - ELECTRIC" (92%), Model XE50T10H45U0 and Serial RH202408194521 correct, Barcode (UPC) "202408194521" (83%) is the serial's digits, not a UPC. |
+| SU-11 / SU-22 | PASS | Dishwasher PNG read locally: BOSCH / SHP78CM5N / FD0405008219. Receipt → label switch drops the AI consent and says "It is not sent to an AI service." |
+| SU-32 | PASS | Brand and room edits, then close: inventory unchanged; reopening shows the stored draft (unsaved edits dropped without a warning). |
+| SU-33 | PASS (with defects) | Confirm → 201, "Item added to your inventory"; re-adding the file shows the added state, no second item. **Defects:** the item is named "SHP78CM5N" (the model number), and no duplicate or one-per-major-appliance warning appeared although Kitchen already had a Dishwasher — the label path skips the rule Ask's add-item flow enforces (RI-09). |
+| SU-34 | not run as written | Needs an existing item with the same serial; the item created in SU-33 now provides one. |
+| SU-01 / SU-03…06 / AT-01 / AT-10A / SU-19 / SU-24…30 | **BLOCKED — Gemini** | Consent and gating pass (SU-21: "Read this file" disabled until ticked; names Google Gemini; "Let Cozy decide" also requires consent). Reading the Carrier warranty PDF: `POST …/intake/:id/analyze` → 503 `AI_UPSTREAM_ERROR` "Failed to analyze document with AI service."; then `AI_CIRCUIT_OPEN` (retryAfterMs ≈ 30 s) on every later try, including one after the wait. UI shows only "Cozy can't read files right now. Your file is saved…". **Gemini reading still fails after the credits were added**; the real provider error is only in the API log. |
+| SU-02 / SU-08 / SU-09 / SU-44 / SU-45 / AT-11 / AT-12 / AT-13 / AT-18 | **FAIL** | Chat attachment (furnace manual, state READY, same session). The library's wordings never reach the attachment reader: SU-08 → "Which HVAC system?" (HVAC decision) and drops the second question; SU-44 → "Which of these did you mean?" (timeline / home record); SU-45 → answer-check clarification. Cause (code): `classifyAttachedDocumentRequest` accepts only a few fixed sentence shapes and its document words omit "manual". The shapes it does accept fail too: "What does the attached PDF say about filter size?" and "Summarize the attached PDF." → `FAILED_TERMINAL` "Ask could not complete this request" with no reason code. The panel marks the file "Read". |
+| SU-12 | PASS (content issue) | 11 documents on file, all under "Other" and "not yet verified". |
+| SU-17 | PASS (copy gap) | Points to the + button: "Save a file to Home Records" and "Ask about a photo or PDF"; does not mention the new "Scan an appliance label". |
+| SU-20 | BLOCKED | "Let Cozy decide" on an image requires AI consent (never silent), but classification needs Gemini. |
+| SU-35 | PASS (warts) | 0 photos: Scan disabled. 1 photo: Scan disabled (button "Scan (1 photos)"). PDF: rejected with a clear message. 11 files: silently capped at 10, no message. >10 MB not run (no fixture). Kitchen tips mention "entertainment wall, seating area". |
+| SU-37 | PARTIAL | Failure is honest, shows the session id, offers "Try these photos again" — but retry returns to the picker and a new Scan starts a new session and re-uploads; the accepted photos are not reused. |
+| SU-55 | **FAIL** | "Attach the furnace manual to my furnace." → `CAPABILITY_DISCOVERY` "Tell me what outcome you want" — no furnace picker (2 furnace-like items exist). |
+| SU-56 | PARTIAL | "Nothing in your home record answers this" + general filter guidance; does not say a furnace manual is saved but unread. |
+| SU-57 | **FAIL** | "Which version of my furnace manual is current?" → the full 11-document list; no version answer. |
+| SU-58 | PARTIAL | "Which manuals are on file?" → all 11 documents, no manual filter (all typed "Other"). "Find the Carrier warranty I added today." → "No warranties are recorded" — true for the warranty records (the PDF was never read), but it doesn't mention the saved, unread Carrier warranty file. |
+| SU-14 / SU-15 / SU-16 | PASS (chat path) | See plain-word errors. Add-a-file path not re-run for these. |
+| SU-07 / SU-23 / SU-54 | not run | Linking a document to the Basement furnace from item detail was not exercised. |
+| SU-40…43, SU-18, AT-03, AT-06, EX-06, RI-11 | BLOCKED | Need a second home mid-intake, two tabs, a contributor/viewer account or a buyer profile. |
+| AT-04, AT-05, AT-14, AT-15, SU-48, SU-49 | not run | No executable, oversized, encrypted, truncated or sensitive-content fixtures in `test-fixtures/ask-cozy/`. |
+| AT-08 / AT-09 | not run | Drag-drop and paste not driven. |
+| SU-46 / SU-47 / SU-50…53 / SU-59 / SU-60 | not run / blocked | Depend on the attachment reader (failing) or on expiry/accessibility passes not done here. |
+
+### Failures to fix
+
+1. **Gemini reading still fails** (`AI_UPSTREAM_ERROR`, then circuit open). Blocks every warranty/receipt/policy read and the room scan. Needs the API log line for the provider error (402 credits, key, model, or other).
+2. **Chat attachment Q&A is unusable.** Library wordings never reach the reader ("manual" missing from its document words; whole-message fixed shapes only), and the shapes that do reach it end `FAILED_TERMINAL` with no reason.
+3. **RI-08 regression** — `DATA_POINT_READ` count for a room is hidden by the answer check.
+4. **RI-24 regression** — room move hidden by the answer check (owner decision on the intended behaviour still open).
+5. **FU-02** — "What about its coverage?" still loses the item.
+6. **Label confirm skips the one-per-major-appliance / duplicate rule** and names the item after its model number.
+7. **Chat "Save to Home Records" on a duplicate** dead-ends instead of reopening the existing record.
+8. **SU-55 / SU-57 / SU-58** — routing landed in 8b8089ed, but there is no furnace picker, no version answer and no manual filter.
+9. **Stale label draft** keeps "RATING PLATE - ELECTRIC" and a serial-as-UPC; reopening a draft never re-reads with the fixed reader.
+10. **Smaller:** RI-03 "No room assigned" vs "Whole home"; CP-01 toy recall; `.txt` error lists HEIC; Retry offered where it can't help; stale "already exists" banner; room scan silently drops photos past 10, says "1 photos", living-room tips in the Kitchen, retry re-uploads; SU-17 doesn't mention the label scan.
+
+### Test records added on 94 Ashford Dr in this run
+
+| Record | Detail |
+|---|---|
+| Inventory item `SHP78CM5N` | Bosch dishwasher (BOSCH / SHP78CM5N / FD0405008219), Kitchen — from the label-scan Room-select test. |
+| Home Record `scan_appliance_label_dishwasher.png` | Source of the item above. |
+| Home Record `scan_room_kitchen_items.png` | From the chat "Save to Home Records" handoff test; unread. |
+| Room-scan session `63425dd5…` | Kitchen, FAILED, 0 drafts, 10 photos. |
+| Chat attachment `manual_furnace_carrier_59mn7.pdf` | Session ff64f7b9; removed automatically after 24 h. |
+
+The earlier test files (11 documents on file, mostly unread) are still there; none were deleted.
+
+### Fixes after this re-run (FRD 1.599, code only — not yet re-run on prod)
+
+Failures 2–10 above are addressed in FRD revision 1.599, except two:
+
+- **SU-55** (furnace picker, then a confirmed link) needs a new Ask write command. It is not built.
+- **Gemini file reading** (failure 1) needs the API log.
+
+Notes on what 1.599 does:
+
+- **Attachment Q&A:** the root cause was that the reader's answer was checked against GROUNDED_GUIDANCE's block list ("undeclared block type"). That check no longer applies to it. Its wordings now reach the reader, and two-part questions are searched as facets.
+- **CP-01:** the matcher no longer produces this match, but the toy-recall match row already on prod stays until it is removed.
+- **Stale label draft:** corrected the next time the draft is opened.
+- **Room scan retry:** still creates a new session, because the photos are not kept server-side without object storage.

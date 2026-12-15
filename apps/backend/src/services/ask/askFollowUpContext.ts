@@ -212,6 +212,8 @@ export interface AskFollowUpResolution {
   contextReset?: { disclosure: string; reasons: string[] } | null;
   /** BICC-CTX-002: the canonical entity a follow-up targets, carried as launch context so the operation resolves it by id, never by a title. */
   launchEntity?: { entityType: string; entityId: string } | null;
+  /** A read about the one item the prior answer named ("What about its coverage?"): its operation was chosen by the conversation, so routing's clarification never overrides it. */
+  continuesPriorEntity?: boolean;
 }
 
 interface PriorExecutionRow {
@@ -328,9 +330,11 @@ export function shouldForceAskOperation(input: {
   isFilterRefinement: boolean;
   declaredItemAction: boolean;
   contextual: boolean;
+  /** Browser re-run 2026-12-15 (FU-02): the rewritten "Review the coverage for this inventory item." routes to a clarification, which used to drop the item. */
+  continuesPriorEntity?: boolean;
 }): boolean {
   if (!input.forcedOperationId || input.routingStage === 'SAFETY' || input.routedOperationId === input.forcedOperationId) return false;
-  if (input.isFilterRefinement) return true;
+  if (input.isFilterRefinement || input.continuesPriorEntity) return true;
   return !input.routingRequiresClarification && (input.declaredItemAction || input.contextual || input.routingStage === 'REMOTE_FALLBACK');
 }
 
@@ -420,7 +424,7 @@ export async function resolveAskFollowUpMessage(input: {
     const canonical = singularEntityOf(prior.resultJson);
     const agreed = canonical !== null && canonical.entityType === 'INVENTORY_ITEM' && continuation !== null
       && continuation.summary.activeEntities.some((entity) => entity.entityType === canonical.entityType && entity.entityId === canonical.entityId);
-    if (agreed && canonical) return { effectiveMessage: 'Review the coverage for this inventory item.', forcedOperationId: 'COVERAGE_GAPS', sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false, launchEntity: { entityType: canonical.entityType, entityId: canonical.entityId } };
+    if (agreed && canonical) return { effectiveMessage: 'Review the coverage for this inventory item.', forcedOperationId: 'COVERAGE_GAPS', sourceExecutionId: prior.id, continuationCursor: null, suppliedInput: null, isFilterRefinement: false, continuesPriorEntity: true, launchEntity: { entityType: canonical.entityType, entityId: canonical.entityId } };
     return fallback;
   }
 

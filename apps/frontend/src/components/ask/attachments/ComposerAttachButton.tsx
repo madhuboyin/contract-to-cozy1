@@ -10,7 +10,15 @@ import { CHAT_ATTACHMENT_ACCEPT, expiresLabel, formatFileSize, preflightProblem,
 const PRIMARY = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-800 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600';
 const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:opacity-50';
 
-interface Pending { key: string; file: File; error: string | null; busy: boolean; previewUrl: string | null }
+interface Pending { key: string; file: File; error: string | null; busy: boolean; previewUrl: string | null; retryable?: boolean }
+
+// A refusal about the file itself (type, contents, size, sensitive content) is the same on every retry; only a failure of the service is worth retrying.
+const isRetryableUploadFailure = (caught: unknown): boolean => {
+  const status = (caught as { status?: unknown })?.status;
+  return typeof status !== 'number' || status >= 500 || status === 429;
+};
+const errorCode = (caught: unknown): string | null => (caught as { payload?: { error?: { code?: unknown } } })?.payload?.error?.code as string ?? null;
+const errorDetails = (caught: unknown): Record<string, unknown> => ((caught as { payload?: { error?: { details?: unknown } } })?.payload?.error?.details as Record<string, unknown>) ?? {};
 
 /**
  * MM-001/002: add a photo or PDF to this conversation only. It shows the file's preview, type and size, its state, and lets the person remove it or retry a failed upload.
@@ -79,6 +87,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
       return;
     }
     setPending((current) => current.map((p) => (p.key === item.key ? { ...p, busy: true, error: null } : p)));
+    setError(null);
     try {
       const response = await api.uploadAskAttachment(item.file, activeScope, sessionId);
       if (!response.success) throw new Error(response.message || 'The file could not be added. Try again.');
@@ -87,7 +96,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
       setStatus(`${item.file.name} added. Ask about it in your next message.`);
       await load();
     } catch (caught) {
-      setPending((current) => current.map((p) => (p.key === item.key ? { ...p, busy: false, error: caught instanceof Error ? caught.message : 'The file could not be added. Try again.' } : p)));
+      setPending((current) => current.map((p) => (p.key === item.key ? { ...p, busy: false, retryable: isRetryableUploadFailure(caught), error: caught instanceof Error ? caught.message : 'The file could not be added. Try again.' } : p)));
     }
   };
 
@@ -122,7 +131,17 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
       if (onContinueInHomeRecords) { onContinueInHomeRecords(response.data.recordId); return; }
       setStatus(`${promoting.fileName} saved to Home Records. Its chat copy will still be removed on schedule.`);
       await load();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'The file could not be saved to Home Records.'); }
+    } catch (caught) {
+      // Browser re-run 2026-12-15: the same file was already in Home Records and the panel stopped at "This exact file already exists". Pick that record up
+      // where it was left, as Add a file does.
+      const existingRecordId = errorDetails(caught).recordId;
+      if (errorCode(caught) === 'PROPERTY_RECORD_DUPLICATE_CONTENT' && typeof existingRecordId === 'string' && onContinueInHomeRecords) {
+        setPromoting(null);
+        onContinueInHomeRecords(existingRecordId);
+        return;
+      }
+      setError(caught instanceof Error ? caught.message : 'The file could not be saved to Home Records.');
+    }
     finally { setSaving(false); }
   };
 
@@ -163,7 +182,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
                 <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-medium text-slate-900">{item.file.name}</span><span className="block text-slate-600">{formatFileSize(item.file.size)} · {item.busy ? 'Adding…' : item.error ? 'Not added' : 'Waiting'}</span>
                   {item.error && <span role="alert" className="block text-red-800">{item.error}</span>}</span>
                 <span className="flex gap-2">
-                  {item.error && !preflightProblem(item.file) && <button type="button" className={BUTTON} onClick={() => void send(item)} aria-label={`Retry ${item.file.name}`}>Retry</button>}
+                  {item.error && item.retryable && !preflightProblem(item.file) && <button type="button" className={BUTTON} onClick={() => void send(item)} aria-label={`Retry ${item.file.name}`}>Retry</button>}
                   <button type="button" className={BUTTON} disabled={item.busy} onClick={() => dropPending(item.key)} aria-label={`Remove ${item.file.name}`}>Remove</button>
                 </span>
               </li>
@@ -178,7 +197,7 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
                     <span className="block text-slate-600">{typeLabel(file.type)} · {formatFileSize(file.sizeBytes)} · {stateLabel(file.state)} <span className="text-xs text-slate-500">· {expiresLabel(file.deleteAfter)}</span></span></span>
                 </div>
                 <span className="flex flex-wrap justify-end gap-2">
-                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setSensitivity('STANDARD'); }}>Save to Home Records</button>}
+                  {file.scopeKind === 'PROPERTY' && !file.promotedRecordId && <button type="button" className={BUTTON} onClick={() => { setPromoting(file); setSensitivity('STANDARD'); setError(null); }}>Save to Home Records</button>}
                   {file.scopeKind === 'PROPERTY' && file.promotedRecordId && onContinueInHomeRecords && <button type="button" className={BUTTON} onClick={() => onContinueInHomeRecords(file.promotedRecordId as string)} aria-label={`Continue with ${file.fileName} in Home Records`}>Continue in Home Records</button>}
                   <button type="button" className={BUTTON} onClick={() => void remove(file)} aria-label={`Remove ${file.fileName}`}>Remove</button>
                 </span>

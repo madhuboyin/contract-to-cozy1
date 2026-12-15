@@ -142,6 +142,70 @@ function documentVerificationFocus(message: string): DocumentVerificationFilter 
 }
 
 /** What a fresh (non-continuation) question asks about, from its own words. Nothing is remembered between questions (continuation is below). */
+/**
+ * Browser re-run 2026-12-15 (SU-57/58): a manual has no document type of its own (saved as "Other"), so "Which manuals are on file?" listed every document.
+ * A question that names a reference document (manual, guide, …) is narrowed to documents whose own title or description says so, and to the one describing
+ * word before it ("furnace manual") when any document carries it. Titles only: no file contents are read.
+ */
+const NAMED_DOC = /\b(?:([a-z0-9-]+)\s+)?(manuals?|guides?|booklets?|brochures?|instructions|spec sheets?|data ?sheets?)\b/i;
+const NAME_QUALIFIER_STOP = new Set(['my', 'our', 'the', 'a', 'an', 'all', 'any', 'which', 'what', 'saved', 'current', 'latest', 'owner', "owner's", 'owners', 'user', 'of', 'these', 'those', 'this', 'that']);
+export function namedDocumentFocus(message: string): { word: string; qualifier: string | null } | null {
+  const match = NAMED_DOC.exec(message);
+  if (!match) return null;
+  const word = match[2].toLowerCase().replace(/s$/, '').replace(/ sheet$/, ' sheet').replace(/instruction$/, 'instruction');
+  const qualifier = match[1] && !NAME_QUALIFIER_STOP.has(match[1].toLowerCase()) ? match[1].toLowerCase() : null;
+  return { word, qualifier };
+}
+const mentions = (document: PropertyDocument, word: string): boolean => new RegExp(`\\b${word.replace(/[^a-z0-9 ]/g, '')}`, 'i').test(`${document.title} ${document.description ?? ''}`);
+export function documentsNamed(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): PropertyDocument[] {
+  const named = documents.filter((document) => mentions(document, focus.word));
+  const qualified = focus.qualifier ? named.filter((document) => mentions(document, focus.qualifier as string)) : [];
+  return qualified.length ? qualified : named;
+}
+export const DOCUMENT_VERSION_QUESTION = /\b(?:which|what)\b.{0,20}\bversions?\b|\bversions?\b.{0,40}\b(?:current|latest|newest)\b|\b(?:is|are)\b.{0,30}\b(?:current|latest|newest) (?:version|copy)\b/i;
+
+async function documentVersionResult(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): Promise<AskOperationResult> {
+  const label = [focus.qualifier, focus.word].filter(Boolean).join(' ');
+  const records = documents.filter((document) => document.source === 'HOME_RECORD');
+  if (!records.length) {
+    return { status: 'ANSWERED', reasonCode: 'DOCUMENT_MATCH_NOT_FOUND', suggestions: [], blocks: [{
+      type: 'SUMMARY', id: 'document-version-none', title: `No ${label} is recorded`, body: `None of this home's documents is titled as a ${label}, so there is no version to compare. Add it to your Home Records to keep its versions.`, tone: 'DEFAULT', actions: [],
+    }, DOCUMENT_LOOKUP_BOUNDARY] };
+  }
+  const rows = await prisma.propertyRecord.findMany({
+    where: { id: { in: records.map((record) => record.id) } },
+    select: { id: true, title: true, currentVersionId: true, versions: { select: { id: true, versionNumber: true, originalFileName: true, createdAt: true }, orderBy: { versionNumber: 'desc' } } },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row] as const));
+  const items = records.flatMap((record) => {
+    const row = byId.get(record.id);
+    if (!row) return [];
+    const current = row.versions.find((version) => version.id === row.currentVersionId) ?? row.versions[0];
+    const earlier = row.versions.filter((version) => version.id !== current?.id);
+    return [{
+      id: record.id, title: record.title, entityType: 'PROPERTY_RECORD', href: null, actions: [],
+      description: current ? `Current: version ${current.versionNumber} (${current.originalFileName}), added ${humanDate(current.createdAt)}.` : 'No file version is recorded.',
+      meta: earlier.length ? earlier.map((version) => `version ${version.versionNumber} from ${humanDate(version.createdAt)} kept as an earlier version`) : ['only version on file'],
+    }];
+  });
+  const single = items.length === 1 ? rows.find((row) => row.id === items[0].id) : null;
+  const singleCurrent = single ? single.versions.find((version) => version.id === single.currentVersionId) ?? single.versions[0] : null;
+  return {
+    status: 'ANSWERED', reasonCode: 'DOCUMENT_VERSION_ANSWERED', suggestions: [],
+    blocks: [{
+      type: 'SUMMARY', id: 'document-lookup-summary',
+      title: single && singleCurrent ? `Version ${singleCurrent.versionNumber} of “${single.title}” is current` : `${items.length} documents are titled as a ${label}`,
+      body: single && singleCurrent
+        ? `${single.versions.length > 1 ? `It replaced ${single.versions.length - 1 === 1 ? 'one earlier version, which is still kept' : `${single.versions.length - 1} earlier versions, which are still kept`}.` : 'It is the only version on file.'} Ask uses the current version unless you name an earlier one.`
+        : 'Each one\'s current version is listed below; earlier versions are kept, never overwritten.',
+      tone: 'DEFAULT', actions: [],
+    }, {
+      type: 'GROUPED_LIST', id: 'document-lookup-groups', title: 'Versions on file', description: 'The current version of each matching document, and the earlier versions it replaced.',
+      sections: [{ id: 'document-versions', title: label.charAt(0).toUpperCase() + label.slice(1), count: items.length, items }], actions: [],
+    }, DOCUMENT_LOOKUP_BOUNDARY] as AskPresentationBlock[],
+  };
+}
+
 export function documentFocus(message: string, presentKinds: ReadonlyArray<{ kind: string; label: string }>): { verification: DocumentVerificationFilter; kind: string | null } {
   return { verification: documentVerificationFocus(message), kind: matchDocumentKind(message, presentKinds) };
 }
@@ -277,8 +341,11 @@ async function documentLookupResult(userId: string, propertyId: string, message:
   const focus = refinement ?? documentFocus(message, presentKinds);
   const verificationFilter = focus.verification;
   const kindFilter = focus.kind;
-  const isFiltered = verificationFilter !== 'ALL' || kindFilter !== null;
-  const matched = scope.filter((document) => (!kindFilter || document.kind === kindFilter) && (verificationFilter === 'ALL' || (document.verification ?? 'UNVERIFIED') === verificationFilter));
+  const isFiltered = verificationFilter !== 'ALL' || kindFilter !== null || Boolean(!continuing && namedDocumentFocus(message));
+  const namedFocus = !continuing ? namedDocumentFocus(message) : null;
+  if (namedFocus && view === 'CURRENT' && DOCUMENT_VERSION_QUESTION.test(message)) return documentVersionResult(documentsNamed(scope, namedFocus), namedFocus);
+  const named = namedFocus ? documentsNamed(scope, namedFocus) : scope;
+  const matched = named.filter((document) => (!kindFilter || document.kind === kindFilter) && (verificationFilter === 'ALL' || (document.verification ?? 'UNVERIFIED') === verificationFilter));
   const present = { kinds: presentKinds, pending: scope.some((document) => document.verification === 'PENDING'), rejected: scope.some((document) => document.verification === 'REJECTED') };
   const viewState = buildDocumentViewState(priorViewState, verificationFilter, kindFilter, view);
   const chips = documentFilterChips(verificationFilter, kindFilter, present, {
@@ -314,8 +381,8 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     return {
       status: 'ANSWERED', reasonCode: 'DOCUMENT_MATCH_NOT_FOUND',
       blocks: [{
-        type: 'SUMMARY', id: 'document-lookup-no-match', title: 'No recorded document matches this request',
-        body: `This home has ${documents.length} recorded ${documents.length === 1 ? 'document' : 'documents'}, but none match this request.`,
+        type: 'SUMMARY', id: 'document-lookup-no-match', title: namedFocus ? `No ${[namedFocus.qualifier, namedFocus.word].filter(Boolean).join(' ')} is recorded` : 'No recorded document matches this request',
+        body: namedFocus ? `None of this home's ${documents.length} recorded ${documents.length === 1 ? 'document' : 'documents'} is titled as a ${[namedFocus.qualifier, namedFocus.word].filter(Boolean).join(' ')}.` : `This home has ${documents.length} recorded ${documents.length === 1 ? 'document' : 'documents'}, but none match this request.`,
         tone: 'DEFAULT', actions: [],
       }, DOCUMENT_LOOKUP_BOUNDARY],
       suggestions: [],
