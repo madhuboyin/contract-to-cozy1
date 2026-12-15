@@ -2,7 +2,8 @@
 // A STANDARD, read-only fact read through the one allowlisted template in dataPoint/dataPointReader.ts. No side effects; a value that is not recorded is said plainly,
 // with the authorised way to add it, and never guessed (FR-REC-2 MISSING_RECORD_DATA).
 import { INVENTORY_ROOM_COUNT_QUESTION, INVENTORY_ROOM_COUNT_TEMPLATE } from '../support/inventoryRoomCount';
-import { recallsWithWarrantyAnswer } from './warranties.handler';
+import { recallsWithWarrantyAnswer, warrantiesResult } from './warranties.handler';
+import { insurancePoliciesResult } from './insurancePolicyCommands.handler';
 import { clarifiedDocumentModeFrom, clarifiedQuoteIdsFrom, clarifiedReadingFrom } from '../support/clarificationContract';
 import type { NegativeOrReading } from '../semantic/deterministicSemanticParser';
 import { appliedAmountOverCents, withUnappliedAmountComparison } from '../semantic/amountComparison';
@@ -123,8 +124,60 @@ const ROLE_RANK: Record<string, number> = { VIEWER: 0, CONTRIBUTOR: 1, OWNER: 2 
 const RANK_ROLE = ['VIEWER', 'CONTRIBUTOR', 'OWNER'] as const;
 const NUMBER_FAMILY_LABEL = (family: string, value: unknown) => formatDataPointValue({ family } as unknown as DataPointDefinition, value);
 
+/**
+ * A scalar answer remains answer-first, but warranty and policy facts also show the bounded
+ * canonical records behind that value. Reusing the owning handlers keeps masking, ownership
+ * labels, status and field formatting aligned with the Warranties and Insurance pages. Commands
+ * are intentionally removed here: this read offers safe navigation, while edits and deletes stay
+ * in their owning workflows.
+ */
+export function coverageRecordDetailsFromResult(
+  entity: 'Warranty' | 'InsurancePolicy',
+  result: AskOperationResult,
+  recordIds?: ReadonlySet<string>,
+): AskPresentationBlock[] {
+  const route = entity === 'Warranty' ? '/dashboard/warranties' : '/dashboard/insurance';
+  const title = entity === 'Warranty' ? 'Warranty details' : 'Policy details';
+  const source = result.blocks.find((block) => block.type === 'GROUPED_LIST');
+  if (!source || source.type !== 'GROUPED_LIST') return [];
+  const sections = source.sections.map((section) => ({
+    ...section,
+    items: section.items
+      .filter((item) => !recordIds || recordIds.has(item.id))
+      .map((item) => ({ ...item, href: route, actions: undefined })),
+  })).filter((section) => section.items.length > 0).map((section) => ({ ...section, count: section.items.length }));
+  if (!sections.length) return [];
+  return [{
+    ...source,
+    id: entity === 'Warranty' ? 'data-point-warranty-details' : 'data-point-policy-details',
+    title,
+    description: 'The recorded details behind this answer. Select a record to open its full workspace.',
+    sections,
+    collection: undefined,
+    actions: [],
+  }];
+}
+
+async function coverageRecordDetailBlocks(
+  userId: string,
+  propertyId: string,
+  entity: string,
+  recordIds?: ReadonlySet<string>,
+): Promise<AskPresentationBlock[]> {
+  if (entity !== 'Warranty' && entity !== 'InsurancePolicy') return [];
+  try {
+    const result = entity === 'Warranty'
+      ? await warrantiesResult(userId, propertyId, 'Show my warranties.')
+      : await insurancePoliciesResult(userId, propertyId);
+    return coverageRecordDetailsFromResult(entity, result, recordIds);
+  } catch {
+    // The requested scalar remains a truthful answer if optional presentation enrichment fails.
+    return [];
+  }
+}
+
 /** Shapes 3-6 (list, filter, sort/top-k, aggregate), FR-DATA-10/15. The plan is allowlisted and pure (dataPointQueryPlan); the audience floor of EVERY field the plan touches is checked here before anything is read. */
-async function dataPointQueryResult(propertyId: string, role: string, plan: QueryPlan, agreement: LegacyGrammarAgreement | null = null): Promise<AskOperationResult> {
+async function dataPointQueryResult(userId: string, propertyId: string, role: string, plan: QueryPlan, agreement: LegacyGrammarAgreement | null = null): Promise<AskOperationResult> {
   const t = plan.template;
   const touchedFields = [...new Set([...plan.touched, ...(plan.showField ? [plan.showField] : []), ...(plan.aggregate?.field ? [plan.aggregate.field] : [])])];
   let floor = ROLE_RANK[t.countFloor];
@@ -190,6 +243,9 @@ async function dataPointQueryResult(propertyId: string, role: string, plan: Quer
     observedAt: asOf,
     answerVariantId: 'data-point-query-summary',
   });
+  const detailBlocks = plan.shape === 'AGGREGATE' && plan.aggregate?.fn === 'COUNT'
+    ? await coverageRecordDetailBlocks(userId, propertyId, t.entity)
+    : [];
   const queryResult: AskOperationResult = {
     status: limited ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: limited ? 'DATA_POINT_QUERY_PARTIAL' : undefined,
     // BICC-ANS-005: COUNT/SUM/AVG over canonical home records is an authoritative CALCULATION (partial aggregates still compute over recorded inputs and disclose unrecorded rows).
@@ -199,6 +255,7 @@ async function dataPointQueryResult(propertyId: string, role: string, plan: Quer
     parameters: { sources, dataPointQuery: { snapshot: true, shape: plan.shape, template: t.id, asOf }, semanticExecutionReceipt: queryReceipt },
     blocks: [
       { type: 'SUMMARY', id: 'data-point-query-summary', title, body: lines.join(' '), tone: limited ? 'CAUTION' : 'DEFAULT', actions: [] },
+      ...detailBlocks,
       { type: 'EVIDENCE', id: 'data-point-evidence', title: 'Where this comes from', items: [{ label: `Your ${t.plural}`, source: where?.record ?? t.entity, observedAt: asOf }] },
     ] as AskPresentationBlock[],
     suggestions: [],
@@ -562,7 +619,7 @@ export async function dataPointReadResult(
           ?? notice('DATA_POINT_SEMANTIC_AGREEMENT_REQUIRED', 'data-point-semantic-agreement-required', agreementRefusalCopy(message).title, agreementRefusalCopy(message).body);
       }
     }
-    return dataPointQueryResult(propertyId, role, queryOutcome.plan, queryAgreement);
+    return dataPointQueryResult(userId, propertyId, role, queryOutcome.plan, queryAgreement);
   }
   const point = forcedPoint ?? resolveDataPoint(message);
   if (!point) {
@@ -672,12 +729,14 @@ export async function dataPointReadResult(
     sourceType: readPoint.entity,
     answerVariantId: 'data-point-summary',
   });
+  const detailBlocks = await coverageRecordDetailBlocks(userId, propertyId, readPoint.entity, new Set(present.map((row) => row.id)));
   const singlePointResult: AskOperationResult = {
     status: missing > 0 || limits.length ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: missing > 0 ? 'DATA_POINT_PARTIAL' : limits.length ? 'DATA_POINT_LIMITED_PROVENANCE' : undefined,
     // `dataPointRead` names the reviewed data point(s) whose VALUE this answer states, so the delivery gate can check the answer against the question without a text-similarity guess.
     parameters: { dataPointRead: { pointIds: [readPoint.id] }, semanticExecutionReceipt: singlePointReceipt, sources: present.map((r) => ({ ...sourceRef((r.sourceType ?? readPoint.entity) as CompositeSourceType, r.id), ...(readPoint.audience !== 'VIEWER' ? { minRole: readPoint.audience } : {}) })) },
     blocks: [
       { type: 'SUMMARY', id: 'data-point-summary', title: `${readPoint.label}: ${present.map((r) => formatDataPointValue(readPoint, r.value)).join('; ')}`, body: sentences.join(' '), tone: missing > 0 || limits.length ? 'CAUTION' : 'DEFAULT', actions: [] },
+      ...detailBlocks,
       { type: 'EVIDENCE', id: 'data-point-evidence', title: 'Where this comes from', items: present.map((r) => ({ label: r.name, source: `${where.record}${r.roomName ? ` (${r.roomName})` : ''}`, observedAt: null })) },
     ] as AskPresentationBlock[],
     suggestions: [],

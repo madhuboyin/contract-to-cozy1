@@ -465,7 +465,7 @@ export async function recallsWithWarrantyAnswer(propertyId: string, message: str
   }, BOUNDARY);
 }
 
-async function warrantiesResult(userId: string, propertyId: string, message: string, priorViewState?: AskViewState | null): Promise<AskOperationResult> {
+export async function warrantiesResult(userId: string, propertyId: string, message: string, priorViewState?: AskViewState | null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (!containsFilterContinuation(message)) {
     const combined = await recallsWithWarrantyAnswer(propertyId, message, access.role !== HouseholdRole.VIEWER);

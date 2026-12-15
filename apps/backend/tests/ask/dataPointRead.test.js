@@ -6,7 +6,40 @@ const { matchItemsByName, readDataPoint } = require('../../src/services/ask/data
 const { resolveAskOperation, getAskOperationDefinition } = require('../../src/services/ask/askOperationRegistry.ts');
 const { prisma } = require('../../src/lib/prisma.ts');
 const propertyAccessService = require('../../src/services/propertyAccess.service.ts');
-const { dataPointReadResult, formatDataPointValue } = require('../../src/services/ask/handlers/dataPointRead.handler.ts');
+const { coverageRecordDetailsFromResult, dataPointReadResult, formatDataPointValue } = require('../../src/services/ask/handlers/dataPointRead.handler.ts');
+
+test('coverage details retain rich metadata, select exact records, and expose navigation without mutation actions', () => {
+  const richResult = {
+    status: 'ANSWERED', suggestions: [],
+    blocks: [{
+      type: 'GROUPED_LIST', id: 'insurance-policies', title: 'Insurance policies', description: 'Recorded policies',
+      collection: { entity: 'InsurancePolicy', recordIds: ['policy-1', 'policy-2'] },
+      actions: [{ id: 'add', label: 'Add policy', command: { type: 'CREATE_INSURANCE_POLICY' } }],
+      sections: [{
+        id: 'active', title: 'Active', count: 2,
+        items: [
+          { id: 'policy-1', title: 'State Farm homeowners policy', subtitle: 'Policy •••• 1234', meta: ['Coverage: $500,000', 'Expires Jun 30, 2027'], href: '/old', actions: [{ id: 'delete', label: 'Delete', command: { type: 'DELETE_INSURANCE_POLICY' } }] },
+          { id: 'policy-2', title: 'Travelers policy', meta: ['Expires Jan 1, 2028'], actions: [] },
+        ],
+      }],
+    }],
+  };
+
+  const policyBlocks = coverageRecordDetailsFromResult('InsurancePolicy', richResult, new Set(['policy-1']));
+  assert.equal(policyBlocks.length, 1);
+  assert.equal(policyBlocks[0].title, 'Policy details');
+  assert.equal(policyBlocks[0].sections[0].count, 1);
+  assert.deepEqual(policyBlocks[0].sections[0].items[0].meta, ['Coverage: $500,000', 'Expires Jun 30, 2027']);
+  assert.equal(policyBlocks[0].sections[0].items[0].href, '/dashboard/insurance');
+  assert.equal(policyBlocks[0].sections[0].items[0].actions, undefined);
+  assert.equal(policyBlocks[0].collection, undefined);
+  assert.deepEqual(policyBlocks[0].actions, []);
+
+  const warrantyBlocks = coverageRecordDetailsFromResult('Warranty', richResult);
+  assert.equal(warrantyBlocks[0].title, 'Warranty details');
+  assert.equal(warrantyBlocks[0].sections[0].count, 2);
+  assert.equal(warrantyBlocks[0].sections[0].items[0].href, '/dashboard/warranties');
+});
 
 test('catalogue is fail closed: every readable field is a reviewed data point, none is sensitive-by-pattern', () => {
   assert.equal(READABLE_ITEM_FIELDS.length, DATA_POINT_DEFINITIONS.filter((p) => p.entity === 'InventoryItem').length);
