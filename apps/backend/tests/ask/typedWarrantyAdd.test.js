@@ -74,7 +74,7 @@ test('one matching item: that item\'s form; several: asks which; none: says so a
   const one = await invoke('Add a warranty for my dishwasher');
   assert.equal(one.status, 'NEEDS_CONTEXT');
   assert.equal(one.parameters.inventoryItemId, 'd1');
-  assert.equal(one.captureRequests[0].title, 'Record warranty');
+  assert.equal(one.captureRequests[0].title, 'Record warranty for Dishwasher');
 
   const several = await invoke('Add a warranty for my furnace');
   assert.equal(several.reasonCode, 'WARRANTY_ADD_ITEM_AMBIGUOUS');
@@ -87,7 +87,7 @@ test('one matching item: that item\'s form; several: asks which; none: says so a
   const none = trusted(message, await invoke(message));
   assert.equal(none.reasonCode, 'WARRANTY_ADD_ITEM_NOT_FOUND');
   assert.match(none.blocks[0].title, /No item called “hot tub” is recorded/);
-  assert.deepEqual(none.blocks[0].actions.map((a) => a.id), ['add-warranty'], 'the home-plan add survives the answer check');
+  assert.deepEqual(none.blocks[0].actions.map((a) => a.id), ['warranty-home-plan-instead'], 'the home-plan add survives the answer check');
 }));
 
 test('a viewer is refused; a refresh never re-opens a typed add', () => withHome(items, 'VIEWER', async () => {
@@ -96,3 +96,21 @@ test('a viewer is refused; a refresh never re-opens a typed add', () => withHome
   const refreshed = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', { userId: 'u1', propertyId: 'p1', message: 'Add a warranty', launchContext: { surface: 'ASK_REFRESH' } });
   assert.notEqual(refreshed.status, 'NEEDS_CONTEXT');
 }));
+
+test('prod path: the home-plan offer survives executeOperation, which stamps no household role for a Skill-less operation', async () => {
+  const { Prisma } = require('@prisma/client');
+  const blank = () => ({ findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, aggregate: async () => ({ _sum: {}, _count: 0 }), groupBy: async () => [], create: async (a) => a.data, update: async (a) => a.data, upsert: async (a) => a.create });
+  const saved = {};
+  for (const name of Object.values(Prisma.ModelName)) { const key = name[0].toLowerCase() + name.slice(1); saved[key] = prisma[key]; try { prisma[key] = blank(); } catch {} }
+  try { await withHome(items, 'OWNER', async () => {
+  const { executeOperation } = require('../../src/services/ask/execution/executeOperation.ts');
+  const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
+  const message = 'Add a warranty for my hot tub';
+  const result = await executeOperation({ userId: 'u1', sessionId: 's1', executionId: 'e1', message, propertyId: 'p1', operation: resolveAskOperation(message) });
+  assert.equal(result.reasonCode, 'WARRANTY_ADD_ITEM_NOT_FOUND');
+  const [action] = result.blocks[0].actions;
+  assert.equal(action?.id, 'warranty-home-plan-instead');
+  assert.equal(action.operationId, 'CAPTURE_WARRANTY_CONFIRM');
+  assert.equal(action.message, 'Record a warranty in my home record.');
+  }); } finally { for (const [key, value] of Object.entries(saved)) { try { prisma[key] = value; } catch {} } }
+});

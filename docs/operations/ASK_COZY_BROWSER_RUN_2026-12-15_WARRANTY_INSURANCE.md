@@ -123,3 +123,18 @@ Same home and records, typed into Ask Cozy. Write reviews were cancelled; nothin
 | Typed "Record a warranty in my home record." | OPEN → built (FRD 1.605) | Still "What would you like to focus on?" on this deploy. The typed warranty add command was built afterwards; not yet re-run on prod. |
 
 Not re-run: WA-08 (unchanged), WA-10 receipt wording (needs a new add).
+
+## Re-run after 7e82dbfb (FRD 1.604 + 1.605) deployed
+
+Same home, typed into Ask Cozy. Every form was cancelled; nothing was saved or deleted.
+
+| Prompt | Result | What happened |
+|---|---|---|
+| IP-28 "Show the insurance policy for my rental home." | PASS | "Switch to that home first." with the selector instruction; nothing looked up. |
+| WA-28 "Show the HVAC warranty for my rental home." | PASS | Same switch-home card. |
+| "Record a warranty in my home record." | PASS | Opens "Record home warranty plan" (coverage type Home warranty plan). Cancelled. |
+| "Add my Choice home warranty plan starting January 1, 2026 and expiring December 31, 2027" | PASS | Form pre-filled: provider Choice, Home warranty plan, 2026-01-01, 2027-12-31. Cancelled. |
+| "Add a warranty for my furnace" | PASS | Two matches: "Which furnace is the warranty for? … Basement furnace, HVAC Furnace." Reply "Basement furnace" → the item's form (execution question "Which warranty covers your Basement furnace?"). Cancelled. Nit: the visible title was only "Record warranty" → **fixed locally (1.606)**: "Record warranty for Basement furnace". |
+| "Add a warranty for my hot tub" | **FAIL → fixed locally (1.606)** | Text correct, but the "Record home warranty plan" button was missing (removed by the answer check even in `originalResponse`: `audienceSafety` FAIL, `INAPPLICABLE_ACTION_REMOVED`). The operation has no Skill, so no household role is stamped, and an `add-…` action id counts as a write. Action renamed `warranty-home-plan-instead`; test runs the full `executeOperation`. |
+| "Add a warranty claim" | PASS | Does not open the warranty add form (goes to the coverage tool match). |
+| "Show my warranties." | PASS | 2 warranties: 1 active, 1 expiring within 60 days. |

@@ -162,7 +162,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   PROPERTY_SUMMARY: new Set(['add-warranty', 'add-timeline-event', 'add-room', 'add-inventory-item']),
   CAPTURE_EVENT_CONFIRM: new Set(['open-timeline', 'open-home-timeline']),
   // Typed warranty add (FRD 1.605): when the named item is not recorded, the whole-home plan form is still offered.
-  CAPTURE_WARRANTY_CONFIRM: new Set(['add-warranty']),
+  CAPTURE_WARRANTY_CONFIRM: new Set(['warranty-home-plan-instead']),
   CAPABILITY_DISCOVERY: new Set(['explore-available-tools', 'explore-tools']),
   // The composed child runs under the pure variant's own id, so its two explicit persistence actions (D17) are allowlisted here too; its other actions are unchanged.
   ITEM_REPAIR_REPLACE_VERDICT: new Set(['repair-replace-save-analysis', 'repair-replace-start-hvac-decision']),

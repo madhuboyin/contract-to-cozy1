@@ -1977,6 +1977,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -2092,6 +2094,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -2157,6 +2161,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -2366,6 +2372,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -2422,7 +2430,9 @@
      "repair-replace-what-if-input",
      "repair-replace-what-if-invalid",
      "repair-replace-what-if-notice",
-     "unsafe-restricted-boundary"
+     "unsafe-restricted-boundary",
+     "warranty-add-item-choice",
+     "warranty-add-item-not-found"
     ],
     "declaredNeverEmitted": [
      "ask-next-actions",
@@ -2489,6 +2499,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -2821,6 +2833,7 @@
     "SUMMARY:room-create-name-used",
     "SUMMARY:room-create-not-routable",
     "SUMMARY:room-create-review",
+    "SUMMARY:room-rename-duplicate",
     "SUMMARY:room-rename-permission",
     "SUMMARY:room-rename-review",
     "SUMMARY:warranty-add-input",
@@ -3685,6 +3698,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -3728,9 +3743,11 @@
     "SUMMARY:inventory-edit-permission",
     "SUMMARY:inventory-edit-review",
     "SUMMARY:inventory-empty",
+    "SUMMARY:inventory-empty-rooms",
     "SUMMARY:inventory-no-match",
     "SUMMARY:inventory-roof-profile",
     "SUMMARY:inventory-room-correction-next-step",
+    "SUMMARY:inventory-room-counts",
     "SUMMARY:inventory-room-destination",
     "SUMMARY:inventory-room-empty",
     "SUMMARY:inventory-room-minimum",
@@ -3765,9 +3782,11 @@
      "inventory-edit-missing",
      "inventory-edit-permission",
      "inventory-edit-review",
+     "inventory-empty-rooms",
      "inventory-evidence",
      "inventory-physical-move-unavailable",
      "inventory-room-correction-next-step",
+     "inventory-room-counts",
      "inventory-room-destination",
      "inventory-room-empty",
      "inventory-room-minimum",
@@ -4020,6 +4039,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -4121,6 +4142,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -4305,6 +4328,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -4367,6 +4392,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -5225,6 +5252,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],
@@ -5714,6 +5743,8 @@
     "SUMMARY:repair-replace-what-if-input",
     "SUMMARY:repair-replace-what-if-invalid",
     "SUMMARY:repair-replace-what-if-notice",
+    "SUMMARY:warranty-add-item-choice",
+    "SUMMARY:warranty-add-item-not-found",
     "TABLE:repair-replace-costs",
     "TABLE:repair-replace-trace"
    ],

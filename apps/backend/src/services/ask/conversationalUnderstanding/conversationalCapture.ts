@@ -389,7 +389,8 @@ export function warrantyAddCaptureRequest(contextVersion: string, target?: { ite
     // WORKFLOW_INPUT makes the submit button read "Continue to review": nothing is saved until the confirmation.
     classification: 'WORKFLOW_INPUT',
     state: 'UNKNOWN',
-    title: target ? 'Record warranty' : 'Record home warranty plan',
+    // Prod re-run 2026-12-15: the form shows its title, not its question, so the item is named in the title.
+    title: target ? `Record warranty for ${target.itemName}` : 'Record home warranty plan',
     question: target ? `Which warranty covers your ${target.itemName}?` : 'Which home warranty plan would you like to record?',
     helpText: target
       ? `This warranty is recorded for ${target.itemName}. Only the provider, coverage type and dates are required. You will review everything before it is saved.`
