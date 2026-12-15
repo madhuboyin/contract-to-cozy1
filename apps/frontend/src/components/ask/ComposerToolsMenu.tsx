@@ -29,7 +29,7 @@ export function ComposerToolsMenu({
   const opener = () => triggerRef.current as HTMLButtonElement;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
           ref={triggerRef}

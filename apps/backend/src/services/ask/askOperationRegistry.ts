@@ -1835,6 +1835,8 @@ const lateGapHomeRecordExport02Pattern = /\b(?:give|send|make|create|generate|ge
 // "change the due date on a closing item"
 const lateGapBuyerTaskUpdate02Pattern = /\b(?:change|move|update|set|push)\s+the\s+due date\s+(?:on|of|for)\s+(?:a|the|my)\s+(?:closing|buyer)(?: plan)?\s+(?:item|task)\b/i;
 
+const uploadOrScanGuidancePattern = /\b(?:how (?:do|can) i|want to|need to|can i|help me)\s+(?:upload|attach|scan|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture|appliance label|product label|room)\b|\bscan\s+(?:a|my|the|this)\s+(?:receipt|invoice|warrant(?:y|ies)|manual|appliance label|product label|room|kitchen|basement|bedroom|living room|garage|laundry room)\b/i;
+
 export function resolveAskOperation(message: string): AskOperationResolution {
   const resolved = (operationId: AskOperationId, confidence: number, ruleId?: string): AskOperationResolution => {
     const resolution: AskOperationResolution = { ...getAskOperationDefinition(operationId), confidence };
@@ -2428,7 +2430,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (lateGapHomeDeadlineMonitor02Pattern.test(message)) return resolved('HOME_DEADLINE_MONITOR', 0.9, 'DET_HOME_DEADLINE_MONITOR_02');
   if (lateGapHomeRecordExport02Pattern.test(message)) return resolved('HOME_RECORD_EXPORT', 0.9, 'DET_HOME_RECORD_EXPORT_02');
   if (lateGapBuyerTaskUpdate02Pattern.test(message)) return resolved('BUYER_TASK_UPDATE', 0.9, 'DET_BUYER_TASK_UPDATE_02');
-  if (explicitCapabilityPattern.test(message) || capabilityPattern.test(message)) {
+  if (explicitCapabilityPattern.test(message) || capabilityPattern.test(message) || uploadOrScanGuidancePattern.test(message)) {
     return resolved('CAPABILITY_DISCOVERY', 0.88, 'DET_CAPABILITY_DISCOVERY_01');
   }
   // Community (FRD v1.479): events, city alerts and trash pickup for the home's city. Last before the fallback, so every more specific route above wins.

@@ -24,12 +24,45 @@ export function messageNamesCapability(message: string, capability: { presentati
   });
 }
 
+const ROOM_SCAN_GUIDANCE_PATTERN = /\bscan\b.{0,35}\b(?:room|kitchen|basement|bedroom|living room|garage|laundry|bathroom)\b.{0,35}\b(?:photo|picture|image|detect|appliances?|items?)\b|\b(?:room|kitchen|basement|bedroom)\s+scan\b/i;
+const UPLOAD_OR_SCAN_GUIDANCE_PATTERN = /\b(?:how (?:do|can) i|want to|need to|can i|help me)\s+(?:upload|attach|scan|add)\b.{0,50}\b(?:receipt|invoice|warrant(?:y|ies)|manual|document|pdf|photo|picture|appliance label|product label|file)\b|\bscan\s+(?:a|my|the|this)\s+(?:receipt|invoice|warrant(?:y|ies)|manual|appliance label|product label)\b/i;
+
 export async function capabilityResult(
   userId: string,
   propertyId: string | null | undefined,
   message: string,
   deps: { availability?: CapabilityAvailabilityAdapter } = {},
 ): Promise<AskOperationResult> {
+  if (ROOM_SCAN_GUIDANCE_PATTERN.test(message)) {
+    return {
+      status: 'ANSWERED',
+      reasonCode: 'CAPABILITY_ROOM_SCAN_GUIDANCE',
+      blocks: [{
+        type: 'SUMMARY',
+        id: 'capability-room-scan-guidance',
+        title: 'Room-photo scanning isn’t started from a chat message yet',
+        body: 'Ask Cozy can’t scan a whole-room photo from a typed message. Inside Ask Cozy, select the + button (“Add files or compare homes”) in the composer and choose “Save a file to Home Records” to scan an individual appliance or product label (JPEG, PNG, or WebP), or tell Cozy what to add (for example, “Add a dishwasher to the kitchen”). Nothing is saved until you review and confirm.',
+        tone: 'DEFAULT',
+        actions: [],
+      }],
+      suggestions: [],
+    };
+  }
+  if (UPLOAD_OR_SCAN_GUIDANCE_PATTERN.test(message)) {
+    return {
+      status: 'ANSWERED',
+      reasonCode: 'CAPABILITY_UPLOAD_SCAN_GUIDANCE',
+      blocks: [{
+        type: 'SUMMARY',
+        id: 'capability-upload-scan-guidance',
+        title: 'Use the + button in the composer to scan or upload a file',
+        body: 'Select the + button (“Add files or compare homes”) in the Ask Cozy composer, then choose: “Save a file to Home Records” for receipts, warranties, manuals, insurance policies, inspection reports, or appliance labels (PDF, JPEG, PNG, or WebP up to 10 MB — Cozy proposes details and nothing is saved until you review and confirm); or “Ask about a photo or PDF” for temporary 24-hour Q&A in this conversation (PDF, JPEG, or PNG).',
+        tone: 'DEFAULT',
+        actions: [],
+      }],
+      suggestions: [],
+    };
+  }
   const availability = deps.availability ?? createToolDiscoveryCapabilityAvailabilityAdapter(canonicalCapabilityRegistry);
   const catalog = buildCapabilityCatalog({
     registry: canonicalCapabilityRegistry,
