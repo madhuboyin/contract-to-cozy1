@@ -138,7 +138,7 @@ export function inventoryCalmCopy(counts: {
     const noun = categoryLabel === 'Appliances' ? (matchCount === 1 ? 'appliance has' : 'appliances have') : `${scope}${matchCount === 1 ? 'item has' : 'items have'}`;
     headline = `${matchCount} ${noun} ${INVENTORY_FIELD_FILTER_PHRASE[fieldFilter]}.`;
   } else if (incompleteFocus) {
-    headline = `${matchCount} ${scope}${matchCount === 1 ? 'record is' : 'records are'} missing details.`;
+    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item is' : 'items are'} missing details.`;
   } else if (lifecycleFocus) {
     headline = `${matchCount} ${scope}${matchCount === 1 ? 'item has' : 'items have'} a recorded end-of-life date in the next three years.`;
   } else if (missingCount > 0) {
@@ -147,13 +147,13 @@ export function inventoryCalmCopy(counts: {
     headline = `${matchCount} ${scope}${matchCount === 1 ? 'item' : 'items'} recorded, none missing the details Ask checks.`;
   }
   const chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> = [
-    { label: inventoryCount(matchCount, 'record', 'records'), tone: 'DEFAULT' },
-    { label: `${missingCount} ${missingCount === 1 ? 'record needs' : 'records need'} details`, tone: missingCount > 0 ? 'CAUTION' : 'DEFAULT' },
+    { label: inventoryCount(matchCount, 'item', 'items'), tone: 'DEFAULT' },
+    { label: `${missingCount} ${missingCount === 1 ? 'item needs' : 'items need'} details`, tone: missingCount > 0 ? 'CAUTION' : 'DEFAULT' },
     { label: `${lifecycleCount} near end of life`, tone: lifecycleCount > 0 ? 'CAUTION' : 'DEFAULT' },
   ];
   return shownCount < matchCount
-    ? { headline, supportLine: `Showing the first ${shownCount}. Each row reflects your inventory record.`, chips }
-    : missingCount > 0 ? { headline, supportLine: 'These are details on individual items. Home record completeness is scored separately.', chips } : { headline, chips };
+    ? { headline, supportLine: `Showing the first ${shownCount}. Open an item to see everything recorded about it.`, chips }
+    : missingCount > 0 ? { headline, supportLine: 'Completing these details helps Cozy track coverage, documents, and replacement timing.', chips } : { headline, chips };
 }
 
 // ACUI I-2 (FRD v1.122): Inventory filters as a governed refinement. Same continuity model as Maintenance and Buyer Deadlines: a

@@ -194,7 +194,7 @@ export function RoomResultList({ block, propertyId, disabled, onAction, onAccess
               <button type="button" data-room-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailRoomId === item.id} aria-controls={`room-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-8 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
               {item.status && <span className="text-xs text-slate-600">{item.status.replace(/_/g, ' ')}</span>}
             </div>
-            {item.meta.length > 0 && <p className="mt-0.5 text-xs text-slate-600">{item.meta.join(' · ')}</p>}
+            <p className="mt-0.5 text-xs text-slate-600">{item.countLabel ?? 'Item count unavailable'}{item.badgeLabel ? ` · ${item.badgeLabel}` : ''}</p>
           </li>;
         })}
       </ul>

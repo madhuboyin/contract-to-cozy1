@@ -174,7 +174,7 @@ test('the Room map / List switch keeps the rooms component: the list shows the c
   const { container } = render(<Harness />);
   fireEvent.click(await screen.findByRole('button', { name: 'List' }));
   expect(container.querySelector('[data-display-pattern="room_map"]')).toBeNull();
-  expect(screen.getByText('Kitchen · 7 items · 2 open tasks · Updated Sep 1, 2026')).toBeInTheDocument();
+  expect(screen.getByText('7 items · 2 open tasks')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Kitchen' }));
   await waitFor(() => expect(screen.getByText('Oven Range')).toBeInTheDocument());
   expect(screen.queryByRole('dialog')).toBeNull();

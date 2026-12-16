@@ -89,20 +89,68 @@ function usefulMeta(item: Item, sharedScope: string | null): string[] {
     .map((value, index) => (index === 0 && /^[a-z]/.test(value) ? `${value[0].toUpperCase()}${value.slice(1)}` : value));
 }
 
-function splitMetaTiers(meta: string[]): { primary: string[]; missing: string[]; verified: boolean } {
-  const primary: string[] = [];
+type InventoryRowMeaning = {
+  context: string[];
+  recorded: string[];
+  missing: string[];
+  coverageUnconfirmed: boolean;
+  lifecycleWarning: string | null;
+  verified: boolean;
+};
+
+/** Turn the server's compact record facts into homeowner language. The raw facts remain available to assistive
+ * technology through the individual labels, but are never presented as an undifferentiated metadata sentence. */
+function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryRowMeaning {
+  const meta = usefulMeta(item, sharedScope);
+  const context: string[] = [];
+  const recorded: string[] = [];
   const missing: string[] = [];
+  let coverageUnconfirmed = false;
+  let lifecycleWarning: string | null = null;
   let verified = false;
+
   for (const token of meta) {
     if (/^verified record$/i.test(token)) {
       verified = true;
-    } else if (/not recorded$/i.test(token)) {
-      missing.push(token);
+    } else if (/^no warranty linked$|^coverage not confirmed$/i.test(token)) {
+      coverageUnconfirmed = true;
+      missing.push('Warranty or coverage information');
+    } else if (/^0 documents$/i.test(token)) {
+      missing.push('Receipt, manual, or supporting document');
+    } else if (/^brand\/model not recorded$/i.test(token)) {
+      missing.push('Brand and model');
+    } else if (/^purchase date not recorded$/i.test(token)) {
+      missing.push('Purchase date');
+    } else if (/^serial number not recorded$/i.test(token)) {
+      missing.push('Serial number');
+    } else if (/^expected lifecycle date\s+/i.test(token)) {
+      const value = token.replace(/^expected lifecycle date\s+/i, '');
+      const date = new Date(value);
+      lifecycleWarning = !Number.isNaN(date.getTime()) && date.getTime() < Date.now()
+        ? `Past its recorded expected-life date (${value})`
+        : `Recorded expected-life date: ${value}`;
+    } else if (/^\d+ documents?$/i.test(token)) {
+      const count = Number(token.match(/^\d+/)?.[0] ?? 0);
+      recorded.push(`${count} supporting document${count === 1 ? '' : 's'}`);
+    } else if (/^warranty linked$/i.test(token)) {
+      recorded.push('Warranty information connected');
+    } else if (/^(?:purchased|installed)\s+/i.test(token)) {
+      recorded.push(token);
+    } else if (context.length === 0) {
+      context.push(`In ${token}`);
+    } else if (context.length === 1 && /^(?:Appliance|HVAC|Electrical|Plumbing|Furniture|Safety|Roof(?: & exterior)?|Smart home)$/i.test(token)) {
+      context.push(token);
     } else {
-      primary.push(token);
+      recorded.push(token);
     }
   }
-  return { primary, missing, verified };
+
+  const missingOrder = ['Brand and model', 'Serial number', 'Purchase date', 'Warranty or coverage information', 'Receipt, manual, or supporting document'];
+  const uniqueMissing = [...new Set(missing)].sort((left, right) => {
+    const leftIndex = missingOrder.indexOf(left); const rightIndex = missingOrder.indexOf(right);
+    return (leftIndex < 0 ? missingOrder.length : leftIndex) - (rightIndex < 0 ? missingOrder.length : rightIndex);
+  });
+  return { context, recorded, missing: uniqueMissing, coverageUnconfirmed, lifecycleWarning, verified };
 }
 
 function statusPillTone(label: string): { pill: string; dot: string | null } {
@@ -407,7 +455,6 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
       // UNKNOWN is also a condition, so it never decides the column alone (browser re-run 2026-12-15: a list with one Unknown-condition item headed its
       // column "Warranty" and showed every Good item as "Recorded").
       const warrantyResult = section.items.some((item) => Boolean(item.status && item.status !== 'UNKNOWN' && WARRANTY_STATES.has(item.status)));
-      const showDetailsColumn = section.items.some((item) => usefulMeta(item, sharedScope).length > 0);
       const sectionActionEffects = collectActionEffects(
         renderedItems.flatMap((item) =>
           (item.actions ?? [])
@@ -416,60 +463,46 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
         ),
       );
       return <div key={section.id} className={cn('border-b border-slate-100 px-4 py-2.5', calm && 'border-b-0 pb-2 pt-1')}>
-        <h4 className="font-semibold">{section.title} · {section.count}</h4>
+        <h4 className="font-semibold">{section.count} inventory item{section.count === 1 ? '' : 's'}</h4>
         {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No matching items.</p>}
-        <div className="mt-1.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <table className="block w-full text-left text-sm md:table" aria-label={`${section.title} inventory items`}>
-            <thead className="hidden border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 md:table-header-group">
-              <tr>
-                <th scope="col" className={cn('px-3.5 py-2', showDetailsColumn ? 'md:w-[24%] md:min-w-[165px]' : 'md:w-auto')}>Item</th>
-                {showDetailsColumn && <th scope="col" className="px-3.5 py-2">Details</th>}
-                <th scope="col" className={cn('px-3.5 py-2 md:whitespace-nowrap', showDetailsColumn ? 'md:w-[13%]' : 'md:w-[1%]')}>{warrantyResult ? 'Warranty' : 'Condition'}</th>
-                <th scope="col" className="px-3.5 py-2 md:w-[1%] md:whitespace-nowrap"><span className="sr-only">Next step and details</span></th>
-              </tr>
-            </thead>
-            <tbody className="block divide-y divide-slate-100 bg-white md:table-row-group">
+        <ul className="mt-1.5 space-y-2" aria-label={`${section.title} inventory items`}>
           {renderedItems.map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
-            const directActions = (item.actions ?? []).filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === REVIEW_COVERAGE_ACTION_ID || action.id === 'select-inventory-item-correct' || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)));
-            const meta = usefulMeta(item, sharedScope);
-            const { primary: primaryMeta, missing: missingMeta, verified } = splitMetaTiers(meta);
+            const directActions = (item.actions ?? []).filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === 'select-inventory-item-correct' || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)));
+            const meaning = inventoryRowMeaning(item, sharedScope);
             const statusText = compactStatus(item.status, warrantyResult);
             const statusTone = statusPillTone(statusText);
-            return <tr key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('block p-3 outline-offset-2 transition-colors hover:bg-slate-50/70 md:table-row md:p-0', selected && 'bg-teal-50/60 hover:bg-teal-50/80')}>
-              <th scope="row" className="block md:table-cell md:px-3.5 md:py-2 md:align-middle">
-                <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline md:min-h-0 md:py-0.5">{item.title}</button>
-                {item.description && <p className="mt-0.5 text-xs font-normal leading-4 text-slate-500">{item.description}</p>}
-              </th>
-              {showDetailsColumn && (
-                <td className="mt-1 block md:mt-0 md:table-cell md:px-3.5 md:py-2 md:align-middle">
-                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Details:</span>
-                  {meta.length === 0 ? <span className="text-slate-400">—</span> : (
-                    <div className="space-y-0.5">
-                      {primaryMeta.length > 0 && <p className="text-[13px] leading-5 text-slate-700">{primaryMeta.join(' · ')}</p>}
-                      {(missingMeta.length > 0 || verified) && (
-                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-4 text-slate-400">
-                          {missingMeta.length > 0 && <span>{missingMeta.join(' · ')}</span>}
-                          {verified && (
-                            <span className="inline-flex items-center gap-1 font-medium text-emerald-700/90">
-                              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />Verified record
-                            </span>
-                          )}
-                        </p>
-                      )}
+            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-2xl border border-slate-200/90 bg-white p-3.5 outline-offset-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300', selected && 'border-teal-500 bg-teal-50/40')}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-8 text-left font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline">{item.title}</button>
+                    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', statusTone.pill)}>
+                      {statusTone.dot && <span className={cn('h-1.5 w-1.5 rounded-full', statusTone.dot)} aria-hidden="true" />}
+                      {statusText === 'Not recorded' ? (warrantyResult ? 'Coverage not confirmed' : 'Condition not recorded') : statusText}
+                    </span>
+                  </div>
+                  {meaning.context.length > 0 && <p className="mt-0.5 text-sm text-slate-600">{meaning.context.join(' · ')}</p>}
+                  {item.description && !/^missing:/i.test(item.description) && <p className="mt-1 text-sm leading-5 text-slate-600">{item.description}</p>}
+                  {meaning.lifecycleWarning && (
+                    <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm font-medium text-amber-900">{meaning.lifecycleWarning}. Consider inspecting it or planning for replacement.</p>
+                  )}
+                  {meaning.coverageUnconfirmed && (
+                    <div className="mt-2">
+                      <p className="text-sm font-semibold text-slate-800">Coverage not confirmed</p>
+                      <p className="text-xs leading-5 text-slate-500">No warranty or insurance record is connected to this item.</p>
                     </div>
                   )}
-                </td>
-              )}
-              <td className="mt-1 block md:mt-0 md:table-cell md:px-3.5 md:py-2 md:align-middle md:whitespace-nowrap">
-                <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">{warrantyResult ? 'Warranty' : 'Condition'}:</span>
-                <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', statusTone.pill)}>
-                  {statusTone.dot && <span className={cn('h-1.5 w-1.5 rounded-full', statusTone.dot)} aria-hidden="true" />}
-                  {statusText}
-                </span>
-              </td>
-              <td className="mt-2 block md:mt-0 md:table-cell md:px-3.5 md:py-2 md:text-right md:align-middle md:whitespace-nowrap">
-                <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap md:justify-end">
+                  {meaning.recorded.length > 0 && <p className="mt-2 text-xs leading-5 text-slate-500">Recorded: {meaning.recorded.join(' · ')}</p>}
+                  {meaning.missing.length > 0 && (
+                    <div className="mt-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What’s missing</p>
+                      <p className="mt-0.5 text-sm leading-5 text-slate-700">{meaning.missing.join(', ')}</p>
+                    </div>
+                  )}
+                  {meaning.verified && <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Verified record</p>}
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:max-w-[13rem] sm:justify-end">
                   {directActions.length > 0 && onAction && directActions.map((action) => {
                     const parsed = splitActionEffect(action.label);
                     const isPrimaryRowAction = action.id === COMPLETE_MISSING_DETAILS_ACTION_ID;
@@ -489,19 +522,17 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                             : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950',
                         )}
                       >
-                        {parsed.text}
+                        {isPrimaryRowAction ? 'Complete this item' : parsed.text}
                         {parsed.effect && <span className="sr-only"> · {parsed.effect}</span>}
                       </button>
                     );
                   })}
                   <button type="button" aria-label={`View details for ${item.title}`} onClick={() => openDetail(item)} className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-800"><ChevronRight className={cn('h-4 w-4 transition-transform', detailItemId === item.id && 'rotate-90 text-teal-800')} aria-hidden="true" /></button>
                 </div>
-              </td>
-            </tr>;
+              </div>
+            </li>;
           })}
-            </tbody>
-          </table>
-        </div>
+        </ul>
         {sectionActionEffects.length > 0 && (
           <p className="mt-2 text-[11px] leading-5 text-slate-500" data-ask-action-effect-legend="">
             {sectionActionEffects.map((entry, index) => (

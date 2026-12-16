@@ -1853,6 +1853,7 @@ const typedRoomDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|
 const typedInventoryDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:inventory\s+item\s+)?(?!.*(?:\broom\b|\bwarrant(?:y|ies)\b|\bpolic(?:y|ies)\b|\bchecklist\b|\btask\b|\bconversation\b|\bnote\b|\bpreference\b|\bevent\b|\bdocument\b|\bclaim\b|\bproject\b|\breminder\b|\bscenarios?\b|\brefinanc\w*|\bquotes?\b|\bcomparisons?\b|\bplan\b|\bjourney\b|\bgoal\b|\bbudget\b|\bexpenses?\b|\bhabit\b|\bbills?\b|\bloan\b|\bmortgage\b|\binspection\b|\breport\b|\banalysis\b|\binvitation\b|\bmember\b|\bcontractor\b|\bprovider\b|\bsession\b))[a-z0-9'\- ]{2,50}[.!?]?\s*$/i;
 const inventoryWithoutWarrantyListPattern = /\b(?:show|list|which|what)\b.{0,30}\b(?:appliances?|inventory(?:\s+items?)?|items?|systems?)\b.{0,30}\b(?:without|no|missing|not covered by|not under)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
 const inventoryRoomCountsGroupedPattern = /\bhow many\b.{0,25}\b(?:inventory\s+)?(?:items?|things?|appliances?)\b.{0,25}\bin\s+each\s+room\b|\b(?:item|inventory)\s+counts?\s+(?:per|by|for\s+each)\s+room\b/i;
+const inventoryEmptyRoomsPattern = /\bwhich rooms?\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\bempty rooms?\b/i;
 
 // Browser run 2026-12-16 (rooms, inventory, warranties and insurance asked in one conversation): wordings that reached "which did you mean?", a
 // refusal or a read that could not answer them. Each sends the question to the operation that already answers it.
@@ -2217,7 +2218,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('DATA_POINT_READ', 0.98, 'DET_DATA_POINT_READ_07');
   }
   // Query shapes 4-6 (filter, top-k, aggregate) over warranties, policies, inventory and claims are computed by the generic reader; the lookups below only list, so they could not honor the predicate. Maintenance tasks keep their own status operation.
-  if ((inventoryMissingSerialListPattern.test(message) || inventoryWithoutWarrantyListPattern.test(message) || inventoryRoomCountsGroupedPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
+  if ((inventoryMissingSerialListPattern.test(message) || inventoryWithoutWarrantyListPattern.test(message) || inventoryRoomCountsGroupedPattern.test(message) || inventoryEmptyRoomsPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (inventoryRoomCountPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.97, 'DET_DATA_POINT_READ_06');
   // A recall question and "the condition of my appliances" have their own answers (recall review, status board); the data-point planner only counted rows for them.
   if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\brecall(?:s|ed)?\b/i.test(message) && !/^\s*what(?:['’]s| is) the (?:overall\s+)?condition of (?:my|our|the) (?:appliances|systems|home|house)\??\s*$/i.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');

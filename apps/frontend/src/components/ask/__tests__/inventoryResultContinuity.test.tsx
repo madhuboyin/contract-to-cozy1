@@ -39,13 +39,13 @@ function canonicalItem(overrides: Partial<InventoryItem> = {}): InventoryItem {
 }
 beforeEach(() => { window.sessionStorage.clear(); jest.restoreAllMocks(); });
 
-test('inventory collections render a compact responsive semantic table with one row per item', () => {
+test('inventory collections render homeowner-oriented cards with one item per row', () => {
   render(<List response={execution()} />);
-  const table = screen.getByRole('table', { name: 'Living Home Record inventory items' });
-  expect(table).toBeInTheDocument();
-  expect(screen.getAllByRole('row')).toHaveLength(4);
-  expect(screen.getByRole('columnheader', { name: 'Details' })).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: 'Condition' })).toBeInTheDocument();
+  const list = screen.getByRole('list', { name: 'Living Home Record inventory items' });
+  expect(list).toBeInTheDocument();
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  expect(screen.getAllByText('In Basement')).toHaveLength(2);
+  expect(screen.getByText('Recorded: Rheem')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Water heater' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'View details for Water heater' })).toBeInTheDocument();
   expect(screen.queryByText('View only')).not.toBeInTheDocument();
@@ -62,7 +62,7 @@ test('clicking an inventory item title opens canonical detail inline without nav
 
   await waitFor(() => expect(screen.getByText('Tank-style, in basement utility closet.')).toBeInTheDocument());
   expect(screen.getByText('View only')).toBeInTheDocument();
-  expect(screen.getByText('Basement · Rheem')).toBeInTheDocument();
+  expect(screen.getAllByText('In Basement').length).toBeGreaterThan(0);
   expect(screen.getByText('Rheem')).toBeInTheDocument();
   expect(screen.getByText('$850')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/dashboard/ask');
@@ -206,7 +206,7 @@ test('an incomplete inventory row exposes Add missing details and dispatches the
   }
   render(<Harness />);
   expect(screen.queryByText('Editing available')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Add missing details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Complete this item' }));
   expect(onAction).toHaveBeenCalledWith('INVENTORY_ITEM', 'item-0', 'Complete the missing details for this inventory item.', 'INVENTORY_ITEM_CORRECT', 'MUTATE_RECORD');
 });
 
@@ -219,18 +219,19 @@ test('incomplete replacement guidance renders its primary completion action and 
   render(<InventoryResultList block={incomplete} propertyId="home" onAction={onAction} onFilter={() => {}} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
   fireEvent.click(screen.getByRole('button', { name: 'Add details to complete this recommendation' }));
   expect(onAction).toHaveBeenCalledWith('INVENTORY_ITEM', 'item-0', 'Complete the missing details for this inventory item.', 'INVENTORY_ITEM_CORRECT', 'MUTATE_RECORD');
-  expect(screen.getByText('Not recorded')).toBeInTheDocument();
+  expect(screen.getByText('Condition not recorded')).toBeInTheDocument();
 });
 
-test('an incomplete inventory row routes missing coverage to the governed item-scoped coverage review', () => {
+test('coverage review is kept out of the primary row actions and remains available in item detail', () => {
   const reviewCoverage = { id: 'review-coverage-information', label: 'Review coverage information', message: 'Review the coverage information for this inventory item.', style: 'SECONDARY' as const, interactionType: 'CONVERSATION_CONTINUE' as const, operationId: 'COVERAGE_GAPS' };
   const incomplete: typeof block = { ...block, sections: [{ ...block.sections[0], items: [
     { ...block.sections[0].items[0], description: 'Missing: Coverage evidence', actions: [reviewCoverage] },
   ] }] };
   const onAction = jest.fn();
   render(<InventoryResultList block={incomplete} propertyId="home" onAction={onAction} onFilter={() => {}} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Review coverage information' }));
-  expect(onAction).toHaveBeenCalledWith('INVENTORY_ITEM', 'item-0', 'Review the coverage information for this inventory item.', 'COVERAGE_GAPS', 'CONVERSATION_CONTINUE');
+  expect(screen.queryByRole('button', { name: 'Review coverage information' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'View details for Water heater' })).toBeInTheDocument();
+  expect(onAction).not.toHaveBeenCalled();
 });
 
 test('inventory detail renders no correction controls when the item declares no actions (viewer role)', async () => {
@@ -367,12 +368,12 @@ test('a compact row omits editability copy and keeps its action with an accessib
   render(<InventoryResultList block={enriched} propertyId="home" onAction={jest.fn()} onFilter={() => {}} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
   expect(screen.queryByText('Editing available')).not.toBeInTheDocument();
   expect(screen.queryByText('View only')).not.toBeInTheDocument();
-  const cell = screen.getByRole('button', { name: 'Record warranty' }).closest('td');
-  expect(cell).toContainElement(screen.getByRole('button', { name: 'View details for Appliance 0' }));
+  const card = screen.getByRole('button', { name: 'Record warranty' }).closest('li');
+  expect(card).toContainElement(screen.getByRole('button', { name: 'View details for Appliance 0' }));
   expect(screen.queryByText('View details')).not.toBeInTheDocument();
 });
 
-test('a warranty result labels the status directly and removes repeated shared scope and missing metadata', () => {
+test('a warranty result labels the status directly without a technical table', () => {
   const warrantyBlock: typeof block = {
     ...block,
     sections: [{ ...block.sections[0], title: 'Kitchen', count: 2, items: [
@@ -381,11 +382,9 @@ test('a warranty result labels the status directly and removes repeated shared s
     ] }],
   };
   render(<InventoryResultList block={warrantyBlock} propertyId="home" onAction={jest.fn()} onFilter={() => {}} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
-  expect(screen.getByRole('columnheader', { name: 'Warranty' })).toBeInTheDocument();
-  expect(screen.queryByRole('columnheader', { name: 'Details' })).not.toBeInTheDocument();
-  expect(screen.getAllByText('Not recorded')).toHaveLength(2);
-  expect(screen.getByText('Kitchen · 2')).toBeInTheDocument();
-  expect(screen.queryByText('Kitchen')).not.toBeInTheDocument();
+  expect(screen.getAllByText('Coverage not confirmed')).toHaveLength(2);
+  expect(screen.getByRole('heading', { name: '2 inventory items' })).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
 
 // Browser re-run 2026-12-15: one Unknown-condition item turned the column into "Warranty" and showed every Good item as "Recorded".
@@ -394,8 +393,21 @@ test('an Unknown condition does not make an inventory list a warranty list', () 
     { ...block.sections[0].items[0], status: 'UNKNOWN' }, block.sections[0].items[1], block.sections[0].items[2],
   ] }] };
   render(<List response={{ ...execution(), blocks: [mixed] } as AskExecutionResponse} />);
-  expect(screen.getByRole('columnheader', { name: 'Condition' })).toBeInTheDocument();
-  expect(screen.queryByRole('columnheader', { name: 'Warranty' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByText('Recorded')).not.toBeInTheDocument();
   expect(screen.getAllByText('Good').length).toBeGreaterThan(0);
+});
+
+test('raw inventory metadata is translated into homeowner meaning and next steps', () => {
+  const homeownerBlock: typeof block = { ...block, sections: [{ ...block.sections[0], count: 1, items: [{
+    id: 'washer', title: 'Washer Dryer', entityType: 'INVENTORY_ITEM', status: 'FAIR', description: null,
+    meta: ['Laundry', 'Appliance', 'No warranty linked', 'Brand/model not recorded', 'Purchase date not recorded', 'Expected lifecycle date Jan 1, 2025', '0 documents'],
+  }] }] };
+  render(<InventoryResultList block={homeownerBlock} propertyId="home" onFilter={() => {}} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
+  expect(screen.getByText('In Laundry · Appliance')).toBeInTheDocument();
+  expect(screen.getByText('Coverage not confirmed')).toBeInTheDocument();
+  expect(screen.getByText('No warranty or insurance record is connected to this item.')).toBeInTheDocument();
+  expect(screen.getByText(/Past its recorded expected-life date/)).toBeInTheDocument();
+  expect(screen.getByText('Brand and model, Purchase date, Warranty or coverage information, Receipt, manual, or supporting document')).toBeInTheDocument();
+  expect(screen.queryByText('Laundry · Appliance · No warranty linked · 0 documents')).not.toBeInTheDocument();
 });

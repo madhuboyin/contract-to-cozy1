@@ -48,3 +48,11 @@ test('electrical and plumbing category questions are claimed by the inventory lo
   assert.ok(['INVENTORY_LOOKUP', 'DATA_POINT_READ'].includes(claimed('list the plumbing items in my inventory').op), 'an earlier data-point rule may claim this one, which is an accepted equivalent');
   for (const m of ['How much does an electrical panel upgrade cost?', 'Schedule a plumbing inspection', 'Show my plumbing warranty', 'Who is my electrical contractor?', 'Add a plumbing item to my inventory', 'What plumbing work was done last year?']) assert.notEqual(claimed(m).rule, 'DET_INVENTORY_LOOKUP_11', m);
 });
+
+test('empty-room questions route to the inventory handler that compares every recorded room', () => {
+  for (const message of ['Which rooms have no items?', 'Which rooms are without inventory?', 'Show me the empty rooms']) {
+    const got = claimed(message);
+    assert.equal(got.op, 'INVENTORY_LOOKUP', message);
+    assert.equal(got.rule, 'DET_INVENTORY_LOOKUP_11', message);
+  }
+});

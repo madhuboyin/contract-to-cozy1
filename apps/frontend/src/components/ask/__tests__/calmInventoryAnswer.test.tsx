@@ -7,7 +7,7 @@ import type { AskExecutionResponse } from '@/features/ask/types';
 const item = (id: string, title: string) => ({ id, title, meta: ['Kitchen', 'Brand/model not recorded'], status: 'GOOD', entityType: 'INVENTORY_ITEM', actions: [] });
 const blocks = (overrides: { workflow?: boolean } = {}) => [
   { type: 'SUMMARY', id: 'inventory-summary', title: '12 inventory records match this request', headline: '12 items recorded, 5 with missing details.', supportLine: 'Showing the first 10. Each row reflects the canonical inventory record.',
-    body: 'Showing the first 10.', tone: 'DEFAULT', chips: [{ label: '12 records', tone: 'DEFAULT' }, { label: '5 records need details', tone: 'CAUTION' }, { label: '0 near end of life', tone: 'DEFAULT' }],
+    body: 'Showing the first 10.', tone: 'DEFAULT', chips: [{ label: '12 items', tone: 'DEFAULT' }, { label: '5 items need details', tone: 'CAUTION' }, { label: '0 near end of life', tone: 'DEFAULT' }],
     actions: [{ id: 'open-inventory', label: 'Open home inventory', href: '/dashboard/properties/home/inventory?tab=items', style: 'PRIMARY' }] },
   { type: 'GROUPED_LIST', id: 'inventory-results', title: 'Inventory details', filters: [], presentation: undefined,
     sections: [{ id: 'items', title: 'Living Home Record', count: 12, items: [item('i1', 'Water heater'), item('i2', 'Refrigerator')] }],
@@ -35,7 +35,7 @@ describe('calm Inventory answer', () => {
     const { container } = card(execution());
     expect(await screen.findByRole('heading', { name: '12 items recorded, 5 with missing details.' })).toBeInTheDocument();
     expect(container.querySelector('[data-calm-summary]')).toHaveTextContent('Showing the first 10.');
-    expect(screen.getByRole('list', { name: 'At a glance' })).toHaveTextContent('5 records need details');
+    expect(screen.getByRole('list', { name: 'At a glance' })).toHaveTextContent('5 items need details');
     // The summary's own action is dropped in an adopted answer; the list carries the one quiet link.
     expect(screen.getAllByText('Open home inventory')).toHaveLength(1);
   });
@@ -117,12 +117,12 @@ describe('calm Inventory filters', () => {
     expect(askMock).toHaveBeenCalledWith('Now show them by name', undefined, { sourceExecutionId: 'execution' });
   });
 
-  it('keeps row action buttons concise while disclosing BICC-ANS-009 effects in accessible text and one table legend', async () => {
+  it('uses one plain-language primary row action while disclosing BICC-ANS-009 effects', async () => {
     window.localStorage.setItem(CALM_ANSWERS_STORAGE_KEY, '1');
     const list = blocks();
     (list[1] as { sections: Array<{ items: unknown[] }> }).sections[0].items = [
       {
-        id: 'i1', title: 'Water heater', meta: ['plumbing', 'Brand/model not recorded', 'Verified record'], status: 'UNKNOWN', entityType: 'INVENTORY_ITEM',
+        id: 'i1', title: 'Water heater', meta: ['Utility room', 'Plumbing', 'Brand/model not recorded', 'Verified record'], status: 'UNKNOWN', entityType: 'INVENTORY_ITEM',
         actions: [
           { id: 'complete-missing-details', label: 'Add missing details · updates a home record after confirmation', message: 'Complete the missing details for this inventory item.', style: 'PRIMARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' },
           { id: 'review-coverage-information', label: 'Review coverage information · reads current records', message: 'Review coverage information for this inventory item.', style: 'SECONDARY', interactionType: 'CONVERSATION_CONTINUE', operationId: 'COVERAGE_GAPS' },
@@ -136,13 +136,13 @@ describe('calm Inventory filters', () => {
       },
     ];
     const { container } = card(execution(list));
-    const buttons = await screen.findAllByRole('button', { name: /Add missing details/ });
+    const buttons = await screen.findAllByRole('button', { name: /Complete this item/ });
     expect(buttons).toHaveLength(2);
     expect(buttons[0]).toHaveAttribute('title', 'updates a home record after confirmation');
-    expect(buttons[0]).toHaveAccessibleName('Add missing details · updates a home record after confirmation');
+    expect(buttons[0]).toHaveAccessibleName('Complete this item · updates a home record after confirmation');
     const legend = container.querySelector('[data-ask-action-effect-legend]');
     expect(legend).toHaveTextContent('Add missing details updates a home record after confirmation');
     expect(legend).toHaveTextContent('Review coverage information reads current records');
-    expect(screen.getByText('Plumbing')).toBeInTheDocument();
+    expect(screen.getByText('In Utility room · Plumbing')).toBeInTheDocument();
   });
 });

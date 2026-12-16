@@ -5,7 +5,7 @@ export function roomMapFacts(counts: { items?: number; maintenanceTasks?: number
   const items = counts?.items ?? 0;
   const open = counts?.maintenanceTasks ?? 0;
   return {
-    countLabel: `${items} item${items === 1 ? '' : 's'}`,
+    countLabel: items === 0 ? 'No items yet' : `${items} item${items === 1 ? '' : 's'}`,
     badgeLabel: open > 0 ? `${open} open task${open === 1 ? '' : 's'}` : null,
   };
 }

@@ -47,8 +47,8 @@ test('"none missing" is scoped to the details Ask checks, never a claim that the
 });
 
 test('the incomplete and lifecycle focuses lead with what was asked', () => {
-  assert.equal(inventoryCalmCopy(counts({ matchCount: 4, shownCount: 4, missingCount: 4, incompleteFocus: true })).headline, '4 records are missing details.');
-  assert.equal(inventoryCalmCopy(counts({ matchCount: 1, shownCount: 1, missingCount: 1, incompleteFocus: true })).headline, '1 record is missing details.');
+  assert.equal(inventoryCalmCopy(counts({ matchCount: 4, shownCount: 4, missingCount: 4, incompleteFocus: true })).headline, '4 items are missing details.');
+  assert.equal(inventoryCalmCopy(counts({ matchCount: 1, shownCount: 1, missingCount: 1, incompleteFocus: true })).headline, '1 item is missing details.');
   assert.equal(inventoryCalmCopy(counts({ matchCount: 2, shownCount: 2, lifecycleCount: 2, lifecycleFocus: true })).headline, '2 items have a recorded end-of-life date in the next three years.');
   assert.equal(inventoryCalmCopy(counts({ matchCount: 1, shownCount: 1, lifecycleCount: 1, lifecycleFocus: true })).headline, '1 item has a recorded end-of-life date in the next three years.');
 });
@@ -56,14 +56,14 @@ test('the incomplete and lifecycle focuses lead with what was asked', () => {
 test('chips come from the same counts, and only a non-zero problem count is a caution', () => {
   const chips = inventoryCalmCopy(counts({ matchCount: 6, shownCount: 6, missingCount: 2, lifecycleCount: 0 })).chips;
   assert.deepEqual(chips, [
-    { label: '6 records', tone: 'DEFAULT' },
-    { label: '2 records need details', tone: 'CAUTION' },
+    { label: '6 items', tone: 'DEFAULT' },
+    { label: '2 items need details', tone: 'CAUTION' },
     { label: '0 near end of life', tone: 'DEFAULT' },
   ]);
 });
 
 test('a truncated result says how many are shown; a complete one adds no support line', () => {
-  assert.equal(inventoryCalmCopy(counts({ matchCount: 30, shownCount: 12, missingCount: 1 })).supportLine, 'Showing the first 12. Each row reflects your inventory record.');
+  assert.equal(inventoryCalmCopy(counts({ matchCount: 30, shownCount: 12, missingCount: 1 })).supportLine, 'Showing the first 12. Open an item to see everything recorded about it.');
   assert.equal(inventoryCalmCopy(counts({ matchCount: 3, shownCount: 3 })).supportLine, undefined);
   for (const value of [inventoryCalmCopy(counts({ matchCount: 30, shownCount: 12 })), inventoryCalmCopy(counts({ matchCount: 3, shownCount: 3 }))]) {
     assert.ok(value.headline.length <= 200 && (value.supportLine ?? '').length <= 240);

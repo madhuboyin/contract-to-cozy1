@@ -17,9 +17,18 @@ export function RoomMapView({ items, onItemAction, disabled, onOpenRoom }: { ite
   const floor = floors.find((entry) => entry.key === floorKey);
   const visibleRooms = floor?.items ?? items;
   const visibleLabel = floor?.label ?? 'All rooms';
+  const emptyRooms = items.filter((room) => /^no items/i.test(room.countLabel ?? '') || /^0 items?$/i.test(room.countLabel ?? ''));
   if (items.length === 0) return null;
   return (
     <div className="space-y-3 p-4">
+      <div>
+        <p className="text-sm font-semibold text-slate-900">{items.length} room{items.length === 1 ? '' : 's'} recorded</p>
+        {emptyRooms.length > 0 && (
+          <p className="mt-0.5 text-sm leading-5 text-slate-600">
+            {emptyRooms.length === 1 ? `${emptyRooms[0].title} has` : `${emptyRooms.map((room) => room.title).join(', ')} have`} no items recorded yet.
+          </p>
+        )}
+      </div>
       {floors.length > 1 && (
         <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label="Floor">
           <button type="button" aria-pressed={!floor} onClick={() => setFloorKey('all')}
