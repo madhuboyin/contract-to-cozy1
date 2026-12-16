@@ -90,6 +90,8 @@ test('the list shows every policy for the home with who recorded it; Edit and De
   assert.equal(items.length, 2);
   assert.match(items[0].description, /ending 3456/);
   assert.doesNotMatch(JSON.stringify(result), /SF-123456|AL-555500/);
+  assert.ok(items[0].meta.includes('Starts Jan 1, 2026'));
+  assert.ok(items[0].meta.includes('Expires Jan 1, 2027'));
   assert.ok(items[0].meta.includes('Recorded by you') && items[1].meta.includes('Recorded by Sam'));
   assert.deepEqual(items[0].actions.map((action) => action.id), ['insurance-policy-edit', 'insurance-policy-delete']);
   assert.equal(items[1].actions, undefined, 'another member\'s policy is read-only');
@@ -100,6 +102,20 @@ test('the list shows every policy for the home with who recorded it; Edit and De
   assert.deepEqual(viewer.blocks[0].actions, []);
   assert.ok(viewer.blocks.find((block) => block.type === 'GROUPED_LIST').sections[0].items.every((item) => item.actions === undefined));
   assert.equal(viewer.blocks.find((block) => block.type === 'GROUPED_LIST').sections[0].items.length, 2, 'a viewer still reads every policy');
+});
+
+test('policy status distinguishes future and incomplete records while preserving both recorded dates', async () => {
+  rows = [
+    policy({ id: 'future', startDate: new Date('2030-01-01T00:00:00.000Z'), expiryDate: new Date('2031-01-01T00:00:00.000Z'), homeownerProfileId: 'hp-1', homeownerProfile: null }),
+    policy({ id: 'incomplete', startDate: null, expiryDate: new Date('2031-01-01T00:00:00.000Z'), homeownerProfileId: 'hp-1', homeownerProfile: null }),
+  ];
+  const result = await insurancePoliciesResult('u1', 'p1');
+  const items = result.blocks.find((block) => block.type === 'GROUPED_LIST').sections[0].items;
+  assert.equal(items.find((item) => item.id === 'future').status, 'STARTS_LATER');
+  assert.ok(items.find((item) => item.id === 'future').meta.includes('Starts Jan 1, 2030'));
+  assert.ok(items.find((item) => item.id === 'future').meta.includes('Expires Jan 1, 2031'));
+  assert.equal(items.find((item) => item.id === 'incomplete').status, 'NEEDS_REVIEW');
+  assert.ok(items.find((item) => item.id === 'incomplete').meta.includes('No start date recorded'));
 });
 
 test('a contributor whose profile does not own the home is never offered Add, on the list or the empty state; another member\'s policies are shown to them read-only', async () => {

@@ -386,7 +386,7 @@ function warrantiesFromRecordsInner(input: {
     switch (entry.status.key) {
       case 'EXPIRED': return `Expired ${date}`;
       case 'EXPIRING': return entry.status.daysRemaining === 0 ? `Expires today (${date})` : `Expires ${date} · ${entry.status.daysRemaining} day${entry.status.daysRemaining === 1 ? '' : 's'}`;
-      case 'STARTS_LATER': return `Starts ${humanDate(entry.record.startDate) ?? 'a later date'}`;
+      case 'STARTS_LATER': return `Expires ${date}`;
       case 'NEEDS_REVIEW': return 'Coverage dates need review';
       default: return `Expires ${date}`;
     }
@@ -405,7 +405,9 @@ function warrantiesFromRecordsInner(input: {
         description: `${conflictedIds.has(entry.record.id) ? `Conflicts with another ${readablePropertyValue(entry.record.category)} warranty. ` : ''}${entry.record.coverageDetails?.trim() ? truncate(entry.record.coverageDetails.trim(), 240) : 'No coverage details recorded.'}`,
         status: entry.status.key,
         meta: [
-          readablePropertyValue(entry.record.category), expiryLine(entry),
+          readablePropertyValue(entry.record.category),
+          `Starts ${humanDate(entry.record.startDate) ?? 'date unavailable'}`,
+          expiryLine(entry),
           ...(entry.record.inventoryItem?.name ? [`Linked to ${entry.record.inventoryItem.name}`] : []),
           `${entry.record.documents?.length ?? 0} document${(entry.record.documents?.length ?? 0) === 1 ? '' : 's'}`,
         ],

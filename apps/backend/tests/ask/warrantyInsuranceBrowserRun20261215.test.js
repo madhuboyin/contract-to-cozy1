@@ -69,12 +69,26 @@ test('policy and warranty expiry readers answer the date and the count', async (
   for (const name of Object.values(Prisma.ModelName)) { const key = name[0].toLowerCase() + name.slice(1); saved[key] = prisma[key]; try { prisma[key] = blank(); } catch {} }
   const savedAccess = propertyAccessService.resolvePropertyAccess;
   propertyAccessService.resolvePropertyAccess = async () => ({ propertyId: 'p1', userId: 'u1', role: 'OWNER', isOwner: true });
-  prisma.insurancePolicy = { findMany: async () => [{ id: 'ip1', carrierName: 'State Farm', coverageType: 'Homeowner', policyNumber: 'X', premiumAmount: 1850, startDate: d('2026-07-01T00:00:00Z'), expiryDate: d('2027-06-30T00:00:00Z'), deductibleCents: null }], count: async () => 1 };
-  prisma.warranty = { findMany: async () => [{ id: 'w1', providerName: 'Owens Corning', category: 'ROOFING', inventoryItem: null, expiryDate: d('2027-01-31T00:00:00Z'), startDate: d('2017-01-31T00:00:00Z') }], count: async () => 1 };
+  prisma.insurancePolicy = { findMany: async () => [{ id: 'ip1', carrierName: 'State Farm', coverageType: 'Homeowner', policyNumber: 'X', premiumAmount: 1850, startDate: d('2026-07-01T00:00:00Z'), expiryDate: d('2027-06-30T00:00:00Z'), deductibleCents: null, updatedAt: d('2026-12-15T00:00:00Z'), homeownerProfileId: 'hp1', homeownerProfile: null }], count: async () => 1 };
+  prisma.warranty = { findMany: async () => [{ id: 'w1', propertyId: 'p1', providerName: 'Owens Corning', category: 'ROOFING', coverageDetails: 'Shingles and installation labor.', inventoryItem: null, documents: [], expiryDate: d('2027-01-31T00:00:00Z'), startDate: d('2017-01-31T00:00:00Z'), updatedAt: d('2026-12-15T00:00:00Z') }], count: async () => 1 };
   try {
-    assert.match(text(await dataPointReadResult('u1', 'p1', 'When does my policy renew?')), /Jun 30, 2027/);
-    assert.match(text(await dataPointReadResult('u1', 'p1', 'When does my roof warranty run out?')), /Jan 31, 2027/);
-    assert.doesNotMatch(text(await dataPointReadResult('u1', 'p1', 'When does my roof warranty run out?')), /expired warrant/i);
+    const policyExpiry = await dataPointReadResult('u1', 'p1', 'When does my policy renew?');
+    assert.match(text(policyExpiry), /Jun 30, 2027/);
+    const policyDetails = policyExpiry.blocks.find((block) => block.id === 'data-point-policy-details');
+    assert.equal(policyDetails.title, 'Policy details');
+    assert.deepEqual(policyDetails.sections[0].items[0].meta, ['$1,850.00 a year', 'Starts Jul 1, 2026', 'Expires Jun 30, 2027', 'Recorded by another household member']);
+
+    const policyCount = await dataPointReadResult('u1', 'p1', 'Count my insurance policies.');
+    assert.equal(policyCount.blocks.some((block) => block.id === 'data-point-policy-details'), true);
+
+    const warrantyExpiry = await dataPointReadResult('u1', 'p1', 'When does my roof warranty run out?');
+    assert.match(text(warrantyExpiry), /Jan 31, 2027/);
+    assert.doesNotMatch(text(warrantyExpiry), /expired warrant/i);
+    const warrantyDetails = warrantyExpiry.blocks.find((block) => block.id === 'data-point-warranty-details');
+    assert.equal(warrantyDetails.title, 'Warranty details');
+    assert.match(warrantyDetails.sections[0].items[0].description, /Shingles and installation labor/);
+    assert.ok(warrantyDetails.sections[0].items[0].meta.includes('Starts Jan 31, 2017'));
+    assert.ok(warrantyDetails.sections[0].items[0].meta.some((value) => value.startsWith('Expires Jan 31, 2027')));
   } finally {
     for (const [key, value] of Object.entries(saved)) { try { prisma[key] = value; } catch {} }
     propertyAccessService.resolvePropertyAccess = savedAccess;

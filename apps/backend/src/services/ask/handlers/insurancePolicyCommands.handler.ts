@@ -55,7 +55,13 @@ export async function insurancePoliciesResult(userId: string, propertyId: string
   const canAdd = canWrite && ownsHome;
   const mine = (row: { homeownerProfileId: string }) => Boolean(profileId) && row.homeownerProfileId === profileId;
   const now = Date.now();
-  const status = (row: PolicyRow) => (!row.expiryDate ? 'NEEDS_REVIEW' : row.expiryDate.getTime() < now ? 'EXPIRED' : row.expiryDate.getTime() - now <= 60 * 86_400_000 ? 'EXPIRING' : 'ACTIVE');
+  const status = (row: PolicyRow) => (!row.startDate || !row.expiryDate
+    ? 'NEEDS_REVIEW'
+    : row.startDate.getTime() > now
+      ? 'STARTS_LATER'
+      : row.expiryDate.getTime() < now
+        ? 'EXPIRED'
+        : row.expiryDate.getTime() - now <= 60 * 86_400_000 ? 'EXPIRING' : 'ACTIVE');
   const contextVersion = sha(JSON.stringify(rows.map((row) => [row.id, row.updatedAt.toISOString()])));
   const recordedBy = (row: (typeof rows)[number]) => (mine(row) ? 'Recorded by you' : row.homeownerProfile?.user?.firstName?.trim() ? `Recorded by ${row.homeownerProfile.user.firstName.trim()}` : 'Recorded by another household member');
   if (!rows.length) return {
@@ -86,7 +92,12 @@ export async function insurancePoliciesResult(userId: string, propertyId: string
       id: row.id, title: row.carrierName, entityType: INSURANCE_POLICY_ENTITY_TYPE, href: null,
       description: `${row.coverageType || 'Homeowner'} · policy ${maskedPolicyNumber(row.policyNumber)}`,
       status: status(row),
-      meta: [row.premiumAmount != null ? `${money(Number(row.premiumAmount))} a year` : 'No premium recorded', row.expiryDate ? `Expires ${humanDate(row.expiryDate) ?? day(row.expiryDate)}` : 'No expiry date recorded', recordedBy(row)],
+      meta: [
+        row.premiumAmount != null ? `${money(Number(row.premiumAmount))} a year` : 'No premium recorded',
+        row.startDate ? `Starts ${humanDate(row.startDate) ?? day(row.startDate)}` : 'No start date recorded',
+        row.expiryDate ? `Expires ${humanDate(row.expiryDate) ?? day(row.expiryDate)}` : 'No expiry date recorded',
+        recordedBy(row),
+      ],
       actions: canWrite && mine(row) ? [rowAction(INSURANCE_POLICY_ACTION_IDS.EDIT, 'Edit policy', INSURANCE_POLICY_MESSAGES.EDIT), rowAction(INSURANCE_POLICY_ACTION_IDS.DELETE, 'Delete policy', INSURANCE_POLICY_MESSAGES.DELETE)] : undefined,
     })),
   }];

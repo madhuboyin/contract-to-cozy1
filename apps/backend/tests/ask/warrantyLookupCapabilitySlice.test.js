@@ -74,6 +74,19 @@ test('rows read expiring first, then dates that need review, and expired ones mo
   assert.deepEqual(items(result).map((item) => item.status), ['EXPIRING', 'NEEDS_REVIEW', 'ACTIVE', 'EXPIRED', 'EXPIRED']);
 });
 
+test('every warranty row includes its recorded start and expiry dates, including future-start coverage', () => {
+  const result = build('Show my warranties', [
+    warranty('active', { startDate: day(-100), expiryDate: day(300) }),
+    warranty('future', { startDate: day(30), expiryDate: day(400) }),
+  ]);
+  const byId = Object.fromEntries(items(result).map((item) => [item.id, item]));
+  assert.ok(byId.active.meta.some((value) => value.startsWith('Starts ')));
+  assert.ok(byId.active.meta.some((value) => value.startsWith('Expires ')));
+  assert.equal(byId.future.status, 'STARTS_LATER');
+  assert.ok(byId.future.meta.some((value) => value.startsWith('Starts ')));
+  assert.ok(byId.future.meta.some((value) => value.startsWith('Expires ')));
+});
+
 test('coverage text is shown as recorded, truncated only for length, and a missing one is said to be missing, never inferred', () => {
   const long = 'Covers compressor and parts. '.repeat(20);
   const result = build('What does my HVAC warranty cover?', [
