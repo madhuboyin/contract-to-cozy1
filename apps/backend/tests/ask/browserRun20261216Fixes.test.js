@@ -14,6 +14,7 @@ const { WARRANTY_CLAIM_QUESTION } = require('../../src/services/ask/support/warr
 const { warrantyCategoryForInventoryCategory } = require('../../src/services/ask/conversationalUnderstanding/conversationalCapture.ts');
 const { roomDeleteResult } = require('../../src/services/ask/handlers/inventoryDeleteCommands.handler.ts');
 const { insurancePerilOf, nonHomePolicyKind } = require('../../src/services/ask/support/insurancePolicyCommand.ts');
+const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
 
 const eligible = Object.values(ASK_OPERATION_DEFINITIONS).map((d) => d.operationId).filter((id) => !id.startsWith('BUYER_'));
 const route = async (message) => (await resolveAskRoutingCascade(message, { propertyId: 'p1', eligibleOperationIds: eligible })).operation?.operationId;
@@ -84,7 +85,7 @@ test('warranties: provider after "from", the home plan for an unlinked item, cov
   const furnace = build('Is my furnace under warranty?');
   const summary = furnace.blocks[0];
   assert.equal(summary.title, 'No warranty is linked to your furnace');
-  assert.match(summary.body, /Acme Home Warranty home warranty plan is active until Dec 31, 2027/);
+  assert.match(summary.body, /Your Acme Home Warranty plan is active until Dec 31, 2027/);
   assert.match(summary.body, /coverage details aren’t recorded/);
 
   const cover = build('What does my home warranty cover?');
@@ -120,6 +121,8 @@ test('room delete refusal lists each item with Move and Delete', async () => {
     const row = list.sections[0].items[0];
     assert.equal(row.title, 'Furnace');
     assert.deepEqual(row.actions.map((action) => [action.id, action.entityId]), [['correct-inventory-room', 'item-1'], ['delete-inventory-item', 'item-1']]);
+    // Prod showed "This saved response can't be displayed": list-row actions reject START_WORKFLOW.
+    for (const block of refused.blocks) assert.ok(AskPresentationBlockSchema.safeParse(block).success, block.id);
   } finally { prismaModule.prisma = saved; propertyAccess.resolvePropertyAccess = savedResolve; }
 });
 
@@ -128,4 +131,50 @@ test('insurance: a car policy is not a home policy, and a peril question names i
   assert.equal(nonHomePolicyKind('Add my homeowners insurance policy'), null);
   assert.equal(insurancePerilOf('Does my policy cover flood?'), 'FLOOD');
   assert.equal(insurancePerilOf('Is my home underinsured?'), 'ADEQUACY');
+});
+
+// Browser re-run of 2026-12-16 after deploy: what the second pass found.
+test('re-run: "do not have warranties" lists the items without one', () => {
+  const { inventoryWarrantyFilter } = require('../../src/services/ask/handlers/inventory.handler.ts');
+  assert.equal(inventoryWarrantyFilter('Which appliances do not have warranties?'), 'WITHOUT_WARRANTY');
+  assert.equal(inventoryWarrantyFilter("Which items don't have a warranty?"), 'WITHOUT_WARRANTY');
+  assert.equal(inventoryWarrantyFilter('Which items have a warranty?'), 'WITH_WARRANTY');
+});
+
+test('re-run: a question about rooms is not planned as a query over items', () => {
+  const { parseDeterministicSemanticRequest } = require('../../src/services/ask/semantic/deterministicSemanticParser.ts');
+  const job = (m) => parseDeterministicSemanticRequest(m).facets?.[0]?.evidence?.jobMatch ?? null;
+  assert.notEqual(job('Which rooms have no items?'), 'query.inventory_item.relation_boolean');
+  assert.equal(job('Which items have no room?'), 'query.inventory_item.relation_boolean');
+});
+
+test('re-run: "Delete Basement" is the room delete, refused while it has items', async () => {
+  const { inventoryDeleteResult } = require('../../src/services/ask/handlers/inventoryDeleteCommands.handler.ts');
+  const savedResolve = propertyAccess.resolvePropertyAccess;
+  propertyAccess.resolvePropertyAccess = async () => ({ role: 'OWNER', userId: 'u1', propertyId: 'p1' });
+  const saved = prismaModule.prisma;
+  try {
+    prismaModule.prisma = {
+      inventoryRoom: { findFirst: async ({ where }) => (where.id === 'room-1' || where.name ? { id: 'room-1', name: 'Basement', type: 'BASEMENT', floorLevel: -1, updatedAt: new Date('2026-09-01'), _count: { items: 1 } } : null) },
+      inventoryItem: { findMany: async () => [{ id: 'item-1', name: 'Furnace', category: 'HVAC', room: { name: 'Basement' }, _count: {} }] },
+    };
+    const result = await inventoryDeleteResult('u1', 'p1', undefined, 'Delete Basement');
+    assert.equal(result.reasonCode, 'ROOM_DELETE_HAS_ITEMS');
+  } finally { prismaModule.prisma = saved; propertyAccess.resolvePropertyAccess = savedResolve; }
+});
+
+test('re-run: cancelling a warranty or policy delete says it was not deleted', () => {
+  const base = { title: 'x', body: 'y' };
+  assert.equal(cancellationCopy(base, { warrantyRemoval: { kind: 'DELETE', warrantyId: 'w' } }).title, 'Warranty not deleted');
+  assert.equal(cancellationCopy(base, { insurancePolicy: { kind: 'DELETE', policyId: 'p' } }).title, 'Policy not deleted');
+  assert.equal(cancellationCopy(base, { insurancePolicy: { kind: 'EDIT', policyId: 'p' } }).title, 'x');
+});
+
+test('re-run: the "Add the deductible" answer action is a workflow action the schema accepts', () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(require.resolve('../../src/services/ask/semantic/crossDomain/crossDomainExecutor.ts'), 'utf8');
+  const literal = src.match(/\{ id: 'insurance-policy-edit', label: 'Add the deductible'[^}]*\}/)[0];
+  assert.match(literal, /interactionType: 'START_WORKFLOW'/);
+  const action = { id: 'insurance-policy-edit', label: 'Add the deductible', message: 'Edit this insurance policy.', operationId: 'COVERAGE_COMMAND', interactionType: 'START_WORKFLOW', style: 'SECONDARY', entityType: 'INSURANCE_POLICY', entityId: 'p1' };
+  assert.ok(AskPresentationBlockSchema.safeParse({ type: 'SUMMARY', id: 's', title: 't', body: 'b', tone: 'DEFAULT', actions: [action] }).success);
 });

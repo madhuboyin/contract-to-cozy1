@@ -117,7 +117,7 @@ export type InventoryFieldFilter = 'NO_SERIAL' | 'WITH_WARRANTY' | 'WITHOUT_WARR
 const INVENTORY_FIELD_FILTER_PHRASE: Record<InventoryFieldFilter, string> = {
   NO_SERIAL: 'no serial number recorded', WITH_WARRANTY: 'a warranty linked', WITHOUT_WARRANTY: 'no warranty linked',
 };
-const INVENTORY_WITHOUT_WARRANTY_PATTERN = /\b(?:no|without|missing|lack(?:s|ing)?|not under|not covered by)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
+const INVENTORY_WITHOUT_WARRANTY_PATTERN = /\b(?:no|without|missing|lack(?:s|ing)?|not under|not covered by|(?:do|does)\s+not\s+have|(?:don|doesn)['’]?t\s+have|have\s+no|has\s+no)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
 const INVENTORY_WITH_WARRANTY_PATTERN = /\b(?:have|has|with|under|covered by)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
 export function inventoryWarrantyFilter(message: string): InventoryFieldFilter | null {
   if (INVENTORY_WITHOUT_WARRANTY_PATTERN.test(message)) return 'WITHOUT_WARRANTY';
@@ -520,6 +520,10 @@ async function inventoryLookupCore(
     matches = allItems;
   } else if (fieldFilter) {
     // "which items have a warranty", "which are missing a serial number": every item, then the field filter below; those words are not item names.
+    matches = allItems;
+  } else if ((lifecycleFocus || incompleteFocus) && !roomScope) {
+    // Browser re-run 2026-12-16: "Show items near end of life" searched item names for "near", "end" and "life", found none, and said nothing
+    // matched though the washer dryer is past its expected life. A status question filters every item below; its words are not item names.
     matches = allItems;
   } else if (roomScope && !roomlessTokens(tokens, roomScope).length) {
     // Only the room was named ("everything in the guest bedroom"): every item, then the room filter below.

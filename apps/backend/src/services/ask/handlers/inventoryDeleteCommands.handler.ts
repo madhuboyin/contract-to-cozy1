@@ -101,6 +101,13 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
     const phrase = !item && !launch?.entityId ? typedDeleteTargetPhrase(message) : null;
     if (phrase) {
       const named = rowsNamedBy(titled, phrase);
+      // Browser re-run 2026-12-16: "Delete Basement" answered "I couldn't find an item called Basement". A phrase that is a room's name and no
+      // item's exact name is the room: the room delete reviews it, or refuses while it still has items.
+      const roomWords = phrase.replace(/\s+room$/i, '').trim().toLowerCase();
+      if (!named.some((row) => row.name.trim().toLowerCase() === phrase.toLowerCase())) {
+        const room = await prisma.inventoryRoom.findFirst({ where: { propertyId, name: { equals: roomWords, mode: 'insensitive' } }, select: { id: true } });
+        if (room) return roomDeleteResult(userId, propertyId, { ...(launch ?? {}), entityId: room.id } as Launch);
+      }
       if (named.length === 1) item = items.find((row) => row.id === named[0].id) ?? null;
       else if (named.length > 1) return itemDeletePicker(phrase, named);
       else return itemDeleteNotFound(phrase, items.length);
@@ -184,7 +191,7 @@ async function roomNotEmptyResult(propertyId: string, room: { id: string; name: 
       sections: [{ id: 'room-items', title: `Items in ${room.name}`, count: room._count.items, items: items.map((item) => ({
         id: item.id, title: item.name, description: null, status: null, entityType: 'INVENTORY_ITEM', meta: item.category ? [categoryWords(item.category)] : [],
         actions: [
-          { id: 'correct-inventory-room', label: 'Move to another room', message: 'Correct the room of this inventory item.', operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'START_WORKFLOW' as const, style: 'SECONDARY' as const, entityType: 'INVENTORY_ITEM', entityId: item.id },
+          { id: 'correct-inventory-room', label: 'Move to another room', message: 'Correct the room of this inventory item.', operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const, entityType: 'INVENTORY_ITEM', entityId: item.id },
           { id: 'delete-inventory-item', label: 'Delete item', message: INVENTORY_DELETE_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const, entityType: 'INVENTORY_ITEM', entityId: item.id },
         ],
       })) }],

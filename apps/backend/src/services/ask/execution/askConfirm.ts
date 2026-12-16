@@ -583,6 +583,9 @@ export function cancellationCopy(base: { title: string; body: string }, paramete
   const pendingDelete = parameters.inventoryDelete as { kind?: unknown } | undefined;
   if (pendingDelete?.kind === 'ROOM') return { title: 'Room not deleted', body: 'The room was not deleted. Nothing changed.' };
   if (pendingDelete?.kind === 'ITEM') return { title: 'Item not deleted', body: 'The item was not deleted. Nothing changed.' };
+  // Browser re-run 2026-12-16: cancelling a warranty or policy delete said "Warranty not changed" / "Coverage not changed".
+  if ((parameters.warrantyRemoval as { kind?: unknown } | undefined)?.kind === 'DELETE') return { title: 'Warranty not deleted', body: 'The warranty was not deleted. Nothing changed.' };
+  if ((parameters.insurancePolicy as { kind?: unknown } | undefined)?.kind === 'DELETE') return { title: 'Policy not deleted', body: 'The insurance policy was not deleted. Nothing changed.' };
   return base;
 }
 

@@ -157,7 +157,7 @@ export async function insuranceCoverageQuestionResult(userId: string, propertyId
     body = `Its dwelling coverage limit isn’t recorded in your home record, so I can’t compare it with the cost to rebuild your home.${personal ? ` The ${personal.carrierName} policy records a personal property limit of ${money((personal.personalPropertyLimitCents ?? 0) / 100)}.` : ''} Your declarations page lists the dwelling limit; ${lead.carrierName} or your agent can confirm the rebuild estimate.`;
   } else {
     title = `Your ${label(lead)} doesn’t record what it covers`;
-    body = `${policies.length === 1 ? 'The policy is' : `${policies.length} policies are`} recorded, but ${withTerms.length ? 'the recorded terms don’t say' : 'not their coverage terms'}, so I can’t tell whether ${policies.length === 1 ? 'it covers' : 'they cover'} ${general.noun}. The declarations page${peril === 'FLOOD' ? ' (look for a flood endorsement)' : ''} or ${lead.carrierName} can confirm it.`;
+    body = `${policies.length === 1 ? 'The policy is' : `${policies.length} policies are`} recorded, but ${withTerms.length ? 'the recorded terms don’t say' : (policies.length === 1 ? 'not its coverage terms' : 'not their coverage terms')}, so I can’t tell whether ${policies.length === 1 ? 'it covers' : 'they cover'} ${general.noun}. The declarations page${peril === 'FLOOD' ? ' (look for a flood endorsement)' : ''} or ${lead.carrierName} can confirm it.`;
   }
   return {
     status: 'READY_WITH_LIMITATIONS', reasonCode: floodPolicy ? 'INSURANCE_COVERAGE_FLOOD_POLICY_RECORDED' : 'INSURANCE_COVERAGE_TERMS_NOT_RECORDED',

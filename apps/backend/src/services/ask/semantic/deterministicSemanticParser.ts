@@ -467,7 +467,10 @@ export function parseDeterministicSemanticRequest(
   const hasNeitherNor = coordinatorAnnotations.some((annotation) => annotation.lexeme.semanticId === 'coordinator.neither')
     && coordinatorAnnotations.some((annotation) => annotation.lexeme.semanticId === 'coordinator.nor');
   const hasBooleanCoordinator = hasAnd || hasOr || hasNeitherNor;
-  if (inventorySubject && (relationCount >= 2 || (relationCount >= 1 && (maintenanceRelation || receiptRelation || hasEffectiveRoomRelation || agePhrase || hasBooleanCoordinator)))) {
+  // Browser re-run 2026-12-16: "Which rooms have no items?" asks about rooms, not items; planned here it listed the items with no room. A question whose
+  // subject is the rooms is left to the inventory answer, which lists the empty rooms.
+  const roomsAreTheSubject = /\b(?:which|what|any)\s+rooms?\b|\b(?:empty|unused)\s+rooms?\b/i.test(rawText);
+  if (inventorySubject && !roomsAreTheSubject && (relationCount >= 2 || (relationCount >= 1 && (maintenanceRelation || receiptRelation || hasEffectiveRoomRelation || agePhrase || hasBooleanCoordinator)))) {
     const projection = projectionAnnotation?.lexeme.semanticId === 'projection.count' ? 'COUNT'
       : projectionAnnotation?.lexeme.semanticId === 'projection.detail' ? 'DETAIL'
       : projectionAnnotation?.lexeme.semanticId === 'projection.exists' ? 'EXISTS' : 'LIST';
