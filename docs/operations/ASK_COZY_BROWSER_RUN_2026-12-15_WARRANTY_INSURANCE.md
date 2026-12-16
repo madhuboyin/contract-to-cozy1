@@ -138,3 +138,12 @@ Same home, typed into Ask Cozy. Every form was cancelled; nothing was saved or d
 | "Add a warranty for my hot tub" | **FAIL → fixed locally (1.606)** | Text correct, but the "Record home warranty plan" button was missing (removed by the answer check even in `originalResponse`: `audienceSafety` FAIL, `INAPPLICABLE_ACTION_REMOVED`). The operation has no Skill, so no household role is stamped, and an `add-…` action id counts as a write. Action renamed `warranty-home-plan-instead`; test runs the full `executeOperation`. |
 | "Add a warranty claim" | PASS | Does not open the warranty add form (goes to the coverage tool match). |
 | "Show my warranties." | PASS | 2 warranties: 1 active, 1 expiring within 60 days. |
+
+## Recheck after 2c918c5b (FRD 1.606) deployed
+
+| Prompt | Result | What happened |
+|---|---|---|
+| "Add a warranty for my hot tub" | PASS | "No item called “hot tub” is recorded" now shows the "Record home warranty plan" button; clicking it opens the Record home warranty plan form (CAPTURE_WARRANTY_CONFIRM). Cancelled. |
+| "Add a warranty for my furnace" → "Basement furnace" | PASS | Asks which furnace; the reply opens "Record warranty for Basement furnace". Cancelled. |
+
+Nothing was saved or deleted. Still open: WA-08 (Clear filters drops the provider ordering).
