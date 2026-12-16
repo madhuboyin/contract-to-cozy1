@@ -152,7 +152,9 @@ export default function RoomsClient() {
       setRooms((prev) => prev.filter((room) => room.id !== roomId));
     } catch (err) {
       console.error('Failed to delete room:', err);
-      setError('Failed to delete room. Please try again.');
+      // RI-38: a room that still holds items is refused (409); its message says how many and what to do.
+      const status = (err as { status?: unknown } | null)?.status;
+      setError(status === 409 && err instanceof Error && err.message ? err.message : 'Failed to delete room. Please try again.');
     }
   }
 

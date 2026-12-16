@@ -1874,19 +1874,25 @@ test('delete item: a change during confirmation or a vanished item is a context 
   InventoryService.prototype.deleteItem = async function (...args) { calls.deleteItem = args; };
   models.inventoryItem = { findFirst: async () => ({ id: 'item-1', name: 'Water heater', category: 'APPLIANCE', updatedAt: new Date('2026-09-02T00:00:00.000Z') }) };
   await assert.rejects(() => invoke('INVENTORY_ITEM_CORRECT', { inventoryDelete: { kind: 'ITEM', id: 'item-1' }, inventoryDeleteContextVersion: sha(`item-1:${deleteUpdatedAt.toISOString()}`) }), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT');
-  models.inventoryItem = { findFirst: async () => null };
+  // The review also looks an item up by its typed name (a268e34f), so the vanished case answers findMany too.
+  models.inventoryItem = { findFirst: async () => null, findMany: async () => [] };
   await assert.rejects(() => invoke('INVENTORY_ITEM_CORRECT', { inventoryDelete: { kind: 'ITEM', id: 'item-1' }, inventoryDeleteContextVersion: 'x' }), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT');
   assert.equal(calls.deleteItem, undefined);
   const missing = await deleteLaunch('INVENTORY_ITEM_CORRECT', 'INVENTORY_ITEM', 'item-1', 'Delete this inventory item.');
   assert.equal(missing.status, 'NOT_APPLICABLE');
 });
 
-test('delete room: review states how many items become unassigned; confirm deletes through the service and marks coverage, risk and do-nothing stale', async () => {
+test('delete room: a room with items is refused (RI-38); an empty room is reviewed, then deleted through the service with coverage, risk and do-nothing marked stale', async () => {
   InventoryService.prototype.deleteRoom = async function (...args) { calls.deleteRoom = args; };
   models.inventoryRoom = { findFirst: async () => ({ id: 'room-1', name: 'Garage', type: 'GARAGE', floorLevel: 0, updatedAt: deleteUpdatedAt, _count: { items: 3 } }) };
+  models.inventoryItem = { findMany: async () => [{ name: 'Freezer' }, { name: 'Workbench' }, { name: 'Bike' }] };
+  const refused = await deleteLaunch('ROOM_RENAME', 'INVENTORY_ROOM', 'room-1', 'Delete this room.');
+  assert.equal(refused.reasonCode, 'ROOM_DELETE_HAS_ITEMS');
+  assert.equal(refused.confirmation ?? null, null);
+  models.inventoryRoom = { findFirst: async () => ({ id: 'room-1', name: 'Garage', type: 'GARAGE', floorLevel: 0, updatedAt: deleteUpdatedAt, _count: { items: 0 } }) };
   const review = await deleteLaunch('ROOM_RENAME', 'INVENTORY_ROOM', 'room-1', 'Delete this room.');
   assert.equal(review.status, 'NEEDS_CONFIRMATION');
-  assert.ok(review.confirmation.fields.some((field) => field.value === '3'));
+  assert.ok(review.confirmation.fields.some((field) => field.label === 'Items in the room' && field.value === 'None'));
   assert.equal(calls.deleteRoom, undefined);
   const confirmed = await invoke('ROOM_RENAME', review.parameters);
   assert.equal(confirmed.result.reasonCode, 'ROOM_DELETED');
@@ -1964,7 +1970,7 @@ test('room options: a checklist item changed during confirmation is a conflict; 
   try {
     await assert.rejects(() => invoke('ROOM_RENAME', done.parameters), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT');
   } finally { detailItems[0] = { ...detailItems[0], updatedAt: deleteUpdatedAt }; }
-  models.inventoryRoom = { findFirst: async () => ({ ...detailRoom, _count: { items: 2 } }) };
+  models.inventoryRoom = { findFirst: async () => ({ ...detailRoom, _count: { items: 0 } }) };
   const del = await detail({ roomId: 'room-1' }, { choice: 'delete-room' });
   assert.equal(del.reasonCode, 'ROOM_DELETE_CONFIRMATION_REQUIRED');
 });

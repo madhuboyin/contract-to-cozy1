@@ -205,7 +205,8 @@ const GroupedListItemSchema = z.object({
   // next step (`description`) and short display metadata (`meta`). Keeping it
   // typed prevents table renderers from depending on positional metadata.
   condition: z.string().trim().min(1).max(500).nullable().optional(),
-  meta: z.array(z.string()).max(6).default([]),
+  // 8: an inventory row shows room, category, the filter fact that matched it, identity, purchase and lifecycle dates, documents and verification (FRD 1.607).
+  meta: z.array(z.string()).max(8).default([]),
   status: z.string().nullable().optional(),
   href: z.string().nullable().optional(),
   entityType: z.string().trim().min(1).max(60).nullable().optional(),

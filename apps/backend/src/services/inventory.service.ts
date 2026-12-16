@@ -287,15 +287,15 @@ export class InventoryService {
   async deleteRoom(propertyId: string, roomId: string) {
     const room = await prisma.inventoryRoom.findFirst({
       where: { id: roomId, propertyId },
-      select: { id: true },
+      select: { id: true, name: true, _count: { select: { items: true } } },
     });
     if (!room) throw new APIError('Room not found', 404, 'ROOM_NOT_FOUND');
 
-    // Set items.roomId = null first (room relation uses SetNull)
-    await prisma.inventoryItem.updateMany({
-      where: { propertyId, roomId },
-      data: { roomId: null },
-    });
+    // RI-38 (owner ruling 2026-12-15): a room that still holds inventory is never deleted, so no item is left without a room.
+    if (room._count.items > 0) {
+      const count = room._count.items;
+      throw new APIError(`${room.name} still has ${count} item${count === 1 ? '' : 's'}. Move or delete ${count === 1 ? 'it' : 'them'} before deleting the room.`, 409, 'ROOM_NOT_EMPTY');
+    }
 
     await prisma.inventoryRoom.delete({ where: { id: roomId } });
   }

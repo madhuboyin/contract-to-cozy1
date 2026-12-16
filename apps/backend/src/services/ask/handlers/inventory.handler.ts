@@ -653,7 +653,8 @@ async function inventoryLookupCore(
     type: 'SUMMARY', id: 'inventory-summary',
     title: selectedItem ? `Here is what the Home Record contains for ${selectedItem.name}` : `${matches.length} inventory records match this request`,
     body: selectedItem
-      ? `${inventoryMissingFacts(selectedItem).length ? `${inventoryMissingFacts(selectedItem).length} important detail${inventoryMissingFacts(selectedItem).length === 1 ? ' is' : 's are'} still missing.` : 'The core identity, lifecycle, document, and coverage fields checked by Ask are present.'} Unknown fields remain unknown and are not inferred by a model.`
+      // RI-05: the missing fields are named in the answer itself, not only in the item's inline detail.
+      ? `${inventoryMissingFacts(selectedItem).length ? `Not recorded yet: ${inventoryMissingFacts(selectedItem).join(', ')}.` : 'The core identity, lifecycle, document, and coverage fields checked by Ask are present.'} Unknown fields remain unknown and are not inferred by a model.`
       : `${shown.length === matches.length ? 'All matching records are shown.' : `Showing the first ${shown.length}.`} Each row reflects your inventory record.${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`,
     tone: selectedItem && inventoryMissingFacts(selectedItem).length ? 'CAUTION' : 'DEFAULT',
     // I-1: the calm anatomy for a list: a counted headline and chips. A single item keeps its own title and body (the calm answer shows
@@ -703,7 +704,11 @@ async function inventoryLookupCore(
           id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', actions: itemActions,
           description: incompleteFocus && missingFacts.length ? `Missing: ${missingFacts.join(', ')}` : item.notes,
           meta: [
-            item.room?.name ?? inventoryCategoryLabel(item.category),
+            // Room and category are independent facts, so a row shows both (room stays first: room grouping reads meta[0]). A one-field
+            // filter adds the fact that made the row match (RI-47).
+            item.room?.name ?? null,
+            inventoryCategoryLabel(item.category),
+            fieldFilter === 'WITHOUT_WARRANTY' ? 'No warranty linked' : fieldFilter === 'WITH_WARRANTY' ? 'Warranty linked' : fieldFilter === 'NO_SERIAL' ? 'Serial number not recorded' : null,
             identity || 'Brand/model not recorded',
             lifecycleDate ? `Purchased ${humanDate(lifecycleDate)}` : 'Purchase date not recorded',
             item.expectedExpiryDate ? `Expected lifecycle date ${humanDate(item.expectedExpiryDate)}` : null,
@@ -736,8 +741,9 @@ async function inventoryLookupCore(
       grouped.description = 'Grouped by the room each item is recorded in.';
     }
   }
-  const resultsBlock = blocks[0];
-  if (resultsBlock.type === 'GROUPED_LIST') resultsBlock.collection = collectionDescriptor({ sourceTotal: matches.length, fetchedCount: matches.length, sections: resultsBlock.sections, nextPageAvailable: false });
+  // The descriptor belongs on the list itself; blocks[0] is always the summary.
+  const resultsBlock = blocks.find((block) => block.type === 'GROUPED_LIST' && block.id === 'inventory-results');
+  if (resultsBlock && resultsBlock.type === 'GROUPED_LIST') resultsBlock.collection = collectionDescriptor({ sourceTotal: matches.length, fetchedCount: matches.length, sections: resultsBlock.sections, nextPageAvailable: false });
 
   if (historyFocus && selectedItem) {
     const events = await prisma.homeEvent.findMany({
