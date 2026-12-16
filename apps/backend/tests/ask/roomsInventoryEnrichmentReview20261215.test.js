@@ -23,6 +23,7 @@ async function withInventory(items, run, models = {}) {
     if (model === 'then') return undefined;
     if (models[model]) return models[model];
     if (model === 'askExecution') return { findFirst: async () => null };
+    if (model === 'propertyRecordLink') return { findMany: async () => [] };
     if (model === 'inventoryRoom') return { findMany: async () => [{ name: 'Kitchen' }] };
     if (model === 'homeEvent') return { findMany: async () => [] };
     throw new Error(`Unexpected prisma.${String(model)} access`);
@@ -91,6 +92,22 @@ test('RI-50: the item delete review names every linked record and what deleting 
   assert.match(bare.description, /Nothing else is linked to it/);
 });
 
+test('RI-50: confirmation is bound to the disclosed relationship snapshot', async () => {
+  const handler = require('../../src/services/ask/handlers/inventoryDeleteCommands.handler.ts');
+  const base = { id: 'item-1', name: 'Furnace', category: 'HVAC', updatedAt: new Date('2026-09-01'), room: { name: 'Basement' }, _count: { documents: 1, linkedWarranties: 0, homeEvents: 0, maintenanceTasks: 0, coverageAnalyses: 0, replaceRepairAnalyses: 0, warrantyApplicabilities: 0 } };
+  const savedPrisma = prismaModule.prisma;
+  const savedAccess = propertyAccess.resolvePropertyAccess;
+  propertyAccess.resolvePropertyAccess = async () => ({ role: 'OWNER', userId: 'u1', propertyId: 'p1' });
+  try {
+    prismaModule.prisma = { inventoryItem: { findFirst: async () => base } };
+    const review = await handler.inventoryDeleteResult('u1', 'p1', { entityId: 'item-1' });
+    prismaModule.prisma = { inventoryItem: { findFirst: async () => ({ ...base, _count: { ...base._count, linkedWarranties: 1 } }) } };
+    await assert.rejects(() => handler.confirmInventoryDelete({
+      userId: 'u1', execution: { id: 'exec-1', userId: 'u1', propertyId: 'p1', operationId: 'INVENTORY_DELETE' }, parameters: review.parameters, access: { role: 'OWNER' }, command: {},
+    }), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT' && /linked records changed/.test(error.message));
+  } finally { prismaModule.prisma = savedPrisma; propertyAccess.resolvePropertyAccess = savedAccess; }
+});
+
 test('RI-38: a room that still holds items is refused, naming them; an empty room gets the delete review', async () => {
   const room = (items) => ({ id: 'room-1', name: 'Garage', type: 'GARAGE', floorLevel: 0, updatedAt: new Date('2026-09-01'), _count: { items } });
   const savedResolve = propertyAccess.resolvePropertyAccess;
@@ -115,10 +132,11 @@ test('RI-38: the shared service refuses a populated room (so the Home Inventory 
   const saved = prismaModule.prisma;
   const writes = [];
   try {
-    prismaModule.prisma = { inventoryRoom: { findFirst: async () => ({ id: 'room-1', name: 'Garage', _count: { items: 1 } }), delete: async () => writes.push('delete') }, inventoryItem: { updateMany: async () => writes.push('unassign') } };
+    const database = (items) => ({ inventoryRoom: { findFirst: async () => ({ id: 'room-1', name: 'Garage', _count: { items } }), delete: async () => writes.push('delete') } });
+    prismaModule.prisma = { $transaction: async (operation, options) => { assert.equal(options.isolationLevel, 'Serializable'); return operation(database(1)); } };
     await assert.rejects(() => new InventoryService().deleteRoom('p1', 'room-1'), (error) => error.statusCode === 409 || error.status === 409);
     assert.deepEqual(writes, []);
-    prismaModule.prisma = { inventoryRoom: { findFirst: async () => ({ id: 'room-1', name: 'Garage', _count: { items: 0 } }), delete: async () => writes.push('delete') }, inventoryItem: { updateMany: async () => writes.push('unassign') } };
+    prismaModule.prisma = { $transaction: async (operation, options) => { assert.equal(options.isolationLevel, 'Serializable'); return operation(database(0)); } };
     await new InventoryService().deleteRoom('p1', 'room-1');
     assert.deepEqual(writes, ['delete']);
   } finally { prismaModule.prisma = saved; }

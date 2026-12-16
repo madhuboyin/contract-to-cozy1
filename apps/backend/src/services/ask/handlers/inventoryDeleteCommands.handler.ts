@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { prisma } from '../../../lib/prisma';
 import type { CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import type { AskOperationResult } from '../askOperationRegistry';
@@ -37,6 +38,22 @@ const ITEM_DELETE_SELECT = {
   _count: { select: { documents: true, linkedWarranties: true, homeEvents: true, maintenanceTasks: true, coverageAnalyses: true, replaceRepairAnalyses: true, warrantyApplicabilities: true } },
 } as const;
 type ItemDeleteCounts = { documents: number; linkedWarranties?: number; homeEvents?: number; maintenanceTasks?: number; coverageAnalyses?: number; replaceRepairAnalyses?: number; warrantyApplicabilities?: number };
+
+function itemDeleteContextVersion(item: { id: string; updatedAt: Date; room?: { name: string } | null; _count: ItemDeleteCounts }): string {
+  return createHash('sha256').update(JSON.stringify({
+    item: inventoryItemContextVersion(item),
+    room: item.room?.name ?? null,
+    relationships: {
+      documents: item._count.documents ?? 0,
+      linkedWarranties: item._count.linkedWarranties ?? 0,
+      homeEvents: item._count.homeEvents ?? 0,
+      maintenanceTasks: item._count.maintenanceTasks ?? 0,
+      coverageAnalyses: item._count.coverageAnalyses ?? 0,
+      replaceRepairAnalyses: item._count.replaceRepairAnalyses ?? 0,
+      warrantyApplicabilities: item._count.warrantyApplicabilities ?? 0,
+    },
+  })).digest('hex');
+}
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -79,7 +96,7 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
   }
   if (!item) return gone('item');
   const expiresAt = new Date(Date.now() + 30 * 60_000);
-  const contextVersion = inventoryItemContextVersion(item as never);
+  const contextVersion = itemDeleteContextVersion(item);
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_DELETE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { inventoryDelete: { kind: 'ITEM', id: item.id }, inventoryItemId: item.id, inventoryDeleteContextVersion: contextVersion, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
@@ -144,14 +161,16 @@ export async function confirmInventoryDelete(ctx: ConfirmCapabilityContext): Pro
   if (!parsed.success) return null;
   const propertyId = execution.propertyId!;
   const { kind, id } = parsed.data;
-  const item = kind === 'ITEM' ? await prisma.inventoryItem.findFirst({ where: { id, propertyId }, select: { id: true, name: true, category: true, updatedAt: true } }) : null;
+  const item = kind === 'ITEM' ? await prisma.inventoryItem.findFirst({ where: { id, propertyId }, select: ITEM_DELETE_SELECT }) : null;
   const room = kind === 'ROOM' ? await prisma.inventoryRoom.findFirst({ where: { id, propertyId }, select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } } }) : null;
   if (room && room._count.items > 0) throw Object.assign(new Error(`${room.name} now has ${plural(room._count.items, 'item')}. A room is deleted only when it is empty; nothing changed.`), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
   const target = item ?? room;
   if (!target) throw Object.assign(new Error(`This ${kind === 'ITEM' ? 'item' : 'room'} is no longer available. It may have been deleted.`), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
   {
-    const version = item ? inventoryItemContextVersion(item as never) : roomContextVersion(room as never);
-    if (parameters.inventoryDeleteContextVersion !== version) throw Object.assign(new Error(`This ${kind === 'ITEM' ? 'item' : 'room'} changed while confirmation was open. Review it and try again.`), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
+    const version = item ? itemDeleteContextVersion(item) : roomContextVersion(room as never);
+    if (parameters.inventoryDeleteContextVersion !== version) throw Object.assign(new Error(item
+      ? 'This item or its linked records changed while confirmation was open. Review the current deletion consequences and try again.'
+      : 'This room changed while confirmation was open. Review it and try again.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
     if (item) {
       await inventoryService.deleteItem(propertyId, item.id);
       await markCoverageAnalysisStale(propertyId);

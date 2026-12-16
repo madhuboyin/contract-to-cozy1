@@ -2,7 +2,7 @@
 import { prisma } from '../lib/prisma';
 import { findRoomNameClash, normalizeRoomName } from './inventoryRoomRules';
 import { APIError } from '../middleware/error.middleware';
-import { InventoryItemCategory, type Prisma } from '@prisma/client';
+import { InventoryItemCategory, Prisma } from '@prisma/client';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsModule, AnalyticsFeature } from './analytics';
 import crypto from 'crypto';
 import { HomeEventsAutoGen } from './homeEvents/homeEvents.autogen';
@@ -285,19 +285,31 @@ export class InventoryService {
   }
 
   async deleteRoom(propertyId: string, roomId: string) {
-    const room = await prisma.inventoryRoom.findFirst({
-      where: { id: roomId, propertyId },
-      select: { id: true, name: true, _count: { select: { items: true } } },
-    });
-    if (!room) throw new APIError('Room not found', 404, 'ROOM_NOT_FOUND');
+    let lastConflict: unknown;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const room = await tx.inventoryRoom.findFirst({
+            where: { id: roomId, propertyId },
+            select: { id: true, name: true, _count: { select: { items: true } } },
+          });
+          if (!room) throw new APIError('Room not found', 404, 'ROOM_NOT_FOUND');
 
-    // RI-38 (owner ruling 2026-12-15): a room that still holds inventory is never deleted, so no item is left without a room.
-    if (room._count.items > 0) {
-      const count = room._count.items;
-      throw new APIError(`${room.name} still has ${count} item${count === 1 ? '' : 's'}. Move or delete ${count === 1 ? 'it' : 'them'} before deleting the room.`, 409, 'ROOM_NOT_EMPTY');
+          // RI-38: the emptiness decision and delete share one serializable snapshot. A concurrent assignment either makes this read
+          // non-empty or forces a serialization retry; it cannot land between a standalone count and an onDelete:SetNull delete.
+          if (room._count.items > 0) {
+            const count = room._count.items;
+            throw new APIError(`${room.name} still has ${count} item${count === 1 ? '' : 's'}. Move or delete ${count === 1 ? 'it' : 'them'} before deleting the room.`, 409, 'ROOM_NOT_EMPTY');
+          }
+          await tx.inventoryRoom.delete({ where: { id: room.id } });
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        const retryable = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+        if (!retryable) throw error;
+        lastConflict = error;
+      }
     }
-
-    await prisma.inventoryRoom.delete({ where: { id: roomId } });
+    throw lastConflict;
   }
 
   // ---------------- Items ----------------
