@@ -645,7 +645,7 @@ function eventCorrectionExecution(status: 'NEEDS_CONFIRMATION' | 'COMPLETED', ve
     operation: { id: 'HOME_EVENT_CORRECT', version: '1.0', family: 'COMMAND' }, contextVersion: 'home-event-correction-v1',
     blocks: status === 'COMPLETED'
       ? [{ type: 'WORKFLOW_PROGRESS', id: 'event-corrected-event-replacement', title: 'Home timeline event corrected', status: 'COMPLETED', description: 'A new revision replaces the prior entry on your home\'s canonical timeline; the original is preserved as history.', details: [{ label: 'Event', value }], actions: [] }]
-      : [{ type: 'SUMMARY', id: 'home-event-correct-review', title: 'Review this title correction', body: 'No shared-home record has changed yet. Edit the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
+      : [{ type: 'SUMMARY', id: 'home-event-correct-review', title: 'Review this title correction', body: 'Nothing has changed yet. Edit the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: status === 'COMPLETED' ? null : eventCorrectionConfirmation(version, value),
     updatedAt: new Date(FIXTURE_NOW).toISOString(),
   };
@@ -711,7 +711,7 @@ function correctionExecution(kind: CorrectionKind, status: 'NEEDS_CONFIRMATION' 
     operation: { id: spec.operationId, version: '1.0', family: 'COMMAND' }, contextVersion: `correct-${kind}-v1`,
     blocks: status === 'COMPLETED'
       ? [{ type: 'WORKFLOW_PROGRESS', id: `corrected-${kind}`, title: spec.receiptTitle, status: 'COMPLETED', description: 'The canonical record was updated.', details: [{ label: 'New value', value }], actions: [] }]
-      : [{ type: 'SUMMARY', id: `correct-${kind}-review`, title: 'Review this correction', body: 'No shared-home record has changed yet.', tone: 'DEFAULT', actions: [] }],
+      : [{ type: 'SUMMARY', id: `correct-${kind}-review`, title: 'Review this correction', body: 'Nothing has changed yet.', tone: 'DEFAULT', actions: [] }],
     confirmation: status === 'COMPLETED' ? null : {
       confirmationId: `correct-${kind}-${version}`, version, title: spec.title, description: 'Review before it is written to the canonical record.',
       fields: [{ label: 'Current value', value: spec.current }],

@@ -153,7 +153,10 @@ export function namedDocumentFocus(message: string): { word: string; qualifier: 
   const match = NAMED_DOC.exec(message);
   if (!match) return null;
   const word = match[2].toLowerCase().replace(/s$/, '').replace(/ sheet$/, ' sheet').replace(/instruction$/, 'instruction');
-  const qualifier = match[1] && !NAME_QUALIFIER_STOP.has(match[1].toLowerCase()) ? match[1].toLowerCase() : null;
+  // "Do I have a manual for my furnace?" names the item after the document word (browser run 2026-12-16).
+  const after = /\b(?:manuals?|guides?|booklets?|brochures?|instructions|spec sheets?|data ?sheets?)\s+(?:for|of|on)\s+(?:my|our|the|this)\s+([a-z0-9-]+)/i.exec(message)?.[1]?.toLowerCase() ?? null;
+  const before = match[1] && !NAME_QUALIFIER_STOP.has(match[1].toLowerCase()) ? match[1].toLowerCase() : null;
+  const qualifier = before ?? (after && !NAME_QUALIFIER_STOP.has(after) ? after : null);
   return { word, qualifier };
 }
 // File-name titles ("manual_furnace_carrier_59mn7") join words with _ - . ; "_" is a word character, so \b never fired and "furnace manual" matched nothing (SU-57 re-run).

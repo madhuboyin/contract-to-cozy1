@@ -381,7 +381,19 @@ export const USER_ADD_ORIGIN = 'USER_ADD';
 // The empty form for a user-initiated warranty add. It deliberately reuses the CAPTURE_WARRANTY_EDIT capture
 // key, so submitting it goes through the existing edit-before-confirm path (same validation, ISO date
 // normalisation and parameter shape the confirm handler already reads).
-export function warrantyAddCaptureRequest(contextVersion: string, target?: { itemId: string; itemName: string }, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): AskCaptureRequest {
+/** The warranty coverage type an inventory category implies (browser run 2026-12-16: a dishwasher's form left "Appliance" unselected). */
+export function warrantyCategoryForInventoryCategory(category: string | null | undefined): string | null {
+  switch (category) {
+    case 'APPLIANCE': return 'APPLIANCE';
+    case 'HVAC': return 'HVAC';
+    case 'PLUMBING': return 'PLUMBING';
+    case 'ELECTRICAL': return 'ELECTRICAL';
+    case 'ROOF_EXTERIOR': return 'ROOFING';
+    default: return null;
+  }
+}
+
+export function warrantyAddCaptureRequest(contextVersion: string, target?: { itemId: string; itemName: string; itemCategory?: string | null }, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): AskCaptureRequest {
   // The coverage-type list is constrained by scope inside warrantyEditCaptureRequest (item: no whole-home plan; property: whole-home plan only).
   const base = warrantyEditCaptureRequest({ captureOrigin: USER_ADD_ORIGIN, ...(target ? { inventoryItemId: target.itemId } : {}) }, contextVersion);
   return {
@@ -397,7 +409,7 @@ export function warrantyAddCaptureRequest(contextVersion: string, target?: { ite
       : 'This records a whole-home plan. For coverage on one appliance or system, start Record warranty from that item. Only the provider and dates are required. You will review everything before it is saved.',
     // A typed add (FRD 1.605) pre-fills only what the person stated; everything else stays blank.
     currentAnswer: {
-      providerName: seed?.providerName ?? null, category: target ? null : 'HOME_WARRANTY_PLAN', policyNumber: null, coverageDetails: null, cost: null,
+      providerName: seed?.providerName ?? null, category: target ? warrantyCategoryForInventoryCategory(target.itemCategory) : 'HOME_WARRANTY_PLAN', policyNumber: null, coverageDetails: null, cost: null,
       startDate: seed?.startDate ? { precision: 'EXACT_DATE', value: seed.startDate } : null, expiryDate: seed?.expiryDate ? { precision: 'EXACT_DATE', value: seed.expiryDate } : null,
     },
     destinationLabel: 'Used to prepare this warranty; nothing is saved until you confirm',

@@ -24,7 +24,8 @@ export function messageNamesCapability(message: string, capability: { presentati
   });
 }
 
-const ROOM_SCAN_GUIDANCE_PATTERN = /\bscan\b.{0,35}\b(?:room|kitchen|basement|bedroom|living room|garage|laundry|bathroom)\b.{0,35}\b(?:photo|picture|image|detect|appliances?|items?)\b|\b(?:room|kitchen|basement|bedroom)\s+scan\b/i;
+const ROOM_SCAN_GUIDANCE_PATTERN = /\bscan\b.{0,35}\b(?:room|kitchen|basement|bedroom|living room|garage|laundry|bathroom)\b.{0,35}\b(?:photo|picture|image|detect|appliances?|items?)\b|\b(?:room|kitchen|basement|bedroom)\s+scan\b|^\s*(?:please\s+)?scan\s+(?:my|the|this|a)\s+(?:room|kitchen|basement|bedroom|living room|garage|laundry(?: room)?|bathroom|office|attic)\s*[.!?]?\s*$/i;
+const LABEL_SCAN_GUIDANCE_PATTERN = /^\s*(?:please\s+)?(?:how (?:do|can) i\s+|can i\s+|help me\s+)?scan\s+(?:an?|my|the|this)\s+(?:appliance\s+|product\s+|rating\s+|model\s+)?(?:label|rating plate|data plate|nameplate)\b/i;
 const UPLOAD_OR_SCAN_GUIDANCE_PATTERN = /\b(?:how (?:do|can) i|want to|need to|can i|help me)\s+(?:upload|attach|scan|add)\b.{0,50}\b(?:receipt|invoice|warrant(?:y|ies)|manual|document|pdf|photo|picture|appliance label|product label|file)\b|\bscan\s+(?:a|my|the|this)\s+(?:receipt|invoice|warrant(?:y|ies)|manual|appliance label|product label)\b/i;
 
 export async function capabilityResult(
@@ -41,7 +42,23 @@ export async function capabilityResult(
         type: 'SUMMARY',
         id: 'capability-room-scan-guidance',
         title: 'Room-photo scanning isn’t started from a chat message yet',
-        body: 'Ask Cozy can’t scan a whole-room photo from a typed message. Inside Ask Cozy, select the + button (“Add files or compare homes”) in the composer and choose “Save a file to Home Records” to scan an individual appliance or product label (JPEG, PNG, or WebP), or tell Cozy what to add (for example, “Add a dishwasher to the kitchen”). Nothing is saved until you review and confirm.',
+        // Browser run 2026-12-16: the label scan has its own + menu entry now; this pointed at "Save a file to Home Records".
+        body: 'Ask Cozy can’t scan a whole-room photo. To add appliances one at a time, select the + button in the composer and choose “Scan an appliance label”: photograph the rating plate and Cozy reads the brand, model and serial number. Or tell Cozy what to add (for example, “Add a dishwasher to the kitchen”). Nothing is saved until you review and confirm.',
+        tone: 'DEFAULT',
+        actions: [],
+      }],
+      suggestions: [],
+    };
+  }
+  if (LABEL_SCAN_GUIDANCE_PATTERN.test(message)) {
+    return {
+      status: 'ANSWERED',
+      reasonCode: 'CAPABILITY_UPLOAD_SCAN_GUIDANCE',
+      blocks: [{
+        type: 'SUMMARY',
+        id: 'capability-upload-scan-guidance',
+        title: 'Scan a label from the + button',
+        body: 'Select the + button in the Ask Cozy composer and choose “Scan an appliance label”. Photograph the rating plate (usually inside the door, on the back, or on the side panel); Cozy reads the brand, model and serial number and asks which room it is in. Nothing is added until you confirm.',
         tone: 'DEFAULT',
         actions: [],
       }],

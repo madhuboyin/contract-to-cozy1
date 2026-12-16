@@ -14,7 +14,7 @@ const { validateAskAnswerTrustPipeline } = require(B + 'askAnswerTrustValidator.
 
 const item = (over) => ({ id: 'i', name: 'Item', category: 'APPLIANCE', serialNumber: null, modelNumber: null, installedOn: null, purchasedOn: null, purchaseCostCents: null, replacementCostCents: null, brand: null, roomId: null, condition: 'GOOD_CONDITION', updatedAt: new Date(), isVerified: true, warrantyApplicabilities: [], ...over });
 const ITEMS = [
-  item({ id: 'i-fridge', name: 'Refrigerator', serialNumber: 'SN-FRIDGE-1', modelNumber: 'M-100', installedOn: new Date('2019-05-05') }),
+  item({ id: 'i-fridge', name: 'Refrigerator', serialNumber: 'SN-FRIDGE-1', modelNumber: 'M-100', installedOn: new Date('2017-03-03'), purchasedOn: new Date('2019-05-05') }),
   item({ id: 'i-furnace', name: 'Furnace', category: 'HVAC', installedOn: new Date('2014-10-01') }),
   item({ id: 'i-dishwasher', name: 'Dishwasher', modelNumber: 'DW-9' }),
 ];

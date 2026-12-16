@@ -76,7 +76,7 @@ test('policy and warranty expiry readers answer the date and the count', async (
     assert.match(text(policyExpiry), /Jun 30, 2027/);
     const policyDetails = policyExpiry.blocks.find((block) => block.id === 'data-point-policy-details');
     assert.equal(policyDetails.title, 'Policy details');
-    assert.deepEqual(policyDetails.sections[0].items[0].meta, ['$1,850.00 a year', 'Starts Jul 1, 2026', 'Expires Jun 30, 2027', 'Recorded by another household member']);
+    assert.deepEqual(policyDetails.sections[0].items[0].meta, ['$1,850.00 a year (about $154.17 a month)', 'Starts Jul 1, 2026', 'Expires Jun 30, 2027', 'Recorded by another household member']);
 
     const policyCount = await dataPointReadResult('u1', 'p1', 'Count my insurance policies.');
     assert.equal(policyCount.blocks.some((block) => block.id === 'data-point-policy-details'), true);

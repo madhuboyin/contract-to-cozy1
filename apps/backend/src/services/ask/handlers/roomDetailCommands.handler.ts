@@ -96,7 +96,7 @@ export async function roomDetailResult(userId: string, propertyId: string, launc
     return {
       status: 'NEEDS_CONFIRMATION', reasonCode: 'ROOM_PROFILE_CONFIRMATION_REQUIRED', contextVersion: roomVersion,
       parameters: { roomDetail: { kind: 'PROFILE', roomId: room.id, set: changes.set, clear: changes.clear }, roomDetailContextVersion: roomVersion, ...base },
-      blocks: [{ type: 'SUMMARY', id: 'room-profile-review', title: `Review the ${room.name} profile`, body: 'No shared-home record has changed yet.', tone: 'DEFAULT', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'room-profile-review', title: `Review the ${room.name} profile`, body: 'Nothing has changed yet.', tone: 'DEFAULT', actions: [] }],
       confirmation: confirmationFor(`profile-${room.id}`, `Save ${lines.length === 1 ? '1 change' : `${lines.length} changes`} to the ${room.name} profile?`, 'This updates the room profile, the same answers the Rooms page shows.', 'Save profile', [{ label: 'Room', value: room.name }, ...lines]),
       suggestions: [],
     };
@@ -123,7 +123,7 @@ export async function roomDetailResult(userId: string, propertyId: string, launc
     return {
       status: 'NEEDS_CONFIRMATION', reasonCode: choice.kind === 'ADD' ? 'ROOM_CHECKLIST_ADD_CONFIRMATION_REQUIRED' : 'ROOM_CHECKLIST_EDIT_CONFIRMATION_REQUIRED', contextVersion: version,
       parameters: { roomDetail: { kind: choice.kind === 'ADD' ? 'CHECKLIST_ADD' : 'CHECKLIST_EDIT', roomId: room.id, itemId: target?.id, title: parsed.data.title, frequency: parsed.data.frequency }, roomDetailContextVersion: version, ...base },
-      blocks: [{ type: 'SUMMARY', id: 'room-checklist-review', title: 'Review this checklist item', body: 'No shared-home record has changed yet.', tone: 'DEFAULT', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'room-checklist-review', title: 'Review this checklist item', body: 'Nothing has changed yet.', tone: 'DEFAULT', actions: [] }],
       confirmation: confirmationFor(`checklist-${choice.kind.toLowerCase()}-${target?.id ?? room.id}`, choice.kind === 'ADD' ? `Add “${parsed.data.title}” to ${room.name}?` : `Save this change to “${target!.title}”?`, 'This updates the room checklist the Rooms page shows.', choice.kind === 'ADD' ? 'Add item' : 'Save item',
         [{ label: 'Room', value: room.name }, { label: 'Item', value: parsed.data.title }, { label: 'How often', value: label(parsed.data.frequency) }]),
       suggestions: [],
@@ -138,7 +138,7 @@ export async function roomDetailResult(userId: string, propertyId: string, launc
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'ROOM_CHECKLIST_CONFIRMATION_REQUIRED', contextVersion: version,
     parameters: { roomDetail: { kind, roomId: room.id, itemId: item.id }, roomDetailContextVersion: version, ...base },
-    blocks: [{ type: 'SUMMARY', id: 'room-checklist-review', title: `Review: ${verb.toLowerCase()} “${item.title}”`, body: choice.kind === 'REMOVE' ? 'No shared-home record has changed yet. Removing cannot be undone.' : 'No shared-home record has changed yet.', tone: choice.kind === 'REMOVE' ? 'CAUTION' : 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'room-checklist-review', title: `Review: ${verb.toLowerCase()} “${item.title}”`, body: choice.kind === 'REMOVE' ? 'Nothing has changed yet. Removing cannot be undone.' : 'Nothing has changed yet.', tone: choice.kind === 'REMOVE' ? 'CAUTION' : 'DEFAULT', actions: [] }],
     confirmation: confirmationFor(`checklist-${choice.kind.toLowerCase()}-${item.id}`, `${verb}: ${item.title}?`, choice.kind === 'REMOVE' ? 'This permanently removes the item from the room checklist.' : 'This updates the room checklist the Rooms page shows.', verb, [{ label: 'Room', value: room.name }, { label: 'Item', value: item.title }]),
     suggestions: [],
   };

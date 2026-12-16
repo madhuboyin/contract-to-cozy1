@@ -18,7 +18,8 @@ export const INSURANCE_POLICY_CAPTURE_KEY = 'INSURANCE_POLICY_INPUTS';
 export const INSURANCE_POLICY_ENTITY_TYPE = 'INSURANCE_POLICY';
 
 // IP-22: the carrier may sit between "my" and "policy" ("Change my State Farm policy expiration"): up to three words, none of them a warranty, claim or quote word.
-const INSURANCE_POLICY_NOUN = /\b(?:homeowners?|insurance|renters?|flood)\s+polic(?:y|ies)\b|\binsurance\s+premium\b|\b(?:my|our|the)\s+(?:(?!(?:warrant\w*|claims?|quotes?|return|privacy|cancellation|refund)\b)[a-z0-9&'.-]+\s+){0,3}polic(?:y|ies)\b/i;
+// Browser run 2026-12-16: "Update my State Farm premium to $2,100" names the policy by its premium.
+const INSURANCE_POLICY_NOUN = /\b(?:homeowners?|insurance|renters?|flood)\s+polic(?:y|ies)\b|\binsurance\s+premium\b|\b(?:my|our|the)\s+(?:(?!(?:warrant\w*|claims?|quotes?|hoa|mortgage)\b)[a-z0-9&'.-]+\s+){0,3}premium\b|\b(?:auto|car|vehicle|life|health|pet|travel|boat|motorcycle)\s+insurance\s+polic(?:y|ies)\b|\b(?:my|our|the)\s+(?:(?!(?:warrant\w*|claims?|quotes?|return|privacy|cancellation|refund)\b)[a-z0-9&'.-]+\s+){0,3}polic(?:y|ies)\b/i;
 const POLICY_WRITE_VERB = /\b(add|record|save|enter|create|edit|update|change|correct|delete|remove)\b/i;
 
 /**
@@ -50,17 +51,27 @@ export const isoDate = (text: string): string | undefined => {
 };
 
 /** Values that can be safely prefilled from a typed add/edit request. Missing values stay blank. */
+/** A policy that is not for a home (auto, life, health...): the home record has no place for it. Null for a home policy. */
+export function nonHomePolicyKind(message: string): string | null {
+  return message.match(/\b(auto|car|vehicle|life|health|pet|travel|boat|motorcycle)\s+(?:insurance\s+)?polic(?:y|ies)\b/i)?.[1]?.toLowerCase() ?? null;
+}
+
 export function insurancePolicySeedFromMessage(message: string): Partial<InsurancePolicyForm> {
   const seed: Partial<InsurancePolicyForm> = {};
   const rawCarrier = message.match(/\b(?:add|record|save|enter|create)\s+(?:my\s+)?(.+?)\s+(?:homeowners?|homeowner|renters?|flood|insurance)\s+polic(?:y|ies)\b/i)?.[1]
     ?? message.match(/\b(?:edit|update|change|correct|delete|remove)\s+(?:my\s+|the\s+)?(.+?)\s+(?:homeowners?\s+|insurance\s+)?polic(?:y|ies)\b/i)?.[1];
-  const cleanedCarrier = rawCarrier?.trim().replace(/\s+(?:homeowners?|homeowner|renters?|flood|insurance)$/i, '').trim();
+  // "Add an auto insurance policy from Geico": the company follows "from", "with" or "through" (browser run 2026-12-16).
+  const fromCarrier = message.match(/\bpolic(?:y|ies)\s+(?:from|with|through|by)\s+([A-Z][A-Za-z0-9&'.-]*(?:\s+[A-Z][A-Za-z0-9&'.-]*){0,3})/)?.[1];
+  const cleanedCarrier = (fromCarrier ?? rawCarrier)?.trim().replace(/\s+(?:homeowners?|homeowner|renters?|flood|insurance)$/i, '').trim();
   if (cleanedCarrier && !/^(?:an?|the|my|our|this|current|existing|new|home|house|property|homeowners?|renters?|flood|insurance|coverage|polic(?:y|ies))$/i.test(cleanedCarrier)) {
     seed.carrierName = cleanedCarrier;
   }
   const number = message.match(/\b(?:ending|number|#)\s*([A-Za-z0-9-]{3,60})\b/i)?.[1];
   if (number) seed.policyNumber = number;
-  const premium = message.match(/\$\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per\s+year|a\s+year|annually|annual)?/i)?.[1];
+  const deductible = message.match(/\bdeductible\b.{0,20}?\$\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
+  if (deductible) seed.deductible = Number(deductible.replace(/,/g, ''));
+  const premium = /\bdeductible\b/i.test(message) && !/\bpremium\b/i.test(message) ? undefined
+    : (message.match(/\bpremium\b.{0,20}?\$\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1] ?? message.match(/\$\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per\s+year|a\s+year|annually|annual)?/i)?.[1]);
   if (premium) seed.premiumAmount = Number(premium.replace(/,/g, ''));
   const expiryText = message.match(/\b(?:expir(?:e|es|ing|ation)|expiry|ends?)\b.{0,20}?((?:20\d{2}-\d{2}-\d{2})|(?:[A-Za-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2}))/i)?.[1];
   const expiryDate = expiryText ? isoDate(expiryText) : undefined;
@@ -84,8 +95,10 @@ export const InsurancePolicyFormSchema = z.object({
   premiumAmount: z.coerce.number().positive().max(10_000_000),
   startDate: dateAnswer,
   expiryDate: dateAnswer,
+  // Browser run 2026-12-16: "What is my deductible?" had no way to record it. Optional; blank means not recorded.
+  deductible: z.union([z.literal(''), z.null(), z.coerce.number().min(0).max(10_000_000)]).optional(),
 });
-export type InsurancePolicyForm = { carrierName: string; policyNumber: string; coverageType: string; premiumAmount: number; startDate: string; expiryDate: string };
+export type InsurancePolicyForm = { carrierName: string; policyNumber: string; coverageType: string; premiumAmount: number; startDate: string; expiryDate: string; deductible?: number | null };
 
 const validDay = (day: string) => { const date = new Date(`${day}T00:00:00.000Z`); return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day; };
 
@@ -95,7 +108,8 @@ export function parseInsurancePolicyAnswer(answer: unknown): { success: true; da
   const { startDate, expiryDate } = parsed.data as { startDate: string; expiryDate: string };
   if (!validDay(startDate) || !validDay(expiryDate)) return { success: false, reason: 'INVALID' };
   if (expiryDate <= startDate) return { success: false, reason: 'DATE_ORDER' };
-  return { success: true, data: { carrierName: parsed.data.carrierName, policyNumber: parsed.data.policyNumber, coverageType: parsed.data.coverageType || 'Homeowner', premiumAmount: Math.round(parsed.data.premiumAmount * 100) / 100, startDate, expiryDate } };
+  const deductible = typeof parsed.data.deductible === 'number' ? Math.round(parsed.data.deductible * 100) / 100 : null;
+  return { success: true, data: { carrierName: parsed.data.carrierName, policyNumber: parsed.data.policyNumber, coverageType: parsed.data.coverageType || 'Homeowner', premiumAmount: Math.round(parsed.data.premiumAmount * 100) / 100, startDate, expiryDate, deductible } };
 }
 
 /** The policy number as the answer shows it: enough to recognise, never the whole number. */
@@ -112,5 +126,44 @@ export function insurancePolicyChanges(before: InsurancePolicyForm, after: Insur
   if (before.premiumAmount !== after.premiumAmount) changes.push({ field: 'premiumAmount', label: 'Annual premium', before: money(before.premiumAmount), after: money(after.premiumAmount) });
   if (before.startDate !== after.startDate) changes.push({ field: 'startDate', label: 'Starts', before: before.startDate, after: after.startDate });
   if (before.expiryDate !== after.expiryDate) changes.push({ field: 'expiryDate', label: 'Expires', before: before.expiryDate, after: after.expiryDate });
+  if ((before.deductible ?? null) !== (after.deductible ?? null)) changes.push({ field: 'deductible', label: 'Deductible', before: before.deductible != null ? money(before.deductible) : 'Not recorded', after: after.deductible != null ? money(after.deductible) : 'Not recorded' });
   return changes;
 }
+
+/**
+ * A question about what the home's insurance covers ("does my policy cover flood", "am I covered for water damage", "is my home underinsured").
+ * Browser run 2026-12-16: these were sent to "which did you mean?" or to the item-level gap audit, never to the policy. A warranty question is not one.
+ */
+export const insuranceCoverageQuestionPattern = /\b(?:does|do|will|would|is|am|are)\b.{0,40}\b(?:polic(?:y|ies)|insurance|insured|covered|cover)\b.{0,30}\b(?:flood(?:s|ing)?|water damage|burst pipes?|water leaks?|fire|smoke|theft|break-?ins?|wind|hail|storms?|hurricanes?|tornado(?:es)?|earthquakes?|mold|sewer backup|sewage backup)\b|\b(?:under-?insured|over-?insured|enough (?:home |homeowners? )?(?:insurance|coverage)|adequately (?:insured|covered)|insured (?:enough|for enough))\b/i;
+export const insuranceCoverageQuestionOtherIntentPattern = /\b(?:warrant\w*|claims?|file|compar\w*|quotes?|shop|switch|cheaper|remind|monitor)\b/i;
+
+export type InsurancePeril = 'FLOOD' | 'WATER' | 'FIRE' | 'THEFT' | 'WIND' | 'EARTHQUAKE' | 'MOLD' | 'SEWER' | 'ADEQUACY';
+export function insurancePerilOf(message: string): InsurancePeril | null {
+  const text = message.toLowerCase();
+  if (/\b(?:under-?insured|over-?insured|enough (?:home |homeowners? )?(?:insurance|coverage)|adequately|insured (?:enough|for enough))\b/.test(text)) return 'ADEQUACY';
+  if (/\bflood/.test(text)) return 'FLOOD';
+  if (/\b(?:sewer|sewage)\b/.test(text)) return 'SEWER';
+  if (/\b(?:water damage|burst pipes?|water leaks?)\b/.test(text)) return 'WATER';
+  if (/\b(?:fire|smoke)\b/.test(text)) return 'FIRE';
+  if (/\b(?:theft|break-?ins?)\b/.test(text)) return 'THEFT';
+  if (/\b(?:wind|hail|storms?|hurricanes?|tornado)/.test(text)) return 'WIND';
+  if (/\bearthquakes?\b/.test(text)) return 'EARTHQUAKE';
+  if (/\bmold\b/.test(text)) return 'MOLD';
+  return null;
+}
+
+/** What a standard homeowners policy usually does for each peril: general, authored, never a statement about this policy. */
+export const INSURANCE_PERIL_GENERAL: Readonly<Record<InsurancePeril, { noun: string; general: string }>> = Object.freeze({
+  FLOOD: { noun: 'flood', general: 'Standard homeowners policies usually exclude flood. Flood cover is a separate policy, through the National Flood Insurance Program or a private insurer, and usually starts 30 days after purchase.' },
+  WATER: { noun: 'water damage', general: 'Homeowners policies usually cover sudden, accidental water damage, such as a burst pipe, and usually exclude slow leaks, wear and tear, and flooding.' },
+  SEWER: { noun: 'sewer backup', general: 'Sewer and drain backup is usually excluded unless the policy has a sewer backup endorsement.' },
+  FIRE: { noun: 'fire and smoke', general: 'Fire and smoke damage are covered by nearly every homeowners policy.' },
+  THEFT: { noun: 'theft', general: 'Theft of belongings is usually covered under personal property, up to the policy limit and with lower limits for jewelry, cash and similar items.' },
+  WIND: { noun: 'wind and hail', general: 'Wind and hail are usually covered, but some areas exclude windstorm or apply a separate, higher deductible for it.' },
+  EARTHQUAKE: { noun: 'earthquake', general: 'Earthquake damage is usually excluded and needs a separate policy or endorsement.' },
+  MOLD: { noun: 'mold', general: 'Mold is usually covered only when it results from a covered event such as a burst pipe, and often only up to a small limit.' },
+  ADEQUACY: { noun: 'enough coverage', general: 'Whether a home is underinsured depends on its dwelling coverage limit compared with the cost to rebuild it (not its market value). Insurers and agents can estimate the rebuild cost.' },
+});
+
+/** "Which policies expire soon?": the policy list answers it (it counts renewals within 60 days and names the next one). Browser run 2026-12-16. */
+export const insurancePolicyExpirySoonPattern = /\b(?:which|what|any|show|list)\b.{0,30}\b(?:insurance\s+|homeowners?\s+)?polic(?:y|ies)\b.{0,30}\b(?:expir\w*|renew\w*|ending|due)\b.{0,25}\b(?:soon|next|coming up|this (?:month|year)|upcoming)\b|\b(?:upcoming|next)\s+(?:insurance\s+)?(?:policy\s+)?renewals?\b/i;

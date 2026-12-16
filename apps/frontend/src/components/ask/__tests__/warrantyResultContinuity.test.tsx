@@ -67,7 +67,7 @@ test('warranty rows present status, completeness, documents, editability, and an
   expect(row).toHaveTextContent('Active');
   expect(row).toHaveTextContent('0 documents');
   expect(row).toHaveTextContent('Coverage details missing');
-  expect(row).toHaveTextContent('Editing available');
+  expect(row).not.toHaveTextContent('Editing available');
   expect(row).toHaveTextContent('View details');
 });
 

@@ -5,6 +5,8 @@ import type { CreateAskExecutionRequest } from '../../../productFramework/ask/as
 import type { AskOperationResult } from '../askOperationRegistry';
 import type { ConfirmCapabilityContext, ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { ensurePropertyAccess, exactEntityMatch } from '../askHandlerSupport';
+import { rowsNamedBy } from '../support/domainHelpers';
+import { inventoryShowAllAction } from './inventoryAskActions';
 import { inventoryItemContextVersion, roomContextVersion } from '../suggestedActions/domainVersions';
 import { INVENTORY_DELETE_MESSAGE, ROOM_DELETE_MESSAGE } from '../support/inventoryDeleteCommand';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
@@ -28,7 +30,7 @@ const gone = (kind: 'item' | 'room'): AskOperationResult => ({
 
 const confirmationFor = (kind: 'item' | 'room', id: string, name: string, description: string, fields: Array<{ label: string; value: string }>, expiresAt: Date) => ({
   confirmationId: `${kind}-delete-${id}-1`, version: 1, title: `Delete ${kind} "${name}"?`, description, fields, editableFields: [],
-  confirmLabel: `Delete ${kind}`, consentText: `I authorize deleting this ${kind} from the shared home record.`, expiresAt: expiresAt.toISOString(),
+  confirmLabel: `Delete ${kind}`, consentText: `I authorize deleting this ${kind} from my home record.`, expiresAt: expiresAt.toISOString(),
 });
 
 // RI-50: the review names every record linked to the item and what deleting does to it. Kept-and-unlinked follows the schema's SetNull
@@ -91,8 +93,18 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
     const items = await prisma.inventoryItem.findMany({
       where: { propertyId }, select: ITEM_DELETE_SELECT, take: 200,
     });
-    const matched = exactEntityMatch(items.map((row) => ({ ...row, title: row.name })), message, launch);
+    const titled = items.map((row) => ({ ...row, title: row.name }));
+    const matched = exactEntityMatch(titled, message, launch);
     item = matched ? items.find((row) => row.id === matched.id) ?? null : null;
+    // Browser run 2026-12-16: "Delete the test wine cooler" said "That item is no longer available" for "Test wine cooler RI-10". The words the
+    // homeowner used name the item when every one of them starts a word of its name; several such items get a picker, none a plain "not found".
+    const phrase = !item && !launch?.entityId ? typedDeleteTargetPhrase(message) : null;
+    if (phrase) {
+      const named = rowsNamedBy(titled, phrase);
+      if (named.length === 1) item = items.find((row) => row.id === named[0].id) ?? null;
+      else if (named.length > 1) return itemDeletePicker(phrase, named);
+      else return itemDeleteNotFound(phrase, items.length);
+    }
   }
   if (!item) return gone('item');
   const expiresAt = new Date(Date.now() + 30 * 60_000);
@@ -100,7 +112,7 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_DELETE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { inventoryDelete: { kind: 'ITEM', id: item.id }, inventoryItemId: item.id, inventoryDeleteContextVersion: contextVersion, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'inventory-delete-review', title: `Review deleting ${item.name}`, body: 'No shared-home record has changed yet. Deleting cannot be undone.', tone: 'CAUTION', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'inventory-delete-review', title: `Review deleting ${item.name}`, body: 'Nothing has changed yet. Deleting cannot be undone.', tone: 'CAUTION', actions: [] }],
     confirmation: (() => {
       const disclosure = itemDeleteDisclosure(item._count);
       return confirmationFor('item', item.id, item.name, disclosure.description,
@@ -110,10 +122,51 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
   };
 }
 
+/** The item words of a typed delete ("delete the test wine cooler from my inventory" -> "test wine cooler"), or null for the button message. */
+export function typedDeleteTargetPhrase(message: string): string | null {
+  if (message.trim() === INVENTORY_DELETE_MESSAGE) return null;
+  const phrase = message.trim().replace(/[.!?]+$/, '')
+    .replace(/^(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+|our\s+)?(?:inventory\s+item\s+)?/i, '')
+    .replace(/\s+(?:from|in|out\s+of)\s+(?:my\s+|our\s+|the\s+)?(?:home\s+)?(?:inventory|home\s+record|record|records|list)$/i, '')
+    .replace(/\s+(?:item|record)$/i, '')
+    .trim();
+  return phrase.length >= 2 ? phrase : null;
+}
+
+function itemDeletePicker(phrase: string, rows: Array<{ id: string; name: string; category: string; room?: { name: string } | null }>): AskOperationResult {
+  return {
+    status: 'NEEDS_ENTITY', reasonCode: 'INVENTORY_DELETE_TARGET_AMBIGUOUS',
+    blocks: [{
+      type: 'GROUPED_LIST', id: 'inventory-delete-selection', title: `Which "${phrase}" should I delete?`,
+      description: `${rows.length} items match. Pick one to review deleting it. Nothing changes until you confirm.`, filters: [], actions: [],
+      sections: [{ id: 'matches', title: 'Matching items', count: rows.length, items: rows.slice(0, 12).map((row) => ({
+        id: row.id, title: row.name, description: null, status: null, entityType: 'INVENTORY_ITEM',
+        meta: [row.room?.name ?? 'No room', categoryWords(row.category)],
+        actions: [{ id: 'delete-inventory-item', label: 'Review deleting this item', message: INVENTORY_DELETE_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const, entityType: 'INVENTORY_ITEM', entityId: row.id }],
+      })) }],
+    } as never],
+    suggestions: [],
+  };
+}
+
+function itemDeleteNotFound(phrase: string, recorded: number): AskOperationResult {
+  return {
+    status: 'NOT_APPLICABLE', reasonCode: 'INVENTORY_DELETE_TARGET_NOT_FOUND',
+    blocks: [{
+      type: 'SUMMARY', id: 'item-delete-missing', title: `I couldn’t find an item called “${phrase}”`,
+      body: `None of your ${plural(recorded, 'recorded item')} has that name, so nothing was deleted. Open your inventory and use the item’s name as it is recorded.`,
+      tone: 'CAUTION', actions: recorded ? [inventoryShowAllAction()] : [],
+    }],
+    suggestions: [],
+  };
+}
+
+const categoryWords = (category: string) => category.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase());
+
 // RI-38 (owner ruling 2026-12-15, option a): a room that still holds inventory is never deleted, so no item is left without a room or moved
 // without the homeowner choosing where. The answer names the items; nothing changes.
 async function roomNotEmptyResult(propertyId: string, room: { id: string; name: string; _count: { items: number } }): Promise<AskOperationResult> {
-  const items = await prisma.inventoryItem.findMany({ where: { propertyId, roomId: room.id }, select: { name: true }, orderBy: { name: 'asc' }, take: 10 });
+  const items = await prisma.inventoryItem.findMany({ where: { propertyId, roomId: room.id }, select: { id: true, name: true, category: true }, orderBy: { name: 'asc' }, take: 10 });
   const names = items.map((item) => item.name);
   const more = room._count.items - names.length;
   const listed = names.length ? ` (${names.join(', ')}${more > 0 ? `, and ${more} more` : ''})` : '';
@@ -124,7 +177,18 @@ async function roomNotEmptyResult(propertyId: string, room: { id: string; name: 
       type: 'SUMMARY', id: 'room-delete-has-items', title: `${room.name} still has ${plural(room._count.items, 'item')}`,
       body: `A room is deleted only when it is empty, so no item is left without a room. Move ${room._count.items === 1 ? 'the item' : 'the items'}${listed} to another room or delete ${room._count.items === 1 ? 'it' : 'them'}, then ask again. Nothing changed.`,
       tone: 'CAUTION', actions: [],
-    }],
+    }, ...(items.length ? [{
+      // Browser run 2026-12-16: the refusal named the items but gave no way to act on them. Each row moves or deletes that item.
+      type: 'GROUPED_LIST', id: 'room-delete-items', title: `Items in ${room.name}`, filters: [], actions: [],
+      description: 'Move each item to another room or delete it. Nothing changes until you confirm.',
+      sections: [{ id: 'room-items', title: `Items in ${room.name}`, count: room._count.items, items: items.map((item) => ({
+        id: item.id, title: item.name, description: null, status: null, entityType: 'INVENTORY_ITEM', meta: item.category ? [categoryWords(item.category)] : [],
+        actions: [
+          { id: 'correct-inventory-room', label: 'Move to another room', message: 'Correct the room of this inventory item.', operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'START_WORKFLOW' as const, style: 'SECONDARY' as const, entityType: 'INVENTORY_ITEM', entityId: item.id },
+          { id: 'delete-inventory-item', label: 'Delete item', message: INVENTORY_DELETE_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const, entityType: 'INVENTORY_ITEM', entityId: item.id },
+        ],
+      })) }],
+    } as never] : [])],
     suggestions: [],
   };
 }
@@ -147,9 +211,9 @@ export async function roomDeleteResult(userId: string, propertyId: string, launc
   const contextVersion = roomContextVersion(room as never);
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'ROOM_DELETE_CONFIRMATION_REQUIRED', contextVersion,
-    parameters: { inventoryDelete: { kind: 'ROOM', id: room.id }, inventoryDeleteContextVersion: contextVersion, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'room-delete-review', title: `Review deleting ${room.name}`, body: 'No shared-home record has changed yet. Deleting cannot be undone.', tone: 'CAUTION', actions: [] }],
-    confirmation: confirmationFor('room', room.id, room.name, 'The room is empty, so no inventory is affected. Dependent coverage analysis is marked for refresh.',
+    parameters: { inventoryDelete: { kind: 'ROOM', id: room.id }, inventoryRoomId: room.id, inventoryDeleteContextVersion: contextVersion, sourceExecutionId: launch?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
+    blocks: [{ type: 'SUMMARY', id: 'room-delete-review', title: `Review deleting ${room.name}`, body: 'Nothing has changed yet. Deleting cannot be undone.', tone: 'CAUTION', actions: [] }],
+    confirmation: confirmationFor('room', room.id, room.name, 'The room is empty, so no item is affected.',
       [{ label: 'Room', value: room.name }, { label: 'Items in the room', value: 'None' }], expiresAt),
     suggestions: [],
   };

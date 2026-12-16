@@ -4,6 +4,7 @@ import { prisma } from '../../../lib/prisma';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
+import { WARRANTY_CLAIM_QUESTION } from '../support/warrantyClaimQuestion';
 import { getConflictedWarrantyGroups } from '../../coverageConflict.service';
 import { evaluateCoverageRecord } from '../../coverage/contextPolicy';
 import { humanDate } from '../askFormatting';
@@ -103,6 +104,13 @@ export function warrantyProviderFocus(message: string, providers: readonly strin
   const named = [...new Set(providers.filter((provider) => provider.trim() && text.includes(provider.toLowerCase())))];
   if (named.length) return { named, unmatched: null };
   // Case matters for the name (capitalised words), not for the sentence's first word ("Find my ...").
+  // Browser run 2026-12-16: "Show my warranties from Acme" listed every warranty. A name after "from", "by" or "with" names the provider too.
+  const fromPhrase = message.match(/\bwarrant(?:y|ies)\s+(?:from|by|with|through)\s+((?:[A-Z][\w&'.-]*\s*){1,4})/)?.[1]?.trim() ?? null;
+  if (fromPhrase) {
+    const fromWords = fromPhrase.toLowerCase().replace(/\s+(?:home\s+)?warrant(?:y|ies)$/i, '').split(/\s+/).filter(Boolean);
+    const fromMatches = providers.filter((provider) => fromWords.every((word) => provider.toLowerCase().split(/[^a-z0-9&'.-]+/).includes(word)));
+    return fromMatches.length ? { named: [...new Set(fromMatches)], unmatched: null } : { named: [], unmatched: fromPhrase };
+  }
   const phrase = message.replace(/^\s*[A-Z]/, (first) => first.toLowerCase()).match(/\b(?:find|show|open|get|pull up|where is)\s+(?:me\s+)?(?:my|the|our)\s+((?:[A-Z][\w&'.-]*\s+){0,3}[A-Z][\w&'.-]*)\s+(?:home\s+)?(?:warranty|warranties|record|plan)\b/)?.[1]?.trim() ?? null;
   // "Choice Home Warranty" names the company; its trailing "Home Warranty" is not the home-warranty-plan category.
   const core = phrase?.replace(/\s+(?:home\s+)?warrant(?:y|ies)$/i, '').trim() ?? '';
@@ -110,6 +118,24 @@ export function warrantyProviderFocus(message: string, providers: readonly strin
   const words = core.toLowerCase().split(/\s+/).filter(Boolean);
   const partial = providers.filter((provider) => words.every((word) => provider.toLowerCase().split(/[^a-z0-9&'.-]+/).includes(word)));
   return partial.length ? { named: partial, unmatched: null } : { named: [], unmatched: phrase! };
+}
+
+export const WARRANTY_COVERAGE_QUESTION = /\bwhat (?:does|do|will|would)\b.{0,40}\bcover\b|\bwhat(?:['’]s| is) covered\b|\bcoverage (?:details|terms)\b/i;
+
+/** The answer to "what does it cover": the recorded coverage text of each warranty, quoted and never interpreted, or that none is recorded. */
+export function warrantyCoverageLead(records: ReadonlyArray<{ providerName: string; coverageDetails?: string | null }>): { title: string; body: string } | null {
+  if (!records.length) return null;
+  const withText = records.filter((record) => record.coverageDetails?.trim());
+  if (records.length === 1) {
+    const [record] = records;
+    return record.coverageDetails?.trim()
+      ? { title: `What the ${record.providerName} warranty covers`, body: `Its recorded coverage reads: “${truncate(record.coverageDetails.trim(), 300)}”. The contract decides what is covered.` }
+      : { title: `The ${record.providerName} coverage isn’t recorded`, body: 'Its coverage details aren’t saved, so I can’t say what it covers. Add them from the plan contract (edit the warranty), or check the contract directly.' };
+  }
+  return {
+    title: withText.length ? `Coverage is recorded for ${withText.length} of ${records.length} warranties` : `Coverage isn’t recorded for any of these ${records.length} warranties`,
+    body: withText.length ? 'Each warranty below shows its recorded coverage text; the contract decides what is covered.' : 'Their coverage details aren’t saved, so I can’t say what they cover. Add them from each contract by editing the warranty.',
+  };
 }
 
 export function warrantyFocus(message: string): WarrantyFocus {
@@ -306,6 +332,11 @@ function warrantiesFromRecordsInner(input: {
     };
   }
   if (provider.named.length) matched = matched.filter((entry) => provider.named.includes(entry.record.providerName));
+  // Browser run 2026-12-16: "What does my home warranty cover?" listed every warranty. A coverage question about the home warranty is about the plan.
+  const coverageQuestion = !refinement && WARRANTY_COVERAGE_QUESTION.test(message);
+  if (coverageQuestion && /\bhome warrant(?:y|ies)\b/i.test(message) && !focus.category && matched.some((entry) => entry.record.category === 'HOME_WARRANTY_PLAN')) {
+    matched = matched.filter((entry) => entry.record.category === 'HOME_WARRANTY_PLAN');
+  }
   if (focus.item) {
     const terms = focus.item.terms;
     matched = matched.filter((entry) => {
@@ -348,14 +379,19 @@ function warrantiesFromRecordsInner(input: {
     };
   }
 
+  const activePlan = enriched.find((entry) => entry.record.category === 'HOME_WARRANTY_PLAN' && (entry.status.key === 'ACTIVE' || entry.status.key === 'EXPIRING')) ?? null;
+  const nextExpiry = enriched.filter((entry) => entry.status.key === 'ACTIVE' || entry.status.key === 'EXPIRING').sort((left, right) => left.record.expiryDate.getTime() - right.record.expiryDate.getTime())[0] ?? null;
   if (matched.length === 0) {
     const scope = focus.item?.label ?? (focus.categoryLabel ? `${focus.categoryLabel} warranties${focus.needsReview ? ' with dates that need review' : ''}` : focus.needsReview ? 'warranties with dates that need review (a missing or invalid date)' : expiringThisYear ? `warranties expiring in ${now.getFullYear()}` : focus.expiring ? `warranties expiring within ${WARRANTY_EXPIRING_DAYS} days` : focus.expired ? 'expired warranties' : 'a matching warranty');
     return {
       status: 'ANSWERED', reasonCode: 'WARRANTY_MATCH_NOT_FOUND',
       blocks: [{
-        type: 'SUMMARY', id: 'warranty-no-match', title: focus.item ? `No warranty is recorded for your ${focus.item.label}` : `No recorded warranty matches ${scope}`,
-        body: `This home has ${records.length} recorded ${records.length === 1 ? 'warranty' : 'warranties'}, but none match this request. That reflects the Home Record only: it does not mean anything is or is not covered.`,
-        tone: 'DEFAULT', actions: [],
+        type: 'SUMMARY', id: 'warranty-no-match', title: focus.item ? (activePlan ? `No warranty is linked to your ${focus.item.label}` : `No warranty is recorded for your ${focus.item.label}`) : `No recorded warranty matches ${scope}`,
+        body: focus.item && activePlan
+          // Browser run 2026-12-16: "Is my furnace under warranty?" said no while an active home warranty plan was recorded.
+          ? `Your ${activePlan.record.providerName} home warranty plan is active until ${humanDate(activePlan.record.expiryDate) ?? 'its end date'}. Home warranty plans often cover major systems and appliances like a ${focus.item.label}, but ${activePlan.record.coverageDetails?.trim() ? `its recorded coverage reads: “${truncate(activePlan.record.coverageDetails.trim(), 200)}”` : 'its coverage details aren’t recorded'}, so check the plan contract before you call for service.`
+          : `This home has ${records.length} recorded ${records.length === 1 ? 'warranty' : 'warranties'}, but none match this request.${nextExpiry ? ` The next to expire is ${nextExpiry.record.providerName}, on ${humanDate(nextExpiry.record.expiryDate) ?? 'its end date'}${nextExpiry.status.daysRemaining != null ? ` (in ${nextExpiry.status.daysRemaining} days)` : ''}.` : ''} That reflects the Home Record only: it does not mean anything is or is not covered.`,
+        tone: 'DEFAULT', actions: focus.item && activePlan ? [{ id: 'warranty-show-all', label: `Show the ${truncate(activePlan.record.providerName, 40)} plan`, message: `Show my warranties from ${activePlan.record.providerName}`, operationId: 'WARRANTY_LOOKUP', interactionType: 'START_WORKFLOW', style: 'SECONDARY' }] : [],
       }, BOUNDARY],
       suggestions: [],
     };
@@ -391,9 +427,10 @@ function warrantiesFromRecordsInner(input: {
       default: return `Expires ${date}`;
     }
   };
+  const coverageLead = coverageQuestion ? warrantyCoverageLead(shown.map((entry) => entry.record)) : null;
   const blocks: AskPresentationBlock[] = [{
-    type: 'SUMMARY', id: 'warranty-summary', title: `${matched.length} recorded ${matched.length === 1 ? 'warranty matches' : 'warranties match'} this request`,
-    body: `${copy.headline} ${WARRANTY_EXPIRING_DAYS} days is the window used for expiring soon.`, tone: count('EXPIRING') || count('NEEDS_REVIEW') ? 'CAUTION' : 'DEFAULT',
+    type: 'SUMMARY', id: 'warranty-summary', title: coverageLead?.title ?? `${matched.length} recorded ${matched.length === 1 ? 'warranty matches' : 'warranties match'} this request`,
+    body: coverageLead ? `${coverageLead.body} ${copy.headline}` : `${copy.headline} ${WARRANTY_EXPIRING_DAYS} days is the window used for expiring soon.`, tone: count('EXPIRING') || count('NEEDS_REVIEW') ? 'CAUTION' : 'DEFAULT',
     ...copy, ...(withOrdering(copy.supportLine, WARRANTY_ORDERINGS, ordering, WARRANTY_DEFAULT_ORDERING) ? { supportLine: withOrdering(copy.supportLine, WARRANTY_ORDERINGS, ordering, WARRANTY_DEFAULT_ORDERING) } : {}), actions: [],
   }, {
     type: 'GROUPED_LIST', filters: chips, id: 'warranty-results', title: 'Recorded warranties',
@@ -467,6 +504,38 @@ export async function recallsWithWarrantyAnswer(propertyId: string, message: str
   }, BOUNDARY);
 }
 
+/**
+ * "How do I file a claim on my home warranty?" (browser run 2026-12-16) opened an insurance claim draft that would "not submit anything to an insurer".
+ * A warranty claim is made with the warranty provider, so the answer names the recorded provider(s) and the steps, and drafts nothing.
+ */
+
+function warrantyClaimStepsResult(rows: ReadonlyArray<{ id: string; providerName: string; category: string; expiryDate: Date; startDate: Date; propertyId: string | null; coverageDetails: string | null; updatedAt: Date; inventoryItem?: { name: string } | null }>, message: string, propertyId: string): AskOperationResult {
+  const now = new Date();
+  const live = rows.filter((row) => { const key = warrantyStatus(row as never, propertyId, now).key; return key === 'ACTIVE' || key === 'EXPIRING'; });
+  const plans = live.filter((row) => row.category === 'HOME_WARRANTY_PLAN');
+  const relevant = /\bhome warranty\b/i.test(message) && plans.length ? plans : live;
+  const providers = [...new Set(relevant.map((row) => row.providerName))];
+  const steps = [
+    'Contact the provider before any repair: most plans require you to open the claim with them and use their contractor, or the repair may not be covered.',
+    'Have your plan or contract number ready, plus the item, its brand and model, and what went wrong and when.',
+    'Expect a service call fee set by your contract; the provider decides what is covered.',
+    'Keep the claim number and any invoice; you can add them to the item’s Home Record.',
+  ];
+  return {
+    status: 'READY_WITH_LIMITATIONS', reasonCode: providers.length ? 'WARRANTY_CLAIM_STEPS' : 'WARRANTY_CLAIM_NO_ACTIVE_WARRANTY',
+    blocks: [{
+      type: 'SUMMARY', id: 'warranty-claim-steps',
+      title: providers.length ? `File the claim with ${providers.length === 1 ? providers[0] : 'the warranty provider'}` : 'No active warranty is recorded to claim on',
+      body: providers.length
+        ? `Warranty claims are made with the provider, not through Ask. ${providers.length === 1 ? `${providers[0]} is your active ${relevant[0].category === 'HOME_WARRANTY_PLAN' ? 'home warranty plan' : 'warranty'}${relevant[0].expiryDate ? `, valid until ${humanDate(relevant[0].expiryDate) ?? 'its end date'}` : ''}.` : `Your active warranties are with ${providers.join(', ')}.`}`
+        : `This home has ${rows.length} recorded ${rows.length === 1 ? 'warranty' : 'warranties'}, and none is active, so there is no current warranty to claim on. If you have one that isn’t recorded, its provider handles the claim.`,
+      bullets: providers.length ? steps.map((body) => ({ body })) : [],
+      tone: 'DEFAULT', actions: [],
+    }, BOUNDARY],
+    suggestions: [],
+  };
+}
+
 export async function warrantiesResult(userId: string, propertyId: string, message: string, priorViewState?: AskViewState | null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (!containsFilterContinuation(message)) {
@@ -488,6 +557,7 @@ export async function warrantiesResult(userId: string, propertyId: string, messa
     : new Set<string>();
   // Only a writer can act on a conflict, so a viewer's answer costs no extra query.
   const conflictedIds = canWrite ? new Set((await getConflictedWarrantyGroups(propertyId, prisma)).flatMap((group) => group.warranties.map((row) => row.id))) : new Set<string>();
+  if (WARRANTY_CLAIM_QUESTION.test(message)) return warrantyClaimStepsResult(rows, message, propertyId);
   const result = warrantiesFromRecords({ message, propertyId, records: rows, canWrite, ownedIds, conflictedIds, priorViewState });
   const reminder = await warrantyListReminderCandidates({ records: rows, shownIds: shownWarrantyIds(result), propertyId, canWrite, conflictedIds });
   return reminder.length ? { ...result, suggestedNextActionCandidates: reminder } : result;

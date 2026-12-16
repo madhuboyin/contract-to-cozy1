@@ -1432,7 +1432,10 @@ function executeNewStackFacet(
       receipt: finalized.receipt,
       entailment: finalized.entailment,
       presentationEquivalence: finalized.equivalence,
-      blocks: finalized.blocks,
+      blocks: !restricted && policies.length === 1 && policies[0].deductibleRecorded === false
+        // Browser run 2026-12-16: the answer said the deductible is not recorded and offered no way to record it.
+        ? finalized.blocks.map((block) => (block.type === 'SUMMARY' ? { ...block, actions: [...(block.actions ?? []), { id: 'insurance-policy-edit', label: 'Add the deductible', message: 'Edit this insurance policy.', operationId: 'COVERAGE_COMMAND', interactionType: 'MUTATE_RECORD', style: 'SECONDARY', entityType: 'INSURANCE_POLICY', entityId: policies[0].id }] } : block)) as typeof finalized.blocks
+        : finalized.blocks,
     };
   }
 

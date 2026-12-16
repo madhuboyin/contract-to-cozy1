@@ -3,7 +3,7 @@ import type { AskOperationResult } from './askOperationRegistry';
 /** FR-GATE-1: the block ids a read answer of INVENTORY_LOOKUP may carry. The contract below reads these constants, and tests/ask/answerContractConformance.test.js
  *  checks every one is still emitted by the handler, so renaming a block id in the handler cannot silently strand the contract. */
 export const INVENTORY_READ_ANSWER_BLOCK_IDS = Object.freeze({
-  EMPTY: 'inventory-empty', NO_MATCH: 'inventory-no-match', RESULTS: 'inventory-results', ROOF_PROFILE: 'inventory-roof-profile',
+  EMPTY: 'inventory-empty', NO_MATCH: 'inventory-no-match', RESULTS: 'inventory-results', ROOF_PROFILE: 'inventory-roof-profile', VALUE: 'inventory-value',
 } as const);
 
 const INVENTORY_SUBJECT = '(?:inventory|appliance|system|equipment)';
@@ -79,6 +79,11 @@ export function matchesInventoryAnswerContract(question: string, result: AskOper
     && result.blocks[0].type === 'SUMMARY'
     && result.blocks[0].id === INVENTORY_READ_ANSWER_BLOCK_IDS.ROOF_PROFILE) return true;
 
+  // The recorded-value total is one summary the handler itself produced from the recorded costs.
+  if (INVENTORY_VALUE_QUESTION.test(question)) {
+    return result.blocks.some((block) => block.type === 'SUMMARY' && block.id === INVENTORY_READ_ANSWER_BLOCK_IDS.VALUE);
+  }
+
   if (isIncompleteInventoryRequest(question)) {
     return matchesIncompleteInventoryAnswerContract(result);
   }
@@ -105,3 +110,6 @@ export function matchesInventoryAnswerContract(question: string, result: AskOper
       && /inventory details/i.test(block.title)
   ));
 }
+
+/** "What is the total value of my inventory?" (browser run 2026-12-16): answered from the recorded costs by the inventory lookup. */
+export const INVENTORY_VALUE_QUESTION = /\b(?:total|overall|combined)?\s*(?:value|worth)\b.{0,25}\b(?:of\s+)?(?:my|our|the)\s+(?:home\s+)?(?:inventory|items|stuff|belongings|appliances|things|possessions)\b|\bhow much (?:is|are)\b.{0,25}\b(?:inventory|stuff|belongings|appliances|items|possessions)\b.{0,15}\bworth\b|\b(?:inventory|stuff|belongings|possessions)\b.{0,15}\b(?:total value|worth)\b/i;

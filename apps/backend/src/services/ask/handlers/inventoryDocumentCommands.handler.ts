@@ -50,7 +50,7 @@ export async function itemDocumentsResult(userId: string, propertyId: string, la
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: link ? 'ITEM_DOCUMENT_LINK_CONFIRMATION_REQUIRED' : 'ITEM_DOCUMENT_UNLINK_CONFIRMATION_REQUIRED', contextVersion: version,
     parameters: { itemDocument: { kind: choice.kind, itemId: item.id, documentId: doc.id }, itemDocumentContextVersion: version, sourceExecutionId: source, confirmationVersion: 1, confirmationExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'item-document-review', title: `Review: ${link ? 'link' : 'unlink'} ${doc.name}`, body: 'No shared-home record has changed yet.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'item-document-review', title: `Review: ${link ? 'link' : 'unlink'} ${doc.name}`, body: 'Nothing has changed yet.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `item-document-${choice.kind.toLowerCase()}-${item.id}-${doc.id}`, version: 1, title: `${link ? 'Link' : 'Unlink'} “${doc.name}” ${link ? 'to' : 'from'} ${item.name}?`,
       description: link ? 'The document stays in Home Records and is shown as evidence for this item. A document is linked to one item at a time, so linking moves it from any other item.' : 'The document stays in Home Records; it is just no longer shown as evidence for this item.',

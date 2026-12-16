@@ -255,7 +255,8 @@ export function WarrantyResultList({ block, propertyId, disabled, onAction, onFi
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                   {documents && <span className="inline-flex items-center gap-1.5 text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" />{documents}</span>}
                   <span className={cn('font-medium', missingCoverage ? 'text-amber-800' : 'text-slate-600')}>{missingCoverage ? 'Coverage details missing' : 'Coverage details recorded'}</span>
-                  <span className={cn('inline-flex items-center gap-1.5 font-medium', canEdit ? 'text-teal-700' : 'text-slate-500')}>{canEdit ? <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> : <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />}{canEdit ? 'Editing available' : 'View only'}</span>
+                  {/* Browser run 2026-12-16: "Editing available" on every row was noise; only a row that cannot be edited says so. */}
+                  {!canEdit && <span className="inline-flex items-center gap-1.5 font-medium text-slate-500"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />View only</span>}
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal-800">View details <ChevronRight className={cn('h-4 w-4 transition-transform', detailWarrantyId === item.id && 'rotate-90')} aria-hidden="true" /></span>

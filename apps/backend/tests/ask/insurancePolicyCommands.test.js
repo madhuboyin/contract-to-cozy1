@@ -50,7 +50,7 @@ const form = { carrierName: ' Allstate ', policyNumber: 'AL-998877', coverageTyp
 test('form rules: premium above zero, real dates, expiry after start, default coverage type, cents rounding', () => {
   const ok = parseInsurancePolicyAnswer(form);
   assert.equal(ok.success, true);
-  assert.deepEqual(ok.data, { carrierName: 'Allstate', policyNumber: 'AL-998877', coverageType: 'Homeowner', premiumAmount: 2100, startDate: '2027-02-01', expiryDate: '2028-02-01' });
+  assert.deepEqual(ok.data, { carrierName: 'Allstate', policyNumber: 'AL-998877', coverageType: 'Homeowner', premiumAmount: 2100, startDate: '2027-02-01', expiryDate: '2028-02-01', deductible: null });
   assert.equal(parseInsurancePolicyAnswer({ ...form, premiumAmount: 0 }).success, false);
   assert.equal(parseInsurancePolicyAnswer({ ...form, startDate: '2027-02-30' }).success, false);
   assert.equal(parseInsurancePolicyAnswer({ ...form, expiryDate: '2027-02-01' }).reason, 'DATE_ORDER');
@@ -153,7 +153,7 @@ test('a contributor whose profile does not own the home is never offered Add, on
 test('add: a form first, then a review that writes nothing, then the canonical create under the caller\'s profile on confirm', async () => {
   const first = await launch('ADD');
   assert.equal(first.status, 'NEEDS_CONTEXT');
-  assert.equal(first.captureRequests[0].inputSchema.fields.length, 6);
+  assert.equal(first.captureRequests[0].inputSchema.fields.length, 7, "six fields plus the optional deductible");
   const review = await insurancePolicyCommandResult('u1', 'p1', { kind: 'ADD' }, form);
   assert.equal(review.status, 'NEEDS_CONFIRMATION');
   assert.equal(calls.create, undefined);

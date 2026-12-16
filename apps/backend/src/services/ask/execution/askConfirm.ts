@@ -574,6 +574,18 @@ const governedFields = (result: AskOperationResult) => ({
   suggestedNextActions: result.suggestedNextActions ?? [],
 });
 
+/**
+ * The cancel receipt names what was not done. A room or item delete review runs under the rename/correct command, whose own copy says
+ * "Room not renamed" (browser run 2026-12-16), so a pending delete names the delete instead.
+ */
+export function cancellationCopy(base: { title: string; body: string }, parametersJson: unknown): { title: string; body: string } {
+  const parameters = parametersJson && typeof parametersJson === 'object' && !Array.isArray(parametersJson) ? parametersJson as Record<string, unknown> : {};
+  const pendingDelete = parameters.inventoryDelete as { kind?: unknown } | undefined;
+  if (pendingDelete?.kind === 'ROOM') return { title: 'Room not deleted', body: 'The room was not deleted. Nothing changed.' };
+  if (pendingDelete?.kind === 'ITEM') return { title: 'Item not deleted', body: 'The item was not deleted. Nothing changed.' };
+  return base;
+}
+
 export async function cancelAskExecution(userId: string, executionId: string): Promise<AskExecutionResponse> {
   const execution = await prisma.askExecution.findFirst({ where: { id: executionId, userId } });
   if (!execution) {
@@ -619,10 +631,11 @@ export async function cancelAskExecution(userId: string, executionId: string): P
     (error as Error & { code?: string }).code = 'ASK_CONFIRMATION_NOT_ACTIVE';
     throw error;
   }
+  const cancellation = cancellationCopy(command.cancellation, execution.parametersJson);
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'confirmation-cancelled',
-    title: command.cancellation.title,
-    body: command.cancellation.body,
+    title: cancellation.title,
+    body: cancellation.body,
     tone: 'DEFAULT', actions: [],
   }];
   const cancelledResult = await governedCancelResult(userId, execution, { status: 'CANCELLED', reasonCode: 'USER_CANCELLED', blocks, suggestions: [] });

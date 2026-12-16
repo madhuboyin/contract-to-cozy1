@@ -271,7 +271,7 @@ async function correctionFlow(page: import('@playwright/test').Page, api: Awaite
     && (body.launchContext as { entityType?: string } | undefined)?.entityType === spec.entityType
     && (body.launchContext as { entityId?: string } | undefined)?.entityId === spec.entityId)).toBe(true);
   await expect(page.getByText(spec.confirmationTitle)).toBeVisible();
-  await expect(page.getByText('No shared-home record has changed yet', { exact: false })).toBeVisible();
+  await expect(page.getByText('Nothing has changed yet', { exact: false })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   if (spec.select) await page.getByLabel(spec.fieldLabel).selectOption(spec.newValue);

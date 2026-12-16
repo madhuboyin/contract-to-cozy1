@@ -53,7 +53,7 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "COVERAGE_COMPARISON_STATUS": {
-  "COVERAGE_GAPS": [
+  "INVENTORY_LOOKUP": [
    "Which items have no warranty or insurance coverage?"
   ],
   "QUOTE_COMPARISON_REVIEW": [
@@ -118,7 +118,7 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   "CLAIM_FILE": [
    "File a claim for my broken furnace"
   ],
-  "COVERAGE_GAPS": [
+  "INVENTORY_LOOKUP": [
    "Which items are missing warranty coverage?"
   ],
   "WARRANTY_UPDATE": [

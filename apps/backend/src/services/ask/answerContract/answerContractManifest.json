@@ -3724,7 +3724,6 @@
     "EVIDENCE:inventory-evidence",
     "GROUPED_LIST:inventory-create-duplicates",
     "GROUPED_LIST:inventory-results",
-    "LIMITATION:inventory-physical-move-unavailable",
     "SUMMARY:inventory-add-permission",
     "SUMMARY:inventory-complete-details",
     "SUMMARY:inventory-complete-missing",
@@ -3752,6 +3751,7 @@
     "SUMMARY:inventory-room-empty",
     "SUMMARY:inventory-room-minimum",
     "SUMMARY:inventory-summary",
+    "SUMMARY:inventory-value",
     "SUMMARY:inventory-value-threshold"
    ],
    "typedContract": "matchesInventoryAnswerContract",
@@ -3761,7 +3761,8 @@
      "inventory-empty",
      "inventory-no-match",
      "inventory-results",
-     "inventory-roof-profile"
+     "inventory-roof-profile",
+     "inventory-value"
     ],
     "emittedNotDeclared": [
      "inventory-add-permission",
@@ -3784,7 +3785,6 @@
      "inventory-edit-review",
      "inventory-empty-rooms",
      "inventory-evidence",
-     "inventory-physical-move-unavailable",
      "inventory-room-correction-next-step",
      "inventory-room-counts",
      "inventory-room-destination",

@@ -309,7 +309,7 @@ async function homeEventCorrectResult(userId: string, propertyId: string, messag
       homeEventCorrection: input, homeEventCorrectionContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null,
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'home-event-correct-review', title: `Review this ${HOME_EVENT_CORRECTION_FIELDS[field].label} correction`, body: 'No shared-home record has changed yet. Edit the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'home-event-correct-review', title: `Review this ${HOME_EVENT_CORRECTION_FIELDS[field].label} correction`, body: 'Nothing has changed yet. Edit the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: homeEventCorrectionConfirmation(selected, field, current, proposed, 1, expiresAt, dynamicOptions),
     suggestions: [],
   };
@@ -494,7 +494,7 @@ async function homeEventVisibilityResult(userId: string, propertyId: string, mes
       homeEventVisibility: input, homeEventVisibilityContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null,
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'home-event-visibility-review', title: `Review who can see ${selected.title}`, body: 'No shared-home record has changed yet. Choose the visibility, then confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'home-event-visibility-review', title: `Review who can see ${selected.title}`, body: 'Nothing has changed yet. Choose the visibility, then confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: homeEventVisibilityConfirmation(selected, selected.visibility, proposed, 1, expiresAt),
     suggestions: [],
   };
@@ -555,7 +555,7 @@ export async function warrantyAddResult(userId: string, propertyId: string, sour
     };
   }
   // Item-targeted launch: the item is re-read here (never trusted from the client) and its id is kept only in the server-stored parameters.
-  const item = itemId ? await prisma.inventoryItem.findFirst({ where: { id: itemId, propertyId }, select: { id: true, name: true } }) : null;
+  const item = itemId ? await prisma.inventoryItem.findFirst({ where: { id: itemId, propertyId }, select: { id: true, name: true, category: true } }) : null;
   if (itemId && !item) {
     return {
       status: 'BLOCKED', reasonCode: 'WARRANTY_ITEM_NOT_FOUND',
@@ -568,7 +568,7 @@ export async function warrantyAddResult(userId: string, propertyId: string, sour
     status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_ADD_INPUT_REQUIRED', contextVersion,
     parameters: { captureOrigin: USER_ADD_ORIGIN, sourceExecutionId, ...(item ? { inventoryItemId: item.id, inventoryItemName: item.name } : {}) },
     blocks: [{ type: 'SUMMARY', id: 'warranty-add-input', title: item ? `Record warranty for ${item.name}` : 'Record home warranty plan', body: 'Nothing has been saved yet. Enter the details, then review them before the warranty is added.', tone: 'DEFAULT', actions: [] }],
-    captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name } : undefined, seed)],
+    captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name, itemCategory: item.category } : undefined, seed)],
     suggestions: [],
   };
 }
@@ -1000,7 +1000,7 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       roomRename: input, roomRenameContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null,
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'room-rename-review', title: field === 'name' ? `Review renaming ${selected.name}` : `Review the ${ROOM_CORRECTION_FIELDS[field].label} of ${selected.name}`, body: `No shared-home record has changed yet. ${field === 'name' ? 'Enter the new name' : 'Choose the corrected value'}, then confirm.`, tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'room-rename-review', title: field === 'name' ? `Review renaming ${selected.name}` : `Review the ${ROOM_CORRECTION_FIELDS[field].label} of ${selected.name}`, body: `Nothing has changed yet. ${field === 'name' ? 'Enter the new name' : 'Choose the corrected value'}, then confirm.`, tone: 'DEFAULT', actions: [] }],
     confirmation: roomRenameConfirmation(selected, field, current, proposed, 1, expiresAt),
     suggestions: [],
   };

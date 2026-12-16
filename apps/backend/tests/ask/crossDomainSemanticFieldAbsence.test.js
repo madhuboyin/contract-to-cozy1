@@ -119,7 +119,7 @@ test('when the item columns were not loaded the answer is unavailable, never "ev
 test('every natural phrasing built from the absence registry vocabulary resolves to its own field (lexicon stays in sync with the registry)', () => {
   const pointToField = Object.fromEntries(Object.entries(INVENTORY_ABSENCE_FIELD_POINT_IDS).map(([fieldId, pointId]) => [pointId, fieldId]));
   // Question wordings that only make sense as value reads, never as "no <value> recorded".
-  const NOT_ABSENCE_WORDINGS = new Set(['did we install', 'did i install', 'cost when i bought']);
+  const NOT_ABSENCE_WORDINGS = new Set(['did we install', 'did i install', 'cost when i bought', 'how old', 'age of']);
   let checked = 0;
   for (const entry of ABSENCE_REQUIREMENT_REGISTRY) {
     const point = DATA_POINT_BY_ID.get(entry.dataPointId);

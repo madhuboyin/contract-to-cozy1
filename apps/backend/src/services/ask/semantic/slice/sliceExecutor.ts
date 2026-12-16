@@ -1010,7 +1010,7 @@ function executeValidatedSlicePlan(input: {
           parts.push(`Installed: ${item.installedOn ?? 'not recorded'}`);
         }
         if (parts.length === 0) {
-          parts.push(`Category: ${item.category}`);
+          parts.push(`Category: ${humanCategory(String(item.category))}`);
         }
         return {
           id: item.id,
@@ -1422,4 +1422,11 @@ export async function executeSliceOnProperty(input: {
       restrictedItemIds: input.restrictedItemIds,
     },
   });
+}
+
+/** "SAFETY" / "ROOF_EXTERIOR" as a person reads it (browser run 2026-12-16: raw enum values showed in rows). */
+function humanCategory(value: string): string {
+  if (value === 'HVAC') return 'HVAC';
+  if (value === 'ROOF_EXTERIOR') return 'Roof & exterior';
+  return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
 }

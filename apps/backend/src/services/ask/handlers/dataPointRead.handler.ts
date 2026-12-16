@@ -77,7 +77,7 @@ const words = (v: unknown) => {
   if (human && human === raw && /^[A-Z][A-Z0-9]+$/.test(raw) && !ENUM_ACRONYMS.has(raw)) return raw.toLowerCase();
   return human || raw.toLowerCase().replace(/_/g, ' ');
 };
-/** "How old is it": the recorded install date (or year) read back as an approximate age. Only for the install-date points, only when the question asks for an age, and never for a date in the future. */
+/** "How old is it": the recorded purchase date (or roof year) read back as an approximate age. Only for the install-date points, only when the question asks for an age, and never for a date in the future. */
 export function ageSentence(point: DataPointDefinition, value: unknown, message: string, now: Date = new Date()): string {
   if (!/\bhow old\b|\bage\b/i.test(message)) return '';
   let years: number | null = null;
@@ -224,6 +224,17 @@ async function dataPointQueryResult(userId: string, propertyId: string, role: st
     }
     if (run.unrecorded > 0) { limited = true; lines.push(`${run.unrecorded} ${noun(run.unrecorded)} ${run.unrecorded === 1 ? 'has' : 'have'} no ${t.fields[plan.sort!.field].label} recorded, so ${run.unrecorded === 1 ? 'it is' : 'they are'} not ranked.`); }
   }
+  // Browser run 2026-12-16: "What rooms do I have?" listed names only. Each room now says how many items it holds, so an empty room is visible.
+  let summaryActions: Array<Record<string, unknown>> = [];
+  if (t.id === 'rooms' && !plan.predicates.length && plan.shape !== 'AGGREGATE') {
+    const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true, _count: { select: { items: true } } }, take: 50 });
+    if (rooms.length) {
+      const empty = rooms.filter((room) => room._count.items === 0).length;
+      title = `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}`;
+      lines.splice(0, lines.length, `${rooms.map((room) => `${room.name} (${room._count.items ? `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}` : 'no items'})`).join('; ')}.${empty ? ` ${empty} ${empty === 1 ? 'room has' : 'rooms have'} no items recorded yet.` : ''}`);
+    }
+    if (role !== 'VIEWER') summaryActions = [{ id: 'room-add', label: 'Add a room', message: 'Add a room', operationId: 'ROOM_CREATE', interactionType: 'START_WORKFLOW', style: 'SECONDARY' }];
+  }
   const sources = plan.shape === 'AGGREGATE' || !run.rows.length ? [{ ...sourceRef('Property', propertyId), ...minRole }] : run.rows.slice(0, 10).map((r) => ({ ...sourceRef(t.entity as CompositeSourceType, r.id), ...minRole }));
   const asOf = new Date().toISOString();
   const queryReceipt = buildSemanticReadReceipt({
@@ -254,7 +265,7 @@ async function dataPointQueryResult(userId: string, propertyId: string, role: st
     // never reuses it (describeSources returns null for it); asking again re-runs the plan.
     parameters: { sources, dataPointQuery: { snapshot: true, shape: plan.shape, template: t.id, asOf }, semanticExecutionReceipt: queryReceipt },
     blocks: [
-      { type: 'SUMMARY', id: 'data-point-query-summary', title, body: lines.join(' '), tone: limited ? 'CAUTION' : 'DEFAULT', actions: [] },
+      { type: 'SUMMARY', id: 'data-point-query-summary', title, body: lines.join(' '), tone: limited ? 'CAUTION' : 'DEFAULT', actions: summaryActions },
       ...detailBlocks,
       { type: 'EVIDENCE', id: 'data-point-evidence', title: 'Where this comes from', items: [{ label: `Your ${t.plural}`, source: where?.record ?? t.entity, observedAt: asOf }] },
     ] as AskPresentationBlock[],
@@ -436,16 +447,18 @@ export async function dataPointReadResult(
   const roomCount = !forcedPoint && message.match(INVENTORY_ROOM_COUNT_QUESTION);
   if (roomCount) {
     const roomName = roomCount[1];
-    const total = await prisma.inventoryItem.count({
-      where: { propertyId, ...visibleInventoryItemWhere(), room: { name: { equals: roomName, mode: 'insensitive' } } },
-    });
+    const roomWhere = { propertyId, ...visibleInventoryItemWhere(), room: { name: { equals: roomName, mode: 'insensitive' as const } } };
+    const total = await prisma.inventoryItem.count({ where: roomWhere });
+    // Browser run 2026-12-16: "How many items are in my kitchen?" gave the number alone. The answer names them (up to ten) so the count can be checked.
+    const named = total ? await prisma.inventoryItem.findMany({ where: roomWhere, select: { name: true }, orderBy: { name: 'asc' }, take: 10 }) : [];
+    const namedList = named.map((row) => row.name).join(', ');
     const label = roomName.replace(/\b\w/g, (letter) => letter.toUpperCase());
     const asOf = new Date().toISOString();
     return {
       status: 'ANSWERED', calculationProvenance: 'AUTHORITATIVE_ONLY',
       parameters: { sources: [{ ...sourceRef('Property', propertyId) }], dataPointQuery: { snapshot: true, shape: 'AGGREGATE', template: INVENTORY_ROOM_COUNT_TEMPLATE, roomName: roomName.toLowerCase(), asOf } },
       blocks: [
-        { type: 'SUMMARY', id: 'inventory-room-count-summary', title: `${total} ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}`, body: `You have ${total} recorded ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}.`, tone: 'DEFAULT', actions: [] },
+        { type: 'SUMMARY', id: 'inventory-room-count-summary', title: `${total} ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}`, body: `You have ${total} recorded ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}${namedList ? `: ${namedList}${total > named.length ? `, and ${total - named.length} more` : ''}` : ''}.`, tone: 'DEFAULT', actions: [] },
         { type: 'EVIDENCE', id: 'inventory-room-count-evidence', title: 'Where this comes from', items: [{ label: `Inventory assigned to ${label}`, source: 'Home inventory record', observedAt: asOf }] },
       ],
       suggestions: [],

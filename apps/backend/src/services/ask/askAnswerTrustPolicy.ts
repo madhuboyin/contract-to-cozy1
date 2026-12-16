@@ -119,7 +119,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Continuity plan receipts offer "Review my plan".
   HOME_DIGITAL_WILL_CREATE: new Set(['home-digital-will-review']),
   // An own-vs-rent analysis offers "Add comparable rent" / "Adjust assumptions": the governed Sell / Hold / Rent assumptions command (reviewed and confirmed before it saves anything).
-  DATA_POINT_READ: new Set(['sell-hold-rent-edit-assumptions', 'repair-replace-check-warranty', 'repair-replace-what-if', 'repair-replace-back-to-recorded', 'repair-replace-save-analysis']),
+  DATA_POINT_READ: new Set(['room-add', 'insurance-policy-edit', 'sell-hold-rent-edit-assumptions', 'repair-replace-check-warranty', 'repair-replace-what-if', 'repair-replace-back-to-recorded', 'repair-replace-save-analysis']),
   // A completed task linked to an open journey step offers to attach evidence; a step with no linked task offers to create one for it.
   MAINTENANCE_TASK_COMPLETE: new Set(['maintenance-attach-evidence']),
   MAINTENANCE_STATUS: new Set(['create-maintenance', 'maintenance-templates-browse', 'add-purchase-date', 'seasonal-retry', 'seasonal-show-pending', 'seasonal-show-completed', 'seasonal-show-dismissed', 'seasonal-show-maintenance', 'seasonal-item-add', 'seasonal-item-snooze', 'seasonal-item-dismiss', 'seasonal-item-restore', 'seasonal-item-remove', 'seasonal-checklist-add-critical', 'seasonal-checklist-dismiss']),
@@ -145,7 +145,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   ]),
   OWNERSHIP_COST_COMMAND: new Set(['ownership-cost-show-current']),
   INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item']),
-  INVENTORY_ITEM_CORRECT: new Set(['view-inventory-item']),
+  INVENTORY_ITEM_CORRECT: new Set(['view-inventory-item', 'correct-inventory-room', 'show-inventory']),
   ROOM_CREATE: new Set(),
   PROPERTY_PURCHASE_DATE_SET: new Set(),
   HOME_JOURNEY_SET: new Set(),
@@ -222,7 +222,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // FRD v1.78: plus the inline "Add purchase date" capture on appliances with no age.
   APPLIANCE_FAILURE_RISK: new Set(['correct-purchasedOn', 'review-replacement']),
   // "Show my insurance policies" is served under COVERAGE_GAPS: its Add button (also the empty state's only way forward) and the owner's own Edit/Delete rows.
-  COVERAGE_GAPS: new Set(['insurance-policy-add', 'insurance-policy-edit', 'insurance-policy-delete']),
+  COVERAGE_GAPS: new Set(['insurance-policy-add', 'insurance-policy-edit', 'insurance-policy-delete', 'coverage-item-gaps']),
   // FRD v1.64 gave INCIDENT_CONTINUATION two page links; Ask no longer links to desktop pages, so it offers starting a claim instead.
   INCIDENT_CONTINUATION: new Set(['claim-file-start']),
   // The row's Review action (opens one case's analysis and draft) and the review's way back to the list; the draft itself is text, not an action.
@@ -363,7 +363,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Adjust what the Capital Timeline assumes for an item (register P1 Capital Timeline): planned date or window, cost range, remaining life, leave it off, or a note; and remove an adjustment. Confirmation-gated, declared-action only; never by fuzzy retrieval.
   CAPITAL_TIMELINE_COMMAND: new Set(['capital-timeline-back']),
   // Coverage Intelligence writes (register P0): prepare the coverage review, start a comparison against the verified policy, and record the keep / change / shop / defer decision. Owner-only, confirmation-gated, declared-action only; never by fuzzy retrieval.
-  COVERAGE_COMMAND: new Set(['coverage-back', 'coverage-back-review', 'insurance-policies-show']),
+  COVERAGE_COMMAND: new Set(['coverage-back', 'coverage-back-review', 'insurance-policies-show', 'insurance-policy-add']),
   COVERAGE_ANALYSIS_RUN: new Set(['coverage-analysis-run-boundary', 'coverage-analysis-see']),
   INSPECTION_REPORT_REVIEW: new Set(['inspection-report-review-boundary']),
   GUIDANCE_STEP_DECLARE: new Set(['guidance-step-declare-boundary']),

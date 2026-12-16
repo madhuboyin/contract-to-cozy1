@@ -76,6 +76,12 @@ function resultCarriesSlot(result: AskOperationResult, slot: string): boolean {
   return roots.some((root) => visit(root, 0));
 }
 
+/** The parameter that names the one record a command's preview acts on, by the command's artifact type. */
+const ARTIFACT_TARGET_SLOT: Readonly<Record<string, string>> = Object.freeze({
+  INVENTORY_ITEM: 'inventoryItemId',
+  INVENTORY_ROOM: 'inventoryRoomId',
+});
+
 const SLOT_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
   propertyId: 'which home this is for',
   inventoryItemId: 'which recorded item you mean',
@@ -176,6 +182,14 @@ export function validateCommandPreviewAdmission(
 
   // Uncertified command candidate: must have resolved target entity (or NOT_REQUIRED when property/account-scoped)
   const entityOutcome = input.entityResolution?.outcome;
+  // The resolver matches words only; the handler does the authorized lookup. A preview whose own parameters carry the id of the record it
+  // acts on found that record (browser run 2026-12-16: "Delete Test wine cooler RI-10 from my inventory" was blocked though the item resolved).
+  const handlerResolvedTarget = ARTIFACT_TARGET_SLOT[commandDef.artifactType]
+    ? resultCarriesSlot(input.result, ARTIFACT_TARGET_SLOT[commandDef.artifactType])
+    : false;
+  if (handlerResolvedTarget) {
+    return { admitted: true, applicable: true, reasonCode: 'COMMAND_PREVIEW_ADMITTED', missingSlots: [] };
+  }
   if (
     entityOutcome === 'MISSING'
     || entityOutcome === 'AMBIGUOUS'

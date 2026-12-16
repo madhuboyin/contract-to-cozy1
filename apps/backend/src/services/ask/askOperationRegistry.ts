@@ -20,7 +20,9 @@ import type { AskFollowUpNomination, SkillHandoffSuggestion } from '../skills/sk
 import type { SuggestedNextActionCandidate } from './suggestedActions/suggestedNextActionCandidate';
 import { createAskOperationSemanticContract, validateAskSemanticContract, type AskOperationSemanticContract } from './askTrust.contract';
 import { validateAskOperationSemanticPackages } from './askOperationSemanticPackages';
-import { insurancePoliciesOtherIntentPattern, insurancePoliciesPattern, insurancePolicyKindFromTypedMessage } from './support/insurancePolicyCommand';
+import { INVENTORY_VALUE_QUESTION } from './askInventoryIntent';
+import { WARRANTY_CLAIM_QUESTION } from './support/warrantyClaimQuestion';
+import { insuranceCoverageQuestionOtherIntentPattern, insuranceCoverageQuestionPattern, insurancePoliciesOtherIntentPattern, insurancePoliciesPattern, insurancePolicyExpirySoonPattern, insurancePolicyKindFromTypedMessage } from './support/insurancePolicyCommand';
 import { communityOtherIntentPattern, communityPattern } from './support/communityUpdates';
 import { parseReserveFundMessage } from './support/reserveFundMessage';
 import { EACH_ROOM_PATTERN } from './support/inventoryRoomGrouping';
@@ -1507,7 +1509,7 @@ const propertyAreaCaptureCommandPattern = /^\s*fill in the missing (?:core prope
 // conversational phrase deterministic so the receipt's declared suggestion
 // cannot fall through semantic routing and be replaced by a clarification.
 // Rooms a homeowner names in a question ("the kitchen", "my master bed room"). Used to scope item and colour questions to a room.
-const ROOM_NAME = '(?:(?:master|primary|main)\\s+)?(?:bed\\s?rooms?|bath\\s?rooms?|kitchen|living\\s+room|dining\\s+room|laundry(?:\\s+room)?|garage|basement|attic|office|den|nursery|family\\s+room|guest\\s+room|kids?\\s+room|hallway|pantry|mudroom|sunroom|closet|patio|porch)';
+const ROOM_NAME = '(?:(?:master|primary|main|guest|spare|kids?)\\s+)?(?:bed\\s?rooms?|bath\\s?rooms?|kitchen|living\\s+room|dining\\s+room|laundry(?:\\s+room)?|garage|basement|attic|(?:home\\s+)?office|den|nursery|study|cellar|loft|workshop|shed|play\\s?room|media\\s+room|game\\s+room|bonus\\s+room|utility\\s+room|family\\s+room|guest\\s+room|kids?\\s+room|hallway|pantry|mudroom|sunroom|closet|patio|porch)';
 const roomSummaryPattern = /\b(?:show|list|view|see|review)\b.{0,30}\b(?:my|our|the|this)?\s*rooms?\b|\bhow many rooms?\b.{0,35}\b(?:my|our|the|this)?\s*(?:home|house|property)?\b/i;
 const PROPERTY_COMPLETENESS_PATTERNS = [
   /\b(?:pending|missing|incomplete|unfilled|outstanding|remaining)\b.{0,50}\b(?:details|information|info|facts|fields|records?)\b.{0,60}\b(?:home|house|property|profile|record)\b/i,
@@ -1787,7 +1789,7 @@ const explicitCapabilityPattern = /\b(?:tool|something (?:available|to help)|any
 const snoozeDeferWording = /\b(?:snooz\w*|defer\w*|postpon\w*)\b/i;
 // "Which appliances have no serial number / warranty" filters inventory on a missing field; that is a computed data-point read, not the inventory list.
 const missingFieldFilterWording = /\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?(?:serial|model|warrant(?:y|ies)|receipts?|photos?)\b/i;
-const inventoryMissingSerialListPattern = /\b(?:which|show|list|what)\b.{0,45}\b(?:appliances?|inventory items?)\b.{0,35}\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i;
+const inventoryMissingSerialListPattern = /\b(?:which|show|list|what)\b.{0,45}\b(?:appliances?|inventory items?|items?|things|systems?|equipment)\b.{0,35}\b(?:no|missing|without|lack(?:s|ing)?)\s+(?:a\s+|any\s+)?serial(?:\s+(?:number|no))?\b/i;
 const inventoryRoomCountPattern = /\bhow many\b.{0,45}\b(?:inventory items?|appliances?|items?)\b.{0,25}\b(?:in|inside)\b.{0,20}\b(?:kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i;
 const inventoryMoveRoomPattern = /^\s*(?:please\s+)?(?:move|relocate)\b.{0,80}\b(?:to|into)\s+(?:my |our |the )?(?:kitchen|bedroom|bathroom|garage|basement|attic|office|laundry|pantry|living room|dining room)\b/i;
 const conversationalInventoryRoomMovePattern = /^\s*(?:please\s+)?put\b.{0,70}\b(?:fridge|refrigerator|washer|dryer|dishwasher|furnace|water heater|appliance)\b.{0,40}\b(?:upstairs|downstairs|in|into)\b/i;
@@ -1845,12 +1847,22 @@ const lateGapHomeRecordExport02Pattern = /\b(?:give|send|make|create|generate|ge
 // "change the due date on a closing item"
 const lateGapBuyerTaskUpdate02Pattern = /\b(?:change|move|update|set|push)\s+the\s+due date\s+(?:on|of|for)\s+(?:a|the|my)\s+(?:closing|buyer)(?: plan)?\s+(?:item|task)\b/i;
 
-const uploadOrScanGuidancePattern = /\b(?:how (?:do|can) i|want to|need to|can i|help me)\s+(?:upload|attach|scan|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture|appliance label|product label|room)\b|^\s*(?:please\s+)?(?:upload|attach|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture)\b|\bscan\s+(?:a|my|the|this)\s+(?:receipt|invoice|warrant(?:y|ies)|manual|appliance label|product label|room|kitchen|basement|bedroom|living room|garage|laundry room)\b/i;
+const uploadOrScanGuidancePattern = /\b(?:how (?:do|can) i|want to|need to|can i|help me)\s+(?:upload|attach|scan|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture|appliance label|product label|room)\b|^\s*(?:please\s+)?(?:upload|attach|add)\b.{0,50}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture)\b|\bscan\s+(?:a|my|the|this)\s+(?:receipt|invoice|warrant(?:y|ies)|manual|appliance label|product label|room|kitchen|basement|bedroom|living room|garage|laundry room)\b|^\s*(?:please\s+)?scan\s+(?:an?|my|the|this)\s+(?:appliance\s+|product\s+|rating\s+|model\s+)?(?:label|rating plate|data plate|nameplate)\b/i;
 
 const typedRoomDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:[a-z0-9'\- ]{1,40}\s+)?room\b(?!\s+(?:checklist|item|plant|note|task)\b)/i;
-const typedInventoryDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:inventory\s+item\s+)?(?!.*(?:\broom\b|\bwarrant(?:y|ies)\b|\bpolic(?:y|ies)\b|\bchecklist\b|\btask\b|\bconversation\b|\bnote\b|\bpreference\b|\bevent\b|\bdocument\b|\bclaim\b|\bproject\b|\breminder\b))[a-z0-9'\- ]{2,50}[.!?]?\s*$/i;
+const typedInventoryDeletePattern = /^\s*(?:please\s+)?(?:delete|remove)\s+(?:the\s+|my\s+)?(?:inventory\s+item\s+)?(?!.*(?:\broom\b|\bwarrant(?:y|ies)\b|\bpolic(?:y|ies)\b|\bchecklist\b|\btask\b|\bconversation\b|\bnote\b|\bpreference\b|\bevent\b|\bdocument\b|\bclaim\b|\bproject\b|\breminder\b|\bscenarios?\b|\brefinanc\w*|\bquotes?\b|\bcomparisons?\b|\bplan\b|\bjourney\b|\bgoal\b|\bbudget\b|\bexpenses?\b|\bhabit\b|\bbills?\b|\bloan\b|\bmortgage\b|\binspection\b|\breport\b|\banalysis\b|\binvitation\b|\bmember\b|\bcontractor\b|\bprovider\b|\bsession\b))[a-z0-9'\- ]{2,50}[.!?]?\s*$/i;
 const inventoryWithoutWarrantyListPattern = /\b(?:show|list|which|what)\b.{0,30}\b(?:appliances?|inventory(?:\s+items?)?|items?|systems?)\b.{0,30}\b(?:without|no|missing|not covered by|not under)\s+(?:a\s+|an\s+|any\s+)?(?:active\s+)?warrant(?:y|ies)\b/i;
 const inventoryRoomCountsGroupedPattern = /\bhow many\b.{0,25}\b(?:inventory\s+)?(?:items?|things?|appliances?)\b.{0,25}\bin\s+each\s+room\b|\b(?:item|inventory)\s+counts?\s+(?:per|by|for\s+each)\s+room\b/i;
+
+// Browser run 2026-12-16 (rooms, inventory, warranties and insurance asked in one conversation): wordings that reached "which did you mean?", a
+// refusal or a read that could not answer them. Each sends the question to the operation that already answers it.
+const endOfLifeWordsPattern = /\bend\s+of\s+(?:their\s+|its\s+)?(?:expected\s+|useful\s+)?(?:life|lifespan)\b/i;
+const applianceEndOfLifePattern = /\b(?:items?|appliances?|systems?|equipment|things|stuff|anything|what(?:['’]s| is))\b.{0,40}\b(?:near(?:ing)?|approaching|close to|at|reach(?:ing|ed)?|past)\s+(?:the\s+)?end\s+of\s+(?:their\s+|its\s+)?(?:expected\s+|useful\s+)?(?:life|lifespan)\b|\b(?:items?|appliances?|systems?|equipment|things)\b.{0,30}\b(?:will|going to|might|may|that)?\s*need(?:s)?\s+(?:replacing|replacement|to be replaced)\s+(?:soon|next|first|this year|in the next\b)|\b(?:items?|appliances?|systems?|equipment)\b.{0,30}\bdue for (?:replacement|replacing)\b/i;
+const inventoryEmptyRoomsPattern = /\bwhich rooms?\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\b(?:show|list|which|what|any)\b.{0,15}\bempty rooms?\b/i;
+const inventoryCategoryListPattern = /^\s*(?:show|list|see|view)\s+(?:me\s+)?(?:all\s+)?(?:my|our|the)\s+(?:hvac|heating|cooling|plumbing|electrical|safety|roof(?:ing)?|exterior|smart home)\s+(?:equipment|items?|systems?|appliances?|stuff|things|gear)\s*[.?!]?\s*$/i;
+const inventoryItemLocationPattern = new RegExp(`^\\s*where(?:'s|’s| is| are)\\s+(?:my|our|the)\\s+${INVENTORY_ITEM_NOUNS}s?\\s*[.?!]?\\s*$`, 'i');
+const itemDocumentQuestionPattern = /\b(?:do (?:i|we) have|have (?:i|we) got|is there|are there|show(?: me)?|find|open|get)\b.{0,15}\b(?:an?\s+|the\s+|any\s+|my\s+)?(?:manuals?|owner'?s manuals?|user (?:guides?|manuals?)|receipts?|invoices?)\b.{0,10}\b(?:for|of|on)\s+(?:my|our|the)\b/i;
+const itemCoveredQuestionPattern = new RegExp(`\\b(?:my|our|the)\\s+${INVENTORY_ITEM_NOUNS}\\b.{0,40}\\b(?:covered|under (?:a )?warranty)\\b|\\b(?:is|are)\\s+(?:it|my|our|the)\\b.{0,30}\\bcovered\\b.{0,20}\\b(?:my|our|the)?\\s*${INVENTORY_ITEM_NOUNS}\\b`, 'i');
 
 export function resolveAskOperation(message: string): AskOperationResolution {
   const resolved = (operationId: AskOperationId, confidence: number, ruleId?: string): AskOperationResolution => {
@@ -2193,13 +2205,22 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (coverageComparisonPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('COVERAGE_COMPARISON_STATUS', 0.96, 'DET_COVERAGE_COMPARISON_STATUS_01');
   }
+  if (insuranceCoverageQuestionPattern.test(message) && !insuranceCoverageQuestionOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('COVERAGE_GAPS', 0.96, 'DET_COVERAGE_GAPS_05');
+  if (insurancePolicyExpirySoonPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('COVERAGE_GAPS', 0.96, 'DET_COVERAGE_GAPS_06');
+  // "Near end of life" is the inventory's recorded lifecycle list (the first-party "Which systems are nearing end of life?" prompt); "will need replacing" is the age-based failure-risk answer.
+  if (applianceEndOfLifePattern.test(message) && endOfLifeWordsPattern.test(message) && !applianceFailureRiskOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_14');
+  if (applianceEndOfLifePattern.test(message) && !applianceFailureRiskOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('APPLIANCE_FAILURE_RISK', 0.96, 'DET_APPLIANCE_FAILURE_RISK_03');
+  if ((inventoryEmptyRoomsPattern.test(message) || inventoryCategoryListPattern.test(message) || inventoryItemLocationPattern.test(message) || INVENTORY_VALUE_QUESTION.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_15');
+  if (itemDocumentQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DOCUMENT_LOOKUP', 0.95, 'DET_DOCUMENT_LOOKUP_02');
+  if (itemCoveredQuestionPattern.test(message) && !/\b(?:insurance|insured|polic(?:y|ies)|claims?|recalls?)\b/i.test(message) && !explicitCapabilityPattern.test(message)) return resolved('WARRANTY_LOOKUP', 0.96, 'DET_WARRANTY_LOOKUP_02');
   if ((insurancePolicyCountPattern.test(message) || insurancePolicyExpiryPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('DATA_POINT_READ', 0.98, 'DET_DATA_POINT_READ_07');
   }
   // Query shapes 4-6 (filter, top-k, aggregate) over warranties, policies, inventory and claims are computed by the generic reader; the lookups below only list, so they could not honor the predicate. Maintenance tasks keep their own status operation.
   if ((inventoryMissingSerialListPattern.test(message) || inventoryWithoutWarrantyListPattern.test(message) || inventoryRoomCountsGroupedPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (inventoryRoomCountPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.97, 'DET_DATA_POINT_READ_06');
-  if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');
+  // A recall question and "the condition of my appliances" have their own answers (recall review, status board); the data-point planner only counted rows for them.
+  if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\brecall(?:s|ed)?\b/i.test(message) && !/^\s*what(?:['’]s| is) the (?:overall\s+)?condition of (?:my|our|the) (?:appliances|systems|home|house)\??\s*$/i.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');
   // A detail only the data point can give (a buyer task or milestone, a sale item, a record version, a claim's amounts, number or children) is not answered by any list operation: "what is the status of my buyer task" must not
   // be read as a MAINTENANCE question. These entities have no dedicated read operation of their own, so the compound-cue point wins here.
   if (dataPointQuestionPattern.test(message) && isDataPointOnlyQuestion(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_02');
@@ -2213,6 +2234,8 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if (claimTransitionPattern.test(message) && !claimOutcomeQuestionPattern.test(message)) return resolved('CLAIM_TRANSITION', 0.98, 'DET_CLAIM_TRANSITION_01');
   // "When did I file my water damage claim?" asks about a past filing; it is not a request to file one.
+  // Browser run 2026-12-16: a claim on a home warranty is made with the warranty provider; the insurance claim draft is the wrong answer.
+  if (WARRANTY_CLAIM_QUESTION.test(message) && !/\b(?:insurance|insurer|polic(?:y|ies))\b/i.test(message)) return resolved('WARRANTY_LOOKUP', 0.96, 'DET_WARRANTY_LOOKUP_03');
   if (claimFilePattern.test(message) && !/^\s*(?:when|what|how|who|which)\b.*\b(?:did|have|had) (?:i|we) (?:file|filed|submit|submitted|start|started|open|opened)\b/i.test(message)) return resolved('CLAIM_FILE', 0.98, 'DET_CLAIM_FILE_01');
   if (incidentContinuationPattern.test(message)) return resolved('INCIDENT_CONTINUATION', 0.97, 'DET_INCIDENT_CONTINUATION_01');
   // Browser run 2026-12-13: "checklist for my water damage claim" dead-ended. A claim's checklist or remaining steps opens that claim's checklist.

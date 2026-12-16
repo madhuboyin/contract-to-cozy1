@@ -32,7 +32,8 @@ import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofSummary } from '../support/pro
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, homeEventEditItemActions, INVENTORY_CATEGORY_VALUES, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, isValidDateEditInput, MAX_RESULT_ITEMS } from '../askHandlerSupport';
 import { INVENTORY_ADD_MESSAGE, inventoryAddItemAction, inventoryShowAllAction } from './inventoryAskActions';
-import { isIncompleteInventoryRequest, isLifecycleInventoryRequest } from '../askInventoryIntent';
+import { rowsNamedBy } from '../support/domainHelpers';
+import { INVENTORY_VALUE_QUESTION, isIncompleteInventoryRequest, isLifecycleInventoryRequest } from '../askInventoryIntent';
 import { type AskViewState } from '../support/executionState';
 import { loadAskViewState } from './maintenance.handler';
 import { containsFilterContinuation } from '../askFollowUpContext';
@@ -462,6 +463,34 @@ async function inventoryLookupCore(
     };
   }
 
+  // Browser run 2026-12-16: "What is the total value of my inventory?" got "nothing in your home record answers this". The recorded costs answer it,
+  // and the items without one are counted, never estimated.
+  if (!refinement && INVENTORY_VALUE_QUESTION.test(message)) {
+    const cents = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null);
+    const replacement = allItems.map((item) => cents((item as { replacementCostCents?: unknown }).replacementCostCents)).filter((value): value is number => value !== null);
+    const purchase = allItems.map((item) => cents((item as { purchaseCostCents?: unknown }).purchaseCostCents)).filter((value): value is number => value !== null);
+    const dollars = (total: number) => `$${Math.round(total / 100).toLocaleString('en-US')}`;
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+    const none = !replacement.length && !purchase.length;
+    return {
+      status: none ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: none ? 'INVENTORY_VALUE_NOT_RECORDED' : 'INVENTORY_VALUE_TOTALLED', contextVersion: recordVersion,
+      ...(none ? {} : { calculationProvenance: 'AUTHORITATIVE_ONLY' as const }),
+      blocks: [{
+        type: 'SUMMARY', id: 'inventory-value',
+        title: none ? 'No item values are recorded yet' : replacement.length ? `Recorded replacement value: ${dollars(sum(replacement))}` : `Recorded purchase prices: ${dollars(sum(purchase))}`,
+        body: none
+          ? `None of your ${allItems.length} items has a purchase price or replacement cost recorded, so I can’t total their value. Add a cost to an item to include it.`
+          : [
+            replacement.length ? `Replacement cost is recorded for ${replacement.length} of ${allItems.length} items, totalling ${dollars(sum(replacement))}.` : null,
+            purchase.length ? `Purchase price is recorded for ${purchase.length} of ${allItems.length} items, totalling ${dollars(sum(purchase))}.` : null,
+            'Items with no cost recorded are not included, so the true value is higher.',
+          ].filter(Boolean).join(' '),
+        tone: none ? 'CAUTION' : 'DEFAULT', actions: [inventoryShowAllAction('SECONDARY')],
+      }],
+      suggestions: [],
+    };
+  }
+
   if (qualitativeValueFocus) {
     return {
       status: 'NEEDS_CLARIFICATION', reasonCode: 'INVENTORY_VALUE_THRESHOLD_REQUIRED', contextVersion: recordVersion,
@@ -651,11 +680,12 @@ async function inventoryLookupCore(
   const viewState = collectionView ? buildInventoryViewState(priorViewState, activeStatus, categoryFilter, ordering) : null;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'inventory-summary',
-    title: selectedItem ? `Here is what the Home Record contains for ${selectedItem.name}` : `${matches.length} inventory records match this request`,
+    title: selectedItem ? (itemLeadFact(selectedItem, message)?.title ?? `Here is what the Home Record contains for ${selectedItem.name}`) : `${matches.length} inventory records match this request`,
     body: selectedItem
-      // RI-05: the missing fields are named in the answer itself, not only in the item's inline detail.
-      ? `${inventoryMissingFacts(selectedItem).length ? `Not recorded yet: ${inventoryMissingFacts(selectedItem).join(', ')}.` : 'The core identity, lifecycle, document, and coverage fields checked by Ask are present.'} Unknown fields remain unknown and are not inferred by a model.`
-      : `${shown.length === matches.length ? 'All matching records are shown.' : `Showing the first ${shown.length}.`} Each row reflects your inventory record.${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`,
+      // RI-05: the missing fields are named in the answer itself, not only in the item's inline detail. Browser run 2026-12-16: a "where is" or
+      // "when did I buy" question is answered first, and the missing fields say what adding them would give.
+      ? `${itemLeadFact(selectedItem, message)?.sentence ?? ''}${inventoryMissingFacts(selectedItem).length ? `Not recorded yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them lets Ask answer age, warranty and coverage questions about it.` : 'The core identity, lifecycle, document, and coverage fields checked by Ask are present.'}`
+      : `${fieldFilter === 'NO_SERIAL' ? (matches.length === allItems.length ? `None of your ${allItems.length} items has a serial number recorded. ` : `${matches.length} of your ${allItems.length} items have no serial number recorded. `) + 'The serial is on the rating plate; scanning the label from the + button records it. ' : ''}${shown.length === matches.length ? 'All matching records are shown.' : `Showing the first ${shown.length}.`} Each row reflects your inventory record.${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`,
     tone: selectedItem && inventoryMissingFacts(selectedItem).length ? 'CAUTION' : 'DEFAULT',
     // I-1: the calm anatomy for a list: a counted headline and chips. A single item keeps its own title and body (the calm answer shows
     // an undeclared summary as title plus plain text, so nothing is dropped). The full-record link also rides on the list (below).
@@ -711,9 +741,11 @@ async function inventoryLookupCore(
             fieldFilter === 'WITHOUT_WARRANTY' ? 'No warranty linked' : fieldFilter === 'WITH_WARRANTY' ? 'Warranty linked' : fieldFilter === 'NO_SERIAL' ? 'Serial number not recorded' : null,
             identity || 'Brand/model not recorded',
             lifecycleDate ? `Purchased ${humanDate(lifecycleDate)}` : 'Purchase date not recorded',
-            item.expectedExpiryDate ? `Expected lifecycle date ${humanDate(item.expectedExpiryDate)}` : null,
+            // Browser run 2026-12-16: a Washer Dryer past its recorded expected life (Jan 2025) read the same as one inside it.
+            item.expectedExpiryDate ? (new Date(item.expectedExpiryDate).getTime() < Date.now() ? `Past expected life (${humanDate(item.expectedExpiryDate)})` : `Expected lifecycle date ${humanDate(item.expectedExpiryDate)}`) : null,
             `${itemDocumentCount(item)} document${itemDocumentCount(item) === 1 ? '' : 's'}`,
-            item.isVerified ? 'Verified record' : 'Not verified',
+            // "Verified record" on a row with most details missing read as "complete"; it is said only when the checked details are present.
+            item.isVerified ? (inventoryMissingFacts(item).length ? null : 'Verified record') : 'Not verified',
           ].filter((value): value is string => Boolean(value)),
           status: item.condition, href: null,
         };
@@ -1318,18 +1350,56 @@ export function inventoryCorrectionConfirmation(item: { id: string; name: string
   };
 }
 
+/**
+ * "Move the wine cooler to the Laundry": Ask records where items are; it does not move them. Browser run 2026-12-16: the reply said "use the
+ * governed correction flow" and its button was removed by the answer check. Now the item and the destination are resolved from the words used,
+ * and one button opens the recorded-room review with both already filled in.
+ */
+
+/** The fact a "where is my …" or "when did I buy my …" question asks for, said before the item's details. Null for any other question. */
+export function itemLeadFact(item: { name: string; room?: { name: string } | null; purchasedOn: Date | null }, message: string, now: Date = new Date()): { title: string; sentence: string } | null {
+  if (/^\s*where(?:'s|’s| is| are)\b|\bwhich room\b/i.test(message)) {
+    return item.room?.name
+      ? { title: `${item.name} is in the ${item.room.name}`, sentence: `${item.name} is recorded in the ${item.room.name}. ` }
+      : { title: `${item.name} has no room recorded`, sentence: `${item.name} is recorded for the whole home, not a room. ` };
+  }
+  if (/\bwhen did (?:i|we) (?:buy|purchase|get)\b|\bhow long ago did (?:i|we) (?:buy|purchase|get)\b/i.test(message)) {
+    if (!item.purchasedOn) return { title: `No purchase date is recorded for ${item.name}`, sentence: `${item.name} has no purchase date recorded. ` };
+    const years = Math.floor((now.getTime() - item.purchasedOn.getTime()) / (365.25 * 86_400_000));
+    const when = humanDate(item.purchasedOn) ?? item.purchasedOn.toISOString().slice(0, 10);
+    return { title: `You bought ${item.name} on ${when}`, sentence: `${item.name} was purchased ${when}${years >= 1 ? `, about ${years} ${years === 1 ? 'year' : 'years'} ago` : ''}. ` };
+  }
+  return null;
+}
+
+async function inventoryMoveResult(propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
+  const items = await inventoryService.listItems(propertyId, {});
+  const rows = items.map((item) => ({ ...item, title: item.name }));
+  const itemWords = message.replace(/^\s*(?:please\s+)?(?:move|relocate)\s+(?:the\s+|my\s+|our\s+)?/i, '').replace(/\s+(?:to|into)\s+.*$/i, '').trim();
+  const named = itemWords ? rowsNamedBy(rows, itemWords) : [];
+  const item = exactEntityMatch(rows, message, launchContext) ?? (named.length === 1 ? named[0] : null);
+  const options = await inventoryRoomLinkOptions(propertyId);
+  const roomId = statedDestinationRoomId(message, options);
+  const room = roomId ? options.find((option) => String(option.value) === roomId)?.label ?? null : null;
+  const title = item ? `Has ${item.name} moved${room ? ` to the ${room}` : ''}?` : 'Has the item moved?';
+  const body = item
+    ? `Ask keeps track of where your items are; it can’t move them for you. If ${item.name} is now ${room ? `in the ${room}` : 'in another room'}, update its recorded room${item.room?.name ? ` (now ${item.room.name})` : ''}. Nothing has changed.`
+    : 'Ask keeps track of where your items are; it can’t move them for you. Name the item as it is recorded and the room it is in now, and I’ll update its recorded room. Nothing has changed.';
+  return {
+    status: 'READY_WITH_LIMITATIONS', reasonCode: 'INVENTORY_PHYSICAL_MOVE_UNAVAILABLE',
+    blocks: [{
+      type: 'SUMMARY', id: 'inventory-room-correction-next-step', title, body, tone: 'DEFAULT',
+      actions: item
+        ? [{ id: 'correct-inventory-room', label: room ? `Update recorded room to ${room}`.slice(0, 80) : 'Update the recorded room', message: `Correct the room of ${item.name}${room ? ` to ${room}` : ''}.`, operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'START_WORKFLOW', style: 'PRIMARY', entityType: 'INVENTORY_ITEM', entityId: item.id }]
+        : [inventoryShowAllAction()],
+    }],
+    suggestions: [],
+  };
+}
+
 async function inventoryItemCorrectResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
   await ensurePropertyAccess(userId, propertyId);
-  if (/^\s*(?:please\s+)?(?:move|relocate)\b/i.test(message)) {
-    return {
-      status: 'READY_WITH_LIMITATIONS', reasonCode: 'INVENTORY_PHYSICAL_MOVE_UNAVAILABLE',
-      blocks: [
-        { type: 'LIMITATION', id: 'inventory-physical-move-unavailable', severity: 'INFO', title: 'I can’t move an item between rooms', body: 'Nothing changed. I can correct the room recorded for an inventory item if the saved record is wrong.' },
-        { type: 'SUMMARY', id: 'inventory-room-correction-next-step', title: 'Is the recorded room wrong?', body: 'Use the governed correction flow to update only the saved inventory record.', tone: 'DEFAULT', actions: [{ id: 'correct-inventory-room', label: 'Correct the recorded room', message: 'Correct the room of this inventory item.', operationId: 'INVENTORY_ITEM_CORRECT', interactionType: 'START_WORKFLOW', style: 'PRIMARY' }] },
-      ],
-      suggestions: [],
-    };
-  }
+  if (/^\s*(?:please\s+)?(?:move|relocate)\b/i.test(message)) return inventoryMoveResult(propertyId, message, launchContext);
   if (isInventoryDeleteMessage(message)) return inventoryDeleteResult(userId, propertyId, launchContext, message);
   if (isItemDocumentsMessage(message)) return itemDocumentsResult(userId, propertyId, launchContext);
   const items = await inventoryService.listItems(propertyId, {});
@@ -1429,7 +1499,7 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
       inventoryCorrection: input, inventoryCorrectionContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null,
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'inventory-correct-review', title: `Review this ${INVENTORY_CORRECTION_FIELDS[field].label} correction`, body: 'No shared-home record has changed yet. Enter the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'inventory-correct-review', title: `Review this ${INVENTORY_CORRECTION_FIELDS[field].label} correction`, body: 'Nothing has changed yet. Enter the corrected value, then confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: approximateSeason
       ? { ...inventoryCorrectionConfirmation(selected, field, current, proposed, 1, expiresAt, dynamicOptions), fields: [{ label: 'Item', value: selected.name }, { label: 'Current value', value: inventoryFieldDisplay(field, current, dynamicOptions) }, { label: 'Corrected approximate date', value: approximateSeason.label }], editableFields: [] }
       : inventoryCorrectionConfirmation(selected, field, current, proposed, 1, expiresAt, dynamicOptions),

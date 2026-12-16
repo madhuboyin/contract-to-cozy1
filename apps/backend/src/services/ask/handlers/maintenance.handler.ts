@@ -829,7 +829,7 @@ export async function maintenanceTaskUpdateResult(userId: string, propertyId: st
     // came from a "Reschedule" row action) can be refreshed in place after
     // the mutation succeeds -- see confirmMaintenanceTaskUpdate.
     parameters: { maintenanceUpdate: parsed, maintenanceTaskVersion: maintenanceTaskVersion(match), sourceExecutionId: sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'maintenance-update-review', title: `Review this ${actionLabel}`, body: 'No shared-home record has changed yet.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'maintenance-update-review', title: `Review this ${actionLabel}`, body: 'Nothing has changed yet.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `maintenance-update-${match.id}-1`, version: 1, title: `${actionLabel.charAt(0).toUpperCase()}${actionLabel.slice(1)} ${match.title}?`,
       description: action === 'DELETE'

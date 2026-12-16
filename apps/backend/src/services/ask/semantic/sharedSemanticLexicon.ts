@@ -45,7 +45,7 @@ const BASIC_READ_REGISTRY_LEXEMES: readonly RegistryLexeme[] = [
   { role: 'ENTITY', semanticId: 'entity.home_system', canonicalLabel: 'home system', reviewedAliases: ['home systems', 'hvac system', 'electrical panel', 'plumbing system'] },
   { role: 'ENTITY', semanticId: 'entity.maintenance_task', canonicalLabel: 'maintenance task', reviewedAliases: ['maintenance tasks', 'maintenance', 'upkeep task', 'upkeep tasks', 'service task', 'service tasks'] },
   { role: 'ENTITY', semanticId: 'entity.warranty', canonicalLabel: 'warranty', reviewedAliases: ['warranties', 'home warranty', 'appliance warranty'] },
-  { role: 'ENTITY', semanticId: 'entity.insurance_policy', canonicalLabel: 'insurance policy', reviewedAliases: ['insurance policies', 'homeowners insurance', 'insurance', 'policy', 'policies'] },
+  { role: 'ENTITY', semanticId: 'entity.insurance_policy', canonicalLabel: 'insurance policy', reviewedAliases: ['insurance policies', 'homeowners insurance', 'homeowners policy', 'homeowner policy', 'homeowner’s policy', "homeowner's policy", 'homeowners policies', 'home insurance', 'home insurance policy', 'insurance', 'policy', 'policies'] },
   { role: 'ENTITY', semanticId: 'entity.coverage', canonicalLabel: 'coverage', reviewedAliases: ['coverage gap', 'coverage gaps', 'protection coverage'] },
   { role: 'ENTITY', semanticId: 'entity.claim', canonicalLabel: 'claim', reviewedAliases: ['claims', 'insurance claim', 'warranty claim'] },
   { role: 'ENTITY', semanticId: 'entity.tax_bill', canonicalLabel: 'property tax bill', reviewedAliases: ['property tax bills', 'tax bill', 'tax bills', 'property tax', 'property taxes'] },
