@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "NODE_ENV=development nodemon src/index.ts",
     "build": "tsc",
+    "build:docker": "tsc --project tsconfig.docker.json",
     "start": "NODE_ENV=production node src/index.ts",
     "prisma:generate": "prisma generate --schema=./prisma/schema.prisma",
     "skill:create": "ts-node src/scripts/createSkillPackage.ts",

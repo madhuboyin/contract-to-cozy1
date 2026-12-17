@@ -53,6 +53,6 @@ test('empty-room questions route to the inventory handler that compares every re
   for (const message of ['Which rooms have no items?', 'Which rooms are without inventory?', 'Show me the empty rooms']) {
     const got = claimed(message);
     assert.equal(got.op, 'INVENTORY_LOOKUP', message);
-    assert.equal(got.rule, 'DET_INVENTORY_LOOKUP_11', message);
+    assert.equal(got.rule, 'DET_INVENTORY_LOOKUP_15', message);
   }
 });

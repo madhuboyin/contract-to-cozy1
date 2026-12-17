@@ -67,10 +67,11 @@ COPY --from=prisma-gen /app/node_modules/@prisma ./node_modules/@prisma
 COPY src ./src
 COPY prisma ./prisma
 
-# The backend's strict TypeScript graph includes the generated Prisma surface
-# and now exceeds V8's container-default ~2 GB old-space limit. Increase the
-# heap only for compilation; the runner keeps its normal production limits.
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+# The backend's strict TypeScript graph includes the generated Prisma surface.
+# The runtime consumes compiled JavaScript, not declaration artifacts, so the
+# Docker-specific build skips .d.ts/.d.ts.map emission to keep compiler memory
+# bounded. The runner keeps its normal production limits.
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build:docker
 
 # Stage 4: Runner
 FROM ${NODE_IMAGE} AS runner
