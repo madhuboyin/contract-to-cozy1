@@ -56,8 +56,8 @@ const roomsBlock = (result) => result.blocks.find((block) => block.id === 'prope
 test('room tile facts: recorded items and open maintenance tasks, singular and plural, nothing when no task is open', () => {
   assert.deepEqual(roomMapFacts({ items: 7, maintenanceTasks: 2 }), { countLabel: '7 items', badgeLabel: '2 open tasks' });
   assert.deepEqual(roomMapFacts({ items: 1, maintenanceTasks: 1 }), { countLabel: '1 item', badgeLabel: '1 open task' });
-  assert.deepEqual(roomMapFacts({ items: 0, maintenanceTasks: 0 }), { countLabel: '0 items', badgeLabel: null });
-  assert.deepEqual(roomMapFacts(undefined), { countLabel: '0 items', badgeLabel: null });
+  assert.deepEqual(roomMapFacts({ items: 0, maintenanceTasks: 0 }), { countLabel: 'No items yet', badgeLabel: null });
+  assert.deepEqual(roomMapFacts(undefined), { countLabel: 'No items yet', badgeLabel: null });
 });
 
 test('the overview reads floor level, item counts and only pending or in-progress tasks, in the page\'s room order', async () => {
@@ -87,8 +87,11 @@ test('the rooms list declares the room map with each room\'s floor, item count a
     ['garage', null, '1 item', '1 open task', 'CAUTION'],
   ]);
   assert.deepEqual(items[0].meta, ['Kitchen', '7 items', '2 open tasks', 'Updated Sep 1, 2026']);
-  assert.deepEqual(items[0].actions.map((action) => action.operationId), items[0].actions.map(() => 'ROOM_RENAME'));
-  assert.equal(block.description, 'Select a room to inspect its current canonical details without leaving Ask Cozy.');
+  // Adding an item is its own declaration (first), separate from the room corrections that follow it.
+  assert.equal(items[0].actions[0].operationId, 'INVENTORY_ITEM_CREATE');
+  assert.equal(items[0].actions[0].label, 'Add an item');
+  assert.deepEqual(items[0].actions.slice(1).map((action) => action.operationId), items[0].actions.slice(1).map(() => 'ROOM_RENAME'));
+  assert.equal(block.description, 'Select a room to see its items, open maintenance, and saved details without leaving Ask Cozy.');
   AskPresentationBlockSchema.parse(block);
 });
 
@@ -100,7 +103,7 @@ test('with no floor recorded the map stays, with a hint that says how to set one
   install([room('kitchen', { name: 'Kitchen' })], 'VIEWER');
   const viewer = roomsBlock(await invoke('VIEWER'));
   assert.match(viewer.description, /Floors aren't recorded yet\.$/);
-  assert.equal(viewer.sections[0].items[0].actions, undefined);
+  assert.deepEqual(viewer.sections[0].items[0].actions, [], 'a viewer gets an explicit empty declaration, so the detail can explain who can add');
   install([]);
   const none = roomsBlock(await invoke());
   assert.doesNotMatch(none.description, /Floors/);
@@ -111,7 +114,7 @@ test('the production answer checker keeps a conversational room-map answer intac
   const result = await invoke('OWNER', 'Show me my home by room');
   assert.deepEqual(result.blocks.map((block) => block.id), ['property-summary', 'property-rooms']);
   assert.equal(result.blocks[0].title, '2 rooms recorded');
-  assert.equal(result.blocks[0].body, 'Select a room to see the items recorded there.');
+  assert.equal(result.blocks[0].body, 'Select a room to see its items, or add the first item to an empty room.');
   assert.deepEqual(result.blocks[0].actions, []);
   assert.equal(result.followUp, null, 'Property Summary always declines a handoff');
   assert.deepEqual(result.suggestions, []);
@@ -140,4 +143,50 @@ test('the receipt suggestion "Show my rooms" returns the focused room map withou
   assert.deepEqual(checked.result.blocks.map((block) => block.id), ['property-summary', 'property-rooms']);
   assert.equal(checked.result.blocks[0].title, '1 room recorded');
   assert.deepEqual(roomsBlock(checked.result).sections[0].items.map((item) => item.title), ['Primary bedroom']);
+});
+
+// Review 2026-12-16: "What rooms do I have?" was routed to PROPERTY_SUMMARY but answered with the generic home summary, because the
+// handler kept its own narrower room wording. Both now read support/roomSummaryIntent.ts; these run the exact phrases through both.
+const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
+for (const message of ['What rooms do I have?', 'Which rooms do we have?', 'What rooms are in my home?', 'Show my rooms', 'Show me my home by room']) {
+  test(`"${message}" routes to PROPERTY_SUMMARY and the real handler answers with the focused room map`, async () => {
+    if (message !== 'Show me my home by room') assert.equal(resolveAskOperation(message).operationId, 'PROPERTY_SUMMARY', message);
+    install([
+      room('office', { name: 'Home Office', type: 'OFFICE', _count: { items: 0, maintenanceTasks: 0 } }),
+      room('kitchen', { name: 'Kitchen', type: 'KITCHEN', _count: { items: 4, maintenanceTasks: 0 } }),
+    ]);
+    const result = await invoke('OWNER', message);
+    assert.deepEqual(result.blocks.map((block) => block.id), ['property-summary', 'property-rooms'], message);
+    assert.equal(result.blocks[0].title, '2 rooms recorded');
+    const block = roomsBlock(result);
+    assert.deepEqual(block.sections[0].items.map((item) => [item.title, item.countLabel]), [['Home Office', 'No items yet'], ['Kitchen', '4 items']]);
+    assert.deepEqual(block.actions.map((action) => action.label), ['Add a room']);
+    assert.equal(block.sections[0].items[0].actions[0].label, 'Add first item');
+  });
+}
+
+test('every room-summary question the router claims is a room-map question for the handler (shared predicate)', () => {
+  const { ROOM_SUMMARY_PATTERN, isRoomSummaryRequest } = require('../../src/services/ask/support/roomSummaryIntent.ts');
+  for (const message of ['What rooms do I have?', 'which rooms are recorded for my house', 'list our rooms', 'How many rooms are in my home?']) {
+    assert.ok(ROOM_SUMMARY_PATTERN.test(message), message);
+    assert.ok(isRoomSummaryRequest(message), message);
+  }
+  assert.equal(isRoomSummaryRequest('Give me a summary of my home'), false);
+});
+
+test('a viewer sees the rooms with item counts, no add or correction actions, and the reason', async () => {
+  install([room('office', { name: 'Home Office', _count: { items: 0, maintenanceTasks: 0 } })], 'VIEWER');
+  const result = await invoke('VIEWER', 'What rooms do I have?');
+  assert.match(result.blocks[0].body, /Only an owner or contributor can add items\.$/);
+  const block = roomsBlock(result);
+  assert.deepEqual(block.actions, []);
+  assert.deepEqual(block.sections[0].items[0].actions, []);
+});
+
+test('the room-map answer with add-item row actions parses with the response schema (row actions may not be START_WORKFLOW)', async () => {
+  install([room('office', { name: 'Home Office', _count: { items: 0, maintenanceTasks: 0 } })]);
+  const result = await invoke('OWNER', 'What rooms do I have?');
+  for (const block of result.blocks) AskPresentationBlockSchema.parse(block);
+  const add = roomsBlock(result).sections[0].items[0].actions.find((action) => action.operationId === 'INVENTORY_ITEM_CREATE');
+  assert.deepEqual([add.id, add.interactionType, add.message], ['add-inventory-item', 'CONVERSATION_CONTINUE', 'Add an item to my home inventory.']);
 });

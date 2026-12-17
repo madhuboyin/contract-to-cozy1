@@ -31,7 +31,7 @@ import { capitalCategoryDefault } from '../../homeCapitalTimeline.service';
 import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofSummary } from '../support/profileRoof';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, homeEventEditItemActions, INVENTORY_CATEGORY_VALUES, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, isValidDateEditInput, MAX_RESULT_ITEMS } from '../askHandlerSupport';
-import { INVENTORY_ADD_MESSAGE, inventoryAddItemAction, inventoryShowAllAction } from './inventoryAskActions';
+import { INVENTORY_ADD_MESSAGE, INVENTORY_ADD_ROLE_NOTE, inventoryAddItemAction, inventoryAddItemToRoomRowAction, inventoryShowAllAction } from './inventoryAskActions';
 import { rowsNamedBy } from '../support/domainHelpers';
 import { INVENTORY_VALUE_QUESTION, isIncompleteInventoryRequest, isLifecycleInventoryRequest } from '../askInventoryIntent';
 import { type AskViewState } from '../support/executionState';
@@ -410,9 +410,12 @@ async function inventoryLookupCore(
       select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } }, take: 200,
     });
     const empty = rooms.filter((room) => room._count.items === 0);
+    // The answer names a gap the person can close, so each room carries its own add action (the create form opens with that room
+    // chosen); a viewer gets an explicit empty declaration and the reason instead of a silently missing button (review 2026-12-16).
+    const canAddItems = access.role !== HouseholdRole.VIEWER;
     const roomBlocks: AskPresentationBlock[] = empty.length ? [{
       type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: 'Empty rooms',
-      description: 'Open any room to add items to it.',
+      description: canAddItems ? 'Choose a room to add its first item.' : INVENTORY_ADD_ROLE_NOTE,
       presentation: { pattern: 'ROOM_MAP', focused: true },
       sections: [{
         id: 'rooms', title: 'Empty rooms', count: empty.length,
@@ -421,6 +424,7 @@ async function inventoryLookupCore(
           floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
           countLabel: 'No items yet',
           meta: [String(room.type ?? '').toLowerCase().replace(/_/g, ' '), 'No items yet'].filter(Boolean),
+          actions: canAddItems ? [inventoryAddItemToRoomRowAction(true)] : [],
         })),
       }],
       actions: [],
@@ -439,7 +443,9 @@ async function inventoryLookupCore(
           ? 'Add rooms first to organize items around your home.'
           : empty.length === 0
             ? 'Every room has at least one item saved. Whole-home systems aren’t counted as a room.'
-            : 'Open any room below to add items. Whole-home systems aren’t counted as a room.',
+            : canAddItems
+              ? 'Choose a room below to add its first item. Whole-home systems aren’t counted as a room.'
+              : `${INVENTORY_ADD_ROLE_NOTE} Whole-home systems aren’t counted as a room.`,
         tone: 'DEFAULT', actions: [],
       }, ...roomBlocks], suggestions: [],
     };
@@ -452,6 +458,7 @@ async function inventoryLookupCore(
     });
     const wholeHomeCount = allItems.filter((item) => !item.roomId).length;
     const emptyCount = rooms.filter((room) => room._count.items === 0).length;
+    const canAddItems = access.role !== HouseholdRole.VIEWER;
     const roomBlocks: AskPresentationBlock[] = rooms.length ? [{
       type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: 'Items by room',
       description: 'Select any room to see what’s inside.',
@@ -463,6 +470,7 @@ async function inventoryLookupCore(
           floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
           countLabel: room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`,
           meta: [String(room.type ?? '').toLowerCase().replace(/_/g, ' '), room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`].filter(Boolean),
+          actions: canAddItems ? [inventoryAddItemToRoomRowAction(room._count.items === 0)] : [],
         })),
       }],
       actions: [],
@@ -490,9 +498,10 @@ async function inventoryLookupCore(
     });
     const minimum = rooms.length ? Math.min(...rooms.map((room) => room._count.items)) : 0;
     const fewest = rooms.filter((room) => room._count.items === minimum);
+    const canAddItems = access.role !== HouseholdRole.VIEWER;
     const roomBlocks: AskPresentationBlock[] = fewest.length ? [{
       type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: fewest.length === 1 ? 'Room with fewest items' : 'Rooms tied for fewest items',
-      description: 'Open any room to see or add items.',
+      description: canAddItems ? 'Open any room to see or add items.' : `Open any room to see its items. ${INVENTORY_ADD_ROLE_NOTE}`,
       presentation: { pattern: 'ROOM_MAP', focused: true },
       sections: [{
         id: 'rooms', title: 'Rooms', count: fewest.length,
@@ -501,6 +510,7 @@ async function inventoryLookupCore(
           floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
           countLabel: room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`,
           meta: [String(room.type ?? '').toLowerCase().replace(/_/g, ' '), room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`].filter(Boolean),
+          actions: canAddItems ? [inventoryAddItemToRoomRowAction(room._count.items === 0)] : [],
         })),
       }],
       actions: [],

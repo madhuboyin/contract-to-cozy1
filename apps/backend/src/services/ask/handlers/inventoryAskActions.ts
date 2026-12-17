@@ -24,3 +24,14 @@ export const inventoryAddAnotherToRoomAction = (roomName: string) => ({
   id: 'add-inventory-item-to-room', label: `Add another item to the ${roomName}`.slice(0, 80), interactionType: 'START_WORKFLOW' as const,
   message: `Add an item to the ${roomName}`, operationId: 'INVENTORY_ITEM_CREATE', style: 'SECONDARY' as const,
 });
+
+// A room row's own "add an item here" action (review 2026-12-16). Declared explicitly on each room a contributor or owner can add to, never
+// inferred from the room's rename actions: adding inventory and correcting a room are separate. The row's entity (INVENTORY_ROOM + its id)
+// travels with the press, so the create handler opens the form with that room already chosen. Row actions cannot be START_WORKFLOW.
+export const inventoryAddItemToRoomRowAction = (empty: boolean) => ({
+  id: 'add-inventory-item', label: empty ? 'Add first item' : 'Add an item', interactionType: 'CONVERSATION_CONTINUE' as const,
+  message: INVENTORY_ADD_MESSAGE, operationId: 'INVENTORY_ITEM_CREATE', style: 'PRIMARY' as const,
+});
+
+// What a viewer sees in place of the add action: who can add, so the missing button is explained rather than silently absent.
+export const INVENTORY_ADD_ROLE_NOTE = 'Only an owner or contributor can add items.';

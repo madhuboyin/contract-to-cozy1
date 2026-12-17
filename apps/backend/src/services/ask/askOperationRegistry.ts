@@ -1,4 +1,5 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
+import { ROOM_SUMMARY_PATTERN } from './support/roomSummaryIntent';
 import { isPurchaseDateRequest } from './support/purchaseDateSeed';
 import { isHabitUpdateRequest } from './support/habitUpdateSeed';
 import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roomRenameSeed';
@@ -1510,7 +1511,8 @@ const propertyAreaCaptureCommandPattern = /^\s*fill in the missing (?:core prope
 // cannot fall through semantic routing and be replaced by a clarification.
 // Rooms a homeowner names in a question ("the kitchen", "my master bed room"). Used to scope item and colour questions to a room.
 const ROOM_NAME = '(?:(?:master|primary|main|guest|spare|kids?)\\s+)?(?:bed\\s?rooms?|bath\\s?rooms?|kitchen|living\\s+room|dining\\s+room|laundry(?:\\s+room)?|garage|basement|attic|(?:home\\s+)?office|den|nursery|study|cellar|loft|workshop|shed|play\\s?room|media\\s+room|game\\s+room|bonus\\s+room|utility\\s+room|family\\s+room|guest\\s+room|kids?\\s+room|hallway|pantry|mudroom|sunroom|closet|patio|porch)';
-const roomSummaryPattern = /\b(?:show|list|view|see|review)\b.{0,30}\b(?:my|our|the|this)?\s*rooms?\b|\b(?:what|which)\s+rooms?\s+(?:do\s+(?:i|we)\s+have|are\s+(?:in|recorded\s+(?:in|for))\s+(?:my|our|this|the)\s+(?:home|house|property))\b|\bhow many rooms?\b.{0,35}\b(?:my|our|the|this)?\s*(?:home|house|property)?\b/i;
+// One shared definition with the Property Summary handler (support/roomSummaryIntent.ts), so routing and answering cannot diverge.
+const roomSummaryPattern = ROOM_SUMMARY_PATTERN;
 const PROPERTY_COMPLETENESS_PATTERNS = [
   /\b(?:pending|missing|incomplete|unfilled|outstanding|remaining)\b.{0,50}\b(?:details|information|info|facts|fields|records?)\b.{0,60}\b(?:home|house|property|profile|record)\b/i,
   /\b(?:details|information|info|facts|fields|records?)\b.{0,45}\b(?:missing|incomplete|unfilled|outstanding|remaining|need(?:s|ed)? (?:to be )?(?:added|filled|completed|verified))\b.{0,60}\b(?:home|house|property|profile|record)\b/i,

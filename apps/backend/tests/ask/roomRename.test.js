@@ -57,6 +57,8 @@ test('name uniqueness is checked in propose-edit and confirm; rename action is c
   assert.match(body('async function editRoomRenameConfirmation(', 'const EDIT_CONFIRMATION_HANDLERS'), /roomCorrectionValueError\(/);
   assert.match(body('async function roomCorrectionValueError(', 'function roomCorrectionNormalized('), /roomRenameNameError\(/, 'the name field still uses the uniqueness check');
   assert.match(body('function roomRenameItemActions(', 'function roomRenameConfirmation('), /if \(!canManage\) return undefined;/);
-  assert.match(source, /actions: roomRenameItemActions\(access\.role !== HouseholdRole\.VIEWER\)/);
+  // The rooms producer: a contributor or owner gets the add-item action (declared on its own, review 2026-12-16) and the corrections; a viewer gets none.
+  assert.match(source, /actions: canManageRooms \? \[inventoryAddItemToRoomRowAction\([^)]*\), \.\.\.\(roomRenameItemActions\(true\) \?\? \[\]\)\] : \[\]/);
+  assert.match(source, /const canManageRooms = access\.role !== HouseholdRole\.VIEWER;/);
   assert.match(source, /ROOM_RENAME: editRoomRenameConfirmation/);
 });

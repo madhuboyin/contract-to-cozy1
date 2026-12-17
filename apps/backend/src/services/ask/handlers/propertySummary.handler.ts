@@ -20,6 +20,8 @@ import { humanDate } from '../askFormatting';
 import { answerableUnmetFacts, AREA_CAPTURE_MESSAGES, areaCaptureProgress, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
 import { ROOM_ADD_MESSAGE, roomRenameItemActions } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_ADD_MESSAGE } from '../handlers/inventory.handler';
+import { INVENTORY_ADD_ROLE_NOTE, inventoryAddItemToRoomRowAction } from '../handlers/inventoryAskActions';
+import { isRoomSummaryRequest } from '../support/roomSummaryIntent';
 import { roomMapFacts } from '../support/roomMap';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 
@@ -186,7 +188,7 @@ export function recordOverviewDirections(attention: boolean) {
 
 async function propertySummaryResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const completenessFocus = isPropertyCompletenessRequest(message);
-  const roomFocus = /\b(?:show|list|view|see|review)\b.{0,35}\b(?:my|our|the|this)?\s*(?:home|house|property)?\b.{0,20}\brooms?\b|\b(?:show|list|view|see|review)\b.{0,35}\brooms?\b|\b(?:home|house|property)\b.{0,20}\bby room\b/i.test(message);
+  const roomFocus = isRoomSummaryRequest(message);
   const completeRecordFocus = isCompleteHomeRecordRequest(message);
   const [access, overview, evaluation, property] = await Promise.all([
     ensurePropertyAccess(userId, propertyId),
@@ -279,7 +281,9 @@ async function propertySummaryResult(userId: string, propertyId: string, message
       : `Here's the short version of ${propertyName}`,
     body: roomFocus
       ? rooms
-        ? 'Select a room to see the items recorded there.'
+        ? access.role === HouseholdRole.VIEWER
+          ? `Select a room to see the items recorded there. ${INVENTORY_ADD_ROLE_NOTE}`
+          : 'Select a room to see its items, or add the first item to an empty room.'
         : 'Room details are temporarily unavailable for this home.'
       : completenessFocus
       ? `${completenessBody} This percentage covers governed property details; the broader Living Home Record also includes rooms, systems and inventory, documents, warranties, household access and home history.`
@@ -364,7 +368,9 @@ async function propertySummaryResult(userId: string, propertyId: string, message
           items: rooms.items.slice(0, 50).map((room) => {
             const facts = roomMapFacts(room._count);
             return {
-              id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', href: null, status: null, actions: roomRenameItemActions(access.role !== HouseholdRole.VIEWER),
+              id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', href: null, status: null, // Adding an item and correcting the room are separate declarations (review 2026-12-16); a viewer's
+              // empty list is explicit, so the room detail can say who can add instead of hiding the button silently.
+              actions: canManageRooms ? [inventoryAddItemToRoomRowAction(!room._count?.items), ...(roomRenameItemActions(true) ?? [])] : [],
               floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
               countLabel: facts.countLabel,
               ...(facts.badgeLabel ? { badgeLabel: facts.badgeLabel, tone: 'CAUTION' as const } : {}),

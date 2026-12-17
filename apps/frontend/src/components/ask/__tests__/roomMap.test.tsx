@@ -18,9 +18,11 @@ const mockedGetRoomInsights = getRoomInsights as jest.MockedFunction<typeof getR
 
 type Block = Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>;
 const rename = { id: 'rename-room', label: 'Rename room', message: 'Rename this room.', style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'ROOM_RENAME' };
+// Adding an item is its own server declaration on the room (review 2026-12-16), never inferred from the rename action.
+const addItem = (label = 'Add an item') => ({ id: 'add-inventory-item', label, message: 'Add an item to my home inventory.', style: 'PRIMARY' as const, interactionType: 'CONVERSATION_CONTINUE' as const, operationId: 'INVENTORY_ITEM_CREATE' });
 const room = (id: string, title: string, floorLevel: number | null, countLabel: string, badgeLabel?: string) => ({
   id, title, entityType: 'INVENTORY_ROOM', description: null, status: null, href: null, floorLevel, countLabel,
-  ...(badgeLabel ? { badgeLabel, tone: 'CAUTION' as const } : {}), meta: [title, countLabel, ...(badgeLabel ? [badgeLabel] : []), 'Updated Sep 1, 2026'], actions: [rename],
+  ...(badgeLabel ? { badgeLabel, tone: 'CAUTION' as const } : {}), meta: [title, countLabel, ...(badgeLabel ? [badgeLabel] : []), 'Updated Sep 1, 2026'], actions: [addItem(), rename],
 });
 const block: Block = {
   type: 'GROUPED_LIST', id: 'property-rooms', title: 'Rooms', filters: [], presentation: { pattern: 'ROOM_MAP' },
@@ -164,7 +166,7 @@ test('the focused room answer removes duplicate chrome and keeps room and add ac
   await waitFor(() => expect(document.querySelector('[data-inline-room-detail]')).toBeInTheDocument());
   const detail = document.querySelector('[data-inline-room-detail]') as HTMLElement;
   expect(await within(detail).findByText('Oven Range')).toBeInTheDocument();
-  fireEvent.click(within(detail).getByRole('button', { name: 'Add an item' }));
+  fireEvent.click(within(detail).getByRole('button', { name: 'Add an item to Kitchen' }));
   expect(onAction).toHaveBeenCalledWith('INVENTORY_ROOM', 'kitchen', 'Add an item to my home inventory.', 'INVENTORY_ITEM_CREATE', 'CONVERSATION_CONTINUE');
 });
 
@@ -182,4 +184,54 @@ test('the Room map / List switch keeps the rooms component: the list shows the c
   expect(container.querySelector('[data-display-pattern="room_map"]')).toBeInTheDocument();
   await waitFor(() => expect(container.querySelector('[data-inline-room-detail]')).toBeInTheDocument());
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+// Review 2026-12-16: "Which rooms have no items?" told the person to open a room to add items, and the opened room offered no way to.
+const emptyRoom = (id: string, title: string, actions: Block['sections'][number]['items'][number]['actions']) => ({
+  id, title, entityType: 'INVENTORY_ROOM', description: null, status: null, href: null, floorLevel: null, countLabel: 'No items yet', meta: [title, 'No items yet'], actions,
+});
+const emptyRoomsBlock = (actions: Block['sections'][number]['items'][number]['actions']): Block => ({
+  type: 'GROUPED_LIST', id: 'property-rooms', title: 'Empty rooms', filters: [], presentation: { pattern: 'ROOM_MAP', focused: true },
+  description: 'Choose a room to add its first item.',
+  sections: [{ id: 'rooms', title: 'Empty rooms', count: 1, items: [emptyRoom('office', 'Home Office', actions)] }],
+  actions: [],
+});
+const emptyOffice = (): RoomInsightsDTO => ({ ...canonicalRoom(), room: { id: 'office', name: 'Home Office', type: 'OFFICE', profile: null }, stats: { ...canonicalRoom().stats, itemCount: 0 }, items: [] });
+
+test('an empty room a contributor can add to offers "Add first item" on its tile and a room-prefilled add inside its detail', async () => {
+  mockedGetRoomInsights.mockResolvedValueOnce(emptyOffice());
+  const onAction = jest.fn();
+  render(<RoomResultList block={emptyRoomsBlock([addItem('Add first item')])} propertyId="home" onAction={onAction} onAccessLost={() => {}} link={(href, content) => <a href={href}>{content}</a>} layout="MAP" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add first item to Home Office' }));
+  expect(onAction).toHaveBeenLastCalledWith('INVENTORY_ROOM', 'office', 'Add an item to my home inventory.', 'INVENTORY_ITEM_CREATE', 'CONVERSATION_CONTINUE');
+
+  fireEvent.click(screen.getByRole('button', { name: /^Home Office/ }));
+  await waitFor(() => expect(document.querySelector('[data-inline-room-detail]')).toBeInTheDocument());
+  const detail = document.querySelector('[data-inline-room-detail]') as HTMLElement;
+  fireEvent.click(await within(detail).findByRole('button', { name: 'Add the first item to Home Office' }));
+  expect(onAction).toHaveBeenLastCalledWith('INVENTORY_ROOM', 'office', 'Add an item to my home inventory.', 'INVENTORY_ITEM_CREATE', 'CONVERSATION_CONTINUE');
+  expect(within(detail).queryByText('Room settings')).not.toBeInTheDocument();
+  expect(within(detail).queryByText(/Only an owner or contributor/)).not.toBeInTheDocument();
+});
+
+test('a viewer sees why an empty room cannot be added to, instead of a silently missing button', async () => {
+  mockedGetRoomInsights.mockResolvedValueOnce(emptyOffice());
+  render(<RoomResultList block={emptyRoomsBlock([])} propertyId="home" onAction={jest.fn()} onAccessLost={() => {}} link={(href, content) => <a href={href}>{content}</a>} layout="MAP" />);
+  expect(screen.queryByRole('button', { name: /Add first item/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Home Office/ }));
+  await waitFor(() => expect(document.querySelector('[data-inline-room-detail]')).toBeInTheDocument());
+  const detail = document.querySelector('[data-inline-room-detail]') as HTMLElement;
+  expect(await within(detail).findByText('Only an owner or contributor can add items.')).toBeInTheDocument();
+  expect(within(detail).queryByRole('button', { name: /Add/ })).not.toBeInTheDocument();
+});
+
+test('room corrections alone never grant the add-item button', async () => {
+  mockedGetRoomInsights.mockResolvedValueOnce(emptyOffice());
+  render(<RoomResultList block={emptyRoomsBlock([rename])} propertyId="home" onAction={jest.fn()} onAccessLost={() => {}} link={(href, content) => <a href={href}>{content}</a>} layout="MAP" />);
+  fireEvent.click(screen.getByRole('button', { name: /^Home Office/ }));
+  await waitFor(() => expect(document.querySelector('[data-inline-room-detail]')).toBeInTheDocument());
+  const detail = document.querySelector('[data-inline-room-detail]') as HTMLElement;
+  expect(await within(detail).findByText('Room settings')).toBeInTheDocument();
+  expect(within(detail).queryByRole('button', { name: /Add .*item/ })).not.toBeInTheDocument();
 });

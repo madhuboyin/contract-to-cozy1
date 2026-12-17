@@ -36,16 +36,16 @@ describe('AnswerModeBadge for one part of a composed answer', () => {
 });
 
 describe('AnswerModeBadge freshness', () => {
-  it('shows the part’s own as-of date and says so to assistive technology', () => {
+  it('labels the part’s date as its oldest fact, in the trust line’s date format, and says so to assistive technology', () => {
     const { container } = render(<AnswerModeBadge mode="HOME_RECORD" asOf="2026-10-02T10:00:00.000Z" />);
-    expect(container.textContent).toContain('From your home record · as of ');
-    expect(container.textContent).toContain('The evidence for this part is as of ');
+    expect(container.textContent).toContain('From your home record · oldest fact Oct 2, 2026');
+    expect(container.textContent).toContain('The oldest evidence for this part is from Oct 2, 2026.');
   });
 
   it('shows no date when none is known, never substituting another time', () => {
     for (const asOf of [null, undefined, 'not a date']) {
       const { container, unmount } = render(<AnswerModeBadge mode="ESTIMATE" asOf={asOf} />);
-      expect(container.textContent).not.toMatch(/as of/);
+      expect(container.textContent).not.toMatch(/as of|oldest fact/);
       unmount();
     }
   });

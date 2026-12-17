@@ -29,6 +29,9 @@ function label(value: string | null | undefined): string {
   return value ? value.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase()) : 'Not recorded';
 }
 
+// The operation of a room row's own "add an item here" action, as the server declares it.
+const ROOM_ADD_ITEM_OPERATION = 'INVENTORY_ITEM_CREATE';
+
 type RoomItemActionHandler = (entityType: string | null | undefined, entityId: string, message: string, operationId: string, interactionType: AskItemActionInteractionType, documentId?: string) => void;
 
 function roomInventoryItem(item: RoomInsightsDTO['items'][number], canManage: boolean): InventoryAskItem {
@@ -94,7 +97,12 @@ function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onActi
     if (!loading) headingRef.current?.focus();
   }, [loading]);
 
-  const canManageItems = Boolean(onAction && fallbackItem.actions !== undefined);
+  // Review 2026-12-16: the right to add an item is its own server declaration (INVENTORY_ITEM_CREATE on the room row), never inferred
+  // from unrelated room-correction actions. An explicitly empty declaration means a viewer: say who can add instead of hiding it silently.
+  const addItemAction = fallbackItem.actions?.find((action) => action.operationId === ROOM_ADD_ITEM_OPERATION);
+  const roomSettingsActions = (fallbackItem.actions ?? []).filter((action) => action.operationId !== ROOM_ADD_ITEM_OPERATION);
+  const canManageItems = Boolean(onAction && addItemAction);
+  const declaredReadOnly = fallbackItem.actions !== undefined && fallbackItem.actions.length === 0;
   const itemAction: InventoryItemActionHandler | undefined = onAction;
 
   if (detailItem) return <InventoryItemDetail itemId={detailItem.id} expectedPropertyId={expectedPropertyId} fallbackItem={detailItem} disabled={disabled} onAction={itemAction} onAccessLost={onAccessLost} onClose={() => setDetailItem(null)} backLabel={`Back to ${room?.room.name ?? fallbackItem.title}`} />;
@@ -126,20 +134,21 @@ function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onActi
         </ul> : <p className="mt-2 text-sm text-slate-500">No items are recorded in this room yet.</p>}
         {room.itemsTruncated && <p className="mt-2 text-xs text-slate-500">Showing the first 20 of {room.stats.itemCount} items. Open the full room record below to see every item.</p>}
       </div>
-      {onAction && (fallbackItem.actions?.length ?? 0) > 0 && (
+      {declaredReadOnly && <p className="mt-3 flex items-center gap-1.5 text-sm text-slate-600" data-room-add-role-note=""><LockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" />Only an owner or contributor can add items.</p>}
+      {onAction && (addItemAction || roomSettingsActions.length > 0) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" disabled={disabled} onClick={() => onAction('INVENTORY_ROOM', roomId, 'Add an item to my home inventory.', 'INVENTORY_ITEM_CREATE', 'CONVERSATION_CONTINUE')}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />Add an item</button>
-          <details className="relative">
+          {addItemAction && <button type="button" disabled={disabled} onClick={() => onAction(fallbackItem.entityType, fallbackItem.id, addItemAction.message, addItemAction.operationId, addItemAction.interactionType)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{room.stats.itemCount === 0 ? 'Add the first item' : 'Add an item'} to {room.room.name}</button>}
+          {roomSettingsActions.length > 0 && <details className="relative">
             <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
               Room settings
             </summary>
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Corrections for ${room.room.name}`}>
-              {fallbackItem.actions!.map((action) => <button key={action.id} type="button" disabled={disabled}
+              {roomSettingsActions.map((action) => <button key={action.id} type="button" disabled={disabled}
                 className="min-h-8 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 onClick={() => onAction(fallbackItem.entityType, fallbackItem.id, action.message, action.operationId, action.interactionType)}>{action.label}<span className="sr-only"> for {room.room.name}</span></button>)}
             </div>
-          </details>
+          </details>}
         </div>
       )}
     </>}
@@ -204,6 +213,11 @@ export function RoomResultList({ block, propertyId, disabled, onAction, onAccess
               {item.status && <span className="text-xs text-slate-600">{item.status.replace(/_/g, ' ')}</span>}
             </div>
             <p className="mt-0.5 text-xs text-slate-600">{item.countLabel ?? 'Item count unavailable'}{item.badgeLabel ? ` · ${item.badgeLabel}` : ''}</p>
+            {(() => {
+              const add = onAction ? item.actions?.find((action) => action.operationId === ROOM_ADD_ITEM_OPERATION) : undefined;
+              return add ? <button type="button" disabled={disabled} onClick={() => onAction?.(item.entityType, item.id, add.message, add.operationId, add.interactionType)}
+                className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-teal-800 hover:underline disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{add.label}<span className="sr-only"> to {item.title}</span></button> : null;
+            })()}
           </li>;
         })}
       </ul>
