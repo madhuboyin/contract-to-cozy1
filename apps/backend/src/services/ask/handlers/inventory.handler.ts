@@ -486,18 +486,38 @@ async function inventoryLookupCore(
   if (fewestRoomFocus) {
     const rooms = await prisma.inventoryRoom.findMany({
       where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
+      select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } }, take: 200,
     });
     const minimum = rooms.length ? Math.min(...rooms.map((room) => room._count.items)) : 0;
     const fewest = rooms.filter((room) => room._count.items === minimum);
+    const roomBlocks: AskPresentationBlock[] = fewest.length ? [{
+      type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: fewest.length === 1 ? 'Room with fewest items' : 'Rooms tied for fewest items',
+      description: 'Open any room to see or add items.',
+      presentation: { pattern: 'ROOM_MAP', focused: true },
+      sections: [{
+        id: 'rooms', title: 'Rooms', count: fewest.length,
+        items: fewest.slice(0, 50).map((room) => ({
+          id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', href: null, status: null,
+          floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
+          countLabel: room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`,
+          meta: [String(room.type ?? '').toLowerCase().replace(/_/g, ' '), room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`].filter(Boolean),
+        })),
+      }],
+      actions: [],
+    } as AskPresentationBlock] : [];
     return {
       status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_MINIMUM_COUNT', contextVersion: recordVersion,
+      calculationProvenance: 'AUTHORITATIVE_ONLY',
       blocks: [{
         type: 'SUMMARY', id: 'inventory-room-minimum',
-        title: fewest.length ? `${fewest.map((room) => room.name).join(', ')} ${fewest.length === 1 ? 'has' : 'have'} the fewest recorded items` : 'No rooms are recorded',
-        body: fewest.length ? `${fewest.map((room) => room.name).join(', ')} ${fewest.length === 1 ? 'has' : 'each have'} ${minimum} recorded inventory item${minimum === 1 ? '' : 's'}. This compares all ${rooms.length} recorded rooms and includes empty rooms.` : 'Add a room before comparing room inventory counts.',
+        title: !fewest.length
+          ? 'No rooms saved yet'
+          : fewest.length === 1
+            ? `${fewest[0].name} has the fewest items (${minimum})`
+            : `${fewest.length} rooms are tied with the fewest items (${minimum} each)`,
+        body: fewest.length ? `Compared all ${rooms.length} rooms (including empty rooms). Open any room below to add items.` : 'Add rooms first to compare room counts.',
         tone: 'DEFAULT', actions: [],
-      }], suggestions: [],
+      }, ...roomBlocks], suggestions: [],
     };
   }
 
@@ -519,8 +539,8 @@ async function inventoryLookupCore(
         body: none
           ? `None of your ${allItems.length} items has a purchase price or replacement cost recorded, so I can’t total their value. Add a cost to an item to include it.`
           : [
-            replacement.length ? `Replacement cost is recorded for ${replacement.length} of ${allItems.length} items, totalling ${dollars(sum(replacement))}.` : null,
-            purchase.length ? `Purchase price is recorded for ${purchase.length} of ${allItems.length} items, totalling ${dollars(sum(purchase))}.` : null,
+            replacement.length ? `Replacement cost is saved for ${replacement.length} of ${allItems.length} items, totaling ${dollars(sum(replacement))}.` : null,
+            purchase.length ? `Purchase price is saved for ${purchase.length} of ${allItems.length} items, totaling ${dollars(sum(purchase))}.` : null,
             'Items with no cost recorded are not included, so the true value is higher.',
           ].filter(Boolean).join(' '),
         tone: none ? 'CAUTION' : 'DEFAULT', actions: [inventoryShowAllAction('SECONDARY')],
@@ -533,7 +553,7 @@ async function inventoryLookupCore(
     return {
       status: 'NEEDS_CLARIFICATION', reasonCode: 'INVENTORY_VALUE_THRESHOLD_REQUIRED', contextVersion: recordVersion,
       ...durableFreeTextClarification('INVENTORY_LOOKUP', 'What recorded dollar amount should count as expensive? For example, “items over $1,000 in the basement”.'),
-      blocks: [{ type: 'SUMMARY', id: 'inventory-value-threshold', title: 'What should count as expensive?', body: 'Give a dollar threshold so Ask can filter recorded costs without inventing a definition. Items with no recorded cost will be identified as not judged.', tone: 'DEFAULT', actions: [] }], suggestions: [],
+      blocks: [{ type: 'SUMMARY', id: 'inventory-value-threshold', title: 'What should count as expensive?', body: 'Give a dollar amount (for example, “items over $1,000 in the basement”) so Cozy can filter by your saved item costs.', tone: 'DEFAULT', actions: [] }], suggestions: [],
     };
   }
 
@@ -607,8 +627,8 @@ async function inventoryLookupCore(
       parameters: { viewState: buildInventoryViewState(priorViewState, refinement.status, refinement.category, ordering) },
       blocks: [{
         type: 'SUMMARY', id: 'inventory-summary', title: 'No inventory records match these filters', headline: 'No items match these filters.',
-        supportLine: `This home has ${allItems.length} visible inventory item${allItems.length === 1 ? '' : 's'}. Widen or clear a filter to see them.`,
-        body: `This home has ${allItems.length} visible inventory item${allItems.length === 1 ? '' : 's'}, but none match the selected filters.`, tone: 'DEFAULT',
+        supportLine: `This home has ${allItems.length} item${allItems.length === 1 ? '' : 's'}. Clear or adjust a filter to see them.`,
+        body: `This home has ${allItems.length} item${allItems.length === 1 ? '' : 's'}, but none match the selected filters.`, tone: 'DEFAULT',
         actions: [],
       }, {
         type: 'GROUPED_LIST', id: 'inventory-results',
@@ -685,32 +705,8 @@ async function inventoryLookupCore(
 
   // A refined list stays a list even at one row, so its chips (and the way back) never disappear.
   const selectedItem = !refinement && !fieldFilter && matches.length === 1 ? matches[0] : null;
-  const lifecycleEvaluation = selectedItem
-    ? await evaluateFeatureContext(propertyId, userId, {
-      featureKey: 'REPAIR_REPLACE', operationKey: 'RUN_ANALYSIS', operationInput: { inventoryItemId: selectedItem.id },
-    })
-    : null;
-  const activeRequirement = lifecycleEvaluation?.requirements[0];
-  const captureSupported = activeRequirement
-    && access.role !== HouseholdRole.VIEWER
-    && activeRequirement.capture.actionKey !== 'PERMISSION_REQUIRED'
-    && activeRequirement.capture.inputSchema.type !== 'RELATIONAL_SELECT_CREATE';
-  const captureRequests: AskCaptureRequest[] = captureSupported && lifecycleEvaluation ? [{
-    requirementId: activeRequirement.requirementId,
-    captureKey: activeRequirement.capture.captureKey,
-    classification: activeRequirement.classification,
-    state: activeRequirement.state,
-    title: activeRequirement.capture.title,
-    question: activeRequirement.capture.question,
-    helpText: activeRequirement.capture.helpText ?? null,
-    inputSchema: activeRequirement.capture.inputSchema,
-    ...(activeRequirement.currentAnswer === undefined ? {} : { currentAnswer: activeRequirement.currentAnswer }),
-    allowNotSure: activeRequirement.capture.allowNotSure,
-    sensitivity: activeRequirement.capture.sensitivity,
-    destinationLabel: 'Saved to this item’s Home Record',
-    confirmationText: null,
-    expectedContextVersion: lifecycleEvaluation.contextVersion,
-  }] : [];
+  // Keep simple item lookups clean and scannable (the item card already offers Complete this item and inline detail without dumping an unrequested lifecycle form).
+  const captureRequests: AskCaptureRequest[] = [];
 
   const shown = matches.slice(0, MAX_RESULT_ITEMS);
   // The answer-trust contract (askInventoryIntent) keys the list title on the words of THIS question, so a chip like "Only show HVAC
@@ -876,7 +872,7 @@ async function inventoryLookupCore(
   return {
     status: captureRequests.length || (selectedItem ? inventoryMissingFacts(selectedItem).length > 0 : false) ? 'READY_WITH_LIMITATIONS' : 'ANSWERED',
     reasonCode: captureRequests.length ? 'INVENTORY_LIFECYCLE_CONTEXT_OPTIONAL' : selectedItem && inventoryMissingFacts(selectedItem).length ? 'INVENTORY_RECORD_INCOMPLETE' : undefined,
-    contextVersion: lifecycleEvaluation?.contextVersion ?? recordVersion,
+    contextVersion: recordVersion,
     parameters: viewState ? { viewState } : selectedItem ? { inventoryItemId: selectedItem.id } : undefined,
     captureRequests,
     blocks,
@@ -1638,8 +1634,8 @@ export async function inventoryCreateContextVersion(propertyId: string): Promise
 function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id: string; name: string }>, entered?: Partial<InventoryCreateInput>): AskCaptureRequest {
   return {
     requirementId: 'inventory-create-inputs', captureKey: INVENTORY_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: 'Add an item', question: 'Which item would you like to add to your home inventory?',
-    helpText: 'Add the details you know now; only the item name, category and location are required. Warranty, insurance and documents can be linked after the item is added. You will review everything before it is saved.',
+    title: 'Add an item', question: 'Which item would you like to add?',
+    helpText: 'Only name, category, and room are required. You’ll review everything before it’s added.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'name', label: 'Item name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
       { key: 'category', label: 'Category', required: true, inputSchema: { type: 'SINGLE_SELECT', options: INVENTORY_CATEGORY_VALUES.map((value) => ({ label: inventoryCategoryLabel(value), value })) } },
@@ -1655,7 +1651,7 @@ function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id
       { key: 'notes', label: 'Notes', helpText: 'Optional purchase, condition, service or warranty notes.', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
     ] },
     currentAnswer: { name: entered?.name ?? null, category: entered?.category ?? null, roomId: entered?.roomId ?? null, brand: entered?.brand ?? null, model: entered?.model ?? null, condition: entered?.condition ?? null, serialNo: entered?.serialNo ?? null, purchasedOn: entered?.purchasedOn ? { precision: 'EXACT_DATE', value: entered.purchasedOn } : null, lastServicedOn: entered?.lastServicedOn ? { precision: 'EXACT_DATE', value: entered.lastServicedOn } : null, purchaseCostUsd: entered?.purchaseCostUsd ?? null, replacementCostUsd: entered?.replacementCostUsd ?? null, notes: entered?.notes ?? null },
-    allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this item; nothing is added until you confirm', confirmationText: null,
+    allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

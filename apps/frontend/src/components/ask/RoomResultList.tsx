@@ -126,13 +126,22 @@ function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onActi
         </ul> : <p className="mt-2 text-sm text-slate-500">No items are recorded in this room yet.</p>}
         {room.itemsTruncated && <p className="mt-2 text-xs text-slate-500">Showing the first 20 of {room.stats.itemCount} items. Open the full room record below to see every item.</p>}
       </div>
-      {onAction && (fallbackItem.actions?.length ?? 0) > 0 && <button type="button" disabled={disabled} onClick={() => onAction('INVENTORY_ROOM', roomId, 'Add an item to my home inventory.', 'INVENTORY_ITEM_CREATE', 'CONVERSATION_CONTINUE')}
-        className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-semibold text-teal-800 disabled:opacity-50"><Plus className="h-4 w-4" aria-hidden="true" />Add an item</button>}
-      {onAction && (fallbackItem.actions?.length ?? 0) > 0 && <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={`Corrections for ${room.room.name}`}>
-        {fallbackItem.actions!.map((action) => <button key={action.id} type="button" disabled={disabled}
-          className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
-          onClick={() => onAction(fallbackItem.entityType, fallbackItem.id, action.message, action.operationId, action.interactionType)}>{action.label}<span className="sr-only"> for {room.room.name}</span></button>)}
-      </div>}
+      {onAction && (fallbackItem.actions?.length ?? 0) > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" disabled={disabled} onClick={() => onAction('INVENTORY_ROOM', roomId, 'Add an item to my home inventory.', 'INVENTORY_ITEM_CREATE', 'CONVERSATION_CONTINUE')}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />Add an item</button>
+          <details className="relative">
+            <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              Room settings
+            </summary>
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Corrections for ${room.room.name}`}>
+              {fallbackItem.actions!.map((action) => <button key={action.id} type="button" disabled={disabled}
+                className="min-h-8 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                onClick={() => onAction(fallbackItem.entityType, fallbackItem.id, action.message, action.operationId, action.interactionType)}>{action.label}<span className="sr-only"> for {room.room.name}</span></button>)}
+            </div>
+          </details>
+        </div>
+      )}
     </>}
   </aside>;
 }

@@ -1041,15 +1041,15 @@ export const roomCreateContextVersion = (propertyId: string): string => createHa
 function roomCreateCaptureRequest(contextVersion: string, entered?: Partial<RoomCreateInput>): AskCaptureRequest {
   return {
     requirementId: 'room-create-inputs', captureKey: ROOM_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: 'Add a room', question: 'Which room would you like to add to your home record?',
-    helpText: 'Give the room a name that is not already used. The floor level is optional. You will review everything before it is added.',
+    title: 'Add a room', question: 'Which room would you like to add?',
+    helpText: 'Floor level is optional. You’ll review everything before it’s added.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'type', label: 'Room type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: ROOM_TYPE_VALUES.map((value) => ({ label: roomTypeLabel(value), value })) } },
       { key: 'name', label: 'Room name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
-      { key: 'floorLevel', label: 'Floor level', helpText: 'Optional: 0 is the ground floor, -1 a basement.', required: false, inputSchema: { type: 'INTEGER', min: -5, max: 50 } },
+      { key: 'floorLevel', label: 'Floor level', helpText: 'Optional: 0 is the ground floor, -1 is a basement.', required: false, inputSchema: { type: 'INTEGER', min: -5, max: 50 } },
     ] },
     currentAnswer: { type: entered?.type ?? null, name: entered?.name ?? null, floorLevel: entered?.floorLevel ?? null },
-    allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this room; nothing is added until you confirm', confirmationText: null,
+    allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }
@@ -1081,7 +1081,7 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'ROOM_NAME_ALREADY_USED', contextVersion,
       parameters: { sourceExecutionId },
-      blocks: [{ type: 'SUMMARY', id: 'room-create-name-used', title: `A room named "${clash.name}" already exists`, body: 'Choose a different name. Names are compared without regard to capital letters or extra spaces. Nothing has been added.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'room-create-name-used', title: `A room named "${clash.name}" already exists`, body: 'Choose a different name — nothing has been added yet.', tone: 'CAUTION', actions: [] }],
       captureRequests: [roomCreateCaptureRequest(contextVersion, suppliedInput)], suggestions: [],
     };
   }
@@ -1098,7 +1098,7 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
     confirmation: {
       confirmationId: `room-create-${createHash('sha256').update(`${propertyId}:${suppliedInput.name}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add the room "${suppliedInput.name}"?`,
-      description: basementConflict ? `${basementConflict} This adds the room to your home record and refreshes related coverage analysis; it does not change the home profile.` : 'This adds the room to your home record and refreshes related coverage analysis.',
+      description: basementConflict ? `${basementConflict} This adds the room to your home without changing your home profile.` : 'This adds the room to your home.',
       fields: [
         { label: 'Room name', value: suppliedInput.name }, { label: 'Type', value: roomTypeLabel(suppliedInput.type) },
         ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor level', value: roomFieldDisplay('floorLevel', String(suppliedInput.floorLevel)) }] : []),

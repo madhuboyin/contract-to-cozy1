@@ -260,23 +260,32 @@ async function dataPointQueryResult(userId: string, propertyId: string, role: st
   const detailBlocks: AskPresentationBlock[] = plan.shape === 'AGGREGATE' && plan.aggregate?.fn === 'COUNT'
     ? await coverageRecordDetailBlocks(userId, propertyId, t.entity)
     : [];
-  if (t.id === 'inventory' && plan.shape === 'AGGREGATE' && plan.aggregate?.fn === 'COUNT' && run.total > 0) {
+  if (t.id === 'inventory' && plan.shape === 'AGGREGATE' && run.total > 0) {
     const countItems = await prisma.inventoryItem.findMany({
       where: { propertyId, ...visibleInventoryItemWhere(), ...(applianceScoped ? { category: 'APPLIANCE' } : {}) },
-      select: { id: true, name: true, category: true, condition: true, brand: true, manufacturer: true, model: true, modelNumber: true, room: { select: { name: true } } },
+      select: { id: true, name: true, category: true, condition: true, brand: true, manufacturer: true, model: true, modelNumber: true, replacementCostCents: true, purchaseCostCents: true, room: { select: { name: true } } },
       orderBy: { name: 'asc' },
       take: 20,
     });
     if (countItems.length) {
       const humanCat = (cat: string) => cat === 'HVAC' ? 'HVAC' : cat === 'ROOF_EXTERIOR' ? 'Roof & exterior' : cat === 'SMART_HOME' ? 'Smart home' : cat.charAt(0) + cat.slice(1).toLowerCase().replace(/_/g, ' ');
+      const fmtDollars = (cents: number | null | undefined) => (typeof cents === 'number' && cents > 0 ? `$${Math.round(cents / 100).toLocaleString('en-US')}` : null);
+      const isCostAggregate = plan.aggregate?.fn !== 'COUNT' && (plan.aggregate?.field === 'replacementCost' || plan.aggregate?.field === 'purchaseCost');
       detailBlocks.push({
         type: 'GROUPED_LIST', id: 'inventory-results', title: applianceScoped ? 'Appliances' : 'Inventory items', filters: [], description: null,
         sections: [{
           id: 'items', title: applianceScoped ? 'Appliances' : 'Items', count: run.total,
-          items: countItems.map((item) => ({
-            id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', description: null, status: item.condition, href: null,
-            meta: [item.room?.name, humanCat(item.category), [item.brand ?? item.manufacturer, item.model ?? item.modelNumber].filter(Boolean).join(' ')].filter((v): v is string => Boolean(v)),
-          })),
+          items: countItems.map((item) => {
+            const costLabel = isCostAggregate
+              ? (plan.aggregate?.field === 'replacementCost'
+                ? (fmtDollars(item.replacementCostCents) ? `Replacement: ${fmtDollars(item.replacementCostCents)}` : 'Replacement cost not set')
+                : (fmtDollars(item.purchaseCostCents) ? `Purchase: ${fmtDollars(item.purchaseCostCents)}` : 'Purchase cost not set'))
+              : null;
+            return {
+              id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', description: null, status: item.condition, href: null,
+              meta: [item.room?.name, humanCat(item.category), costLabel, [item.brand ?? item.manufacturer, item.model ?? item.modelNumber].filter(Boolean).join(' ')].filter((v): v is string => Boolean(v)),
+            };
+          }),
         }],
         actions: [],
       } as AskPresentationBlock);
