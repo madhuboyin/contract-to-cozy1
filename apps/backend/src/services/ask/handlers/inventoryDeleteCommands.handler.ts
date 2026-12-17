@@ -62,17 +62,18 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 export function itemDeleteDisclosure(counts: ItemDeleteCounts): { description: string; fields: Array<{ label: string; value: string }> } {
   const n = (value?: number) => value ?? 0;
   const analyses = n(counts.coverageAnalyses) + n(counts.replaceRepairAnalyses) + n(counts.warrantyApplicabilities);
-  const fields = [
-    { label: 'Linked documents', value: n(counts.documents) ? `${n(counts.documents)}, kept in Home Records and unlinked` : 'None' },
-    { label: 'Warranties', value: n(counts.linkedWarranties) ? `${plural(n(counts.linkedWarranties), 'warranty', 'warranties')}, kept and unlinked from this item` : 'None' },
-    { label: 'Home Timeline history', value: n(counts.homeEvents) ? `${plural(n(counts.homeEvents), 'event')}, kept on the timeline and unlinked` : 'None' },
-    { label: 'Maintenance tasks', value: n(counts.maintenanceTasks) ? `${plural(n(counts.maintenanceTasks), 'task')}, kept and unlinked` : 'None' },
-    { label: 'Saved analyses', value: analyses ? `${plural(analyses, 'coverage or repair-or-replace analysis', 'coverage or repair-or-replace analyses')}, deleted with the item` : 'None' },
+  const impactFields = [
+    ...(n(counts.documents) ? [{ label: 'Documents', value: `${plural(n(counts.documents), 'document')} — kept in your documents, unlinked` }] : []),
+    ...(n(counts.linkedWarranties) ? [{ label: 'Warranties', value: `${plural(n(counts.linkedWarranties), 'warranty', 'warranties')} — kept, unlinked from this item` }] : []),
+    ...(n(counts.homeEvents) ? [{ label: 'Home history', value: `${plural(n(counts.homeEvents), 'past note')} — kept in your timeline` }] : []),
+    ...(n(counts.maintenanceTasks) ? [{ label: 'Maintenance tasks', value: `${plural(n(counts.maintenanceTasks), 'task')} — kept, unlinked` }] : []),
+    ...(analyses ? [{ label: 'Saved estimates', value: `${plural(analyses, 'item estimate')} — removed with this item` }] : []),
   ];
+  const fields = impactFields.length ? impactFields : [{ label: 'Linked records', value: 'None' }];
   const kept = n(counts.documents) + n(counts.linkedWarranties) + n(counts.homeEvents) + n(counts.maintenanceTasks);
   const description = [
-    'This removes the item from the shared home inventory.',
-    kept ? 'Its documents, warranties, history and tasks are kept but no longer linked to it.' : 'Nothing else is linked to it.',
+    'This permanently removes the item from your home inventory.',
+    kept ? 'Your documents, warranties, history, and tasks stay safely in your home.' : 'No other records are affected.',
     analyses ? 'Coverage and repair-or-replace analyses saved for this item are deleted with it; home-wide analyses are marked for refresh.' : 'Home-wide coverage analyses are marked for refresh.',
   ].join(' ');
   return { description, fields };

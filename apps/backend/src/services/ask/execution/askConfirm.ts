@@ -601,7 +601,7 @@ export async function cancelAskExecution(userId: string, executionId: string): P
   if (execution.status !== 'NEEDS_CONFIRMATION') {
     if (!INTERACTIVE_ASK_STATUSES.includes(execution.status)) return mapPersistedExecution(execution, await propertySummary(execution.propertyId));
     const dismissedBlocks: AskPresentationBlock[] = [{
-      type: 'SUMMARY', id: 'pending-request-dismissed', title: 'Pending request dismissed',
+      type: 'SUMMARY', id: 'pending-request-dismissed', title: 'Cancelled',
       body: 'No action was performed. You can ask the question again whenever you are ready.', tone: 'DEFAULT', actions: [],
     }];
     const dismissed = await governedCancelResult(userId, execution, { status: 'CANCELLED', reasonCode: 'USER_DISMISSED_PENDING_REQUEST', blocks: dismissedBlocks, suggestions: [] });
@@ -614,7 +614,7 @@ export async function cancelAskExecution(userId: string, executionId: string): P
           blocks: dismissedBlocks,
           captureRequests: [], confirmation: null, clarification: null, suggestions: [],
           ...governedFields(dismissed),
-          ...preservedExecutionHistory(execution.resultJson, [{ type: 'SUMMARY', id: 'pending-request-dismissed', title: 'Pending request dismissed', body: 'No action was performed.', tone: 'DEFAULT', actions: [] }]),
+          ...preservedExecutionHistory(execution.resultJson, [{ type: 'SUMMARY', id: 'pending-request-dismissed', title: 'Cancelled', body: 'Nothing was changed.', tone: 'DEFAULT', actions: [] }]),
         }),
         completedAt: new Date(),
       },

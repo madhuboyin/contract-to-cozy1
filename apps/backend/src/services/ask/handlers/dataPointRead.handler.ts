@@ -196,9 +196,12 @@ async function dataPointQueryResult(userId: string, propertyId: string, role: st
   const run = await runDataPointQuery(propertyId, plan, role);
   const minRole = RANK_ROLE[floor] !== 'VIEWER' ? { minRole: RANK_ROLE[floor] } : {};
   const where = ENTITY_COPY[t.entity];
-  const conditions = [...new Set(plan.predicates.map((p) => p.describe))].filter((d) => d !== 'from today');
+  const applianceScoped = t.id === 'inventory' && plan.predicates.some((p) => p.field === 'category' && p.op === 'equals' && p.value === 'APPLIANCE');
+  const conditions = [...new Set(plan.predicates.map((p) => p.describe))].filter((d) => d !== 'from today' && !(applianceScoped && d === 'category appliance'));
   const qualifier = conditions.length ? ` (${conditions.join(', ')})` : '';
-  const noun = (n: number) => (n === 1 ? t.singular : t.plural);
+  const singularLabel = applianceScoped ? 'appliance' : t.singular;
+  const pluralLabel = applianceScoped ? 'appliances' : t.plural;
+  const noun = (n: number) => (n === 1 ? singularLabel : pluralLabel);
   const showFam = plan.showField ? pointOf(t, plan.showField).family : null;
   const valueText = (v: unknown) => (v === null || v === undefined ? 'not recorded' : NUMBER_FAMILY_LABEL(showFam ?? 'text', v));
   const lines: string[] = []; let title = ''; let limited = false;
@@ -211,7 +214,7 @@ async function dataPointQueryResult(userId: string, propertyId: string, role: st
     } else {
       const fam = pointOf(t, a.field!).family; const label = t.fields[a.field!].label;
       title = a.value === null ? `No ${label} recorded` : `${a.fn === 'SUM' ? 'Total' : 'Average'} ${label}: ${formatDataPointValue({ family: fam } as unknown as DataPointDefinition, a.value)}`;
-      lines.push(a.value === null ? `None of your ${t.plural}${qualifier} has a ${label} recorded, so there is nothing to ${a.fn === 'SUM' ? 'add up' : 'average'}.` : `The ${a.fn === 'SUM' ? 'total' : 'average'} ${label} across your ${t.plural}${qualifier} is ${formatDataPointValue({ family: fam } as unknown as DataPointDefinition, a.value)}, from ${a.counted} ${noun(a.counted)} with a recorded value.`);
+      lines.push(a.value === null ? `None of your ${pluralLabel}${qualifier} has a ${label} recorded, so there is nothing to ${a.fn === 'SUM' ? 'add up' : 'average'}.` : `The ${a.fn === 'SUM' ? 'total' : 'average'} ${label} across your ${pluralLabel}${qualifier} is ${formatDataPointValue({ family: fam } as unknown as DataPointDefinition, a.value)}, from ${a.counted} ${noun(a.counted)} with a recorded value.`);
       if (run.unrecorded > 0) { limited = true; lines.push(`${run.unrecorded} ${noun(run.unrecorded)} ${run.unrecorded === 1 ? 'has' : 'have'} no ${label} recorded and ${run.unrecorded === 1 ? 'is' : 'are'} not included.`); }
     }
   } else {

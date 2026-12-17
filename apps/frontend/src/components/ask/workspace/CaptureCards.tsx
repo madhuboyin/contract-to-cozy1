@@ -145,7 +145,7 @@ export function ClarificationCard({ executionId, clarification, onCompleted, aut
       <div className="mt-4 flex flex-wrap gap-2">
         {clarification.options.map((option) => <button key={option.optionId ?? option.operationId} type="button" disabled={saving || expired} onClick={() => void submitClarification(option)} className="min-h-11 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-indigo-400 disabled:opacity-50">{option.label}</button>)}
       </div>
-      {clarification.allowFreeText && <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitClarification(); }}><input id={`ask-clarification-${executionId}`} name="clarificationDetail" value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={500} disabled={saving || expired} placeholder="Or add a specific detail…" aria-label="Clarification detail" className="min-h-11 flex-1 rounded-xl border border-indigo-200 bg-white px-3 text-sm text-slate-900" /><button type="submit" disabled={saving || expired || !answer.trim()} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Continuing…' : 'Continue'}</button></form>}
+      {clarification.allowFreeText && <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitClarification(); }}><input id={`ask-clarification-${executionId}`} name="clarificationDetail" value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={500} disabled={saving || expired} placeholder={clarification.options.length > 0 ? 'Or type a specific detail…' : 'Type your answer…'} aria-label="Clarification detail" className="min-h-11 flex-1 rounded-xl border border-indigo-200 bg-white px-3 text-sm text-slate-900" /><button type="submit" disabled={saving || expired || !answer.trim()} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Continuing…' : 'Continue'}</button></form>}
       {expired && <p className="mt-3 text-sm text-amber-700">This clarification expired. Ask the question again to use current records.</p>}
       {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
     </section>
@@ -328,14 +328,17 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
     <section ref={containerRef} tabIndex={-1} aria-label="Review before saving" data-ask-review-card="" data-conversational-review={calm ? '' : undefined} data-review-density={fieldHeavy ? 'field-heavy' : 'compact'} className={calm ? cn(fieldHeavy ? FIELD_HEAVY_REVIEW_PANEL : COMPACT_PENDING_PANEL, 'space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : 'rounded-2xl border border-violet-200 bg-violet-50/70 p-4'}>
       {!calm && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-800">Confirmation required</p>}
       {/* ACUI-005: the stage in plain words. The consent box and the confirm button below are the "Confirm" step. */}
-      {calm && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200/80 bg-teal-50/80 px-2.5 py-0.5 text-xs font-semibold text-teal-900" data-conversational-stage="review">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-teal-600" />
-            Review · nothing is saved until you confirm
-          </span>
-        </div>
-      )}
+      {calm && (() => {
+        const destructive = /^delete\b/i.test(confirmation.confirmLabel);
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold', destructive ? 'border-red-200 bg-red-50 text-red-900' : 'border-teal-200/80 bg-teal-50/80 text-teal-900')} data-conversational-stage="review">
+              <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', destructive ? 'bg-red-600' : 'bg-teal-600')} />
+              {destructive ? 'Permanent delete · nothing changed yet' : 'Review · nothing is saved until you confirm'}
+            </span>
+          </div>
+        );
+      })()}
       <div>
         <h3 className={calm ? 'text-base font-bold leading-snug tracking-tight text-slate-950 sm:text-lg' : 'mt-1 font-semibold text-slate-950'}>{confirmation.title}</h3>
         <p className={calm ? 'mt-0.5 text-xs leading-5 text-slate-600 sm:text-sm' : 'mt-1 text-sm leading-5 text-slate-700'}>{confirmation.description}</p>

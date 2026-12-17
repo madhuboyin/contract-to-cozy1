@@ -386,7 +386,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
   const rows = [
     { id: 'repair', values: { path: 'Estimated next repair', amount: analysis.estimatedNextRepairCostCents == null ? 'Not available' : money(analysis.estimatedNextRepairCostCents / 100), meaning: 'Modeled from category defaults, condition, and repair history' } },
     { id: 'replace', values: { path: 'Estimated replacement', amount: analysis.estimatedReplacementCostCents == null ? 'Not available' : money(analysis.estimatedReplacementCostCents / 100), meaning: 'Planning estimate (not a contractor or retailer quote)' } },
-    { id: 'risk', values: { path: 'Annual repair risk', amount: analysis.expectedAnnualRepairRiskCents == null ? 'Not available' : money(analysis.expectedAnnualRepairRiskCents / 100), meaning: 'Expected yearly repair exposure' } },
+    { id: 'risk', values: { path: 'Annual repair risk', amount: analysis.expectedAnnualRepairRiskCents == null ? 'Not available' : money(analysis.expectedAnnualRepairRiskCents / 100), meaning: 'Estimated yearly repair cost' } },
   ];
   const factorRows = analysis.decisionTrace.slice(0, 12).map((factor, index) => {
     // Analyses saved before recommendationEffect was introduced still carry the
@@ -441,7 +441,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
         id: 'repair-replace-back-to-recorded', label: 'Back to the recorded analysis', interactionType: 'START_WORKFLOW' as const, message: `Should I repair or replace ${item.name}?`,
         operationId: 'REPLACEMENT_GUIDANCE' as const, entityType: 'INVENTORY_ITEM', entityId: item.id, style: 'QUIET' as const,
       }] : [])],
-    }, { type: 'TABLE', id: 'repair-replace-costs', title: 'Modeled decision inputs', description: 'Amounts are planning estimates from the canonical Repair vs Replace engine.', columns: [{ key: 'path', label: 'Measure' }, { key: 'amount', label: 'Amount' }, { key: 'meaning', label: 'How to interpret it' }], rows, actions: [] },
+    }, { type: 'TABLE', id: 'repair-replace-costs', title: 'Cost breakdown', description: 'Planning estimates based on your item’s age, condition, and repair history (not a contractor quote).', columns: [{ key: 'path', label: 'Measure' }, { key: 'amount', label: 'Amount' }, { key: 'meaning', label: 'What it means' }], rows, actions: [] },
     { type: 'TABLE', id: 'repair-replace-trace', title: 'Decision factors', description: 'How the item and its recorded history influenced this recommendation.', columns: [{ key: 'factor', label: 'Factor' }, { key: 'evidence', label: 'Evidence used' }, { key: 'effect', label: 'Effect on recommendation' }], rows: factorRows, totalCount: analysis.decisionTrace.length, actions: [] },
     { type: 'EVIDENCE', id: 'repair-replace-evidence', title: 'Record and model freshness', items: [{ label: item.name, source: whatIf ? 'Your numbers and the Repair vs Replace engine (not saved)' : 'Living Home Record and Repair vs Replace engine', observedAt: analysis.computedAt }] },
     { type: 'BOUNDARY', id: 'repair-replace-boundary', title: 'Planning guidance—not a diagnosis or quote', body: 'A qualified technician should diagnose safety, performance, and repairability. Actual repair and replacement prices, efficiency gains, warranties, and code requirements may differ.', severity: 'INFO', suggestions: [] }],

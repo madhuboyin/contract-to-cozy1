@@ -100,6 +100,8 @@ type InventoryRowMeaning = {
 
 /** Turn the server's compact record facts into homeowner language. The raw facts remain available to assistive
  * technology through the individual labels, but are never presented as an undifferentiated metadata sentence. */
+const CATEGORY_TOKEN_PATTERN = /^(?:Appliance|Appliances|HVAC|Electrical|Plumbing|Furniture|Safety|Roof(?: & exterior)?|Smart home|Electronics|Other)$/i;
+
 function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryRowMeaning {
   const meta = usefulMeta(item, sharedScope);
   const context: string[] = [];
@@ -114,9 +116,9 @@ function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryR
       verified = true;
     } else if (/^no warranty linked$|^coverage not confirmed$/i.test(token)) {
       coverageUnconfirmed = true;
-      missing.push('Warranty or coverage information');
+      missing.push('Warranty or coverage');
     } else if (/^0 documents$/i.test(token)) {
-      missing.push('Receipt, manual, or supporting document');
+      missing.push('Receipt or manual');
     } else if (/^brand\/model not recorded$/i.test(token)) {
       missing.push('Brand and model');
     } else if (/^purchase date not recorded$/i.test(token)) {
@@ -127,19 +129,19 @@ function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryR
       const value = token.replace(/^expected lifecycle date\s+/i, '');
       const date = new Date(value);
       lifecycleWarning = !Number.isNaN(date.getTime()) && date.getTime() < Date.now()
-        ? `Past its recorded expected-life date (${value})`
-        : `Recorded expected-life date: ${value}`;
+        ? `Past expected life (${value})`
+        : `Expected replacement around ${value}`;
     } else if (/^\d+ documents?$/i.test(token)) {
       const count = Number(token.match(/^\d+/)?.[0] ?? 0);
-      recorded.push(`${count} supporting document${count === 1 ? '' : 's'}`);
+      recorded.push(`${count} document${count === 1 ? '' : 's'}`);
     } else if (/^warranty linked$/i.test(token)) {
-      recorded.push('Warranty information connected');
+      recorded.push('Warranty linked');
     } else if (/^(?:purchased|installed)\s+/i.test(token)) {
       recorded.push(token);
+    } else if (CATEGORY_TOKEN_PATTERN.test(token)) {
+      context.push(token);
     } else if (context.length === 0) {
       context.push(`In ${token}`);
-    } else if (context.length === 1 && /^(?:Appliance|HVAC|Electrical|Plumbing|Furniture|Safety|Roof(?: & exterior)?|Smart home)$/i.test(token)) {
-      context.push(token);
     } else {
       recorded.push(token);
     }
@@ -237,8 +239,8 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-700">Item detail</p>
-          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-0.5 text-base font-semibold text-slate-950 outline-none">{item?.name ?? fallbackItem.title}</h4>
-          <p className="text-xs font-medium text-slate-500">{canEdit ? 'Editing available' : 'View only'}</p>
+          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-0.5 text-lg font-semibold text-slate-950 outline-none">{item?.name ?? fallbackItem.title}</h4>
+          {!canEdit && <p className="text-xs font-medium text-slate-500">View only</p>}
         </div>
         <button type="button" onClick={onClose} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-white" aria-label={backLabel ?? `Close item detail for ${fallbackItem.title}`}>{backLabel ? <><ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" />{backLabel}</> : <X className="h-4 w-4" />}</button>
       </div>
@@ -272,7 +274,7 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
             onAttached={(documentId) => onAction(fallbackItem.entityType, fallbackItem.id, EVIDENCE_ATTACH_MESSAGES.INVENTORY_ITEM, 'CAPTURE_EVIDENCE_CONFIRM', 'MUTATE_RECORD', documentId)}
           />
         )}
-        <p className="mt-2.5 text-xs text-slate-500">{item.documents?.length ?? 0} document{(item.documents?.length ?? 0) === 1 ? '' : 's'} · {item.warranty ? 'Warranty on file' : 'No warranty on file'} · Current canonical record · updated {formatDate(item.updatedAt)}</p>
+        <p className="mt-2.5 text-xs text-slate-500">{item.documents?.length ?? 0} document{(item.documents?.length ?? 0) === 1 ? '' : 's'} · {item.warranty ? 'Warranty on file' : 'No warranty on file'} · Updated {formatDate(item.updatedAt)}</p>
       </>}
     </aside>
   );
@@ -462,45 +464,48 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
             .map((action) => action.label),
         ),
       );
+      const genericSectionTitle = /^(?:living home record|items|inventory items|matching records|matching items)$/i.test(section.title.trim());
+      const sectionHeading = genericSectionTitle
+        ? `${section.count} item${section.count === 1 ? '' : 's'}`
+        : `${section.title} · ${section.count}`;
       return <div key={section.id} className={cn('border-b border-slate-100 px-4 py-2.5', calm && 'border-b-0 pb-2 pt-1')}>
-        <h4 className="font-semibold">{section.count} inventory item{section.count === 1 ? '' : 's'}</h4>
+        <h4 className="text-sm font-semibold text-slate-900">{sectionHeading}</h4>
         {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No matching items.</p>}
-        <ul className="mt-1.5 space-y-2" aria-label={`${section.title} inventory items`}>
+        <ul className="mt-1.5 space-y-1.5" aria-label={`${section.title} inventory items`}>
           {renderedItems.map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
             const directActions = (item.actions ?? []).filter((action) => action.id === COMPLETE_MISSING_DETAILS_ACTION_ID || action.id === 'select-inventory-item-correct' || (ENRICHMENT_ROW_ACTION_IDS.has(action.id) && inlineEnrichedRowIds.has(item.id)));
             const meaning = inventoryRowMeaning(item, sharedScope);
             const statusText = compactStatus(item.status, warrantyResult);
             const statusTone = statusPillTone(statusText);
-            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-2xl border border-slate-200/90 bg-white p-3.5 outline-offset-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300', selected && 'border-teal-500 bg-teal-50/40')}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            const isIncompleteList = /incomplete/i.test(block.title);
+            const nonRedundantMissing = meaning.coverageUnconfirmed
+              ? meaning.missing.filter((entry) => !/^warranty or coverage/i.test(entry))
+              : meaning.missing;
+            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 outline-offset-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300', selected && 'border-teal-500 bg-teal-50/40')}>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-8 text-left font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline">{item.title}</button>
-                    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', statusTone.pill)}>
+                    <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="text-left text-sm font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline">{item.title}</button>
+                    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium', statusTone.pill)}>
                       {statusTone.dot && <span className={cn('h-1.5 w-1.5 rounded-full', statusTone.dot)} aria-hidden="true" />}
-                      {statusText === 'Not recorded' ? (warrantyResult ? 'Coverage not confirmed' : 'Condition not recorded') : statusText}
+                      {statusText === 'Not recorded' ? (warrantyResult ? 'Coverage not confirmed' : 'Condition not set') : statusText}
                     </span>
+                    {meaning.verified && <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3 w-3" aria-hidden="true" />Verified</span>}
                   </div>
-                  {meaning.context.length > 0 && <p className="mt-0.5 text-sm text-slate-600">{meaning.context.join(' · ')}</p>}
-                  {item.description && !/^missing:/i.test(item.description) && <p className="mt-1 text-sm leading-5 text-slate-600">{item.description}</p>}
+                  {(meaning.context.length > 0 || meaning.recorded.length > 0) && (
+                    <p className="mt-0.5 text-xs leading-5 text-slate-600">{[...meaning.context, ...meaning.recorded].join(' · ')}</p>
+                  )}
+                  {item.description && !/^missing:/i.test(item.description) && <p className="mt-0.5 text-xs leading-5 text-slate-500">{item.description}</p>}
                   {meaning.lifecycleWarning && (
-                    <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm font-medium text-amber-900">{meaning.lifecycleWarning}. Consider inspecting it or planning for replacement.</p>
+                    <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">{meaning.lifecycleWarning} — worth inspecting or planning ahead.</p>
                   )}
-                  {meaning.coverageUnconfirmed && (
-                    <div className="mt-2">
-                      <p className="text-sm font-semibold text-slate-800">Coverage not confirmed</p>
-                      <p className="text-xs leading-5 text-slate-500">No warranty or insurance record is connected to this item.</p>
-                    </div>
+                  {meaning.coverageUnconfirmed && !warrantyResult && (
+                    <p className="mt-1 text-xs text-slate-500"><span className="font-medium text-slate-700">Coverage not confirmed</span> · No warranty or insurance linked yet.</p>
                   )}
-                  {meaning.recorded.length > 0 && <p className="mt-2 text-xs leading-5 text-slate-500">Recorded: {meaning.recorded.join(' · ')}</p>}
-                  {meaning.missing.length > 0 && (
-                    <div className="mt-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What’s missing</p>
-                      <p className="mt-0.5 text-sm leading-5 text-slate-700">{meaning.missing.join(', ')}</p>
-                    </div>
+                  {isIncompleteList && nonRedundantMissing.length > 0 && (
+                    <p className="mt-1 text-xs text-slate-500"><span className="font-medium text-slate-700">Missing:</span> {nonRedundantMissing.join(', ')}</p>
                   )}
-                  {meaning.verified && <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Verified record</p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:max-w-[13rem] sm:justify-end">
                   {directActions.length > 0 && onAction && directActions.map((action) => {
@@ -545,7 +550,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
         )}
         {controls && visible < section.items.length && (() => {
           const sectionLabel = section.title.toLowerCase();
-          const itemNoun = /\bitems?\b/.test(sectionLabel) ? sectionLabel : `${sectionLabel} items`;
+          const itemNoun = genericSectionTitle ? 'items' : /\bitems?\b/.test(sectionLabel) ? sectionLabel : `${sectionLabel} items`;
           return <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-teal-800" onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 5) } }))}>Show more {itemNoun} ({offset + Math.min(visible, section.items.length)} of {section.count} shown)</button>;
         })()}
         {(offset > 0 || sectionHasNextPage(block, section) || section.count > offset + section.items.length) && <nav className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" aria-label={`${section.title} pages`}>

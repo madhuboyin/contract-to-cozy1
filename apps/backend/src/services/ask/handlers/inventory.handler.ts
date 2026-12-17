@@ -128,10 +128,14 @@ export function inventoryCalmCopy(counts: {
   matchCount: number; shownCount: number; missingCount: number; lifecycleCount: number; incompleteFocus: boolean; lifecycleFocus: boolean;
   /** The selected category, in the homeowner's words ("HVAC"), so a filtered headline says what it is about. */
   categoryLabel?: string | null;
+  /** Room name when scoped to a single recorded room ("Kitchen"). */
+  roomLabel?: string | null;
+  /** True when the question asked specifically for whole-home / unassigned items. */
+  unassignedFocus?: boolean;
   /** A one-field filter the question named ("no serial number", "a warranty"): the headline states it, not a general missing-details count. */
   fieldFilter?: InventoryFieldFilter | null;
 }): { headline: string; supportLine?: string; chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> } {
-  const { matchCount, shownCount, missingCount, lifecycleCount, incompleteFocus, lifecycleFocus, categoryLabel, fieldFilter } = counts;
+  const { matchCount, shownCount, missingCount, lifecycleCount, incompleteFocus, lifecycleFocus, categoryLabel, roomLabel, unassignedFocus, fieldFilter } = counts;
   const scope = categoryLabel ? `${categoryLabel} ` : '';
   let headline: string;
   if (fieldFilter) {
@@ -140,20 +144,26 @@ export function inventoryCalmCopy(counts: {
   } else if (incompleteFocus) {
     headline = `${matchCount} ${scope}${matchCount === 1 ? 'item is' : 'items are'} missing details.`;
   } else if (lifecycleFocus) {
-    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item has' : 'items have'} a recorded end-of-life date in the next three years.`;
-  } else if (missingCount > 0) {
-    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item' : 'items'} recorded, ${missingCount} with missing details.`;
+    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item is' : 'items are'} approaching expected replacement in the next three years.`;
+  } else if (roomLabel) {
+    headline = `You have ${matchCount} ${matchCount === 1 ? 'item' : 'items'} in your ${roomLabel}.`;
+  } else if (unassignedFocus) {
+    headline = `You have ${matchCount} whole-home ${matchCount === 1 ? 'system' : 'systems'}.`;
+  } else if (categoryLabel === 'Appliances') {
+    headline = `You have ${matchCount} ${matchCount === 1 ? 'appliance' : 'appliances'} in your home.`;
   } else {
-    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item' : 'items'} recorded, none missing the details Ask checks.`;
+    headline = `You have ${matchCount} ${scope}${matchCount === 1 ? 'item' : 'items'} in your home.`;
   }
   const chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> = [
     { label: inventoryCount(matchCount, 'item', 'items'), tone: 'DEFAULT' },
-    { label: `${missingCount} ${missingCount === 1 ? 'item needs' : 'items need'} details`, tone: missingCount > 0 ? 'CAUTION' : 'DEFAULT' },
-    { label: `${lifecycleCount} near end of life`, tone: lifecycleCount > 0 ? 'CAUTION' : 'DEFAULT' },
+    ...(missingCount > 0 ? [{ label: `${missingCount} ${missingCount === 1 ? 'item needs' : 'items need'} details`, tone: 'CAUTION' as const }] : []),
+    ...(lifecycleCount > 0 ? [{ label: `${lifecycleCount} near end of life`, tone: 'CAUTION' as const }] : []),
   ];
   return shownCount < matchCount
-    ? { headline, supportLine: `Showing the first ${shownCount}. Open an item to see everything recorded about it.`, chips }
-    : missingCount > 0 ? { headline, supportLine: 'Completing these details helps Cozy track coverage, documents, and replacement timing.', chips } : { headline, chips };
+    ? { headline, supportLine: `Showing the first ${shownCount}. Open any item to see its details.`, chips }
+    : incompleteFocus && missingCount > 0
+      ? { headline, supportLine: 'Adding purchase dates, models, or receipts helps Cozy track coverage and replacement timing.', chips }
+      : { headline, chips };
 }
 
 // ACUI I-2 (FRD v1.122): Inventory filters as a governed refinement. Same continuity model as Maintenance and Buyer Deadlines: a
@@ -684,17 +694,19 @@ async function inventoryLookupCore(
   const viewState = collectionView ? buildInventoryViewState(priorViewState, activeStatus, categoryFilter, ordering) : null;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'inventory-summary',
-    title: selectedItem ? (itemLeadFact(selectedItem, message)?.title ?? `Here is what the Home Record contains for ${selectedItem.name}`) : `${matches.length} inventory records match this request`,
+    title: selectedItem ? (itemLeadFact(selectedItem, message)?.title ?? `Your ${selectedItem.name}`) : `${matches.length} items match`,
     body: selectedItem
-      // RI-05: the missing fields are named in the answer itself, not only in the item's inline detail. Browser run 2026-12-16: a "where is" or
-      // "when did I buy" question is answered first, and the missing fields say what adding them would give.
-      ? `${itemLeadFact(selectedItem, message)?.sentence ?? ''}${inventoryMissingFacts(selectedItem).length ? `Not recorded yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them lets Ask answer age, warranty and coverage questions about it.` : 'The core identity, lifecycle, document, and coverage fields checked by Ask are present.'}`
-      : `${fieldFilter === 'NO_SERIAL' ? (matches.length === allItems.length ? `None of your ${allItems.length} items has a serial number recorded. ` : `${matches.length} of your ${allItems.length} items have no serial number recorded. `) + 'The serial is on the rating plate; scanning the label from the + button records it. ' : ''}${shown.length === matches.length ? 'All matching records are shown.' : `Showing the first ${shown.length}.`} Each row reflects your inventory record.${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`,
+      ? `${itemLeadFact(selectedItem, message)?.sentence ?? ''}${inventoryMissingFacts(selectedItem).length ? `Not added yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them helps Cozy track age, warranty, and coverage.` : 'All core details are saved for this item.'}`
+      : `${fieldFilter === 'NO_SERIAL' ? (matches.length === allItems.length ? `None of your ${allItems.length} items has a serial number yet. ` : `${matches.length} of your ${allItems.length} items don’t have a serial number yet. `) + 'You can scan the rating plate anytime from the + button. ' : ''}${shown.length === matches.length ? '' : `Showing the first ${shown.length}.`}${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`.trim() || 'Open any item to see its details.',
     tone: selectedItem && inventoryMissingFacts(selectedItem).length ? 'CAUTION' : 'DEFAULT',
     // I-1: the calm anatomy for a list: a counted headline and chips. A single item keeps its own title and body (the calm answer shows
     // an undeclared summary as title plus plain text, so nothing is dropped). The full-record link also rides on the list (below).
     ...(selectedItem ? {} : inventoryCalmCopy({
-      matchCount: matches.length, shownCount: shown.length, incompleteFocus, lifecycleFocus, categoryLabel: categoryFilter ? INVENTORY_CATEGORY_LABELS[categoryFilter] : null, fieldFilter,
+      matchCount: matches.length, shownCount: shown.length, incompleteFocus, lifecycleFocus,
+      categoryLabel: categoryFilter ? INVENTORY_CATEGORY_LABELS[categoryFilter] : null,
+      roomLabel: roomIsRecorded ? roomScope : null,
+      unassignedFocus,
+      fieldFilter,
       missingCount: matches.filter((item) => inventoryMissingFacts(item).length > 0).length,
       lifecycleCount: matches.filter((item) => item.expectedExpiryDate && item.expectedExpiryDate <= inventoryLifecycleHorizon()).length,
     })),
@@ -1474,14 +1486,14 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
   const approximateSeason = field === 'installedOn' || field === 'purchasedOn' ? approximateInventorySeason(message) : null;
   if (INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' && !stated && !approximateSeason && typedTarget.kind !== 'TARGET' && current) {
     const label = INVENTORY_CORRECTION_FIELDS[field].label;
-    const currentNote = current ? ` Currently recorded as ${current}.` : '';
+    const currentDisplay = humanDate(new Date(`${current}T00:00:00.000Z`)) ?? current;
     return {
       status: 'NEEDS_CLARIFICATION', reasonCode: 'INVENTORY_CORRECTION_DATE_REQUIRED',
-      ...durableFreeTextClarification('INVENTORY_ITEM_CORRECT', `What should the corrected ${label} be for ${selected.name}? Use YYYY-MM-DD (for example, 2020-06-15).`),
+      ...durableFreeTextClarification('INVENTORY_ITEM_CORRECT', `What should the ${label} be for ${selected.name}? (e.g., June 15, 2020 or 2020-06-15)`),
       blocks: [{
         type: 'SUMMARY', id: 'inventory-correct-date-needed',
         title: `What should the ${label} be for ${selected.name}?`,
-        body: `Give the corrected date (YYYY-MM-DD) before opening a confirmation.${currentNote} Nothing has changed.`,
+        body: `Currently saved as ${currentDisplay}. Enter the new date below before reviewing the change.`,
         tone: 'CAUTION', actions: [],
       }],
       suggestions: [],

@@ -984,7 +984,7 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
         blocks: [{
           type: 'SUMMARY', id: 'room-rename-duplicate',
           title: `A room named "${conflict.name}" already exists`,
-          body: `Choose a different name for ${selected.name}. Room names are compared without regard to capital letters or extra spaces. Neither room nor its linked inventory has changed.`,
+          body: `Choose a different name for ${selected.name}. That room name is already in use, so nothing has changed.`,
           tone: 'CAUTION', actions: [],
         }],
         suggestions: [],
@@ -1101,7 +1101,7 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
       description: basementConflict ? `${basementConflict} This adds the room to your home record and refreshes related coverage analysis; it does not change the home profile.` : 'This adds the room to your home record and refreshes related coverage analysis.',
       fields: [
         { label: 'Room name', value: suppliedInput.name }, { label: 'Type', value: roomTypeLabel(suppliedInput.type) },
-        ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor level', value: String(suppliedInput.floorLevel) }] : []),
+        ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor level', value: roomFieldDisplay('floorLevel', String(suppliedInput.floorLevel)) }] : []),
       ],
       editableFields: [], confirmLabel: 'Add room', consentText: 'I authorize adding this room to the shared home record.', expiresAt: expiresAt.toISOString(),
     },

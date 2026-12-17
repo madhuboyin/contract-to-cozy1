@@ -81,12 +81,12 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
     return {
       status: 'ANSWERED', reasonCode: 'MATERIAL_SPECS_SEARCH_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'material-specs-summary', title: search.category ? `No ${search.term} is recorded` : `No recorded material matches “${search.term}”`,
+        type: 'SUMMARY', id: 'material-specs-summary', title: search.category ? `No ${search.term} saved yet` : `No saved material matches “${search.term}”`,
         body: search.category
-          ? `None of your recorded materials is ${search.term}. ${canAdd ? 'Add it from here, or show the whole list.' : 'Show the whole list to see all recorded materials.'}`
-          : 'The search looks at each material\'s name, supplier, product, color code, SKU and notes, among the materials still in use. Try another word, or show the whole list.',
+          ? `You don’t have ${search.term} saved yet. ${canAdd ? 'You can add it below or view all saved materials.' : 'View all saved materials to see what’s on file.'}`
+          : 'Try another word, or view all saved materials.',
         tone: 'DEFAULT', actions: [showAll, ...addActions].slice(0, 3),
-      }, boundary],
+      }],
       suggestions: [],
     };
   }
@@ -94,10 +94,10 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
     return {
       status: 'ANSWERED', reasonCode: 'MATERIAL_SPECS_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'material-specs-summary', title: 'No materials recorded yet',
-        body: 'Material Specs keeps the paint colors, tile, flooring, fixtures and suppliers used in this home so you can match them later. None have been recorded for this home yet.',
+        type: 'SUMMARY', id: 'material-specs-summary', title: 'No paint colors or materials saved yet',
+        body: 'Save paint colors, tile, flooring, and fixtures here so you can easily match them later.',
         tone: 'DEFAULT', actions: addActions,
-      }, boundary],
+      }],
       suggestions: [],
     };
   }
