@@ -1510,7 +1510,7 @@ const propertyAreaCaptureCommandPattern = /^\s*fill in the missing (?:core prope
 // cannot fall through semantic routing and be replaced by a clarification.
 // Rooms a homeowner names in a question ("the kitchen", "my master bed room"). Used to scope item and colour questions to a room.
 const ROOM_NAME = '(?:(?:master|primary|main|guest|spare|kids?)\\s+)?(?:bed\\s?rooms?|bath\\s?rooms?|kitchen|living\\s+room|dining\\s+room|laundry(?:\\s+room)?|garage|basement|attic|(?:home\\s+)?office|den|nursery|study|cellar|loft|workshop|shed|play\\s?room|media\\s+room|game\\s+room|bonus\\s+room|utility\\s+room|family\\s+room|guest\\s+room|kids?\\s+room|hallway|pantry|mudroom|sunroom|closet|patio|porch)';
-const roomSummaryPattern = /\b(?:show|list|view|see|review)\b.{0,30}\b(?:my|our|the|this)?\s*rooms?\b|\bhow many rooms?\b.{0,35}\b(?:my|our|the|this)?\s*(?:home|house|property)?\b/i;
+const roomSummaryPattern = /\b(?:show|list|view|see|review)\b.{0,30}\b(?:my|our|the|this)?\s*rooms?\b|\b(?:what|which)\s+rooms?\s+(?:do\s+(?:i|we)\s+have|are\s+(?:in|recorded\s+(?:in|for))\s+(?:my|our|this|the)\s+(?:home|house|property))\b|\bhow many rooms?\b.{0,35}\b(?:my|our|the|this)?\s*(?:home|house|property)?\b/i;
 const PROPERTY_COMPLETENESS_PATTERNS = [
   /\b(?:pending|missing|incomplete|unfilled|outstanding|remaining)\b.{0,50}\b(?:details|information|info|facts|fields|records?)\b.{0,60}\b(?:home|house|property|profile|record)\b/i,
   /\b(?:details|information|info|facts|fields|records?)\b.{0,45}\b(?:missing|incomplete|unfilled|outstanding|remaining|need(?:s|ed)? (?:to be )?(?:added|filled|completed|verified))\b.{0,60}\b(?:home|house|property|profile|record)\b/i,
@@ -2219,6 +2219,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if ((inventoryMissingSerialListPattern.test(message) || inventoryWithoutWarrantyListPattern.test(message) || inventoryRoomCountsGroupedPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (inventoryRoomCountPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.97, 'DET_DATA_POINT_READ_06');
   // A recall question and "the condition of my appliances" have their own answers (recall review, status board); the data-point planner only counted rows for them.
+  if (roomSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\b(?:how many|empty|no\s+(?:inventory|items?))\b/i.test(message)) {
+    return resolved('PROPERTY_SUMMARY', 0.96, 'DET_PROPERTY_SUMMARY_02');
+  }
   if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\brecall(?:s|ed)?\b/i.test(message) && !/^\s*what(?:['’]s| is) the (?:overall\s+)?condition of (?:my|our|the) (?:appliances|systems|home|house)\??\s*$/i.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');
   // A detail only the data point can give (a buyer task or milestone, a sale item, a record version, a claim's amounts, number or children) is not answered by any list operation: "what is the status of my buyer task" must not
   // be read as a MAINTENANCE question. These entities have no dedicated read operation of their own, so the compound-cue point wins here.

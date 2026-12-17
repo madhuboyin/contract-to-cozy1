@@ -257,9 +257,31 @@ async function dataPointQueryResult(userId: string, propertyId: string, role: st
     observedAt: asOf,
     answerVariantId: 'data-point-query-summary',
   });
-  const detailBlocks = plan.shape === 'AGGREGATE' && plan.aggregate?.fn === 'COUNT'
+  const detailBlocks: AskPresentationBlock[] = plan.shape === 'AGGREGATE' && plan.aggregate?.fn === 'COUNT'
     ? await coverageRecordDetailBlocks(userId, propertyId, t.entity)
     : [];
+  if (t.id === 'inventory' && plan.shape === 'AGGREGATE' && plan.aggregate?.fn === 'COUNT' && run.total > 0) {
+    const countItems = await prisma.inventoryItem.findMany({
+      where: { propertyId, ...visibleInventoryItemWhere(), ...(applianceScoped ? { category: 'APPLIANCE' } : {}) },
+      select: { id: true, name: true, category: true, condition: true, brand: true, manufacturer: true, model: true, modelNumber: true, room: { select: { name: true } } },
+      orderBy: { name: 'asc' },
+      take: 20,
+    });
+    if (countItems.length) {
+      const humanCat = (cat: string) => cat === 'HVAC' ? 'HVAC' : cat === 'ROOF_EXTERIOR' ? 'Roof & exterior' : cat === 'SMART_HOME' ? 'Smart home' : cat.charAt(0) + cat.slice(1).toLowerCase().replace(/_/g, ' ');
+      detailBlocks.push({
+        type: 'GROUPED_LIST', id: 'inventory-results', title: applianceScoped ? 'Appliances' : 'Inventory items', filters: [], description: null,
+        sections: [{
+          id: 'items', title: applianceScoped ? 'Appliances' : 'Items', count: run.total,
+          items: countItems.map((item) => ({
+            id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', description: null, status: item.condition, href: null,
+            meta: [item.room?.name, humanCat(item.category), [item.brand ?? item.manufacturer, item.model ?? item.modelNumber].filter(Boolean).join(' ')].filter((v): v is string => Boolean(v)),
+          })),
+        }],
+        actions: [],
+      } as AskPresentationBlock);
+    }
+  }
   const queryResult: AskOperationResult = {
     status: limited ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: limited ? 'DATA_POINT_QUERY_PARTIAL' : undefined,
     // BICC-ANS-005: COUNT/SUM/AVG over canonical home records is an authoritative CALCULATION (partial aggregates still compute over recorded inputs and disclose unrecorded rows).
@@ -452,16 +474,34 @@ export async function dataPointReadResult(
     const roomName = roomCount[1];
     const roomWhere = { propertyId, ...visibleInventoryItemWhere(), room: { name: { equals: roomName, mode: 'insensitive' as const } } };
     const total = await prisma.inventoryItem.count({ where: roomWhere });
-    // Browser run 2026-12-16: "How many items are in my kitchen?" gave the number alone. The answer names them (up to ten) so the count can be checked.
-    const named = total ? await prisma.inventoryItem.findMany({ where: roomWhere, select: { name: true }, orderBy: { name: 'asc' }, take: 10 }) : [];
-    const namedList = named.map((row) => row.name).join(', ');
+    const roomItems = total
+      ? await prisma.inventoryItem.findMany({
+          where: roomWhere,
+          select: { id: true, name: true, category: true, condition: true, brand: true, manufacturer: true, model: true, modelNumber: true },
+          orderBy: { name: 'asc' },
+          take: 20,
+        })
+      : [];
     const label = roomName.replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const humanCat = (cat: string) => cat === 'HVAC' ? 'HVAC' : cat === 'ROOF_EXTERIOR' ? 'Roof & exterior' : cat === 'SMART_HOME' ? 'Smart home' : cat.charAt(0) + cat.slice(1).toLowerCase().replace(/_/g, ' ');
     const asOf = new Date().toISOString();
+    const listBlock: AskPresentationBlock[] = roomItems.length ? [{
+      type: 'GROUPED_LIST', id: 'inventory-results', title: `${label} items`, filters: [], description: null,
+      sections: [{
+        id: 'items', title: label, count: total,
+        items: roomItems.map((item) => ({
+          id: item.id, title: item.name, entityType: 'INVENTORY_ITEM', description: null, status: item.condition, href: null,
+          meta: [humanCat(item.category), [item.brand ?? item.manufacturer, item.model ?? item.modelNumber].filter(Boolean).join(' ')].filter((v): v is string => Boolean(v)),
+        })),
+      }],
+      actions: [],
+    } as AskPresentationBlock] : [];
     return {
       status: 'ANSWERED', calculationProvenance: 'AUTHORITATIVE_ONLY',
       parameters: { sources: [{ ...sourceRef('Property', propertyId) }], dataPointQuery: { snapshot: true, shape: 'AGGREGATE', template: INVENTORY_ROOM_COUNT_TEMPLATE, roomName: roomName.toLowerCase(), asOf } },
       blocks: [
-        { type: 'SUMMARY', id: 'inventory-room-count-summary', title: `${total} ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}`, body: `You have ${total} recorded ${total === 1 ? 'inventory item' : 'inventory items'} in ${label}${namedList ? `: ${namedList}${total > named.length ? `, and ${total - named.length} more` : ''}` : ''}.`, tone: 'DEFAULT', actions: [] },
+        { type: 'SUMMARY', id: 'inventory-room-count-summary', title: `${total} ${total === 1 ? 'item' : 'items'} in your ${label}`, body: total ? 'Open any item below to see its details.' : `No items are saved in your ${label} yet.`, tone: 'DEFAULT', actions: [] },
+        ...listBlock,
         { type: 'EVIDENCE', id: 'inventory-room-count-evidence', title: 'Where this comes from', items: [{ label: `Inventory assigned to ${label}`, source: 'Home inventory record', observedAt: asOf }] },
       ],
       suggestions: [],

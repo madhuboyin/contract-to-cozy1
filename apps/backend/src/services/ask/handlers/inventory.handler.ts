@@ -407,51 +407,79 @@ async function inventoryLookupCore(
   if (emptyRoomsFocus && !roomCountsFocus) {
     const rooms = await prisma.inventoryRoom.findMany({
       where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
+      select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } }, take: 200,
     });
     const empty = rooms.filter((room) => room._count.items === 0);
+    const roomBlocks: AskPresentationBlock[] = empty.length ? [{
+      type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: 'Empty rooms',
+      description: 'Open any room to add items to it.',
+      presentation: { pattern: 'ROOM_MAP', focused: true },
+      sections: [{
+        id: 'rooms', title: 'Empty rooms', count: empty.length,
+        items: empty.slice(0, 50).map((room) => ({
+          id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', href: null, status: null,
+          floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
+          countLabel: 'No items yet',
+          meta: [String(room.type ?? '').toLowerCase().replace(/_/g, ' '), 'No items yet'].filter(Boolean),
+        })),
+      }],
+      actions: [],
+    } as AskPresentationBlock] : [];
     return {
       status: 'ANSWERED', reasonCode: 'INVENTORY_EMPTY_ROOMS', contextVersion: recordVersion,
       calculationProvenance: 'AUTHORITATIVE_ONLY',
       blocks: [{
         type: 'SUMMARY', id: 'inventory-empty-rooms',
         title: !rooms.length
-          ? 'No rooms are recorded'
+          ? 'No rooms saved yet'
           : empty.length === 0
-            ? `All ${rooms.length} recorded rooms have inventory`
-            : `${empty.length} of ${rooms.length} recorded ${rooms.length === 1 ? 'room has' : 'rooms have'} no inventory`,
+            ? `All ${rooms.length} rooms have items`
+            : `${empty.length} of ${rooms.length} rooms don’t have any items yet`,
         body: !rooms.length
-          ? 'Add rooms first to track per-room inventory.'
+          ? 'Add rooms first to organize items around your home.'
           : empty.length === 0
-            ? `Every recorded room has at least one inventory item. Whole-home systems are not counted as a room.`
-            : `${empty.map((room) => room.name).join(', ')}. Checked all ${rooms.length} recorded rooms; whole-home systems are excluded from room counts.`,
+            ? 'Every room has at least one item saved. Whole-home systems aren’t counted as a room.'
+            : 'Open any room below to add items. Whole-home systems aren’t counted as a room.',
         tone: 'DEFAULT', actions: [],
-      }], suggestions: [],
+      }, ...roomBlocks], suggestions: [],
     };
   }
 
   if (roomCountsFocus) {
     const rooms = await prisma.inventoryRoom.findMany({
       where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, _count: { select: { items: true } } }, take: 200,
+      select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } }, take: 200,
     });
     const wholeHomeCount = allItems.filter((item) => !item.roomId).length;
-    const roomItemTotal = rooms.reduce((sum, room) => sum + room._count.items, 0);
     const emptyCount = rooms.filter((room) => room._count.items === 0).length;
-    const breakdown = rooms.map((room) => `${room.name}: ${room._count.items}`).join(' · ');
+    const roomBlocks: AskPresentationBlock[] = rooms.length ? [{
+      type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: 'Items by room',
+      description: 'Select any room to see what’s inside.',
+      presentation: { pattern: 'ROOM_MAP', focused: true },
+      sections: [{
+        id: 'rooms', title: 'Rooms', count: rooms.length,
+        items: rooms.slice(0, 50).map((room) => ({
+          id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', href: null, status: null,
+          floorLevel: typeof room.floorLevel === 'number' ? room.floorLevel : null,
+          countLabel: room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`,
+          meta: [String(room.type ?? '').toLowerCase().replace(/_/g, ' '), room._count.items === 0 ? 'No items yet' : `${room._count.items} ${room._count.items === 1 ? 'item' : 'items'}`].filter(Boolean),
+        })),
+      }],
+      actions: [],
+    } as AskPresentationBlock] : [];
     return {
       status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_COUNTS', contextVersion: recordVersion,
       calculationProvenance: 'AUTHORITATIVE_ONLY',
       blocks: [{
         type: 'SUMMARY', id: 'inventory-room-counts',
-        title: `${allItems.length} total items across ${rooms.length} recorded ${rooms.length === 1 ? 'room' : 'rooms'}${wholeHomeCount ? ` and ${wholeHomeCount} whole-home` : ''}`,
+        title: `${allItems.length} ${allItems.length === 1 ? 'item' : 'items'} across ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}${wholeHomeCount ? ` (plus ${wholeHomeCount} whole-home)` : ''}`,
         body: [
-          rooms.length ? `${breakdown}.` : 'No rooms are recorded yet.',
-          wholeHomeCount > 0 ? `Whole-home (not assigned to a room): ${wholeHomeCount}.` : null,
-          `${roomItemTotal} room-assigned item${roomItemTotal === 1 ? '' : 's'} (${emptyCount} empty room${emptyCount === 1 ? '' : 's'} included).`,
+          rooms.length ? 'Select any room below to see what’s inside.' : 'No rooms are saved yet.',
+          wholeHomeCount > 0 ? `${wholeHomeCount} whole-home ${wholeHomeCount === 1 ? 'system isn’t' : 'systems aren’t'} tied to a single room.` : null,
+          emptyCount > 0 ? `${emptyCount} ${emptyCount === 1 ? 'room has' : 'rooms have'} no items yet.` : null,
         ].filter(Boolean).join(' '),
         tone: 'DEFAULT', actions: [],
-      }], suggestions: [],
+      }, ...roomBlocks], suggestions: [],
     };
   }
 
