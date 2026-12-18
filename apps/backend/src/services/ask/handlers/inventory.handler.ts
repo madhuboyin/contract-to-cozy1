@@ -457,6 +457,7 @@ async function inventoryLookupCore(
       select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } }, take: 200,
     });
     const wholeHomeCount = allItems.filter((item) => !item.roomId).length;
+    const roomAssignedCount = allItems.length - wholeHomeCount;
     const emptyCount = rooms.filter((room) => room._count.items === 0).length;
     const canAddItems = access.role !== HouseholdRole.VIEWER;
     const roomBlocks: AskPresentationBlock[] = rooms.length ? [{
@@ -480,7 +481,9 @@ async function inventoryLookupCore(
       calculationProvenance: 'AUTHORITATIVE_ONLY',
       blocks: [{
         type: 'SUMMARY', id: 'inventory-room-counts',
-        title: `${allItems.length} ${allItems.length === 1 ? 'item' : 'items'} across ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}${wholeHomeCount ? ` (plus ${wholeHomeCount} whole-home)` : ''}`,
+        title: wholeHomeCount
+          ? `${allItems.length} ${allItems.length === 1 ? 'item' : 'items'} total: ${roomAssignedCount} in rooms, ${wholeHomeCount} whole-home`
+          : `${allItems.length} ${allItems.length === 1 ? 'item' : 'items'} across ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}`,
         body: [
           rooms.length ? 'Select any room below to see what’s inside.' : 'No rooms are saved yet.',
           wholeHomeCount > 0 ? `${wholeHomeCount} whole-home ${wholeHomeCount === 1 ? 'system isn’t' : 'systems aren’t'} tied to a single room.` : null,
@@ -655,6 +658,14 @@ async function inventoryLookupCore(
 
   if (!matches.length && roomScope && !specific && !attributeFilter && !categoryFilter && !incompleteFocus && !lifecycleFocus && !fieldFilter && !roomlessTokens(tokens, roomScope).length) {
     const recorded = roomIsRecorded;
+    const recoveryActions = access.role === HouseholdRole.VIEWER
+      ? [inventoryShowAllAction()]
+      : recorded
+        ? [inventoryAddItemAction()]
+        : [{
+            id: 'add-missing-room', label: `Add ${roomScope}`.slice(0, 80), interactionType: 'START_WORKFLOW' as const,
+            message: `Add a room called ${roomScope}`, operationId: 'ROOM_CREATE' as const, style: 'PRIMARY' as const,
+          }, inventoryShowAllAction('SECONDARY')];
     return {
       status: 'ANSWERED', reasonCode: 'INVENTORY_ROOM_EMPTY', contextVersion: recordVersion,
       blocks: [{
@@ -663,7 +674,7 @@ async function inventoryLookupCore(
           ? `The ${roomScope} is a recorded room with no inventory items in it. Ask won’t guess what is in a room; add items to record them.`
           : `This home has ${allItems.length} visible inventory item${allItems.length === 1 ? '' : 's'}, none of them in a room called ${roomScope}.`,
         tone: 'DEFAULT',
-        actions: access.role !== HouseholdRole.VIEWER ? [inventoryAddItemAction()] : [inventoryShowAllAction()],
+        actions: recoveryActions,
       }],
       suggestions: [],
     };
@@ -802,9 +813,12 @@ async function inventoryLookupCore(
       }),
     }],
     // I-1: "Add an item" is the one dominant step; the full inventory page is a quiet secondary link (shown by the calm answer only).
-    actions: [
-      ...(access.role !== HouseholdRole.VIEWER ? [inventoryAddItemAction()] : []),
-    ],
+    // A focused item answer already offers corrections on that item. A global
+    // "Add an item" beside it is unrelated and competes with the requested
+    // record; keep the collection-level add affordance for list answers only.
+    actions: selectedItem || specific
+      ? []
+      : [...(access.role !== HouseholdRole.VIEWER ? [inventoryAddItemAction()] : [])],
   }];
   // Presentation Quality 2A: the whole filtered set was read; at most MAX_RESULT_ITEMS are delivered and this handler has no
   // continuation, so a larger set is truncated with no next page (the list shows "Showing X of Y", not a Next control).

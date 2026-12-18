@@ -2221,7 +2221,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if ((inventoryMissingSerialListPattern.test(message) || inventoryWithoutWarrantyListPattern.test(message) || inventoryRoomCountsGroupedPattern.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.97, 'DET_INVENTORY_LOOKUP_11');
   if (inventoryRoomCountPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DATA_POINT_READ', 0.97, 'DET_DATA_POINT_READ_06');
   // A recall question and "the condition of my appliances" have their own answers (recall review, status board); the data-point planner only counted rows for them.
-  if (roomSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\b(?:how many|empty|no\s+(?:inventory|items?))\b/i.test(message)) {
+  if (roomSummaryPattern.test(message) && !explicitCapabilityPattern.test(message)
+    && !(EACH_ROOM_PATTERN.test(message) && roomItemWordsPattern.test(message))
+    && !/\b(?:how many|empty|no\s+(?:inventory|items?))\b/i.test(message)) {
     return resolved('PROPERTY_SUMMARY', 0.96, 'DET_PROPERTY_SUMMARY_04');
   }
   if (isDataPointComputedQuery(message) && !compoundCapabilityFilterPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\brecall(?:s|ed)?\b/i.test(message) && !/^\s*what(?:['’]s| is) the (?:overall\s+)?condition of (?:my|our|the) (?:appliances|systems|home|house)\??\s*$/i.test(message)) return resolved('DATA_POINT_READ', 0.93, 'DET_DATA_POINT_READ_01');

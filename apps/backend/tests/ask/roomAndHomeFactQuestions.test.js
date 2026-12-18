@@ -18,6 +18,7 @@ test('questions about the items in a room, or in each room, reach the inventory 
   for (const message of [
     'give me the room details and item details in each room',
     'what rooms do I have and what is in each one',
+    'Show the inventory in each room.',
     'list everything in my kitchen',
     'what appliances are in the master bedroom',
     'how many items are there in my master bed room',

@@ -600,9 +600,14 @@ export async function cancelAskExecution(userId: string, executionId: string): P
   await prisma.askSession.update({ where: { id: execution.sessionId }, data: { lastActiveAt: new Date() } });
   if (execution.status !== 'NEEDS_CONFIRMATION') {
     if (!INTERACTIVE_ASK_STATUSES.includes(execution.status)) return mapPersistedExecution(execution, await propertySummary(execution.propertyId));
+    const dismissedCopy = execution.operationId === 'INVENTORY_ITEM_CREATE'
+      ? { title: 'Item not added', body: 'No inventory item was added. You can start again when you are ready.' }
+      : execution.operationId === 'ROOM_CREATE'
+        ? { title: 'Room not added', body: 'No room was added. You can start again when you are ready.' }
+        : { title: 'Cancelled', body: 'No action was performed. You can ask the question again whenever you are ready.' };
     const dismissedBlocks: AskPresentationBlock[] = [{
-      type: 'SUMMARY', id: 'pending-request-dismissed', title: 'Cancelled',
-      body: 'No action was performed. You can ask the question again whenever you are ready.', tone: 'DEFAULT', actions: [],
+      type: 'SUMMARY', id: 'pending-request-dismissed', title: dismissedCopy.title,
+      body: dismissedCopy.body, tone: 'DEFAULT', actions: [],
     }];
     const dismissed = await governedCancelResult(userId, execution, { status: 'CANCELLED', reasonCode: 'USER_DISMISSED_PENDING_REQUEST', blocks: dismissedBlocks, suggestions: [] });
     const cancelled = await prisma.askExecution.updateMany({

@@ -1482,11 +1482,13 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "PROPERTY_SUMMARY",
   "confidence": 0.96,
   "order": 106,
-  "hash": "19a71b26f2c0dde4",
-  "condition": "roomSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !/\\b(?:how many|empty|no\\s+(?:inventory|items?))\\b/i.test...",
+  "hash": "2e38d010c412097d",
+  "condition": "roomSummaryPattern.test(message) && !explicitCapabilityPattern.test(message) && !(EACH_ROOM_PATTERN.test(message) && roomItemWordsPattern...",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",
+   "askOperationRegistry.ts:roomItemWordsPattern",
    "askOperationRegistry.ts:roomSummaryPattern",
+   "support/inventoryRoomGrouping.ts:EACH_ROOM_PATTERN",
    "support/roomSummaryIntent.ts:ROOM_SUMMARY_PATTERN"
   ]
  },
