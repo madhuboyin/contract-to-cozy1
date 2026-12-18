@@ -746,7 +746,11 @@ async function inventoryLookupCore(
   const viewState = collectionView ? buildInventoryViewState(priorViewState, activeStatus, categoryFilter, ordering) : null;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'inventory-summary',
-    title: selectedItem ? (itemLeadFact(selectedItem, message)?.title ?? `Your ${selectedItem.name}`) : `${matches.length} items match`,
+    title: selectedItem
+      ? (/\b(?:do|does)\s+(?:we|i)\s+already\s+have\b/i.test(message)
+        ? `Yes — ${selectedItem.name} is recorded${selectedItem.room?.name ? ` in the ${selectedItem.room.name}` : ' as a whole-home item'}`
+        : (itemLeadFact(selectedItem, message)?.title ?? `Your ${selectedItem.name}`))
+      : `${matches.length} items match`,
     body: selectedItem
       ? `${itemLeadFact(selectedItem, message)?.sentence ?? ''}${inventoryMissingFacts(selectedItem).length ? `Not added yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them helps Cozy track age, warranty, and coverage.` : 'All core details are saved for this item.'}`
       : `${fieldFilter === 'NO_SERIAL' ? (matches.length === allItems.length ? `None of your ${allItems.length} items has a serial number yet. ` : `${matches.length} of your ${allItems.length} items don’t have a serial number yet. `) + 'You can scan the rating plate anytime from the + button. ' : ''}${shown.length === matches.length ? '' : `Showing the first ${shown.length}.`}${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`.trim() || 'Open any item to see its details.',
@@ -1429,7 +1433,7 @@ export function inventoryCorrectionConfirmation(item: { id: string; name: string
 
 /** The fact a "where is my …" or "when did I buy my …" question asks for, said before the item's details. Null for any other question. */
 export function itemLeadFact(item: { name: string; room?: { name: string } | null; purchasedOn: Date | null }, message: string, now: Date = new Date()): { title: string; sentence: string } | null {
-  if (/^\s*where(?:'s|’s| is| are)\b|\bwhich room\b/i.test(message)) {
+  if (/^\s*where(?:'s|’s| is| are)\b|\bwhich room\b|\bwhere(?:'d| did)\s+(?:we|i)\s+(?:put|keep|store)\b/i.test(message)) {
     return item.room?.name
       ? { title: `${item.name} is in the ${item.room.name}`, sentence: `${item.name} is recorded in the ${item.room.name}. ` }
       : { title: `${item.name} has no room recorded`, sentence: `${item.name} is recorded for the whole home, not a room. ` };
@@ -1699,13 +1703,6 @@ export async function inventoryCreateBlocker(propertyId: string, input: Inventor
   if (input.category === 'APPLIANCE' && isWaterHeaterInventoryName(input.name)) {
     return { code: 'INVENTORY_WATER_HEATER_CATEGORY', title: 'Water heaters are plumbing systems', body: 'Choose the Plumbing category for a water heater. Nothing has been added.' };
   }
-  if (input.category === 'APPLIANCE') {
-    const inferred = inferMajorApplianceType(input.name);
-    if (inferred) {
-      const existing = await prisma.inventoryItem.findFirst({ where: { propertyId, sourceHash: `${PROPERTY_APPLIANCE_SOURCE_HASH_PREFIX}${inferred}` }, select: { id: true } });
-      if (existing) return { code: 'INVENTORY_APPLIANCE_EXISTS', title: `A ${formatMajorApplianceType(inferred).toLowerCase()} is already recorded`, body: 'This home keeps one record per major appliance. Correct the existing item instead. Nothing has been added.' };
-    }
-  }
   return null;
 }
 
@@ -1805,8 +1802,8 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
         ...(suppliedInput.serialNo ? [{ label: 'Serial number', value: suppliedInput.serialNo }] : []),
         ...(suppliedInput.purchasedOn ? [{ label: 'Purchase date', value: suppliedInput.purchasedOn }] : []),
         ...(suppliedInput.lastServicedOn ? [{ label: 'Last serviced', value: suppliedInput.lastServicedOn }] : []),
-        ...(suppliedInput.purchaseCostUsd !== null ? [{ label: 'Purchase cost', value: `$${suppliedInput.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
-        ...(suppliedInput.replacementCostUsd !== null ? [{ label: 'Replacement cost', value: `$${suppliedInput.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
+        ...(suppliedInput.purchaseCostUsd != null ? [{ label: 'Purchase cost', value: `$${suppliedInput.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
+        ...(suppliedInput.replacementCostUsd != null ? [{ label: 'Replacement cost', value: `$${suppliedInput.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
         ...(suppliedInput.notes ? [{ label: 'Notes', value: suppliedInput.notes }] : []),
       ],
       editableFields: [], confirmLabel: 'Add item', consentText: 'I authorize adding this item to the shared home record.', expiresAt: expiresAt.toISOString(),

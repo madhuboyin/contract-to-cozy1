@@ -54,10 +54,22 @@ test('RI-18: per-room grouping calls an item with no room "Whole home", lists it
     assert.equal(calls[0].includeAllIncomplete, false);
     const sections = result.blocks.find((block) => block.id === 'coverage-groups').sections;
     assert.deepEqual(sections.map((section) => section.title), ['Kitchen', 'Whole home']);
+    assert.equal(result.blocks[0].title, '4 items match this coverage review');
     const roof = sections[1].items.find((item) => item.id === 'roof');
     assert.equal(roof.meta[0], 'Roof exterior');
     assert.equal(sections[1].items.find((item) => item.id === 'heater').meta[0], 'Plumbing');
     assert.equal(sections[1].items.find((item) => item.id === 'furnace').meta[0], 'HVAC');
+  });
+});
+
+test('RI-18: unclear items remain visible when there are no confirmed gaps', async () => {
+  const items = [reviewItem('heater', { group: 'COVERAGE_UNCLEAR', roomName: null }), reviewItem('dish', { group: 'COVERAGE_UNCLEAR' })];
+  await withCoverage(items, async () => {
+    const result = await ask('Which items in each room are missing coverage?');
+    assert.equal(result.blocks[0].title, 'No confirmed coverage gaps; 2 items need a coverage check');
+    const list = result.blocks.find((block) => block.id === 'coverage-groups');
+    assert.deepEqual(list.sections.map((section) => section.title), ['Kitchen', 'Whole home']);
+    assert.match(list.description, /shown separately/i);
   });
 });
 

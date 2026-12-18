@@ -147,13 +147,10 @@ export class InventoryDraftService {
     // durable OCR provenance (sourceOcrSessionId) and a PropertyChange
     // emission so dependent recommendations recompute.
     const item = await prisma.$transaction(async (tx) => {
-      if (applianceIdentity) {
-        const existing = await tx.inventoryItem.findUnique({
+      const existingCanonical = applianceIdentity ? await tx.inventoryItem.findUnique({
           where: { propertyId_sourceHash: { propertyId, sourceHash: applianceIdentity.sourceHash } },
           select: { id: true },
-        });
-        if (existing) throw new APIError(`A ${formatMajorApplianceType(applianceIdentity.type).toLowerCase()} is already in your inventory, so nothing was added. Add these details to that item instead.`, 409, 'APPLIANCE_ALREADY_EXISTS', { existingItemId: existing.id });
-      }
+        }) : null;
       // The same physical item scanned twice: an identical serial number already on this home's inventory.
       const serial = (d.serialNumber || d.serialNo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (serial.length >= 4) {
@@ -201,7 +198,7 @@ export class InventoryDraftService {
           isVerified: true,
           verificationSource: 'OCR_LABEL',
           sourceOcrSessionId: d.sessionId ?? null,
-          sourceHash: applianceIdentity?.sourceHash ?? null,
+          sourceHash: existingCanonical ? null : applianceIdentity?.sourceHash ?? null,
           tags: applianceIdentity?.tags ?? [],
           ...(hasTechSpecs ? { technicalSpecs } : {}),
         },
@@ -281,10 +278,10 @@ export class InventoryDraftService {
         const hasTechSpecs = Object.keys(technicalSpecs).length > 0;
         const itemName = d.name || d.modelNumber || d.manufacturer || 'New item';
         const applianceIdentity = majorApplianceIdentityForCreate({ name: itemName, category: d.category });
-        if (applianceIdentity && claimedMajorApplianceHashes.has(applianceIdentity.sourceHash)) {
-          throw new APIError('A matching major appliance already exists for this property.', 409, 'APPLIANCE_ALREADY_EXISTS');
-        }
-        if (applianceIdentity) claimedMajorApplianceHashes.add(applianceIdentity.sourceHash);
+        const canonicalSourceHash = applianceIdentity && !claimedMajorApplianceHashes.has(applianceIdentity.sourceHash)
+          ? applianceIdentity.sourceHash
+          : null;
+        if (canonicalSourceHash) claimedMajorApplianceHashes.add(canonicalSourceHash);
 
         const item = await tx.inventoryItem.create({
           data: {
@@ -314,7 +311,7 @@ export class InventoryDraftService {
             isVerified: true,
             verificationSource: 'OCR_LABEL',
             sourceOcrSessionId: d.sessionId ?? null,
-            sourceHash: applianceIdentity?.sourceHash ?? null,
+            sourceHash: canonicalSourceHash,
             tags: applianceIdentity?.tags ?? [],
             ...(hasTechSpecs ? { technicalSpecs } : {}),
           },

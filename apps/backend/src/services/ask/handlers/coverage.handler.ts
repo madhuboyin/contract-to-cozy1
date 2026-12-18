@@ -61,7 +61,10 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   const focused = (incompleteFocus
     ? scopedItems.filter((item) => item.group === 'COVERAGE_UNCLEAR')
     : missingFocus
-      ? scopedItems.filter((item) => item.group === 'NO_COVERAGE')
+      // A homeowner asking what is "missing coverage" needs both the confirmed
+      // gaps and the records that cannot yet be judged. Keep the groups distinct
+      // in the result instead of returning an empty list beside an "unclear" count.
+      ? scopedItems.filter((item) => item.group === 'NO_COVERAGE' || item.group === 'COVERAGE_UNCLEAR')
     : expiryFocus
     ? scopedItems.filter((item) => item.group === 'EXPIRED' || item.group === 'EXPIRING_SOON')
     : evidenceFocus
@@ -164,7 +167,9 @@ async function coverageResult(userId: string, propertyId: string, message: strin
     type: 'SUMMARY', id: 'coverage-summary',
     title: incompleteFocus
       ? focused.length ? `${focused.length} item${focused.length === 1 ? ' has' : 's have'} incomplete coverage information${roomScope ? ` in the ${roomScope}` : ''}` : `No item${roomScope ? ` in the ${roomScope}` : ''} has incomplete coverage information`
-      : focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
+      : missingFocus && !confirmedGapCount && unclearCount
+        ? `No confirmed coverage gaps; ${unclearCount} item${unclearCount === 1 ? ' needs' : 's need'} a coverage check`
+        : focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
     body: scopedItems.length
       ? `${confirmedGapCount} confirmed missing or expired, ${unclearCount} unclear, and ${scopedItems.filter((item) => item.group === 'EVIDENCE_MISSING').length} missing supporting evidence. Unknown records remain separate from confirmed gaps.`
       : 'No material item-level issue is surfaced from the recorded inventory, policies, warranties, responsibilities, and evidence. This is a record review—not a guarantee that every loss is covered.',
@@ -176,7 +181,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
   }];
   if (sections.length) blocks.push({
     type: 'GROUPED_LIST', filters: [], id: 'coverage-groups', title: 'Coverage review',
-    description: `${incompleteFocus ? 'Showing items whose coverage information is incomplete; confirmed gaps are not included. ' : missingFocus ? 'Showing items with no coverage confirmed; expiring and unclear records are not included. ' : expiryFocus ? 'Showing expired and soon-to-expire records. ' : evidenceFocus ? 'Showing unclear records and missing evidence. ' : ''}Managed-elsewhere and coverage-not-required items are excluded.`,
+    description: `${incompleteFocus ? 'Showing items whose coverage information is incomplete; confirmed gaps are not included. ' : missingFocus ? 'Confirmed gaps and items that still need a coverage check are shown separately. ' : expiryFocus ? 'Showing expired and soon-to-expire records. ' : evidenceFocus ? 'Showing unclear records and missing evidence. ' : ''}Managed-elsewhere and coverage-not-required items are excluded.`,
     sections,
     collection: collectionDescriptor({ sourceTotal: focused.length, fetchedCount: focused.length, sections, nextPageAvailable: false }),
     actions: [],

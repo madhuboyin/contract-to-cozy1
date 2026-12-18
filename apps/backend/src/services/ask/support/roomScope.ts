@@ -32,7 +32,11 @@ export function roomScopeWords(value: string): string[] {
  */
 export function statedRoomPhrase(message: string, roomWord: string): string | null {
   const phrase = message.match(/\b(?:in|inside)\s+(?:the\s+|my\s+|our\s+)?([a-z][a-z' ]{1,40}?)\s*[?.!]*\s*$/i)?.[1]?.trim().toLowerCase() ?? null;
-  return phrase && normalized(phrase).endsWith(normalized(roomWord)) && phrase.split(/\s+/).length <= 3 ? phrase : null;
+  if (!phrase || !normalized(phrase).endsWith(normalized(roomWord)) || phrase.split(/\s+/).length > 3) return null;
+  // Use the canonical homeowner-facing room word for an exact synonym. Otherwise
+  // "What's in the cellar?" offers to create a separate Cellar even though every
+  // other room surface treats cellar as Basement.
+  return normalized(phrase) === 'basement' ? 'basement' : phrase;
 }
 
 export function roomNameMatches(actual: string | null | undefined, requested: string): boolean {

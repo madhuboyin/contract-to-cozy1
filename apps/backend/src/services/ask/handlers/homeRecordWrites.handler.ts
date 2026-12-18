@@ -919,6 +919,11 @@ export function roomsOfNamedKind<T extends { name: string; type: unknown }>(mess
   });
 }
 
+export function roomRenameKindMatches<T extends { name: string; type: unknown }>(subject: string, rooms: readonly T[]): T[] {
+  const matches = roomsOfNamedKind(subject, rooms);
+  return /\bguest\b/i.test(subject) && !rooms.some((room) => /\bguest\b/i.test(room.name)) ? [] : matches;
+}
+
 async function roomRenameResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (isRoomDeleteMessage(message)) return roomDeleteResult(userId, propertyId, launchContext, message);
@@ -946,11 +951,15 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   // Browser run 2026-12-14 (RI-15): "Rename the bedroom" with two bedrooms listed all five rooms and asked for the exact name to be retyped. Rooms of
   // the kind the message names ("bedroom") are offered when two or more match, each with its own action, so the homeowner picks one. A partial
   // name match is not a choice then: "the bedroom" is not "Guest bedroom" when "Primary suite" is a bedroom too.
-  const kindMatches = roomsOfNamedKind(request.newName ? request.subject : message, rooms);
+  // "Guest bedroom" is a qualified room reference, not every BEDROOM row.
+  // If no recorded room carries that qualifier, say it did not match instead
+  // of presenting unrelated bedrooms as though they matched.
+  const kindMatches = roomRenameKindMatches(request.newName ? request.subject : message, rooms);
   const namedInFull = (room: { name: string }) => ` ${message.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${room.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `);
   const selected = matched && !launchContext?.entityId && kindMatches.length >= 2 && kindMatches.some((room) => room.id === matched.id) && !namedInFull(matched) ? null : matched;
   if (!selected) {
-    const offered = kindMatches.length >= 2 ? kindMatches : rooms;
+    const subjectNamesKind = kindMatches.length > 0;
+    const offered = subjectNamesKind ? kindMatches : rooms;
     const rowAction = roomRenameItemActions(true)?.filter((action) => action.id === (field === 'name' ? 'rename-room' : `correct-room-${field}`));
     const sections = [{ id: 'rooms', title: kindMatches.length >= 2 ? 'Matching rooms' : 'Rooms', count: offered === rooms ? sourceTotal : offered.length, items: offered.slice(0, 20).map((room) => ({
       id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', meta: [readablePropertyValue(room.type)], status: null, href: null, actions: rowAction,
@@ -960,7 +969,11 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       ...durableFreeTextClarification('ROOM_RENAME', `Which room should Ask ${field === 'name' ? 'rename' : `change the ${ROOM_CORRECTION_FIELDS[field].label} of`}? Choose one above, or say its name.`),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'room-selection', title: field === 'name' ? 'Choose the room to rename' : `Choose the room whose ${ROOM_CORRECTION_FIELDS[field].label} to change`,
-        description: kindMatches.length >= 2 ? `More than one room matches. Choose one, or say its name; nothing has changed.` : 'Choose a room, or say its name; nothing has changed.',
+        description: kindMatches.length >= 2
+          ? `More than one room matches. Choose one, or say its name; nothing has changed.`
+          : request.subject && !subjectNamesKind
+            ? `No recorded room matches “${request.subject.replace(/^(?:rename|change|update)\s+/i, '').trim()}”. Choose the room you meant; nothing has changed.`
+            : 'Choose a room, or say its name; nothing has changed.',
         sections,
         collection: collectionDescriptor({ sourceTotal: offered === rooms ? sourceTotal : offered.length, fetchedCount: offered.length, sections, nextPageAvailable: false }),
         actions: [],

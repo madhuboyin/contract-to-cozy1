@@ -1387,6 +1387,7 @@ function itemModels({ rooms = [ROOM_KITCHEN], existingByHash = null, earlier = n
   models.inventoryRoom = { findMany: async () => rooms };
   models.inventoryItem = {
     findFirst: async ({ where }) => (where.sourceHash ? existingByHash : earlier),
+    findMany: async () => existingByHash ? [{ id: existingByHash.id, name: 'Bosch dishwasher', roomId: ROOM_KITCHEN.id, serialNo: null, serialNumber: null, room: { name: 'Kitchen' } }] : [],
   };
 }
 const itemInput = (over = {}) => ({ name: 'Bosch dishwasher', category: 'APPLIANCE', roomId: ROOM_KITCHEN.id, brand: 'Bosch', model: null, ...over });
@@ -1484,7 +1485,9 @@ test('Add item: a valid submission builds the review card and keeps the form; th
   }
   itemModels({ existingByHash: { id: 'item-old' } });
   const dup = await inventoryItemCreateResult('u1', 'p1', itemInput(), null);
-  assert.equal(dup.reasonCode, 'INVENTORY_APPLIANCE_EXISTS');
+  assert.equal(dup.reasonCode, 'INVENTORY_CREATE_CONFIRMATION_REQUIRED');
+  assert.equal(dup.blocks.find((block) => block.id === 'inventory-create-possible-duplicate').title, 'This item may already be recorded');
+  assert.match(dup.confirmation.description, /Adding creates a separate record/);
   itemModels({ rooms: [] });
   assert.match((await inventoryItemCreateResult('u1', 'p1', itemInput({ roomId: 'NONE' }), null)).blocks[0].body, /Add a room first/);
   accessRole = 'VIEWER';

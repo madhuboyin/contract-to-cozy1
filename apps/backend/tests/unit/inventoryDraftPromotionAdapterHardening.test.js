@@ -213,7 +213,7 @@ test('createDraftFromOcr writes the OCR session id to sessionId, not scanSession
 
 // Browser re-run 2026-12-15: a label draft has no name or category. The item was named after its model number and the one-per-major-appliance rule never
 // saw it, so a second dishwasher label added a second dishwasher. The type now comes from the label's own text.
-test('a label draft is named for the appliance its label shows, and a second one of a major appliance is refused', async () => {
+test('a label draft is named for the appliance its label shows, and a second confirmed appliance remains a separate non-canonical record', async () => {
   prismaMock.inventoryOcrSession = { findUnique: async () => ({ rawText: 'BOSCH\nDISHWASHER\nMODEL SHP78CM5N\nSERIAL FD9901' }) };
   try {
     draftForFind = draft({ manufacturer: 'Bosch', modelNumber: 'SHP78CM5N', serialNumber: 'FD9901' });
@@ -226,8 +226,10 @@ test('a label draft is named for the appliance its label shows, and a second one
     const findUnique = txMock.inventoryItem.findUnique;
     txMock.inventoryItem.findUnique = async () => ({ id: 'existing-dishwasher' });
     itemCreateCalls.length = 0;
-    await assert.rejects(service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1'), (err) => err.code === 'APPLIANCE_ALREADY_EXISTS' && err.details.existingItemId === 'existing-dishwasher');
-    assert.equal(itemCreateCalls.length, 0);
+    await service.confirmDraftToInventoryItem('property-1', 'user-1', 'draft-1');
+    assert.equal(itemCreateCalls.length, 1);
+    assert.equal(itemCreateCalls[0].sourceHash, null);
+    assert.ok(itemCreateCalls[0].tags.includes('APPLIANCE_TYPE:DISHWASHER'));
     txMock.inventoryItem.findUnique = findUnique;
 
     // The same serial already on another item is the same physical item scanned twice.

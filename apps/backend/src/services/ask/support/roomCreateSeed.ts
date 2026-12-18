@@ -14,7 +14,7 @@ export const ROOM_CREATE_REQUEST = new RegExp(
 
 const TYPE_WORDS: Array<[RegExp, string]> = [
   [/\bliving\s*room\b|\bfamily\s*room\b|\blounge\b/i, 'LIVING_ROOM'], [/\bkitchen\b/i, 'KITCHEN'], [/\bbed\s*room\b|\bnursery\b|\bguest\s*room\b/i, 'BEDROOM'], [/\bbath\s*room\b|\bpowder\s*room\b/i, 'BATHROOM'],
-  [/\bdining\b/i, 'DINING'], [/\blaundry\b|\butility\s*room\b/i, 'LAUNDRY'], [/\bgarage\b/i, 'GARAGE'], [/\boffice\b|\bstudy\b/i, 'OFFICE'], [/\bbasement\b/i, 'BASEMENT'],
+  [/\bdining\b/i, 'DINING'], [/\blaundry\b/i, 'LAUNDRY'], [/\bgarage\b/i, 'GARAGE'], [/\boffice\b|\bstudy\b/i, 'OFFICE'], [/\bbasement\b/i, 'BASEMENT'],
 ];
 const ORDINAL_FLOORS: Array<[RegExp, number]> = [
   [/\b(?:ground|main|first|1st)\s+(?:floor|level)\b/i, 0], [/\b(?:second|2nd)\s+(?:floor|level)\b|\bupstairs\b/i, 1], [/\b(?:third|3rd)\s+(?:floor|level)\b/i, 2], [/\b(?:fourth|4th)\s+(?:floor|level)\b/i, 3],

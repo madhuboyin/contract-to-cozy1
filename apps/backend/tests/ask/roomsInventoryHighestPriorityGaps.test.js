@@ -4,9 +4,11 @@ require('ts-node/register/transpile-only');
 
 const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
 const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
-const { approximateInventorySeason, inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage, statedDestinationRoomId } = require('../../src/services/ask/handlers/inventory.handler.ts');
-const { requestedRoomName, roomNameMatches } = require('../../src/services/ask/support/roomScope.ts');
+const { approximateInventorySeason, inventoryCorrectionFieldFor, inventoryCreateSeedFromMessage, itemLeadFact, statedDestinationRoomId } = require('../../src/services/ask/handlers/inventory.handler.ts');
+const { requestedRoomName, roomNameMatches, statedRoomPhrase } = require('../../src/services/ask/support/roomScope.ts');
 const { roomRenameRequestFromMessage } = require('../../src/services/ask/support/roomRenameSeed.ts');
+const { roomCreateSeedFromMessage } = require('../../src/services/ask/support/roomCreateSeed.ts');
+const { roomRenameKindMatches } = require('../../src/services/ask/handlers/homeRecordWrites.handler.ts');
 
 test('room and inventory priority prompts route to the operation that can honor their scope', () => {
   const expected = new Map([
@@ -32,6 +34,7 @@ test('room scope resolves recorded names first and preserves an explicitly reque
   assert.equal(roomNameMatches('HVAC Room', 'basement'), false);
   assert.equal(requestedRoomName("What's in the cellar?", ['Basement']), 'Basement');
   assert.equal(roomNameMatches('Basement', 'cellar'), true);
+  assert.equal(statedRoomPhrase("What's in the cellar?", 'basement'), 'basement');
 });
 
 test('conversational room and inventory prompts route without fuzzy unrelated fallbacks', () => {
@@ -67,6 +70,13 @@ test('conversational writes seed only explicit item, room, and rename values', (
   assert.deepEqual(approximateInventorySeason('The furnace was put in around summer 2019, not 2021.'), {
     value: '2019-06-01', datePrecision: 'RANGE', dateRangeEnd: '2019-08-31', label: 'Summer 2019',
   });
+  assert.deepEqual(roomCreateSeedFromMessage('Add a room called Utility Room on level -1.'), { name: 'Utility Room', floorLevel: -1 });
+  assert.deepEqual(itemLeadFact({ name: 'Refrigerator', room: { name: 'Kitchen' }, purchasedOn: null }, "Where'd we put the fridge?"), {
+    title: 'Refrigerator is in the Kitchen', sentence: 'Refrigerator is recorded in the Kitchen. ',
+  });
+  const bedrooms = [{ name: 'Master', type: 'BEDROOM' }, { name: 'QA Study Room 2', type: 'BEDROOM' }];
+  assert.deepEqual(roomRenameKindMatches('the guest bedroom', bedrooms), []);
+  assert.deepEqual(roomRenameKindMatches('the spare bedroom', bedrooms), bedrooms);
 });
 
 test('home-document wording routes to the document lookup', () => {

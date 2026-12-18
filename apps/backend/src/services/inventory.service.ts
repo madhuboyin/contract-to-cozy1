@@ -420,21 +420,15 @@ export class InventoryService {
         sourceHash = identity.sourceHash;
         enforcedTags = identity.tags.filter((tag) => !(data.tags ?? []).includes(tag));
   
-        // Check if this major appliance already exists
+        // The first item of a major-appliance type owns the canonical downstream
+        // identity. A homeowner may explicitly record a second physical appliance;
+        // it keeps the type tags but not the unique canonical source hash.
         const existingCanonical = await prisma.inventoryItem.findFirst({
           where: { propertyId, sourceHash },
           select: { id: true, name: true },
         });
   
-        if (existingCanonical) {
-          // Simple duplicate error - one liner
-          const friendlyName = formatMajorApplianceType(inferredType).toLowerCase();
-          throw new APIError(
-            `A ${friendlyName} already exists for this property.`,
-            409,
-            'APPLIANCE_ALREADY_EXISTS'
-          );
-        }
+        if (existingCanonical) sourceHash = null;
       }      
     }
     // ═══════════════════════════════════════════════════════════════════════════

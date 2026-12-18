@@ -162,7 +162,7 @@ test('EVAL-010: a replay of the same confirmation does not add the item twice', 
   }
 });
 
-test('EVAL-010: a room removed after review, another home, and a major appliance already on record are refused with no write', async () => {
+test('EVAL-010: stale room and wrong-home confirmations are refused; an explicitly confirmed second appliance is a separate item', async () => {
   const proposal = await reviewedProposal(InventoryCreateInputSchema.parse({ name: 'Refrigerator', category: 'APPLIANCE', roomId: 'r-kitchen' }));
   rooms = rooms.filter((room) => room.id !== 'r-kitchen');
   await assert.rejects(confirm(proposal.parameters), (error) => error.code === 'ASK_INVALID_CONFIRMATION_EDIT');
@@ -171,8 +171,9 @@ test('EVAL-010: a room removed after review, another home, and a major appliance
   await assert.rejects(confirm(again.parameters, { execution: { propertyId: 'p2' } }), (error) => error.code === 'ASK_INVALID_CONFIRMATION_EDIT');
   const dishwasher = await reviewedProposal(InventoryCreateInputSchema.parse({ name: 'Samsung dishwasher', category: 'APPLIANCE', roomId: 'r-kitchen' }));
   items.push({ id: 'i-old', propertyId: 'p1', name: 'Dishwasher', category: 'APPLIANCE', sourceHash: `${PROPERTY_APPLIANCE_SOURCE_HASH_PREFIX}${inferMajorApplianceType('Samsung dishwasher')}`, createdAt: new Date('2026-01-01T00:00:00.000Z') });
-  await assert.rejects(confirm(dishwasher.parameters), (error) => error.code === 'ASK_INVALID_CONFIRMATION_EDIT');
-  assert.equal(writes.length, 0);
+  await confirm(dishwasher.parameters);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].data.name, 'Samsung dishwasher');
 });
 
 test('EVAL-010: tampered or incomplete confirmation parameters never write', async () => {
