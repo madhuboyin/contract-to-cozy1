@@ -945,7 +945,7 @@ export function InlineCaptureCard({
   return (<>
     {/* Browser run 2026-12-16: a form-first capture (add a room, add an item) opens as the form, so the switch back to one-at-a-time was a stray link. */}
     {fullFormChosen && !FORM_FIRST_CAPTURE_KEYS.has(request.captureKey) && calm && request.presentation !== 'FORM' && canAskConversationally(request) && <div className="mb-2"><button type="button" disabled={saving} onClick={() => setFullFormChosen(false)} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50">Ask one at a time</button></div>}
-    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[780px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactInventoryCreate ? 'w-full max-w-[760px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactInventoryCreate && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
+    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[780px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactInventoryCreate ? 'w-full max-w-[720px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactInventoryCreate && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
       {compactWorkItemReschedule ? (
         <div>
           <h3 className="text-lg font-semibold tracking-tight text-slate-950">{request.title}</h3>
@@ -1101,35 +1101,83 @@ export function InlineCaptureCard({
             <div className="border-t border-slate-100 pt-3 sm:max-w-xs">{renderFinancingRow('secondBalance')}</div>
           </>}
         </div> : compactInventoryCreate ? (() => {
-          const requiredFields = activeGroupFields.filter((field) => field.required);
+          const fieldByKey = new Map(activeGroupFields.map((field) => [field.key, field]));
           const optionalFields = activeGroupFields.filter((field) => !field.required);
           const filledOptionalCount = optionalFields.filter((field) => values[field.key] !== null && values[field.key] !== undefined && values[field.key] !== '').length;
           const inventoryPlaceholder: Record<string, string> = {
-            name: 'e.g., Bosch dishwasher, LG washer, Garage door opener',
-            brand: 'e.g., Bosch, LG, Carrier',
+            name: 'e.g., Bosch dishwasher, LG washer',
+            category: 'Choose a category…',
+            roomId: 'Choose a room…',
+            brand: 'e.g., Bosch, LG',
             model: 'e.g., SHPM88Z75N',
-            serialNo: 'Optional serial number',
+            serialNo: 'Serial number',
+            notes: 'Purchase, condition, service, or warranty notes',
           };
+          const renderInventoryField = (key: string, opts?: { selectAs?: 'chips' | 'dropdown'; hideHelpText?: boolean }) => {
+            const field = fieldByKey.get(key);
+            if (!field) return null;
+            return (
+              <CaptureFieldControl
+                key={field.key}
+                field={field}
+                value={values[field.key]}
+                disabled={saving}
+                allowNotSure={request.allowNotSure}
+                compact
+                placeholder={inventoryPlaceholder[field.key]}
+                selectAs={opts?.selectAs}
+                hideHelpText={opts?.hideHelpText}
+                propertyId={propertyId}
+                siblingValues={values}
+                onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))}
+              />
+            );
+          };
+          const roomField = fieldByKey.get('roomId');
+          const roomSelectAs = roomField?.inputSchema.type === 'SINGLE_SELECT' && roomField.inputSchema.options.length > 7 ? 'dropdown' : 'chips';
+          const placedKeys = new Set(['name', 'category', 'roomId', 'brand', 'model', 'serialNo', 'condition', 'purchasedOn', 'lastServicedOn', 'purchaseCostUsd', 'replacementCostUsd', 'notes']);
+          const extraRequired = activeGroupFields.filter((field) => field.required && !placedKeys.has(field.key));
+          const extraOptional = optionalFields.filter((field) => !placedKeys.has(field.key));
           return <div className="space-y-3.5 md:col-span-2">
-            <div className="grid gap-3.5 md:grid-cols-2">
-              {requiredFields.map((field) => (
-                <div key={field.key} className={field.key === 'name' || field.key === 'category' || field.key === 'roomId' ? 'md:col-span-2' : undefined}>
-                  <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact placeholder={inventoryPlaceholder[field.key]} propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
-                </div>
-              ))}
+            <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
+              <div>{renderInventoryField('name')}</div>
+              <div>{renderInventoryField('category', { selectAs: 'dropdown' })}</div>
             </div>
+            {roomField && <div>{renderInventoryField('roomId', { selectAs: roomSelectAs })}</div>}
+            {extraRequired.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {extraRequired.map((field) => renderInventoryField(field.key))}
+              </div>
+            )}
             {optionalFields.length > 0 && (
-              <details open={filledOptionalCount > 0} className="group rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5">
+              <details open={filledOptionalCount > 0} className="group rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5">
                 <summary className="flex cursor-pointer list-none select-none items-center justify-between gap-2 text-xs font-semibold text-slate-700 hover:text-teal-800 [&::-webkit-details-marker]:hidden">
                   <span>Add brand, model, dates, or cost <span className="font-normal text-slate-500">(optional{filledOptionalCount > 0 ? ` · ${filledOptionalCount} added` : ''})</span></span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="mt-3 grid gap-3 border-t border-slate-200/70 pt-3 md:grid-cols-2">
-                  {optionalFields.map((field) => (
-                    <div key={field.key} className={field.inputSchema.type === 'LONG_TEXT' ? 'md:col-span-2' : undefined}>
-                      <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact placeholder={inventoryPlaceholder[field.key]} propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
+                <div className="mt-3 space-y-3 border-t border-slate-200/70 pt-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>{renderInventoryField('brand', { hideHelpText: true })}</div>
+                    <div>{renderInventoryField('model', { hideHelpText: true })}</div>
+                    <div>{renderInventoryField('serialNo', { hideHelpText: true })}</div>
+                  </div>
+                  {fieldByKey.has('condition') && (
+                    <div>{renderInventoryField('condition', { hideHelpText: true })}</div>
+                  )}
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div>{renderInventoryField('purchasedOn', { hideHelpText: true })}</div>
+                    <div>{renderInventoryField('lastServicedOn', { hideHelpText: true })}</div>
+                    <div>{renderInventoryField('purchaseCostUsd', { hideHelpText: true })}</div>
+                    <div>{renderInventoryField('replacementCostUsd', { hideHelpText: true })}</div>
+                  </div>
+                  {fieldByKey.has('notes') && (
+                    <div>{renderInventoryField('notes', { hideHelpText: true })}</div>
+                  )}
+                  {extraOptional.length > 0 && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {extraOptional.map((field) => renderInventoryField(field.key, { hideHelpText: true }))}
                     </div>
-                  ))}
+                  )}
                 </div>
               </details>
             )}

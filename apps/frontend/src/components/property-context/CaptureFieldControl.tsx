@@ -30,7 +30,7 @@ function uploadRecordFor(config: DocumentUploadRecord | undefined, siblings: Rec
 
 export type CaptureField = { key: string; label: string; helpText?: string; required: boolean; inputSchema: ScalarCaptureInputSchema };
 
-export function CaptureFieldControl({ field, value, disabled, allowNotSure = false, onChange, bare = false, compact = false, dense = false, placeholder, propertyId, siblingValues }: {
+export function CaptureFieldControl({ field, value, disabled, allowNotSure = false, onChange, bare = false, compact = false, dense = false, placeholder, selectAs = 'chips', hideHelpText = false, propertyId, siblingValues }: {
   field: CaptureField;
   value: unknown;
   disabled: boolean;
@@ -45,6 +45,8 @@ export function CaptureFieldControl({ field, value, disabled, allowNotSure = fal
   // proportional to the value without reducing the accessible hit height.
   dense?: boolean;
   placeholder?: string;
+  selectAs?: 'chips' | 'dropdown';
+  hideHelpText?: boolean;
   propertyId?: string;
   /** The other answers in the same form, for a field whose upload metadata depends on one of them. */
   siblingValues?: Record<string, unknown>;
@@ -70,11 +72,25 @@ export function CaptureFieldControl({ field, value, disabled, allowNotSure = fal
 
   return <fieldset className={bare ? 'min-w-0 border-0 p-0' : compact ? 'h-full min-w-0 border-0 p-0' : 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/40'}>
     <legend className={bare ? 'sr-only' : compact ? 'mb-1 text-xs font-semibold leading-4 text-slate-800' : 'px-1 text-sm font-semibold leading-5 text-slate-900'}>{field.label}{field.required ? ' *' : ''}</legend>
-    {field.helpText && !bare ? <p className={compact ? 'mb-2 text-xs leading-4 text-slate-500' : 'mb-3 text-[13px] leading-5 text-slate-500'}>{field.helpText}</p> : null}
-    <div className="flex flex-wrap gap-2.5">
+    {field.helpText && !bare && !hideHelpText ? <p className={compact ? 'mb-2 text-xs leading-4 text-slate-500' : 'mb-3 text-[13px] leading-5 text-slate-500'}>{field.helpText}</p> : null}
+    <div className="flex flex-wrap gap-2">
       {schema.type === 'BOOLEAN' ? [[schema.trueLabel, true], [schema.falseLabel, false], ...(schema.unknownLabel ? [[schema.unknownLabel, null] as const] : [])].map(([label, optionValue]) => <button key={String(optionValue)} type="button" aria-pressed={value === optionValue} disabled={disabled} onClick={() => onChange(optionValue)} className={`rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${value === optionValue ? 'border-teal-700 bg-teal-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50'}`}>{String(label)}</button>) : null}
-      {schema.type === 'SINGLE_SELECT' ? visibleSelectOptions.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} disabled={disabled} onClick={() => onChange(option.value)} className={`rounded-xl border ${compact ? 'px-3 py-1.5 text-xs sm:text-sm' : 'px-3.5 py-2 text-sm'} font-semibold transition-colors ${value === option.value ? 'border-teal-700 bg-teal-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50'}`}>{option.label}</button>) : null}
-      {schema.type === 'SINGLE_SELECT' && compact && selectOptions.length > 8 ? <button type="button" disabled={disabled} aria-expanded={expandedOptions} onClick={() => setExpandedOptions((current) => !current)} className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-teal-300 hover:bg-teal-50 sm:text-sm">{expandedOptions ? 'Show fewer' : `More (${selectOptions.length - visibleSelectOptions.length})`}</button> : null}
+      {schema.type === 'SINGLE_SELECT' && selectAs === 'dropdown' ? (
+        <select
+          aria-label={field.label}
+          disabled={disabled}
+          value={typeof value === 'string' ? value : ''}
+          onChange={(event) => onChange(event.target.value || undefined)}
+          className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-medium outline-none transition-colors focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 sm:text-sm ${typeof value === 'string' && value ? 'text-slate-900' : 'text-slate-400'}`}
+        >
+          <option value="">{placeholder ?? `Select ${field.label.toLowerCase()}…`}</option>
+          {selectOptions.map((option) => (
+            <option key={option.value} value={option.value} className="text-slate-900">{option.label}</option>
+          ))}
+        </select>
+      ) : null}
+      {schema.type === 'SINGLE_SELECT' && selectAs !== 'dropdown' ? visibleSelectOptions.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} disabled={disabled} onClick={() => onChange(option.value)} className={`rounded-xl border ${compact ? 'px-3 py-1.5 text-xs sm:text-sm' : 'px-3.5 py-2 text-sm'} font-semibold transition-colors ${value === option.value ? 'border-teal-700 bg-teal-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50'}`}>{option.label}</button>) : null}
+      {schema.type === 'SINGLE_SELECT' && selectAs !== 'dropdown' && compact && selectOptions.length > 8 ? <button type="button" disabled={disabled} aria-expanded={expandedOptions} onClick={() => setExpandedOptions((current) => !current)} className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-teal-300 hover:bg-teal-50 sm:text-sm">{expandedOptions ? 'Show fewer' : `More (${selectOptions.length - visibleSelectOptions.length})`}</button> : null}
       {schema.type === 'MULTI_SELECT' ? schema.options.map((option) => {
         const selected = Array.isArray(value) && value.includes(option.value);
         return <button key={option.value} type="button" aria-pressed={selected} disabled={disabled} onClick={() => {
