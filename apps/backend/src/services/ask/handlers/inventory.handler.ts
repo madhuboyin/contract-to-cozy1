@@ -399,6 +399,9 @@ async function inventoryLookupCore(
   const roomScope = anyRoomScope && !itemRoomScope && !emptyRecordedRooms.some((name) => roomNameMatches(name, anyRoomScope)) ? (statedRoomPhrase(message, anyRoomScope) ?? anyRoomScope) : anyRoomScope;
   // A common room word the home has not recorded ("garage") still narrows to nothing, as before; only a recorded room is "empty".
   const roomIsRecorded = Boolean(itemRoomScope) || (roomScope !== null && emptyRecordedRooms.some((name) => roomNameMatches(name, roomScope)));
+  const roomScopeLabel = roomScope
+    ? (emptyRecordedRooms.find((name) => roomNameMatches(name, roomScope)) ?? `${roomScope.charAt(0).toUpperCase()}${roomScope.slice(1)}`)
+    : null;
   // "The item details in each room" asks for every item, grouped by room, not for the items whose text happens to contain the word "room".
   const eachRoomFocus = !refinement && !specific && EACH_ROOM_PATTERN.test(message);
   // The declared "View this item" action sends `Show inventory item "<name>"`: resolve that quoted name exactly instead of
@@ -624,7 +627,17 @@ async function inventoryLookupCore(
   // A named room is an intersection with every other inventory selector. It is
   // never merely another search token, and an unrecorded room yields no match
   // instead of leaking an item from a different location.
-  if (roomScope) matches = matches.filter((item) => roomNameMatches(item.room?.name, roomScope));
+  // If the item itself is unambiguous but its requested room is not, keep the record visible and explain the location mismatch. This is
+  // especially important for systems such as a furnace that are deliberately recorded for the whole home rather than inside Basement.
+  const matchesBeforeRoomScope = matches;
+  let roomMismatchItem: typeof allItems[number] | null = null;
+  if (roomScope) {
+    matches = matches.filter((item) => roomNameMatches(item.room?.name, roomScope));
+    if (!matches.length && specific && matchesBeforeRoomScope.length === 1) {
+      roomMismatchItem = matchesBeforeRoomScope[0];
+      matches = matchesBeforeRoomScope;
+    }
+  }
   if (missingSerialFocus) matches = matches.filter((item) => !item.serialNumber?.trim() && !item.serialNo?.trim());
   if (warrantyFilter) matches = matches.filter((item) => Boolean(item.itemWarrantyId) === (warrantyFilter === 'WITH_WARRANTY'));
 
@@ -747,12 +760,14 @@ async function inventoryLookupCore(
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'inventory-summary',
     title: selectedItem
-      ? (/\b(?:do|does)\s+(?:we|i)\s+already\s+have\b/i.test(message)
+      ? (roomMismatchItem
+        ? `${selectedItem.name} is recorded ${selectedItem.room?.name ? `in the ${selectedItem.room.name}` : 'for the whole home'}, not in the ${roomScopeLabel}`
+        : /\b(?:do|does)\s+(?:we|i)\s+already\s+have\b/i.test(message)
         ? `Yes — ${selectedItem.name} is recorded${selectedItem.room?.name ? ` in the ${selectedItem.room.name}` : ' as a whole-home item'}`
         : (itemLeadFact(selectedItem, message)?.title ?? `Your ${selectedItem.name}`))
       : `${matches.length} items match`,
     body: selectedItem
-      ? `${itemLeadFact(selectedItem, message)?.sentence ?? ''}${inventoryMissingFacts(selectedItem).length ? `Not added yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them helps Cozy track age, warranty, and coverage.` : 'All core details are saved for this item.'}`
+      ? `${roomMismatchItem ? `${selectedItem.name} is on your home record, but its saved location does not match ${roomScopeLabel}. ` : (itemLeadFact(selectedItem, message)?.sentence ?? '')}${inventoryMissingFacts(selectedItem).length ? `Not added yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them helps Cozy track age, warranty, and coverage.` : 'All core details are saved for this item.'}`
       : `${fieldFilter === 'NO_SERIAL' ? (matches.length === allItems.length ? `None of your ${allItems.length} items has a serial number yet. ` : `${matches.length} of your ${allItems.length} items don’t have a serial number yet. `) + 'You can scan the rating plate anytime from the + button. ' : ''}${shown.length === matches.length ? '' : `Showing the first ${shown.length}.`}${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`.trim() || 'Open any item to see its details.',
     tone: selectedItem && inventoryMissingFacts(selectedItem).length ? 'CAUTION' : 'DEFAULT',
     // I-1: the calm anatomy for a list: a counted headline and chips. A single item keeps its own title and body (the calm answer shows
@@ -1456,10 +1471,10 @@ async function inventoryMoveResult(propertyId: string, message: string, launchCo
   const options = await inventoryRoomLinkOptions(propertyId);
   const roomId = statedDestinationRoomId(message, options);
   const room = roomId ? options.find((option) => String(option.value) === roomId)?.label ?? null : null;
-  const title = item ? `Has ${item.name} moved${room ? ` to the ${room}` : ''}?` : 'Has the item moved?';
+  const title = item ? `Update where ${item.name} is recorded${room ? ` to the ${room}` : ''}?` : 'Which item should have its recorded room updated?';
   const body = item
-    ? `Ask keeps track of where your items are; it can’t move them for you. If ${item.name} is now ${room ? `in the ${room}` : 'in another room'}, update its recorded room${item.room?.name ? ` (now ${item.room.name})` : ''}. Nothing has changed.`
-    : 'Ask keeps track of where your items are; it can’t move them for you. Name the item as it is recorded and the room it is in now, and I’ll update its recorded room. Nothing has changed.';
+    ? `I can update where ${item.name} is recorded${item.room?.name ? `; it is currently saved in the ${item.room.name}` : '; it currently has no room saved'}${room ? `, and you asked to record it in the ${room}` : ''}. Review the recorded-room change below. Nothing has changed yet.`
+    : 'I can update an item’s recorded room. Name the item as it appears in your home record and the room where it belongs. Nothing has changed yet.';
   return {
     status: 'READY_WITH_LIMITATIONS', reasonCode: 'INVENTORY_PHYSICAL_MOVE_UNAVAILABLE',
     blocks: [{
@@ -1793,7 +1808,7 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
       // (the review card then clears its consent), not the same one re-shown.
       confirmationId: `inventory-create-${createHash('sha256').update(`${propertyId}:${JSON.stringify(Object.entries(suppliedInput).sort(([a], [b]) => a.localeCompare(b)))}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add "${suppliedInput.name}" to your inventory?`,
-      description: duplicateWarning ? `${duplicateWarning} Adding creates a separate record.` : 'This adds the item to your inventory and refreshes related coverage analysis.',
+      description: duplicateWarning ? `${duplicateWarning} Adding creates a separate record.` : 'Add this item to your home inventory.',
       fields: [
         { label: 'Item name', value: suppliedInput.name }, { label: 'Category', value: inventoryCategoryLabel(suppliedInput.category) }, { label: 'Room', value: roomName },
         ...(suppliedInput.brand ? [{ label: 'Brand', value: suppliedInput.brand }] : []),
@@ -1806,7 +1821,7 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
         ...(suppliedInput.replacementCostUsd != null ? [{ label: 'Replacement cost', value: `$${suppliedInput.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
         ...(suppliedInput.notes ? [{ label: 'Notes', value: suppliedInput.notes }] : []),
       ],
-      editableFields: [], confirmLabel: 'Add item', consentText: 'I authorize adding this item to the shared home record.', expiresAt: expiresAt.toISOString(),
+      editableFields: [], confirmLabel: 'Add item', consentText: 'Yes, add this item to my home inventory.', expiresAt: expiresAt.toISOString(),
     },
     // Kept so the entry can be changed and resubmitted before confirming.
     captureRequests: [inventoryCreateCaptureRequest(contextVersion, rooms, suppliedInput)],

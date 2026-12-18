@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, Ref, useEffect, useId, useRef, useState } from 'react';
-import { ExternalLink, Leaf } from 'lucide-react';
+import { ChevronDown, ExternalLink, Leaf } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { usePropertyContext } from '@/lib/property/PropertyContext';
 import { cn } from '@/lib/utils';
@@ -945,7 +945,7 @@ export function InlineCaptureCard({
   return (<>
     {/* Browser run 2026-12-16: a form-first capture (add a room, add an item) opens as the form, so the switch back to one-at-a-time was a stray link. */}
     {fullFormChosen && !FORM_FIRST_CAPTURE_KEYS.has(request.captureKey) && calm && request.presentation !== 'FORM' && canAskConversationally(request) && <div className="mb-2"><button type="button" disabled={saving} onClick={() => setFullFormChosen(false)} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50">Ask one at a time</button></div>}
-    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[780px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
+    <form ref={containerRef as unknown as Ref<HTMLFormElement>} onSubmit={save} className={cn('rounded-2xl border', decisionInputWorkflow ? 'mx-auto mb-6 w-full max-w-[880px] border-slate-200 bg-white p-4 shadow-sm' : refinanceScenario ? 'mx-auto w-full max-w-[820px] border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/50 p-4 shadow-sm sm:p-5' : compactContinuityPlan ? 'mx-auto w-full max-w-[820px] border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactPlantAdvisor ? cn(PLANT_ADVISOR_WORKFLOW_WIDTH_CLASS, 'border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : compactServicePriceCheck ? 'w-full max-w-[780px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactInventoryCreate ? 'w-full max-w-[760px] border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5' : compactWorkItemReschedule ? 'mx-auto w-full max-w-[680px] border-sky-200 bg-sky-50/80 p-4 sm:p-5' : compactEventAdd ? 'border-slate-200 bg-white p-4 shadow-sm sm:p-5' : compactProjectCreate ? 'p-3 sm:p-4' : 'p-4', !decisionInputWorkflow && !refinanceScenario && !compactContinuityPlan && !compactPlantAdvisor && !compactServicePriceCheck && !compactInventoryCreate && !compactWorkItemReschedule && !compactEventAdd && policy.border)} aria-busy={saving || cancelling} aria-label={request.title} data-refinance-scenario-planner={refinanceScenario ? '' : undefined} data-home-continuity-capture={compactContinuityPlan ? '' : undefined} data-work-item-reschedule={compactWorkItemReschedule ? '' : undefined} data-service-price-check-capture={compactServicePriceCheck ? '' : undefined} data-plant-advisor-capture={compactPlantAdvisor ? '' : undefined} data-decision-input-workflow={decisionInputWorkflow ? request.captureKey : undefined}>
       {compactWorkItemReschedule ? (
         <div>
           <h3 className="text-lg font-semibold tracking-tight text-slate-950">{request.title}</h3>
@@ -1030,6 +1030,11 @@ export function InlineCaptureCard({
           <h3 className="mt-3 font-display text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">{request.title}</h3>
           <p className="mt-1 text-sm leading-6 text-slate-600">{request.question} Change any assumption, then compare the result with your current mortgage.</p>
         </div>
+      ) : compactInventoryCreate ? (
+        <div className="border-b border-slate-100 pb-3">
+          <h3 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg">{request.title}</h3>
+          <p className="mt-0.5 text-xs leading-5 text-slate-500 sm:text-sm">Enter the name, category, and room — you’ll review before saving.</p>
+        </div>
       ) : (
         <>
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-sky-800">{policy.eyebrow}</p>
@@ -1099,23 +1104,30 @@ export function InlineCaptureCard({
           const requiredFields = activeGroupFields.filter((field) => field.required);
           const optionalFields = activeGroupFields.filter((field) => !field.required);
           const filledOptionalCount = optionalFields.filter((field) => values[field.key] !== null && values[field.key] !== undefined && values[field.key] !== '').length;
-          return <div className="space-y-3 md:col-span-2">
-            <div className="grid gap-3 md:grid-cols-2">
+          const inventoryPlaceholder: Record<string, string> = {
+            name: 'e.g., Bosch dishwasher, LG washer, Garage door opener',
+            brand: 'e.g., Bosch, LG, Carrier',
+            model: 'e.g., SHPM88Z75N',
+            serialNo: 'Optional serial number',
+          };
+          return <div className="space-y-3.5 md:col-span-2">
+            <div className="grid gap-3.5 md:grid-cols-2">
               {requiredFields.map((field) => (
-                <div key={field.key} className={field.key === 'name' || field.key === 'category' ? 'md:col-span-2' : undefined}>
-                  <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
+                <div key={field.key} className={field.key === 'name' || field.key === 'category' || field.key === 'roomId' ? 'md:col-span-2' : undefined}>
+                  <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact placeholder={inventoryPlaceholder[field.key]} propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
                 </div>
               ))}
             </div>
             {optionalFields.length > 0 && (
-              <details open={filledOptionalCount > 0} className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-2">
-                <summary className="cursor-pointer select-none text-xs font-semibold text-slate-700 hover:text-teal-800">
-                  Optional details — brand, model, dates, cost ({filledOptionalCount > 0 ? `${filledOptionalCount} filled` : `${optionalFields.length} fields`})
+              <details open={filledOptionalCount > 0} className="group rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5">
+                <summary className="flex cursor-pointer list-none select-none items-center justify-between gap-2 text-xs font-semibold text-slate-700 hover:text-teal-800 [&::-webkit-details-marker]:hidden">
+                  <span>Add brand, model, dates, or cost <span className="font-normal text-slate-500">(optional{filledOptionalCount > 0 ? ` · ${filledOptionalCount} added` : ''})</span></span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <div className="mt-3 grid gap-3 border-t border-slate-200/70 pt-3 md:grid-cols-2">
                   {optionalFields.map((field) => (
                     <div key={field.key} className={field.inputSchema.type === 'LONG_TEXT' ? 'md:col-span-2' : undefined}>
-                      <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
+                      <CaptureFieldControl field={field} value={values[field.key]} disabled={saving} allowNotSure={request.allowNotSure} compact placeholder={inventoryPlaceholder[field.key]} propertyId={propertyId} siblingValues={values} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
                     </div>
                   ))}
                 </div>
