@@ -87,7 +87,7 @@ function ItemActionRow({ item, disabled, onItemAction, className }: {
   const overflow = ordered.slice(MAX_INLINE_ITEM_ACTIONS);
   const run = (action: (typeof actions)[number]) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action));
   return (
-    <div className={cn('mt-3 flex flex-wrap items-center gap-2', className)}>
+    <div className={cn('flex flex-wrap items-center gap-2', className ?? 'mt-3')}>
       {inline.map((action) => <button key={action.id} type="button" disabled={disabled} onClick={() => run(action)} className={itemActionClass(action.style)}>{action.label}</button>)}
       {overflow.length > 0 && <details className="relative">
         <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">More<span className="sr-only"> actions for {item.title}</span></summary>
@@ -608,8 +608,8 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
           const isPlantCareSoonSection = isPlantCareList && section.id === 'plant-care-soon';
           const isPlantCareRoutineSection = isPlantCareList && (section.id === 'plant-care-routine' || section.id === 'plant-care-garden');
           return (
-          <div key={section.id} className={isFramedDecisionList ? 'px-4 py-3 sm:px-5' : dense ? 'px-3 py-2.5' : 'p-4'}>
-            <div className={cn('flex items-center justify-between', (isFramedDecisionList && !isCoverageGroupsList && !isPlantCareList) || redundantSectionHeader(section.title) ? 'sr-only' : isCoverageGroupsList || isPlantCareList ? 'mb-2.5' : dense ? 'mb-1.5' : 'mb-3')}>
+          <div key={section.id} className={isFramedDecisionList ? 'px-4 py-3 sm:px-5' : dense ? 'px-3 py-2.5' : 'px-4 py-3'}>
+            <div className={cn('flex items-center justify-between', (isFramedDecisionList && !isCoverageGroupsList && !isPlantCareList) || redundantSectionHeader(section.title) ? 'sr-only' : isCoverageGroupsList || isPlantCareList ? 'mb-2.5' : dense ? 'mb-1.5' : 'mb-2')}>
               <div className="flex items-center gap-2">
                 {(block.id === 'coverage-groups' || isPlantCareList) && (
                   <span
@@ -655,7 +655,7 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                 block.id === 'project-detail-records' && 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3',
                 block.id === 'coverage-groups' && 'grid grid-cols-1 gap-2.5 sm:grid-cols-2',
                 block.id === 'ownership-cost-missing' && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
-                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'ownership-cost-missing' && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList ? 'space-y-2' : 'space-y-3'),
+                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'ownership-cost-missing' && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
               )} data-project-record-grid={block.id === 'project-detail-records' ? '' : undefined} data-coverage-groups-grid={block.id === 'coverage-groups' ? '' : undefined} data-plant-care-grid={isPlantCareList ? '' : undefined}>
                 {visibleItems.map((sourceItem) => {
                   const item = block.id === 'maintenance-groups' ? formatLegacyAskMaintenanceItem(sourceItem) : sourceItem;
@@ -852,7 +852,16 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                       </li>
                     );
                   }
-                  return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('border outline-offset-2', dense ? 'border-b-0 border-r-0 border-t-0 px-2 py-2' : 'rounded-xl', dense && (overdueWorkItem ? 'border-l-4 border-l-rose-400 bg-rose-50/70' : sellHoldRentDriversList && impactLevel === 'HIGH' ? 'border-l-4 border-l-amber-400 bg-amber-50/30 py-2.5' : sellHoldRentDriversList ? 'border-l-4 border-l-teal-500/60 py-2.5' : 'border-l-0'), !dense && (presentation === 'COMPACT_LIST' ? 'px-3 py-2' : isCoverageGapItem || isPlantCareList ? 'px-3.5 py-2.5' : isOwnershipCostList || isServicePriceRadarList ? 'px-3 py-2.5' : 'p-3'), selected ? 'border-teal-600 bg-teal-50' : !dense && (isConfirmedGapItem || isPlantCareNowItem ? 'border-rose-200/85 border-l-4 border-l-rose-500 bg-gradient-to-br from-rose-50/35 via-white to-white shadow-2xs' : isUnclearGapItem || isPlantCareSoonItem ? 'border-amber-200/85 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-50/35 via-white to-white shadow-2xs' : isPlantCareRoutineItem ? 'border-emerald-200/85 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-50/30 via-white to-white shadow-2xs' : isEvidenceGapItem ? 'border-slate-200/90 border-l-4 border-l-sky-500 bg-slate-50/50' : presentation === 'COMPACT_LIST' && block.id !== 'ownership-cost-missing' ? 'border-transparent bg-white' : isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList ? 'border-slate-200/80 bg-slate-50/55' : 'border-transparent bg-slate-50'))}>
+                  const hasGenericActions = !dense && block.id !== 'project-detail-records' && !isEvidenceGapItem && Boolean(item.actions && item.actions.length > 0);
+                  const isCompactInlineRow = !dense
+                    && !item.description
+                    && !hasInlineDetails
+                    && !isCoverageGapItem
+                    && !isPlantCareList
+                    && !isServicePriceRadarList
+                    && !isOwnershipCostList
+                    && block.id !== 'project-detail-records';
+                  return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('border outline-offset-2', dense ? 'border-b-0 border-r-0 border-t-0 px-2 py-2' : 'rounded-xl', dense && (overdueWorkItem ? 'border-l-4 border-l-rose-400 bg-rose-50/70' : sellHoldRentDriversList && impactLevel === 'HIGH' ? 'border-l-4 border-l-amber-400 bg-amber-50/30 py-2.5' : sellHoldRentDriversList ? 'border-l-4 border-l-teal-500/60 py-2.5' : 'border-l-0'), !dense && (presentation === 'COMPACT_LIST' ? 'px-3 py-2' : isCompactInlineRow ? 'px-3.5 py-2.5' : isCoverageGapItem || isPlantCareList ? 'px-3.5 py-2.5' : isOwnershipCostList || isServicePriceRadarList ? 'px-3 py-2.5' : 'p-3'), selected ? 'border-teal-600 bg-teal-50' : !dense && (isConfirmedGapItem || isPlantCareNowItem ? 'border-rose-200/85 border-l-4 border-l-rose-500 bg-gradient-to-br from-rose-50/35 via-white to-white shadow-2xs' : isUnclearGapItem || isPlantCareSoonItem ? 'border-amber-200/85 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-50/35 via-white to-white shadow-2xs' : isPlantCareRoutineItem ? 'border-emerald-200/85 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-50/30 via-white to-white shadow-2xs' : isEvidenceGapItem ? 'border-slate-200/90 border-l-4 border-l-sky-500 bg-slate-50/50' : presentation === 'COMPACT_LIST' && block.id !== 'ownership-cost-missing' ? 'border-transparent bg-white' : isCompactInlineRow ? 'border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.02)] hover:border-slate-300' : isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList ? 'border-slate-200/80 bg-slate-50/55' : 'border-transparent bg-slate-50'))}>
                     {dense ? <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3" data-dense-row-content="">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2" data-dense-primary-line="">
@@ -881,6 +890,19 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                           </details>}
                         </div>}
                       </div>}
+                    </div> : isCompactInlineRow ? <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          {item.href ? <AskContextLink className="text-sm font-semibold text-slate-950 hover:text-teal-700" href={item.href}>{item.title}</AskContextLink> : <p className="text-sm font-semibold text-slate-950">{item.title}</p>}
+                          {item.meta.length > 0 && <p className="text-xs text-slate-500">{item.meta.join(' · ')}</p>}
+                        </div>
+                      </div>
+                      {(item.status || hasGenericActions) && (
+                        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                          {item.status && <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', item.tone === 'CAUTION' ? 'border border-amber-200 bg-amber-50 text-amber-800' : item.tone === 'POSITIVE' ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'border border-slate-200 bg-white text-slate-600')}>{item.status.replace(/_/g, ' ')}</span>}
+                          {hasGenericActions && <ItemActionRow item={item} disabled={itemActionsDisabled} onItemAction={onItemAction} className="mt-0" />}
+                        </div>
+                      )}
                     </div> : <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -956,7 +978,7 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                         {itemDetailsExpanded && <p id={`${block.id}-${section.id}-${item.id}-details`} className="whitespace-pre-line rounded-lg bg-white px-3 py-2 text-xs leading-5 text-slate-600">{item.detail}</p>}
                       </div>
                     )}
-                    {!dense && block.id !== 'project-detail-records' && !isEvidenceGapItem && item.actions && item.actions.length > 0 && (
+                    {hasGenericActions && !isCompactInlineRow && (
                       <ItemActionRow item={item} disabled={itemActionsDisabled} onItemAction={onItemAction} />
                     )}
                     {isEvidenceGapItem && item.entityType === 'INVENTORY_ITEM' && item.actions !== undefined && (

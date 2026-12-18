@@ -123,7 +123,7 @@ function RoomDetail({ roomId, expectedPropertyId, fallbackItem, disabled, onActi
     </div>}
     {room && <>
       <p className="mt-1 text-sm text-slate-500">{label(room.room.type)} · {room.stats.itemCount} recorded item{room.stats.itemCount === 1 ? '' : 's'}</p>
-      <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+      <div className="mt-2.5 rounded-xl border border-slate-200 bg-white p-3">
         <h5 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Items in this room</h5>
         {room.items.length ? <ul className="mt-2 divide-y divide-slate-100">
           {room.items.map((item) => <li key={item.id} className="flex items-center gap-3 py-2.5">
@@ -201,28 +201,36 @@ export function RoomResultList({ block, propertyId, disabled, onAction, onAccess
         : <RoomMapView items={allRooms} disabled={Boolean(disabled)} onItemAction={(entityType, entityId, message, operationId, interactionType) => onAction?.(entityType, entityId, message, operationId, interactionType)} onOpenRoom={openDetail} />}
       {total > allRooms.length && <p className="px-4 pb-3 text-sm text-slate-500">+{total - allRooms.length} more rooms are available through the full Rooms collection.</p>}
     </div>}
-    {layout === 'LIST' && block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 px-4 py-3">
-      <h4 className="font-semibold">{section.title} · {section.count}</h4>
+    {layout === 'LIST' && block.sections.map((section) => {
+      const duplicateTitle = block.sections.length === 1 && (!section.title.trim() || section.title.trim().toLowerCase() === block.title.trim().toLowerCase());
+      return <div key={section.id} className="border-b border-slate-100 px-4 py-2.5">
+      <h4 className={cn('text-sm font-semibold text-slate-900', duplicateTitle && 'sr-only')}>{section.title} · {section.count}</h4>
       {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No rooms are recorded yet.</p>}
-      <ul className="mt-2 space-y-1.5">
+      <ul className={cn('space-y-1.5', duplicateTitle ? 'mt-0' : 'mt-2')}>
         {section.items.map((item) => {
           const selected = controls?.view.selectedTaskId === item.id;
-          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border px-3 py-2 outline-offset-2', selected ? 'border-teal-600 bg-teal-50' : 'border-transparent bg-slate-50')}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button type="button" data-room-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailRoomId === item.id} aria-controls={`room-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-8 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
-              {item.status && <span className="text-xs text-slate-600">{item.status.replace(/_/g, ' ')}</span>}
+          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border px-3.5 py-2.5 outline-offset-2 transition-colors', selected ? 'border-teal-600 bg-teal-50' : 'border-slate-200/80 bg-white hover:border-slate-300')}>
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <button type="button" data-room-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailRoomId === item.id} aria-controls={`room-detail-${item.id}`} onClick={() => openDetail(item)} className="text-left text-sm font-semibold text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
+                  <span className="text-xs text-slate-500">{item.countLabel ?? 'Item count unavailable'}{item.badgeLabel ? ` · ${item.badgeLabel}` : ''}</span>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                {item.status && <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">{item.status.replace(/_/g, ' ')}</span>}
+                {(() => {
+                  const add = onAction ? item.actions?.find((action) => action.operationId === ROOM_ADD_ITEM_OPERATION) : undefined;
+                  return add ? <button type="button" disabled={disabled} onClick={() => onAction?.(item.entityType, item.id, add.message, add.operationId, add.interactionType)}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 hover:border-teal-300 hover:bg-teal-50/60 disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{add.label}<span className="sr-only"> to {item.title}</span></button> : null;
+                })()}
+              </div>
             </div>
-            <p className="mt-0.5 text-xs text-slate-600">{item.countLabel ?? 'Item count unavailable'}{item.badgeLabel ? ` · ${item.badgeLabel}` : ''}</p>
-            {(() => {
-              const add = onAction ? item.actions?.find((action) => action.operationId === ROOM_ADD_ITEM_OPERATION) : undefined;
-              return add ? <button type="button" disabled={disabled} onClick={() => onAction?.(item.entityType, item.id, add.message, add.operationId, add.interactionType)}
-                className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-teal-800 hover:underline disabled:opacity-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{add.label}<span className="sr-only"> to {item.title}</span></button> : null;
-            })()}
           </li>;
         })}
       </ul>
       {section.count > section.items.length && <p className="mt-2 text-sm text-slate-500">+{section.count - section.items.length} more rooms are available through the full Rooms collection.</p>}
-    </div>)}
+    </div>; })}
     {detailRoomId && detailItem && <div data-inline-room-detail="" className="border-b border-slate-100">{roomDetail(detailRoomId, detailItem)}</div>}
     {block.actions.some((action) => action.href || action.interactionType === 'START_WORKFLOW') && <div data-ask-action-footer="" className={cn('flex flex-wrap gap-2 text-sm font-semibold text-teal-800', focused ? 'px-4 pb-2 pt-3' : 'px-4 py-3')}>{block.actions.map((action) => action.href ? <span key={action.id}>{link(action.href, <>{action.label}<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>)}</span> : action.interactionType === 'START_WORKFLOW' ? <ActionLink key={action.id} action={action} /> : null)}</div>}
   </section>;

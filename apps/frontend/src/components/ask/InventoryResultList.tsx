@@ -341,7 +341,11 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-inventory-detail-trigger="${CSS.escape(closingId ?? '')}"]`)?.focus());
   };
 
+  const hideCalmEmptyHeader = calm && block.filters.length === 0 && !block.description;
   return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    {hideCalmEmptyHeader ? (
+      <h3 className="sr-only">{block.title}</h3>
+    ) : (
     <div className={cn('border-b border-slate-100 px-4 py-3', calm && 'border-b-0 pb-1.5 pt-2')}>
       <h3 className="font-semibold text-slate-950">{block.title}</h3>
       {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
@@ -472,6 +476,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
           })}
         </div>)}
     </div>
+    )}
     {block.sections.map((section) => {
       const offset = section.offset ?? 0;
       const visible = controls?.view.visibleCounts[section.id] ?? 5;
@@ -492,7 +497,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
       const sectionHeading = genericSectionTitle
         ? `${section.count} item${section.count === 1 ? '' : 's'}`
         : `${section.title} · ${section.count}`;
-      return <div key={section.id} className={cn('border-b border-slate-100 px-4 py-2.5', calm && 'border-b-0 pb-2 pt-1')}>
+      return <div key={section.id} className={cn('border-b border-slate-100 px-4 py-2.5', calm && 'border-b-0 px-3.5 py-2.5')}>
         <h4 className="text-sm font-semibold text-slate-900">{sectionHeading}</h4>
         {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No matching items.</p>}
         <ul className="mt-1.5 space-y-1.5" aria-label={`${section.title} inventory items`}>
