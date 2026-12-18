@@ -44,9 +44,10 @@ test('"needs details" wording is read as the incomplete-records filter by the an
 });
 
 test('electrical and plumbing category questions are claimed by the inventory lookup, and neighbours are not', () => {
-  for (const m of ['Show the electrical items I recorded', 'What plumbing fixtures do I have recorded?']) assert.equal(claimed(m).rule, 'DET_INVENTORY_LOOKUP_11', m);
+  // The trade-category rule was renumbered _11 -> _13 in 80d24ef3 (2026-12-14); _11 is now the missing-serial/without-warranty list rule.
+  for (const m of ['Show the electrical items I recorded', 'What plumbing fixtures do I have recorded?']) assert.equal(claimed(m).rule, 'DET_INVENTORY_LOOKUP_13', m);
   assert.ok(['INVENTORY_LOOKUP', 'DATA_POINT_READ'].includes(claimed('list the plumbing items in my inventory').op), 'an earlier data-point rule may claim this one, which is an accepted equivalent');
-  for (const m of ['How much does an electrical panel upgrade cost?', 'Schedule a plumbing inspection', 'Show my plumbing warranty', 'Who is my electrical contractor?', 'Add a plumbing item to my inventory', 'What plumbing work was done last year?']) assert.notEqual(claimed(m).rule, 'DET_INVENTORY_LOOKUP_11', m);
+  for (const m of ['How much does an electrical panel upgrade cost?', 'Schedule a plumbing inspection', 'Show my plumbing warranty', 'Who is my electrical contractor?', 'Add a plumbing item to my inventory', 'What plumbing work was done last year?']) assert.ok(!['DET_INVENTORY_LOOKUP_11', 'DET_INVENTORY_LOOKUP_13'].includes(claimed(m).rule), m);
 });
 
 test('empty-room questions route to the inventory handler that compares every recorded room', () => {
@@ -55,4 +56,14 @@ test('empty-room questions route to the inventory handler that compares every re
     assert.equal(got.op, 'INVENTORY_LOOKUP', message);
     assert.equal(got.rule, 'DET_INVENTORY_LOOKUP_15', message);
   }
+});
+
+test('an incomplete-records question is not computed by the data-point read, which would drop the "needs more information" condition', () => {
+  const { isDataPointComputedQuery } = require('../../src/services/ask/dataPoint/dataPointQueryPlan.ts');
+  for (const message of ['Which appliances still need more information?', 'Which appliances lack details?']) {
+    assert.equal(isDataPointComputedQuery(message), false, message);
+    assert.equal(claimed(message).op, 'INVENTORY_LOOKUP', message);
+  }
+  // A real computed inventory question is still the data-point read's.
+  assert.equal(isDataPointComputedQuery('How many appliances do I have?'), true);
 });

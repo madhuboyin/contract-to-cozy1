@@ -5,6 +5,7 @@
 import { DATA_POINT_BY_ID, type DataPointDefinition, type DataPointEntity } from './dataPointCatalogue';
 import { visibleRecordWhere } from '../../homeRecordsAccess';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
+import { isIncompleteInventoryRequest } from '../askInventoryIntent';
 
 export type QueryShape = 'LIST' | 'FILTER' | 'TOP_K' | 'AGGREGATE';
 export type FieldType = 'date' | 'money' | 'dollars' | 'percent' | 'enum';
@@ -501,6 +502,9 @@ export function isDataPointComputedQuery(message: string, now: Date = new Date()
   // The claims status read already lists open and closed claims; a document list is the document lookup's; only a CONDITION on documents (expired, verified) is computed here.
   if (plan.template.id === 'claims' && plan.shape === 'FILTER' && plan.predicates.every((p) => p.op === 'in')) return false;
   if (plan.template.id === 'records' && plan.predicates.length === 0) return false;
+  // "Which appliances still need more information?" plans only as "appliances": the planner has no field for "incomplete", so computing it would
+  // list every appliance and silently drop what was asked. The inventory lookup's incomplete-records filter answers it.
+  if (plan.template.id === 'inventory' && isIncompleteInventoryRequest(message)) return false;
   if (plan.shape === 'FILTER' && ['warranties', 'policies', 'tasks', 'buyerTasks'].includes(plan.template.id)) return plan.predicates.some((p) => plan.template.fields[p.field]?.measure || (plan.template.id === 'tasks' && p.field === 'priority'));
   return true;
 }
