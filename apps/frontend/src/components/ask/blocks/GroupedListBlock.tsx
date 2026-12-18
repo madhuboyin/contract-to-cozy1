@@ -507,10 +507,11 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
   }
   const preference = controls?.view.groupedListModes[block.id] ?? 'AUTO';
   const dense = block.listDensity === 'DENSE';
-  // Coverage gaps are a short remediation checklist, not an alternate-view
-  // workspace. A stable compact layout keeps the next actions scannable and
-  // avoids asking homeowners to choose between equivalent List/Card views.
-  const decision = dense || block.id === 'ownership-cost-missing'
+  const isPickerList = block.id === 'room-selection' || block.id === 'warranty-selection' || block.id === 'policy-selection' || block.id === 'inventory-entity-selection';
+  // Coverage gaps and entity pickers are focused selection lists, not alternate-view
+  // workspaces. A stable compact layout keeps choices scannable and avoids asking
+  // homeowners to toggle Auto / List / Cards on a simple picker.
+  const decision = dense || block.id === 'ownership-cost-missing' || isPickerList
     ? { mode: 'COMPACT_LIST' as const, offersChoice: false }
     : resolveGroupedListView(block, preference);
   const presentation = decision.mode;
@@ -654,8 +655,8 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
               <AskCollection id={listId} className={cn(
                 block.id === 'project-detail-records' && 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3',
                 block.id === 'coverage-groups' && 'grid grid-cols-1 gap-2.5 sm:grid-cols-2',
-                block.id === 'ownership-cost-missing' && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
-                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'ownership-cost-missing' && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
+                (block.id === 'ownership-cost-missing' || isPickerList) && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
+                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'ownership-cost-missing' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
               )} data-project-record-grid={block.id === 'project-detail-records' ? '' : undefined} data-coverage-groups-grid={block.id === 'coverage-groups' ? '' : undefined} data-plant-care-grid={isPlantCareList ? '' : undefined}>
                 {visibleItems.map((sourceItem) => {
                   const item = block.id === 'maintenance-groups' ? formatLegacyAskMaintenanceItem(sourceItem) : sourceItem;
@@ -890,11 +891,13 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                           </details>}
                         </div>}
                       </div>}
-                    </div> : isCompactInlineRow ? <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    </div> : isCompactInlineRow ? (() => {
+                      const visibleMeta = item.meta.filter((entry) => entry.trim().toLowerCase() !== item.title.trim().toLowerCase());
+                      return <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           {item.href ? <AskContextLink className="text-sm font-semibold text-slate-950 hover:text-teal-700" href={item.href}>{item.title}</AskContextLink> : <p className="text-sm font-semibold text-slate-950">{item.title}</p>}
-                          {item.meta.length > 0 && <p className="text-xs text-slate-500">{item.meta.join(' · ')}</p>}
+                          {visibleMeta.length > 0 && <p className="text-xs text-slate-500">{visibleMeta.join(' · ')}</p>}
                         </div>
                       </div>
                       {(item.status || hasGenericActions) && (
@@ -903,7 +906,8 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                           {hasGenericActions && <ItemActionRow item={item} disabled={itemActionsDisabled} onItemAction={onItemAction} className="mt-0" />}
                         </div>
                       )}
-                    </div> : <div className="flex items-start justify-between gap-2.5">
+                    </div>;
+                    })() : <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {item.href ? <AskContextLink className={cn('font-medium text-slate-950 hover:text-teal-700', (isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList) && 'text-xs font-bold sm:text-sm')} href={item.href}>{item.title}</AskContextLink> : <p className={cn('font-medium text-slate-950', (isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList) && 'text-xs font-bold sm:text-sm')}>{item.title}</p>}

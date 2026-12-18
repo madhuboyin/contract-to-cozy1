@@ -892,7 +892,7 @@ export function roomRenameConfirmation(room: { id: string; name: string }, field
   return {
     confirmationId: `room-${field === 'name' ? 'rename' : `correct-${field}`}-${room.id}-${version}`, version,
     title: field === 'name' ? `Rename "${room.name}"?` : `Change the ${meta.label} of "${room.name}"?`,
-    description: 'This updates the room and refreshes related coverage analysis.',
+    description: field === 'name' ? "Update this room's name in your home record." : `Update this room's ${meta.label} in your home record.`,
     fields: field === 'name'
       ? [{ label: 'Current name', value: room.name }]
       : [{ label: 'Room', value: room.name }, { label: 'Field', value: meta.label }, { label: 'Current value', value: roomFieldDisplay(field, current) }],
@@ -901,7 +901,7 @@ export function roomRenameConfirmation(room: { id: string; name: string }, field
       ...(meta.kind === 'SELECT' ? { options: [...(meta.options ?? [])] } : {}),
     }],
     confirmLabel: field === 'name' ? 'Save room name' : `Save ${meta.label}`,
-    consentText: field === 'name' ? 'I authorize this rename of the shared home record.' : `I authorize this ${meta.label} change to the shared home record.`,
+    consentText: field === 'name' ? 'Yes, rename this room.' : `Yes, update this room's ${meta.label}.`,
     expiresAt: expiresAt.toISOString(),
   };
 }
@@ -987,10 +987,21 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       id: 'add-missing-room', label: `Add ${addName}`.slice(0, 80), interactionType: 'START_WORKFLOW' as const,
       message: `Add a room called ${addName}`, operationId: 'ROOM_CREATE' as const, style: 'SECONDARY' as const,
     }] : [];
-    const rowAction = roomRenameItemActions(true)?.filter((action) => action.id === (field === 'name' ? 'rename-room' : `correct-room-${field}`));
-    const sections = [{ id: 'rooms', title: kindMatches.length >= 2 ? 'Matching rooms' : missingName ? 'Your rooms' : 'Rooms', count: offered.length === rooms.length ? sourceTotal : offered.length, items: offered.slice(0, 20).map((room) => ({
-      id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', meta: [readablePropertyValue(room.type)], status: null, href: null, actions: rowAction,
-    })) }];
+    const sections = [{ id: 'rooms', title: kindMatches.length >= 2 ? 'Matching rooms' : missingName ? 'Your rooms' : 'Rooms', count: offered.length === rooms.length ? sourceTotal : offered.length, items: offered.slice(0, 20).map((room) => {
+      const readableType = readablePropertyValue(room.type);
+      const meta = readableType.trim().toLowerCase() === room.name.trim().toLowerCase() ? [] : [readableType];
+      const action = {
+        id: field === 'name' ? 'rename-room' : `correct-room-${field}`,
+        label: field === 'name' ? 'Rename' : ROOM_CORRECTION_FIELDS[field].action,
+        message: field === 'name' ? `Rename ${room.name}` : `Change the ${ROOM_CORRECTION_FIELDS[field].label} of ${room.name}`,
+        style: 'SECONDARY' as const,
+        interactionType: 'MUTATE_RECORD' as const,
+        operationId: 'ROOM_RENAME',
+      };
+      return {
+        id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', meta, status: null, href: null, actions: [action],
+      };
+    }) }];
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'ROOM_TARGET_REQUIRED',
       ...durableFreeTextClarification('ROOM_RENAME', `Which room should Ask ${field === 'name' ? 'rename' : `change the ${ROOM_CORRECTION_FIELDS[field].label} of`}? Choose one above, or say its name.`),
@@ -1012,8 +1023,8 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   // The new name comes from the confirmation card's editable field; a name
   // quoted in the message ("rename X to Y") only pre-fills it.
   const stated = field === 'name' ? request.newName : null;
-  // A type or floor level is always picked on the card, starting from what is recorded now.
-  const proposed = field === 'name' ? (stated && stated.toLowerCase() !== selected.name.toLowerCase() ? stated : selected.name) : current;
+  // When no distinct new name was stated, leave the proposed value empty so the confirmation card opens straight into the "New room name" input instead of proposing a no-op rename.
+  const proposed = field === 'name' ? (stated && stated.toLowerCase() !== selected.name.toLowerCase() ? stated : '') : current;
   if (field === 'name' && stated) {
     const normalizedProposed = stated.trim().replace(/\s+/g, ' ').toLowerCase();
     const conflict = rooms.find((room) => room.id !== selected.id && room.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedProposed);
@@ -1107,12 +1118,16 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
   if (!suppliedInput) {
     // A typed request that names a room the home already has ("Add a room called Home office" beside "Home Office") says so up front.
     const seededClash = initialSeed?.name ? await findRoomNameClash(propertyId, initialSeed.name) : null;
+    // A typed basement request should disclose a contradictory home profile before the person spends time completing the form, not only
+    // after submission. The room can still be reviewed and added because the profile itself may be the fact that needs correction.
+    const seededBasementConflict = initialSeed ? await basementProfileConflict(propertyId, initialSeed) : null;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'ROOM_CREATE_INPUT_REQUIRED', contextVersion,
       parameters: { sourceExecutionId },
       blocks: [seededClash
         ? { type: 'SUMMARY', id: 'room-create-name-used', title: `This home already has a room named "${seededClash.name}"`, body: 'Choose a different name, or use the room you already have. Nothing has been added.', tone: 'CAUTION', actions: [] }
-        : { type: 'SUMMARY', id: 'room-create-input', title: 'Add a room', body: 'Nothing has been added yet. Enter the details, then review them before the room is added.', tone: 'DEFAULT', actions: [] }],
+        : { type: 'SUMMARY', id: 'room-create-input', title: 'Add a room', body: 'Nothing has been added yet. Enter the details, then review them before the room is added.', tone: 'DEFAULT', actions: [] },
+      ...(seededBasementConflict && !seededClash ? [{ type: 'SUMMARY' as const, id: 'room-create-basement-profile', title: 'Your home profile says there is no basement', body: `${seededBasementConflict} You can still complete the room details if the profile is wrong. Nothing has been added.`, tone: 'CAUTION' as const, actions: [] }] : [])],
       captureRequests: [roomCreateCaptureRequest(contextVersion, initialSeed as Partial<RoomCreateInput> | undefined)], suggestions: [],
     };
   }

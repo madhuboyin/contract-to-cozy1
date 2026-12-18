@@ -341,7 +341,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
     finally { setSaving(false); }
   };
   return (
-    <section ref={containerRef} tabIndex={-1} aria-label="Review before saving" data-ask-review-card="" data-conversational-review={calm ? '' : undefined} data-review-density={fieldHeavy ? 'field-heavy' : 'compact'} className={calm ? cn(fieldHeavy ? FIELD_HEAVY_REVIEW_PANEL : COMPACT_PENDING_PANEL, 'space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5') : 'rounded-2xl border border-violet-200 bg-violet-50/70 p-4'}>
+    <section ref={containerRef} tabIndex={-1} aria-label="Review before saving" data-ask-review-card="" data-conversational-review={calm ? '' : undefined} data-review-density={fieldHeavy ? 'field-heavy' : 'compact'} className={calm ? cn(fieldHeavy ? FIELD_HEAVY_REVIEW_PANEL : COMPACT_PENDING_PANEL, 'space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs outline-none focus:outline-none sm:p-5') : 'rounded-2xl border border-violet-200 bg-violet-50/70 p-4 outline-none focus:outline-none'}>
       {!calm && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-800">Confirmation required</p>}
       {/* ACUI-005: the stage in plain words. The consent box and the confirm button below are the "Confirm" step. */}
       {calm && (() => {
