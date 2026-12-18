@@ -766,6 +766,10 @@ export class InventoryService {
         where: { inventoryItemId: itemId },
         data: { inventoryItemId: null },
       });
+      // Home Records links have no foreign key: remove this item's links so the records are kept but no longer point at a deleted item (RI-50).
+      await tx.propertyRecordLink.deleteMany({
+        where: { entityType: 'INVENTORY_ITEM', entityId: itemId, record: { propertyId } },
+      });
 
       await tx.inventoryItem.delete({ where: { id: itemId } });
       await emitInventoryItemPropertyChange(tx, {

@@ -76,7 +76,8 @@ test('conversational writes seed only explicit item, room, and rename values', (
   });
   const bedrooms = [{ name: 'Master', type: 'BEDROOM' }, { name: 'QA Study Room 2', type: 'BEDROOM' }];
   assert.deepEqual(roomRenameKindMatches('the guest bedroom', bedrooms), []);
-  assert.deepEqual(roomRenameKindMatches('the spare bedroom', bedrooms), bedrooms);
+  // RI-30 (FRD 1.620): "spare" is a qualifier like "guest"; with no Spare room recorded nothing matches.
+  assert.deepEqual(roomRenameKindMatches('the spare bedroom', bedrooms), []);
 });
 
 test('home-document wording routes to the document lookup', () => {

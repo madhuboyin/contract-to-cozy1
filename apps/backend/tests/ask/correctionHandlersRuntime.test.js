@@ -1863,6 +1863,7 @@ const deleteLaunch = (operationId, entityType, entityId, message) => capabilityI
 test('delete item: review first, nothing written, then the canonical delete and every stale marker run on confirm', async () => {
   InventoryService.prototype.deleteItem = async function (...args) { calls.deleteItem = args; };
   models.inventoryItem = { findFirst: async () => ({ id: 'item-1', name: 'Water heater', category: 'APPLIANCE', updatedAt: deleteUpdatedAt, room: { name: 'Garage' }, _count: { documents: 2 } }) };
+  models.propertyRecordLink = { count: async () => 0 };
   const review = await deleteLaunch('INVENTORY_ITEM_CORRECT', 'INVENTORY_ITEM', 'item-1', 'Delete this inventory item.');
   assert.equal(review.status, 'NEEDS_CONFIRMATION');
   assert.equal(calls.deleteItem, undefined, 'review must not write');

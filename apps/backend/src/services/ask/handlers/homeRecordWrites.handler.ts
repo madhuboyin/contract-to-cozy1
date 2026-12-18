@@ -919,9 +919,25 @@ export function roomsOfNamedKind<T extends { name: string; type: unknown }>(mess
   });
 }
 
+const ROOM_SUBJECT_FILLER = new Set(['rename', 'change', 'update', 'fix', 'correct', 'edit', 'call', 'name', 'of', 'the', 'my', 'our', 'a', 'an', 'this', 'that', 'please', 'can', 'could', 'would', 'you', 'room']);
+const roomWords = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+/** The words of a rename subject that say which room ("guest bedroom"), without the verb and articles. Empty for "Rename a room". */
+export function roomRenameSubjectWords(subject: string): string[] {
+  return roomWords(subject).filter((word) => !ROOM_SUBJECT_FILLER.has(word));
+}
+
+/**
+ * Rooms a rename subject refers to by kind. "The bedroom" is every bedroom; a qualified reference ("the guest bedroom", "the spare bedroom") is only
+ * the bedrooms whose name carries every qualifier. Production re-run 2026-12-17 (RI-14/RI-30): with no Guest or Spare room recorded, the qualifier was
+ * ignored and Master Bedroom + Nursery were offered as "More than one room matches".
+ */
 export function roomRenameKindMatches<T extends { name: string; type: unknown }>(subject: string, rooms: readonly T[]): T[] {
   const matches = roomsOfNamedKind(subject, rooms);
-  return /\bguest\b/i.test(subject) && !rooms.some((room) => /\bguest\b/i.test(room.name)) ? [] : matches;
+  if (!matches.length) return matches;
+  const kindWords = new Set(matches.flatMap((room) => [...roomWords(String(room.type ?? '').replace(/_/g, ' ')), roomWords(room.name).pop() ?? '']));
+  const qualifiers = roomRenameSubjectWords(subject).filter((word) => !kindWords.has(word) && !kindWords.has(word.replace(/s$/, '')));
+  if (!qualifiers.length) return matches;
+  return matches.filter((room) => qualifiers.every((word) => roomWords(room.name).includes(word)));
 }
 
 async function roomRenameResult(userId: string, propertyId: string, message: string, launchContext?: CreateAskExecutionRequest['launchContext']): Promise<AskOperationResult> {
@@ -959,9 +975,20 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
   const selected = matched && !launchContext?.entityId && kindMatches.length >= 2 && kindMatches.some((room) => room.id === matched.id) && !namedInFull(matched) ? null : matched;
   if (!selected) {
     const subjectNamesKind = kindMatches.length > 0;
-    const offered = subjectNamesKind ? kindMatches : rooms;
+    const sameName = (room: { name: string }, name: string | null) => Boolean(name) && room.name.trim().replace(/\s+/g, ' ').toLowerCase() === name!.trim().replace(/\s+/g, ' ').toLowerCase();
+    // RI-14: a room that already has the requested new name is never offered for renaming to that name ("rename Nursery to Nursery").
+    const offered = (subjectNamesKind ? kindMatches : rooms).filter((room) => !sameName(room, request.newName));
+    // RI-14/RI-30: the request names a room ("the spare bedroom") that is not recorded. Say so and offer to add it instead of implying a match.
+    const missingWords = !subjectNamesKind && request.newName ? roomRenameSubjectWords(request.subject) : [];
+    const missingName = missingWords.length ? `${missingWords.join(' ').charAt(0).toUpperCase()}${missingWords.join(' ').slice(1)}` : null;
+    const newNameTaken = request.newName ? rooms.find((room) => sameName(room, request.newName)) ?? null : null;
+    const addName = missingName ? (request.newName && !newNameTaken ? request.newName : missingName) : null;
+    const addAction = addName && field === 'name' ? [{
+      id: 'add-missing-room', label: `Add ${addName}`.slice(0, 80), interactionType: 'START_WORKFLOW' as const,
+      message: `Add a room called ${addName}`, operationId: 'ROOM_CREATE' as const, style: 'SECONDARY' as const,
+    }] : [];
     const rowAction = roomRenameItemActions(true)?.filter((action) => action.id === (field === 'name' ? 'rename-room' : `correct-room-${field}`));
-    const sections = [{ id: 'rooms', title: kindMatches.length >= 2 ? 'Matching rooms' : 'Rooms', count: offered === rooms ? sourceTotal : offered.length, items: offered.slice(0, 20).map((room) => ({
+    const sections = [{ id: 'rooms', title: kindMatches.length >= 2 ? 'Matching rooms' : missingName ? 'Your rooms' : 'Rooms', count: offered.length === rooms.length ? sourceTotal : offered.length, items: offered.slice(0, 20).map((room) => ({
       id: room.id, title: room.name, description: null, entityType: 'INVENTORY_ROOM', meta: [readablePropertyValue(room.type)], status: null, href: null, actions: rowAction,
     })) }];
     return {
@@ -969,14 +996,14 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       ...durableFreeTextClarification('ROOM_RENAME', `Which room should Ask ${field === 'name' ? 'rename' : `change the ${ROOM_CORRECTION_FIELDS[field].label} of`}? Choose one above, or say its name.`),
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'room-selection', title: field === 'name' ? 'Choose the room to rename' : `Choose the room whose ${ROOM_CORRECTION_FIELDS[field].label} to change`,
-        description: kindMatches.length >= 2
-          ? `More than one room matches. Choose one, or say its name; nothing has changed.`
-          : request.subject && !subjectNamesKind
-            ? `No recorded room matches “${request.subject.replace(/^(?:rename|change|update)\s+/i, '').trim()}”. Choose the room you meant; nothing has changed.`
+        description: missingName
+          ? `No room called “${missingName}” is recorded for this home${newNameTaken ? `, and ${newNameTaken.name} is already one of your rooms` : ''}. Choose the room you meant${addName ? `, or add ${addName}` : ''}; nothing has changed.`
+          : kindMatches.length >= 2
+            ? `More than one room matches. Choose one, or say its name; nothing has changed.`
             : 'Choose a room, or say its name; nothing has changed.',
         sections,
-        collection: collectionDescriptor({ sourceTotal: offered === rooms ? sourceTotal : offered.length, fetchedCount: offered.length, sections, nextPageAvailable: false }),
-        actions: [],
+        collection: collectionDescriptor({ sourceTotal: offered.length === rooms.length ? sourceTotal : offered.length, fetchedCount: offered.length, sections, nextPageAvailable: false }),
+        actions: addAction,
       }],
       suggestions: [],
     };
@@ -1043,7 +1070,7 @@ export const ROOM_ADD_MESSAGE = 'Add a room to my home record.';
 export const ROOM_CREATE_CAPTURE_KEY = 'ROOM_CREATE_INPUTS';
 
 import { roomCreateSeedFromMessage, type RoomCreateSeed } from '../support/roomCreateSeed';
-import { basementProfileConflict, findRoomNameClash } from '../../inventoryRoomRules';
+import { basementProfileConflict, findRoomNameClash, isBasementRoom } from '../../inventoryRoomRules';
 import { roomRenameRequestFromMessage } from '../support/roomRenameSeed';
 import { warrantyUpdateRequestFromMessage } from '../support/warrantyUpdateSeed';
 
@@ -1124,6 +1151,21 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
   };
 }
 
+/**
+ * Production re-run 2026-12-17 (RI-37): "Add a basement room." with Basement already recorded opened a form with no name and warned only after Continue.
+ * A type-only request whose type is already a room of this home (by its type's own name, or any basement room for a basement) is seeded with that
+ * room's name, so the up-front duplicate notice shows, as it does for "Add a room called Home office". Nothing is invented for a type the home lacks.
+ */
+export async function seedWithExistingTypedRoom(propertyId: string, seed: RoomCreateSeed): Promise<RoomCreateSeed> {
+  if (seed.name || !seed.type) return seed;
+  const byTypeName = await findRoomNameClash(propertyId, roomTypeLabel(seed.type));
+  if (byTypeName) return { ...seed, name: byTypeName.name };
+  if (seed.type !== 'BASEMENT') return seed;
+  const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, select: { id: true, name: true, type: true } });
+  const basement = rooms.find((room) => isBasementRoom({ type: room.type == null ? null : String(room.type), name: room.name }));
+  return basement ? { ...seed, name: basement.name } : seed;
+}
+
 registerCapabilityHandler('room.create', async (envelope) => {
   const declaredAddAction = envelope.launchContext?.operationId === 'ROOM_CREATE'
     && envelope.launchContext.surface !== 'ASK_REFRESH'
@@ -1132,7 +1174,7 @@ registerCapabilityHandler('room.create', async (envelope) => {
   // BICC-1D.n: a typed "add a room" request in the narrow grammar opens the same form with what it said filled in. Never for an ASK_REFRESH re-run of a pending add.
   if (envelope.launchContext?.surface !== 'ASK_REFRESH') {
     const seed = roomCreateSeedFromMessage(envelope.message);
-    if (seed) return roomCreateResult(envelope.userId, envelope.propertyId!, undefined, null, seed);
+    if (seed) return roomCreateResult(envelope.userId, envelope.propertyId!, undefined, null, await seedWithExistingTypedRoom(envelope.propertyId!, seed));
   }
   // A refresh of an in-progress add, or a message outside the typed grammar: never start (or reset) a form here.
   return {

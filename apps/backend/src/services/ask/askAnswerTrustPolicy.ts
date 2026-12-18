@@ -147,6 +147,8 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item', 'add-missing-room']),
   INVENTORY_ITEM_CORRECT: new Set(['view-inventory-item', 'correct-inventory-room', 'show-inventory']),
   ROOM_CREATE: new Set(),
+  // RI-14/RI-30: a rename that names a room this home has not recorded offers to add it.
+  ROOM_RENAME: new Set(['add-missing-room']),
   PROPERTY_PURCHASE_DATE_SET: new Set(),
   HOME_JOURNEY_SET: new Set(),
   MATERIAL_SPEC_ADD: new Set(),

@@ -3,7 +3,7 @@ import { ClarificationCard } from '../workspace/CaptureCards';
 import { api } from '@/lib/api/client';
 import type { AskClarification, AskExecutionResponse } from '@/features/ask/types';
 
-jest.mock('@/lib/api/client', () => ({ api: { submitAskClarification: jest.fn() } }));
+jest.mock('@/lib/api/client', () => ({ api: { submitAskClarification: jest.fn(), cancelAskExecution: jest.fn() } }));
 
 // A card's buttons used to send only the operation id, so two options running the same operation were one choice shown twice (and shared a React key). A typed option now
 // sends its own option id (its payload stays on the server); a plain option sends its operation id as before.
@@ -56,5 +56,21 @@ describe('clarification card payload', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(submit.mock.calls[0][1].answer).toBe('no warranty and no maintenance due');
     expect(submit.mock.calls[0][1].optionId).toBeUndefined();
+  });
+
+  // Production re-run 2026-12-17: a one-question card (a corrected date, which room "downstairs" means, a different room name) had no way out.
+  it('"Never mind" cancels the pending request and sends no answer', async () => {
+    const cancel = api.cancelAskExecution as unknown as jest.Mock;
+    cancel.mockResolvedValue({ success: true, data: { executionId: 'exec-1', status: 'CANCELLED' } as unknown as AskExecutionResponse });
+    renderCard({ version: 1, question: 'What should the purchase date be for Furnace?', allowFreeText: true, expiresAt: FUTURE, options: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Never mind' }));
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith('exec-1'));
+    expect(submit).not.toHaveBeenCalled();
+    await waitFor(() => expect(completed).toHaveBeenCalledWith(expect.objectContaining({ status: 'CANCELLED' })));
+  });
+
+  it('an expired card offers no "Never mind"', () => {
+    renderCard({ version: 1, question: 'Which room?', allowFreeText: true, expiresAt: new Date(Date.now() - 1000).toISOString(), options: [] });
+    expect(screen.queryByRole('button', { name: 'Never mind' })).toBeNull();
   });
 });

@@ -99,9 +99,9 @@ test('RI-50: confirmation is bound to the disclosed relationship snapshot', asyn
   const savedAccess = propertyAccess.resolvePropertyAccess;
   propertyAccess.resolvePropertyAccess = async () => ({ role: 'OWNER', userId: 'u1', propertyId: 'p1' });
   try {
-    prismaModule.prisma = { inventoryItem: { findFirst: async () => base } };
+    prismaModule.prisma = { inventoryItem: { findFirst: async () => base }, propertyRecordLink: { count: async () => 0 } };
     const review = await handler.inventoryDeleteResult('u1', 'p1', { entityId: 'item-1' });
-    prismaModule.prisma = { inventoryItem: { findFirst: async () => ({ ...base, _count: { ...base._count, linkedWarranties: 1 } }) } };
+    prismaModule.prisma = { inventoryItem: { findFirst: async () => ({ ...base, _count: { ...base._count, linkedWarranties: 1 } }) }, propertyRecordLink: { count: async () => 0 } };
     await assert.rejects(() => handler.confirmInventoryDelete({
       userId: 'u1', execution: { id: 'exec-1', userId: 'u1', propertyId: 'p1', operationId: 'INVENTORY_DELETE' }, parameters: review.parameters, access: { role: 'OWNER' }, command: {},
     }), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT' && /linked records changed/.test(error.message));

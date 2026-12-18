@@ -52,7 +52,7 @@ function exportsBlock(exportRows: readonly MaterialExportRow[], now: Date): AskP
   }];
 }
 
-export function materialSpecsFromView(view: MaterialSpecListView, propertyId: string, canAdd = false, exportRows: readonly MaterialExportRow[] = [], now: Date = new Date(), search: { term: string; category?: boolean } | null = null): AskOperationResult {
+export function materialSpecsFromView(view: MaterialSpecListView, propertyId: string, canAdd = false, exportRows: readonly MaterialExportRow[] = [], now: Date = new Date(), search: { term: string; category?: boolean; room?: string } | null = null): AskOperationResult {
   // A contributor or owner can record a material from here, inside Ask; a viewer reads the list only.
   // Edit is declared per row for contributors and owners only (FRD v1.390); a viewer reads the list and the canonical detail.
   const editAction = { id: 'edit-material', label: 'Edit material', message: MATERIAL_SPEC_EDIT_MESSAGE, interactionType: 'MUTATE_RECORD' as const, operationId: 'MATERIAL_SPEC_UPDATE', style: 'SECONDARY' as const };
@@ -78,14 +78,17 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
   // A search that finds nothing says so and offers the whole list; it never claims the home has no materials.
   const showAll = { id: MATERIAL_SPECS_SHOW_ALL_ACTION_ID, label: 'Show all my materials', interactionType: 'START_WORKFLOW' as const, message: MATERIAL_SPECS_SHOW_ALL_MESSAGE, operationId: 'MATERIAL_SPECS_LIST' as const, style: 'SECONDARY' as const };
   if (search && !specs.length) {
+    // Production re-run 2026-12-17 (RI-16): the body said "You can add it below" while the calm answer showed only its first action, "Show all my
+    // materials". A missing category or room material leads with the declared add action; the copy names only the step that is shown first.
+    const where = search.room ? ` for the ${search.room}` : '';
     return {
       status: 'ANSWERED', reasonCode: 'MATERIAL_SPECS_SEARCH_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'material-specs-summary', title: search.category ? `No ${search.term} saved yet` : `No saved material matches “${search.term}”`,
+        type: 'SUMMARY', id: 'material-specs-summary', title: search.category ? `No ${search.term} recorded${where} yet` : `No saved material matches “${search.term}”`,
         body: search.category
-          ? `You don’t have ${search.term} saved yet. ${canAdd ? 'You can add it below or view all saved materials.' : 'View all saved materials to see what’s on file.'}`
+          ? `You don’t have ${search.term} saved${where} yet. ${canAdd ? 'Add it when you know the product or color, so it is easy to match later.' : 'View all saved materials to see what’s on file.'}`
           : 'Try another word, or view all saved materials.',
-        tone: 'DEFAULT', actions: [showAll, ...addActions].slice(0, 3),
+        tone: 'DEFAULT', actions: (search.category && canAdd ? [...addActions, showAll] : [showAll, ...addActions]).slice(0, 3),
       }],
       suggestions: [],
     };
@@ -164,7 +167,7 @@ async function materialSpecsResult(propertyId: string, canAdd: boolean, message 
     ? { ...view, specs: view.specs.filter((spec) => roomNameMatches(spec.room?.name, roomScope)), hasMore: false }
     : view;
   const categoryLabel = category ? (MATERIAL_CATEGORY_LABELS as Record<string, string>)[category] ?? category.toLowerCase() : null;
-  const search = term ? { term } : categoryLabel ? { term: categoryLabel.toLowerCase(), category: true } : roomScope ? { term: roomScope } : null;
+  const search = term ? { term } : categoryLabel ? { term: categoryLabel.toLowerCase(), category: true, ...(roomScope ? { room: roomScope } : {}) } : roomScope ? { term: roomScope } : null;
   return materialSpecsFromView(scopedView, propertyId, canAdd, exportRows as unknown as MaterialExportRow[], new Date(), search);
 }
 

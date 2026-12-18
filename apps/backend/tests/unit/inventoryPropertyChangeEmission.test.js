@@ -42,6 +42,13 @@ const txMock = {
       return { count: 0 };
     },
   },
+  // RI-50 (FRD 1.620): Home Records links to the item are removed in the same transaction; the records stay.
+  propertyRecordLink: {
+    deleteMany: async () => {
+      mutationCalls.push('unlink-home-records');
+      return { count: 0 };
+    },
+  },
 };
 
 const prismaMock = {
@@ -175,7 +182,7 @@ test('deleteItem unlinks documents, deletes the item, and emits in one transacti
   await service.deleteItem('property-1', 'item-1');
 
   assert.equal(transactionCalls.length, 1);
-  assert.deepEqual(mutationCalls, ['unlink-documents', 'delete', 'emit-change']);
+  assert.deepEqual(mutationCalls, ['unlink-documents', 'unlink-home-records', 'delete', 'emit-change']);
   assert.equal(propertyChangeCalls.length, 1);
   assertCanonicalInventoryChange(propertyChangeCalls[0], {
     itemId: 'item-1',

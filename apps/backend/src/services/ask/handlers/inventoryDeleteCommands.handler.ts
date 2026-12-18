@@ -39,7 +39,7 @@ const ITEM_DELETE_SELECT = {
   id: true, name: true, category: true, updatedAt: true, room: { select: { name: true } },
   _count: { select: { documents: true, linkedWarranties: true, homeEvents: true, maintenanceTasks: true, coverageAnalyses: true, replaceRepairAnalyses: true, warrantyApplicabilities: true } },
 } as const;
-type ItemDeleteCounts = { documents: number; linkedWarranties?: number; homeEvents?: number; maintenanceTasks?: number; coverageAnalyses?: number; replaceRepairAnalyses?: number; warrantyApplicabilities?: number };
+type ItemDeleteCounts = { documents: number; homeRecords?: number; linkedWarranties?: number; homeEvents?: number; maintenanceTasks?: number; coverageAnalyses?: number; replaceRepairAnalyses?: number; warrantyApplicabilities?: number };
 
 function itemDeleteContextVersion(item: { id: string; updatedAt: Date; room?: { name: string } | null; _count: ItemDeleteCounts }): string {
   return createHash('sha256').update(JSON.stringify({
@@ -47,6 +47,7 @@ function itemDeleteContextVersion(item: { id: string; updatedAt: Date; room?: { 
     room: item.room?.name ?? null,
     relationships: {
       documents: item._count.documents ?? 0,
+      homeRecords: item._count.homeRecords ?? 0,
       linkedWarranties: item._count.linkedWarranties ?? 0,
       homeEvents: item._count.homeEvents ?? 0,
       maintenanceTasks: item._count.maintenanceTasks ?? 0,
@@ -59,21 +60,34 @@ function itemDeleteContextVersion(item: { id: string; updatedAt: Date; room?: { 
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
+/**
+ * Production re-run 2026-12-17 (RI-50): the review for "Basement furnace" said "Linked records: None" while a manual was linked to it from Home
+ * Records. Those links are PropertyRecordLink rows (no foreign key, so `_count` never saw them). Every link from a live record of this home counts,
+ * whoever can see the record: the review discloses a count, never a title.
+ */
+export async function withHomeRecordLinkCount<T extends { id: string; _count: ItemDeleteCounts }>(propertyId: string, item: T): Promise<T> {
+  const homeRecords = await prisma.propertyRecordLink.count({
+    where: { entityType: 'INVENTORY_ITEM', entityId: item.id, record: { propertyId, lifecycleStatus: { not: 'TRASHED' } } },
+  });
+  return { ...item, _count: { ...item._count, homeRecords } };
+}
+
 export function itemDeleteDisclosure(counts: ItemDeleteCounts): { description: string; fields: Array<{ label: string; value: string }> } {
   const n = (value?: number) => value ?? 0;
   const analyses = n(counts.coverageAnalyses) + n(counts.replaceRepairAnalyses) + n(counts.warrantyApplicabilities);
   const impactFields = [
     ...(n(counts.documents) ? [{ label: 'Documents', value: `${plural(n(counts.documents), 'document')} — kept in your documents, unlinked` }] : []),
+    ...(n(counts.homeRecords) ? [{ label: 'Home records', value: `${plural(n(counts.homeRecords), 'linked record')} — kept in your home records, unlinked from this item` }] : []),
     ...(n(counts.linkedWarranties) ? [{ label: 'Warranties', value: `${plural(n(counts.linkedWarranties), 'warranty', 'warranties')} — kept, unlinked from this item` }] : []),
     ...(n(counts.homeEvents) ? [{ label: 'Home history', value: `${plural(n(counts.homeEvents), 'past note')} — kept in your timeline` }] : []),
     ...(n(counts.maintenanceTasks) ? [{ label: 'Maintenance tasks', value: `${plural(n(counts.maintenanceTasks), 'task')} — kept, unlinked` }] : []),
     ...(analyses ? [{ label: 'Saved estimates', value: `${plural(analyses, 'item estimate')} — removed with this item` }] : []),
   ];
   const fields = impactFields.length ? impactFields : [{ label: 'Linked records', value: 'None' }];
-  const kept = n(counts.documents) + n(counts.linkedWarranties) + n(counts.homeEvents) + n(counts.maintenanceTasks);
+  const kept = n(counts.documents) + n(counts.homeRecords) + n(counts.linkedWarranties) + n(counts.homeEvents) + n(counts.maintenanceTasks);
   const description = [
     'This permanently removes the item from your home inventory.',
-    kept ? 'Your documents, warranties, history, and tasks stay safely in your home.' : 'No other records are affected.',
+    kept ? 'Linked documents, home records, warranties, history, and tasks stay in your home record; only their link to this item is removed.' : 'No other records are affected.',
     analyses ? 'Coverage and repair-or-replace analyses saved for this item are deleted with it; home-wide analyses are marked for refresh.' : 'Home-wide coverage analyses are marked for refresh.',
   ].join(' ');
   return { description, fields };
@@ -115,6 +129,7 @@ export async function inventoryDeleteResult(userId: string, propertyId: string, 
     }
   }
   if (!item) return gone('item');
+  item = await withHomeRecordLinkCount(propertyId, item);
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = itemDeleteContextVersion(item);
   return {
@@ -233,7 +248,8 @@ export async function confirmInventoryDelete(ctx: ConfirmCapabilityContext): Pro
   if (!parsed.success) return null;
   const propertyId = execution.propertyId!;
   const { kind, id } = parsed.data;
-  const item = kind === 'ITEM' ? await prisma.inventoryItem.findFirst({ where: { id, propertyId }, select: ITEM_DELETE_SELECT }) : null;
+  const itemRow = kind === 'ITEM' ? await prisma.inventoryItem.findFirst({ where: { id, propertyId }, select: ITEM_DELETE_SELECT }) : null;
+  const item = itemRow ? await withHomeRecordLinkCount(propertyId, itemRow) : null;
   const room = kind === 'ROOM' ? await prisma.inventoryRoom.findFirst({ where: { id, propertyId }, select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true, _count: { select: { items: true } } } }) : null;
   if (room && room._count.items > 0) throw Object.assign(new Error(`${room.name} now has ${plural(room._count.items, 'item')}. A room is deleted only when it is empty; nothing changed.`), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
   const target = item ?? room;

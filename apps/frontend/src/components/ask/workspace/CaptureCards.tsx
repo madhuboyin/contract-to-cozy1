@@ -117,8 +117,23 @@ export function ClarificationCard({ executionId, clarification, onCompleted, aut
   const [answer, setAnswer] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [idempotencyKey] = useState(newId);
   const expired = new Date(clarification.expiresAt) <= new Date();
+  // Production re-run 2026-12-17: a one-question card (a corrected date, which room "downstairs" means, a different room name) had no way out but
+  // typing something else. "Never mind" cancels the pending request; nothing has changed yet.
+  const neverMind = async () => {
+    if (saving || cancelling) return;
+    setCancelling(true); setError(null);
+    try {
+      const response = await api.cancelAskExecution(executionId);
+      if (!response.success || !response.data) throw new Error(response.message || 'Could not cancel this request.');
+      onCompleted(response.data);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not cancel this request.');
+      setCancelling(false);
+    }
+  };
 
   // A press sends the option's own id when it has one (two options may run the same operation with different typed payloads, which stay on the server); a plain option
   // sends its operation id as before.
@@ -143,9 +158,10 @@ export function ClarificationCard({ executionId, clarification, onCompleted, aut
       <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-indigo-800">One detail needed</p>
       <h3 className="mt-1 font-semibold text-slate-950">{clarification.question}</h3>
       <div className="mt-4 flex flex-wrap gap-2">
-        {clarification.options.map((option) => <button key={option.optionId ?? option.operationId} type="button" disabled={saving || expired} onClick={() => void submitClarification(option)} className="min-h-11 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-indigo-400 disabled:opacity-50">{option.label}</button>)}
+        {clarification.options.map((option) => <button key={option.optionId ?? option.operationId} type="button" disabled={saving || cancelling || expired} onClick={() => void submitClarification(option)} className="min-h-11 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-indigo-400 disabled:opacity-50">{option.label}</button>)}
       </div>
       {clarification.allowFreeText && <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitClarification(); }}><input id={`ask-clarification-${executionId}`} name="clarificationDetail" value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={500} disabled={saving || expired} placeholder={clarification.options.length > 0 ? 'Or type a specific detail…' : 'Type your answer…'} aria-label="Clarification detail" className="min-h-11 flex-1 rounded-xl border border-indigo-200 bg-white px-3 text-sm text-slate-900" /><button type="submit" disabled={saving || expired || !answer.trim()} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Continuing…' : 'Continue'}</button></form>}
+      {!expired && <div className="mt-3"><button type="button" disabled={saving || cancelling} onClick={() => void neverMind()} className="min-h-10 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">{cancelling ? 'Cancelling…' : 'Never mind'}</button></div>}
       {expired && <p className="mt-3 text-sm text-amber-700">This clarification expired. Ask the question again to use current records.</p>}
       {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
     </section>
