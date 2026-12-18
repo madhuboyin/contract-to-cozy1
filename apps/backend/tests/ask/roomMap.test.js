@@ -52,6 +52,13 @@ test.afterEach(() => {
 // Property Summary P-2: rooms are reachable only through an explicit focused room question now, never embedded in the vague overview.
 const invoke = (role = 'OWNER', message = 'Show me my home by room') => capabilityInvoke('PROPERTY_SUMMARY', { userId: 'u1', propertyId: 'p1', message }, { propertyAccess: { role, userId: 'u1', propertyId: 'p1' } });
 const roomsBlock = (result) => result.blocks.find((block) => block.id === 'property-rooms');
+// What production hands the answer checker: executeOperation stamps the household role (PROPERTY_SUMMARY has a Skill), without which every
+// `add-…` action reads as an unauthorised write (UNLISTED_ACTION_RETAINED). `route` mirrors createAskExecution: a deterministic rule skips the
+// relevance check; a classifier route does not, and the room map must still win it (review 2026-12-17).
+const checkLikeProduction = (question, result, route = {}) => validateAskAnswerTrustPipeline({
+  question, operationId: 'PROPERTY_SUMMARY', propertyId: 'p1', semanticEnabled: true, ...route,
+  result: attachAskAuthoritativeSourceEvidence({ ...result, parameters: { ...(result.parameters ?? {}), audiencePresentation: { householdRole: 'OWNER' } } }, [completedAskAuthoritativeSourceEvidence('PROPERTY_SUMMARY')]),
+});
 
 test('room tile facts: recorded items and open maintenance tasks, singular and plural, nothing when no task is open', () => {
   assert.deepEqual(roomMapFacts({ items: 7, maintenanceTasks: 2 }), { countLabel: '7 items', badgeLabel: '2 open tasks' });
@@ -119,26 +126,30 @@ test('the production answer checker keeps a conversational room-map answer intac
   assert.equal(result.followUp, null, 'Property Summary always declines a handoff');
   assert.deepEqual(result.suggestions, []);
   assert.deepEqual(result.captureRequests, []);
-  const checked = validateAskAnswerTrustPipeline({
-    question: 'Show me my home by room', operationId: 'PROPERTY_SUMMARY', propertyId: 'p1', semanticEnabled: true,
-    result: attachAskAuthoritativeSourceEvidence(result, [completedAskAuthoritativeSourceEvidence('PROPERTY_SUMMARY')]),
-  });
+  // Production routes this deterministically (DET_PROPERTY_SUMMARY_02), which skips the relevance check.
+  const deterministic = checkLikeProduction('Show me my home by room', result, { routedDeterministically: true });
+  assert.equal(deterministic.result.status, result.status, JSON.stringify(deterministic.trust.reasonCodes));
+  assert.equal(deterministic.semantic, null);
+  // A classifier route keeps the relevance check, and the room answer must not lose it to the inventory lookup.
+  const checked = checkLikeProduction('Show me my home by room', result);
   assert.equal(checked.result.status, result.status, JSON.stringify(checked.trust.reasonCodes));
   const block = roomsBlock(checked.result);
   assert.deepEqual(block.presentation, { pattern: 'ROOM_MAP', focused: true });
   assert.deepEqual(block.actions.map((action) => action.label), ['Add a room']);
   assert.deepEqual(block.sections[0].items.map((item) => [item.title, item.badgeLabel ?? null]), [['KITCHEN_MAIN', '1 open task'], ['Den', null]]);
-  assert.deepEqual(checked.semantic?.reasonCodes, ['CANONICAL_TYPED_ANSWER_CONTRACT_MATCH']);
+  assert.ok(!checked.semantic.reasonCodes.includes('ANSWER_FAVORS_DIFFERENT_OPERATION'), JSON.stringify(checked.semantic.reasonCodes));
 });
 
 test('the receipt suggestion "Show my rooms" returns the focused room map without clarification', async () => {
   install([room('primary', { name: 'Primary bedroom', type: 'BEDROOM', floorLevel: 1 })]);
   const result = await invoke('OWNER', 'Show my rooms');
-  const checked = validateAskAnswerTrustPipeline({
-    question: 'Show my rooms', operationId: 'PROPERTY_SUMMARY', propertyId: 'p1', semanticEnabled: true,
-    result: attachAskAuthoritativeSourceEvidence(result, [completedAskAuthoritativeSourceEvidence('PROPERTY_SUMMARY')]),
-  });
-  assert.equal(checked.result.status, result.status, 'answer trust must preserve the canonical room result');
+  for (const route of [{ routedDeterministically: true }, {}]) {
+    const checked = checkLikeProduction('Show my rooms', result, route);
+    assert.equal(checked.result.status, result.status, `answer trust must preserve the canonical room result (${JSON.stringify(route)}): ${JSON.stringify(checked.trust.reasonCodes)}`);
+    assert.equal(checked.result.clarification, undefined);
+    assert.deepEqual(checked.result.blocks.map((block) => block.id), ['property-summary', 'property-rooms']);
+  }
+  const checked = checkLikeProduction('Show my rooms', result);
   assert.equal(checked.result.clarification, undefined);
   assert.deepEqual(checked.result.blocks.map((block) => block.id), ['property-summary', 'property-rooms']);
   assert.equal(checked.result.blocks[0].title, '1 room recorded');

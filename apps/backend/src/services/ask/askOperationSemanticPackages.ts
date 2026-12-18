@@ -764,7 +764,9 @@ const answerPositives: Record<AskOperationId, readonly string[]> = {
   INVENTORY_LOOKUP: ['The home inventory shows appliance or equipment model, age, and service details.', 'The incomplete inventory review identifies missing brand, model, serial number, installation date, documents, and coverage evidence without inferring unknown values.'],
   WARRANTY_LOOKUP: ['Your recorded warranties are listed by provider with their category, expiry date and recorded coverage text, with a note that this is recorded information only.'],
   DOCUMENT_LOOKUP: ['Uploaded documents for this property are grouped by type with verification status and upload date.'],
-  PROPERTY_SUMMARY: ['The home record summary identifies complete, missing, and stale property details.'],
+  // The focused room map is a Property Summary answer too ("What rooms do I have?"); without this example its item-count wording scored
+  // closer to the inventory lookup and a non-deterministic route turned it into a "which request?" card (review 2026-12-17).
+  PROPERTY_SUMMARY: ['The home record summary identifies complete, missing, and stale property details.', 'The recorded rooms of the home are listed with each room’s item count and open maintenance tasks; select a room to see its items, add a room, or add the first item to an empty room.'],
   INTELLIGENCE_ENVELOPE_QUERY: ['Registered Envelope producer records are normalized with source, evidence, currentness, and bounded diagnostics.'],
   HOME_EVENT_RADAR_FEED: ["The property's monitored radar events are shown by severity and source, each with its own canonical detail."],
   HOME_ACTIONS: ['The prioritized Home Actions list shows what needs attention first.'],
