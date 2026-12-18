@@ -163,6 +163,11 @@ function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryR
   }
 
   const missingOrder = ['Brand or manufacturer', 'Brand and model', 'Model', 'Serial number', 'Purchase date', 'Warranty or coverage', 'Warranty or coverage information', 'Receipt or manual', 'Receipt, manual, or supporting document'];
+  // The producer's structured list names brand and model separately; the compact
+  // "Brand/model not recorded" token would repeat them as a third entry.
+  if (missing.includes('Brand or manufacturer') || missing.includes('Model')) {
+    for (let index = missing.length - 1; index >= 0; index -= 1) if (missing[index] === 'Brand and model') missing.splice(index, 1);
+  }
   const uniqueMissing = [...new Set(missing)].sort((left, right) => {
     const leftIndex = missingOrder.indexOf(left); const rightIndex = missingOrder.indexOf(right);
     return (leftIndex < 0 ? missingOrder.length : leftIndex) - (rightIndex < 0 ? missingOrder.length : rightIndex);
@@ -569,7 +574,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
         )}
         {controls && visible < section.items.length && (() => {
           const sectionLabel = section.title.toLowerCase();
-          const itemNoun = genericSectionTitle ? 'items' : /\bitems?\b/.test(sectionLabel) ? sectionLabel : `${sectionLabel} items`;
+          const itemNoun = genericSectionTitle ? 'items' : /\bitems?\b|^appliances$/.test(sectionLabel) ? sectionLabel : `${sectionLabel} items`;
           return <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-teal-800" onClick={() => controls.change((view) => ({ ...view, visibleCounts: { ...view.visibleCounts, [section.id]: Math.min(section.items.length, visible + 5) } }))}>Show more {itemNoun} ({offset + Math.min(visible, section.items.length)} of {section.count} shown)</button>;
         })()}
         {(offset > 0 || sectionHasNextPage(block, section) || section.count > offset + section.items.length) && <nav className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" aria-label={`${section.title} pages`}>

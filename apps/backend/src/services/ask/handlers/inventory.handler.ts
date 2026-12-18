@@ -137,14 +137,18 @@ export function inventoryCalmCopy(counts: {
 }): { headline: string; supportLine?: string; chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> } {
   const { matchCount, shownCount, missingCount, lifecycleCount, incompleteFocus, lifecycleFocus, categoryLabel, roomLabel, unassignedFocus, fieldFilter } = counts;
   const scope = categoryLabel ? `${categoryLabel} ` : '';
+  // A plural category label is already a noun ("6 appliances are"); others qualify "items" ("6 HVAC items are").
+  const subjectIsAre = categoryLabel === 'Appliances'
+    ? (matchCount === 1 ? 'appliance is' : 'appliances are')
+    : `${scope}${matchCount === 1 ? 'item is' : 'items are'}`;
   let headline: string;
   if (fieldFilter) {
     const noun = categoryLabel === 'Appliances' ? (matchCount === 1 ? 'appliance has' : 'appliances have') : `${scope}${matchCount === 1 ? 'item has' : 'items have'}`;
     headline = `${matchCount} ${noun} ${INVENTORY_FIELD_FILTER_PHRASE[fieldFilter]}.`;
   } else if (incompleteFocus) {
-    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item is' : 'items are'} missing details.`;
+    headline = `${matchCount} ${subjectIsAre} missing details.`;
   } else if (lifecycleFocus) {
-    headline = `${matchCount} ${scope}${matchCount === 1 ? 'item is' : 'items are'} approaching expected replacement in the next three years.`;
+    headline = `${matchCount} ${subjectIsAre} approaching expected replacement in the next three years.`;
   } else if (roomLabel) {
     headline = `You have ${matchCount} ${matchCount === 1 ? 'item' : 'items'} in your ${roomLabel}.`;
   } else if (unassignedFocus) {

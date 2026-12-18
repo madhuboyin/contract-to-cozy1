@@ -220,12 +220,14 @@ test('missing-field descriptions render serial number and an active question fil
       clear,
     ],
     sections: [{ ...block.sections[0], items: [
-      { ...block.sections[0].items[0], description: 'Missing: Brand or manufacturer, Model, Serial number, Purchase date, Documents' },
+      { ...block.sections[0].items[0], meta: ['Basement', 'Appliance', 'Brand/model not recorded'], description: 'Missing: Brand or manufacturer, Model, Serial number, Purchase date, Documents' },
     ] }],
   };
   const onFilter = jest.fn();
   render(<InventoryResultList block={incomplete} propertyId="home" onFilter={onFilter} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
   expect(screen.getByText(/Brand or manufacturer, Model, Serial number, Purchase date, Receipt or manual/)).toBeInTheDocument();
+  // The compact brand/model token must not repeat the two structured fields.
+  expect(screen.queryByText(/Brand and model/)).not.toBeInTheDocument();
   const active = screen.getByRole('button', { name: 'Missing details' });
   expect(active).toBeEnabled();
   fireEvent.click(active);

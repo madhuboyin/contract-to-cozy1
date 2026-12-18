@@ -53,6 +53,11 @@ test('the incomplete and lifecycle focuses lead with what was asked', () => {
   assert.equal(inventoryCalmCopy(counts({ matchCount: 1, shownCount: 1, lifecycleCount: 1, lifecycleFocus: true })).headline, '1 item has a recorded end-of-life date in the next three years.');
 });
 
+test('a category-scoped incomplete headline reads naturally (browser run 2026-12-17: "6 Appliances items")', () => {
+  assert.equal(inventoryCalmCopy(counts({ matchCount: 6, shownCount: 6, missingCount: 6, incompleteFocus: true, categoryLabel: 'Appliances' })).headline, '6 appliances are missing details.');
+  assert.equal(inventoryCalmCopy(counts({ matchCount: 2, shownCount: 2, missingCount: 2, incompleteFocus: true, categoryLabel: 'HVAC' })).headline, '2 HVAC items are missing details.');
+});
+
 test('chips come from the same counts, and only a non-zero problem count is a caution', () => {
   const chips = inventoryCalmCopy(counts({ matchCount: 6, shownCount: 6, missingCount: 2, lifecycleCount: 0 })).chips;
   assert.deepEqual(chips, [
