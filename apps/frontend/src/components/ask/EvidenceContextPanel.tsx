@@ -4,6 +4,7 @@ import { useState, type ReactNode, type Ref } from 'react';
 import { ArrowRight, BookOpen, ExternalLink, FileCheck2, Link2 } from 'lucide-react';
 import type { AskExecutionResponse, AskPresentationBlock } from '@/features/ask/types';
 import { useCalmChrome } from './blocks/calmContext';
+import { formatAskObservedDate } from '@/features/ask/dateFormatting';
 
 // IW-PRES-010 ("progressive density" -- "show the decision-driving attributes first, with expandable detail for
 // secondary data, evidence, assumptions, and provenance"): evidence/output-artifact/related-record lists
@@ -111,7 +112,7 @@ export function latestEvidenceDate(execution: Pick<AskExecutionResponse, 'blocks
       if (!Number.isNaN(time) && time > latest) latest = time;
     }
   }
-  return latest ? new Date(latest).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : null;
+  return latest ? formatAskObservedDate(new Date(latest)) : null;
 }
 
 /** ACUI-003: the calm trust line in plain words, from the same blocks as the panel it opens. Never claims more than the blocks hold. */

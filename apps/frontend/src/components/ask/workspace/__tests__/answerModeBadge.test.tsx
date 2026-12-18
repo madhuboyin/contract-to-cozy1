@@ -42,6 +42,13 @@ describe('AnswerModeBadge freshness', () => {
     expect(container.textContent).toContain('The oldest evidence for this part is from Oct 2, 2026.');
   });
 
+  it('reads a timestamp in the browser\'s time zone, so an evening fact is not shown on the next UTC day', () => {
+    const asOf = '2026-12-18T02:00:00.000Z';
+    const local = new Date(asOf).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const { container } = render(<AnswerModeBadge mode="HOME_RECORD" asOf={asOf} />);
+    expect(container.textContent).toContain(`oldest fact ${local}`);
+  });
+
   it('shows no date when none is known, never substituting another time', () => {
     for (const asOf of [null, undefined, 'not a date']) {
       const { container, unmount } = render(<AnswerModeBadge mode="ESTIMATE" asOf={asOf} />);
