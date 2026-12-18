@@ -53,7 +53,9 @@ export function recentSessionStatus(status: AskRecentSessionSummary['latestStatu
   if (['FAILED_RETRYABLE', 'UNAVAILABLE'].includes(status)) return 'Needs a retry';
   if (['FAILED_TERMINAL', 'BLOCKED'].includes(status)) return 'Could not finish';
   if (['RECEIVED', 'ROUTING'].includes(status)) return 'In progress';
-  if (status === 'CANCELLED') return 'Cancelled';
+  // A cancelled turn means its proposed change was abandoned; it does not
+  // invalidate the answers already present in the conversation.
+  if (status === 'CANCELLED') return 'No changes';
   if (status === 'EXPIRED') return 'Expired';
   return 'Not available';
 }

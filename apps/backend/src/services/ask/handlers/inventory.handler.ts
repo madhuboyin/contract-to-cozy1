@@ -368,7 +368,10 @@ async function inventoryLookupCore(
   const historyFocus = !refinement && /\b(?:history|timeline|what happened|repairs?|service(?:d| history)?|maintenance history)\b/i.test(message);
   const incompleteFocus = refinement ? refinement.status === 'INCOMPLETE' : isIncompleteInventoryRequest(message);
   const lifecycleFocus = refinement ? refinement.status === 'LIFECYCLE' : /\b(?:end of life|nearing (?:replacement|expiry)|expir(?:e|y|ing)|oldest systems?)\b/i.test(message);
-  const unassignedFocus = !refinement && /\b(?:isn'?t|is not|aren'?t|are not)\s+(?:tied|assigned|linked)\s+to\s+(?:a|any)\s+(?:specific\s+)?room\b/i.test(message);
+  const unassignedFocus = !refinement && (
+    /\b(?:isn'?t|is not|aren'?t|are not)\s+(?:tied|assigned|linked)\s+to\s+(?:a|any)\s+(?:specific\s+)?room\b/i.test(message)
+    || /\b(?:whole[ -]?home|homewide)\s+(?:systems?|items?|inventory|equipment)\b/i.test(message)
+  );
   const fewestRoomFocus = !refinement && /\bwhich room\b.{0,35}\b(?:fewest|least)\b.{0,25}\b(?:things|items|stuff)\b/i.test(message);
   const emptyRoomsFocus = !refinement && /\bwhich rooms?\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\bempty rooms?\b/i.test(message);
   const roomCountsFocus = !refinement && /\bhow many\b.{0,25}\b(?:inventory\s+)?(?:items?|things?|appliances?)\b.{0,25}\bin\s+each\s+room\b|\b(?:item|inventory)\s+counts?\s+(?:per|by|for\s+each)\s+room\b/i.test(message);

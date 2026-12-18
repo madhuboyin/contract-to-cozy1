@@ -210,6 +210,39 @@ test('an incomplete inventory row exposes Add missing details and dispatches the
   expect(onAction).toHaveBeenCalledWith('INVENTORY_ITEM', 'item-0', 'Complete the missing details for this inventory item.', 'INVENTORY_ITEM_CORRECT', 'MUTATE_RECORD');
 });
 
+test('missing-field descriptions render serial number and an active question filter can be cleared', () => {
+  const clear = { id: 'clear-all', label: 'Clear filters', message: 'Clear inventory filters', active: false };
+  const incomplete: typeof block = {
+    ...block,
+    title: 'Incomplete inventory records',
+    filters: [
+      { id: 'status-incomplete', label: 'Missing details', message: 'Only show items with missing details', active: true },
+      clear,
+    ],
+    sections: [{ ...block.sections[0], items: [
+      { ...block.sections[0].items[0], description: 'Missing: Brand or manufacturer, Model, Serial number, Purchase date, Documents' },
+    ] }],
+  };
+  const onFilter = jest.fn();
+  render(<InventoryResultList block={incomplete} propertyId="home" onFilter={onFilter} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
+  expect(screen.getByText(/Brand or manufacturer, Model, Serial number, Purchase date, Receipt or manual/)).toBeInTheDocument();
+  const active = screen.getByRole('button', { name: 'Missing details' });
+  expect(active).toBeEnabled();
+  fireEvent.click(active);
+  expect(onFilter).toHaveBeenCalledWith('Clear inventory filters');
+});
+
+test('a serial-number filtered row names the missing serial without requiring the incomplete-list title', () => {
+  const serial: typeof block = {
+    ...block,
+    sections: [{ ...block.sections[0], items: [
+      { ...block.sections[0].items[0], meta: ['Basement', 'Plumbing', 'Serial number not recorded'] },
+    ] }],
+  };
+  render(<InventoryResultList block={serial} propertyId="home" onFilter={() => {}} onPage={() => {}} onAccessLost={() => {}} link={(_, label) => label} />);
+  expect(screen.getByText('Serial number')).toBeInTheDocument();
+});
+
 test('incomplete replacement guidance renders its primary completion action and dispatches the exact item', () => {
   const completion = { id: 'complete-replacement-guidance-details', label: 'Add details to complete this recommendation', message: 'Complete the missing details for this inventory item.', style: 'PRIMARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'INVENTORY_ITEM_CORRECT' };
   const incomplete: typeof block = { ...block, description: 'Add the missing item details, then this recommendation will refresh.', sections: [{ ...block.sections[0], items: [

@@ -111,6 +111,11 @@ function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryR
   let lifecycleWarning: string | null = null;
   let verified = false;
 
+  const describedMissing = item.description?.match(/^missing:\s*(.+)$/i)?.[1]
+    ?.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean) ?? [];
+
   for (const token of meta) {
     if (/^verified record$/i.test(token)) {
       verified = true;
@@ -147,7 +152,17 @@ function inventoryRowMeaning(item: Item, sharedScope: string | null): InventoryR
     }
   }
 
-  const missingOrder = ['Brand and model', 'Serial number', 'Purchase date', 'Warranty or coverage information', 'Receipt, manual, or supporting document'];
+  for (const value of describedMissing) {
+    if (/^brand or manufacturer$/i.test(value)) missing.push('Brand or manufacturer');
+    else if (/^model$/i.test(value)) missing.push('Model');
+    else if (/^serial number$/i.test(value)) missing.push('Serial number');
+    else if (/^purchase date$/i.test(value)) missing.push('Purchase date');
+    else if (/^documents?$/i.test(value)) missing.push('Receipt or manual');
+    else if (/^coverage evidence$/i.test(value)) missing.push('Warranty or coverage');
+    else missing.push(value);
+  }
+
+  const missingOrder = ['Brand or manufacturer', 'Brand and model', 'Model', 'Serial number', 'Purchase date', 'Warranty or coverage', 'Warranty or coverage information', 'Receipt or manual', 'Receipt, manual, or supporting document'];
   const uniqueMissing = [...new Set(missing)].sort((left, right) => {
     const leftIndex = missingOrder.indexOf(left); const rightIndex = missingOrder.indexOf(right);
     return (leftIndex < 0 ? missingOrder.length : leftIndex) - (rightIndex < 0 ? missingOrder.length : rightIndex);
@@ -345,9 +360,9 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                         <button
                           key={filter.id}
                           type="button"
-                          disabled={disabled || filter.active}
+                          disabled={disabled || (filter.active && clearFilters.length === 0)}
                           aria-pressed={filter.active}
-                          onClick={() => onFilter(filter.message)}
+                          onClick={() => onFilter(filter.active && clearFilters[0] ? clearFilters[0].message : filter.message)}
                           className={cn(
                             'min-h-8 rounded-lg px-3 py-1 text-xs font-medium transition-all disabled:opacity-100',
                             filter.active
@@ -406,9 +421,9 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                     <button
                       key={filter.id}
                       type="button"
-                      disabled={disabled || filter.active}
+                      disabled={disabled || (filter.active && clearFilters.length === 0)}
                       aria-pressed={filter.active}
-                      onClick={() => onFilter(filter.message)}
+                      onClick={() => onFilter(filter.active && clearFilters[0] ? clearFilters[0].message : filter.message)}
                       className={cn(
                         'min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-100',
                         filter.active
@@ -427,9 +442,9 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                     <button
                       key={filter.id}
                       type="button"
-                      disabled={disabled || filter.active}
+                      disabled={disabled || (filter.active && clearFilters.length === 0)}
                       aria-pressed={filter.active}
-                      onClick={() => onFilter(filter.message)}
+                      onClick={() => onFilter(filter.active && clearFilters[0] ? clearFilters[0].message : filter.message)}
                       className={cn(
                         'min-h-8 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-100',
                         filter.active ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
@@ -444,8 +459,12 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
           );
         })()
         : <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Inventory filters">
-          {block.filters.map((filter) => <button key={filter.id} type="button" aria-pressed={filter.active}
-            onClick={() => onFilter(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
+          {block.filters.map((filter) => {
+            const clear = block.filters.find((candidate) => candidate.id.startsWith('clear-'));
+            return <button key={filter.id} type="button" aria-pressed={filter.active}
+              disabled={disabled || (filter.active && !clear)}
+              onClick={() => onFilter(filter.active && clear ? clear.message : filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>;
+          })}
         </div>)}
     </div>
     {block.sections.map((section) => {
@@ -503,7 +522,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                   {meaning.coverageUnconfirmed && !warrantyResult && (
                     <p className="mt-1 text-xs text-slate-500"><span className="font-medium text-slate-700">Coverage not confirmed</span> · No warranty or insurance linked yet.</p>
                   )}
-                  {isIncompleteList && nonRedundantMissing.length > 0 && (
+                  {(isIncompleteList || nonRedundantMissing.some((entry) => /^serial number$/i.test(entry))) && nonRedundantMissing.length > 0 && (
                     <p className="mt-1 text-xs text-slate-500"><span className="font-medium text-slate-700">Missing:</span> {nonRedundantMissing.join(', ')}</p>
                   )}
                 </div>

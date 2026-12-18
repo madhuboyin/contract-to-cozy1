@@ -188,7 +188,7 @@ describe('session status wording (IW-CALM-008/009)', () => {
     expect(recentSessionStatus('OUT_OF_SCOPE')).toBe('Not available');
     expect(recentSessionStatus('NOT_APPLICABLE')).toBe('Not available');
     expect(recentSessionStatus('RECEIVED')).toBe('In progress');
-    expect(recentSessionStatus('CANCELLED')).toBe('Cancelled');
+    expect(recentSessionStatus('CANCELLED')).toBe('No changes');
     expect(recentSessionStatus('EXPIRED')).toBe('Expired');
     expect(recentSessionStatus('COMPLETED')).toBe('Completed');
     expect(recentSessionStatus('RUNNING')).toBe('In progress');

@@ -144,7 +144,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'ownership-cost-expense-add',
   ]),
   OWNERSHIP_COST_COMMAND: new Set(['ownership-cost-show-current']),
-  INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item']),
+  INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item', 'add-missing-room']),
   INVENTORY_ITEM_CORRECT: new Set(['view-inventory-item', 'correct-inventory-room', 'show-inventory']),
   ROOM_CREATE: new Set(),
   PROPERTY_PURCHASE_DATE_SET: new Set(),

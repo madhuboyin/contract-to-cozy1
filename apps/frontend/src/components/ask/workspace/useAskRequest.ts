@@ -44,7 +44,10 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
   const ask = async (question: string, attribution?: AskPromptAttribution, promptContext?: AskCapabilityPrompt['context'], options?: { presentInConversation?: boolean; suggestedAction?: { actionId: string; fromExecutionId: string }; sessionIdOverride?: string; firstMessageOverride?: boolean }) => {
     const message = question.trim();
     const requestedSessionId = options?.sessionIdOverride ?? sessionId;
-    if (!message || !requestedSessionId || loading) return;
+    // React's loading state is asynchronous. The ref is set synchronously, so
+    // a second Enter/paste event in the same render cannot create a duplicate
+    // execution before the disabled composer is painted.
+    if (!message || !requestedSessionId || loading || inFlight.current) return;
     // BICC-UX-006: offline, nothing is sent and the question stays in the box (this also covers prompt chips and action buttons, so no write can start offline).
     if (isBrowserOffline()) { setNotice?.(OFFLINE_NOTICE); return; }
     const editResendContext = editResendContextRef.current;

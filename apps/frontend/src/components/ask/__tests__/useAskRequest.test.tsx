@@ -87,6 +87,20 @@ describe('ask', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('synchronously refuses a duplicate submission before React paints loading state', async () => {
+    let resolve!: (value: unknown) => void;
+    create.mockImplementation(() => new Promise((done) => { resolve = done; }));
+    const { hook } = setup();
+    let first!: Promise<unknown>;
+    act(() => {
+      first = hook.result.current.ask('How many items are in each room?');
+      void hook.result.current.ask('How many items are in each room?');
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    resolve({ success: true, data: exec('e1') });
+    await act(async () => { await first; });
+  });
+
   it('a failure puts the question back with its draft and shows the message; a paused service shows no message', async () => {
     create.mockRejectedValueOnce(new Error('offline'));
     const a = setup();
