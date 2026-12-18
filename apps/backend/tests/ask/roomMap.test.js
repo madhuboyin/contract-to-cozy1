@@ -126,7 +126,7 @@ test('the production answer checker keeps a conversational room-map answer intac
   assert.equal(result.followUp, null, 'Property Summary always declines a handoff');
   assert.deepEqual(result.suggestions, []);
   assert.deepEqual(result.captureRequests, []);
-  // Production routes this deterministically (DET_PROPERTY_SUMMARY_02), which skips the relevance check.
+  // Production routes this deterministically (DET_PROPERTY_SUMMARY_04), which skips the relevance check.
   const deterministic = checkLikeProduction('Show me my home by room', result, { routedDeterministically: true });
   assert.equal(deterministic.result.status, result.status, JSON.stringify(deterministic.trust.reasonCodes));
   assert.equal(deterministic.semantic, null);
@@ -158,10 +158,15 @@ test('the receipt suggestion "Show my rooms" returns the focused room map withou
 
 // Review 2026-12-16: "What rooms do I have?" was routed to PROPERTY_SUMMARY but answered with the generic home summary, because the
 // handler kept its own narrower room wording. Both now read support/roomSummaryIntent.ts; these run the exact phrases through both.
-const { resolveAskOperation } = require('../../src/services/ask/askOperationRegistry.ts');
+const { resolveAskOperation, ruleIdOfResolution } = require('../../src/services/ask/askOperationRegistry.ts');
 for (const message of ['What rooms do I have?', 'Which rooms do we have?', 'What rooms are in my home?', 'Show my rooms', 'Show me my home by room']) {
   test(`"${message}" routes to PROPERTY_SUMMARY and the real handler answers with the focused room map`, async () => {
-    if (message !== 'Show me my home by room') assert.equal(resolveAskOperation(message).operationId, 'PROPERTY_SUMMARY', message);
+    if (message !== 'Show me my home by room') {
+      const routed = resolveAskOperation(message);
+      assert.equal(routed.operationId, 'PROPERTY_SUMMARY', message);
+      // The room rule has its own id; it once reused DET_PROPERTY_SUMMARY_02, which blocked regenerating the fast-path manifest.
+      assert.equal(ruleIdOfResolution(routed), 'DET_PROPERTY_SUMMARY_04', message);
+    }
     install([
       room('office', { name: 'Home Office', type: 'OFFICE', _count: { items: 0, maintenanceTasks: 0 } }),
       room('kitchen', { name: 'Kitchen', type: 'KITCHEN', _count: { items: 4, maintenanceTasks: 0 } }),
