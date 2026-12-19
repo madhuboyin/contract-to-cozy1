@@ -39,7 +39,7 @@ function install(over = {}) {
   propertyAccess.resolvePropertyAccess = async () => ({ role, userId: 'user-1', propertyId: 'prop-1' });
   evaluate.evaluateFeatureContext = async () => ({ requirements: [{ requirementId: 'r', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', capture: { captureKey: 'LIFECYCLE', title: 't', question: 'q', inputSchema: { type: 'SHORT_TEXT' }, allowNotSure: false, sensitivity: 'STANDARD' } }], contextVersion: 'ctx-1' });
   ReplaceRepairService.prototype.runItemAnalysis = async (...args) => { runs.push(args); return analysis(args[5]?.preview ? { id: 'preview' } : {}); };
-  ReplaceRepairService.prototype.getLatestForItem = async () => analysis();
+  ReplaceRepairService.prototype.getLatestForItem = async () => over.latest ?? { exists: true, analysis: analysis() };
 }
 test.beforeEach(() => install());
 test.afterEach(() => { prisma.inventoryItem = saved.items; propertyAccess.resolvePropertyAccess = saved.access; evaluate.evaluateFeatureContext = saved.evaluate; Object.assign(ReplaceRepairService.prototype, { runItemAnalysis: saved.run, getLatestForItem: saved.latest }); });
@@ -58,12 +58,16 @@ test('the form answer becomes the overrides the canonical service takes, leaving
   assert.deepEqual(what.whatIfSummary({ estimatedNextRepairCostCents: 45050, expectedRemainingYears: 1, riskTolerance: 'HIGH', cashBufferCents: 100000 }), ['next repair $450.5', '1 year of life left', '$1,000 set aside', 'High risk tolerance']);
 });
 
-test('the ordinary analysis offers Try different numbers to a contributor and owner, and not to a viewer', async () => {
+test('the ordinary analysis reuses the current result, while a missing current result recomputes it', async () => {
   const result = await invoke('Should I repair or replace my water heater?', undefined);
   const actions = result.blocks[0].actions;
   const action = actions.find((a) => a.id === 'repair-replace-what-if');
   assert.deepEqual([action.label, action.message, action.operationId, action.entityType, action.entityId], ['Try different numbers', WHAT_IF, OP, 'INVENTORY_ITEM', 'item-1']);
-  assert.equal(runs[0][5].preview, false, 'the ordinary analysis still saves, as before');
+  assert.equal(runs.length, 0, 'a current analysis is returned without repeating the model and write transaction');
+  install({ latest: { exists: false } });
+  await invoke('Should I repair or replace my water heater?', undefined);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0][5].preview, false, 'no current analysis forces the normal persisted recomputation');
   role = 'VIEWER';
   const viewer = await invoke('Should I repair or replace my water heater?', undefined, 'VIEWER');
   assert.equal(viewer.blocks[0].actions.some((a) => a.id === 'repair-replace-what-if'), false);

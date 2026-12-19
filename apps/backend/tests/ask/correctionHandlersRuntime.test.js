@@ -1303,6 +1303,13 @@ test('Add room: a refresh never starts or resets a form, a message that is not a
   }
   const seeded = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, 'Add a room called Office on the second floor'));
   assert.deepEqual(seeded.captureRequests[0].currentAnswer, { type: 'OFFICE', name: 'Office', floorLevel: 1 });
+  roomsAre([], { basementConfiguration: 'NONE', foundationType: 'SLAB' });
+  const basement = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, 'Add a room called Basement'));
+  assert.equal(basement.status, 'NEEDS_CONTEXT');
+  assert.equal(basement.blocks[1].title, 'Your home profile says there is no basement');
+  assert.match(basement.blocks[1].body, /still complete the room details/i);
+  assert.equal(basement.captureRequests[0].currentAnswer.name, 'Basement');
+  assert.equal(calls.createRoom.length, 0, 'the early profile warning remains a read-only form');
   accessRole = 'VIEWER';
   const blocked = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(declaredRoomAdd));
   assert.equal(blocked.status, 'BLOCKED');

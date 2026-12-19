@@ -343,7 +343,8 @@ export class ReplaceRepairService {
     }
 
     const candidates = await prisma.replaceRepairAnalysis.findMany({
-      where: { propertyId, inventoryItemId: itemId },
+      // A cleared marker means a relevant item or home-event fact changed. Never reuse that superseded result for a homeowner answer.
+      where: { propertyId, inventoryItemId: itemId, currentMarker: CURRENT_REPLACE_REPAIR_MARKER },
       orderBy: [{ computedAt: 'desc' }, { createdAt: 'desc' }],
       take: 10,
     });

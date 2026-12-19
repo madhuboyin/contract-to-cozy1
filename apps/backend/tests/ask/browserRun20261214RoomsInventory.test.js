@@ -134,6 +134,20 @@ test('RI-23: "show everything in the guest bedroom" says the recorded room is em
   });
 });
 
+test('RI-05: a specific whole-home system stays visible when the requested room does not match', async () => {
+  await withInventory(['Kitchen', 'Basement'], async () => {
+    const saved = InventoryService.prototype.listItems;
+    InventoryService.prototype.listItems = async () => [inventoryItem('furnace', 'HVAC Furnace', null), inventoryItem('fridge', 'Refrigerator', 'Kitchen')];
+    try {
+      const result = await lookup('What do you know about my basement furnace?');
+      assert.equal(result.blocks[0].title, 'HVAC Furnace is recorded for the whole home, not in the Basement');
+      assert.match(result.blocks[0].body, /saved location does not match Basement/i);
+      const rows = result.blocks.flatMap((block) => (block.sections ?? []).flatMap((section) => section.items.map((item) => item.id)));
+      assert.deepEqual(rows, ['furnace']);
+    } finally { InventoryService.prototype.listItems = saved; }
+  });
+});
+
 // ---- UH-03: a lookup on a home whose ownership stage is unknown carries no "general home guidance" notice ----
 const { applyAskAudiencePresentation } = require('../../src/services/ask/askAudiencePresentation.ts');
 test('UH-03: the unknown-stage notice is for guidance answers, not a room list', () => {

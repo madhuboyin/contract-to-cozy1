@@ -360,9 +360,16 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     }
     return hvacDecisionStartResult(userId, propertyId, message, executionId, item.id);
   }
-  const evaluation = await evaluateFeatureContext(propertyId, userId, {
-    featureKey: 'REPAIR_REPLACE', operationKey: 'RUN_ANALYSIS', operationInput: { inventoryItemId: item.id },
-  });
+  // A normal repeat question can reuse the current analysis. Staleness clears its current marker whenever item facts or repair history
+  // change, while what-if/pure/save requests intentionally recompute. Fetch context and the current analysis together to avoid serial reads.
+  const [evaluation, currentAnalysis] = await Promise.all([
+    evaluateFeatureContext(propertyId, userId, {
+      featureKey: 'REPAIR_REPLACE', operationKey: 'RUN_ANALYSIS', operationInput: { inventoryItemId: item.id },
+    }),
+    whatIf || options.pure || options.save
+      ? Promise.resolve(null)
+      : replaceRepairService.getLatestForItem(propertyId, item.id, userId).catch(() => null),
+  ]);
   const captureRequests: AskCaptureRequest[] = access.role === HouseholdRole.VIEWER || whatIf || options.pure || options.save ? [] : evaluation.requirements.slice(0, 1).map((requirement) => ({
     requirementId: requirement.requirementId,
     captureKey: requirement.capture.captureKey,
@@ -379,7 +386,9 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     confirmationText: null,
     expectedContextVersion: evaluation.contextVersion,
   }));
-  const analysis = await replaceRepairService.runItemAnalysis(propertyId, item.id, userId, whatIf?.overrides, evaluation.contextVersion, { preview: Boolean(whatIf) || Boolean(options.pure) });
+  const analysis = currentAnalysis?.exists
+    ? currentAnalysis.analysis
+    : await replaceRepairService.runItemAnalysis(propertyId, item.id, userId, whatIf?.overrides, evaluation.contextVersion, { preview: Boolean(whatIf) || Boolean(options.pure) });
   const verdict = analysis.verdict.toLowerCase().replace(/_/g, ' ');
   const lifespan = lifespanLead(message, item, verdict);
   const verdictLabel = verdict.charAt(0).toUpperCase() + verdict.slice(1);
@@ -508,7 +517,8 @@ export async function repairReplaceWhatIfResult(
   if (item.category === 'HVAC') return notice('REPAIR_REPLACE_WHAT_IF_HVAC', 'HVAC has its own what-if', 'A heating or cooling system is decided in its own repair or replace decision, where a scenario can be added. Nothing has changed.');
   const contextVersion = createHash('sha256').update(`repair-replace-what-if:${item.id}`).digest('hex');
   if (!supplied) {
-    const prior = await replaceRepairService.getLatestForItem(propertyId, item.id, userId).catch(() => null) as { estimatedNextRepairCostCents?: number | null; estimatedReplacementCostCents?: number | null; remainingYears?: number | null } | null;
+    const latest = await replaceRepairService.getLatestForItem(propertyId, item.id, userId).catch(() => null);
+    const prior = latest?.exists ? latest.analysis : null;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'REPAIR_REPLACE_WHAT_IF_INPUT_REQUIRED', contextVersion, parameters: { inventoryItemId: item.id },
       blocks: [{ type: 'SUMMARY', id: 'repair-replace-what-if-input', title: `Try different numbers for ${item.name}`, body: 'The form shows the numbers behind the recorded analysis. Change what you know; nothing is saved.', tone: 'DEFAULT', actions: [] }],
