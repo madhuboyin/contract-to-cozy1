@@ -52,10 +52,53 @@ export async function workRequestProposal(userId: string, propertyId: string, la
 registerCapabilityHandler('work-request.command', async (envelope) => {
   const launch = envelope.launchContext;
   const kind = workRequestKindFromMessage(envelope.message);
-  if (!kind || launch?.operationId !== 'WORK_REQUEST_COMMAND' || launch.surface === 'ASK_REFRESH' || launch.entityType !== WORK_REQUEST_ENTITY_TYPE || !launch.entityId) {
-    return unavailable('ASK_WORK_REQUEST_NOT_DIRECTLY_ROUTABLE', 'Open what needs you first', 'A request is retried or dismissed from its row in your work. Nothing has changed.');
+  if (kind && launch?.operationId === 'WORK_REQUEST_COMMAND' && launch.surface !== 'ASK_REFRESH' && launch.entityType === WORK_REQUEST_ENTITY_TYPE && launch.entityId) {
+    return workRequestProposal(envelope.userId, envelope.propertyId!, { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId ?? null });
   }
-  return workRequestProposal(envelope.userId, envelope.propertyId!, { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId ?? null });
+  if (kind && launch?.surface !== 'ASK_REFRESH') {
+    await ensurePropertyAccess(envelope.userId, envelope.propertyId!);
+    const candidates = (await prisma.askExecution.findMany({
+      where: { userId: envelope.userId, propertyId: envelope.propertyId! },
+      orderBy: { updatedAt: 'desc' },
+      take: 25,
+      select: { id: true, propertyId: true, message: true, status: true, reasonCode: true, updatedAt: true },
+    })) as RequestRow[];
+    const eligible: RequestRow[] = [];
+    for (const row of candidates) {
+      if (await allowed(kind, row)) eligible.push(row);
+    }
+    if (eligible.length === 1) {
+      return workRequestProposal(envelope.userId, envelope.propertyId!, { kind, entityId: eligible[0].id, sourceExecutionId: null });
+    }
+    if (eligible.length > 1) {
+      const actionLabel = kind === 'RETRY' ? 'Try again' : 'Dismiss';
+      return {
+        status: 'NEEDS_ENTITY', reasonCode: 'WORK_REQUEST_SELECTION_REQUIRED',
+        blocks: [{
+          type: 'GROUPED_LIST', id: 'work-request-selection',
+          title: kind === 'RETRY' ? 'Choose a request to retry' : 'Choose a pending request to dismiss',
+          description: 'Select one below; nothing has changed.',
+          filters: [], actions: [],
+          sections: [{
+            id: 'work-requests', title: 'Pending requests', count: eligible.length,
+            items: eligible.slice(0, 10).map((row) => ({
+              id: row.id, title: row.message.slice(0, 100), description: null, entityType: WORK_REQUEST_ENTITY_TYPE,
+              meta: [row.status.replace(/_/g, ' ').toLowerCase()], status: null, href: null,
+              actions: [{
+                id: kind === 'RETRY' ? WORK_REQUEST_ACTION_IDS.RETRY : WORK_REQUEST_ACTION_IDS.DISMISS,
+                label: actionLabel,
+                message: kind === 'RETRY' ? `Retry the request "${row.message.slice(0, 80)}"` : `Dismiss the request "${row.message.slice(0, 80)}"`,
+                style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'WORK_REQUEST_COMMAND',
+                entityType: WORK_REQUEST_ENTITY_TYPE, entityId: row.id,
+              }],
+            })),
+          }],
+        }],
+        suggestions: [],
+      };
+    }
+  }
+  return unavailable('ASK_WORK_REQUEST_NOT_DIRECTLY_ROUTABLE', 'Open what needs you first', 'A request is retried or dismissed from its row in your work. Nothing has changed.');
 });
 
 const stale = (message: string, code = 'ASK_CONFIRMATION_NOT_ACTIVE') => Object.assign(new Error(message), { code });

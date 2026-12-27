@@ -1854,6 +1854,9 @@ registerCapabilityHandler('inventory.create', async (envelope) => {
     const rooms = await inventoryCreateRooms(envelope.propertyId!);
     const seed = inventoryCreateSeedFromMessage(envelope.message, rooms);
     if (seed) return inventoryItemCreateResult(envelope.userId, envelope.propertyId!, undefined, null, null, seed);
+    if (/^\s*(?:please\s+)?(?:add|create|record|log|register)\s+(?:a\s+|an\s+|new\s+)?(?:inventory\s+)?(?:item|appliance|belonging|thing)\b/i.test(envelope.message ?? '')) {
+      return inventoryItemCreateResult(envelope.userId, envelope.propertyId!, undefined, null, null);
+    }
   }
   // A refresh of an in-progress add, or a message outside the narrow explicit-create grammar: never start/reset a form.
   return {

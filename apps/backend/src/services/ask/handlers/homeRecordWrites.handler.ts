@@ -1190,6 +1190,9 @@ registerCapabilityHandler('room.create', async (envelope) => {
   if (envelope.launchContext?.surface !== 'ASK_REFRESH') {
     const seed = roomCreateSeedFromMessage(envelope.message);
     if (seed) return roomCreateResult(envelope.userId, envelope.propertyId!, undefined, null, await seedWithExistingTypedRoom(envelope.propertyId!, seed));
+    if (/^\s*(?:please\s+)?(?:add|create|record|new)\s+(?:a\s+|an\s+|new\s+)?room\b/i.test(envelope.message ?? '')) {
+      return roomCreateResult(envelope.userId, envelope.propertyId!, undefined, null);
+    }
   }
   // A refresh of an in-progress add, or a message outside the typed grammar: never start (or reset) a form here.
   return {

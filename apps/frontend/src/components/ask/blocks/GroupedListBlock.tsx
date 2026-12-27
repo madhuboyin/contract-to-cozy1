@@ -507,7 +507,7 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
   }
   const preference = controls?.view.groupedListModes[block.id] ?? 'AUTO';
   const dense = block.listDensity === 'DENSE';
-  const isPickerList = block.id === 'room-selection' || block.id === 'warranty-selection' || block.id === 'policy-selection' || block.id === 'inventory-entity-selection';
+  const isPickerList = block.id === 'room-selection' || block.id === 'warranty-selection' || block.id === 'policy-selection' || block.id === 'inventory-entity-selection' || block.id === 'diy-project-selection' || block.id === 'home-habit-selection' || block.id === 'work-request-selection' || block.id === 'provider-search-results' || block.id === 'booking-results';
   // Coverage gaps and entity pickers are focused selection lists, not alternate-view
   // workspaces. A stable compact layout keeps choices scannable and avoids asking
   // homeowners to toggle Auto / List / Cards on a simple picker.

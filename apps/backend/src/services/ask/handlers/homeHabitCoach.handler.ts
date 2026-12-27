@@ -351,11 +351,69 @@ const habitNotAvailable = (habit: any) => habitWriteBoundary(
 // BICC-1D.n: a typed request ("Snooze the gutter cleaning habit") names the habit in words. One match opens the same confirmation; no match or several is a boundary that lists the person's own habits, never a guess.
 async function typedHabitUpdateResult(propertyId: string, message: string): Promise<AskOperationResult> {
   const request = habitUpdateRequestFromMessage(message);
-  if (!request) return habitWriteBoundary('Use the habit\'s buttons', 'Open a habit with Review, then choose what to do with it. Nothing has changed.', 'NOT_APPLICABLE', 'ASK_HOME_HABIT_NOT_DIRECTLY_ROUTABLE');
+  const fallbackAction = request?.action ?? habitActionFromMessage(message);
   const view = await new HomeHabitCoachService().listActiveHabits(propertyId, { includeSnoozed: true, limit: HOME_HABITS_ASK_LIMIT });
   const habits = ((view.habits ?? []) as any[]).map((habit) => ({ habit, title: habitTitle(habit) }));
+  if (!request) {
+    if (!fallbackAction || habits.length === 0) {
+      return habitWriteBoundary('Use the habit\'s buttons', 'Open a habit with Review, then choose what to do with it. Nothing has changed.', 'NOT_APPLICABLE', 'ASK_HOME_HABIT_NOT_DIRECTLY_ROUTABLE');
+    }
+    const eligible = habits.filter((entry) => habitActionsAllowed(entry.habit).includes(fallbackAction));
+    if (eligible.length === 0) {
+      return habitWriteBoundary('No eligible habits right now', 'None of your active habits can take that action right now. Nothing has changed.', 'NOT_APPLICABLE', 'HOME_HABIT_ACTION_NOT_ALLOWED');
+    }
+    const actionLabel = fallbackAction.charAt(0) + fallbackAction.slice(1).toLowerCase();
+    return {
+      status: 'NEEDS_ENTITY', reasonCode: 'HOME_HABIT_SELECTION_REQUIRED',
+      blocks: [{
+        type: 'GROUPED_LIST', id: 'home-habit-selection', title: `Choose a habit to ${actionLabel.toLowerCase()}`,
+        description: 'Choose one of your habits below; nothing has changed.',
+        filters: [], actions: [],
+        sections: [{
+          id: 'habits', title: 'Your habits', count: eligible.length,
+          items: eligible.slice(0, 12).map((entry) => ({
+            id: entry.habit.id, title: entry.title, description: null, entityType: HOME_HABIT_ENTITY_TYPE,
+            meta: [], status: null, href: null,
+            actions: [{
+              id: `habit-${fallbackAction.toLowerCase()}`, label: actionLabel,
+              message: `${actionLabel} the ${entry.title} habit.`,
+              style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_HABIT_UPDATE',
+              entityType: HOME_HABIT_ENTITY_TYPE, entityId: entry.habit.id,
+            }],
+          })),
+        }],
+      }],
+      suggestions: [],
+    };
+  }
   const matches = matchHabitsBySubject(request.subject, habits);
   if (matches.length !== 1) {
+    const offered = (matches.length > 1 ? matches : habits).filter((entry) => habitActionsAllowed(entry.habit).includes(request.action));
+    if (offered.length > 0) {
+      const actionLabel = request.action.charAt(0) + request.action.slice(1).toLowerCase();
+      return {
+        status: 'NEEDS_ENTITY', reasonCode: matches.length === 0 ? 'HOME_HABIT_NOT_FOUND' : 'HOME_HABIT_AMBIGUOUS',
+        blocks: [{
+          type: 'GROUPED_LIST', id: 'home-habit-selection', title: matches.length === 0 ? 'Which habit?' : 'Which of these habits?',
+          description: matches.length === 0 ? 'Choose one of your habits below; nothing has changed.' : 'More than one habit matches. Choose one below; nothing has changed.',
+          filters: [], actions: [],
+          sections: [{
+            id: 'habits', title: matches.length > 1 ? 'Matching habits' : 'Your habits', count: offered.length,
+            items: offered.slice(0, 12).map((entry) => ({
+              id: entry.habit.id, title: entry.title, description: null, entityType: HOME_HABIT_ENTITY_TYPE,
+              meta: [], status: null, href: null,
+              actions: [{
+                id: `habit-${request.action.toLowerCase()}`, label: actionLabel,
+                message: `${actionLabel} the ${entry.title} habit.`,
+                style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_HABIT_UPDATE',
+                entityType: HOME_HABIT_ENTITY_TYPE, entityId: entry.habit.id,
+              }],
+            })),
+          }],
+        }],
+        suggestions: [],
+      };
+    }
     const names = habits.slice(0, 8).map((entry) => entry.title).join(', ');
     return habitWriteBoundary(
       matches.length === 0 ? 'Which habit?' : 'Which of these habits?',

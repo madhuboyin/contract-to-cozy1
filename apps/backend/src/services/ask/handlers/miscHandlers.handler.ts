@@ -12,6 +12,8 @@ import { type AskCaptureRequest, type AskPresentationBlock, type CreateAskExecut
 import { askModelDurationSeconds, askRemoteGenerationCharactersTotal, askRemoteGenerationTotal } from '../../../lib/metrics';
 import { PropertyMaintenanceTaskService } from '../../PropertyMaintenanceTask.service';
 import { answerGroundedAsk } from '../../groundedAsk.service';
+import { runHomeAdvisorFallback } from './homeAdvisor.handler';
+import { tryProviderOrBookingResult } from './providerBooking.handler';
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
 import { isTaxFilingRequest, resolveAskOperation, type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
@@ -941,6 +943,14 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
     taskAnchorMissing = true;
   }
   if (!input.launchContext?.entityId && isUntargetedCommand(input.message)) return untargetedCommandResult();
+  if (!taskAnchorMissing) {
+    const marketplaceResult = await tryProviderOrBookingResult({
+      userId: input.userId,
+      propertyId: input.propertyId ?? null,
+      message: input.message,
+    });
+    if (marketplaceResult) return marketplaceResult;
+  }
   const groundedMessage = input.message;
   let answer: Awaited<ReturnType<typeof answerGroundedAsk>>;
   const modelStartedAt = process.hrtime.bigint();
@@ -972,6 +982,15 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
       Number(process.hrtime.bigint() - modelStartedAt) / 1_000_000_000,
     );
     if (trace) trace.modelLatencyMs = Number(process.hrtime.bigint() - modelStartedAt) / 1_000_000;
+  }
+  if (!taskAnchorMissing && answer.evidence.length === 0) {
+    const advisorResult = await runHomeAdvisorFallback({
+      userId: input.userId,
+      sessionId: input.sessionId,
+      message: groundedMessage,
+      propertyId: input.propertyId ?? null,
+    });
+    if (advisorResult) return advisorResult;
   }
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'grounded-guidance', title: answer.groundingMode !== 'PROPERTY' ? 'General home guidance' : answer.evidence.length ? 'Guidance for this home' : 'Nothing in your home record answers this',
@@ -1228,7 +1247,9 @@ registerCapabilityHandler('capture.event.confirm', async (envelope) => {
   const declaredAddAction = envelope.launchContext?.operationId === 'CAPTURE_EVENT_CONFIRM'
     && envelope.launchContext.surface !== 'ASK_REFRESH'
     && envelope.message === EVENT_ADD_MESSAGE;
-  return declaredAddAction
+  const typedAddEvent = envelope.launchContext?.surface !== 'ASK_REFRESH'
+    && /\b(?:add|log|record|create)\s+(?:a\s+|an\s+|new\s+)?(?:home\s+|timeline\s+|repair\s+|maintenance\s+|service\s+)?event\b/i.test(envelope.message ?? '');
+  return declaredAddAction || typedAddEvent
     ? eventAddResult(envelope.userId, envelope.propertyId!, envelope.launchContext?.sourceExecutionId ?? null)
     : captureNotDirectlyRoutableResult('event');
 });

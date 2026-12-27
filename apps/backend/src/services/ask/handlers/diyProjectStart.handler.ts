@@ -255,13 +255,51 @@ function track(userId: string, propertyId: string, category: string): void {
 
 export async function diyProjectStartResult(userId: string, propertyId: string, message: string, launchContext?: Launch): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
-  const decl = declaredStart(message, launchContext);
-  if (!decl) return boundary("Use the project's own action", 'Open the list of projects you can start and use its Start this project button. Nothing was changed.', 'NOT_APPLICABLE', 'DIY_PROJECT_START_NOT_DIRECTLY_ROUTABLE');
   if (access.role === HouseholdRole.VIEWER) return boundary('A contributor or owner is needed', 'Only a contributor or owner can start a project in Ask. Nothing was changed.', 'BLOCKED', 'DIY_PROJECT_START_PERMISSION_REQUIRED');
-
-  // Proposal-time findings are a courtesy; the service decides again at confirmation.
-  const view = await diyService.listStartableTemplates(propertyId, userId, { templateId: decl.templateId });
-  const item = view.items[0];
+  const decl = declaredStart(message, launchContext);
+  let item: Awaited<ReturnType<typeof diyService.listStartableTemplates>>['items'][number] | undefined;
+  if (decl) {
+    // Proposal-time findings are a courtesy; the service decides again at confirmation.
+    const view = await diyService.listStartableTemplates(propertyId, userId, { templateId: decl.templateId });
+    item = view.items[0];
+  } else if (launchContext?.surface !== 'ASK_REFRESH') {
+    const view = await diyService.listStartableTemplates(propertyId, userId, {});
+    const available = view.items.filter((entry) => !entry.openProjectId);
+    const normalizedMsg = message.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const matches = available.filter((entry) => {
+      const titleNorm = entry.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (normalizedMsg.includes(titleNorm)) return true;
+      const words = titleNorm.split(' ').filter((w) => w.length >= 4);
+      return words.length > 0 && words.every((w) => normalizedMsg.includes(w));
+    });
+    if (matches.length === 1) {
+      item = matches[0];
+    } else if (available.length > 0) {
+      const offered = matches.length > 1 ? matches : available.slice(0, 10);
+      return {
+        status: 'NEEDS_ENTITY', reasonCode: 'DIY_PROJECT_SELECTION_REQUIRED',
+        blocks: [{
+          type: 'GROUPED_LIST', id: 'diy-project-selection', title: 'Choose a DIY project to start',
+          description: matches.length > 1 ? 'More than one project matches. Choose one below; nothing has changed.' : 'Choose one of the eligible DIY projects for your home; nothing has changed.',
+          filters: [], actions: [],
+          sections: [{
+            id: 'diy-projects', title: 'Available DIY projects', count: offered.length,
+            items: offered.map((entry) => ({
+              id: entry.id, title: entry.title, description: null, entityType: DIY_TEMPLATE_ENTITY_TYPE,
+              meta: [entry.category.replace(/_/g, ' ')], status: null, href: null,
+              actions: [{
+                id: 'start-diy-project', label: 'Start project', message: `Start the DIY project "${entry.title}".`,
+                style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'DIY_PROJECT_START',
+                entityType: DIY_TEMPLATE_ENTITY_TYPE, entityId: entry.id,
+              }],
+            })),
+          }],
+        }],
+        suggestions: [],
+      };
+    }
+  }
+  if (!item && !decl) return boundary("Use the project's own action", 'Open the list of projects you can start and use its Start this project button. Nothing was changed.', 'NOT_APPLICABLE', 'DIY_PROJECT_START_NOT_DIRECTLY_ROUTABLE');
   if (!item) return boundary('This project is not available', 'It was withdrawn, or it does not fit this home. Nothing was changed.', 'NOT_APPLICABLE', 'DIY_PROJECT_START_UNAVAILABLE');
   if (item.openProjectId) return alreadyStarted(item.title, item.openProjectId, propertyId);
 

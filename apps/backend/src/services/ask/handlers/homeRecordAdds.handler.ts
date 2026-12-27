@@ -147,7 +147,9 @@ export async function materialSpecAddResult(userId: string, propertyId: string, 
 
 registerCapabilityHandler('material-spec.add', async (envelope) => {
   const declared = envelope.launchContext?.operationId === 'MATERIAL_SPEC_ADD' && envelope.launchContext.surface !== 'ASK_REFRESH' && envelope.message === MATERIAL_SPEC_ADD_MESSAGE;
-  if (declared) return materialSpecAddResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null);
+  const typedAdd = envelope.launchContext?.surface !== 'ASK_REFRESH'
+    && /\b(?:add|record|log|save|create)\s+(?:a\s+|an\s+|new\s+)?(?:material(?:\s+spec)?|paint(?:\s+color)?|finish|tile|flooring|countertop)\b/i.test(envelope.message ?? '');
+  if (declared || typedAdd) return materialSpecAddResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null);
   return notRoutable('material-spec-not-routable', 'Use the Add a material button', 'A material is recorded from the Add a material button on the Material Specs answer. Nothing has changed.', 'ASK_MATERIAL_SPEC_NOT_DIRECTLY_ROUTABLE');
 });
 
@@ -418,7 +420,9 @@ export async function homePlantAddResult(userId: string, propertyId: string, sup
 
 registerCapabilityHandler('home-plant.add', async (envelope) => {
   const declared = envelope.launchContext?.operationId === 'HOME_PLANT_ADD' && envelope.launchContext.surface !== 'ASK_REFRESH' && envelope.message === HOME_PLANT_ADD_MESSAGE;
-  if (declared) return homePlantAddResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null);
+  const typedAdd = envelope.launchContext?.surface !== 'ASK_REFRESH'
+    && /\b(?:add|record|log|save|create)\s+(?:a\s+|an\s+|new\s+)?(?:indoor\s+|house\s*)?plant\b/i.test(envelope.message ?? '');
+  if (declared || typedAdd) return homePlantAddResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null);
   return notRoutable('home-plant-not-routable', 'Use the Add a plant button', 'A plant is added from the Add a plant button on the plant care answer. Nothing has changed.', 'ASK_HOME_PLANT_NOT_DIRECTLY_ROUTABLE');
 });
 
