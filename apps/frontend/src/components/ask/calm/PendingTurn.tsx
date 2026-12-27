@@ -10,10 +10,17 @@ export function PendingTurn({ message }: { message: string }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     setElapsed(0);
-    const timers = [window.setTimeout(() => setElapsed(STILL_WORKING_AFTER_MS), STILL_WORKING_AFTER_MS), window.setTimeout(() => setElapsed(SLOW_AFTER_MS), SLOW_AFTER_MS)];
+    const timers = [
+      window.setTimeout(() => setElapsed(900), 900),
+      window.setTimeout(() => setElapsed(STILL_WORKING_AFTER_MS), STILL_WORKING_AFTER_MS),
+      window.setTimeout(() => setElapsed(SLOW_AFTER_MS), SLOW_AFTER_MS),
+    ];
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [message]);
-  const text = pendingStageText(pendingStage(elapsed), pendingStatusLabel(message));
+  const stage = pendingStage(elapsed);
+  const text = elapsed < 900 ? 'Understanding your question…' : pendingStageText(stage, pendingStatusLabel(message));
+  const activeStep = elapsed < 900 ? 0 : elapsed < STILL_WORKING_AFTER_MS ? 1 : 2;
+  const steps = ['Understanding', 'Checking home record', 'Preparing answer'];
   return (
     <article data-pending-turn="" aria-busy="true" className="space-y-3">
       <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-slate-900 px-4 py-3 text-sm leading-6 text-white">{message}</div>
@@ -23,10 +30,20 @@ export function PendingTurn({ message }: { message: string }) {
         <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full bg-teal-700 text-[11px] font-bold text-white">C</span>
         <span>Cozy</span>
       </div>
-      <p role="status" aria-live="polite" className="text-sm text-slate-600">{text}</p>
-      <div aria-hidden="true" className="space-y-2.5 pt-1">
-        <div className="h-6 w-3/4 animate-pulse rounded-md bg-slate-200/70 motion-reduce:animate-none" />
-        <div className="h-4 w-1/2 animate-pulse rounded-md bg-slate-200/60 motion-reduce:animate-none" />
+      <div className="inline-flex items-center gap-2 rounded-full border border-teal-200/70 bg-teal-50/50 px-3 py-1">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-teal-600 animate-pulse motion-reduce:animate-none" />
+        <p role="status" aria-live="polite" className="text-xs font-medium text-teal-900">{text}</p>
+      </div>
+      <div aria-hidden="true" className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+        {steps.map((label, idx) => (
+          <span key={label} className={idx <= activeStep ? 'font-medium text-teal-700' : 'text-slate-400'}>
+            {idx > 0 ? ' · ' : ''}{label}
+          </span>
+        ))}
+      </div>
+      <div aria-hidden="true" className="space-y-2 pt-0.5">
+        <div className="h-5 w-3/4 max-w-lg animate-pulse rounded-md bg-slate-200/70 motion-reduce:animate-none" />
+        <div className="h-4 w-1/2 max-w-sm animate-pulse rounded-md bg-slate-200/55 motion-reduce:animate-none" />
       </div>
     </article>
   );

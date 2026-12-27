@@ -94,15 +94,15 @@ export function PropertySelectionCard({ executionId, onCompleted, autoFocus = fa
     }
   };
 
-  if (properties === null) return <section className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4"><p className="text-sm text-slate-500">Loading your homes…</p></section>;
+  if (properties === null) return <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs"><p className="text-sm text-slate-500">Loading your homes…</p></section>;
   if (properties.length === 0) return null;
 
   return (
-    <section ref={containerRef} className={cn(COMPACT_PENDING_PANEL, 'rounded-2xl border border-teal-200 bg-teal-50/60 p-4')} aria-busy={Boolean(selecting)} data-pending-panel="property-selection">
-      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-800">Select a home</p>
+    <section ref={containerRef} className={cn(COMPACT_PENDING_PANEL, 'rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5')} aria-busy={Boolean(selecting)} data-pending-panel="property-selection">
+      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-700">Select a home</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {properties.map((property) => (
-          <button key={property.id} type="button" disabled={Boolean(selecting)} onClick={() => void choose(property.id)} className="min-h-11 rounded-xl border border-teal-300 bg-white px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100 disabled:opacity-50">
+          <button key={property.id} type="button" disabled={Boolean(selecting)} onClick={() => void choose(property.id)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50">
             {selecting === property.id ? 'Selecting…' : property.label}
           </button>
         ))}
@@ -154,14 +154,14 @@ export function ClarificationCard({ executionId, clarification, onCompleted, aut
   };
 
   return (
-    <section ref={containerRef} className={cn(COMPACT_PENDING_PANEL, 'rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4')} aria-busy={saving} data-pending-panel="clarification">
-      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-indigo-800">One detail needed</p>
-      <h3 className="mt-1 font-semibold text-slate-950">{clarification.question}</h3>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {clarification.options.map((option) => <button key={option.optionId ?? option.operationId} type="button" disabled={saving || cancelling || expired} onClick={() => void submitClarification(option)} className="min-h-11 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-indigo-400 disabled:opacity-50">{option.label}</button>)}
-      </div>
-      {clarification.allowFreeText && <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitClarification(); }}><input id={`ask-clarification-${executionId}`} name="clarificationDetail" value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={500} disabled={saving || expired} placeholder={clarification.options.length > 0 ? 'Or type a specific detail…' : 'Type your answer…'} aria-label="Clarification detail" className="min-h-11 flex-1 rounded-xl border border-indigo-200 bg-white px-3 text-sm text-slate-900" /><button type="submit" disabled={saving || expired || !answer.trim()} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Continuing…' : 'Continue'}</button></form>}
-      {!expired && <div className="mt-3"><button type="button" disabled={saving || cancelling} onClick={() => void neverMind()} className="min-h-10 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">{cancelling ? 'Cancelling…' : 'Never mind'}</button></div>}
+    <section ref={containerRef} className={cn(COMPACT_PENDING_PANEL, 'rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5')} aria-busy={saving} data-pending-panel="clarification">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200/80 bg-teal-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-teal-900">One detail needed</span>
+      <h3 className="mt-2 text-base font-semibold text-slate-950">{clarification.question}</h3>
+      {clarification.options.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
+        {clarification.options.map((option) => <button key={option.optionId ?? option.operationId} type="button" disabled={saving || cancelling || expired} onClick={() => void submitClarification(option)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50">{option.label}</button>)}
+      </div>}
+      {clarification.allowFreeText && <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitClarification(); }}><input id={`ask-clarification-${executionId}`} name="clarificationDetail" value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={500} disabled={saving || expired} placeholder={clarification.options.length > 0 ? 'Or type a specific detail…' : 'Type your answer…'} aria-label="Clarification detail" className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15" /><button type="submit" disabled={saving || expired || !answer.trim()} className="min-h-10 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">{saving ? 'Continuing…' : 'Continue'}</button></form>}
+      {!expired && <div className="mt-3 border-t border-slate-100 pt-2.5"><button type="button" disabled={saving || cancelling} onClick={() => void neverMind()} className="min-h-9 rounded-xl px-3 py-1.5 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50">{cancelling ? 'Cancelling…' : 'Never mind'}</button></div>}
       {expired && <p className="mt-3 text-sm text-amber-700">This clarification expired. Ask the question again to use current records.</p>}
       {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
     </section>
@@ -292,8 +292,11 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
   };
   const expired = new Date(confirmation.expiresAt) <= new Date();
 
+  const requiresExplicitConsent = /\b(?:delete|remove|cancel|file\s+claim|submit\s+claim|invite|share|export|abandon|revoke|stop\s+project|dispute|appeal|book)\b/i.test(`${confirmation.confirmLabel} ${confirmation.title}`);
+  const effectiveConsent = !requiresExplicitConsent || consent;
+
   const confirm = async () => {
-    if (!consent || saving || expired || editingKey) return;
+    if (!effectiveConsent || saving || expired || editingKey) return;
     setSaving(true); setError(null);
     try {
       const response = await api.confirmAskExecution(executionId, { confirmationVersion: confirmation.version, idempotencyKey, consentConfirmed: true });
@@ -341,7 +344,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
     finally { setSaving(false); }
   };
   return (
-    <section ref={containerRef} tabIndex={-1} aria-label="Review before saving" data-ask-review-card="" data-conversational-review={calm ? '' : undefined} data-review-density={fieldHeavy ? 'field-heavy' : 'compact'} className={calm ? cn(fieldHeavy ? FIELD_HEAVY_REVIEW_PANEL : COMPACT_PENDING_PANEL, 'space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs outline-none focus:outline-none sm:p-5') : 'rounded-2xl border border-violet-200 bg-violet-50/70 p-4 outline-none focus:outline-none'}>
+    <section ref={containerRef} tabIndex={-1} aria-label="Review before saving" data-ask-review-card="" data-conversational-review={calm ? '' : undefined} data-review-density={fieldHeavy ? 'field-heavy' : 'compact'} className={cn(fieldHeavy ? FIELD_HEAVY_REVIEW_PANEL : COMPACT_PENDING_PANEL, 'space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs outline-none focus:outline-none sm:p-5')}>
       {!calm && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-800">Confirmation required</p>}
       {/* ACUI-005: the stage in plain words. The consent box and the confirm button below are the "Confirm" step. */}
       {calm && (() => {
@@ -382,9 +385,9 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
         ))}
       </dl>
       {editError && <p className="mt-2 text-sm text-red-700" role="alert">{editError}</p>}
-      <label className={calm ? 'flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:border-teal-300/80' : 'mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-violet-200 bg-white p-3 text-sm text-slate-700'}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-700" /><span>{confirmation.consentText}</span></label>
+      {requiresExplicitConsent && <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:border-teal-300/80"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-700" /><span>{confirmation.consentText}</span></label>}
       {expired && <p className="mt-3 text-sm text-amber-700">This review expired. Ask again to use current settings.</p>}{error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><button type="button" disabled={saving} onClick={() => void cancel()} className="min-h-10 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button><button type="button" disabled={!consent || saving || expired || Boolean(editingKey) || confirmation.editableFields.some((field) => !field.optional && !field.value)} onClick={() => void confirm()} className={cn('min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50', /^delete\b/i.test(confirmation.confirmLabel) ? 'bg-red-700 hover:bg-red-800' : 'bg-teal-700 hover:bg-teal-800')}>{saving ? 'Working…' : confirmation.confirmLabel}</button></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><button type="button" disabled={saving} onClick={() => void cancel()} className="min-h-10 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button><button type="button" disabled={!effectiveConsent || saving || expired || Boolean(editingKey) || confirmation.editableFields.some((field) => !field.optional && !field.value)} onClick={() => void confirm()} className={cn('min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50', /^delete\b/i.test(confirmation.confirmLabel) ? 'bg-red-700 hover:bg-red-800' : 'bg-teal-700 hover:bg-teal-800')}>{saving ? 'Working…' : confirmation.confirmLabel}</button></div>
     </section>
   );
 }

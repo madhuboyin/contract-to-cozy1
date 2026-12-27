@@ -57,20 +57,20 @@ export function ComposerToolsMenu({
       <DropdownMenuContent align="end" side="top" className="w-72">
         {canAttachChatFile && (
           <DropdownMenuItem onSelect={() => onAttachChatFile(opener())} className="items-start gap-2.5 py-2">
-            <ImagePlus className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+            <ImagePlus className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-slate-900">
-                Ask about a photo or PDF{attachedCount > 0 ? ` (${attachedCount} attached)` : ''}
+                Attach photo, receipt, or PDF{attachedCount > 0 ? ` (${attachedCount})` : ''}
               </span>
-              <span className="block text-xs text-slate-500">Temporary · removed within 24 hours</span>
+              <span className="block text-xs text-slate-500">Ask Cozy about it or extract details</span>
             </span>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => onAddHomeRecordFile(opener())} className="items-start gap-2.5 py-2">
           <FolderPlus className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
           <span className="min-w-0">
-            <span className="block text-sm font-medium text-slate-900">Save a file to Home Records</span>
-            <span className="block text-xs text-slate-500">Permanent · warranty, receipt, or inspection</span>
+            <span className="block text-sm font-medium text-slate-900">Save document to Home Records</span>
+            <span className="block text-xs text-slate-500">Warranty, insurance policy, receipt, or inspection</span>
           </span>
         </DropdownMenuItem>
         {onScanLabel && (
@@ -78,7 +78,7 @@ export function ComposerToolsMenu({
             <ScanLine className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-slate-900">Scan an appliance label</span>
-              <span className="block text-xs text-slate-500">Brand, model and serial from a photo</span>
+              <span className="block text-xs text-slate-500">Auto-fill brand, model, and serial number</span>
             </span>
           </DropdownMenuItem>
         )}

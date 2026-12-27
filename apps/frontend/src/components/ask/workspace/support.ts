@@ -111,13 +111,13 @@ export function contextPanelStorageKey(sessionId: string, propertyId?: string | 
 }
 
 export const capturePolicy = {
-  REQUIRED_SAFETY: { eyebrow: 'Safety information required', note: 'This fact is required to give safe guidance. A general estimate cannot be substituted.', border: 'border-red-200 bg-red-50/80' },
-  REQUIRED_APPLICABILITY: { eyebrow: 'Applicability check required', note: 'This determines whether the workflow applies to this home.', border: 'border-amber-200 bg-amber-50/80' },
-  REQUIRED_CALCULATION: { eyebrow: 'Calculation input required', note: 'This value is required before Ask can calculate a personalized result.', border: 'border-indigo-200 bg-indigo-50/80' },
-  ENHANCEMENT_ACCURACY: { eyebrow: 'Improve this answer', note: null, border: 'border-sky-200 bg-sky-50/80' },
-  SCENARIO_INPUT: { eyebrow: 'Scenario detail', note: null, border: 'border-sky-200 bg-sky-50/80' },
-  PREFERENCE_INPUT: { eyebrow: 'Your preference', note: null, border: 'border-sky-200 bg-sky-50/80' },
-  WORKFLOW_INPUT: { eyebrow: 'Details needed', note: null, border: 'border-sky-200 bg-sky-50/80' },
+  REQUIRED_SAFETY: { eyebrow: 'Safety information required', note: 'This fact is required to give safe guidance. A general estimate cannot be substituted.', border: 'border-red-200 bg-red-50/70' },
+  REQUIRED_APPLICABILITY: { eyebrow: 'Applicability check required', note: 'This determines whether the workflow applies to this home.', border: 'border-amber-200 bg-amber-50/60' },
+  REQUIRED_CALCULATION: { eyebrow: 'Calculation input required', note: 'This value is required before Ask can calculate a personalized result.', border: 'border-slate-200/90 bg-white shadow-2xs' },
+  ENHANCEMENT_ACCURACY: { eyebrow: 'Improve this answer', note: null, border: 'border-slate-200/90 bg-white shadow-2xs' },
+  SCENARIO_INPUT: { eyebrow: 'Scenario detail', note: null, border: 'border-slate-200/90 bg-white shadow-2xs' },
+  PREFERENCE_INPUT: { eyebrow: 'Your preference', note: null, border: 'border-slate-200/90 bg-white shadow-2xs' },
+  WORKFLOW_INPUT: { eyebrow: 'Details needed', note: null, border: 'border-slate-200/90 bg-white shadow-2xs' },
 } satisfies Record<AskCaptureRequest['classification'], { eyebrow: string; note: string | null; border: string }>;
 
 export function useConciergeHome(propertyId?: string, retryKey = 0, landing = true) {
