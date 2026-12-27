@@ -389,26 +389,26 @@ export async function maintenanceTaskCreateResult(
     },
     blocks: [{
       type: 'SUMMARY', id: 'maintenance-create-review', title: 'Review this maintenance task',
-      body: 'No task has been created yet. Confirm the shared-home record below or cancel without saving.',
+      body: 'No task has been created yet. Review the details below or cancel without saving.',
       tone: 'DEFAULT', actions: [],
     }],
     confirmation: {
       confirmationId: `maintenance-task-${propertyId}-${confirmationVersion}`,
       version: confirmationVersion,
       title: 'Create this maintenance task?',
-      description: 'This adds one pending task to this home’s maintenance.',
+      description: 'Add this task to your home’s maintenance schedule.',
       fields: [
         { label: 'Task', value: parsed.data.title },
-        { label: 'Priority', value: parsed.data.priority.toLowerCase().replace(/_/g, ' ') },
-        { label: 'Due', value: parsed.data.nextDueDate ?? 'Not scheduled' },
-        { label: 'Estimated cost', value: parsed.data.estimatedCostUsd == null ? 'Not recorded' : maintenanceMoney(parsed.data.estimatedCostUsd) ?? 'Not recorded' },
-        { label: 'Recurrence', value: parsed.data.isRecurring && parsed.data.frequency ? parsed.data.frequency.toLowerCase().replace(/_/g, ' ') : 'One-time' },
+        { label: 'Priority', value: parsed.data.priority.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) },
+        { label: 'Due', value: parsed.data.nextDueDate ? (humanDate(new Date(`${parsed.data.nextDueDate}T12:00:00Z`)) ?? parsed.data.nextDueDate) : 'Not scheduled' },
+        ...(parsed.data.estimatedCostUsd != null ? [{ label: 'Estimated cost', value: maintenanceMoney(parsed.data.estimatedCostUsd) ?? 'Not recorded' }] : []),
+        { label: 'Recurrence', value: parsed.data.isRecurring && parsed.data.frequency ? parsed.data.frequency.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'One-time' },
         ...(parsed.data.description ? [{ label: 'Notes', value: parsed.data.description }] : []),
         ...(linkedStepId ? [{ label: 'Guided journey step', value: `${stepLabel} (this task will be linked to it; the step stays open until the task is completed with evidence)` }] : []),
         ...(journeyStepId && !linkedStepId ? [{ label: 'Guided journey step', value: 'That step is no longer open, so this task will not be linked to it.' }] : []),
       ],
       editableFields: [], confirmLabel: 'Create task',
-      consentText: 'I confirm these task details are correct and authorize adding them to this home’s shared Maintenance record.',
+      consentText: 'Yes, add this maintenance task.',
       expiresAt: expiresAt.toISOString(),
     },
     suggestions: [],
@@ -1384,15 +1384,19 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
   const overdueCount = obligations.filter((prediction) => prediction.status === 'OVERDUE').length;
   const now = new Date();
   const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
+  const isPastDue = (prediction: ForecastObligationDTO) => prediction.status === 'OVERDUE' || prediction.predictedDate < now;
   const groups: Array<{ id: string; title: string; records: ForecastObligationDTO[] }> = [
-    { id: 'coming-soon', title: 'Next 30 days', records: obligations.filter((item) => item.predictedDate <= inDays(30)) },
-    { id: 'this-season', title: 'This season', records: obligations.filter((item) => item.predictedDate > inDays(30) && item.predictedDate <= inDays(90)) },
-    { id: 'later', title: 'Later', records: obligations.filter((item) => item.predictedDate > inDays(90)) },
+    { id: 'overdue', title: 'Overdue', records: obligations.filter((item) => isPastDue(item)) },
+    { id: 'coming-soon', title: 'Next 30 days', records: obligations.filter((item) => !isPastDue(item) && item.predictedDate <= inDays(30)) },
+    { id: 'this-season', title: 'This season', records: obligations.filter((item) => !isPastDue(item) && item.predictedDate > inDays(30) && item.predictedDate <= inDays(90)) },
+    { id: 'later', title: 'Later', records: obligations.filter((item) => !isPastDue(item) && item.predictedDate > inDays(90)) },
   ].filter((group) => group.records.length > 0);
   const cadence = (prediction: ForecastObligationDTO) => prediction.intervalMonths
     ? `Every ${prediction.intervalMonths} month${prediction.intervalMonths === 1 ? '' : 's'}`
     : prediction.occurrenceCount > 1 ? `${prediction.occurrenceCount} forecast dates` : 'One forecast date';
-  const item = (prediction: ForecastObligationDTO) => ({
+  const item = (prediction: ForecastObligationDTO) => {
+    const overdue = isPastDue(prediction);
+    return {
     id: prediction.id,
     title: prediction.taskName,
     description: prediction.reasoning ?? null,
@@ -1401,13 +1405,13 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
       cadence(prediction),
       prediction.occurrenceCount > 1 ? `${prediction.occurrenceCount - 1} later forecast date${prediction.occurrenceCount === 2 ? '' : 's'}` : null,
       MAINTENANCE_FORECAST_PRIORITY_LABELS[prediction.priority] ?? `Priority ${prediction.priority}`,
-      `${prediction.status === 'OVERDUE' ? 'Overdue since' : 'Next expected'} ${humanDate(prediction.predictedDate)}`,
+      `${overdue ? 'Overdue since' : 'Next expected'} ${humanDate(prediction.predictedDate)}`,
     ].filter((value): value is string => Boolean(value)),
-    badgeLabel: prediction.status === 'OVERDUE' ? 'Overdue' : humanDate(prediction.predictedDate),
-    status: prediction.status,
-    tone: prediction.status === 'OVERDUE' ? 'CRITICAL' as const : prediction.predictedDate <= inDays(30) ? 'CAUTION' as const : 'DEFAULT' as const,
+    badgeLabel: overdue ? 'Overdue' : humanDate(prediction.predictedDate),
+    status: overdue ? 'OVERDUE' : prediction.status,
+    tone: overdue ? 'CRITICAL' as const : prediction.predictedDate <= inDays(30) ? 'CAUTION' as const : 'DEFAULT' as const,
     href: null,
-  });
+  }; };
   const sections = groups.map((group) => ({
     id: group.id,
     title: group.title,

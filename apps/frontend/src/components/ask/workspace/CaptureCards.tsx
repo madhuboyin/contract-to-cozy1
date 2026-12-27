@@ -372,7 +372,7 @@ export function ConfirmationCard({ executionId, confirmation, onCompleted, autoF
                 <div className="flex flex-wrap items-center gap-2">
                   <EditableFieldInput field={field} value={editValues[field.key] ?? field.value} onChange={(next) => setEditValues((current) => ({ ...current, [field.key]: next }))} />
                   <button type="button" disabled={editSaving} onClick={() => void saveEdit(field.key)} className="min-h-8 rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{editSaving ? 'Saving…' : 'Save'}</button>
-                  <button type="button" disabled={editSaving} onClick={() => { setEditingKey(null); setEditValues((current) => ({ ...current, [field.key]: field.value })); setEditError(null); }} className="min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-50">Cancel</button>
+                  {(field.value || field.optional) && <button type="button" disabled={editSaving} onClick={() => { setEditingKey(null); setEditValues((current) => ({ ...current, [field.key]: field.value })); setEditError(null); }} className="min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-50">Cancel</button>}
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
@@ -919,16 +919,16 @@ export function InlineCaptureCard({
         ...(key === 'expiryDate' ? { pastDateNote: 'This date has already passed, so the warranty will show as expired.' } : {}),
       }];
     });
-    const addEditor = {
-      recordLabel: request.title, fields, original: Object.fromEntries(fields.map((field) => [field.key, ''])),
-      sections: [{ id: 'warranty', title: 'Warranty' }, { id: 'coverage', title: 'Coverage' }, { id: 'dates-cost', title: 'Dates and cost' }],
-    };
     const current = (request.currentAnswer ?? {}) as Record<string, unknown>;
     const initial = Object.fromEntries(fields.map((field) => {
       const raw = current[field.key];
       const text = raw && typeof raw === 'object' ? String((raw as { value?: unknown }).value ?? '') : raw === null || raw === undefined ? '' : String(raw);
       return [field.key, text];
     })) as Record<string, string>;
+    const addEditor = {
+      recordLabel: request.title, fields, original: initial,
+      sections: [{ id: 'warranty', title: 'Warranty' }, { id: 'coverage', title: 'Coverage' }, { id: 'dates-cost', title: 'Dates and cost' }],
+    };
     const toAnswer = (entered: Record<string, string>) => ({
       ...entered,
       startDate: { precision: 'EXACT_DATE', value: entered.startDate }, expiryDate: { precision: 'EXACT_DATE', value: entered.expiryDate },

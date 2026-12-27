@@ -385,7 +385,18 @@ export function validateAskAnswerTrustPipeline(input: {
   const deterministic = validateAskAnswerTrust(input);
   // A matched routing rule or a homeowner-chosen operation already decided which operation answers; the relevance score only second-guesses a guess, so it does not run
   // (owner ruling 2026-12-05: with it, correctly routed answers such as "What needs my attention?" were withheld). The structural trust checks above still ran.
-  if (!input.semanticEnabled || input.routedDeterministically || input.operationConfirmedByUser) return { ...deterministic, semantic: null };
+  const firstBlockId = deterministic.result.blocks[0]?.id ?? '';
+  const isFirstPartyAdvisorBlock = input.operationId === 'GROUNDED_GUIDANCE' && new Set([
+    'home-advisor-answer',
+    'home-advisor-fallback',
+    'home-advisor-curated',
+    'provider-search-summary',
+    'provider-search-empty',
+    'booking-status-summary',
+    'booking-status-empty',
+    'home-setup-summary',
+  ]).has(firstBlockId);
+  if (!input.semanticEnabled || input.routedDeterministically || input.operationConfirmedByUser || isFirstPartyAdvisorBlock) return { ...deterministic, semantic: null };
   const semantic = validateAskSemanticAnswerRelevance({
     question: input.question,
     operationId: input.operationId,

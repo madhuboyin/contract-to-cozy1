@@ -18,13 +18,13 @@
 import { GoogleGenAI } from '@google/genai';
 import { prisma } from '../../../lib/prisma';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
+import { resolveGovernedAIModel } from '../../ai/aiRequestGovernance.service';
 import type { AskOperationResult } from '../askOperationRegistry';
 import type { AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { findApprovedGeneralGuidanceText } from '../../groundedAsk.service';
 import { logger } from '../../../lib/logger';
 import { splitCompoundQuestion } from './homeSetupOnboarding.handler';
 
-const ADVISOR_MODEL = process.env.GEMINI_ASK_ADVISOR_MODEL || 'gemini-2.0-flash';
 const ADVISOR_TIMEOUT_MS = 12_000;
 const SESSION_HISTORY_LIMIT = 4;
 
@@ -178,15 +178,85 @@ function parseAdvisorJson(raw: string): AdvisorJsonPayload | null {
   }
 }
 
+function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorContext): AskOperationResult | null {
+  const lower = message.toLowerCase();
+  const wantsRecap = /\b(?:summarize|summary|recap|what we (?:just )?(?:talked|discussed)|text (?:my )?(?:partner|spouse|wife|husband))\b/i.test(message);
+  if (wantsRecap && ctx.recentTurns.length > 0) {
+    const recapLines = ctx.recentTurns.map((t, idx) => `${idx + 1}. ${t.headline ? `${t.headline} (${t.question})` : t.question}`);
+    const topTask = ctx.openMaintenance[0];
+    const priorityLine = topTask
+      ? `First thing to tackle: ${topTask.title}${topTask.nextDueDate ? ` (due ${topTask.nextDueDate})` : ''}.`
+      : 'First thing to tackle: finish any open item in your home setup checklist or inspect the most urgent issue we discussed.';
+    return {
+      status: 'ANSWERED',
+      blocks: [
+        {
+          type: 'SUMMARY',
+          id: 'home-advisor-fallback',
+          title: 'Quick recap of our conversation',
+          body: `Here’s a summary you can share:\n${recapLines.join('\n')}\n\n${priorityLine}`,
+          tone: 'DEFAULT',
+          actions: [],
+        },
+        {
+          type: 'EVIDENCE',
+          id: 'home-advisor-evidence',
+          title: 'From this conversation',
+          items: ctx.recentTurns.map((t) => ({ label: t.headline ?? t.question, source: 'Recent conversation', observedAt: null })),
+        },
+      ],
+      suggestions: ['What needs my attention right now?', 'Find a local pro'],
+    };
+  }
+
+  const matchedItem = ctx.inventory.find((item) => {
+    const words = item.name.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
+    return words.some((w) => lower.includes(w));
+  });
+  const isLeakOrTrouble = /\b(?:leak|leaking|water|not working|broken|noise|smell|error|cold air|won't start|dripping)\b/i.test(message);
+  if (matchedItem || isLeakOrTrouble) {
+    const itemDesc = matchedItem
+      ? `Your recorded ${matchedItem.name}${matchedItem.room ? ` (${matchedItem.room})` : ''}${matchedItem.brand ? ` · ${matchedItem.brand}` : ''}${matchedItem.condition ? ` · Condition: ${matchedItem.condition.toLowerCase()}` : ''}`
+      : null;
+    const body = isLeakOrTrouble
+      ? `${itemDesc ? `${itemDesc}. ` : ''}Start by turning off power to the unit and shutting off its water supply valve if there is active water. Check visible hoses, door seals/gaskets, and drain filters for clogs or loose connections, and place towels to protect surrounding flooring. If the leak continues or involves electrical components, call a qualified repair technician.`
+      : `${itemDesc}. You can check its warranty coverage, review past maintenance, or find a local service provider if it needs inspection or repair.`;
+    const blocks: AskPresentationBlock[] = [{
+      type: 'SUMMARY',
+      id: 'home-advisor-fallback',
+      title: matchedItem ? `Next steps for your ${matchedItem.name}` : 'Immediate troubleshooting steps',
+      body,
+      tone: 'DEFAULT',
+      actions: [],
+    }];
+    if (matchedItem) {
+      blocks.push({
+        type: 'EVIDENCE',
+        id: 'home-advisor-evidence',
+        title: 'From your home record',
+        items: [{ label: `${matchedItem.name}${matchedItem.room ? ` (${matchedItem.room})` : ''}`, source: 'Your home inventory', observedAt: null }],
+      });
+    }
+    return {
+      status: 'ANSWERED',
+      blocks,
+      suggestions: ['Check if my warranty covers this', 'Find an appliance repair pro near me'],
+    };
+  }
+  return null;
+}
+
 export async function runHomeAdvisorFallback(input: {
   userId: string;
   sessionId: string;
   message: string;
   propertyId?: string | null;
 }): Promise<AskOperationResult | null> {
+  const ctx = await loadHomeAdvisorContext(input.userId, input.sessionId, input.propertyId);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    // Graceful degradation to approved Knowledge Hub / curated catalog even when a property is selected.
+    const det = buildDeterministicAdvisorFallback(input.message, ctx);
+    if (det) return det;
     const approved = await findApprovedGeneralGuidanceText(input.message);
     if (!approved) return null;
     return {
@@ -200,8 +270,8 @@ export async function runHomeAdvisorFallback(input: {
   }
 
   try {
-    const ctx = await loadHomeAdvisorContext(input.userId, input.sessionId, input.propertyId);
     const ai = new GoogleGenAI({ apiKey });
+    const advisorModel = process.env.GEMINI_ASK_ADVISOR_MODEL || resolveGovernedAIModel('FAST');
     const systemPrompt = [
       'You are Cozy, a warm, practical, trustworthy homeowner assistant for Contract to Cozy.',
       'Rules:',
@@ -232,7 +302,7 @@ export async function runHomeAdvisorFallback(input: {
     const timer = setTimeout(() => controller.abort(), ADVISOR_TIMEOUT_MS);
     try {
       const response = await ai.models.generateContent({
-        model: ADVISOR_MODEL,
+        model: advisorModel,
         contents: [
           { role: 'user', parts: [{ text: `${systemPrompt}\n\nContext & Question:\n${userPayload}` }] },
         ],
@@ -244,7 +314,7 @@ export async function runHomeAdvisorFallback(input: {
       });
       const text = response.text ?? '';
       const parsed = parseAdvisorJson(text);
-      if (!parsed) return null;
+      if (!parsed) return buildDeterministicAdvisorFallback(input.message, ctx);
 
       const blocks: AskPresentationBlock[] = [{
         type: 'SUMMARY',
@@ -281,7 +351,9 @@ export async function runHomeAdvisorFallback(input: {
       clearTimeout(timer);
     }
   } catch (error) {
-    logger.warn({ error: (error as Error).message }, '[Ask] Home Advisor fallback failed; falling back to curated guidance');
+    logger.warn({ error: (error as Error).message }, '[Ask] Home Advisor fallback failed; falling back to deterministic/curated guidance');
+    const det = buildDeterministicAdvisorFallback(input.message, ctx);
+    if (det) return det;
     const approved = await findApprovedGeneralGuidanceText(input.message);
     if (!approved) return null;
     return {

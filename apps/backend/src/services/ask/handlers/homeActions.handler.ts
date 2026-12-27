@@ -659,7 +659,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
     blocks.push({ type: 'EVIDENCE', id: 'home-actions-evidence', title: 'Evidence used by these actions', items: [...evidenceById.values()] });
     blocks.push({
       type: 'BOUNDARY', id: 'home-actions-boundary', title: 'Review before acting',
-      body: 'Ask is showing governed recommendations, not performing the underlying work. Financial, coverage, provider, purchase, scheduling, and other material actions continue in their dedicated workflows with their required review and confirmation controls.',
+      body: 'Ask Cozy surfaces prioritized recommendations for your home. Any booking, purchase, scheduling, or record change happens only after you review and confirm it.',
       severity: 'INFO', suggestions: [],
     });
   }

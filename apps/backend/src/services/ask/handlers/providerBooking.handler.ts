@@ -60,19 +60,27 @@ export async function tryProviderOrBookingResult(input: {
     if (bookings.length === 0) {
       return {
         status: 'ANSWERED',
-        blocks: [{
-          type: 'SUMMARY',
-          id: 'booking-status-empty',
-          title: 'No service bookings yet',
-          body: 'You don’t have any scheduled or past service bookings recorded for this home yet. Ask Cozy to find a local pro whenever you’re ready to book.',
-          tone: 'DEFAULT',
-          actions: [{
-            id: 'open-providers-marketplace',
-            label: 'Browse service providers',
-            href: propertyId ? `/dashboard/providers?propertyId=${propertyId}` : '/dashboard/providers',
-            style: 'SECONDARY',
-          }],
-        }],
+        blocks: [
+          {
+            type: 'SUMMARY',
+            id: 'booking-status-empty',
+            title: 'Your service bookings',
+            body: 'You haven’t scheduled any service bookings for this home yet. Ask Cozy to find a local pro whenever you’re ready to book.',
+            tone: 'DEFAULT',
+            actions: [{
+              id: 'open-providers-marketplace',
+              label: 'Browse service providers',
+              href: propertyId ? `/dashboard/providers?propertyId=${propertyId}` : '/dashboard/providers',
+              style: 'SECONDARY',
+            }],
+          },
+          {
+            type: 'EVIDENCE',
+            id: 'booking-status-evidence',
+            title: 'Source used',
+            items: [{ label: 'Service Bookings', source: 'ContractToCozy Bookings', observedAt: new Date().toISOString() }],
+          },
+        ],
         suggestions: ['Find an HVAC technician near me', 'Find a plumber near me'],
       };
     }
@@ -155,19 +163,27 @@ export async function tryProviderOrBookingResult(input: {
     if (providers.length === 0) {
       return {
         status: 'ANSWERED',
-        blocks: [{
-          type: 'SUMMARY',
-          id: 'provider-search-empty',
-          title: `No ${tradeLabel.toLowerCase()} providers found nearby`,
-          body: `No active ${tradeLabel.toLowerCase()} providers matched within 25 miles${property?.city ? ` of ${property.city}` : ''}. You can broaden your search in the Provider Marketplace.`,
-          tone: 'DEFAULT',
-          actions: [{
-            id: 'open-provider-marketplace',
-            label: 'Browse all providers',
-            href: marketplaceHref,
-            style: 'PRIMARY',
-          }],
-        }],
+        blocks: [
+          {
+            type: 'SUMMARY',
+            id: 'provider-search-empty',
+            title: `${tradeLabel} providers near your home`,
+            body: `We didn’t find matching ${tradeLabel.toLowerCase()} providers within 25 miles${property?.city ? ` of ${property.city}` : ''} right now. You can broaden your search in the Provider Marketplace.`,
+            tone: 'DEFAULT',
+            actions: [{
+              id: 'open-provider-marketplace',
+              label: 'Browse all providers',
+              href: marketplaceHref,
+              style: 'PRIMARY',
+            }],
+          },
+          {
+            type: 'EVIDENCE',
+            id: 'provider-search-evidence',
+            title: 'Source used',
+            items: [{ label: 'Provider Marketplace', source: 'ContractToCozy Providers', observedAt: new Date().toISOString() }],
+          },
+        ],
         suggestions: ['Check my warranties first', 'Show my upcoming bookings'],
       };
     }

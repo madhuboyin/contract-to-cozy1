@@ -1301,7 +1301,7 @@ const replaceSoonQuestionPattern = /\bwhat (?:will|do|might|should) (?:i|we) (?:
 const homeSafeQuestionPattern = /\bis (?:my|our) (?:home|house) (?:safe|secure|healthy)\b|\bany(?:thing)? (?:safety )?(?:hazards|dangers|risks) (?:in|at|around) (?:my|our) (?:home|house)\b|\banything (?:i|we) should(?: be)? (?:worried|concerned) about (?:in|with) (?:my|our) (?:home|house)\b/i;
 const inspectorFindingsQuestionPattern = /\bwhat did (?:the|my|our) (?:home )?inspector (?:find|say|flag|note|report)\b(?!.{0,40}\b(?:report|this|that|these)\b)|\bwhat (?:was|were) (?:found|flagged|noted) (?:in|on|during) (?:the|my|our) (?:home )?inspection\b/i;
 const beforeSellingQuestionPattern = /\bwhat (?:do|should) (?:i|we) (?:need|have) to (?:do|fix|prepare|get ready|handle) before (?:i|we) (?:sell|list)\b|\bwhat do (?:i|we) need before (?:i|we) (?:sell|list)\b/i;
-const seasonalHomeCarePattern = /\b(?:home care for (?:this|the current|next|the next|coming|upcoming) season|what home care should (?:i|we) do (?:for |in )?(?:this|the current|next|the next|coming|upcoming) season|what should (?:i|we) do to get ready for (?:the )?(?:next|coming|upcoming) season|(?:how (?:do|should) (?:i|we)|what should (?:i|we) do to) prepare (?:my |our |the )?home for (?:the )?(?:next|coming|upcoming) season|get(?:ting)? ready for (?:the )?(?:next|coming|upcoming) season)\b/i;
+const seasonalHomeCarePattern = /\b(?:home care for (?:this|the current|next|the next|coming|upcoming) season|what home care should (?:i|we) do (?:for |in )?(?:this|the current|next|the next|coming|upcoming) season|what should (?:i|we) do to get ready for (?:the )?(?:this|the current|next|coming|upcoming) season|(?:how (?:do|should) (?:i|we)|what should (?:i|we) do to) prepare (?:my |our |the )?home for (?:the )?(?:this|the current|next|coming|upcoming) season|get(?:ting)? ready for (?:the )?(?:this|the current|next|coming|upcoming) season)\b/i;
 // HOME_BASICS_GUIDE stays out of fuzzy retrieval (it is a stored starter's typed launch), but its two canonical starters typed by hand, and
 // the same questions worded closely, reach it: otherwise the typed starter text fell into a multi-way clarification.
 const homeBasicsGuidePattern = /\b(?:what (?:home )?safety basics (?:should|do) (?:i|we) (?:know|need to know)|what (?:should|do) (?:i|we) (?:check|need to check|look at) (?:around|in|at) (?:my|our|the) (?:home|house)(?: (?:each|every) month| monthly)|what (?:should|do) (?:i|we) (?:need to )?(?:check|look at) (?:each month|every month|monthly)(?: (?:around|in) (?:my|our|the) (?:home|house))?|(?:start|begin|do|run) (?:my|our|the) (?:monthly|month['’]s) (?:home )?(?:walkthrough|walk-through|check|inspection|routine)|(?:start|begin|do|run) this month['’]s (?:home )?(?:walkthrough|walk-through|check|inspection)|(?:a )?simple monthly (?:home )?routine(?: for (?:my|our|the) (?:home|house))?)\b/i;
@@ -1859,7 +1859,9 @@ const inventoryRoomCountsGroupedPattern = /\bhow many\b.{0,25}\b(?:inventory\s+)
 // refusal or a read that could not answer them. Each sends the question to the operation that already answers it.
 const endOfLifeWordsPattern = /\bend\s+of\s+(?:their\s+|its\s+)?(?:expected\s+|useful\s+)?(?:life|lifespan)\b/i;
 const applianceEndOfLifePattern = /\b(?:items?|appliances?|systems?|equipment|things|stuff|anything|what(?:['’]s| is))\b.{0,40}\b(?:near(?:ing)?|approaching|close to|at|reach(?:ing|ed)?|past)\s+(?:the\s+)?end\s+of\s+(?:their\s+|its\s+)?(?:expected\s+|useful\s+)?(?:life|lifespan)\b|\b(?:items?|appliances?|systems?|equipment|things)\b.{0,30}\b(?:will|going to|might|may|that)?\s*need(?:s)?\s+(?:replacing|replacement|to be replaced)\s+(?:soon|next|first|this year|in the next\b)|\b(?:items?|appliances?|systems?|equipment)\b.{0,30}\bdue for (?:replacement|replacing)\b/i;
-const inventoryEmptyRoomsPattern = /\bwhich rooms?\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\b(?:show|list|which|what|any)\b.{0,15}\bempty rooms?\b/i;
+const inventoryEmptyRoomsPattern = /\bwhich (?:rooms?|ones)\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\b(?:show|list|which|what|any)\b.{0,15}\bempty rooms?\b/i;
+const typedTimelineEventAddPattern = /^\s*(?:please\s+)?(?:add|log|record|create)\s+(?:a\s+|an\s+|new\s+)?(?:home\s+|timeline\s+|repair\s+|maintenance\s+|service\s+)?event\b/i;
+const typedMaterialSpecAddPattern = /^\s*(?:please\s+)?(?:add|record|log|save|create)\s+(?:a\s+|an\s+|new\s+)?(?:material(?:\s+spec)?|paint(?:\s+color)?|finish|tile|flooring|countertop)\b/i;
 const inventoryCategoryListPattern = /^\s*(?:show|list|see|view)\s+(?:me\s+)?(?:all\s+)?(?:my|our|the)\s+(?:hvac|heating|cooling|plumbing|electrical|safety|roof(?:ing)?|exterior|smart home)\s+(?:equipment|items?|systems?|appliances?|stuff|things|gear)\s*[.?!]?\s*$/i;
 const inventoryItemLocationPattern = new RegExp(`^\\s*where(?:'s|’s| is| are)\\s+(?:my|our|the)\\s+${INVENTORY_ITEM_NOUNS}s?\\s*[.?!]?\\s*$`, 'i');
 const itemDocumentQuestionPattern = /\b(?:do (?:i|we) have|have (?:i|we) got|is there|are there|show(?: me)?|find|open|get)\b.{0,15}\b(?:an?\s+|the\s+|any\s+|my\s+)?(?:manuals?|owner'?s manuals?|user (?:guides?|manuals?)|receipts?|invoices?)\b.{0,10}\b(?:for|of|on)\s+(?:my|our|the)\b/i;
@@ -2073,6 +2075,12 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (maintenanceTaskCreateShapePattern.test(message) && !explicitCapabilityPattern.test(message) && !undecidedChoiceTaskPattern.test(message)) {
     return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_02');
   }
+  if (typedTimelineEventAddPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('CAPTURE_EVENT_CONFIRM', 0.96, 'DET_CAPTURE_EVENT_ADD_01');
+  }
+  if (typedMaterialSpecAddPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('MATERIAL_SPEC_ADD', 0.96, 'DET_MATERIAL_SPEC_ADD_01');
+  }
   if ((inventoryCreatePattern.test(message) || conversationalInventoryCreatePattern.test(message)) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_ITEM_CREATE', 0.97, 'DET_INVENTORY_ITEM_CREATE_01');
   }
@@ -2272,7 +2280,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('DOCUMENT_LOOKUP', 0.95, 'DET_DOCUMENT_LOOKUP_01');
   }
   if (operationalWorkUpdatePattern.test(message)) return resolved('OPERATIONAL_WORK_UPDATE', 0.98, 'DET_OPERATIONAL_WORK_UPDATE_01');
-  if ((diyProjectsBrowseWordingPattern.test(message) || (diyProjectsPattern.test(message) && !diyProjectsOtherIntentPattern.test(message))) && !explicitCapabilityPattern.test(message)) {
+  if (diyProjectsBrowseWordingPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('DIY_TEMPLATE_BROWSE', 0.95, 'DET_DIY_TEMPLATE_BROWSE_01');
+  }
+  if (diyProjectsPattern.test(message) && !diyProjectsOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('DIY_PROJECTS', 0.96, 'DET_DIY_PROJECTS_01');
   }
   if (guidanceJourneysPattern.test(message) && !guidanceJourneysOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
