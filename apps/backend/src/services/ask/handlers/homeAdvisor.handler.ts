@@ -25,8 +25,9 @@ import { findApprovedGeneralGuidanceText } from '../../groundedAsk.service';
 import { logger } from '../../../lib/logger';
 import { splitCompoundQuestion } from './homeSetupOnboarding.handler';
 
-const ADVISOR_TIMEOUT_MS = 12_000;
+const ADVISOR_TIMEOUT_MS = 6_500;
 const SESSION_HISTORY_LIMIT = 4;
+const GENERIC_ITEM_MATCH_WORDS = new Set(['water', 'home', 'room', 'test', 'main', 'unit', 'system', 'basement', 'kitchen', 'laundry', 'garage', 'bedroom', 'safety', 'detector', 'detectors']);
 
 export interface SessionTurnSnapshot {
   question: string;
@@ -209,10 +210,11 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
     };
   }
 
-  const matchedItem = ctx.inventory.find((item) => {
-    const words = item.name.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
-    return words.some((w) => lower.includes(w));
-  });
+  const matchedItem = ctx.inventory.find((item) => lower.includes(item.name.toLowerCase()))
+    ?? ctx.inventory.find((item) => {
+      const words = item.name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !GENERIC_ITEM_MATCH_WORDS.has(w));
+      return words.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(lower));
+    });
   const isLeakOrTrouble = /\b(?:leak|leaking|water|not working|broken|noise|smell|error|cold air|won't start|dripping)\b/i.test(message);
   if (matchedItem || isLeakOrTrouble) {
     const itemDesc = matchedItem
@@ -253,6 +255,11 @@ export async function runHomeAdvisorFallback(input: {
   propertyId?: string | null;
 }): Promise<AskOperationResult | null> {
   const ctx = await loadHomeAdvisorContext(input.userId, input.sessionId, input.propertyId);
+  // Fast deterministic path for conversation recap requests so they never time out waiting on remote generation.
+  if (/\b(?:summarize|summary|recap|what we (?:just )?(?:talked|discussed)|text (?:my )?(?:partner|spouse|wife|husband))\b/i.test(input.message)) {
+    const recap = buildDeterministicAdvisorFallback(input.message, ctx);
+    if (recap) return recap;
+  }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     const det = buildDeterministicAdvisorFallback(input.message, ctx);

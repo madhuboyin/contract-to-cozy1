@@ -377,7 +377,7 @@ async function inventoryLookupCore(
     || /\b(?:whole[ -]?home|homewide)\s+(?:systems?|items?|inventory|equipment)\b/i.test(message)
   );
   const fewestRoomFocus = !refinement && /\bwhich room\b.{0,35}\b(?:fewest|least)\b.{0,25}\b(?:things|items|stuff)\b/i.test(message);
-  const emptyRoomsFocus = !refinement && /\bwhich rooms?\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\bempty rooms?\b/i.test(message);
+  const emptyRoomsFocus = !refinement && /\bwhich (?:rooms?|ones)\b.{0,30}\b(?:have\s+no|without|don'?t have|lack|empty|zero)\b.{0,20}\b(?:inventory|items?|things?|stuff)\b|\bempty rooms?\b/i.test(message);
   const roomCountsFocus = !refinement && /\bhow many\b.{0,25}\b(?:inventory\s+)?(?:items?|things?|appliances?)\b.{0,25}\bin\s+each\s+room\b|\b(?:item|inventory)\s+counts?\s+(?:per|by|for\s+each)\s+room\b/i.test(message);
   const qualitativeValueFocus = !refinement && /\b(?:expensive|valuable|high[ -]?value)\b/i.test(message) && !/\$|\b\d[\d,]*\b/.test(message);
   const categoryFilter = refinement ? refinement.category : detectInventoryCategory(message);

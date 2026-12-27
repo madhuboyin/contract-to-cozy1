@@ -34,14 +34,16 @@ export async function tryGuidedHomeSetupResult(input: {
   if (!input.propertyId || !HOME_SETUP_PATTERN.test(input.message)) return null;
   const propertyId = input.propertyId;
 
-  const [roomCount, itemCount, warrantyCount, policyCount, taskCount, docCount] = await Promise.all([
+  const [roomCount, itemCount, warrantyCount, policyCount, taskCount, legacyDocCount, recordDocCount] = await Promise.all([
     prisma.inventoryRoom.count({ where: { propertyId } }),
     prisma.inventoryItem.count({ where: { propertyId, ...visibleInventoryItemWhere() } }),
     prisma.warranty.count({ where: { propertyId } }),
     prisma.insurancePolicy.count({ where: { propertyId } }),
     prisma.propertyMaintenanceTask.count({ where: { propertyId } }),
     prisma.document.count({ where: { propertyId } }),
+    prisma.propertyRecord.count({ where: { propertyId, lifecycleStatus: 'ACTIVE' } }),
   ]);
+  const docCount = Math.max(legacyDocCount, recordDocCount);
 
   const checklist = [
     {
