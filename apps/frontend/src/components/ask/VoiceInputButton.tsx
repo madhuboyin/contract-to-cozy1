@@ -54,6 +54,12 @@ export function VoiceInputButton({ getValue, onChange, disabled, large, embedded
         {listening ? <Square className="h-4 w-4 motion-safe:animate-pulse" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
       </button>
       <span role="status" aria-live="polite" className="sr-only">{unavailable ? label : listening ? 'Listening. Press the button again to stop. The transcript stays in the question box for review and is not sent automatically.' : message ?? 'Voice dictation is ready. Your browser will request microphone permission when needed.'}</span>
+      {listening && (
+        <div className="pointer-events-none absolute bottom-full right-0 z-10 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />
+          Listening… tap stop when done
+        </div>
+      )}
       {message && !listening && <div data-ask-voice-message role="alert" className="absolute bottom-full right-0 z-10 mb-2 flex w-64 items-start gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs text-white shadow"><span className="min-w-0 flex-1">{message}</span><button type="button" onClick={() => setMessage(null)} aria-label="Dismiss voice input error" className="rounded px-1 font-bold hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">×</button></div>}
     </div>
   );

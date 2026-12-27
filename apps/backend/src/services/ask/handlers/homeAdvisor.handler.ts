@@ -22,6 +22,7 @@ import type { AskOperationResult } from '../askOperationRegistry';
 import type { AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { findApprovedGeneralGuidanceText } from '../../groundedAsk.service';
 import { logger } from '../../../lib/logger';
+import { splitCompoundQuestion } from './homeSetupOnboarding.handler';
 
 const ADVISOR_MODEL = process.env.GEMINI_ASK_ADVISOR_MODEL || 'gemini-2.0-flash';
 const ADVISOR_TIMEOUT_MS = 12_000;
@@ -209,11 +210,14 @@ export async function runHomeAdvisorFallback(input: {
       '3. Never claim a repair or loss is covered by insurance or warranty — suggest checking coverage details instead.',
       '4. For gas, electrical, structural, mold, or active leak hazards, give safe immediate steps (e.g., shut off water/breaker if safe) and advise contacting a licensed professional.',
       '5. Keep the response concise, clear, and homeowner-friendly (no jargon or robotic disclaimers).',
-      '6. Respond ONLY with valid JSON matching: {"title":"Short clear headline","answer":"Helpful conversational answer (2-5 sentences or brief numbered steps)","usedRecordItems":["Exact item/room/task/warranty names referenced from the snapshot"],"nextSteps":["1-3 short actionable follow-up prompts the homeowner can ask Cozy next"],"safetyNote":"Optional 1-sentence safety/pro reminder if relevant, else null"}',
+      '6. If compoundParts are provided, make sure you clearly address BOTH parts of the homeowner\'s question.',
+      '7. Respond ONLY with valid JSON matching: {"title":"Short clear headline","answer":"Helpful conversational answer (2-5 sentences or brief numbered steps)","usedRecordItems":["Exact item/room/task/warranty names referenced from the snapshot"],"nextSteps":["1-3 short actionable follow-up prompts the homeowner can ask Cozy next"],"safetyNote":"Optional 1-sentence safety/pro reminder if relevant, else null"}',
     ].join('\n');
 
+    const compoundParts = splitCompoundQuestion(input.message);
     const userPayload = JSON.stringify({
       question: input.message,
+      ...(compoundParts ? { compoundParts } : {}),
       homeRecordSnapshot: {
         property: ctx.propertySummary,
         rooms: ctx.rooms,

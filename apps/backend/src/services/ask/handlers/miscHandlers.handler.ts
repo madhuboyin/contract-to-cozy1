@@ -14,6 +14,7 @@ import { PropertyMaintenanceTaskService } from '../../PropertyMaintenanceTask.se
 import { answerGroundedAsk } from '../../groundedAsk.service';
 import { runHomeAdvisorFallback } from './homeAdvisor.handler';
 import { tryProviderOrBookingResult } from './providerBooking.handler';
+import { tryGuidedHomeSetupResult } from './homeSetupOnboarding.handler';
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
 import { isTaxFilingRequest, resolveAskOperation, type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
@@ -944,6 +945,11 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
   }
   if (!input.launchContext?.entityId && isUntargetedCommand(input.message)) return untargetedCommandResult();
   if (!taskAnchorMissing) {
+    const setupResult = await tryGuidedHomeSetupResult({
+      propertyId: input.propertyId ?? null,
+      message: input.message,
+    });
+    if (setupResult) return setupResult;
     const marketplaceResult = await tryProviderOrBookingResult({
       userId: input.userId,
       propertyId: input.propertyId ?? null,
