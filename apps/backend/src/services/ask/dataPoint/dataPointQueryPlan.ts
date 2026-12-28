@@ -483,6 +483,8 @@ export function planDataPointQuery(message: string, now: Date = new Date(), time
     return { kind: 'PLAN', plan: { shape: 'FILTER', template, predicates, sort: template.fields[shown]?.sortable ? { field: shown, dir: 'asc' } : null, limit: QUERY_MAX_LIMIT, aggregate: null, touched: [...touched], showField: template.fields[shown]?.type === 'enum' ? null : shown, excludesClosed } };
   }
   if (listQ && (plural || systemDetail)) {
+    // Let the dedicated HOME_TIMELINE_EVENTS handler render the interactive Home Timeline with dates & Log an event CTA.
+    if (template.id === 'events') return { kind: 'NONE' };
     return { kind: 'PLAN', plan: { shape: 'LIST', template, predicates: [], sort: null, limit: QUERY_MAX_LIMIT, aggregate: null, touched: [], showField: null, excludesClosed } };
   }
   return { kind: 'NONE' };

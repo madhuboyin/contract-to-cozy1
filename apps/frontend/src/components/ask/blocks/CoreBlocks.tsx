@@ -1109,13 +1109,13 @@ export const BoundaryBlock: AskBlockRenderer<'BOUNDARY'> = ({ block }) => {
     const notePoints = block.body.includes('\n') ? [] : splitSentences(block.body);
     if (notePoints.length >= 2) {
       return (
-        <div data-calm-footnote="" className="text-xs leading-5 text-slate-500">
-          <p className="font-medium text-slate-600">{block.title}.</p>
-          <ul className="mt-0.5 list-disc space-y-0.5 pl-4">{notePoints.map((point, index) => <li key={`${index}-${point.slice(0, 24)}`}>{point}</li>)}</ul>
+        <div data-calm-footnote="" className="max-w-[960px] rounded-xl border border-stone-200/70 bg-stone-50/75 px-3.5 py-2.5 text-xs leading-5 text-stone-500">
+          <p className="text-xs font-semibold leading-5 text-stone-600">{block.title}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-stone-500">{notePoints.map((point, index) => <li key={`${index}-${point.slice(0, 24)}`} className="text-xs leading-5 text-stone-500">{point}</li>)}</ul>
         </div>
       );
     }
-    return <p data-calm-footnote="" className="text-xs leading-5 text-slate-500"><span className="font-medium text-slate-600">{block.title}.</span> {block.body}</p>;
+    return <p data-calm-footnote="" className="max-w-[960px] rounded-xl border border-stone-200/70 bg-stone-50/75 px-3.5 py-2 text-xs leading-5 text-stone-500"><span className="font-semibold text-stone-600">{block.title}.</span> {block.body}</p>;
   }
   return <WarningBoundary block={block} />;
 };

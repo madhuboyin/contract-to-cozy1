@@ -304,37 +304,6 @@ export function ComparisonStripBlock({
           </h3>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-600">{block.description}</p>}
         </div>
-        {controls && !isSellHoldRent && (
-          <div
-            className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1"
-            role="group"
-            aria-label={`View ${block.title}`}
-          >
-            {decision.choices.map((choice) => {
-              const pressed =
-                decision.reason === 'USER_CHOICE'
-                  ? choice === preference
-                  : decision.choices.includes('AUTO')
-                    ? choice === 'AUTO'
-                    : choice === layout;
-              return (
-                <button
-                  key={choice}
-                  type="button"
-                  aria-pressed={pressed}
-                  onClick={() => setLayout(choice)}
-                  className={cn(
-                    'min-h-8 rounded-lg px-2.5 text-xs font-semibold transition-colors',
-                    (choice === 'AUTO' || choice === 'STRIP') && 'hidden sm:inline-flex sm:items-center',
-                    pressed ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600 hover:bg-white',
-                  )}
-                >
-                  {choiceLabel(choice, block.options.length)}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       <div className={cn(isSellHoldRent && 'p-4 sm:p-5')}>
@@ -513,10 +482,24 @@ export function ComparisonStripBlock({
                     )}
 
                     {/* Attributes DL */}
-                    <dl className="mt-3.5 grid grid-cols-1 gap-2">
+                    <dl className={cn('mt-3.5', isSellHoldRent ? 'grid grid-cols-1 gap-2' : 'divide-y divide-stone-100 rounded-xl border border-stone-200/75 bg-stone-50/40 px-3')}>
                       {option.attributes.map((attribute) => {
                         const isOutcomeHero = isSellHoldRent && attribute.label === 'Modeled outcome';
                         const isNegativeOutcome = isOutcomeHero && shr?.isNegative;
+                        if (!isSellHoldRent) {
+                          const isUncalculated = /^not calculated yet$/i.test(attribute.value.trim());
+                          return (
+                            <div key={attribute.label} className="flex items-baseline justify-between gap-3 py-2 text-xs">
+                              <dt className="font-medium text-stone-500">{attribute.label}</dt>
+                              <dd className={cn('text-right font-semibold tabular-nums', isUncalculated ? 'font-normal text-stone-400' : 'text-stone-900')}>
+                                {attribute.value}
+                                {attribute.leading && (
+                                  <span className="ml-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Leads</span>
+                                )}
+                              </dd>
+                            </div>
+                          );
+                        }
                         return (
                           <div
                             key={attribute.label}

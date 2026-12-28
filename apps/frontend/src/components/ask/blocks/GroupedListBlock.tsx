@@ -48,7 +48,7 @@ import { AskCollection, AskCollectionState } from '../presentation/AskLayoutPrim
 import { AttachEvidenceControl, EVIDENCE_ATTACH_MESSAGES } from '../AttachEvidenceControl';
 import { FinancingNumbers, FinancingOptions, FinancingPlanner, FinancingScenarios } from '../FinancingOverviewResult';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { CalendarDays, CheckCircle2, CircleHelp, ShieldCheck, Wrench } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronRight, CircleHelp, Droplets, Flame, Home, Package, ShieldCheck, Wrench } from 'lucide-react';
 import { WorkOverviewResultList } from '../WorkOverviewResultList';
 import { SavedResultsListBlock } from '../SavedResultsListBlock';
 import { RecurringCostsGrid, SavingsOpportunityGroupsBlock } from '../SavingsOpportunityPanels';
@@ -579,9 +579,6 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
           )}
         </div>
         {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
-        {decision.offersChoice && controls && !isCoverageGroupsList && !isPlantCareList && <div className="mt-3 flex flex-wrap items-center gap-1" role="group" aria-label={`View ${block.title}`}>
-          {(['AUTO', 'LIST', 'CARDS'] as const).map((mode) => <button key={mode} type="button" aria-pressed={preference === mode} onClick={() => setPreference(mode)} className={cn('min-h-9 rounded-lg px-2.5 text-xs font-semibold', preference === mode ? 'bg-teal-700 text-white' : 'border border-slate-200 text-slate-700 hover:bg-slate-50')}>{mode === 'AUTO' ? 'Auto' : mode === 'LIST' ? 'List' : 'Cards'}</button>)}
-        </div>}
         {block.filters.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter">
             {block.filters.map((filter) => (
@@ -871,7 +868,72 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                     && !isServicePriceRadarList
                     && !isOwnershipCostList
                     && block.id !== 'project-detail-records';
-                  return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('border outline-offset-2', dense ? 'border-b-0 border-r-0 border-t-0 px-2 py-2' : 'rounded-xl', dense && (overdueWorkItem ? 'border-l-4 border-l-rose-400 bg-rose-50/70' : sellHoldRentDriversList && impactLevel === 'HIGH' ? 'border-l-4 border-l-amber-400 bg-amber-50/30 py-2.5' : sellHoldRentDriversList ? 'border-l-4 border-l-teal-500/60 py-2.5' : 'border-l-0'), !dense && (presentation === 'COMPACT_LIST' ? 'px-3 py-2' : isCompactInlineRow ? 'px-3.5 py-2.5' : isCoverageGapItem || isPlantCareList ? 'px-3.5 py-2.5' : isOwnershipCostList || isServicePriceRadarList ? 'px-3 py-2.5' : 'p-3'), selected ? 'border-teal-600 bg-teal-50' : !dense && (isConfirmedGapItem || isPlantCareNowItem ? 'border-rose-200/85 border-l-4 border-l-rose-500 bg-gradient-to-br from-rose-50/35 via-white to-white shadow-2xs' : isUnclearGapItem || isPlantCareSoonItem ? 'border-amber-200/85 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-50/35 via-white to-white shadow-2xs' : isPlantCareRoutineItem ? 'border-emerald-200/85 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-50/30 via-white to-white shadow-2xs' : isEvidenceGapItem ? 'border-slate-200/90 border-l-4 border-l-sky-500 bg-slate-50/50' : presentation === 'COMPACT_LIST' && block.id !== 'ownership-cost-missing' ? 'border-transparent bg-white' : isCompactInlineRow ? 'border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.02)] hover:border-slate-300' : isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList ? 'border-slate-200/80 bg-slate-50/55' : 'border-transparent bg-slate-50'))}>
+                  const isClickableBentoPicker = (block.id === 'repair-replace-selection' || isPickerList) && (item.actions?.length ?? 0) === 1;
+                  if (isClickableBentoPicker) {
+                    const pickerAction = item.actions![0];
+                    const visibleMeta = item.meta.filter((entry) => entry.trim().toLowerCase() !== item.title.trim().toLowerCase());
+                    const hint = `${item.title} ${visibleMeta.join(' ')}`.toLowerCase();
+                    const PickerIcon = /hvac|furnace|ac|air|heat/.test(hint)
+                      ? Flame
+                      : /plumb|water|pipe|boiler/.test(hint)
+                        ? Droplets
+                        : /roof|exterior|siding|gutter|room|bed|kitchen|basement|laundry|office|nursery/.test(hint)
+                          ? Home
+                          : /safety|smoke|detector|alarm|security/.test(hint)
+                            ? ShieldCheck
+                            : Package;
+                    const iconTone = /hvac|furnace|heat/.test(hint)
+                      ? 'bg-amber-50 text-amber-700'
+                      : /plumb|water/.test(hint)
+                        ? 'bg-sky-50 text-sky-700'
+                        : /safety|smoke|detector/.test(hint)
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-emerald-50 text-emerald-800';
+                    const rawStatus = item.status?.trim() ?? '';
+                    const hideStatus = !rawStatus || /^unknown$/i.test(rawStatus);
+                    const statusLabelClean = rawStatus.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+                    const statusTone = /^good|new|excellent$/i.test(rawStatus)
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : /^fair|aging|watch$/i.test(rawStatus)
+                        ? 'border-amber-200 bg-amber-50 text-amber-900'
+                        : /^poor|critical|replace$/i.test(rawStatus)
+                          ? 'border-rose-200 bg-rose-50 text-rose-800'
+                          : 'border-stone-200 bg-stone-50 text-stone-600';
+                    return (
+                      <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className="h-full">
+                        <button
+                          type="button"
+                          disabled={itemActionsDisabled}
+                          onClick={() => onItemAction(pickerAction.entityType ?? item.entityType, pickerAction.entityId ?? item.id, pickerAction.message, pickerAction.operationId, pickerAction.interactionType, ...declaredActionArgs(pickerAction))}
+                          className={cn(
+                            'group flex h-full w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 disabled:opacity-50',
+                            selected
+                              ? 'border-emerald-700 bg-emerald-50/40'
+                              : 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)] hover:-translate-y-0.5 hover:border-teal-400/80 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.12)]',
+                          )}
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <span aria-hidden="true" className={cn('inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', iconTone)}>
+                              <PickerIcon className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold tracking-[-0.01em] text-[#0F241D] group-hover:text-teal-800">{item.title}</p>
+                              {(visibleMeta.length > 0 || item.description) && (
+                                <p className="mt-0.5 truncate text-xs text-stone-500">{[...visibleMeta, item.description].filter(Boolean).join(' · ')}</p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {!hideStatus && (
+                              <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-semibold', statusTone)}>{statusLabelClean}</span>
+                            )}
+                            <ChevronRight className="h-4 w-4 text-stone-300 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-700" aria-hidden="true" />
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  }
+                  return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('border outline-offset-2', dense ? 'border-b-0 border-r-0 border-t-0 px-2 py-2' : 'rounded-2xl', dense && (overdueWorkItem ? 'border-l-4 border-l-rose-400 bg-rose-50/70' : sellHoldRentDriversList && impactLevel === 'HIGH' ? 'border-l-4 border-l-amber-400 bg-amber-50/30 py-2.5' : sellHoldRentDriversList ? 'border-l-4 border-l-teal-500/60 py-2.5' : 'border-l-0'), !dense && (presentation === 'COMPACT_LIST' ? 'px-3 py-2' : isCompactInlineRow ? 'px-3.5 py-2.5' : isCoverageGapItem || isPlantCareList ? 'px-3.5 py-2.5' : isOwnershipCostList || isServicePriceRadarList ? 'px-3 py-2.5' : 'p-4'), selected ? 'border-teal-600 bg-teal-50' : !dense && (isConfirmedGapItem || isPlantCareNowItem ? 'border-rose-200/85 border-l-4 border-l-rose-500 bg-gradient-to-br from-rose-50/35 via-white to-white shadow-2xs' : isUnclearGapItem || isPlantCareSoonItem ? 'border-amber-200/85 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-50/35 via-white to-white shadow-2xs' : isPlantCareRoutineItem ? 'border-emerald-200/85 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-50/30 via-white to-white shadow-2xs' : isEvidenceGapItem ? 'border-slate-200/90 border-l-4 border-l-sky-500 bg-slate-50/50' : presentation === 'COMPACT_LIST' && block.id !== 'ownership-cost-missing' ? 'border-transparent bg-white' : isCompactInlineRow ? 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)] hover:border-stone-300' : isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList ? 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)]' : 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)]'))}>
                     {dense ? <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3" data-dense-row-content="">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2" data-dense-primary-line="">

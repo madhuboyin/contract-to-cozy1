@@ -1080,15 +1080,12 @@ export function AdaptiveTableBlock({ block, renderAction, rowDetail }: { block: 
     );
   }
 
-  return <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-labelledby={`ask-table-${block.id}`}>
+  return <section className="rounded-2xl border border-stone-200/85 bg-white p-4 shadow-[0_4px_16px_-8px_rgba(15,36,29,0.06)] sm:p-5" aria-labelledby={`ask-table-${block.id}`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 id={`ask-table-${block.id}`} className="font-semibold text-slate-950">{block.title}</h3>
-        {block.description && <p className="mt-1 text-xs leading-5 text-slate-500">{block.description}</p>}
+        <h3 id={`ask-table-${block.id}`} className="text-sm font-semibold tracking-[-0.01em] text-[#0F241D] sm:text-base">{block.title}</h3>
+        {block.description && <p className="mt-1 text-xs leading-5 text-stone-500">{block.description}</p>}
       </div>
-      {decision.offersChoice && controls && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label={`View ${block.title}`}>
-        {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => <button key={mode} type="button" aria-pressed={preference === mode} onClick={() => setPreference(mode)} className={cn('min-h-9 rounded-lg px-2.5 text-xs font-semibold', preference === mode ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:bg-white')}>{mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}</button>)}
-      </div>}
     </div>
 
     {shownCount === 0 ? <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">No records are available for this result.</p> : <>
