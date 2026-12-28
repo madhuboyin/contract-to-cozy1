@@ -292,56 +292,218 @@ function HomeUpgradePlannerList({ block, disabled, onItemAction }: {
 }) {
   const activeSections = block.sections.filter((section) => section.id !== 'home-upgrade-manage-archived');
   const archived = block.sections.find((section) => section.id === 'home-upgrade-manage-archived');
+  const [selectedSystemId, setSelectedSystemId] = useState<string>(() => activeSections[0]?.id ?? 'all');
+  const visibleSections = activeSections.length > 1 && selectedSystemId !== 'all'
+    ? activeSections.filter((section) => section.id === selectedSystemId)
+    : activeSections;
+  const totalActive = activeSections.reduce((sum, section) => sum + section.items.length, 0);
   const run = (
     item: Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>['sections'][number]['items'][number],
     action: NonNullable<Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>['sections'][number]['items'][number]['actions']>[number],
   ) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action));
-  const optionRow = (item: (typeof activeSections)[number]['items'][number], archivedRow = false) => {
+
+  const optionCard = (item: (typeof activeSections)[number]['items'][number], archivedRow = false) => {
     const attributes = Object.fromEntries((item.attributes ?? []).map((attribute) => [attribute.label, attribute.value]));
+    const metrics = ['Upfront cost', 'Annual savings', 'Payback'].map((label) => ({
+      label,
+      value: attributes[label] ?? 'Not calculated',
+    }));
+    const allUncalculated = metrics.every((m) => /^not calculated/i.test(m.value) || m.value === '—');
     const actions = item.actions ?? [];
     const primary = actions.find((action) => action.style === 'PRIMARY') ?? actions[0];
     const overflow = actions.filter((action) => action !== primary);
+    const titleLower = item.title.toLowerCase();
+    const CardIcon = /wait|monitor/.test(titleLower)
+      ? CalendarDays
+      : /repair/.test(titleLower)
+        ? Wrench
+        : /hvac|furnace|heat/.test(titleLower)
+          ? Flame
+          : /water|plumb/.test(titleLower)
+            ? Droplets
+            : Home;
+    const iconTone = /wait|monitor/.test(titleLower)
+      ? 'bg-stone-100 text-stone-600'
+      : /repair/.test(titleLower)
+        ? 'bg-amber-50 text-amber-700'
+        : 'bg-emerald-50 text-emerald-800';
+    const rawStatus = item.status?.trim() ?? '';
+    const displayStatus = archivedRow
+      ? 'Archived'
+      : /out of date|failed/i.test(rawStatus)
+        ? rawStatus.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())
+        : /calculating|queued/i.test(rawStatus)
+          ? 'Calculating…'
+          : allUncalculated
+            ? 'Needs estimate'
+            : 'Calculated';
+    const statusTone = archivedRow
+      ? 'border-stone-200 bg-stone-100 text-stone-600'
+      : /out of date|failed/i.test(rawStatus)
+        ? 'border-amber-200 bg-amber-50 text-amber-900'
+        : /calculating|queued/i.test(rawStatus)
+          ? 'border-sky-200 bg-sky-50 text-sky-800'
+          : allUncalculated
+            ? 'border-stone-200 bg-stone-50 text-stone-600'
+            : 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    const nonRedundantMeta = item.meta.filter((entry) => {
+      const normalized = entry.trim().toLowerCase();
+      return normalized && !titleLower.includes(normalized.replace(/\s+component$/, ''));
+    });
+
     return (
-      <li key={item.id} data-ask-task-id={item.id} className="grid gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/70 lg:grid-cols-[minmax(13rem,1.5fr)_repeat(3,minmax(7rem,.7fr))_minmax(11rem,auto)] lg:items-center lg:px-5">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-semibold text-slate-950">{item.title}</p>
-            {item.status && <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', /out of date|failed/i.test(item.status) ? 'border-amber-200 bg-amber-50 text-amber-800' : /calculating|queued/i.test(item.status) ? 'border-sky-200 bg-sky-50 text-sky-800' : archivedRow ? 'border-slate-200 bg-slate-100 text-slate-600' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>{item.status}</span>}
+      <li key={item.id} data-ask-task-id={item.id} className="flex h-full flex-col justify-between rounded-2xl border border-stone-200/85 bg-white p-4 shadow-[0_2px_8px_rgba(15,36,29,0.03)] transition-all hover:border-stone-300 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.1)]">
+        <div>
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span aria-hidden="true" className={cn('inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', iconTone)}>
+                <CardIcon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold tracking-[-0.01em] text-[#0F241D]">{item.title}</p>
+                {nonRedundantMeta.length > 0 && <p className="mt-0.5 truncate text-xs text-stone-500">{nonRedundantMeta.join(' · ')}</p>}
+              </div>
+            </div>
+            <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold', statusTone)}>{displayStatus}</span>
           </div>
-          {item.meta.length > 0 && <p className="mt-1 text-xs text-slate-500">{item.meta.join(' · ')}</p>}
+
+          {allUncalculated ? (
+            <p className="mt-3 rounded-xl bg-stone-50/80 px-3 py-2 text-xs leading-5 text-stone-500">
+              Run an estimate to see upfront cost, annual savings, and payback.
+            </p>
+          ) : (
+            <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-stone-100 bg-stone-50/60 p-2.5">
+              {metrics.map((metric) => (
+                <div key={metric.label} className="min-w-0">
+                  <dt className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">{metric.label}</dt>
+                  <dd className={cn('mt-0.5 truncate text-xs font-semibold tabular-nums', /^not calculated/i.test(metric.value) ? 'font-normal text-stone-400' : 'text-[#0F241D]')}>
+                    {/^not calculated/i.test(metric.value) ? '—' : metric.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
-        {['Upfront cost', 'Annual savings', 'Payback'].map((label) => <div key={label} className="flex items-baseline justify-between gap-3 lg:block"><span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 lg:hidden">{label}</span><span className={cn('text-sm font-medium tabular-nums', attributes[label] === 'Not calculated' ? 'text-slate-400' : 'text-slate-800')}>{attributes[label] ?? '—'}</span></div>)}
-        {actions.length > 0 ? <div className="flex items-center justify-start gap-2 lg:justify-end">
-          {primary && <button type="button" disabled={disabled} onClick={() => run(item, primary)} className={itemActionClass(primary.style)}>{primary.label}</button>}
-          {overflow.length > 0 && <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild><button type="button" disabled={disabled} aria-label={`More actions for ${item.title}`} className="flex min-h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">More</button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              {overflow.map((action) => <DropdownMenuItem key={action.id} disabled={disabled} onSelect={() => run(item, action)} className="min-h-8 text-xs font-semibold text-slate-700">{action.label}</DropdownMenuItem>)}
-            </DropdownMenuContent>
-          </DropdownMenu>}
-        </div> : <span className="hidden text-right text-xs text-slate-400 lg:block">View only</span>}
+
+        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-stone-100 pt-3">
+          {actions.length > 0 ? (
+            <>
+              {primary && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => run(item, primary)}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:border-emerald-800 hover:bg-emerald-900 hover:text-white disabled:opacity-50"
+                >
+                  {primary.label === 'Calculate' ? 'Calculate estimate' : primary.label}
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+              {overflow.length > 0 && (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" disabled={disabled} aria-label={`More actions for ${item.title}`} className="inline-flex min-h-8 items-center rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50 disabled:opacity-50">
+                      More
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-44">
+                    {overflow.map((action) => (
+                      <DropdownMenuItem key={action.id} disabled={disabled} onSelect={() => run(item, action)} className="min-h-8 text-xs font-semibold text-stone-700">
+                        {action.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </>
+          ) : (
+            <span className="text-xs text-stone-400">View only</span>
+          )}
+        </div>
       </li>
     );
   };
+
   return (
-    <section className="w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm" data-home-upgrade-planner="">
-      <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-teal-50/40 px-4 py-4 sm:px-5">
+    <section className="w-full overflow-hidden rounded-2xl border border-stone-200/85 bg-white shadow-[0_6px_20px_-10px_rgba(15,36,29,0.08)]" data-home-upgrade-planner="">
+      <div className="border-b border-stone-100 px-4 py-4 sm:px-5">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div><h3 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg">{block.title}</h3>{block.description && <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">{block.description}</p>}</div>
-          <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">{activeSections.reduce((sum, section) => sum + section.items.length, 0)} active</span>
+          <div>
+            <h3 className="text-base font-semibold tracking-[-0.015em] text-[#0F241D] sm:text-lg">{block.title}</h3>
+            {block.description && <p className="mt-1 max-w-3xl text-xs leading-5 text-stone-500">{block.description}</p>}
+          </div>
+          <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-stone-600">
+            {totalActive} active
+          </span>
         </div>
+
+        {activeSections.length > 1 && (
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter upgrade options by system">
+            {activeSections.map((section) => {
+              const active = selectedSystemId === section.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedSystemId(section.id)}
+                  className={cn(
+                    'min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                    active
+                      ? 'border-[#0F241D] bg-[#0F241D] text-white'
+                      : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-950',
+                  )}
+                >
+                  {section.title} <span className={cn('ml-0.5 tabular-nums', active ? 'text-emerald-200' : 'text-stone-400')}>{section.count}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedSystemId === 'all'}
+              onClick={() => setSelectedSystemId('all')}
+              className={cn(
+                'min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                selectedSystemId === 'all'
+                  ? 'border-[#0F241D] bg-[#0F241D] text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-950',
+              )}
+            >
+              All <span className={cn('ml-0.5 tabular-nums', selectedSystemId === 'all' ? 'text-emerald-200' : 'text-stone-400')}>{totalActive}</span>
+            </button>
+          </div>
+        )}
       </div>
-      <div className="divide-y divide-slate-200">
-        {activeSections.map((section) => <section key={section.id} aria-labelledby={`${section.id}-title`}>
-          <div className="flex items-center justify-between bg-slate-50/60 px-4 py-2.5 sm:px-5"><h4 id={`${section.id}-title`} className="text-xs font-bold uppercase tracking-wider text-slate-700">{section.title}</h4><span className="text-xs font-semibold text-slate-500">{section.count} {section.count === 1 ? 'option' : 'options'}</span></div>
-          <div className="hidden grid-cols-[minmax(13rem,1.5fr)_repeat(3,minmax(7rem,.7fr))_minmax(11rem,auto)] gap-3 border-y border-slate-100 px-5 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 lg:grid"><span>Option</span><span>Upfront cost</span><span>Annual savings</span><span>Payback</span><span className="text-right">Actions</span></div>
-          <ul className="divide-y divide-slate-100">{section.items.map((item) => optionRow(item))}</ul>
-        </section>)}
+
+      <div className="divide-y divide-stone-100 p-4 sm:p-5">
+        {visibleSections.map((section) => (
+          <section key={section.id} aria-labelledby={`${section.id}-title`} className="py-2 first:pt-0 last:pb-0">
+            {(selectedSystemId === 'all' || activeSections.length === 1) && (
+              <div className="mb-3 flex items-center justify-between">
+                <h4 id={`${section.id}-title`} className="text-xs font-bold uppercase tracking-[0.12em] text-stone-500">{section.title}</h4>
+                <span className="text-xs font-medium text-stone-400">{section.count} {section.count === 1 ? 'option' : 'options'}</span>
+              </div>
+            )}
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {section.items.map((item) => optionCard(item))}
+            </ul>
+          </section>
+        ))}
       </div>
-      {archived && <details className="border-t border-slate-200 bg-slate-50/40">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:px-5"><span>Archived options</span><span className="text-xs font-medium text-slate-500">{archived.count} · Show</span></summary>
-        <ul className="divide-y divide-slate-100 border-t border-slate-200 bg-white">{archived.items.map((item) => optionRow(item, true))}</ul>
-      </details>}
+
+      {archived && (
+        <details className="border-t border-stone-100 bg-stone-50/50">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 sm:px-5">
+            <span>Archived options</span>
+            <span className="font-medium text-stone-400">{archived.count} · Show</span>
+          </summary>
+          <ul className="grid grid-cols-1 gap-3 border-t border-stone-100 bg-white p-4 md:grid-cols-2 sm:p-5">
+            {archived.items.map((item) => optionCard(item, true))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
