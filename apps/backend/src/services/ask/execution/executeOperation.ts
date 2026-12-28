@@ -522,10 +522,13 @@ export function launchDeclaredOperation(execution: { operationId: string | null;
 
 // A refresh is not a new question: it must never replace an answer the homeowner already has with "which request did you
 // mean?", which they did not ask and cannot meaningfully answer on a card they only watched change.
-export function refreshWouldDowngradeAnswer(priorStatus: string, refreshed: { status: string; reasonCode?: string | null }): boolean {
-  return ['ANSWERED', 'COMPLETED', 'READY_WITH_LIMITATIONS'].includes(priorStatus)
-    && refreshed.status === 'NEEDS_CLARIFICATION'
-    && Boolean(refreshed.reasonCode?.startsWith('ASK_ANSWER_RELEVANCE_'));
+export function refreshWouldDowngradeAnswer(priorStatus: string, refreshed: { status: string; reasonCode?: string | null }, priorReasonCode?: string | null): boolean {
+  if (!['ANSWERED', 'COMPLETED', 'READY_WITH_LIMITATIONS'].includes(priorStatus)) return false;
+  if (refreshed.status === 'NEEDS_CLARIFICATION' && Boolean(refreshed.reasonCode?.startsWith('ASK_ANSWER_RELEVANCE_'))) return true;
+  // Browser run 2026-12-28 (SL-03): "What home actions need attention before listing?" showed 42 Home Actions live; after re-login the refreshed turn read
+  // "I'm not sure that answers your question". A refresh that only fails to re-confirm relevance keeps the answer already shown, unless that answer was
+  // itself the unverified one.
+  return refreshed.reasonCode === 'ASK_ANSWER_UNVERIFIED_NO_ALTERNATIVE' && priorReasonCode !== 'ASK_ANSWER_UNVERIFIED_NO_ALTERNATIVE';
 }
 
 export function refreshPresentationIsCompatible(
@@ -574,7 +577,7 @@ export async function refreshAskExecutionDetailed(userId: string, executionId: s
   // Refresh button, the automatic post-mutation refresh (MAINT-005), and
   // the Ask-workspace return-trip revalidation after a Maintenance edit.
   const result = await executeOperation({ userId, sessionId: execution.sessionId, executionId: execution.id, message: execution.message, propertyId: execution.propertyId, operation, launchContext: refreshLaunchContext(execution), deferSemanticValidation: launchDeclaredOperation(execution) });
-  if (refreshWouldDowngradeAnswer(execution.status, result)) return { response: mapPersistedExecution(execution, await propertySummary(execution.propertyId)), refreshed: false };
+  if (refreshWouldDowngradeAnswer(execution.status, result, execution.reasonCode)) return { response: mapPersistedExecution(execution, await propertySummary(execution.propertyId)), refreshed: false };
   // RES-001/RES-003/MAINT-003: refreshing a result does not change which
   // result it continues, nor what it originally answered -- both are
   // preserved from whatever this row already had via the one shared

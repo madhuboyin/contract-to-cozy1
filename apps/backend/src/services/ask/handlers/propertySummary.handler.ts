@@ -191,7 +191,40 @@ export function recordOverviewDirections(attention: boolean) {
   ];
 }
 
+/**
+ * Browser run 2026-12-28 (BD-17): "Is the home wheelchair accessible?" got a clarification offering habits or the timeline. The home record holds no
+ * accessibility facts, so the answer says that plainly and lists only what is recorded that bears on it: which rooms are on the entry level.
+ */
+export const HOME_ACCESSIBILITY_QUESTION = /\b(?:wheel ?chair|accessib(?:le|ility)|ada(?:\s+compliant)?|step[- ]free|no[- ]step|mobility|walker|ramps?|grab bars?|aging in place)\b/i;
+
+export function homeAccessibilityAnswer(rooms: ReadonlyArray<{ name: string; type: string | null; floorLevel: number | null }>): AskOperationResult {
+  const levels = [...new Set(rooms.map((room) => room.floorLevel).filter((level): level is number => typeof level === 'number' && level >= 0))].sort((a, b) => a - b);
+  const entryLevel = levels.length ? levels[0] : null;
+  const onEntry = entryLevel === null ? [] : rooms.filter((room) => room.floorLevel === entryLevel);
+  const has = (type: string) => onEntry.some((room) => room.type === type);
+  const facts: Array<{ label: string; body: string }> = entryLevel === null ? [] : [
+    { label: `Rooms on level ${entryLevel}`, body: (() => { const list = onEntry.map((room) => room.name).join(', '); return list.length > 230 ? `${list.slice(0, 229).trimEnd()}…` : list; })() },
+    { label: 'Bedroom on that level', body: has('BEDROOM') ? 'Yes' : 'None recorded' },
+    { label: 'Bathroom on that level', body: has('BATHROOM') ? 'Yes' : 'None recorded' },
+  ];
+  return {
+    status: 'READY_WITH_LIMITATIONS', reasonCode: 'HOME_ACCESSIBILITY_NOT_RECORDED',
+    blocks: [{
+      type: 'SUMMARY', id: 'home-accessibility',
+      title: 'Wheelchair accessibility isn’t recorded for this home',
+      body: `Your home record has no accessibility details, such as step-free entrances, doorway widths, ramps or grab bars, so I can’t say whether the home is wheelchair accessible.${entryLevel === null ? ' No room has a floor level recorded either.' : ` What is recorded: the rooms on level ${entryLevel}, listed below.`} An accessibility specialist or occupational therapist can assess the home in person.`,
+      ...(facts.length ? { bullets: facts } : {}), tone: 'DEFAULT', actions: [],
+    }],
+    suggestions: ['Find an accessibility contractor near me', 'Show my rooms'],
+  };
+}
+
 async function propertySummaryResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
+  if (HOME_ACCESSIBILITY_QUESTION.test(message)) {
+    await ensurePropertyAccess(userId, propertyId);
+    const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, select: { name: true, type: true, floorLevel: true }, orderBy: [{ floorLevel: 'asc' }, { name: 'asc' }], take: 100 });
+    return homeAccessibilityAnswer(rooms.map((room) => ({ name: room.name, type: room.type ? String(room.type) : null, floorLevel: room.floorLevel })));
+  }
   const completenessFocus = isPropertyCompletenessRequest(message);
   const roomFocus = isRoomSummaryRequest(message);
   const completeRecordFocus = isCompleteHomeRecordRequest(message);

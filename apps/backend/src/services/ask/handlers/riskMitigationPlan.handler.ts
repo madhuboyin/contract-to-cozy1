@@ -1,5 +1,6 @@
 // "What loss-prevention work matters most?" in Ask: a read of the Risk Premium Optimizer's saved loss-prevention plan (the desktop Coverage & Premium Review
-// "Reduce loss risk" tab), ranked by the premium driver each step addresses and then by readiness to act. Read-only: it never prepares or changes a plan.
+// "Reduce loss risk" tab), ranked by the premium driver each step addresses and then by readiness to act. It prepares the plan only when none exists yet
+// (2026-12-28); it never changes a plan or a step.
 // The optimizer's read service serves the home's primary owner only (it holds the premium, deductible and cash buffer), and Ask says so for anyone else.
 // A step is loss-prevention work, not a savings promise: a carrier credit is shown only as the plan records it.
 import { prisma } from '../../../lib/prisma';
@@ -37,9 +38,28 @@ export async function riskMitigationPlanResult(userId: string, propertyId: strin
     };
     throw error;
   }
+  // Browser run 2026-12-28 (PM-18): with no plan yet the answer said preparing one was not available in Ask, a dead end. The plan is a deterministic
+  // analysis of the policy and home details (no model call), so it is prepared here on first read, as the desktop "Run" does, and then read back.
+  if (!latest.exists) {
+    try {
+      await optimizer.run(propertyId, userId);
+      latest = await optimizer.getLatest(propertyId, userId);
+    } catch (error) {
+      const code = (error as { code?: unknown })?.code;
+      if (code === 'ACTIVE_POLICY_OR_PREMIUM_REQUIRED') return {
+        status: 'READY_WITH_LIMITATIONS', reasonCode: 'RISK_PLAN_POLICY_REQUIRED', suggestions: ['Add my insurance policy'],
+        blocks: [{ type: 'SUMMARY', id: 'risk-plan-policy-required', title: 'Add your insurance policy to prepare a loss-prevention plan', body: 'The plan is built from your active homeowners policy (premium and deductible) and the home’s details. No active policy is recorded, so there is nothing to rank yet. That is not the same as having nothing to do.', tone: 'CAUTION', actions: [] }, BOUNDARY],
+      };
+      if (code === 'COVERAGE_CONFLICT_REVIEW_REQUIRED') return {
+        status: 'READY_WITH_LIMITATIONS', reasonCode: 'RISK_PLAN_COVERAGE_CONFLICT', suggestions: [],
+        blocks: [{ type: 'SUMMARY', id: 'risk-plan-conflict', title: 'A coverage detail needs to be resolved first', body: 'A newly added policy or warranty record disagrees with one you confirmed, so the plan is held until that is resolved. Your coverage review shows which one.', tone: 'CAUTION', actions: [seeReview] }, BOUNDARY],
+      };
+      throw error;
+    }
+  }
   if (!latest.exists) return {
     status: 'READY_WITH_LIMITATIONS', reasonCode: 'RISK_PLAN_NOT_PREPARED', suggestions: [],
-    blocks: [{ type: 'SUMMARY', id: 'risk-plan-none', title: 'No loss-prevention plan has been prepared for this home yet', body: 'The plan is prepared from your insurance policy and the home’s details. Preparing it is not currently available in Ask, so there is nothing to rank yet. That is not the same as having nothing to do.', tone: 'DEFAULT', actions: [] }, BOUNDARY],
+    blocks: [{ type: 'SUMMARY', id: 'risk-plan-none', title: 'No loss-prevention plan has been prepared for this home yet', body: 'The plan is prepared from your insurance policy and the home’s details, and it could not be prepared just now, so there is nothing to rank yet. Ask again in a moment. That is not the same as having nothing to do.', tone: 'DEFAULT', actions: [] }, BOUNDARY],
   };
   const analysis = latest.analysis as unknown as { status: string; computedAt: string; summary?: string; premiumDrivers: RiskDriverInput[]; planItems: RiskPlanItemInput[]; planRebuildRequired?: boolean };
   const drivers = analysis.premiumDrivers ?? [];

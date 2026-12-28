@@ -73,12 +73,15 @@ test('a row says what, why, which driver, what it costs, who can do it and what 
   assert.equal(plan.riskPlanRows([item({ estimatedCost: null, targetPeril: null })], [], money)[0].meta.some((entry) => /About/.test(entry)), false);
 });
 
-function withData({ primary = true, latest, error } = {}) {
-  const saved = { p: prisma.property, g: RiskPremiumOptimizerService.prototype.getLatest, a: propertyAccess.resolvePropertyAccess };
+function withData({ primary = true, latest, error, afterRun, runError } = {}) {
+  const saved = { p: prisma.property, g: RiskPremiumOptimizerService.prototype.getLatest, a: propertyAccess.resolvePropertyAccess, r: RiskPremiumOptimizerService.prototype.run };
+  // Browser run 2026-12-28 (PM-18): with no plan the read prepares one (run) and reads it back; afterRun is what getLatest returns after that.
+  let ran = false;
+  RiskPremiumOptimizerService.prototype.run = async function () { if (runError) throw runError; ran = true; return {}; };
   prisma.property = { findFirst: async () => (primary ? { id: 'prop-1' } : null) };
   propertyAccess.resolvePropertyAccess = async () => ({ role: primary ? 'OWNER' : 'VIEWER', userId: 'user-1', propertyId: 'prop-1' });
-  RiskPremiumOptimizerService.prototype.getLatest = async function () { if (error) throw error; return latest; };
-  return () => { prisma.property = saved.p; RiskPremiumOptimizerService.prototype.getLatest = saved.g; propertyAccess.resolvePropertyAccess = saved.a; };
+  RiskPremiumOptimizerService.prototype.getLatest = async function () { if (error) throw error; return ran && afterRun ? afterRun : latest; };
+  return () => { prisma.property = saved.p; RiskPremiumOptimizerService.prototype.getLatest = saved.g; RiskPremiumOptimizerService.prototype.run = saved.r; propertyAccess.resolvePropertyAccess = saved.a; };
 }
 const analysis = (over = {}) => ({ exists: true, analysis: { status: 'READY', computedAt: '2026-10-01T00:00:00.000Z', summary: 'Two perils drive your premium.', premiumDrivers: [driver()], planItems: [item({ id: 'a', title: 'Inspect the roof' }), item({ id: 'b', title: 'Clear gutters', targetPeril: 'WATER', priority: 'LOW', professionalHelpLevel: 'DIY_ALLOWED' })], ...over } });
 
@@ -110,10 +113,15 @@ test('every other state is stated plainly: not the primary owner, nothing prepar
     const blocked = await riskMitigationPlanResult('user-1', 'prop-1');
     assert.equal(blocked.reasonCode, 'RISK_PLAN_PRIMARY_OWNER_ONLY');
     assert.equal(JSON.stringify(blocked).includes('Inspect the roof'), false, 'nothing from the plan is shown');
-    restore(); restore = withData({ latest: { exists: false } });
+    // PM-18: no plan yet is prepared on first read; with no active policy the answer says what is needed, never "not available in Ask".
+    restore(); restore = withData({ latest: { exists: false }, afterRun: analysis() });
+    const prepared = await riskMitigationPlanResult('user-1', 'prop-1');
+    assert.equal(prepared.blocks[0].title, 'Inspect the roof comes first');
+    restore(); restore = withData({ latest: { exists: false }, runError: Object.assign(new Error('Add an active property insurance policy'), { code: 'ACTIVE_POLICY_OR_PREMIUM_REQUIRED' }) });
     const none = await riskMitigationPlanResult('user-1', 'prop-1');
-    assert.equal(none.reasonCode, 'RISK_PLAN_NOT_PREPARED');
-    assert.match(none.blocks[0].body, /not currently available in Ask.*not the same as having nothing to do/);
+    assert.equal(none.reasonCode, 'RISK_PLAN_POLICY_REQUIRED');
+    assert.match(none.blocks[0].body, /No active policy is recorded.*not the same as having nothing to do/);
+    assert.doesNotMatch(JSON.stringify(none), /not currently available in Ask/);
     restore(); restore = withData({ error: Object.assign(new Error('Resolve conflicting coverage records before using them for this decision.'), { code: 'COVERAGE_CONFLICT_REVIEW_REQUIRED' }) });
     const conflict = await riskMitigationPlanResult('user-1', 'prop-1');
     assert.equal(conflict.reasonCode, 'RISK_PLAN_COVERAGE_CONFLICT');

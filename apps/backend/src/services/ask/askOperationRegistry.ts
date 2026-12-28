@@ -1874,6 +1874,10 @@ const typedTimelineEventAddPattern = /^\s*(?:please\s+)?(?:add|log|record|create
 const typedMaterialSpecAddPattern = /^\s*(?:please\s+)?(?:add|record|log|save|create)\s+(?:a\s+|an\s+|new\s+)?(?:material(?:\s+spec)?|paint(?:\s+color)?|finish|tile|flooring|countertop)\b/i;
 const inventoryCategoryListPattern = /^\s*(?:show|list|see|view)\s+(?:me\s+)?(?:all\s+)?(?:my|our|the)\s+(?:hvac|heating|cooling|plumbing|electrical|safety|roof(?:ing)?|exterior|smart home)\s+(?:equipment|items?|systems?|appliances?|stuff|things|gear)\s*[.?!]?\s*$/i;
 const inventoryItemLocationPattern = new RegExp(`^\\s*where(?:'s|’s| is| are)\\s+(?:my|our|the)\\s+${INVENTORY_ITEM_NOUNS}s?\\s*[.?!]?\\s*$`, 'i');
+const documentEarlierVersionPattern = /\b(?:previous|prior|older|earlier|old|last)\s+(?:versions?|copy|copies)\s+of\s+(?:my|our|the)\s+(?:[a-z0-9-]+\s+){0,3}(?:manuals?|owner'?s manuals?|user guides?|documents?|records?|receipts?|invoices?|reports?|files?|contracts?|deeds?|guides?)\b|\bversion history\b.{0,20}\b(?:manuals?|documents?|records?|receipts?|invoices?|reports?|files?)\b/i;
+// Browser run 2026-12-28 (BD-17): a question about whether the home itself is accessible is answered from the home record (PROPERTY_SUMMARY).
+const utilityPriceWhatIfPattern = /\b(?:what if|what happens if|if|suppose|assuming)\b.{0,40}\b(?:electric(?:ity|al)?|power|utility|utilities|energy|natural gas|gas|water)\b.{0,30}\b(?:prices?|rates?|bills?|costs?)\b.{0,30}\b(?:increase[sd]?|rise[sn]?|rose|go(?:es)? up|went up|jump(?:s|ed)?|climb(?:s|ed)?|double[sd]?)\b/i;
+const homeAccessibilityQuestionPattern = /^(?!.*\b(?:renovat\w*|remodel\w*|upgrade\w*|grants?|contractors?|install\w*|add(?:ing)?|build\w*|cost\w*|quotes?|providers?|near me)\b).*(?:\bwheel ?chair\b|\b(?:home|house|property|place)\b.{0,25}\b(?:accessible|accessibility|ada[- ]compliant|step[- ]free)\b|\b(?:accessible|accessibility)\b.{0,25}\b(?:home|house|property)\b)/i;
 const itemDocumentQuestionPattern = /\b(?:do (?:i|we) have|have (?:i|we) got|is there|are there|show(?: me)?|find|open|get)\b.{0,15}\b(?:an?\s+|the\s+|any\s+|my\s+)?(?:manuals?|owner'?s manuals?|user (?:guides?|manuals?)|receipts?|invoices?)\b.{0,10}\b(?:for|of|on)\s+(?:my|our|the)\b/i;
 const itemCoveredQuestionPattern = new RegExp(`\\b(?:my|our|the)\\s+${INVENTORY_ITEM_NOUNS}\\b.{0,40}\\b(?:covered|under (?:a )?warranty)\\b|\\b(?:is|are)\\s+(?:it|my|our|the)\\b.{0,30}\\bcovered\\b.{0,20}\\b(?:my|our|the)?\\s*${INVENTORY_ITEM_NOUNS}\\b`, 'i');
 
@@ -2244,6 +2248,11 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (applianceEndOfLifePattern.test(message) && !applianceFailureRiskOtherIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('APPLIANCE_FAILURE_RISK', 0.96, 'DET_APPLIANCE_FAILURE_RISK_03');
   if ((inventoryEmptyRoomsPattern.test(message) || inventoryCategoryListPattern.test(message) || inventoryItemLocationPattern.test(message) || INVENTORY_VALUE_QUESTION.test(message)) && !explicitCapabilityPattern.test(message)) return resolved('INVENTORY_LOOKUP', 0.96, 'DET_INVENTORY_LOOKUP_15');
   if (itemDocumentQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DOCUMENT_LOOKUP', 0.95, 'DET_DOCUMENT_LOOKUP_02');
+  // Browser run 2026-12-28 (CD-09): a utility price what-if is sized against the home's recorded utilities in ownership costs.
+  if (utilityPriceWhatIfPattern.test(message) && /\d\s*(?:%|percent)|\bdouble/i.test(message) && !explicitCapabilityPattern.test(message)) return resolved('OWNERSHIP_COSTS', 0.94, 'DET_OWNERSHIP_COSTS_03');
+  if (homeAccessibilityQuestionPattern.test(message)) return resolved('PROPERTY_SUMMARY', 0.95, 'DET_PROPERTY_SUMMARY_05');
+  // Browser run 2026-12-28 (SU-76): an earlier version of a named document is a Home Records version read, not an HVAC decision outcome.
+  if (documentEarlierVersionPattern.test(message) && !explicitCapabilityPattern.test(message)) return resolved('DOCUMENT_LOOKUP', 0.95, 'DET_DOCUMENT_LOOKUP_03');
   if (itemCoveredQuestionPattern.test(message) && !/\b(?:insurance|insured|polic(?:y|ies)|claims?|recalls?)\b/i.test(message) && !explicitCapabilityPattern.test(message)) return resolved('WARRANTY_LOOKUP', 0.96, 'DET_WARRANTY_LOOKUP_02');
   if ((insurancePolicyCountPattern.test(message) || insurancePolicyExpiryPattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('DATA_POINT_READ', 0.98, 'DET_DATA_POINT_READ_07');

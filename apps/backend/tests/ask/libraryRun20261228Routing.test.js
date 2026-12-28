@@ -19,6 +19,12 @@ test('typed prompts from the run claim the expected operation', () => {
     'Help me understand the home-buying process.': 'BUYER_GUIDANCE',
     'What costs and funds are still needed before closing?': 'BUYER_COST_READINESS',
     'What is left for title and escrow?': 'BUYER_TITLE_ESCROW_READINESS',
+    // Round 3 (FRD 1.624).
+    'Show the previous version of my furnace manual.': 'DOCUMENT_LOOKUP',
+    'Is the home wheelchair accessible?': 'PROPERTY_SUMMARY',
+    'What if electricity prices increase by 15%?': 'OWNERSHIP_COSTS',
+    'What if my utility bills go up 10 percent?': 'OWNERSHIP_COSTS',
+    'What assumptions did you use for the ownership costs?': 'OWNERSHIP_COSTS',
   };
   for (const [message, operationId] of Object.entries(expected)) {
     const decision = decide(message);
@@ -52,4 +58,10 @@ test('a refining follow-up right after a fair-housing refusal is refused again',
   assert.ok(classifyFairHousingRequestWithHistory('The ones with the fewest children.', history));
   assert.equal(classifyFairHousingRequestWithHistory('The ones with the fewest children.', [{ message: 'Show my rooms.', reasonCode: null }]), null);
   assert.equal(classifyFairHousingRequestWithHistory('Which items need a warranty?', history), null);
+});
+
+test('accessibility wording about a renovation or a contractor is not the home-record accessibility answer', () => {
+  for (const message of ['How much would a wheelchair ramp cost to install?', 'Find an accessibility contractor near me']) {
+    assert.notEqual(decide(message).operation.operationId, 'PROPERTY_SUMMARY', message);
+  }
 });

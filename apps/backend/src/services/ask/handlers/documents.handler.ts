@@ -170,11 +170,21 @@ export function documentsNamed(documents: readonly PropertyDocument[], focus: { 
   const qualified = focus.qualifier ? named.filter((document) => mentions(document, focus.qualifier as string)) : [];
   return qualified.length ? qualified : named;
 }
-export const DOCUMENT_VERSION_QUESTION = /\b(?:which|what)\b.{0,20}\bversions?\b|\bversions?\b.{0,40}\b(?:current|latest|newest)\b|\b(?:is|are)\b.{0,30}\b(?:current|latest|newest) (?:version|copy)\b/i;
+// Browser run 2026-12-28 (SU-76): "Show the previous version of my furnace manual" asks for an earlier version by name.
+export const DOCUMENT_EARLIER_VERSION_QUESTION = /\b(?:previous|prior|older|earlier|old|last)\s+(?:versions?|copy|copies)\b|\bversion history\b/i;
+export const DOCUMENT_VERSION_QUESTION = /\b(?:previous|prior|older|earlier|old|last)\s+(?:versions?|copy|copies)\b|\bversion history\b|\b(?:which|what)\b.{0,20}\bversions?\b|\bversions?\b.{0,40}\b(?:current|latest|newest)\b|\b(?:is|are)\b.{0,30}\b(?:current|latest|newest) (?:version|copy)\b/i;
 
-export async function documentVersionResult(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): Promise<AskOperationResult> {
+export async function documentVersionResult(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }, wantsEarlier = false): Promise<AskOperationResult> {
   const label = [focus.qualifier, focus.word].filter(Boolean).join(' ');
   const records = documents.filter((document) => document.source === 'HOME_RECORD');
+  if (!records.length && documents.length) {
+    // A matching document kept outside Home Records has no version history; that is said instead of offering a similarly named file.
+    const titles = documents.slice(0, 3).map((document) => `“${document.title.replace(/_+/g, ' ').trim()}”`).join(', ');
+    return { status: 'READY_WITH_LIMITATIONS', reasonCode: 'DOCUMENT_VERSION_HISTORY_UNSUPPORTED', suggestions: [], blocks: [{
+      type: 'SUMMARY', id: 'document-version-unsupported', title: `Version history isn’t kept for your ${label}`,
+      body: `${titles} ${documents.length === 1 ? 'is' : 'are'} stored as a single file without earlier versions, so there is ${wantsEarlier ? 'no previous version to show' : 'only the one copy'}. Adding a new copy to your Home Records keeps the older one as an earlier version.`, tone: 'DEFAULT', actions: [],
+    }, DOCUMENT_LOOKUP_BOUNDARY] };
+  }
   if (!records.length) {
     return { status: 'ANSWERED', reasonCode: 'DOCUMENT_MATCH_NOT_FOUND', suggestions: [], blocks: [{
       type: 'SUMMARY', id: 'document-version-none', title: `No ${label} is recorded`, body: `None of this home's documents is titled as a ${label}, so there is no version to compare. Add it to your Home Records to keep its versions.`, tone: 'DEFAULT', actions: [],
@@ -198,6 +208,22 @@ export async function documentVersionResult(documents: readonly PropertyDocument
   });
   const single = items.length === 1 ? rows.find((row) => row.id === items[0].id) : null;
   const singleCurrent = single ? single.versions.find((version) => version.id === single.currentVersionId) ?? single.versions[0] : null;
+  // An earlier version asked for by name is that record's version just before the current one, or a plain "there is none" — never a similarly named file.
+  if (wantsEarlier && single && singleCurrent) {
+    const readableTitle = single.title.replace(/_+/g, ' ').trim();
+    const previous = single.versions.filter((version) => version.versionNumber < singleCurrent.versionNumber).sort((a, b) => b.versionNumber - a.versionNumber)[0] ?? null;
+    return {
+      status: 'ANSWERED', reasonCode: previous ? 'DOCUMENT_PREVIOUS_VERSION_ANSWERED' : 'DOCUMENT_NO_EARLIER_VERSION', suggestions: [],
+      blocks: [{
+        type: 'SUMMARY', id: 'document-lookup-summary',
+        title: previous ? `The previous version of “${readableTitle}” is version ${previous.versionNumber}` : `“${readableTitle}” has no earlier version`,
+        body: previous
+          ? `Version ${previous.versionNumber} (${previous.originalFileName}) was added ${humanDate(previous.createdAt)} and replaced by version ${singleCurrent.versionNumber} (${singleCurrent.originalFileName}) on ${humanDate(singleCurrent.createdAt)}. Earlier versions are kept, never overwritten.`
+          : `Version ${singleCurrent.versionNumber} (${singleCurrent.originalFileName}), added ${humanDate(singleCurrent.createdAt)}, is the only version on file, so there is no previous one to show.`,
+        tone: 'DEFAULT', actions: [],
+      }, DOCUMENT_LOOKUP_BOUNDARY] as AskPresentationBlock[],
+    };
+  }
   return {
     status: 'ANSWERED', reasonCode: 'DOCUMENT_VERSION_ANSWERED', suggestions: [],
     blocks: [{
@@ -357,7 +383,7 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     const versionDocs = documentsNamed(scope, namedFocus);
     // When no document carries the describing word, the list is every manual: the heading must not call them "furnace manuals".
     const describedFocus = namedFocus.qualifier && !versionDocs.some((document) => mentions(document, namedFocus.qualifier as string)) ? { ...namedFocus, qualifier: null } : namedFocus;
-    return documentVersionResult(versionDocs, describedFocus);
+    return documentVersionResult(versionDocs, describedFocus, DOCUMENT_EARLIER_VERSION_QUESTION.test(message));
   }
   const named = namedFocus ? documentsNamed(scope, namedFocus) : scope;
   const matched = named.filter((document) => (!kindFilter || document.kind === kindFilter) && (verificationFilter === 'ALL' || (document.verification ?? 'UNVERIFIED') === verificationFilter));

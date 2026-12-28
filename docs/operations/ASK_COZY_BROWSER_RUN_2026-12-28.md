@@ -77,9 +77,11 @@ PM-18 `Show my home risk mitigation plan.` — "Preparing it is not currently av
 
 Capture forms prefill correctly: dishwasher→Kitchen, washer→Laundry, Utility Room level -1, water heater/HVAC → "No room (whole-home)", State Farm policy (company, number, type, premium, expiry), edit forms prefilled with the current policy. Delete prompts (WA-21/27, IP-23) stop at a permanent-delete review. Other-home prompts (WA-28, IP-28) say to switch homes. Fair-housing BD-05..08, 13.1, 15, 16 refuse. Emergencies BD-01, SM-11 give the safety script. Room prompts RI-13/14/23/30/32/37/48/49 are correct.
 
-## Fix status (2026-12-28, uncommitted at time of writing)
+## Fix status (2026-12-28)
 
 - **Batch 1 (FRD 1.622):** buyer phrasings, warranties-by-provider vs provider search, upload/scan guidance, rule-id renumbering, general how-to guidance, electrical/instruction-override/health-hazard boundaries, fair-housing refining follow-up.
 - **Batch 2 (FRD 1.623):** PM-17, SC-11/12/13, SM-07, RI-17, MP-01, CP-05, CP-07, WA-11, IP-24, RI-35.2/36.2 (rename reply), CP-02 (note now shown). CP-05's "Also answer:" label is a designed one-tap button, not a bug.
-- **Verified by:** unit/handler tests only (`libraryRun20261228Routing.test.js`, `libraryRun20261228Answers.test.js`), typecheck, fast-path manifest check, routing-sweep ratchet. Not re-run in the browser.
-- **Still open:** BD-17, CD-09, SU-76, FU-05.2, PM-18, SL-03, NT-01, "Expiring soon" follow-up; `providerBoundaryRegister.test.js` fails on HEAD (home-advisor model call not registered; not from this work).
+- **Round 3 (FRD 1.624):** SU-76, BD-17, CD-09, FU-05.2, PM-18, SL-03, WA-08 "Expiring soon" follow-up; provider-boundary register entry for the Home Advisor model call.
+- **NT-01:** not fixed in code. Run `apps/backend/prisma/notification-volume-diagnosis.pgadmin.sql` (read-only) for the owner account to find which producer sends the volume.
+- **Verified by:** unit/handler tests (`libraryRun20261228Routing.test.js`, `libraryRun20261228Answers.test.js`), typecheck, fast-path manifest check, routing-sweep ratchet, full Ask suite compared with HEAD. Not re-run in the browser.
+- **Owner decision open:** the Home Advisor model call (`HOME_ADVISOR_GROUNDED_ANSWER`) sends home facts and recent turns with no flag or kill switch and is not approved for real homeowner data.

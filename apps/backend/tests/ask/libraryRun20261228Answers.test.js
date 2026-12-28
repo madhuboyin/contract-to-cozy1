@@ -82,3 +82,74 @@ test('CP-02: "and estimate what it may cost" is its own part, so the declined-co
   const { splitQuestionClauses } = require('../../src/services/ask/support/alsoAnswer.ts');
   assert.deepEqual(splitQuestionClauses('Show overdue maintenance and estimate what it may cost.'), ['Show overdue maintenance', 'estimate what it may cost']);
 });
+
+// ---- Round 3: the items left open after batch 2 ----------------------------------------------------------------------------
+
+test('CD-09: a utility price what-if is sized against recorded utilities, with its assumptions, or says none are recorded', () => {
+  const { utilityPriceChange, utilityPriceWhatIfAnswer } = require('../../src/services/ask/handlers/savingsOwnership.handler.ts');
+  assert.deepEqual(utilityPriceChange('What if electricity prices increase by 15%?'), { percent: 15, fuel: 'electricity' });
+  assert.deepEqual(utilityPriceChange('What if my utility bills go up 10 percent?'), { percent: 10, fuel: 'utility' });
+  assert.equal(utilityPriceChange('What are my utility costs?'), null);
+  const answer = utilityPriceWhatIfAnswer({ percent: 15, fuel: 'electricity' }, { label: 'Utilities', amountCents: 360000, amountKind: 'CONFIRMED' });
+  assert.match(answer.blocks[0].title, /15% rise in electricity prices would add about \$540 a year/);
+  assert.ok(answer.blocks[0].bullets.some((bullet) => /same amount/.test(bullet.body)));
+  assert.ok(answer.blocks[0].bullets.some((bullet) => /not split by electricity/.test(bullet.body)));
+  const none = utilityPriceWhatIfAnswer({ percent: 15, fuel: 'electricity' }, null);
+  assert.equal(none.reasonCode, 'UTILITY_PRICE_WHAT_IF_NO_UTILITIES');
+});
+
+test('FU-05.2: the ownership-cost assumptions answer lists each category by its source', () => {
+  const { ownershipAssumptionsAnswer, OWNERSHIP_ASSUMPTIONS_QUESTION } = require('../../src/services/ask/handlers/savingsOwnership.handler.ts');
+  assert.ok(OWNERSHIP_ASSUMPTIONS_QUESTION.test('What assumptions did you use for the ownership costs?'));
+  const result = ownershipAssumptionsAnswer([
+    { category: 'PROPERTY_TAX', label: 'Property tax', amountCents: 900000, amountKind: 'CONFIRMED' },
+    { category: 'UTILITIES', label: 'Utilities', amountCents: 300000, amountKind: 'ESTIMATED' },
+    { category: 'HOA', label: 'HOA', amountCents: null, amountKind: 'MISSING' },
+  ], 1200000);
+  assert.equal(result.reasonCode, 'OWNERSHIP_COST_ASSUMPTIONS');
+  assert.match(result.blocks[0].body, /1 is an estimate/);
+  assert.deepEqual(result.blocks[1].sections.map((section) => section.title), ['From your records', 'Estimated', 'Missing — not counted']);
+});
+
+test('BD-17: accessibility is said to be unrecorded, with the entry-level rooms that are recorded', () => {
+  const { homeAccessibilityAnswer } = require('../../src/services/ask/handlers/propertySummary.handler.ts');
+  const result = homeAccessibilityAnswer([
+    { name: 'Basement', type: 'BASEMENT', floorLevel: -1 }, { name: 'Kitchen', type: 'KITCHEN', floorLevel: 1 }, { name: 'Half bath', type: 'BATHROOM', floorLevel: 1 }, { name: 'Primary', type: 'BEDROOM', floorLevel: 2 },
+  ]);
+  assert.equal(result.blocks[0].title, 'Wheelchair accessibility isn’t recorded for this home');
+  assert.deepEqual(result.blocks[0].bullets.map((bullet) => bullet.body), ['Kitchen, Half bath', 'None recorded', 'Yes']);
+  assert.equal(homeAccessibilityAnswer([]).blocks[0].bullets, undefined);
+});
+
+test('SU-76: an earlier version is the record version before the current one; a document without versions says so', async () => {
+  const prismaModule = require('../../src/lib/prisma.ts');
+  const db = prismaModule.default ?? prismaModule.prisma ?? prismaModule;
+  const { documentVersionResult } = require('../../src/services/ask/handlers/documents.handler.ts');
+  const legacy = await documentVersionResult([{ id: 'd1', title: 'furnace_manual', source: 'LEGACY_DOCUMENT' }], { word: 'manual', qualifier: 'furnace' }, true);
+  assert.equal(legacy.reasonCode, 'DOCUMENT_VERSION_HISTORY_UNSUPPORTED');
+  const original = db.propertyRecord;
+  db.propertyRecord = { findMany: async () => [{ id: 'r1', title: 'Furnace manual', currentVersionId: 'v2', versions: [
+    { id: 'v2', versionNumber: 2, originalFileName: 'manual-2024.pdf', createdAt: new Date('2025-03-01') },
+    { id: 'v1', versionNumber: 1, originalFileName: 'manual-2019.pdf', createdAt: new Date('2020-01-10') },
+  ] }] };
+  try {
+    const result = await documentVersionResult([{ id: 'r1', title: 'Furnace manual', source: 'HOME_RECORD' }], { word: 'manual', qualifier: 'furnace' }, true);
+    assert.equal(result.reasonCode, 'DOCUMENT_PREVIOUS_VERSION_ANSWERED');
+    assert.equal(result.blocks[0].title, 'The previous version of “Furnace manual” is version 1');
+  } finally { db.propertyRecord = original; }
+});
+
+test('SL-03: a refresh that only fails to re-confirm relevance keeps the answer already shown', () => {
+  const { refreshWouldDowngradeAnswer } = require('../../src/services/ask/execution/executeOperation.ts');
+  const unverified = { status: 'READY_WITH_LIMITATIONS', reasonCode: 'ASK_ANSWER_UNVERIFIED_NO_ALTERNATIVE' };
+  assert.equal(refreshWouldDowngradeAnswer('ANSWERED', unverified, 'HOME_ACTIONS_READY'), true);
+  assert.equal(refreshWouldDowngradeAnswer('READY_WITH_LIMITATIONS', unverified, 'ASK_ANSWER_UNVERIFIED_NO_ALTERNATIVE'), false);
+  assert.equal(refreshWouldDowngradeAnswer('ANSWERED', { status: 'ANSWERED', reasonCode: null }, null), false);
+});
+
+test('WA-08: a bare status word after a warranty list narrows that list', () => {
+  const { restateFollowUpAboutPriorAnswer } = require('../../src/services/ask/askFollowUpContext.ts');
+  assert.equal(restateFollowUpAboutPriorAnswer('Expiring soon', 'WARRANTY_LOOKUP'), 'Show my warranties that are expiring soon');
+  assert.equal(restateFollowUpAboutPriorAnswer('What about the expired ones?', 'WARRANTY_LOOKUP'), 'Show my expired warranties');
+  assert.equal(restateFollowUpAboutPriorAnswer('Expiring soon', 'MAINTENANCE_STATUS'), null);
+});

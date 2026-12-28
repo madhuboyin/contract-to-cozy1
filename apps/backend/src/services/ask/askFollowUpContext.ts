@@ -142,8 +142,13 @@ export function restateFollowUpAboutPriorAnswer(message: string, priorOperationI
   const which = WHICH_OF_THOSE_PATTERN.exec(message);
   if (which && priorOperationId === 'INVENTORY_LOOKUP') return `Which of my appliances ${which[1].trim()}?`;
   if (ASSUMPTIONS_FOLLOWUP_PATTERN.test(message) && ASSUMPTIONS_TOPIC[priorOperationId]) return `What assumptions did you use for ${ASSUMPTIONS_TOPIC[priorOperationId]}?`;
+  // Browser run 2026-12-28 (WA-08): "Expiring soon" typed after a warranty list asked "Which of these did you mean". A bare status word after a warranty
+  // list narrows that list.
+  const warrantyStatus = priorOperationId === 'WARRANTY_LOOKUP' ? WARRANTY_STATUS_REPLY.exec(message)?.[1]?.toLowerCase() : null;
+  if (warrantyStatus) return /^expired/.test(warrantyStatus) ? 'Show my expired warranties' : /^active/.test(warrantyStatus) ? 'Show my active warranties' : 'Show my warranties that are expiring soon';
   return null;
 }
+const WARRANTY_STATUS_REPLY = /^\s*(?:(?:and|what about|how about|just|only)\s+)?(?:the\s+)?(?:ones?\s+)?(expiring(?:\s+soon)?|expiring\s+(?:this|next)\s+(?:month|year)|expired|active|about to expire)(?:\s+ones?)?\s*[?.!]*\s*$/i;
 
 /** The "Only show ..." form of a conversational narrowing, or null when the message is not one for this prior list. */
 export function conversationalFilterAsOnlyShow(message: string, priorOperationId: string): string | null {

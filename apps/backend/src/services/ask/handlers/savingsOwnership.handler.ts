@@ -710,9 +710,92 @@ async function ownershipBufferResult(userId: string, propertyId: string, lens: O
 /** Well inside the Ask execution timeout (15 s default), leaving time for the rest of the answer. */
 const OWNERSHIP_COST_REFRESH_BUDGET_MS = 6_000;
 
+/**
+ * Browser run 2026-12-28 (CD-09): "What if electricity prices increase by 15%?" got "Nothing in your home record answers this". A utility price change is
+ * applied to the home's recorded utilities category, with every assumption stated; with no utilities recorded the answer says so instead of guessing.
+ */
+export const UTILITY_PRICE_WHAT_IF = /\b(?:what if|what happens if|if|suppose|assuming)\b.{0,40}\b(electric(?:ity|al)?|power|utility|utilities|energy|natural gas|gas|water)\b.{0,30}\b(?:prices?|rates?|bills?|costs?)\b.{0,30}\b(?:increase[sd]?|rise[sn]?|rose|go(?:es)? up|went up|jump(?:s|ed)?|climb(?:s|ed)?|double[sd]?)\b/i;
+
+export function utilityPriceChange(message: string): { percent: number; fuel: string } | null {
+  const match = UTILITY_PRICE_WHAT_IF.exec(message);
+  if (!match) return null;
+  const percent = /\bdouble[sd]?\b/i.test(message) ? 100 : Number(message.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)/i)?.[1]);
+  if (!Number.isFinite(percent) || percent <= 0 || percent > 500) return null;
+  const word = match[1].toLowerCase();
+  const fuel = /^electric|^power$/.test(word) ? 'electricity' : /gas/.test(word) ? 'gas' : word === 'water' ? 'water' : 'utility';
+  return { percent, fuel };
+}
+
+export function utilityPriceWhatIfAnswer(change: { percent: number; fuel: string }, utilities: { label: string; amountCents: number | null; amountKind: string } | null): AskOperationResult {
+  const priceWord = change.fuel === 'utility' ? 'utility prices' : `${change.fuel} prices`;
+  if (!utilities || utilities.amountCents == null || utilities.amountKind === 'MISSING') {
+    return {
+      status: 'READY_WITH_LIMITATIONS', reasonCode: 'UTILITY_PRICE_WHAT_IF_NO_UTILITIES',
+      blocks: [{
+        type: 'SUMMARY', id: 'utility-price-what-if',
+        title: `No utility costs are recorded, so I can’t size a ${change.percent}% rise`,
+        body: `This home’s ownership costs have no utilities amount, and I won’t guess one. Add your utility bills as expenses and I can show what a ${change.percent}% rise in ${priceWord} would add.`,
+        tone: 'CAUTION', actions: [],
+      }],
+      suggestions: ['Add an expense', 'Show my ownership costs'],
+    };
+  }
+  const annualIncrease = Math.round(utilities.amountCents * change.percent / 100);
+  const estimated = utilities.amountKind === 'ESTIMATED';
+  return {
+    status: 'READY_WITH_LIMITATIONS', reasonCode: 'UTILITY_PRICE_WHAT_IF',
+    blocks: [{
+      type: 'SUMMARY', id: 'utility-price-what-if',
+      title: `A ${change.percent}% rise in ${priceWord} would add about ${money(annualIncrease / 100)} a year`,
+      body: `That is about ${money(annualIncrease / 1200)} a month on top of the ${money(utilities.amountCents / 100)} a year of ${utilities.label.toLowerCase()} in this home’s ownership costs. This is a what-if: nothing was saved or changed.`,
+      bullets: [
+        { label: 'Starting amount', body: `${money(utilities.amountCents / 100)} a year of ${utilities.label.toLowerCase()}, ${estimated ? 'an estimate (no confirmed bills)' : 'from recorded or confirmed costs'}.` },
+        { label: 'Usage', body: 'Assumes you use the same amount; only the price changes.' },
+        ...(change.fuel === 'utility' ? [] : [{ label: 'What the rise applies to', body: `The record keeps utilities as one amount, not split by ${change.fuel}, so the whole amount is raised. If ${change.fuel} is only part of your bills, the real increase is smaller.` }]),
+      ],
+      tone: 'DEFAULT', actions: [],
+    }],
+    suggestions: ['Show my ownership costs', 'How can I lower my utility bills?'],
+  };
+}
+
+/**
+ * Browser run 2026-12-28 (FU-05.2): "What assumptions did you use?" after the ownership costs (restated by the follow-up context as "... for the ownership
+ * costs") repeated the cost card. It now lists each included category with where its amount comes from: confirmed records, an estimate, or missing.
+ */
+export const OWNERSHIP_ASSUMPTIONS_QUESTION = /\b(?:what|which)\s+(?:assumptions|inputs|numbers|figures)\b|\bhow (?:did you|was (?:this|that|it)) (?:calculate|estimate|work out|figure)\w*\b/i;
+
+export function ownershipAssumptionsAnswer(
+  categories: ReadonlyArray<{ category: string; label: string; amountCents: number | null; amountKind: string }>, annualTotalCents: number,
+): AskOperationResult {
+  const kindLabel: Record<string, string> = { CONFIRMED: 'From your records', ESTIMATED: 'Estimated', MISSING: 'Missing — not counted', NOT_APPLICABLE: 'Not applicable' };
+  const groups = (['CONFIRMED', 'ESTIMATED', 'MISSING'] as const).map((kind) => ({ kind, rows: categories.filter((category) => category.amountKind === kind) })).filter((group) => group.rows.length);
+  const estimatedCount = categories.filter((category) => category.amountKind === 'ESTIMATED').length;
+  const missingCount = categories.filter((category) => category.amountKind === 'MISSING').length;
+  return {
+    status: 'ANSWERED', reasonCode: 'OWNERSHIP_COST_ASSUMPTIONS',
+    blocks: [{
+      type: 'SUMMARY', id: 'ownership-costs-assumptions',
+      title: 'What the ownership-cost total is based on',
+      body: `The ${money(annualTotalCents / 100)} a year adds up ${categories.length} categor${categories.length === 1 ? 'y' : 'ies'}. ${estimatedCount ? `${estimatedCount} ${estimatedCount === 1 ? 'is an estimate' : 'are estimates'}, not your own bills. ` : ''}${missingCount ? `${missingCount} ${missingCount === 1 ? 'has' : 'have'} no amount and ${missingCount === 1 ? 'is' : 'are'} not counted as zero. ` : ''}Each category and its source is listed below.`,
+      tone: estimatedCount || missingCount ? 'CAUTION' : 'DEFAULT', actions: [],
+    }, {
+      type: 'GROUPED_LIST', filters: [], id: 'ownership-costs-assumption-list', title: 'Categories and their sources',
+      sections: groups.map((group) => ({
+        id: `assumptions-${group.kind.toLowerCase()}`, title: kindLabel[group.kind], count: group.rows.length,
+        items: group.rows.map((row) => ({ id: `assumption-${row.category.toLowerCase()}`, title: row.label, description: null, meta: [row.amountCents == null ? 'No amount' : `${money(row.amountCents / 100)} a year`], status: null, href: null, actions: [] })),
+      })),
+      actions: [],
+    }] as AskPresentationBlock[],
+    suggestions: [],
+  };
+}
+
 async function ownershipCostsResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const lens = ownershipCostLens(message);
-  const view = ownershipView(message);
+  const assumptionsFocus = OWNERSHIP_ASSUMPTIONS_QUESTION.test(message);
+  // A price what-if or an assumptions question is about the current costs; "increase" must not open the what-changed view.
+  const view = assumptionsFocus || utilityPriceChange(message) ? 'current' : ownershipView(message);
   if (view === 'changes') return ownershipChangesResult(userId, propertyId, lens);
   if (view === 'forecast') return ownershipForecastResult(userId, propertyId, lens, message);
   if (view === 'variability') return ownershipBufferResult(userId, propertyId, lens);
@@ -771,6 +854,12 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
     category.includedInSelectedLens
     && category.applicability !== 'NOT_APPLICABLE'
     && category.amountCents == null);
+  if (assumptionsFocus) return ownershipAssumptionsAnswer(costs.categories.filter((category) => category.includedInSelectedLens), costs.snapshot.annualTotalCents);
+  const priceChange = utilityPriceChange(message);
+  if (priceChange) {
+    const utilities = costs.categories.find((category) => category.category === 'UTILITIES') ?? null;
+    return utilityPriceWhatIfAnswer(priceChange, utilities);
+  }
   const expenses = await ownExpenses(userId, propertyId).catch(() => ({ rows: [] as OwnExpenseRow[], total: 0 }));
   const expenseFocus = expenseFocusPattern.test(message);
   const categoryFocus = /\b(?:largest|biggest|highest|most expensive|which (?:cost |expense )?categor(?:y|ies))\b/i.test(message);

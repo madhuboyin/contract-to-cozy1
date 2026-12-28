@@ -46,7 +46,7 @@ test('refreshAskExecutionAfterConflict applies both rules', () => {
   const source = readFileSync(resolve(__dirname, '../../src/services/ask/execution/executeOperation.ts'), 'utf8');
   const body = source.slice(source.indexOf('export async function refreshAskExecutionAfterConflict'), source.indexOf('export async function refreshAskSourceExecution'));
   assert.match(body, /deferSemanticValidation: launchDeclaredOperation\(execution\)/);
-  assert.match(body, /if \(refreshWouldDowngradeAnswer\(execution\.status, result\)\)/);
+  assert.match(body, /if \(refreshWouldDowngradeAnswer\(execution\.status, result, execution\.reasonCode\)\)/);
   assert.match(body, /if \(!refreshPresentationIsCompatible\(result, history\)\)/);
   assert.ok(body.indexOf('refreshWouldDowngradeAnswer') < body.indexOf('prisma.askExecution.updateMany'), 'the guard must run before the row is overwritten');
   assert.ok(body.indexOf('refreshPresentationIsCompatible') < body.indexOf('prisma.askExecution.updateMany'), 'presentation validation must run before the row is overwritten');

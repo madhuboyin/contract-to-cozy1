@@ -83,7 +83,7 @@ test('the validator rejects inherited approvals, an approval without evidence, a
 
 test('no flow is approved for real homeowner data today, so each live path is listed as lacking an approval', () => {
   assert.ok(PROVIDER_BOUNDARY_REGISTER.every((entry) => entry.realHomeownerData === 'NOT_APPROVED'));
-  assert.deepEqual(flowsLackingRealDataApproval().sort(), ['CAPTURE_EXTRACTION', 'DOCUMENT_EVIDENCE_EXTRACTION', 'GUIDANCE_ADVISOR_STRATEGIC_TAKE', 'REMOTE_FALLBACK_TYPED_CLAIM_SELECTION', 'SEMANTIC_REQUEST_PLAN', 'SEMANTIC_STAGED_UNDERSTANDING', 'VISION_OBSERVATION_EXTRACTION']);
+  assert.deepEqual(flowsLackingRealDataApproval().sort(), ['CAPTURE_EXTRACTION', 'DOCUMENT_EVIDENCE_EXTRACTION', 'GUIDANCE_ADVISOR_STRATEGIC_TAKE', 'HOME_ADVISOR_GROUNDED_ANSWER', 'REMOTE_FALLBACK_TYPED_CLAIM_SELECTION', 'SEMANTIC_REQUEST_PLAN', 'SEMANTIC_STAGED_UNDERSTANDING', 'VISION_OBSERVATION_EXTRACTION']);
 });
 
 // BICC-OPS-007: captured-payload evidence. The provider client is replaced, the real serializer runs, and the outbound request
