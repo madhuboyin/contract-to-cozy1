@@ -371,7 +371,7 @@ async function preferenceFor(propertyId: string, userId: string, options: { read
   });
 }
 
-async function notifyHomeBriefingDelivery(input: {
+export async function notifyHomeBriefingDelivery(input: {
   delivery: {
     id: string;
     itemCount: number;
@@ -399,11 +399,27 @@ async function notifyHomeBriefingDelivery(input: {
     channel as NotificationChannel);
   const hasUrgent = input.delivery.items.some((item) =>
     item.materiality === IntelligenceAssessmentMateriality.URGENT);
+  const title = `${input.delivery.itemCount} meaningful home ${input.delivery.itemCount === 1 ? 'change' : 'changes'}`;
+  // Browser run 2026-12-28 (NT-01): the key used to carry the item count (`…:v<count>`), so every run that added a change to an open briefing window sent
+  // another notification for the same briefing (20-128 a day for one owner). One briefing window is one notification: later changes in the same window
+  // update its count in place, unread again, and are never re-sent on other channels.
+  const existing = await prisma.notification.findUnique({ where: { deduplicationKey: input.deliveryKey }, select: { id: true, metadata: true } });
+  if (existing) {
+    if (Number((existing.metadata as { itemCount?: unknown } | null)?.itemCount) === input.delivery.itemCount) return;
+    await prisma.notification.update({
+      where: { id: existing.id },
+      data: {
+        title, isRead: false, readAt: null,
+        metadata: { ...((existing.metadata as Record<string, unknown> | null) ?? {}), itemCount: input.delivery.itemCount },
+      },
+    });
+    return;
+  }
   await NotificationService.create({
     userId: input.userId,
-    deduplicationKey: `${input.deliveryKey}:v${input.delivery.itemCount}`,
+    deduplicationKey: input.deliveryKey,
     type: 'HOME_BRIEFING_DELIVERED',
-    title: `${input.delivery.itemCount} meaningful home ${input.delivery.itemCount === 1 ? 'change' : 'changes'}`,
+    title,
     message: 'Your Home Briefing explains what changed and where to review the details.',
     actionUrl: `/dashboard/properties/${input.propertyId}/tools/home-briefing`,
     entityType: 'HomeBriefingDelivery',
