@@ -12,10 +12,19 @@ import { ItemActionButtons } from '../patterns/PatternParts';
 import { SummaryBullets } from './SummaryBullets';
 import { PLANT_ADVISOR_ANSWER_WIDTH_CLASS } from '../plantAdvisorLayout';
 
+function formatChipLabel(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return label;
+  if (/^(?:high|medium|low)\s+confidence$/i.test(trimmed)) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+  }
+  return label;
+}
+
 function AnswerChips({ chips }: { chips: NonNullable<Extract<AskPresentationBlock, { type: 'SUMMARY' }>['chips']> }) {
   return (
-    <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="At a glance">
-      {chips.map((chip) => <li key={chip.label} data-ask-answer-chip={chip.tone.toLowerCase()} className={cn('rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums', ANSWER_CHIP_TONES[chip.tone])}>{chip.label}</li>)}
+    <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="At a glance">
+      {chips.map((chip) => <li key={chip.label} data-ask-answer-chip={chip.tone.toLowerCase()} className={cn('rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums', ANSWER_CHIP_TONES[chip.tone])}>{formatChipLabel(chip.label)}</li>)}
     </ul>
   );
 }
@@ -97,7 +106,7 @@ function StatusBoardSummaryCard({ block }: { block: Extract<AskPresentationBlock
           : 'border-slate-200/90 bg-gradient-to-r from-slate-50 via-white to-teal-50/40',
       )}
     >
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -128,7 +137,7 @@ function StatusBoardSummaryCard({ block }: { block: Extract<AskPresentationBlock
           {secondaryDetail && <span className="sr-only"> {secondaryDetail}</span>}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -163,7 +172,7 @@ function BudgetForecastSummaryCard({ block }: { block: Extract<AskPresentationBl
           <BodyText className="mt-0.5 text-xs font-medium leading-5 text-slate-600" body={block.body} />
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -186,7 +195,7 @@ function SellHoldRentSummaryCard({ block }: { block: Extract<AskPresentationBloc
           : 'border-emerald-200/90 bg-gradient-to-r from-emerald-50/70 via-white to-teal-50/40',
       )}
     >
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -199,7 +208,7 @@ function SellHoldRentSummaryCard({ block }: { block: Extract<AskPresentationBloc
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-1">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -228,7 +237,7 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
           : 'border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/40',
       )}
     >
-      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -266,7 +275,7 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-1">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -293,7 +302,7 @@ function BreakEvenNextActionCard({ block }: { block: Extract<AskPresentationBloc
           <BodyText className="mt-0.5 text-xs leading-5 text-slate-600" body={block.body} />
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -351,7 +360,7 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
           : 'border-emerald-200/85 bg-gradient-to-br from-emerald-50/45 via-white to-white',
       )}
     >
-      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -463,7 +472,7 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -489,7 +498,7 @@ function OwnershipCostRefreshCard({ block }: { block: Extract<AskPresentationBlo
           <BodyText className="mt-0.5 text-xs leading-5 text-slate-600" body={block.body} />
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -515,7 +524,7 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
             : 'border-slate-200/90 bg-gradient-to-r from-slate-50/80 via-white to-teal-50/30',
       )}
     >
-      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -542,7 +551,7 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -585,7 +594,7 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
             : 'border-stone-200/90 bg-white',
       )}
     >
-      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -684,7 +693,7 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -730,7 +739,7 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
             : 'border-emerald-200/75 bg-gradient-to-r from-emerald-50/60 via-white to-teal-50/30',
       )}
     >
-      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -834,7 +843,7 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%] sm:mt-0.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
@@ -872,7 +881,7 @@ function SavingsSummaryCard({ block }: { block: Extract<AskPresentationBlock, { 
             : 'border-slate-200/90 bg-gradient-to-r from-teal-50/65 via-white to-slate-50/60',
       )}
     >
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
@@ -909,7 +918,7 @@ function SavingsSummaryCard({ block }: { block: Extract<AskPresentationBlock, { 
         </div>
 
         {block.actions.length > 0 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[40%]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-100/90 pt-2.5">
             {block.actions.map((action) => (
               <ActionLink key={action.id} action={action} />
             ))}
