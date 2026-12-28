@@ -26,7 +26,7 @@ function RefinanceScenarioSummaryCard({ block }: { block: Extract<AskPresentatio
     <section data-refinance-scenario-summary="" className="overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/60 shadow-sm">
       <div className="border-b border-teal-100 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-teal-100">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
             <Sparkles className="h-3 w-3 text-teal-300" aria-hidden="true" /> Mortgage Refinance Radar
           </span>
           <span className={cn('rounded-full border px-2.5 py-1 text-xs font-semibold', paymentHigher ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
@@ -100,7 +100,7 @@ function StatusBoardSummaryCard({ block }: { block: Extract<AskPresentationBlock
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <Sparkles aria-hidden="true" className="h-3 w-3 text-teal-300" />
               Home Status Board
             </span>
@@ -154,7 +154,7 @@ function BudgetForecastSummaryCard({ block }: { block: Extract<AskPresentationBl
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <Sparkles aria-hidden="true" className="h-3 w-3 text-teal-300" />
               Budget Planner
             </span>
@@ -189,7 +189,7 @@ function SellHoldRentSummaryCard({ block }: { block: Extract<AskPresentationBloc
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <Sparkles aria-hidden="true" className="h-3 w-3 text-teal-300" />
               {isWhatIf ? 'What-If Scenario Analysis' : 'Sell · Hold · Rent Decision'}
             </span>
@@ -231,7 +231,7 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <Sparkles aria-hidden="true" className="h-3 w-3 text-teal-300" />
               {isWhatIf ? 'Break-Even What-If Simulation' : 'Break-Even Ownership Analysis'}
             </span>
@@ -354,7 +354,7 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <DollarSign aria-hidden="true" className="h-3 w-3 text-teal-300" />
               Ownership Cost Intelligence
             </span>
@@ -518,7 +518,7 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <DollarSign aria-hidden="true" className="h-3 w-3 text-teal-300" />
               Service Price Radar
             </span>
@@ -733,7 +733,7 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               {isCaution ? (
                 <AlertTriangle aria-hidden="true" className="h-3 w-3 text-amber-300" />
               ) : (
@@ -875,7 +875,7 @@ function SavingsSummaryCard({ block }: { block: Extract<AskPresentationBlock, { 
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               <Sparkles aria-hidden="true" className="h-3 w-3 text-teal-300" />
               Savings &amp; Benefits Radar
             </span>

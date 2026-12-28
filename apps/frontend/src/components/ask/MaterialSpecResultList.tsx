@@ -203,25 +203,25 @@ export function MaterialSpecResultList({ block, propertyId, disabled, onAction, 
     </div>
     {block.sections.map((section) => <div key={section.id} className="border-b border-slate-200 px-4 py-4 last:border-b-0 sm:px-5">
       <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{section.title} · {section.count}</h4>
-      <ul className="mt-2 divide-y divide-slate-200">
+      <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
         {section.items.map((item) => {
           const selected = controls?.view.selectedTaskId === item.id;
           const [where, ...rest] = item.meta;
           const canEdit = Boolean(onAction && (item.actions?.length ?? 0) > 0);
-          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('outline-offset-2 transition-colors', selected ? 'bg-teal-50/70' : 'hover:bg-slate-50')}>
+          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('h-full rounded-2xl border outline-offset-2 transition-all', selected ? 'border-emerald-700 bg-emerald-50/40' : 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)] hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.12)]')}>
             <button type="button" aria-label={item.title} data-material-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailId === item.id} aria-controls={`material-detail-${item.id}`}
-              onClick={() => openDetail(item)} className="group grid w-full gap-x-4 gap-y-1 px-1 py-3 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              onClick={() => openDetail(item)} className="group flex h-full w-full flex-col justify-between gap-3 p-4 text-left">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-950 group-hover:text-teal-800">{item.title}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold tracking-[-0.01em] text-[#0F241D] group-hover:text-teal-800">{item.title}</span>
                   <StatusPill status={item.status} />
                 </div>
-                <p className="mt-1 text-sm text-slate-700">{[where, item.description].filter(Boolean).join(' · ')}</p>
-                {rest.length > 0 && <p className="mt-0.5 text-sm text-slate-500">{rest.join(' · ')}</p>}
+                <p className="mt-1.5 text-xs leading-5 text-stone-600">{[where, item.description].filter(Boolean).join(' · ')}</p>
+                {rest.length > 0 && <p className="mt-0.5 text-xs text-stone-500">{rest.join(' · ')}</p>}
               </div>
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-teal-800">
-                {!canEdit && <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500"><LockKeyhole className="h-3 w-3" aria-hidden="true" />View only</span>}
-                View details <ChevronRight className={cn('h-4 w-4 transition-transform', detailId === item.id && 'rotate-90')} aria-hidden="true" />
+              <span className="inline-flex items-center justify-between border-t border-stone-100 pt-2.5 text-xs font-semibold text-emerald-900 group-hover:text-teal-700">
+                <span className="inline-flex items-center gap-1">View details <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', detailId === item.id && 'rotate-90')} aria-hidden="true" /></span>
+                {!canEdit && <span className="inline-flex items-center gap-1 font-medium text-stone-400"><LockKeyhole className="h-3 w-3" aria-hidden="true" />View only</span>}
               </span>
             </button>
           </li>;

@@ -107,9 +107,14 @@ export function PermitResultList({ block, propertyId, disabled, onAction, onAcce
     {block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
       <h4 className="font-semibold">{section.title} · {section.count}</h4>
       {section.items.length === 0 && <p className="mt-2 text-sm text-slate-600">No pending permit records were found in this home record.</p>}
-      <ul className="mt-2 divide-y divide-slate-200 border-y border-slate-200">{section.items.map((item) => <li key={item.id} className={cn('px-1 py-2.5', detailId === item.id && 'bg-teal-50')}>
-        <button type="button" data-permit-detail-trigger={item.id} aria-expanded={detailId === item.id} aria-controls={`permit-detail-${item.id}`} onClick={() => open(item)} className="group flex min-h-10 w-full items-center justify-between gap-3 text-left font-semibold text-slate-950 hover:text-teal-800"><span className="truncate group-hover:underline">{item.title}</span><ChevronRight className={cn('h-4 w-4 shrink-0 transition-transform', detailId === item.id && 'rotate-90')} aria-hidden="true" /></button>
-        {item.description && <p className="mt-0.5 text-sm text-slate-600">{item.description}</p>}
+      <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">{section.items.map((item) => <li key={item.id} className={cn('h-full rounded-2xl border transition-all', detailId === item.id ? 'border-emerald-700 bg-emerald-50/40' : 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)] hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.12)]')}>
+        <button type="button" data-permit-detail-trigger={item.id} aria-expanded={detailId === item.id} aria-controls={`permit-detail-${item.id}`} onClick={() => open(item)} className="group flex h-full w-full flex-col justify-between gap-2 p-4 text-left">
+          <div className="flex w-full items-start justify-between gap-2">
+            <span className="text-sm font-semibold tracking-[-0.01em] text-[#0F241D] group-hover:text-teal-800">{item.title}</span>
+            <ChevronRight className={cn('h-4 w-4 shrink-0 text-stone-300 transition-transform group-hover:text-teal-700', detailId === item.id && 'rotate-90 text-teal-700')} aria-hidden="true" />
+          </div>
+          {item.description && <p className="text-xs leading-5 text-stone-600">{item.description}</p>}
+        </button>
       </li>)}</ul>
     </div>)}
     {detailItem && <PermitDetailPanel key={detailItem.id} item={detailItem} propertyId={propertyId} disabled={disabled} onAction={onAction} onAccessLost={onAccessLost} onClose={close} />}

@@ -265,16 +265,18 @@ export function ClaimResultList({ block, propertyId, disabled, onAction, onFilte
     {block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
       <h4 className="font-semibold">{section.title} · {section.count}</h4>
       {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">Nothing in this group.</p>}
-      <ul className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
-        {section.items.map((item) => <li key={item.id} className={cn('px-1 py-2.5', detailId === item.id && 'bg-teal-50')}>
-          <div className="flex items-center justify-between gap-3">
-            {item.entityType === 'CLAIM' || item.entityType === 'INCIDENT'
-              ? <button type="button" aria-label={item.title} data-claim-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailId === item.id} aria-controls={`${item.entityType === 'CLAIM' ? 'claim' : 'incident'}-detail-${item.id}`} onClick={() => openDetail(item)} className="group flex min-h-10 min-w-0 flex-1 items-center justify-between gap-3 text-left font-semibold text-slate-950 underline-offset-4 hover:text-teal-800"><span className="truncate group-hover:underline">{item.title}</span><ChevronRight className={cn('h-4 w-4 shrink-0 transition-transform', detailId === item.id && 'rotate-90')} aria-hidden="true" /></button>
-              : item.href ? <span className="inline-flex min-h-10 items-center font-medium text-slate-950">{link(item.href, item.title)}</span> : <span className="font-medium text-slate-950">{item.title}</span>}
-            {item.status && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{formatStatusLabel(item.status)}</span>}
+      <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+        {section.items.map((item) => <li key={item.id} className={cn('flex h-full flex-col justify-between rounded-2xl border p-4 transition-all', detailId === item.id ? 'border-emerald-700 bg-emerald-50/40' : 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)] hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.12)]')}>
+          <div>
+            <div className="flex items-start justify-between gap-2.5">
+              {item.entityType === 'CLAIM' || item.entityType === 'INCIDENT'
+                ? <button type="button" aria-label={item.title} data-claim-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailId === item.id} aria-controls={`${item.entityType === 'CLAIM' ? 'claim' : 'incident'}-detail-${item.id}`} onClick={() => openDetail(item)} className="group flex min-w-0 flex-1 items-center justify-between gap-2 text-left text-sm font-semibold tracking-[-0.01em] text-[#0F241D] hover:text-teal-800"><span className="truncate group-hover:underline">{item.title}</span><ChevronRight className={cn('h-4 w-4 shrink-0 text-stone-300 transition-transform group-hover:text-teal-700', detailId === item.id && 'rotate-90 text-teal-700')} aria-hidden="true" /></button>
+                : item.href ? <span className="inline-flex items-center text-sm font-semibold text-[#0F241D]">{link(item.href, item.title)}</span> : <span className="text-sm font-semibold text-[#0F241D]">{item.title}</span>}
+              {item.status && <span className="shrink-0 rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-700">{formatStatusLabel(item.status)}</span>}
+            </div>
+            {item.description && <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-stone-600">{item.description}</p>}
           </div>
-          {item.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-600">{item.description}</p>}
-          {item.meta.filter((value) => label(value) !== label(item.status)).length > 0 && <p className="mt-1 text-xs text-slate-600">{item.meta.filter((value) => label(value) !== label(item.status)).map(label).join(' · ')}</p>}
+          {item.meta.filter((value) => label(value) !== label(item.status)).length > 0 && <p className="mt-3 border-t border-stone-100 pt-2.5 text-xs text-stone-500">{item.meta.filter((value) => label(value) !== label(item.status)).map(label).join(' · ')}</p>}
         </li>)}
       </ul>
       {section.count > section.items.length && <p className="mt-3 text-sm text-slate-500">+{section.count - section.items.length} more are available on the full page.</p>}

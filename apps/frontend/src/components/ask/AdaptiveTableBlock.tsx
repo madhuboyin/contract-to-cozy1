@@ -345,24 +345,6 @@ function SellHoldRentAssumptionsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
-            {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={preference === mode}
-                onClick={() => setPreference(mode)}
-                className={cn(
-                  'min-h-7 rounded-lg px-2 text-xs font-semibold transition-colors',
-                  preference === mode ? 'bg-white text-teal-800 shadow-2xs' : 'text-slate-600 hover:bg-white',
-                )}
-              >
-                {mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="p-3 sm:px-4 sm:py-3">
@@ -476,24 +458,6 @@ function BreakEvenSensitivityBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={`View ${block.title}`}>
-            {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={preference === mode}
-                onClick={() => setPreference(mode)}
-                className={cn(
-                  'min-h-7 rounded-lg px-2 text-xs font-semibold transition-colors',
-                  preference === mode ? 'bg-white text-teal-800 shadow-2xs' : 'text-slate-600 hover:bg-white',
-                )}
-              >
-                {mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="p-3 sm:px-4 sm:py-3">
@@ -745,26 +709,6 @@ function OwnershipCostCategoriesBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
-          <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
-            {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={preference === mode}
-                onClick={() => setPreference(mode)}
-                className={cn(
-                  'min-h-8 rounded-lg px-2.5 text-xs font-medium transition-all',
-                  preference === mode
-                    ? 'bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80'
-                    : 'text-slate-600 hover:text-slate-950',
-                )}
-              >
-                {mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="p-3 sm:px-4 sm:py-3">
@@ -903,26 +847,6 @@ function OwnershipCostPeriodsBlock({
           </div>
           {block.description && <p className="mt-0.5 text-xs leading-5 text-slate-500">{block.description}</p>}
         </div>
-        {offersChoice && hasControls && shownCount > 4 && block.id !== 'sell-hold-rent-assumptions' && block.id !== 'sell-hold-rent-tracked-decision' && block.id !== 'break-even-assumptions' && (
-          <div className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-0.5" role="group" aria-label={`View ${block.title}`}>
-            {(['AUTO', 'CARDS', 'TABLE'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={preference === mode}
-                onClick={() => setPreference(mode)}
-                className={cn(
-                  'min-h-8 rounded-lg px-2.5 text-xs font-medium transition-all',
-                  preference === mode
-                    ? 'bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80'
-                    : 'text-slate-600 hover:text-slate-950',
-                )}
-              >
-                {mode === 'AUTO' ? 'Auto' : mode === 'CARDS' ? 'Cards' : 'Table'}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="p-3 sm:px-4 sm:py-3">

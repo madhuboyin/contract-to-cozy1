@@ -51,7 +51,7 @@ function WorkRow({ item, disabled, onItemAction }: {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-semibold leading-5 text-slate-950">{item.title}</p>
-            {status && <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">{status}</span>}
+            {status && <span className="rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-700">{status.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span>}
           </div>
           {item.description && <p className="mt-1 max-w-3xl text-sm leading-5 text-slate-600">{item.description}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
