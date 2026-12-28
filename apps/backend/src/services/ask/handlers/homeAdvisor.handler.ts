@@ -182,12 +182,14 @@ function parseAdvisorJson(raw: string): AdvisorJsonPayload | null {
 function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorContext): AskOperationResult | null {
   const lower = message.toLowerCase();
   const wantsRecap = /\b(?:summarize|summary|recap|what we (?:just )?(?:talked|discussed)|text (?:my )?(?:partner|spouse|wife|husband))\b/i.test(message);
-  if (wantsRecap && ctx.recentTurns.length > 0) {
-    const recapLines = ctx.recentTurns.map((t, idx) => `${idx + 1}. ${t.headline ? `${t.headline} (${t.question})` : t.question}`);
+  if (wantsRecap) {
+    const recapLines = ctx.recentTurns.length > 0
+      ? ctx.recentTurns.map((t, idx) => `${idx + 1}. ${t.headline ? `${t.headline} (${t.question})` : t.question}`)
+      : ['We haven’t covered specific topics in this thread yet, so here’s your current home snapshot.'];
     const topTask = ctx.openMaintenance[0];
     const priorityLine = topTask
       ? `First thing to tackle: ${topTask.title}${topTask.nextDueDate ? ` (due ${topTask.nextDueDate})` : ''}.`
-      : 'First thing to tackle: finish any open item in your home setup checklist or inspect the most urgent issue we discussed.';
+      : 'First thing to tackle: review your upcoming seasonal tasks or open any expiring warranty.';
     return {
       status: 'ANSWERED',
       blocks: [
@@ -203,10 +205,41 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
           type: 'EVIDENCE',
           id: 'home-advisor-evidence',
           title: 'From this conversation',
-          items: ctx.recentTurns.map((t) => ({ label: t.headline ?? t.question, source: 'Recent conversation', observedAt: null })),
+          items: ctx.recentTurns.length > 0
+            ? ctx.recentTurns.map((t) => ({ label: t.headline ?? t.question, source: 'Recent conversation', observedAt: new Date().toISOString() }))
+            : [{ label: ctx.propertySummary ?? 'Your home record', source: 'Home snapshot', observedAt: new Date().toISOString() }],
         },
       ],
       suggestions: ['What needs my attention right now?', 'Find a local pro'],
+    };
+  }
+
+  const isMainWaterShutoff = /\b(?:main water|water shut.?off|shut off (?:my |the )?(?:main )?water|water valve|turn off (?:my |the )?(?:main )?water)\b/i.test(message);
+  if (isMainWaterShutoff) {
+    return {
+      status: 'ANSWERED',
+      blocks: [
+        {
+          type: 'SUMMARY',
+          id: 'home-advisor-fallback',
+          title: 'How to shut off your main water valve',
+          body: [
+            '1. **Locate the valve:** Check where the main water pipe enters your home—usually in the basement, crawlspace, utility room, or garage along the street-facing wall (or in an underground meter box near the curb).',
+            '2. **Turn it off:** For a **lever (ball) valve**, turn the handle a quarter-turn so it sits perpendicular to the pipe. For a **round wheel (gate) valve**, turn it clockwise until it stops—don’t force it if it’s stiff.',
+            '3. **Relieve pipe pressure:** Open the lowest cold-water faucet (such as a basement sink) to drain remaining water from the lines.',
+            '4. **Active leak or stuck valve?** If water is still flowing or the valve won’t budge, shut off water at the curb meter box and call a licensed plumber right away.',
+          ].join('\n'),
+          tone: 'DEFAULT',
+          actions: [],
+        },
+        {
+          type: 'EVIDENCE',
+          id: 'home-advisor-evidence',
+          title: 'Home safety guidance',
+          items: [{ label: 'Emergency water shut-off steps', source: 'Homeowner safety guide', observedAt: new Date().toISOString() }],
+        },
+      ],
+      suggestions: ['Find a plumber near me', 'Save my shut-off valve location as a note'],
     };
   }
 

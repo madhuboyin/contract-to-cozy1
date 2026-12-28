@@ -271,12 +271,12 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
   const unrecordedLabels = detailFields.filter((f) => f.value === 'Not recorded').map((f) => f.label);
 
   return (
-    <aside className="border-t border-teal-100 bg-teal-50/40 p-3.5" aria-labelledby={`inventory-detail-${itemId}`}>
+    <aside className="mt-4 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-[0_10px_28px_-14px_rgba(15,36,29,0.14)] sm:p-5" aria-labelledby={`inventory-detail-${itemId}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-700">Item detail</p>
-          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-0.5 text-lg font-semibold text-slate-950 outline-none">{item?.name ?? fallbackItem.title}</h4>
-          {!canEdit && <p className="text-xs font-medium text-slate-500">View only</p>}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800">Item detail</p>
+          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] outline-none sm:text-xl">{item?.name ?? fallbackItem.title}</h4>
+          {!canEdit && <p className="text-xs font-medium text-stone-500">View only</p>}
         </div>
         <button type="button" onClick={onClose} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-white" aria-label={backLabel ?? `Close item detail for ${fallbackItem.title}`}>{backLabel ? <><ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" />{backLabel}</> : <X className="h-4 w-4" />}</button>
       </div>
@@ -310,7 +310,12 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
             onAttached={(documentId) => onAction(fallbackItem.entityType, fallbackItem.id, EVIDENCE_ATTACH_MESSAGES.INVENTORY_ITEM, 'CAPTURE_EVIDENCE_CONFIRM', 'MUTATE_RECORD', documentId)}
           />
         )}
-        <p className="mt-2.5 text-xs text-slate-500">{item.documents?.length ?? 0} document{(item.documents?.length ?? 0) === 1 ? '' : 's'} · {item.warranty ? 'Warranty on file' : 'No warranty on file'} · Updated {formatDate(item.updatedAt)}</p>
+        {(() => {
+          const fallbackDocEntry = fallbackItem.meta.find((entry) => /^\d+\s+documents?$/i.test(entry.trim()));
+          const fallbackDocCount = fallbackDocEntry ? Number.parseInt(fallbackDocEntry, 10) || 0 : 0;
+          const totalDocs = Math.max(item.documents?.length ?? 0, fallbackDocCount);
+          return <p className="mt-3 text-xs text-stone-500">{totalDocs} document{totalDocs === 1 ? '' : 's'} · {item.warranty ? 'Warranty on file' : 'No warranty on file'} · Updated {formatDate(item.updatedAt)}</p>;
+        })()}
       </>}
     </aside>
   );

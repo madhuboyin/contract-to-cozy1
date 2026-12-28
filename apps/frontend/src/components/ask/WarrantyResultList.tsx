@@ -114,14 +114,14 @@ function WarrantyDetail({ warrantyId, expectedPropertyId, fallbackItem, disabled
     if (!loading) headingRef.current?.focus();
   }, [loading]);
 
-  return <aside className="border-t border-slate-200 bg-slate-50/70 px-4 py-5 sm:px-5" aria-labelledby={`warranty-detail-${warrantyId}`}>
+  return <aside className="mx-4 mb-4 rounded-2xl border border-stone-200/90 bg-white px-4 py-5 shadow-[0_10px_28px_-14px_rgba(15,36,29,0.14)] sm:mx-5 sm:px-5" aria-labelledby={`warranty-detail-${warrantyId}`}>
     <div className="flex items-start justify-between gap-3">
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-700">Warranty detail</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800">Warranty detail</p>
           <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', status.className)}>{status.label}</span>
         </div>
-        <h4 ref={headingRef} tabIndex={-1} id={`warranty-detail-${warrantyId}`} className="mt-2 text-xl font-semibold tracking-tight text-slate-950 outline-none">{warranty?.providerName ?? fallbackItem.title}</h4>
+        <h4 ref={headingRef} tabIndex={-1} id={`warranty-detail-${warrantyId}`} className="mt-1.5 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] outline-none sm:text-xl">{warranty?.providerName ?? fallbackItem.title}</h4>
       </div>
       <button type="button" onClick={onClose} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-white" aria-label={`Close warranty detail for ${fallbackItem.title}`}><X className="h-4 w-4" /></button>
     </div>
@@ -235,10 +235,12 @@ export function WarrantyResultList({ block, propertyId, disabled, onAction, onFi
             onClick={() => onFilter?.(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
         </div>)}
     </div>
-    {block.sections.map((section) => <div key={section.id} className="border-b border-slate-200 px-4 py-4 sm:px-5">
-      <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{section.title} · {section.count}</h4>
-      {section.items.length === 0 && <div className="mt-3 rounded-xl bg-slate-50 px-4 py-5"><p className="text-sm font-medium text-slate-800">No warranties are recorded yet.</p><p className="mt-1 text-sm text-slate-600">Record a warranty to keep coverage dates and documents connected to this home.</p></div>}
-      <ul className="mt-2 divide-y divide-slate-200">
+    {block.sections.map((section) => {
+      const hideRedundantSectionTitle = block.sections.length === 1 && section.title.trim().toLowerCase() === block.title.trim().toLowerCase();
+      return <div key={section.id} className="border-b border-stone-100 px-4 py-4 sm:px-5">
+      {!hideRedundantSectionTitle && <h4 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-stone-500">{section.title} · {section.count}</h4>}
+      {section.items.length === 0 && <div className="rounded-xl bg-stone-50 px-4 py-5"><p className="text-sm font-medium text-stone-800">No warranties are recorded yet.</p><p className="mt-1 text-sm text-stone-600">Record a warranty to keep coverage dates and documents connected to this home.</p></div>}
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {section.items.map((item) => {
           const selected = controls?.view.selectedTaskId === item.id;
           const status = statusPresentation(item.status);
@@ -246,28 +248,28 @@ export function WarrantyResultList({ block, propertyId, disabled, onAction, onFi
           const supportingMeta = item.meta.filter((value) => value !== documents);
           const canEdit = Boolean(onAction && (item.actions?.length ?? 0) > 0);
           const missingCoverage = item.description === 'No coverage details recorded.';
-          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('outline-offset-2 transition-colors', selected ? 'bg-teal-50/70' : 'hover:bg-slate-50')}>
-            <button type="button" aria-label={item.title} data-warranty-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailWarrantyId === item.id} aria-controls={`warranty-detail-${item.id}`} onClick={() => openDetail(item)} className="group grid min-h-[104px] w-full gap-3 px-2 py-4 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('h-full rounded-2xl border outline-offset-2 transition-all', selected ? 'border-emerald-700 bg-emerald-50/40' : 'border-stone-200/85 bg-white shadow-[0_2px_8px_rgba(15,36,29,0.03)] hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.12)]')}>
+            <button type="button" aria-label={item.title} data-warranty-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailWarrantyId === item.id} aria-controls={`warranty-detail-${item.id}`} onClick={() => openDetail(item)} className="group flex h-full w-full flex-col justify-between gap-3 p-4 text-left">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-950 group-hover:text-teal-800">{item.title}</span>
-                  <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', status.className)}>{status.label}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold tracking-[-0.01em] text-[#0F241D] group-hover:text-teal-800">{item.title}</span>
+                  <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-semibold', status.className)}>{status.label}</span>
                 </div>
-                {supportingMeta.length > 0 && <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600"><CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{supportingMeta.join(' · ')}</p>}
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                  {documents && <span className="inline-flex items-center gap-1.5 text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" />{documents}</span>}
-                  <span className={cn('font-medium', missingCoverage ? 'text-amber-800' : 'text-slate-600')}>{missingCoverage ? 'Coverage details missing' : 'Coverage details recorded'}</span>
-                  {/* Browser run 2026-12-16: "Editing available" on every row was noise; only a row that cannot be edited says so. */}
-                  {!canEdit && <span className="inline-flex items-center gap-1.5 font-medium text-slate-500"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />View only</span>}
+                {supportingMeta.length > 0 && <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-stone-600"><CalendarClock className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />{supportingMeta.join(' · ')}</p>}
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  {documents && <span className="inline-flex items-center gap-1 text-stone-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" />{documents}</span>}
+                  <span className={cn('font-medium', missingCoverage ? 'text-amber-800' : 'text-stone-600')}>{missingCoverage ? 'Coverage details missing' : 'Coverage details recorded'}</span>
+                  {!canEdit && <span className="inline-flex items-center gap-1 font-medium text-stone-500"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />View only</span>}
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal-800">View details <ChevronRight className={cn('h-4 w-4 transition-transform', detailWarrantyId === item.id && 'rotate-90')} aria-hidden="true" /></span>
+              <span className="inline-flex items-center gap-1 border-t border-stone-100 pt-2.5 text-xs font-semibold text-emerald-900 group-hover:text-teal-700">View details <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', detailWarrantyId === item.id && 'rotate-90')} aria-hidden="true" /></span>
             </button>
           </li>;
         })}
       </ul>
-      {section.count > section.items.length && <p className="mt-3 text-sm text-slate-500">+{section.count - section.items.length} more warranties are available through the full Warranties collection.</p>}
-    </div>)}
+      {section.count > section.items.length && <p className="mt-3 text-sm text-stone-500">+{section.count - section.items.length} more warranties are available through the full Warranties collection.</p>}
+    </div>;
+    })}
     {detailWarrantyId && detailItem && <WarrantyDetail key={detailWarrantyId} warrantyId={detailWarrantyId} expectedPropertyId={propertyId} fallbackItem={detailItem} disabled={disabled} onAction={onAction} onAccessLost={onAccessLost} onClose={closeDetail} />}
     {listActions.some((action) => action.href || action.interactionType === 'START_WORKFLOW') && <div data-ask-action-footer="" className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm font-semibold text-teal-800 sm:px-5">{listActions.map((action) => action.href ? <span key={action.id} className="text-sm font-medium">{link(action.href, <>{action.label}<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>)}</span> : action.interactionType === 'START_WORKFLOW' ? <ActionLink key={action.id} action={calm ? { ...action, style: 'SECONDARY' } : action} /> : null)}</div>}
   </section>;

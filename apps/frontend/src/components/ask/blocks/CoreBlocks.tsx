@@ -47,14 +47,14 @@ function RefinanceScenarioSummaryCard({ block }: { block: Extract<AskPresentatio
 // IW-CALM-001/002 (FRD v1.111): the answer as a headline, one supporting line and chips, with no frame or tint. A producer that
 // declares `headline`/`supportLine` gets the compact form; any other summary keeps its title as the headline and its body as
 // ordinary text (it may be the whole answer, so it is never muted). A caution or critical tone keeps a thin colored rule.
-const CALM_TONE_RULE = { CAUTION: 'border-l-2 border-amber-300 pl-3', CRITICAL: 'border-l-2 border-red-300 pl-3', POSITIVE: '', DEFAULT: '' } as const;
+const CALM_TONE_RULE = { CAUTION: '', CRITICAL: 'border-l-2 border-rose-400 pl-3', POSITIVE: '', DEFAULT: '' } as const;
 
 function CalmSummary({ block }: { block: Extract<AskPresentationBlock, { type: 'SUMMARY' }> }) {
   // IW-CONV-002: one primary action per turn. A domain that adopted the headline anatomy carries its actions on its list, so the
   // summary adds none; any other summary keeps only its first. Repair vs Replace carries its turn actions on the verdict card,
   // and one-click "Also answer" buttons for dropped clauses are always preserved.
   const adopted = useCalmAnswer();
-  const baseActions = block.id === 'repair-replace-guidance'
+  const baseActions = (block.id === 'repair-replace-guidance' || block.id === 'provider-search-empty' || block.id === 'booking-status-empty')
     ? block.actions
     : adopted && !block.bullets ? [] : block.actions.slice(0, 1);
   const alsoAnswerActions = block.actions.filter((action) => action.id.startsWith('also-answer-') && !baseActions.some((existing) => existing.id === action.id));
@@ -249,7 +249,7 @@ function BreakEvenSummaryCard({ block }: { block: Extract<AskPresentationBlock, 
               {isCaution ? 'Beyond Horizon' : /already broken even/i.test(block.title) ? 'Already Broken Even' : 'Crossover Projected'}
             </span>
           </div>
-          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] sm:text-[21px]">{block.title}</h3>
           <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
           {progressPct !== null && (
             <div aria-hidden="true" className="mt-2 max-w-sm rounded-xl border border-emerald-200/70 bg-white/80 px-3 py-1.5">
@@ -380,7 +380,7 @@ function OwnershipCostsSummaryCard({ block }: { block: Extract<AskPresentationBl
             )}
           </div>
 
-          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] sm:text-[21px]">{block.title}</h3>
           <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {annualMatch && confirmedMatch && estimatedMatch && (
@@ -537,7 +537,7 @@ function ServicePriceRadarSummaryCard({ block }: { block: Extract<AskPresentatio
               {isCaution ? 'Above Expected Range' : isPositive ? 'Within Expected Range' : 'Quote Benchmark'}
             </span>
           </div>
-          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] sm:text-[21px]">{block.title}</h3>
           <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
           {block.chips && block.chips.length > 0 && <AnswerChips chips={block.chips} />}
         </div>
@@ -577,43 +577,37 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
     <section
       data-coverage-summary={block.id}
       className={cn(
-        'relative w-full rounded-2xl border px-4 py-3 shadow-2xs sm:px-5',
+        'relative w-full rounded-2xl border px-4 py-4 shadow-[0_6px_20px_-10px_rgba(15,36,29,0.08)] sm:px-5',
         isCaution
-          ? 'border-amber-200/90 bg-gradient-to-r from-amber-50/85 via-white to-teal-50/30'
+          ? 'border-stone-200/90 bg-white'
           : isPositive
-            ? 'border-emerald-200/90 bg-gradient-to-r from-emerald-50/75 via-white to-teal-50/40'
-            : 'border-slate-200/90 bg-gradient-to-r from-slate-50/85 via-white to-teal-50/30',
+            ? 'border-emerald-200/80 bg-white'
+            : 'border-stone-200/90 bg-white',
       )}
     >
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-100">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
               {isCaution ? (
-                <AlertTriangle aria-hidden="true" className="h-3 w-3 text-amber-300" />
+                <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-amber-600" />
               ) : (
-                <CheckCircle2 aria-hidden="true" className="h-3 w-3 text-teal-300" />
+                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-700" />
               )}
-              Coverage Intelligence
-            </span>
-            <span
-              aria-hidden="true"
-              className="inline-flex items-center rounded-full border border-teal-200/90 bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800"
-            >
-              {isGapAudit ? 'Gap & Evidence Audit' : 'Policy Comparison'}
+              {isGapAudit ? 'Coverage review' : 'Policy comparison'}
             </span>
             {isGapAudit && (
               <span
                 aria-hidden="true"
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
                   (confirmedGaps ?? 0) > 0
-                    ? 'border-rose-300/80 bg-rose-100/80 text-rose-900'
+                    ? 'border-rose-200 bg-rose-50 text-rose-800'
                     : isCaution
-                      ? 'border-amber-300/80 bg-amber-100/80 text-amber-900'
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
                       : isPositive
-                        ? 'border-emerald-300/80 bg-emerald-100/80 text-emerald-900'
-                        : 'border-sky-300/80 bg-sky-100/80 text-sky-900',
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-sky-200 bg-sky-50 text-sky-800',
                 )}
               >
                 <span
@@ -629,17 +623,17 @@ function CoverageSummaryCard({ block }: { block: Extract<AskPresentationBlock, {
                   )}
                 />
                 {(confirmedGaps ?? 0) > 0
-                  ? `${confirmedGaps} Confirmed Gap${confirmedGaps === 1 ? '' : 's'}`
+                  ? `${confirmedGaps} confirmed gap${confirmedGaps === 1 ? '' : 's'}`
                   : (unclearCount ?? 0) > 0
-                    ? `${unclearCount} Unclear`
+                    ? `${unclearCount} unclear`
                     : (missingEvidence ?? 0) > 0
-                      ? `${missingEvidence} Missing Evidence`
-                      : 'No Gaps Surfaced'}
+                      ? `${missingEvidence} missing evidence`
+                      : 'No gaps found'}
               </span>
             )}
           </div>
 
-          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] sm:text-[21px]">{block.title}</h3>
           <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {countsMatch && confirmedGaps !== null && unclearCount !== null && missingEvidence !== null && (
@@ -786,7 +780,7 @@ function PlantAdvisorSummaryCard({ block }: { block: Extract<AskPresentationBloc
             </span>
           </div>
 
-          <h3 className="mt-2 font-display text-lg font-semibold tracking-[-0.01em] text-slate-950 sm:text-[21px]">{block.title}</h3>
+          <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] sm:text-[21px]">{block.title}</h3>
           <BodyText className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-600 sm:text-[13px]" body={block.body} />
 
           {isCareSummary && trackedPlants !== null && (
@@ -945,7 +939,7 @@ function SavedResultsSummaryCard({ block }: { block: Extract<AskPresentationBloc
         hasStaleNotice && CALM_TONE_RULE.CAUTION,
       )}
     >
-      <h3 className="font-display text-xl font-medium leading-snug tracking-[-0.01em] text-slate-950 sm:text-2xl">
+      <h3 className="text-xl font-semibold leading-snug tracking-[-0.025em] text-[#0F241D] sm:text-2xl">
         <span>{displayHeadline}</span>
         {shownCount !== null && <span className="sr-only"> {rawHeadline}</span>}
       </h3>

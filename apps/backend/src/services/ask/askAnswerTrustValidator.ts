@@ -184,10 +184,22 @@ export function validateAskAnswerTrust(input: {
     reasonCodes.push('DIRECT_ANSWER_PROMOTED');
   }
 
+  const firstBlockId = blocks[0]?.id ?? '';
+  const isFirstPartyGroundedBlock = input.operationId === 'GROUNDED_GUIDANCE' && new Set([
+    'home-advisor-answer',
+    'home-advisor-fallback',
+    'home-advisor-curated',
+    'upload-scan-guidance',
+    'provider-search-summary',
+    'provider-search-empty',
+    'booking-status-summary',
+    'booking-status-empty',
+    'home-setup-summary',
+  ]).has(firstBlockId);
   const source = authoritativeEvidenceState(input.result, input.operationId);
   const text = blocks.map(visibleText).join(' ');
   const hasAbsenceClaim = ABSENCE_CLAIM.test(text);
-  const absenceSupported = !hasAbsenceClaim || source === 'COMPLETE';
+  const absenceSupported = !hasAbsenceClaim || source === 'COMPLETE' || isFirstPartyGroundedBlock;
   const hasInternalToken = INTERNAL_TOKEN.test(blocks.map(authoredPresentationText).join(' '));
   const householdRole = householdRoleFromResult(input.result);
   const actionApplicable = (action: ReturnType<typeof actionsForAskBlock>[number]) => isAskActionApplicable({
@@ -390,6 +402,7 @@ export function validateAskAnswerTrustPipeline(input: {
     'home-advisor-answer',
     'home-advisor-fallback',
     'home-advisor-curated',
+    'upload-scan-guidance',
     'provider-search-summary',
     'provider-search-empty',
     'booking-status-summary',

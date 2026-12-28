@@ -100,8 +100,8 @@ export function PropertyRecordAskDetail({ recordId, expectedPropertyId, fallback
           <div><dt className="text-xs text-slate-500">Effective to</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(record.effectiveTo)}</dd></div>
           <div><dt className="text-xs text-slate-500">Added</dt><dd className="mt-0.5 font-medium text-slate-900">{formatDate(record.createdAt)}</dd></div>
           <div><dt className="text-xs text-slate-500">Sensitivity</dt><dd className="mt-0.5 font-medium text-slate-900">{fieldLabel(record.sensitivity)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Versions</dt><dd className="mt-0.5 font-medium text-slate-900">{record._count.versions}</dd></div>
-          <div><dt className="text-xs text-slate-500">Linked to</dt><dd className="mt-0.5 font-medium text-slate-900">{record._count.links === 0 ? 'Nothing yet' : `${record._count.links} ${record._count.links === 1 ? 'item' : 'items'}`}</dd></div>
+          <div><dt className="text-xs text-slate-500">Versions</dt><dd className="mt-0.5 font-medium text-slate-900">{record._count?.versions ?? (Array.isArray((record as { versions?: unknown[] }).versions) ? (record as { versions?: unknown[] }).versions!.length : 1)}</dd></div>
+          <div><dt className="text-xs text-slate-500">Linked to</dt><dd className="mt-0.5 font-medium text-slate-900">{(() => { const linkCount = record._count?.links ?? (Array.isArray((record as { links?: unknown[] }).links) ? (record as { links?: unknown[] }).links!.length : 0); return linkCount === 0 ? 'Nothing yet' : `${linkCount} ${linkCount === 1 ? 'item' : 'items'}`; })()}</dd></div>
         </dl>
         <p className="mt-3 text-xs text-slate-500">Current canonical record · updated {formatDate(record.updatedAt)}</p>
         {href && <p className="mt-3 text-sm font-semibold text-teal-800">{link(href, <>Open in Home Records<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>)}</p>}

@@ -56,7 +56,7 @@ export function SeasonalIntroCard({ block }: { block: SummaryBlock }) {
     <section data-seasonal-intro="" className="flex max-w-[800px] items-start gap-4">
       {Icon && <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl', tone)} aria-hidden="true"><Icon className="h-6 w-6" /></span>}
       <div className="min-w-0">
-        <h3 className="font-display text-[22px] font-medium leading-snug tracking-[-0.01em] text-slate-950 sm:text-[26px]">{block.title}</h3>
+        <h3 className="text-[22px] font-semibold leading-snug tracking-[-0.025em] text-[#0F241D] sm:text-[26px]">{block.title}</h3>
         {(block.supportLine || !block.bullets) && <BodyText className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700" body={block.supportLine || block.body} />}
         {block.bullets && <SummaryBullets bullets={block.bullets} />}
         {block.actions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{block.actions.map((action) => <ActionLink key={action.id} action={action} />)}</div>}

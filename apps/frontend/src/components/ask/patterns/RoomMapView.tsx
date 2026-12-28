@@ -33,7 +33,7 @@ export function RoomMapView({ items, onItemAction, disabled, onOpenRoom }: { ite
   const visibleLabel = floor?.label ?? 'All rooms';
   if (items.length === 0) return null;
   return (
-    <div className="space-y-2.5 p-3.5">
+    <div className="space-y-2.5 py-2">
       {floors.length > 1 && (
         <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" role="group" aria-label="Floor">
           <button type="button" aria-pressed={!floor} onClick={() => setFloorKey('all')}
@@ -54,9 +54,9 @@ export function RoomMapView({ items, onItemAction, disabled, onOpenRoom }: { ite
           // Review 2026-12-16: an empty room the person can add to offers that next step on the tile itself, as the server declared it.
           const addFirst = isEmpty ? room.actions?.find((action) => action.operationId === 'INVENTORY_ITEM_CREATE') : undefined;
           return (
-            <li key={room.id} className="relative">
+            <li key={room.id} className="relative h-full">
               <button type="button" onClick={() => (onOpenRoom ? onOpenRoom(room) : setOpenItem(room))} data-ask-room-tile={room.id} data-room-detail-trigger={room.id}
-                className={cn('group flex min-h-[4.5rem] w-full items-center gap-3 rounded-xl border border-slate-200/90 bg-white px-3 py-2.5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600', addFirst && 'pb-11')}>
+                className={cn('group flex h-full min-h-[4.5rem] w-full items-center gap-3 rounded-xl border border-stone-200/90 bg-white px-3 py-2.5 text-left shadow-[0_2px_8px_rgba(15,36,29,0.03)] transition hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-[0_10px_24px_-12px_rgba(15,36,29,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600', addFirst && 'pb-11')}>
                 <span className={cn('inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors', isEmpty ? 'bg-slate-100 text-slate-500 group-hover:bg-teal-50 group-hover:text-teal-700' : 'bg-teal-50 text-teal-700')} aria-hidden="true">
                   <RoomIcon room={room} />
                 </span>

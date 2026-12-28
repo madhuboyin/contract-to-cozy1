@@ -96,8 +96,12 @@ export function documentsCalmCopy(input: {
   const needsReview = input.needsReview ?? 0; const expired = input.expired ?? 0; const expiringSoon = input.expiringSoon ?? 0;
   const unverified = input.unverified ?? 0; const verified = input.verified ?? 0; const rejected = input.rejected ?? 0; const legacy = input.legacy ?? 0;
   const headline = total === 0 ? 'No documents on file.' : `${documentCount(total, 'document', 'documents')} on file.`;
+  const humanizeDocTitle = (raw: string): string => {
+    const cleaned = raw.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : raw;
+  };
   const notes = [
-    newest ? `Most recent: ${newest.name}${newest.addedOn ? `, added ${newest.addedOn}` : ''}.` : null,
+    newest ? `Most recent: ${humanizeDocTitle(newest.name)}${newest.addedOn ? `, added ${newest.addedOn}` : ''}.` : null,
     // Transitional: these live in the older Documents vault until their area moves to Home Records.
     legacy > 0 ? `${legacy} ${legacy === 1 ? 'is' : 'are'} still in the older Documents vault.` : null,
     truncatedKinds > 0 ? 'Showing the most recent of each type.' : null,

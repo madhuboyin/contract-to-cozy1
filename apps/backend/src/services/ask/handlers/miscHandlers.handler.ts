@@ -956,6 +956,33 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
       message: input.message,
     });
     if (marketplaceResult) return marketplaceResult;
+    if (/\b(?:upload|attach|scan)\b.{0,45}\b(?:receipt|warrant(?:y|ies)|manual|invoice|document|pdf|photo|picture|label|rating plate|room)\b/i.test(input.message)) {
+      return {
+        status: 'ANSWERED',
+        blocks: [
+          {
+            type: 'SUMMARY',
+            id: 'upload-scan-guidance',
+            title: 'Upload a document or scan an appliance label',
+            body: [
+              'You can add paperwork or scan an appliance right from the message bar below:',
+              '• **Scan a label or room:** Tap the **camera icon** to snap a photo of an appliance rating plate, serial number, or room—Cozy will read the details for you.',
+              '• **Upload a document:** Tap the **`+` button** and choose **Upload document** to attach a PDF, receipt, warranty, manual, or insurance policy.',
+              'Everything is reviewed with you before it is saved to your home record.',
+            ].join('\n'),
+            tone: 'DEFAULT',
+            actions: [],
+          },
+          {
+            type: 'EVIDENCE',
+            id: 'upload-scan-guidance-evidence',
+            title: 'How to add to your home record',
+            items: [{ label: 'Ask Cozy composer camera & upload tools', source: 'ContractToCozy', observedAt: new Date().toISOString() }],
+          },
+        ],
+        suggestions: ['Show my documents', 'Show my home inventory', 'Add an item to my home inventory'],
+      };
+    }
     if (/\b(?:summarize|summary|recap|what we (?:just )?(?:talked|discussed)|text (?:my )?(?:partner|spouse|wife|husband))\b/i.test(input.message)) {
       const recapResult = await runHomeAdvisorFallback({
         userId: input.userId,

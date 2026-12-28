@@ -176,7 +176,7 @@ export function EditableFieldInput({ field, value, onChange }: { field: AskConfi
   const base = 'rounded-lg border border-slate-300 px-2 py-1 text-sm';
   if (field.type === 'SELECT') {
     return (
-      <select id={inputId} name={inputName} aria-label={field.label} value={value} onChange={(event) => onChange(event.target.value)} className={`min-h-9 ${base}`}>
+      <select id={inputId} name={inputName} aria-label={field.label} value={value} onChange={(event) => onChange(event.target.value)} className={`min-h-9 pr-8 ${base}`}>
         {!(field.options ?? []).some((option) => option.value === value) && <option value="" disabled>Choose…</option>}
         {(field.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
@@ -1030,7 +1030,7 @@ export function InlineCaptureCard({
             <span className="rounded-full bg-teal-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-teal-100">Mortgage Refinance Radar</span>
             <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">Private what-if · Nothing saved</span>
           </div>
-          <h3 className="mt-3 font-display text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">{request.title}</h3>
+          <h3 className="mt-3 text-xl font-semibold tracking-[-0.02em] text-[#0F241D] sm:text-2xl">{request.title}</h3>
           <p className="mt-1 text-sm leading-6 text-slate-600">{request.question} Change any assumption, then compare the result with your current mortgage.</p>
         </div>
       ) : compactInventoryCreate ? (
@@ -1167,7 +1167,7 @@ export function InlineCaptureCard({
                   {fieldByKey.has('condition') && (
                     <div>{renderInventoryField('condition', { hideHelpText: true })}</div>
                   )}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>{renderInventoryField('purchasedOn', { hideHelpText: true })}</div>
                     <div>{renderInventoryField('lastServicedOn', { hideHelpText: true })}</div>
                     <div>{renderInventoryField('purchaseCostUsd', { hideHelpText: true })}</div>

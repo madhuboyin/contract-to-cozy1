@@ -88,7 +88,7 @@ export async function insurancePoliciesResult(userId: string, propertyId: string
       own === rows.length ? (rows.length === 1 ? 'Recorded under your profile.' : 'All were recorded under your profile.') : own ? `${own} recorded under your profile; you can change only those.` : 'None were recorded under your profile, so they are shown for reading only.',
     ].filter(Boolean).join(' '),
     tone: rows.some((row) => status(row) === 'EXPIRING' || status(row) === 'EXPIRED') ? 'CAUTION' as const : 'DEFAULT' as const,
-    actions: canAdd ? [addAction('SECONDARY')] : [],
+    actions: [],
   };
   const rowAction = (id: string, label: string, message: string) => ({ id, label, message, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'COVERAGE_COMMAND' as const });
   const sections = [{
@@ -110,7 +110,8 @@ export async function insurancePoliciesResult(userId: string, propertyId: string
     status: 'ANSWERED', reasonCode: 'INSURANCE_POLICIES_LISTED', contextVersion,
     blocks: [summary, {
       type: 'GROUPED_LIST', filters: [], id: 'insurance-policies-list', title: 'Insurance policies', sections,
-      collection: collectionDescriptor({ sourceTotal: rows.length, fetchedCount: rows.length, sections, nextPageAvailable: false }), actions: [],
+      collection: collectionDescriptor({ sourceTotal: rows.length, fetchedCount: rows.length, sections, nextPageAvailable: false }),
+      actions: canAdd ? [addAction('PRIMARY')] : [],
     }],
     suggestions: [],
   };

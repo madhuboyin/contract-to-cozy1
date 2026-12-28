@@ -229,11 +229,18 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
                         <ToneIcon className="h-5 w-5" aria-hidden="true" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {presentation?.eyebrow && <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', toneStyle.badge)}>{presentation.eyebrow}</span>}
-                          <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', categoryBadge[item.consumerPriority])}>{item.rawPriority ? bucketLabel[item.rawPriority] : categoryLabel[item.consumerPriority]}</span>
-                          {!item.completed && item.deadlineAt && Date.parse(item.deadlineAt) < Date.now() && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-800">Overdue</span>}
-                          {compactMeta && <span className="text-xs text-slate-500">{compactMeta}</span>}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {presentation?.eyebrow && (
+                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide', toneStyle.badge)}>
+                              {/^accepted work$/i.test(presentation.eyebrow.trim()) ? 'On your list' : presentation.eyebrow}
+                            </span>
+                          )}
+                          {(!item.completed && item.deadlineAt && Date.parse(item.deadlineAt) < Date.now()) ? (
+                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-800">Overdue</span>
+                          ) : (
+                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide', categoryBadge[item.consumerPriority])}>{item.rawPriority ? bucketLabel[item.rawPriority] : categoryLabel[item.consumerPriority]}</span>
+                          )}
+                          {compactMeta && <span className="text-xs text-stone-500">{compactMeta}</span>}
                         </div>
                         <h4 className={cn('mt-2 break-words font-semibold text-slate-950', rich ? 'text-lg' : 'text-base')}>{item.title}</h4>
                         {hasDistinctSummary && <p className="mt-1 text-sm leading-6 text-slate-700">{presentation!.summary}</p>}
@@ -241,7 +248,7 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
                         {!rich && hasDistinctNextStep && <p className="mt-2 text-sm leading-6 text-slate-800" data-home-action-next=""><span className="font-semibold">Next:</span> {presentation!.recommendedAction}</p>}
                         {!presentation && item.watchState && <p className="mt-1 text-sm text-slate-600">{item.watchState}</p>}
 
-                        {rich && hasDistinctNextStep && (
+                        {rich && hasDistinctNextStep && !(seasonal && /seasonal checklist|winter checklist|spring checklist|summer checklist|fall checklist/i.test(item.title)) && (
                           <div className={cn('mt-3 rounded-xl border bg-white/85 px-3.5 py-2.5', toneStyle.box)} data-home-action-next="">
                             <p className={cn('text-[11px] font-semibold uppercase tracking-wide', toneStyle.kicker)}>{weather ? 'Recommended preparation' : seasonal ? 'Next seasonal step' : 'Recommended next step'}</p>
                             <p className="mt-0.5 text-sm font-medium leading-6 text-slate-800">{presentation!.recommendedAction}</p>

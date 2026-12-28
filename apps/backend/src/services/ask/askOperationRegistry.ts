@@ -2438,7 +2438,8 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (beforeSellingQuestionPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('SELLER_PREP_CHECKLIST', 0.9, 'DET_SELLER_PREP_CHECKLIST_03');
   }
-  if (seasonalHomeCarePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
+  if ((seasonalHomeCarePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message))
+    || /\b(?:show|view|see|check|open|what(?:'s| is) on)\s+(?:my |our |the )?(?:(?:winter|spring|summer|fall|autumn)\s+)?seasonal\s+checklist\b|\bmy seasonal checklist\b/i.test(message)) {
     return resolved('SEASONAL_HOME_CARE', 0.98, 'DET_SEASONAL_HOME_CARE_01');
   }
   if (homeBasicsGuidePattern.test(message) && !seasonalHomeCareRecordedIntentPattern.test(message) && !explicitCapabilityPattern.test(message)) {
@@ -2509,7 +2510,13 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (lateGapHomeDeadlineMonitor02Pattern.test(message)) return resolved('HOME_DEADLINE_MONITOR', 0.9, 'DET_HOME_DEADLINE_MONITOR_02');
   if (lateGapHomeRecordExport02Pattern.test(message)) return resolved('HOME_RECORD_EXPORT', 0.9, 'DET_HOME_RECORD_EXPORT_02');
   if (lateGapBuyerTaskUpdate02Pattern.test(message)) return resolved('BUYER_TASK_UPDATE', 0.9, 'DET_BUYER_TASK_UPDATE_02');
-  if (explicitCapabilityPattern.test(message) || capabilityPattern.test(message) || uploadOrScanGuidancePattern.test(message)) {
+  if (/\b(?:show|view|see|list|open)\s+(?:my |our |the )?home\s+(?:events?|timeline|history)\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('HOME_TIMELINE_EVENTS', 0.96, 'DET_HOME_TIMELINE_02');
+  }
+  if (uploadOrScanGuidancePattern.test(message)) {
+    return resolved('GROUNDED_GUIDANCE', 0.96, 'DET_UPLOAD_SCAN_GUIDANCE_01');
+  }
+  if (explicitCapabilityPattern.test(message) || capabilityPattern.test(message)) {
     return resolved('CAPABILITY_DISCOVERY', 0.88, 'DET_CAPABILITY_DISCOVERY_01');
   }
   // Community (FRD v1.479): events, city alerts and trash pickup for the home's city. Last before the fallback, so every more specific route above wins.

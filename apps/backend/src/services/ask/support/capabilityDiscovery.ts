@@ -226,8 +226,8 @@ export async function capabilityResult(
     body: isBroadDiscovery
       ? 'Pick any home area below to start, or ask a specific question about your home record, maintenance, coverage, or costs.'
       : availableMatches.ambiguous
-        ? 'Choose the goal that is closest to what you want to accomplish. Every option comes from the live capability registry and remains subject to its current readiness checks.'
-        : 'This match comes from reviewed homeowner language, current availability, and canonical readiness policy. Nothing has been started yet.',
+        ? 'Pick the option closest to what you want to do next—nothing has been started yet.'
+        : 'Here’s the best match for what you asked. Open it below when you’re ready.',
     tone: 'DEFAULT',
     actions: [],
   }, {
@@ -235,10 +235,10 @@ export async function capabilityResult(
     id: 'capability-matches',
     title: isBroadDiscovery
       ? 'Popular ways Ask Cozy can help'
-      : availableMatches.ambiguous ? 'A few tools could fit—choose the closest goal' : 'Best match for your goal',
+      : availableMatches.ambiguous ? 'Choose the closest tool' : 'Best match for your goal',
     description: availableMatches.ambiguous
-      ? 'These are close matches from the live capability registry. Nothing was chosen on your behalf.'
-      : 'Ranked from reviewed homeowner language, current availability, and canonical readiness policy.',
+      ? 'Pick one below to continue—nothing has been changed yet.'
+      : 'Matched to your home and ready to open.',
     capabilities: ranked.map(({ capability }) => card(capability)),
   }];
 

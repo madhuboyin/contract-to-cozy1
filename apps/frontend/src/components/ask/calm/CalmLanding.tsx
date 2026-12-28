@@ -57,8 +57,8 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
     const whyId = `why-${entry.id}`;
     const open = openWhy === entry.id;
     return (
-      <li key={entry.id} className={cn('min-w-0 rounded-2xl border p-4 shadow-[0_2px_10px_rgba(15,23,42,0.05),0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] sm:p-5', open && 'pb-4', TONE[entry.tone].chip)}>
-        <button type="button" data-strip-chip={entry.id} onClick={() => onAsk(entry.prompt, entry.source)} className="group block w-full text-left">
+      <li key={entry.id} className={cn('flex h-full min-w-0 flex-col rounded-2xl border p-4 shadow-[0_2px_10px_rgba(15,23,42,0.05),0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] sm:p-5', open && 'pb-4', TONE[entry.tone].chip)}>
+        <button type="button" data-strip-chip={entry.id} onClick={() => onAsk(entry.prompt, entry.source)} className="group flex flex-1 flex-col text-left">
           <span className="flex items-center justify-between gap-3">
             <span className={cn('inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em]', TONE[entry.tone].label)}>
               <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', TONE[entry.tone].dot)} />
@@ -67,7 +67,7 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
             {entry.count !== undefined && <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums', TONE[entry.tone].badge)} aria-label={`${entry.count} items`}>{entry.count}</span>}
           </span>
           {entry.detail && <span className="mt-2 block text-base font-semibold leading-snug text-stone-950">{entry.detail}</span>}
-          <span className="mt-2.5 inline-flex items-center gap-1 text-sm font-semibold text-emerald-900">Review <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span>
+          <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-emerald-900">Review <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span>
         </button>
         {reasons.length > 0 && <>
           <button type="button" data-why-toggle={entry.id} aria-expanded={open} aria-controls={whyId} onClick={() => setOpenWhy(open ? null : entry.id)} className="mt-1 min-h-7 rounded-lg text-xs font-medium text-stone-400 underline-offset-2 hover:text-stone-700 hover:underline">Why this appeared</button>

@@ -185,11 +185,16 @@ export async function recallMatchesByWarranty(propertyId: string, open: readonly
   return { withoutWarranty, unclear, covered, unlinked };
 }
 
+const formatRecallSeverity = (severity: unknown): string => {
+  const s = String(severity ?? '').trim().toLowerCase();
+  return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)} severity` : '';
+};
+
 const recallItem = (role: HouseholdRole) => (match: OpenRecallMatch) => ({
   id: match.id,
   title: match.inventoryItem?.name ? `${match.recall.title} — ${match.inventoryItem.name}` : match.recall.title,
   description: match.recall.hazard ?? match.recall.summary ?? null,
-  meta: [String(match.recall.severity).toLowerCase(), RECALL_STATUS_LABEL[match.status] ?? String(match.status), match.recall.remedy ? `Remedy: ${match.recall.remedy}` : null].filter((value): value is string => Boolean(value)),
+  meta: [formatRecallSeverity(match.recall.severity), match.recall.remedy ? `Remedy: ${match.recall.remedy}` : null].filter((value): value is string => Boolean(value)),
   status: String(match.status), href: null, actions: recallMatchItemActionsFor(role, match),
 });
 

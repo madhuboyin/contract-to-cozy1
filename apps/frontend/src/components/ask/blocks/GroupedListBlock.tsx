@@ -603,9 +603,9 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
           const visibleItems = canExpand && !expanded ? section.items.slice(0, declaredVisibleCount) : section.items;
           const hiddenItemCount = canExpand ? section.items.length - declaredVisibleCount! : 0;
           const listId = `${block.id}-${section.id}-items`;
-          const isConfirmedGapSection = block.id === 'coverage-groups' && (section.id === 'no_coverage' || section.id === 'expired');
-          const isUnclearOrExpiringSection = block.id === 'coverage-groups' && (section.id === 'coverage_unclear' || section.id === 'expiring_soon');
-          const isEvidenceMissingSection = block.id === 'coverage-groups' && section.id === 'evidence_missing';
+          const isConfirmedGapSection = block.id === 'coverage-groups' && (/no.?coverage|expired|confirmed/i.test(section.id) || /no coverage|expired/i.test(section.title));
+          const isUnclearOrExpiringSection = block.id === 'coverage-groups' && (/unclear|expir/i.test(section.id) || /unclear|expiring/i.test(section.title));
+          const isEvidenceMissingSection = block.id === 'coverage-groups' && (/evidence/i.test(section.id) || /evidence/i.test(section.title));
           const isPlantCareNowSection = isPlantCareList && section.id === 'plant-care-now';
           const isPlantCareSoonSection = isPlantCareList && section.id === 'plant-care-soon';
           const isPlantCareRoutineSection = isPlantCareList && (section.id === 'plant-care-routine' || section.id === 'plant-care-garden');
@@ -655,9 +655,9 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
             {section.items.length === 0 ? <AskCollectionState kind="EMPTY" title={section.title} action={block.sections.length === 1 && block.actions[0] ? <ActionLink action={block.actions[0]} /> : undefined} /> : (
               <AskCollection id={listId} className={cn(
                 block.id === 'project-detail-records' && 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3',
-                block.id === 'coverage-groups' && 'grid grid-cols-1 gap-2.5 sm:grid-cols-2',
+                (block.id === 'coverage-groups' || block.id === 'insurance-policies-list') && 'grid grid-cols-1 gap-3 sm:grid-cols-2',
                 (block.id === 'ownership-cost-missing' || isPickerList) && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
-                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'ownership-cost-missing' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
+                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'insurance-policies-list' && block.id !== 'ownership-cost-missing' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
               )} data-project-record-grid={block.id === 'project-detail-records' ? '' : undefined} data-coverage-groups-grid={block.id === 'coverage-groups' ? '' : undefined} data-plant-care-grid={isPlantCareList ? '' : undefined}>
                 {visibleItems.map((sourceItem) => {
                   const item = block.id === 'maintenance-groups' ? formatLegacyAskMaintenanceItem(sourceItem) : sourceItem;
@@ -702,7 +702,8 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                   const coverageStatusText = item.status ? item.status.replace(/_/g, ' ') : null;
                   const coverageStatusDuplicatesSection = Boolean(
                     coverageStatusText &&
-                    coverageStatusText.trim().toLowerCase() === section.title.trim().toLowerCase(),
+                    (coverageStatusText.trim().toLowerCase() === section.title.trim().toLowerCase()
+                      || section.title.trim().toLowerCase().includes(coverageStatusText.trim().toLowerCase())),
                   );
                   if (isCoverageGapItem) {
                     const coverageItemActions = item.actions ?? [];
