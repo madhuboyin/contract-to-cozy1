@@ -132,3 +132,19 @@ Same 232 prompts, same home, one new conversation. All 232 were sent and answere
 - **Not a bug:** RI-35.2 follows a form, not a question, so it is answered in the form. FU-12.1 matches the library's expected English-only reply.
 - **Owner call:** the PM-18 side effect is unchanged.
 - **Verified by:** `tests/ask/libraryRerun20261228.test.js`; related tests compared with clean HEAD (same 16 failures); typecheck. Not re-run in the browser.
+
+## Second re-run after deploy (through 86511305, FRD 1.626)
+
+All 232 prompts ran in one new conversation. The session expired twice, after 34 and after 228 prompts; each time the run resumed in the same conversation after sign-in.
+- **Confirmed fixed:**
+  - WA-08.2 narrows to "1 warranty: 1 expiring within 60 days".
+  - SU-76 says "“manual furnace carrier 59mn7” has no earlier version".
+  - BD-14.1 and BD-14.2 get the fair-housing refusal.
+  - PM-02 now matches IP-17 ("1 question to review").
+- **No other answer changed** from the previous run, apart from two timeouts.
+- **Still failing:** RI-36.2. Cause: the new turn's own row was found as "the latest turn" (see FRD 1.627). Fixed locally, not yet deployed.
+- **Timeouts, not reproduced:**
+  - SM-02 (turn 2) and UH-08 (turn 17) ended "Ask timed out… exceeded its operational time limit".
+  - Re-sent at the end of the run, both answered normally (6.3 s and 8.2 s).
+  - In both cases the test script had already sent the next prompt while that turn was still loading.
+- **Unchanged by design:** RI-35.2 follows a form, and FU-12.1 is the expected English-only reply.

@@ -326,10 +326,14 @@ export function isBareClarificationReply(message: string): boolean {
   return !NEW_REQUEST_LEAD.test(text);
 }
 
+const IN_FLIGHT_STATUSES: AskExecutionStatus[] = ['RECEIVED', 'ROUTING', 'RUNNING'];
+
 /** The latest turn of this session and home, when it is a still-open free-text question (no buttons) for exactly one operation; otherwise null. */
 async function findOpenFreeTextClarification(sessionId: string, propertyId: string | null | undefined): Promise<{ id: string; message: string; operationId: AskOperationId } | null> {
   const latest = await prisma.askExecution.findFirst({
-    where: { sessionId, propertyId: propertyId ?? null },
+    // The current turn's own row already exists (createAskExecution creates it before this runs) and is still in flight; it is never "the latest turn"
+    // (prod re-run 2026-12-28 after 1.626: without this the reply always found itself and RI-36.2 still failed).
+    where: { sessionId, propertyId: propertyId ?? null, status: { notIn: IN_FLIGHT_STATUSES } },
     orderBy: { createdAt: 'desc' },
     select: { id: true, status: true, message: true, operationId: true, parametersJson: true, resultJson: true },
   });

@@ -17,9 +17,17 @@ const originalExecution = prisma.askExecution;
 const originalRecord = prisma.propertyRecord;
 test.afterEach(() => { prisma.askExecution = originalExecution; prisma.propertyRecord = originalRecord; });
 
-/** A stub that answers findFirst with the row whose `where` the caller's query matches: the latest-turn read (no operationId filter) or the prior-answer read. */
+/**
+ * A stub that answers findFirst like the database: the prior-answer read (operationId filter) gets `prior`; the latest-turn read gets the newest row its
+ * status filter allows. The current turn's own RECEIVED row is always the newest, as in production, where createAskExecution creates it first.
+ */
 const executions = ({ latest = null, prior = null }) => ({
-  findFirst: async ({ where }) => (where && where.operationId ? prior : latest),
+  findFirst: async ({ where }) => {
+    if (where && where.operationId) return prior;
+    const rows = [{ id: 'current', status: 'RECEIVED', operationId: null, message: 'reply', parametersJson: null, resultJson: null }, ...(latest ? [latest] : [])];
+    const excluded = where?.status?.notIn ?? [];
+    return rows.find((row) => !excluded.includes(row.status)) ?? null;
+  },
 });
 
 test('WA-08.2: a bare "Expiring soon" after a warranty list reaches the restatement (the gate let it through)', async () => {

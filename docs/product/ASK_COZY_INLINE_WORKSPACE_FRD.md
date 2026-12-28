@@ -1,5 +1,7 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.627 — typed reply to an open question: skip the reply's own turn (2026-12-28):** The prod re-run after 1.626 confirmed WA-08.2, SU-76 and BD-14. RI-36.2 still failed. `createAskExecution` creates the new turn's row (status `RECEIVED`) before `resolveAskFollowUpMessage` runs, so the "latest turn" lookup in `findOpenFreeTextClarification` always found the reply itself and never the open question. That lookup now skips in-flight turns (`RECEIVED`, `ROUTING`, `RUNNING`). The test stub in `tests/ask/libraryRerun20261228.test.js` now includes the current turn's own row, as production does, so it fails without the fix.
+
 **Revision 1.626 — items still open after the post-deploy prod re-run (2026-12-28):** All 232 library prompts were re-run on production in one conversation after FRD 1.622-1.625 were deployed (`docs/operations/ASK_COZY_BROWSER_RUN_2026-12-28.md`, "Re-run after deploy"). Four items were still open; all four are fixed here.
 - **WA-08.2:** typing "Expiring soon" after a warranty list asked "Which of these did you mean". The 1.624 restatement was never reached, because `resolveAskFollowUpMessage` returns before reading the previous answer unless the message matches one of its follow-up patterns. `isQuestionAboutPriorAnswer` now includes the bare warranty-status reply.
 - **SU-76:** the earlier-version answer was blocked as "I couldn't verify this answer". Its summary named the stored file (`manual_furnace_carrier_….pdf`), and the answer check's internal-code test is case-insensitive. The summary now shows file names with spaces.
@@ -357,7 +359,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.626
+**Version:** 1.627
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion
