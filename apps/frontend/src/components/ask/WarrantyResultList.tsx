@@ -206,19 +206,21 @@ export function WarrantyResultList({ block, propertyId, disabled, onAction, onFi
   };
 
   const visibleCount = block.sections.reduce((total, section) => total + section.items.length, 0);
-  return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <div className="border-b border-slate-200 px-4 py-4 sm:px-5">
+  const hasActiveFilter = block.filters.some((filter) => filter.active && !/^(?:status-all|category-all|all)$/i.test(filter.id) && !/^all\b/i.test(filter.label.trim()));
+  const showWarrantyFilters = block.filters.length > 0 && (visibleCount > 3 || hasActiveFilter);
+  return <section className="overflow-hidden rounded-2xl border border-stone-200/85 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.04)]">
+    <div className="border-b border-stone-100 px-4 py-3.5 sm:px-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><ShieldCheck className="h-4 w-4" aria-hidden="true" /></span>
-            <h3 className="text-base font-semibold text-slate-950">{block.title}</h3>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800"><ShieldCheck className="h-4 w-4" aria-hidden="true" /></span>
+            <h3 className="text-base font-semibold text-stone-950">{block.title}</h3>
           </div>
-          {block.description && <p className="mt-2 max-w-2xl text-sm leading-5 text-slate-600">{block.description}</p>}
+          {block.description && <p className="mt-1.5 max-w-2xl text-sm leading-5 text-stone-600">{block.description}</p>}
         </div>
-        {visibleCount > 0 && <p className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">{visibleCount} shown</p>}
+        {visibleCount > 0 && <p className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-stone-600">{visibleCount} shown</p>}
       </div>
-      {block.filters.length > 0 && (calm
+      {showWarrantyFilters && (calm
         // W-2: the two filter dimensions (status, category) and the way back are separate quiet groups, so it is clear which chip replaces
         // which. A result without the id prefixes falls back to one group.
         ? <div className="mt-3 space-y-1" data-warranty-filters="">

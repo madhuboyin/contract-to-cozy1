@@ -892,7 +892,28 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                           </details>}
                         </div>}
                       </div>}
-                    </div> : isCompactInlineRow ? (() => {
+                    </div> : block.id === 'provider-search-results' ? (() => {
+                      const initials = item.title.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || 'P';
+                      const ratingMeta = item.meta.find((m) => m.includes('★'));
+                      const otherMeta = item.meta.filter((m) => m !== ratingMeta);
+                      return <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-900/10 text-xs font-bold tracking-wide text-emerald-900">{initials}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.href ? <AskContextLink className="truncate text-sm font-semibold text-stone-950 hover:text-teal-800" href={item.href}>{item.title}</AskContextLink> : <p className="truncate text-sm font-semibold text-stone-950">{item.title}</p>}
+                              {ratingMeta && <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200/70">{ratingMeta}</span>}
+                            </div>
+                            {otherMeta.length > 0 && <p className="mt-0.5 truncate text-xs text-stone-500">{otherMeta.join(' · ')}</p>}
+                          </div>
+                        </div>
+                        {item.href && (
+                          <AskContextLink href={item.href} className="inline-flex shrink-0 items-center rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition hover:border-teal-300 hover:bg-teal-50/60">
+                            View &amp; book →
+                          </AskContextLink>
+                        )}
+                      </div>;
+                    })() : isCompactInlineRow ? (() => {
                       const visibleMeta = item.meta.filter((entry) => entry.trim().toLowerCase() !== item.title.trim().toLowerCase());
                       return <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0 flex-1">

@@ -3,7 +3,7 @@
 import { sectionHasNextPage } from '@/features/ask/collectionStatus';
 import { useCalmAnswer, useCalmChrome } from './blocks/calmContext';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { ArrowUpDown, CheckCircle2, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react';
+import { ArrowUpDown, CheckCircle2, ChevronRight, Droplets, ExternalLink, Flame, Home, Loader2, Package, ShieldAlert, X, Zap } from 'lucide-react';
 import { collectActionEffects, splitActionEffect } from '@/features/ask/actionLabel';
 import type { AskItemActionInteractionType, AskPresentationBlock } from '@/features/ask/types';
 import { ResultViewContext } from '@/features/ask/useResultView';
@@ -23,6 +23,22 @@ const REVIEW_COVERAGE_ACTION_ID = 'review-coverage-information';
 // in rendered order over rows that carry it; every other row keeps it in its inline detail (Actionable Result Enrichment FRD FR-ACT-4).
 const ENRICHMENT_ROW_ACTION_IDS: ReadonlySet<string> = new Set(['record-warranty-item', 'review-replacement-item', 'complete-missing-details-item', 'complete-replacement-guidance-details', 'update-coverage-status-item']);
 const ENRICHMENT_INLINE_ROW_LIMIT = 5;
+
+function inventoryCategoryVisual(item: Item): { Icon: typeof Package; badge: string } {
+  const text = `${item.title} ${item.meta.join(' ')}`.toLowerCase();
+  if (/\b(?:hvac|furnace|heat pump|boiler|air conditioner|a\/c|thermostat)\b/.test(text)) return { Icon: Flame, badge: 'bg-amber-50 text-amber-700 ring-amber-200/60' };
+  if (/\b(?:plumb|water heater|sump|pipe|faucet|drain|disposal)\b/.test(text)) return { Icon: Droplets, badge: 'bg-sky-50 text-sky-700 ring-sky-200/60' };
+  if (/\b(?:electri|breaker|panel|generator|solar)\b/.test(text)) return { Icon: Zap, badge: 'bg-yellow-50 text-yellow-700 ring-yellow-200/60' };
+  if (/\b(?:safety|smoke|carbon monoxide|detector|alarm|security)\b/.test(text)) return { Icon: ShieldAlert, badge: 'bg-rose-50 text-rose-700 ring-rose-200/60' };
+  if (/\b(?:roof|siding|gutter|window|door|exterior|structural)\b/.test(text)) return { Icon: Home, badge: 'bg-stone-100 text-stone-700 ring-stone-200/70' };
+  return { Icon: Package, badge: 'bg-emerald-50/80 text-emerald-800 ring-emerald-200/60' };
+}
+
+function normalizeDisplayToken(token: string): string {
+  return token.replace(/\b([A-Z]{4,})\b/g, (word) => (
+    word === 'HVAC' ? word : word.charAt(0) + word.slice(1).toLowerCase()
+  ));
+}
 
 function errorStatus(error: unknown): number | null {
   return error && typeof error === 'object' && typeof (error as { status?: unknown }).status === 'number'
@@ -511,9 +527,14 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
             const nonRedundantMissing = meaning.coverageUnconfirmed
               ? meaning.missing.filter((entry) => !/^warranty or coverage/i.test(entry))
               : meaning.missing;
-            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 outline-offset-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300', selected && 'border-teal-500 bg-teal-50/40')}>
+            const { Icon: CategoryIcon, badge: categoryBadge } = inventoryCategoryVisual(item);
+            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border border-stone-200/85 bg-white px-3.5 py-2.5 outline-offset-2 shadow-[0_1px_2px_rgba(28,25,23,0.03)] transition-colors hover:border-stone-300', selected && 'border-teal-500 bg-teal-50/40')}>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span aria-hidden="true" className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1', categoryBadge)}>
+                    <CategoryIcon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" data-inventory-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailItemId === item.id} aria-controls={`inventory-detail-${item.id}`} onClick={() => openDetail(item)} className="text-left text-sm font-semibold text-slate-950 underline-offset-4 transition-colors hover:text-teal-800 hover:underline">{item.title}</button>
                     <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium', statusTone.pill)}>
@@ -523,7 +544,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                     {meaning.verified && <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3 w-3" aria-hidden="true" />Verified</span>}
                   </div>
                   {(meaning.context.length > 0 || meaning.recorded.length > 0) && (
-                    <p className="mt-0.5 text-xs leading-5 text-slate-600">{[...meaning.context, ...meaning.recorded].join(' · ')}</p>
+                    <p className="mt-0.5 text-xs leading-5 text-slate-600">{[...meaning.context, ...meaning.recorded].map(normalizeDisplayToken).join(' · ')}</p>
                   )}
                   {item.description && !/^missing:/i.test(item.description) && <p className="mt-0.5 text-xs leading-5 text-slate-500">{item.description}</p>}
                   {meaning.lifecycleWarning && (
@@ -535,6 +556,7 @@ export function InventoryResultList({ block, propertyId, disabled, onAction, onF
                   {(isIncompleteList || nonRedundantMissing.some((entry) => /^serial number$/i.test(entry))) && nonRedundantMissing.length > 0 && (
                     <p className="mt-1 text-xs text-slate-500"><span className="font-medium text-slate-700">Missing:</span> {nonRedundantMissing.join(', ')}</p>
                   )}
+                  </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:max-w-[13rem] sm:justify-end">
                   {directActions.length > 0 && onAction && directActions.map((action) => {

@@ -3,7 +3,7 @@
 import { sectionHasNextPage } from '@/features/ask/collectionStatus';
 import { useCalmAnswer, useCalmChrome } from './blocks/calmContext';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { ExternalLink, Loader2, X } from 'lucide-react';
+import { ExternalLink, FileText, Image as ImageIcon, Loader2, ShieldCheck, X } from 'lucide-react';
 import type { AskPresentationBlock } from '@/features/ask/types';
 import { ResultViewContext } from '@/features/ask/useResultView';
 import { api } from '@/lib/api/client';
@@ -14,6 +14,19 @@ import { formatStatusLabel } from '@/features/ask/statusLabel';
 
 type Block = Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>;
 type Item = Block['sections'][number]['items'][number];
+
+function humanizeDocTitle(title: string): string {
+  if (!title.includes('_')) return title;
+  const cleaned = title.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : title;
+}
+
+function docIconFor(sectionTitle: string, itemTitle: string): { Icon: typeof FileText; badge: string } {
+  const combined = `${sectionTitle} ${itemTitle}`.toLowerCase();
+  if (/\b(?:photo|photos|image|jpg|jpeg|png|heic)\b/.test(combined)) return { Icon: ImageIcon, badge: 'bg-sky-50 text-sky-700 ring-sky-200/60' };
+  if (/\b(?:warrant|policy|insurance)\b/.test(combined)) return { Icon: ShieldCheck, badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200/60' };
+  return { Icon: FileText, badge: 'bg-stone-100 text-stone-700 ring-stone-200/70' };
+}
 
 function errorStatus(error: unknown): number | null {
   return error && typeof error === 'object' && typeof (error as { status?: unknown }).status === 'number'
@@ -166,31 +179,51 @@ export function DocumentResultList({ block, propertyId, onFilter, onPage, onAcce
   };
   const footerActions = block.actions.filter((action) => (calm || action.id !== 'open-documents-list') && action.href);
 
-  return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-    <div className="border-b border-slate-100 p-4">
-      <h3 className="font-semibold text-slate-950">{block.title}</h3>
-      {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
-      {block.filters.length > 0 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Document filters">
-        {block.filters.map((filter) => <button key={filter.id} type="button" aria-pressed={filter.active}
-          onClick={() => onFilter(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
-      </div>}
+  return <section className="overflow-hidden rounded-2xl border border-stone-200/85 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.04)]">
+    <div className="border-b border-stone-100 px-4 py-3.5">
+      <h3 className="font-semibold text-stone-950">{block.title}</h3>
+      {block.description && <p className="mt-1 text-xs text-stone-500">{block.description}</p>}
+      {block.filters.length > 0 && (() => {
+        const isStatusFilter = (f: Block['filters'][number]) => /^(?:all|verified|unverified)$/i.test(f.label.trim());
+        const statusFilters = block.filters.filter(isStatusFilter);
+        const typeFilters = block.filters.filter((f) => !isStatusFilter(f));
+        return <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Document filters">
+          {statusFilters.map((filter) => <button key={filter.id} type="button" aria-pressed={filter.active}
+            onClick={() => onFilter(filter.message)} className={cn('min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors', filter.active ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-teal-300')}>{filter.label}</button>)}
+          {statusFilters.length > 0 && typeFilters.length > 0 && <span aria-hidden="true" className="mx-1 h-4 w-px bg-stone-200" />}
+          {typeFilters.map((filter) => <button key={filter.id} type="button" aria-pressed={filter.active}
+            onClick={() => onFilter(filter.message)} className={cn('min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors', filter.active ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-teal-300')}>{filter.label}</button>)}
+        </div>;
+      })()}
     </div>
     {block.sections.map((section) => {
       const offset = section.offset ?? 0;
       const visible = controls?.view.visibleCounts[section.id] ?? 5;
-      return <div key={section.id} className="border-b border-slate-100 p-4">
-        <h4 className="font-semibold">{section.title} · {section.count}</h4>
-        {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No matching documents.</p>}
-        <ul className="mt-3 space-y-3">
+      return <div key={section.id} className="border-b border-stone-100 px-4 py-3">
+        <h4 className="text-sm font-semibold text-stone-800">{section.title} · {section.count}</h4>
+        {section.items.length === 0 && <p className="mt-2 text-sm text-stone-500">No matching documents.</p>}
+        <ul className="mt-2.5 space-y-2">
           {section.items.slice(0, controls ? visible : section.items.length).map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
-            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border p-3 outline-offset-2', selected ? 'border-teal-600 bg-teal-50' : 'border-transparent bg-slate-50')}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" data-document-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailDocumentId === item.id} aria-controls={`document-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
-                {item.status && <span className="text-xs text-slate-600">{formatStatusLabel(item.status)}</span>}
+            const statusText = item.status ? formatStatusLabel(item.status) : null;
+            const nonDuplicateMeta = statusText
+              ? item.meta.filter((entry) => entry.trim().toLowerCase() !== statusText.trim().toLowerCase())
+              : item.meta;
+            const { Icon: DocIcon, badge: docBadge } = docIconFor(section.title, item.title);
+            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border px-3.5 py-2.5 outline-offset-2 transition-colors', selected ? 'border-teal-600 bg-teal-50/40' : 'border-stone-200/80 bg-white hover:border-stone-300')}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span aria-hidden="true" className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1', docBadge)}>
+                    <DocIcon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <button type="button" data-document-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailDocumentId === item.id} aria-controls={`document-detail-${item.id}`} onClick={() => openDetail(item)} className="block truncate text-left text-sm font-semibold text-stone-950 underline-offset-4 hover:text-teal-800 hover:underline">{humanizeDocTitle(item.title)}</button>
+                    {nonDuplicateMeta.length > 0 && <p className="mt-0.5 text-xs text-stone-500">{nonDuplicateMeta.join(' · ')}</p>}
+                  </div>
+                </div>
+                {statusText && <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', /verified/i.test(statusText) && !/unverified/i.test(statusText) ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600')}>{statusText}</span>}
               </div>
-              <p className="mt-1 text-xs text-slate-600">{item.meta.join(' · ')}</p>
-              {item.description && <p className="mt-2 text-sm text-slate-600">{item.description}</p>}
+              {item.description && <p className="mt-1.5 pl-11 text-xs text-stone-600">{item.description}</p>}
             </li>;
           })}
         </ul>
