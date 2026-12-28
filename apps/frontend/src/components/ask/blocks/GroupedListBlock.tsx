@@ -69,10 +69,17 @@ const INLINE_DETAIL_BLOCK_IDS: ReadonlySet<string> = new Set(['project-detail-re
 // marker/highlight can be tested directly, same convention as
 // MaintenanceResultList's own export.
 const MAX_INLINE_ITEM_ACTIONS = 2;
-const itemActionClass = (style: string | undefined) => cn(
-  'min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
-  style === 'PRIMARY' ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
-);
+const itemActionClass = (style: string | undefined, label?: string) => {
+  const isDestructive = Boolean(label && /\b(?:delete|remove)\b/i.test(label));
+  return cn(
+    'min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
+    isDestructive
+      ? 'border border-rose-200 bg-rose-50/70 text-rose-700 hover:border-rose-300 hover:bg-rose-100'
+      : style === 'PRIMARY'
+        ? 'bg-teal-700 text-white hover:bg-teal-800'
+        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+  );
+};
 
 // Presentation Quality 2C: a row shows at most two actions inline; the rest sit behind "More" so a row never becomes a wall of pills.
 function ItemActionRow({ item, disabled, onItemAction, className }: {
@@ -88,7 +95,7 @@ function ItemActionRow({ item, disabled, onItemAction, className }: {
   const run = (action: (typeof actions)[number]) => onItemAction(action.entityType ?? item.entityType, action.entityId ?? item.id, action.message, action.operationId, action.interactionType, ...declaredActionArgs(action));
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className ?? 'mt-3')}>
-      {inline.map((action) => <button key={action.id} type="button" disabled={disabled} onClick={() => run(action)} className={itemActionClass(action.style)}>{action.label}</button>)}
+      {inline.map((action) => <button key={action.id} type="button" disabled={disabled} onClick={() => run(action)} className={itemActionClass(action.style, action.label)}>{action.label}</button>)}
       {overflow.length > 0 && <details className="relative">
         <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">More<span className="sr-only"> actions for {item.title}</span></summary>
         <div className="absolute left-0 z-10 mt-1 min-w-40 space-y-1 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">

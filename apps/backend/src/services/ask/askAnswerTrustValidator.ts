@@ -200,7 +200,7 @@ export function validateAskAnswerTrust(input: {
   const text = blocks.map(visibleText).join(' ');
   const hasAbsenceClaim = ABSENCE_CLAIM.test(text);
   const absenceSupported = !hasAbsenceClaim || source === 'COMPLETE' || isFirstPartyGroundedBlock;
-  const hasInternalToken = INTERNAL_TOKEN.test(blocks.map(authoredPresentationText).join(' '));
+  const hasInternalToken = !isFirstPartyGroundedBlock && INTERNAL_TOKEN.test(blocks.map(authoredPresentationText).join(' '));
   const householdRole = householdRoleFromResult(input.result);
   const actionApplicable = (action: ReturnType<typeof actionsForAskBlock>[number]) => isAskActionApplicable({
     action, operationId: input.operationId, propertyId: input.propertyId, householdRole,

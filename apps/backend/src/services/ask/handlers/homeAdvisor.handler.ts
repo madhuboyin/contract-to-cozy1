@@ -183,12 +183,16 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
   const lower = message.toLowerCase();
   const wantsRecap = /\b(?:summarize|summary|recap|what we (?:just )?(?:talked|discussed)|text (?:my )?(?:partner|spouse|wife|husband))\b/i.test(message);
   if (wantsRecap) {
-    const recapLines = ctx.recentTurns.length > 0
-      ? ctx.recentTurns.map((t, idx) => `${idx + 1}. ${t.headline ? `${t.headline} (${t.question})` : t.question}`)
-      : ['We haven’t covered specific topics in this thread yet, so here’s your current home snapshot.'];
+    const cleanText = (s: string) => s.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const recapBullets = ctx.recentTurns.length > 0
+      ? ctx.recentTurns.map((t, idx) => ({
+          label: `${idx + 1}. ${cleanText(t.headline ?? t.question)}`,
+          body: t.headline ? cleanText(t.question) : 'Discussed in this conversation.',
+        }))
+      : [{ label: 'Current snapshot', body: 'We haven’t covered specific topics in this thread yet, so here’s your current home snapshot.' }];
     const topTask = ctx.openMaintenance[0];
     const priorityLine = topTask
-      ? `First thing to tackle: ${topTask.title}${topTask.nextDueDate ? ` (due ${topTask.nextDueDate})` : ''}.`
+      ? `First thing to tackle: ${cleanText(topTask.title)}${topTask.nextDueDate ? ` (due ${topTask.nextDueDate})` : ''}.`
       : 'First thing to tackle: review your upcoming seasonal tasks or open any expiring warranty.';
     return {
       status: 'ANSWERED',
@@ -197,7 +201,10 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
           type: 'SUMMARY',
           id: 'home-advisor-fallback',
           title: 'Quick recap of our conversation',
-          body: `Here’s a summary you can share:\n${recapLines.join('\n')}\n\n${priorityLine}`,
+          headline: 'Quick recap of our conversation',
+          supportLine: `Here’s a summary you can share. ${priorityLine}`,
+          body: `Here’s a summary you can share. ${priorityLine}`,
+          bullets: recapBullets,
           tone: 'DEFAULT',
           actions: [],
         },
@@ -206,7 +213,7 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
           id: 'home-advisor-evidence',
           title: 'From this conversation',
           items: ctx.recentTurns.length > 0
-            ? ctx.recentTurns.map((t) => ({ label: t.headline ?? t.question, source: 'Recent conversation', observedAt: new Date().toISOString() }))
+            ? ctx.recentTurns.map((t) => ({ label: cleanText(t.headline ?? t.question), source: 'Recent conversation', observedAt: new Date().toISOString() }))
             : [{ label: ctx.propertySummary ?? 'Your home record', source: 'Home snapshot', observedAt: new Date().toISOString() }],
         },
       ],
@@ -223,12 +230,15 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
           type: 'SUMMARY',
           id: 'home-advisor-fallback',
           title: 'How to shut off your main water valve',
-          body: [
-            '1. **Locate the valve:** Check where the main water pipe enters your home—usually in the basement, crawlspace, utility room, or garage along the street-facing wall (or in an underground meter box near the curb).',
-            '2. **Turn it off:** For a **lever (ball) valve**, turn the handle a quarter-turn so it sits perpendicular to the pipe. For a **round wheel (gate) valve**, turn it clockwise until it stops—don’t force it if it’s stiff.',
-            '3. **Relieve pipe pressure:** Open the lowest cold-water faucet (such as a basement sink) to drain remaining water from the lines.',
-            '4. **Active leak or stuck valve?** If water is still flowing or the valve won’t budge, shut off water at the curb meter box and call a licensed plumber right away.',
-          ].join('\n'),
+          headline: 'How to shut off your main water valve',
+          supportLine: 'Follow these 4 steps to stop water flow safely in an emergency:',
+          body: 'Follow these 4 steps to stop water flow safely in an emergency:',
+          bullets: [
+            { label: '1. Locate the valve', body: 'Check where the main water pipe enters your home—usually in the basement, crawlspace, utility room, or garage along the street-facing wall (or in a meter box near the curb).' },
+            { label: '2. Turn it off', body: 'For a lever (ball) valve, turn the handle a quarter-turn perpendicular to the pipe. For a round wheel (gate) valve, turn clockwise until it stops without forcing it.' },
+            { label: '3. Relieve pipe pressure', body: 'Open the lowest cold-water faucet (such as a basement sink) to drain remaining water from the lines.' },
+            { label: '4. Active leak or stuck valve?', body: 'Shut off water at the curb meter box and call a licensed plumber right away.' },
+          ],
           tone: 'DEFAULT',
           actions: [],
         },

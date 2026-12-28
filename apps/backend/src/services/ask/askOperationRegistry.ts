@@ -2009,6 +2009,9 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (isHabitUpdateRequest(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('HOME_HABIT_UPDATE', 0.97, 'DET_HOME_HABIT_UPDATE_01');
   }
+  if (/\b(?:show|view|see|list|open)\s+(?:my |our |the )?home\s+(?:events?|timeline|history)\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
+    return resolved('HOME_TIMELINE_EVENTS', 0.96, 'DET_HOME_TIMELINE_02');
+  }
   // FRD 1.605: a typed "record a warranty" opens the same add form as the list's and the item's add actions; nothing is saved before review and confirm.
   // Before the record-link rule: "Add a warranty for my dishwasher" records a warranty; a warranty document ("the warranty card") is excluded and links.
   if (isWarrantyAddRequest(message) && !explicitCapabilityPattern.test(message)) {
@@ -2510,9 +2513,6 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (lateGapHomeDeadlineMonitor02Pattern.test(message)) return resolved('HOME_DEADLINE_MONITOR', 0.9, 'DET_HOME_DEADLINE_MONITOR_02');
   if (lateGapHomeRecordExport02Pattern.test(message)) return resolved('HOME_RECORD_EXPORT', 0.9, 'DET_HOME_RECORD_EXPORT_02');
   if (lateGapBuyerTaskUpdate02Pattern.test(message)) return resolved('BUYER_TASK_UPDATE', 0.9, 'DET_BUYER_TASK_UPDATE_02');
-  if (/\b(?:show|view|see|list|open)\s+(?:my |our |the )?home\s+(?:events?|timeline|history)\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('HOME_TIMELINE_EVENTS', 0.96, 'DET_HOME_TIMELINE_02');
-  }
   if (uploadOrScanGuidancePattern.test(message)) {
     return resolved('GROUNDED_GUIDANCE', 0.96, 'DET_UPLOAD_SCAN_GUIDANCE_01');
   }

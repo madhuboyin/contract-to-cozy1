@@ -80,7 +80,7 @@ export function PropertyRecordAskDetail({ recordId, expectedPropertyId, fallback
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-700">Home record</p>
-          <h4 ref={headingRef} tabIndex={-1} id={`document-detail-${recordId}`} className="mt-1 text-lg font-semibold text-slate-950 outline-none">{record?.title ?? fallbackTitle}</h4>
+          <h4 ref={headingRef} tabIndex={-1} id={`document-detail-${recordId}`} className="mt-1 text-lg font-semibold normal-case tracking-[-0.02em] text-[#0F241D] outline-none">{(() => { const raw = record?.title ?? fallbackTitle; const cleaned = raw.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(); return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase() : raw; })()}</h4>
         </div>
         <button type="button" onClick={onClose} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-white" aria-label={`Close record detail for ${fallbackTitle}`}><X className="h-4 w-4" /></button>
       </div>

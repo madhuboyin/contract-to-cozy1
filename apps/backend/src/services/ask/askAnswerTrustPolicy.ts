@@ -599,7 +599,8 @@ export function isAskActionApplicable(input: {
   // The second part of a two-part question, offered as its own one-tap question (support/alsoAnswer.ts).
   if (isAlsoAnswerAction(action)) return true;
   const focusedHomeAction = operationId === 'HOME_ACTIONS' && action.id.startsWith('home-action-primary-');
-  if (!input.trustedDynamicAction && !audienceAction && !focusedHomeAction
+  const firstPartyProviderAction = operationId === 'GROUNDED_GUIDANCE' && (action.id === 'ask-find-local-pro' || action.id === 'ask-browse-other-trades');
+  if (!input.trustedDynamicAction && !audienceAction && !focusedHomeAction && !firstPartyProviderAction
     && !(OPERATION_ACTION_IDS[operationId]?.has(action.id) ?? false)
     // Action Enrichment FRD §2: ids declared in the enrichment registry are allowed for their source operation (generated, not hand-listed).
     && !isActionEnrichmentActionDeclared(operationId, action.id)) return false;

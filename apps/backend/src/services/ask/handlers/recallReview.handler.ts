@@ -235,8 +235,7 @@ async function recallReviewResult(userId: string, propertyId: string, message = 
           title: match.inventoryItem?.name ? `${match.recall.title} — ${match.inventoryItem.name}` : match.recall.title,
           description: match.recall.hazard ?? match.recall.summary ?? null,
           meta: [
-            String(match.recall.severity).toLowerCase(),
-            RECALL_STATUS_LABEL[match.status] ?? String(match.status),
+            formatRecallSeverity(match.recall.severity),
             match.recall.remedy ? `Remedy: ${match.recall.remedy}` : null,
           ].filter((value): value is string => Boolean(value)),
           status: String(match.status),

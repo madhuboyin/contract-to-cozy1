@@ -275,7 +275,7 @@ export function InventoryItemDetail({ itemId, expectedPropertyId, fallbackItem, 
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800">Item detail</p>
-          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#0F241D] outline-none sm:text-xl">{item?.name ?? fallbackItem.title}</h4>
+          <h4 ref={headingRef} tabIndex={-1} id={`inventory-detail-${itemId}`} className="mt-1 text-lg font-semibold normal-case tracking-[-0.02em] text-[#0F241D] outline-none sm:text-xl">{item?.name ?? fallbackItem.title}</h4>
           {!canEdit && <p className="text-xs font-medium text-stone-500">View only</p>}
         </div>
         <button type="button" onClick={onClose} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-white" aria-label={backLabel ?? `Close item detail for ${fallbackItem.title}`}>{backLabel ? <><ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" />{backLabel}</> : <X className="h-4 w-4" />}</button>
