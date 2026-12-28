@@ -182,31 +182,31 @@ export function HomeEventResultList({ block, propertyId, disabled, onAction, onF
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-home-event-detail-trigger="${CSS.escape(closingId ?? '')}"]`)?.focus());
   };
 
-  return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-    <div className="border-b border-slate-100 p-4">
-      <h3 className="font-semibold text-slate-950">{block.title}</h3>
-      {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
-      {block.filters.length > 0 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Timeline filters">
+  return <section className="overflow-hidden rounded-2xl border border-stone-200/85 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.04)]">
+    <div className="border-b border-stone-100 px-4 py-3.5">
+      <h3 className="font-semibold text-stone-950">{block.title}</h3>
+      {block.description && <p className="mt-1 text-xs text-stone-500">{block.description}</p>}
+      {block.filters.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Timeline filters">
         {block.filters.map((filter) => <button key={filter.id} type="button" aria-pressed={filter.active}
-          onClick={() => onFilter(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
+          onClick={() => onFilter(filter.message)} className={cn('min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors', filter.active ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-teal-300')}>{filter.label}</button>)}
       </div>}
     </div>
     {block.sections.map((section) => {
       const offset = section.offset ?? 0;
       const visible = controls?.view.visibleCounts[section.id] ?? 5;
-      return <div key={section.id} className="border-b border-slate-100 p-4">
-        <h4 className="font-semibold">{section.title} · {section.count}</h4>
-        {section.items.length === 0 && <p className="mt-2 text-sm text-slate-500">No visible timeline events.</p>}
-        <ul className="mt-3 space-y-3">
+      return <div key={section.id} className="border-b border-stone-100 px-4 py-3">
+        <h4 className="text-sm font-semibold text-stone-800">{section.title} · {section.count}</h4>
+        {section.items.length === 0 && <p className="mt-2 text-sm text-stone-500">No visible timeline events.</p>}
+        <ul className="mt-2.5 space-y-2">
           {section.items.slice(0, controls ? visible : section.items.length).map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
-            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border p-3 outline-offset-2', selected ? 'border-teal-600 bg-teal-50' : 'border-transparent bg-slate-50')}>
+            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border px-3.5 py-2.5 outline-offset-2 transition-colors', selected ? 'border-teal-600 bg-teal-50/40' : 'border-stone-200/80 bg-white hover:border-stone-300')}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" data-home-event-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailEventId === item.id} aria-controls={`home-event-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
-                {item.status && <span className="text-xs text-slate-600">{formatStatusLabel(item.status)}</span>}
+                <button type="button" data-home-event-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailEventId === item.id} aria-controls={`home-event-detail-${item.id}`} onClick={() => openDetail(item)} className="text-left text-sm font-semibold text-stone-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
+                {item.status && <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">{formatStatusLabel(item.status)}</span>}
               </div>
-              <p className="mt-1 text-xs text-slate-600">{item.meta.join(' · ')}</p>
-              {item.description && <p className="mt-2 text-sm text-slate-600">{item.description}</p>}
+              <p className="mt-0.5 text-xs text-stone-500">{item.meta.join(' · ')}</p>
+              {item.description && <p className="mt-1.5 text-xs text-stone-600">{item.description}</p>}
             </li>;
           })}
         </ul>

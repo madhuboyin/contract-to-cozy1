@@ -213,6 +213,10 @@ export function RecordEditor({ editor, initialValues, title, mode = 'edit', savi
         <label htmlFor={id} className="mb-1 block text-xs font-semibold text-slate-800">{field.label}{field.required ? <span aria-hidden="true"> *</span> : <span className="font-normal text-slate-500"> (optional)</span>}{!adding && changedSet.has(field.key) && <span className="ml-1.5 rounded bg-teal-100 px-1 py-px text-[10px] font-semibold uppercase tracking-wide text-teal-800">Changed</span>}</label>
         {field.kind === 'APPROX_DATE' ? (
           <ApproxDateInput id={id} fieldKey={field.key} label={field.label} value={value} disabled={busy || Boolean(field.disabledReason)} invalid={Boolean(message)} describedBy={describedBy} todayMax={today} onChange={(next) => change(field.key, next)} onBlur={() => setTouched((current) => ({ ...current, [field.key]: true }))} />
+        ) : field.kind === 'SELECT' && field.required && (field.options?.length ?? 0) === 1 ? (
+          <div id={id} data-editor-field={field.key} className="flex min-h-10 items-center rounded-xl border border-stone-200/80 bg-stone-50/70 px-3 py-2 text-sm font-medium text-stone-700">
+            {field.options![0].label}
+          </div>
         ) : field.kind === 'SELECT' ? (
           <select {...common} value={value} onChange={(event) => change(field.key, event.target.value)}>
             {field.emptyLabel ? <option value="">{field.emptyLabel}</option> : !value && <option value="">Choose…</option>}
@@ -243,11 +247,11 @@ export function RecordEditor({ editor, initialValues, title, mode = 'edit', savi
       ref={rootRef}
       aria-label={title}
       data-record-editor=""
-      className="max-md:fixed max-md:inset-0 max-md:z-50 max-md:flex max-md:flex-col max-md:bg-white md:mx-auto md:w-full md:max-w-[840px] md:rounded-2xl md:border md:border-slate-200 md:bg-white md:shadow-sm"
+      className="max-md:fixed max-md:inset-0 max-md:z-50 max-md:flex max-md:flex-col max-md:bg-white md:mx-auto md:w-full md:max-w-[780px] md:rounded-2xl md:border md:border-stone-200/90 md:bg-white md:shadow-[0_2px_8px_rgba(28,25,23,0.04)]"
     >
       <form onSubmit={submit} noValidate aria-busy={busy} className="flex min-h-0 flex-1 flex-col">
-        <header className="border-b border-slate-100 px-4 py-4 sm:px-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-700">{adding ? 'Add' : 'Edit'}</p>
+        <header className="border-b border-stone-100 px-4 py-3.5 sm:px-5">
+          <p className="sr-only">{adding ? 'Add' : 'Edit'}</p>
           <h3 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">{adding ? title : editor.recordLabel}</h3>
           <p className="mt-1 text-sm text-slate-500">{savesOnSubmit ? `This is saved to your home record when you press ${label}.` : adding ? 'Nothing is saved until you review and confirm.' : 'Nothing is saved until you review and confirm. Only what you change is listed.'}</p>
         </header>

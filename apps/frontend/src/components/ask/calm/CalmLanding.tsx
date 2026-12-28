@@ -9,10 +9,10 @@ import type { AskCapabilityPrompt, AskFeaturedPrompt, ConciergeHomeView } from '
 
 // ASK_COZY_INLINE_WORKSPACE_FRD §11.11 slice D, refined by FRD v1.151: two stable dashboard-parity priority cards,
 // then the composer and a single row of secondary context and starter questions. Nothing here is a second source of truth.
-const TONE: Record<StripTone, { chip: string; dot: string }> = {
-  CRITICAL: { chip: 'bg-red-50/60 text-red-800 hover:bg-red-50', dot: 'bg-red-500' },
-  CAUTION: { chip: 'bg-amber-50/60 text-amber-900 hover:bg-amber-50', dot: 'bg-amber-500' },
-  DEFAULT: { chip: 'bg-slate-100/70 text-slate-700 hover:bg-slate-100', dot: 'bg-slate-400' },
+const TONE: Record<StripTone, { chip: string; dot: string; label: string; badge: string }> = {
+  CRITICAL: { chip: 'border-rose-200/70 bg-white hover:border-rose-300', dot: 'bg-rose-500', label: 'text-rose-800', badge: 'bg-rose-50 text-rose-800' },
+  CAUTION: { chip: 'border-amber-200/80 bg-white hover:border-amber-300', dot: 'bg-amber-500', label: 'text-amber-900', badge: 'bg-amber-50 text-amber-900' },
+  DEFAULT: { chip: 'border-stone-200/85 bg-white hover:border-stone-300', dot: 'bg-emerald-600', label: 'text-stone-700', badge: 'bg-stone-100 text-stone-700' },
 };
 // The suggestions stay on one row at every width and scroll sideways when they do not fit; they never wrap into a second row.
 const ROW = 'flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible';
@@ -57,18 +57,21 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
     const whyId = `why-${entry.id}`;
     const open = openWhy === entry.id;
     return (
-      <li key={entry.id} className={cn('min-w-0 rounded-2xl border border-transparent p-3.5 sm:p-4', open && 'pb-3.5', TONE[entry.tone].chip.split(' ')[0])}>
+      <li key={entry.id} className={cn('min-w-0 rounded-2xl border p-4 shadow-[0_2px_8px_rgba(28,25,23,0.04)] transition', open && 'pb-3.5', TONE[entry.tone].chip)}>
         <button type="button" data-strip-chip={entry.id} onClick={() => onAsk(entry.prompt, entry.source)} className="group block w-full text-left">
           <span className="flex items-center justify-between gap-3">
-            <span className={cn('block text-[11px] font-semibold uppercase tracking-[0.12em]', TONE[entry.tone].chip.split(' ')[1])}>{entry.label}</span>
-            {entry.count !== undefined && <span className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold text-slate-600" aria-label={`${entry.count} items`}>{entry.count}</span>}
+            <span className={cn('inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em]', TONE[entry.tone].label)}>
+              <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', TONE[entry.tone].dot)} />
+              {entry.label}
+            </span>
+            {entry.count !== undefined && <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums', TONE[entry.tone].badge)} aria-label={`${entry.count} items`}>{entry.count}</span>}
           </span>
-          {entry.detail && <span className="mt-1.5 block text-base font-semibold leading-5 text-slate-950">{entry.detail}</span>}
+          {entry.detail && <span className="mt-2 block text-base font-semibold leading-snug text-stone-950">{entry.detail}</span>}
           <span className="mt-2.5 inline-flex items-center gap-1 text-sm font-semibold text-emerald-900">Review <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span>
         </button>
         {reasons.length > 0 && <>
-          <button type="button" data-why-toggle={entry.id} aria-expanded={open} aria-controls={whyId} onClick={() => setOpenWhy(open ? null : entry.id)} className="mt-1 min-h-8 rounded-lg text-xs font-medium text-slate-600 underline-offset-2 hover:underline">Why this appeared</button>
-          <ul id={whyId} hidden={!open} data-why-panel={entry.id} className="mt-1 list-disc space-y-1 pl-4 text-[13px] leading-5 text-slate-700 marker:text-slate-400">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+          <button type="button" data-why-toggle={entry.id} aria-expanded={open} aria-controls={whyId} onClick={() => setOpenWhy(open ? null : entry.id)} className="mt-1 min-h-7 rounded-lg text-xs font-medium text-stone-400 underline-offset-2 hover:text-stone-700 hover:underline">Why this appeared</button>
+          <ul id={whyId} hidden={!open} data-why-panel={entry.id} className="mt-1 list-disc space-y-1 pl-4 text-[13px] leading-5 text-stone-600 marker:text-stone-400">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
         </>}
       </li>
     );
@@ -109,15 +112,15 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
         const showMajorMoment = view.homeContinuity.state === 'UNAVAILABLE' || Boolean(view.homeContinuity.activeMajorMoment);
         return (
         <section className={cn('mt-5 grid gap-3', showDecisions && showMajorMoment ? 'sm:grid-cols-2' : 'sm:grid-cols-1')} aria-label="Decisions and active work">
-          {showDecisions && <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white/80 p-3.5">
+          {showDecisions && <article className="flex min-w-0 flex-col rounded-2xl border border-stone-200/85 bg-white p-4 shadow-[0_2px_8px_rgba(28,25,23,0.04)]">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-slate-900">Decisions to make</h3>
-              <span className="text-xs text-slate-500">· Choices that need your answer</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-800" aria-hidden="true" />
+              <h3 className="text-sm font-semibold text-stone-950">Decisions to make</h3>
+              <span className="text-xs text-stone-500">· Choices that need your answer</span>
             </div>
             <div className={cn('mt-2.5', !showMajorMoment && view.homeContinuity.decisions.length > 1 ? 'grid gap-2 sm:grid-cols-2' : 'space-y-2')}>
               {view.homeContinuity.state === 'UNAVAILABLE'
-                ? <p className="text-sm text-slate-500">Your decisions are temporarily unavailable.</p>
+                ? <p className="text-sm text-stone-500">Your decisions are temporarily unavailable.</p>
                 : view.homeContinuity.decisions.slice(0, 2).map((decision) => (
                     <button key={decision.id} type="button" onClick={() => onAsk({
                       id: `continuity-${decision.id}`,
@@ -125,9 +128,9 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
                       categoryLabel: decision.askCategoryLabel,
                       question: decision.askQuestion,
                       context: { propertyId: view.propertyId, entityType: 'HOME_ACTION', entityId: decision.id, actionId: decision.id, capabilityId: 'home-operations', operationId: 'HOME_ACTIONS' },
-                    }, 'DECISION')} className="group block w-full rounded-xl border border-slate-200 p-3 text-left transition hover:border-teal-300 hover:bg-teal-50/40">
-                      <p className="line-clamp-1 text-sm font-semibold text-slate-950">{decision.title}</p>
-                      {decision.summary && decision.summary.trim().toLowerCase() !== decision.title.trim().toLowerCase() && <p className="mt-1 line-clamp-1 text-xs text-slate-500">{decision.summary}</p>}
+                    }, 'DECISION')} className="group block w-full rounded-xl border border-stone-200/85 bg-stone-50/40 p-3 text-left transition hover:border-teal-300 hover:bg-teal-50/40">
+                      <p className="line-clamp-2 text-sm font-semibold text-stone-950">{decision.title}</p>
+                      {decision.summary && decision.summary.trim().toLowerCase() !== decision.title.trim().toLowerCase() && <p className="mt-1 line-clamp-2 text-xs text-stone-500">{decision.summary}</p>}
                     </button>
                   ))}
             </div>
