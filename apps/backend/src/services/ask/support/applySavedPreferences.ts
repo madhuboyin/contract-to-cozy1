@@ -39,9 +39,12 @@ function extractMaxDollarAmountCents(blocks: readonly AskPresentationBlock[]): n
 }
 
 function condenseToFirstSentences(text: string): string {
-  const sentences = text.match(/[^.!?]+[.!?]+/g);
-  if (!sentences || sentences.length <= 2) return text;
-  const shortened = sentences.slice(0, 2).join('').trim();
+  const sentences = text
+    .split(/(?<=[.!?])(?<!\b(?:U\.S|e\.g|i\.e|vs|Inc|Dr|St|No|approx)\.)\s+(?=[A-Z0-9$“"(‘'])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (sentences.length <= 2) return text;
+  const shortened = sentences.slice(0, 2).join(' ').trim();
   return shortened.length < text.length ? shortened : text;
 }
 

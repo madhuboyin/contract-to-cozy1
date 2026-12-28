@@ -47,7 +47,7 @@ export function FinancingNumbers({ block, propertyId }: { block: Grouped; proper
     </div>
     <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[160px_1fr]">
       <div className="flex flex-col items-center justify-center rounded-2xl bg-slate-950 px-4 py-5 text-white">
-        <div className="grid h-24 w-24 place-items-center rounded-full" style={{ background: `conic-gradient(#34d399 0 ${Math.max(0, Math.min(100, percent))}%, #334155 ${Math.max(0, Math.min(100, percent))}% 100%)` }}><div className="grid h-18 w-18 place-items-center rounded-full bg-slate-950 text-xl font-bold">{percent ? `${Math.round(percent)}%` : '—'}</div></div>
+        <div className="grid h-24 w-24 place-items-center rounded-full" style={{ background: `conic-gradient(#34d399 0 ${Math.max(0, Math.min(100, percent))}%, #334155 ${Math.max(0, Math.min(100, percent))}% 100%)` }}><div className="grid h-[72px] w-[72px] place-items-center rounded-full bg-slate-950 text-xl font-bold">{percent ? `${Math.round(percent)}%` : '—'}</div></div>
         <p className="mt-3 text-xs font-semibold text-slate-300">Home equity</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">{core.map(({ id, label, value, icon: Icon }) => <div key={id} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3"><div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Icon className="h-3.5 w-3.5 text-emerald-600" />{label}</div><p className="mt-1 text-base font-bold text-slate-950">{value}</p><p className="mt-1 text-[11px] text-slate-500">{equity && id === 'home-value' ? `Source: ${equity.estimatedValueSource.toLowerCase().replace(/_/g, ' ')}` : initial[id]?.meta?.[0]}</p></div>)}</div>

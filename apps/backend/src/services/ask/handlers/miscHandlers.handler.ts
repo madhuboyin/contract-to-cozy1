@@ -338,11 +338,17 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'repair-replace-selection', title: 'Which item should I analyze?',
         description: 'Use the item’s exact name, room, brand, or model. Ask will not combine separate systems into one verdict.',
-        sections: [{ id: 'matches', title: 'Possible matches', count: items.length, items: items.map((item) => ({
-          id: item.id, title: item.name, description: [item.brand, item.model].filter(Boolean).join(' ') || null, status: item.condition, meta: [item.category.toLowerCase().replace(/_/g, ' ')],
-          entityType: 'INVENTORY_ITEM',
-          actions: [repairReplaceItemAction(item)],
-        })) }], actions: [],
+        sections: [{ id: 'matches', title: 'Possible matches', count: items.length, items: items.map((item) => {
+          const catRaw = String(item.category ?? '').trim();
+          const catLabel = /^hvac$/i.test(catRaw) ? 'HVAC' : catRaw.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+          const condRaw = String(item.condition ?? '').trim();
+          const condLabel = condRaw ? condRaw.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : null;
+          return {
+            id: item.id, title: item.name, description: [item.brand, item.model].filter(Boolean).join(' ') || null, status: condLabel, meta: [catLabel],
+            entityType: 'INVENTORY_ITEM',
+            actions: [repairReplaceItemAction(item)],
+          };
+        }) }], actions: [],
       }],
       suggestions: [],
     };
@@ -1191,7 +1197,7 @@ async function intelligenceEnvelopeQueryResult(userId: string, propertyId: strin
 // decision flow rather than generic repair/replace, so declare whatever the message itself resolves to.
 function repairReplaceItemAction(item: { id: string; name: string }) {
   const message = `Should I repair or replace ${item.name}?`;
-  return { id: `repair-replace-${item.id}`, label: 'Analyze this item', message, style: 'PRIMARY' as const, interactionType: 'CONVERSATION_CONTINUE' as const, operationId: resolveAskOperation(message).operationId };
+  return { id: `repair-replace-${item.id}`, label: 'Analyze this item', message, style: 'SECONDARY' as const, interactionType: 'CONVERSATION_CONTINUE' as const, operationId: resolveAskOperation(message).operationId };
 }
 
 registerCapabilityHandler('boundary.emergency', async () => emergencyResult());

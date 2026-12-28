@@ -299,8 +299,8 @@ function ForecastSnapshot({
       >
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-3.5">
-            <div className="relative flex h-15 w-15 shrink-0 items-center justify-center">
-              <svg className="h-15 w-15 -rotate-90 transform" viewBox="0 0 58 58">
+            <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
+              <svg className="h-16 w-16 -rotate-90 transform" viewBox="0 0 58 58">
                 <circle cx="29" cy="29" r={radius} stroke="currentColor" strokeWidth="5" fill="transparent" className="text-slate-700/70" />
                 <circle
                   cx="29"

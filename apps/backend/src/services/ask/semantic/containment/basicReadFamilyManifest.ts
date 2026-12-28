@@ -262,7 +262,7 @@ export const SELECTED_BASIC_READ_FAMILIES: readonly SelectedBasicReadFamily[] = 
     semanticDomainId: 'domain.timeline_events_monitoring',
     subjectEntityId: 'entity.home_event',
     requestClass: 'DATA_QUERY',
-    supportedProjections: ['LIST', 'COUNT'],
+    supportedProjections: ['COUNT'],
     supportedPolarities: ['POSITIVE'],
     relationOrFieldOrJobId: 'entity.home_event',
     canonicalAdapterKey: 'data-point-read.read',

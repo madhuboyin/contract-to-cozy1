@@ -36,7 +36,7 @@ const RADAR_SOURCE_FAMILY_LABEL: Record<string, string> = {
 const RADAR_FEED_STATE_COPY: Record<string, { title: string; body: string }> = {
   CONFIRMED_CLEAR: { title: 'No active monitored events', body: 'Registered monitoring sources have confirmed no active events for this property right now.' },
   UNCOVERED: { title: 'No monitored events recorded yet', body: 'Home Event Radar has not recorded any monitored events for this property yet -- confirm your property address to enable monitoring.' },
-  DEGRADED: { title: 'Monitoring is degraded', body: 'One or more registered monitoring sources are degraded right now, so this may not reflect every current event.' },
+  DEGRADED: { title: 'Some local monitoring feeds are temporarily delayed', body: 'One or more weather or local alert feeds are temporarily unavailable, so recent events may take a little longer to appear.' },
   PARTIAL_COVERAGE: { title: 'Monitoring only partially covers this property', body: 'Only some registered monitoring sources cover this property, so this may not reflect every current event.' },
 };
 

@@ -81,7 +81,7 @@ export function buildDidYouMeanResult(options: readonly AskOperationId[], langua
     }],
     clarification: {
       version: 1,
-      question: 'Which did you mean?',
+      question: 'Pick the closest match',
       options: options.map((operationId) => ({ operationId, label: clarificationLabelFor(operationId, language) })),
       allowFreeText: true,
       expiresAt,

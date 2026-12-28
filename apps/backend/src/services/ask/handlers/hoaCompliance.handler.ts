@@ -60,7 +60,9 @@ export function hoaComplianceFromView(
       status: 'ANSWERED', reasonCode: 'HOA_COMPLIANCE_EMPTY',
       blocks: [{
         type: 'SUMMARY', id: 'hoa-compliance-summary', title: 'No HOA recorded for this home',
-        body: 'HOA Compliance keeps your association, dues, approval requests and any violation notices in one place. If this home has an HOA, adding the association is not currently available in Ask.',
+        body: canChange
+          ? 'HOA Compliance keeps your association, dues, approval requests, and violation notices in one place. Use Set up my HOA below to get started.'
+          : 'HOA Compliance keeps your association, dues, approval requests, and violation notices in one place. Ask a homeowner or contributor to add your HOA details.',
         tone: 'DEFAULT', actions: canChange ? [summaryAction('ASSOCIATION', 'Set up my HOA', 'PRIMARY')] : [],
       }, boundary],
       suggestions: [],

@@ -291,8 +291,13 @@ export async function renovationExploreBlocks(propertyId: string, canChange: boo
       id: 'renovation-ideas-all', title: 'Ideas', count: options.length,
       items: options.map((option) => ({
         id: option.id, title: option.title, description: option.description, status: RENOVATION_OPTION_STATUS_LABELS[option.status] ?? option.status, href: null,
-        meta: [range(option.costMinCents, option.costMaxCents), option.timeline ? `Timeline: ${option.timeline}` : null, option.professionalToConsult ? `Talk to: ${option.professionalToConsult}` : null, option.permitGuidance ? `Permits: ${option.permitGuidance}` : null,
-          ...(Array.isArray(option.benefits) ? option.benefits.slice(0, 3).map((benefit: string) => `Benefit: ${benefit}`) : [])].filter(Boolean),
+        meta: [
+          range(option.costMinCents, option.costMaxCents),
+          option.timeline ? `Timeline: ${option.timeline}` : null,
+          option.professionalToConsult ? `Talk to: ${option.professionalToConsult}` : null,
+          option.permitGuidance ? `Permits: ${(() => { const g = String(option.permitGuidance).replace(/_/g, ' ').toLowerCase().trim(); return g ? g.charAt(0).toUpperCase() + g.slice(1) : ''; })()}` : null,
+          Array.isArray(option.benefits) && option.benefits.length > 0 ? `Benefits: ${option.benefits.slice(0, 3).join(', ')}` : null,
+        ].filter(Boolean),
         entityType: RENOVATION_OPTION_ENTITY_TYPE,
         actions: !canChange || option.status === 'SELECTED' ? [] : [
           ...(option.status !== 'SAVED' ? [RENOVATION_EXPLORE_ACTION_IDS.SAVE] : []),

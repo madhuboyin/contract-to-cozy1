@@ -83,7 +83,7 @@ function StatusBoardSummaryCard({ block }: { block: Extract<AskPresentationBlock
   const actionCount = countMatches ? Number(countMatches[1]) : 0;
   const monitorCount = countMatches ? Number(countMatches[2]) : 0;
   const goodCount = countMatches ? Number(countMatches[3]) : 0;
-  const firstSentenceMatch = /^([^.]+\.)\s*(.*)$/.exec(block.body);
+  const firstSentenceMatch = /^(.+?[.!?](?!\d))\s+(.*)$/.exec(block.body);
   const primaryLead = firstSentenceMatch ? firstSentenceMatch[1] : block.body;
   const secondaryDetail = firstSentenceMatch ? firstSentenceMatch[2] : '';
 

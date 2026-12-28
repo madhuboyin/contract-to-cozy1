@@ -945,7 +945,7 @@ export function refinanceCanonicalAnswer(input: {
         ? [refinanceWorkflowAction('refinance-compare-offers', 'Compare Loan Estimates', 'Help me compare official Loan Estimates for this refinance.'), refinanceCommandAction(REFINANCE_COMMAND_ACTIONS.ALERT_SETTINGS, 'Alert settings', 'Review my refinance alert settings.')]
         : refinanceNextActions(false, result.triggerRatePct).slice(1),
     }, refinanceScenarioPlannerBlock(), {
-      type: 'TABLE', id: 'refinance-analysis-table', title: 'Current loan versus governed benchmark',
+      type: 'TABLE', id: 'refinance-analysis-table', title: 'Your current loan vs. market benchmark',
       description: 'The benchmark is not a personalized lender offer or guaranteed available rate.',
       columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Estimate' }, { key: 'meaning', label: 'What it represents' }], rows, actions: [],
     }, ...(missedWindow ? [missedWindow] : []), refinanceMoreToolsBlock(), {

@@ -28,20 +28,24 @@ const LABEL_OVERRIDES: Readonly<Partial<Record<AskOperationId, string>>> = Objec
   COVERAGE_REVIEW_STATUS: 'Questions to ask about my policy',
   COVERAGE_GAPS: 'Review insurance and warranty gaps',
   // The capital timeline accepts a 5-year or 10-year horizon (parseCapitalTimelineHorizonRequest); the upkeep budget is a yearly view.
-  SELLER_PREP_CHECKLIST: 'get the home ready to sell (seller-prep checklist)',
-  HOME_UPGRADE_SCENARIOS: 'see my saved upgrade options and what they would cost and save',
-  CAPITAL_RESERVE_PLAN: 'plan reserves for big future home expenses over a 5-year or 10-year horizon',
+  SELLER_PREP_CHECKLIST: 'Get the home ready to sell (seller-prep checklist)',
+  HOME_UPGRADE_SCENARIOS: 'See saved upgrade options, costs, and savings',
+  CAPITAL_RESERVE_PLAN: 'Plan reserves for major future home expenses',
+  ROOM_PLANT_RECOMMENDATIONS: 'Get plant recommendations for my rooms',
+  PLANT_CARE_OUTLOOK: 'Check plant care tips for this home',
 });
 
 export function clarificationLabelFor(operationId: AskOperationId, language: AskLanguageCode = ASK_DEFAULT_LANGUAGE): string {
   const override = LABEL_OVERRIDES[operationId];
   if (override) return override;
   const definition = getAskOperationDefinition(operationId);
-  return withinOptionLabelLimit(definition.semantic.languagePacks[language]?.supportedJobs[0] ?? definition.semantic.supportedJobs[0]);
+  const raw = definition.semantic.languagePacks[language]?.supportedJobs[0] ?? definition.semantic.supportedJobs[0];
+  const capitalized = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
+  return withinOptionLabelLimit(capitalized);
 }
 
-/** The response contract rejects a longer option label, which makes the whole saved answer undisplayable. */
-const OPTION_LABEL_LIMIT = 160;
+/** Keep clarification chips concise and scannable. */
+const OPTION_LABEL_LIMIT = 88;
 function withinOptionLabelLimit(label: string): string {
   if (label.length <= OPTION_LABEL_LIMIT) return label;
   const cut = label.slice(0, OPTION_LABEL_LIMIT - 1);

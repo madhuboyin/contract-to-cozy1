@@ -305,8 +305,8 @@ export function StatusAccordionView({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             {/* Left: SVG Circular Health Gauge Ring + Verdict */}
             <div className="flex items-center gap-4">
-              <div className="relative flex h-18 w-18 shrink-0 items-center justify-center">
-                <svg className="h-18 w-18 -rotate-90 transform" viewBox="0 0 68 68">
+              <div className="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center">
+                <svg className="h-[72px] w-[72px] -rotate-90 transform" viewBox="0 0 68 68">
                   <circle cx="34" cy="34" r={radius} stroke="currentColor" strokeWidth="6" fill="transparent" className="text-slate-700/70" />
                   <circle
                     cx="34"
@@ -347,7 +347,7 @@ export function StatusAccordionView({
                         : 'Add install dates to unlock lifecycle predictions'}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-300">
-                  {ratedItems} of {totalItems} rated from age, expected lifespan, warranty &amp; maintenance records
+                  {`${ratedItems} of ${totalItems} rated from age, expected lifespan, warranty & maintenance records`}
                 </p>
               </div>
             </div>

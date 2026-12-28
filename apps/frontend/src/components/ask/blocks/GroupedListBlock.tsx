@@ -663,8 +663,8 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
               <AskCollection id={listId} className={cn(
                 block.id === 'project-detail-records' && 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3',
                 (block.id === 'coverage-groups' || block.id === 'insurance-policies-list') && 'grid grid-cols-1 gap-3 sm:grid-cols-2',
-                (block.id === 'ownership-cost-missing' || isPickerList) && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
-                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'insurance-policies-list' && block.id !== 'ownership-cost-missing' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
+                (block.id === 'ownership-cost-missing' || block.id === 'repair-replace-selection' || isPickerList) && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
+                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'insurance-policies-list' && block.id !== 'ownership-cost-missing' && block.id !== 'repair-replace-selection' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
               )} data-project-record-grid={block.id === 'project-detail-records' ? '' : undefined} data-coverage-groups-grid={block.id === 'coverage-groups' ? '' : undefined} data-plant-care-grid={isPlantCareList ? '' : undefined}>
                 {visibleItems.map((sourceItem) => {
                   const item = block.id === 'maintenance-groups' ? formatLegacyAskMaintenanceItem(sourceItem) : sourceItem;
