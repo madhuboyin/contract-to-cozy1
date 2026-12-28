@@ -818,12 +818,26 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                 {section.count}
               </span>
             </div>
-            {section.items.length === 0 ? <AskCollectionState kind="EMPTY" title={section.title} action={block.sections.length === 1 && block.actions[0] ? <ActionLink action={block.actions[0]} /> : undefined} /> : (
+            {section.items.length === 0 ? <AskCollectionState kind="EMPTY" title={section.title} action={block.sections.length === 1 && block.actions[0] ? <ActionLink action={block.actions[0]} /> : undefined} /> : (() => {
+              const isCompactBentoSection = !dense
+                && block.id !== 'project-detail-records'
+                && block.id !== 'coverage-groups'
+                && block.id !== 'insurance-policies-list'
+                && block.id !== 'ownership-cost-missing'
+                && block.id !== 'repair-replace-selection'
+                && block.id !== 'provider-search-results'
+                && !isPickerList
+                && !isPlantCareList
+                && !isServicePriceRadarList
+                && !isOwnershipCostList
+                && visibleItems.length > 0
+                && visibleItems.every((entry) => !entry.description && (entry.actions?.length ?? 0) === 0 && (entry.meta?.length ?? 0) <= 2 && entry.title.length <= 48);
+              return (
               <AskCollection id={listId} className={cn(
-                block.id === 'project-detail-records' && 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3',
+                (block.id === 'project-detail-records' || isCompactBentoSection) && 'grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3',
                 (block.id === 'coverage-groups' || block.id === 'insurance-policies-list') && 'grid grid-cols-1 gap-3 sm:grid-cols-2',
                 (block.id === 'ownership-cost-missing' || block.id === 'repair-replace-selection' || isPickerList) && 'grid grid-cols-1 gap-2 sm:grid-cols-2',
-                block.id !== 'project-detail-records' && block.id !== 'coverage-groups' && block.id !== 'insurance-policies-list' && block.id !== 'ownership-cost-missing' && block.id !== 'repair-replace-selection' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
+                block.id !== 'project-detail-records' && !isCompactBentoSection && block.id !== 'coverage-groups' && block.id !== 'insurance-policies-list' && block.id !== 'ownership-cost-missing' && block.id !== 'repair-replace-selection' && !isPickerList && (dense ? 'divide-y divide-slate-100' : presentation === 'COMPACT_LIST' ? 'space-y-1' : 'space-y-2'),
               )} data-project-record-grid={block.id === 'project-detail-records' ? '' : undefined} data-coverage-groups-grid={block.id === 'coverage-groups' ? '' : undefined} data-plant-care-grid={isPlantCareList ? '' : undefined}>
                 {visibleItems.map((sourceItem) => {
                   const item = block.id === 'maintenance-groups' ? formatLegacyAskMaintenanceItem(sourceItem) : sourceItem;
@@ -1147,11 +1161,30 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                       </div>;
                     })() : isCompactInlineRow ? (() => {
                       const visibleMeta = item.meta.filter((entry) => entry.trim().toLowerCase() !== item.title.trim().toLowerCase());
+                      const metaText = visibleMeta.join(' · ');
+                      const isMissingValue = /^(?:no amount|not recorded|missing|none|not entered|unavailable)$/i.test(metaText.trim());
+                      const hasCurrency = /\$\d/.test(metaText);
+                      if (isCompactBentoSection) {
+                        return <div className="flex h-full flex-col justify-between gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', isMissingValue ? 'bg-stone-300' : hasCurrency ? 'bg-emerald-500' : 'bg-teal-600')} />
+                              {item.href ? <AskContextLink className="truncate text-sm font-semibold tracking-[-0.01em] text-[#0F241D] hover:text-teal-800" href={item.href}>{item.title}</AskContextLink> : <p className="truncate text-sm font-semibold tracking-[-0.01em] text-[#0F241D]">{item.title}</p>}
+                            </div>
+                            {item.status && <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold', item.tone === 'CAUTION' ? 'border-amber-200 bg-amber-50 text-amber-800' : item.tone === 'POSITIVE' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-stone-200 bg-stone-50 text-stone-600')}>{item.status.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span>}
+                          </div>
+                          {metaText && (
+                            <p className={cn('pl-4 text-xs tabular-nums', isMissingValue ? 'text-stone-400' : hasCurrency ? 'font-semibold text-emerald-900' : 'font-medium text-stone-600')}>
+                              {metaText}
+                            </p>
+                          )}
+                        </div>;
+                      }
                       return <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           {item.href ? <AskContextLink className="text-sm font-semibold text-slate-950 hover:text-teal-700" href={item.href}>{item.title}</AskContextLink> : <p className="text-sm font-semibold text-slate-950">{item.title}</p>}
-                          {visibleMeta.length > 0 && <p className="text-xs text-slate-500">{visibleMeta.join(' · ')}</p>}
+                          {visibleMeta.length > 0 && <p className="text-xs text-slate-500">{metaText}</p>}
                         </div>
                       </div>
                       {(item.status || hasGenericActions) && (
@@ -1266,7 +1299,8 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
                   </li>;
                 })}
               </AskCollection>
-            )}
+              );
+            })()}
             {block.id === 'coverage-groups' && (() => {
               const effects = collectActionEffects(
                 visibleItems.flatMap((entry) => (entry.actions ?? []).map((action) => action.label)),
