@@ -211,6 +211,9 @@ export async function documentVersionResult(documents: readonly PropertyDocument
   // An earlier version asked for by name is that record's version just before the current one, or a plain "there is none" — never a similarly named file.
   if (wantsEarlier && single && singleCurrent) {
     const readableTitle = single.title.replace(/_+/g, ' ').trim();
+    // File names are shown with spaces here too: "manual_furnace_carrier_59mn7.pdf" in Ask's own sentence reads as an internal code to the answer check, which
+    // blocked the whole answer (prod re-run 2026-12-28, SU-76).
+    const fileName = (version: { originalFileName: string }) => version.originalFileName.replace(/_+/g, ' ').trim();
     const previous = single.versions.filter((version) => version.versionNumber < singleCurrent.versionNumber).sort((a, b) => b.versionNumber - a.versionNumber)[0] ?? null;
     return {
       status: 'ANSWERED', reasonCode: previous ? 'DOCUMENT_PREVIOUS_VERSION_ANSWERED' : 'DOCUMENT_NO_EARLIER_VERSION', suggestions: [],
@@ -218,8 +221,8 @@ export async function documentVersionResult(documents: readonly PropertyDocument
         type: 'SUMMARY', id: 'document-lookup-summary',
         title: previous ? `The previous version of “${readableTitle}” is version ${previous.versionNumber}` : `“${readableTitle}” has no earlier version`,
         body: previous
-          ? `Version ${previous.versionNumber} (${previous.originalFileName}) was added ${humanDate(previous.createdAt)} and replaced by version ${singleCurrent.versionNumber} (${singleCurrent.originalFileName}) on ${humanDate(singleCurrent.createdAt)}. Earlier versions are kept, never overwritten.`
-          : `Version ${singleCurrent.versionNumber} (${singleCurrent.originalFileName}), added ${humanDate(singleCurrent.createdAt)}, is the only version on file, so there is no previous one to show.`,
+          ? `Version ${previous.versionNumber} (${fileName(previous)}) was added ${humanDate(previous.createdAt)} and replaced by version ${singleCurrent.versionNumber} (${fileName(singleCurrent)}) on ${humanDate(singleCurrent.createdAt)}. Earlier versions are kept, never overwritten.`
+          : `Version ${singleCurrent.versionNumber} (${fileName(singleCurrent)}), added ${humanDate(singleCurrent.createdAt)}, is the only version on file, so there is no previous one to show.`,
         tone: 'DEFAULT', actions: [],
       }, DOCUMENT_LOOKUP_BOUNDARY] as AskPresentationBlock[],
     };

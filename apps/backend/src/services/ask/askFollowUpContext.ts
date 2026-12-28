@@ -118,7 +118,8 @@ const ASSUMPTIONS_TOPIC: Readonly<Record<string, string>> = { OWNERSHIP_COSTS: '
 const IT_DATE_FOLLOWUP_PATTERN = /^\s*(?:and\s+|so\s+)?when\s+(?:does|will|did)\s+(?:it|that(?:\s+one)?|this(?:\s+one)?)\s+(?:run\s+out|expire|end|renew|lapse|start|begin)\s*[?.!]*\s*$/i;
 
 /** The wording the follow-up reader must not skip past before it looks at the previous answer. */
-export const isQuestionAboutPriorAnswer = (message: string): boolean => WHICH_OF_THOSE_PATTERN.test(message) || ASSUMPTIONS_FOLLOWUP_PATTERN.test(message) || IT_DATE_FOLLOWUP_PATTERN.test(message);
+// A bare warranty status ("Expiring soon") is listed too: without it the reader returned before the restatement below ever ran (prod re-run 2026-12-28, WA-08.2).
+export const isQuestionAboutPriorAnswer = (message: string): boolean => WHICH_OF_THOSE_PATTERN.test(message) || ASSUMPTIONS_FOLLOWUP_PATTERN.test(message) || IT_DATE_FOLLOWUP_PATTERN.test(message) || WARRANTY_STATUS_REPLY.test(message);
 
 /** "When does it run out?" restated against the policy or warranty the prior question named, or null when the prior question named neither. */
 export function restateDateFollowUp(message: string, priorMessage: string | null | undefined): string | null {
@@ -315,6 +316,33 @@ function extractSingularEntityTitle(resultJson: unknown): string | null {
 // statuses) instead of the recency heuristic; a pin that doesn't resolve
 // returns null rather than falling back to "most recent," so a stale or
 // cross-session id fails closed instead of silently matching the wrong turn.
+// A reply, not a new request: a few words with no question mark that do not open with a question or command word.
+const CLARIFICATION_REPLY_MAX_WORDS = 5;
+const NEW_REQUEST_LEAD = /^(?:show|what|what's|which|how|when|where|who|why|is|are|was|were|do|does|did|can|could|would|will|should|add|create|delete|remove|change|update|edit|set|list|find|compare|rename|move|mark|tell|help|give|open|start|cancel|never ?mind|thanks|thank|hi|hello|hey|i|i'm|my|please)\b/i;
+export function isBareClarificationReply(message: string): boolean {
+  const text = message.trim();
+  if (!text || text.includes('?') || text.includes('\n')) return false;
+  if (text.split(/\s+/).length > CLARIFICATION_REPLY_MAX_WORDS) return false;
+  return !NEW_REQUEST_LEAD.test(text);
+}
+
+/** The latest turn of this session and home, when it is a still-open free-text question (no buttons) for exactly one operation; otherwise null. */
+async function findOpenFreeTextClarification(sessionId: string, propertyId: string | null | undefined): Promise<{ id: string; message: string; operationId: AskOperationId } | null> {
+  const latest = await prisma.askExecution.findFirst({
+    where: { sessionId, propertyId: propertyId ?? null },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, status: true, message: true, operationId: true, parametersJson: true, resultJson: true },
+  });
+  if (!latest || latest.status !== 'NEEDS_CLARIFICATION' || !latest.operationId) return null;
+  const stored = (latest.parametersJson as { clarification?: { expiresAt?: unknown; candidateOperationIds?: unknown } } | null)?.clarification;
+  const card = (latest.resultJson as { clarification?: { allowFreeText?: unknown; options?: unknown } } | null)?.clarification;
+  const candidates = Array.isArray(stored?.candidateOperationIds) ? stored.candidateOperationIds : [];
+  const expiresAt = typeof stored?.expiresAt === 'string' ? new Date(stored.expiresAt) : null;
+  if (!card || card.allowFreeText !== true || (Array.isArray(card.options) && card.options.length > 0)) return null;
+  if (candidates.length !== 1 || candidates[0] !== latest.operationId || !expiresAt || !(expiresAt > new Date())) return null;
+  return { id: latest.id, message: latest.message, operationId: latest.operationId as AskOperationId };
+}
+
 async function findRecentPriorExecution(sessionId: string, propertyId: string | null | undefined, pinnedExecutionId?: string | null): Promise<PriorExecutionRow | null> {
   const row = await prisma.askExecution.findFirst({
     where: {
@@ -423,7 +451,16 @@ export async function resolveAskFollowUpMessage(input: {
   const isAboutPriorAnswer = isQuestionAboutPriorAnswer(input.message);
   const isConversationalFilterLead = CONVERSATIONAL_FILTER_LEAD.test(input.message);
   const isItemCoverageFollowUp = ITEM_COVERAGE_FOLLOW_UP_PATTERN.test(input.message);
-  if (!entityMatch && !isItemCoverageFollowUp && !isFilterContinuation && !isConversationalFilterLead && !isEnvelopePagination && !isSpecialistContinuation && !isMonitorVagueFollowup && !isSellHoldRentVagueFollowup && !isAboutPriorAnswer) return fallback;
+  if (!entityMatch && !isItemCoverageFollowUp && !isFilterContinuation && !isConversationalFilterLead && !isEnvelopePagination && !isSpecialistContinuation && !isMonitorVagueFollowup && !isSellHoldRentVagueFollowup && !isAboutPriorAnswer) {
+    // A short reply typed in the message box while Ask's own free-text question is still open answers that question, exactly as the card's field does
+    // (askClarification.ts joins it as "<original>\nClarification: <reply>"). Prod re-run 2026-12-28 (RI-36.2): "Kitchen" typed after "What different name would you
+    // like for Nursery?" was routed on its own and got "I'm not sure that answers your question".
+    if (!input.declaredSourceExecutionId && isBareClarificationReply(input.message)) {
+      const open = await findOpenFreeTextClarification(input.sessionId, input.propertyId);
+      if (open) return { ...fallback, effectiveMessage: `${open.message}\nClarification: ${input.message.trim()}`, forcedOperationId: open.operationId, sourceExecutionId: open.id };
+    }
+    return fallback;
+  }
 
   // BICC-CTX-001/003: the structured conversation summary gates continuation. A declared control is pinned to one specific execution and bypasses it; an
   // ordinary follow-up does not continue from a result that belongs to a home the person has since left.

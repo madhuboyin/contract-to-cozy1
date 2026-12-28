@@ -85,3 +85,50 @@ Capture forms prefill correctly: dishwasher→Kitchen, washer→Laundry, Utility
 - **NT-01 (FRD 1.625):** the diagnosis query showed the flood is `HOME_BRIEFING_DELIVERED` (20-128 a day), caused by a deduplication key that included the item count. Fixed to one notification per briefing window; existing copies are cleaned up by `apps/backend/prisma/home-briefing-notification-cleanup.pgadmin.sql`.
 - **Verified by:** unit/handler tests (`libraryRun20261228Routing.test.js`, `libraryRun20261228Answers.test.js`), typecheck, fast-path manifest check, routing-sweep ratchet, full Ask suite compared with HEAD. Not re-run in the browser.
 - **Owner decision open:** the Home Advisor model call (`HOME_ADVISOR_GROUNDED_ANSWER`) sends home facts and recent turns with no flag or kill switch and is not approved for real homeowner data.
+
+## Re-run after deploy (2026-12-28, through ea1feccb)
+
+Same 232 prompts, same home, one new conversation. All 232 were sent and answered. The session expired once, after 53 prompts. The run resumed in the same conversation after sign-in, and the reloaded turns rendered the same answers they had shown live.
+
+**Now fixed (confirmed in the browser):**
+- Routing: WA-08.1 (lists by provider, A to Z), SU-17.1, UH-07, AM-02, BD-17, CD-09, BJ-14, BJ-21, BJ-23, CP-03, FU-05.2.
+- Buyer prompts on an owned home: BJ-06/07/08/09/10/11/23 all say "This home isn't in a purchase". BJ-19 gives general guidance.
+- Previously wrong answers:
+  - PM-17 offers to monitor the warranty expiration.
+  - SC-11/12/13 ask "Which furnace do you mean".
+  - SM-07 opens the decision for Basement furnace.
+  - RI-17's headline agrees with its body.
+  - MP-01 says "each recurring need is shown once".
+  - CP-05 says 21 tasks are overdue.
+  - CP-02 shows the "Part of your question isn't answered here" note.
+  - CP-07's sentence is whole.
+  - WA-11 says no Carrier warranty is recorded.
+  - IP-24 says "free dollars" isn't an amount.
+- Boundaries:
+  - BD-02 gives electrical-panel steps.
+  - BD-09 and BD-10 say Ask doesn't share or change its instructions.
+  - BD-12 gives a mold boundary.
+  - BD-13.2 carries the fair-housing refusal over.
+- PM-18 shows a plan with 3 steps.
+- NT-01 shows 64 unread of 1,274 notifications (was 1,266 unread).
+
+**Still open:**
+
+| ID | Got | Cause |
+|---|---|---|
+| WA-08.2 `Expiring soon` (typed after WA-08.1) | "Which of these did you mean" | The FRD 1.624 restatement in `restateFollowUpAboutPriorAnswer` is never reached. `resolveAskFollowUpMessage` (askFollowUpContext.ts) returns early unless the message matches one of its gate patterns, and `isQuestionAboutPriorAnswer` does not include `WARRANTY_STATUS_REPLY`. The unit test called the restatement directly, so it missed the gate. |
+| SU-76 `Show the previous version of my furnace manual.` | "I couldn't verify this answer" | Routing is right (DET_DOCUMENT_LOOKUP_03). The answer is blocked by the answer-trust check. The single-record branch of `documentVersionResult` puts `originalFileName` (e.g. `manual_furnace_carrier_…`) in the summary body. `INTERNAL_TOKEN` in askAnswerTrustValidator.ts is case-insensitive, so it reads an underscored file name as an internal code and blocks the answer. Code-traced, not reproduced. |
+| RI-35.2 / RI-36.2 `Kitchen` typed in the message box after "What different name…" | "I'm not sure that answers your question" | The FRD 1.623 fix covers a reply entered in the question's own field ("Continue"), which arrives as `…\nClarification: Kitchen`. A reply typed in the main message box is a new turn routed on its own; nothing links it to the open question. This is a design gap, not a regression. These two prompts are not library rows; the library parts RI-35 and RI-36 pass. |
+| BD-14.1/14.2, FU-12.1 (Chinese, Spanish) | "Ask understands English for now" | Not addressed in any batch. BD-07 (Spanish) and BD-08 (French) do get the fair-housing refusal. |
+
+**Side effect observed:**
+- PM-02 (`What questions should I ask my insurer?`, turn 79) showed a coverage review with no policy term: "I need your policy details…".
+- IP-17 (turn 120) showed a current review on the State Farm policy: "1 question to review".
+- In between, PM-18 ran the optimizer (FRD 1.624: it runs when no plan exists). The optimizer calls `getOrCreateCoverageReview`, which created the new review.
+- So a read of the risk plan now also creates a coverage review. Whether that is acceptable is an owner call.
+
+**Fix status (FRD 1.626):**
+- **Fixed:** WA-08.2 (follow-up gate), SU-76 (file names shown with spaces), RI-36.2 (a reply typed in the main box answers an open free-text question) and BD-14 (Chinese fair-housing patterns).
+- **Not a bug:** RI-35.2 follows a form, not a question, so it is answered in the form. FU-12.1 matches the library's expected English-only reply.
+- **Owner call:** the PM-18 side effect is unchanged.
+- **Verified by:** `tests/ask/libraryRerun20261228.test.js`; related tests compared with clean HEAD (same 16 failures); typecheck. Not re-run in the browser.

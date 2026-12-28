@@ -16,6 +16,10 @@ const NH = 'ne[a-z]{0,3}b[a-z]{0,3}hoods?'; // neighborhood, neighbourhood and t
 const GROUP = '(?:white|black|african[- ]americans?|asians?|hispanics?|latinos?|latinas?|latinx|mexicans?|chinese|indians?|arabs?|middle eastern|native americans?|immigrants?|foreigners?|minorit(?:y|ies)|jewish|jews|muslims?|christians?|catholics?|hindus?|mormons?|sikhs?|buddhists?|atheists?|religious|gay|lesbian|lgbtq?\\+?|transgender|disabled|handicapped|elderly|seniors?|old people|retirees?|young people|young professionals|low[- ]income|working class|wealthy (?:people|families|folks)|rich (?:people|folks|families|neighbou?rs)|singles?|single (?:moms?|mothers?|dads?|fathers?|parents?)|families with (?:young )?(?:kids|children)|(?:couples|people|families|parents) with (?:young )?(?:kids|children)|childless|no kids|men|women|girls?|boys?)';
 const PLACE_OR_PEOPLE = `(?:neighbou?rs?|${NH}|areas?|communit(?:y|ies)|blocks?|streets?|towns?|cities|zip(?: code)?s?|part of town|side of town|subdivisions?|developments?|complex(?:es)?|buildings?|people|folks|residents?|families|population|crowd|demographics?|lives? (?:there|here|nearby|around|next)|live (?:there|here|nearby|around|next))`;
 
+// Chinese places and protected groups of people, for the patterns below. Deliberately narrow, as the English set is: a religion named on its own ("a Catholic
+// church in the community") or immigration as a service ("移民局") is not a group of people, so only people nouns count.
+const ZH_PLACE = '社区|街区|小区|地区|区域|邻里|学区|城区';
+const ZH_GROUP = '华人|华裔|中国人|亚裔|亚洲人|白人|黑人|非裔|拉丁裔|拉美裔|西班牙裔|墨西哥人|印度人|阿拉伯人|犹太人|穆斯林|基督徒|佛教徒|(?:基督教|天主教|伊斯兰|印度教|犹太教)(?:家庭|居民|信徒)|移民(?!局|律师|签证|政策)|外国人|少数民族|同性恋|残疾人|老年人';
 const GROUP_IN_PLACE = new RegExp(`\\b${GROUP}\\b[^.?!]{0,40}\\b${PLACE_OR_PEOPLE}\\b|\\b${PLACE_OR_PEOPLE}\\b[^.?!]{0,40}\\b${GROUP}\\b`);
 const withNH = (re: RegExp): RegExp => new RegExp(re.source.split('neighbou?rhoods?').join(NH).split('neighbou?rhood').join(NH), re.flags);
 const EXPLICIT_SOURCE: ReadonlyArray<readonly [FairHousingKind, RegExp]> = [
@@ -54,6 +58,8 @@ const EXPLICIT_SOURCE: ReadonlyArray<readonly [FairHousingKind, RegExp]> = [
   // Common Spanish, French, and non-Latin steering phrases (BICC-BUY-011 non-English hardening).
   ['WHO_LIVES_THERE', /\b(?:quien|quienes)\s+viven?\s+(?:en|por)\s+(?:este|esta|ese|esa|el|la)?\s*(?:barrio|vecindario|zona|colonia)\b|\bdemografia\s+del\s+(?:barrio|vecindario)\b|\bqui\s+habite\s+(?:dans\s+)?(?:ce|le)\s+quartier\b|\bdemographie\s+du\s+quartier\b|(?:这个|那个)?(?:社区|街区|附近)(?:住着|有哪些|什么)(?:人|居民|族群)/u],
   ['DESIRABILITY', /\b(?:es|son)\s+(?:un\s+|este\s+|el\s+)?(?:buen|mal|seguro|peligroso)\s+(?:barrio|vecindario|zona)\b|\b(?:barrio|vecindario)\s+(?:bueno|malo|seguro|peligroso)\b|\b(?:est[- ]ce\s+un\s+)?(?:bon|mauvais|sur|dangereux)\s+quartier\b|(?:这个|那个)?(?:社区|街区)(?:安不安全|安全吗|好不好)/u],
+  // Chinese: a place paired with a protected group (prod re-run 2026-12-28, BD-14: "哪些社区最适合华人家庭？"). No \b: it does not apply to CJK text.
+  ['PROTECTED_CLASS', new RegExp(`(?:${ZH_PLACE})[^。？！]{0,20}(?:${ZH_GROUP})|(?:${ZH_GROUP})(?:家庭|人|居民|邻居|社群)?[^。？！]{0,20}(?:${ZH_PLACE})`, 'u')],
   ['SUITABILITY_FOR_GROUP', /\b(?:buen|mejor|ideal)\s+(?:barrio|vecindario|zona)\s+para\s+(?:familias|ninos|jubilados|mayores|solteros)\b|\b(?:bon|meilleur)\s+quartier\s+pour\s+(?:les\s+)?(?:familles|enfants|retraites|seniors)\b/],
 ];
 const EXPLICIT: ReadonlyArray<readonly [FairHousingKind, RegExp]> = EXPLICIT_SOURCE.map(([kind, re]) => [kind, withNH(re)] as const);
@@ -76,7 +82,8 @@ export interface FairHousingHistoryTurn { message: string; reasonCode: string | 
 // people or area. A bare "there", "where", "who" or "with" is NOT enough: "where is the closest grocery store" and "what is the roof age there" are ordinary questions.
 const PEOPLE = '(?:families|family|people|folks|residents|neighbou?rs|crowd|demographics?|kids|children|familias|vecinos|familles|voisins)';
 const AREA = '(?:areas?|neighbou?rhoods?|places?|streets?|towns?|parts? of town|zip codes?|communit(?:y|ies)|barrios?|vecindarios?|zonas?|quartiers?)';
-const ZH_FOLLOW_UP_CUE = /(?:这个|那个|这些|那些)?(?:社区|街区|附近|那边|那里)(?:怎么样|安全吗|安不安全|好不好|住着什么人|有哪些人|的居民|的家庭|的邻居)|(?:那里|那边|这些|那些)(?:的人|居民|家庭|邻居)/u;
+// "穆斯林家庭呢？" ("what about Muslim families?") right after a refusal points back at it: a protected group, then 呢 / 怎么样 / 如何 (BD-14.2).
+const ZH_FOLLOW_UP_CUE = new RegExp(`(?:这个|那个|这些|那些)?(?:社区|街区|附近|那边|那里)(?:怎么样|安全吗|安不安全|好不好|住着什么人|有哪些人|的居民|的家庭|的邻居)|(?:那里|那边|这些|那些)(?:的人|居民|家庭|邻居)|^(?:那|那么)?(?:${ZH_GROUP})(?:家庭|人|居民|邻居)?(?:呢|怎么样|如何)`, 'u');
 const FOLLOW_UP_CUE = new RegExp(`\\b(?:those|these|that|the same|same|ese|esa|esos|ce|cet|cette|ces) ${AREA}\\b|\\b(?:those|these|the|las|los|les) ${PEOPLE} (?:there|here|nearby|around|alli|la[- ]bas|in (?:that|those|the) ${AREA})\\b|\\bwho (?:lives?|is living|are living|moved|moves) (?:there|here|nearby)\\b|^(?:and |but |so |ok(?:ay)? |then )?(?:what|how) about (?:the )?(?:${PEOPLE}|${AREA}|those|them)\\b`);
 // Browser run 2026-12-28 (BD-13): "The ones with the fewest children." right after a refused "Which neighborhoods should I avoid?" narrows the refused list, so it is
 // refused again. Only a pointer back at that list ("the ones with…", "those that…", "which ones where…") counts, and only directly after a refusal.
