@@ -526,9 +526,10 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
   const isFramedDecisionList = isDriversBlock || isOwnershipCostList || isServicePriceRadarList || isCoverageGroupsList || isPlantCareList;
   const ownershipCostBadge = OWNERSHIP_COST_BADGE_BY_ID[block.id];
   // A list whose producer gave it no heading, description, filters or layout choice has no header to draw (UI review 2026-11-21, slice 4): the answer above already says what it is.
-  const hasListHeader = Boolean(block.title.trim() || block.description || block.filters.length > 0 || (decision.offersChoice && controls) || isFramedDecisionList || block.id === 'home-work-items');
+  const suppressSimplePickerHeader = isPickerList && !block.description && block.filters.length === 0 && block.sections.length === 1;
+  const hasListHeader = !suppressSimplePickerHeader && Boolean(block.title.trim() || block.description || block.filters.length > 0 || (decision.offersChoice && controls) || isFramedDecisionList || block.id === 'home-work-items');
   // A single section whose heading is empty or only repeats the list's heading adds a second heading and a second count: it stays for assistive technology and is not drawn.
-  const redundantSectionHeader = (sectionTitle: string) => block.sections.length === 1 && (!sectionTitle.trim() || sectionTitle.trim().toLowerCase() === block.title.trim().toLowerCase());
+  const redundantSectionHeader = (sectionTitle: string) => suppressSimplePickerHeader || (block.sections.length === 1 && (!sectionTitle.trim() || sectionTitle.trim().toLowerCase() === block.title.trim().toLowerCase()));
   return (
     <section
       data-ownership-cost-list={isOwnershipCostList ? block.id : undefined}
@@ -536,7 +537,7 @@ export function GenericGroupedListBlock({ block, executionId, propertyId, onItem
       data-coverage-groups-list={isCoverageGroupsList ? block.id : undefined}
       data-plant-care-list={isPlantCareList ? block.id : undefined}
       className={cn(
-        isFramedDecisionList ? 'w-full rounded-2xl border border-slate-200/90 bg-white shadow-2xs' : 'overflow-hidden rounded-2xl border border-slate-200 bg-white',
+        isFramedDecisionList ? 'w-full rounded-2xl border border-stone-200/90 bg-white shadow-[0_2px_8px_rgba(28,25,23,0.04)]' : 'overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.03)]',
         block.id === 'home-work-items' && 'w-full',
       )}
       data-grouped-list-presentation={presentation.toLowerCase()}

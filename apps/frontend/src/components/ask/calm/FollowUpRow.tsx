@@ -45,29 +45,29 @@ export function FollowUpRow({ items, busy, onPick, onDismiss, status, currentQue
         const canDismiss = Boolean(onDismiss) && item.kind === 'ACTION' && isDismissibleStarterAction(item.action);
         const menuOpen = canDismiss && menuKey === item.key;
         return (
-          <span key={item.key} className="inline-flex shrink-0 items-center gap-1">
+          <span key={item.key} className={`inline-flex shrink-0 items-center rounded-full border border-stone-200/90 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.03)] transition ${inert || pending ? 'opacity-60' : 'hover:border-teal-300'}`}>
           <button
             type="button"
             disabled={pending}
             aria-busy={pending || undefined}
             aria-disabled={inert || undefined}
             onClick={() => { if (busy) return; setPendingKey(item.key); onPick(item); }}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-700 transition ${inert || pending ? 'cursor-not-allowed opacity-60' : 'hover:border-teal-300 hover:text-teal-900'}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full py-1.5 text-sm text-stone-700 transition ${canDismiss && !menuOpen ? 'pl-3.5 pr-1.5' : 'px-3.5'} ${inert || pending ? 'cursor-not-allowed' : 'hover:text-teal-900'}`}
           >
             {pending && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
             {item.label}
           </button>
           {canDismiss && !menuOpen && (
             <button type="button" aria-label={`Dismiss ${item.label}`} disabled={busy} onClick={() => setMenuKey(item.key)}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50">
+              className="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-700 disabled:opacity-50">
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           )}
           {menuOpen && item.kind === 'ACTION' && (
-            <span role="group" aria-label={`Dismiss ${item.label}`} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-slate-600">
-              <button type="button" onClick={() => { setMenuKey(null); onDismiss?.(item, 'NOT_NOW'); }} className="rounded-full border border-slate-200 bg-white px-2.5 py-1 hover:border-teal-300">Not now</button>
-              <button type="button" onClick={() => { setMenuKey(null); onDismiss?.(item, 'NOT_RELEVANT'); }} className="rounded-full border border-slate-200 bg-white px-2.5 py-1 hover:border-teal-300">Not relevant</button>
-              <button type="button" aria-label="Cancel" onClick={() => setMenuKey(null)} className="px-1 text-slate-400 hover:text-slate-700">Cancel</button>
+            <span role="group" aria-label={`Dismiss ${item.label}`} className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-xs text-stone-600">
+              <button type="button" onClick={() => { setMenuKey(null); onDismiss?.(item, 'NOT_NOW'); }} className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 hover:border-teal-300">Not now</button>
+              <button type="button" onClick={() => { setMenuKey(null); onDismiss?.(item, 'NOT_RELEVANT'); }} className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 hover:border-teal-300">Not relevant</button>
+              <button type="button" aria-label="Cancel" onClick={() => setMenuKey(null)} className="px-1 text-stone-400 hover:text-stone-700">Cancel</button>
             </span>
           )}
           </span>

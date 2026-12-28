@@ -156,8 +156,17 @@ export async function tryProviderOrBookingResult(input: {
       limit: 8,
     }, userId);
 
-    const providers = searchResult.providers ?? [];
+    const rawProviders = searchResult.providers ?? [];
+    // Never present out-of-state providers as "near your home" when geocoded coordinates are missing.
+    const providers = property?.state
+      ? rawProviders.filter((provider) => {
+          if (typeof provider.distance === 'number') return provider.distance <= 35;
+          const providerState = provider.user.address?.state?.trim().toUpperCase();
+          return Boolean(providerState) && providerState === property.state!.trim().toUpperCase();
+        })
+      : rawProviders;
     const tradeLabel = matchedTrade?.label ?? 'Service';
+    const locationLabel = property?.city && property?.state ? `${property.city}, ${property.state}` : property?.city || property?.state || null;
     const marketplaceHref = `/dashboard/providers${matchedTrade ? `?category=${matchedTrade.category}${propertyId ? `&propertyId=${propertyId}` : ''}` : propertyId ? `?propertyId=${propertyId}` : ''}`;
 
     if (providers.length === 0) {
@@ -167,8 +176,8 @@ export async function tryProviderOrBookingResult(input: {
           {
             type: 'SUMMARY',
             id: 'provider-search-empty',
-            title: `${tradeLabel} providers near your home`,
-            body: `We didn’t find matching ${tradeLabel.toLowerCase()} providers within 25 miles${property?.city ? ` of ${property.city}` : ''} right now. You can broaden your search in the Provider Marketplace.`,
+            title: `${tradeLabel} providers${locationLabel ? ` near ${locationLabel}` : ' near your home'}`,
+            body: `We didn’t find matching ${tradeLabel.toLowerCase()} providers serving ${locationLabel ?? 'your area'} yet. You can broaden your search in the Provider Marketplace.`,
             tone: 'DEFAULT',
             actions: [{
               id: 'open-provider-marketplace',

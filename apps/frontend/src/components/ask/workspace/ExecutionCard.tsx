@@ -338,7 +338,7 @@ export function ExecutionCard({
     return (
       <CalmChromeContext.Provider value={calmChrome}><CalmAnswerContext.Provider value={calm}>
         <article id={`ask-execution-${execution.executionId}`} data-answer-width={answerWidth.toLowerCase()} className="group mx-auto w-full max-w-[1140px] scroll-mt-28 space-y-3 lg:scroll-mt-32">
-          {!execution.viewContinuation && <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-slate-900 px-4 py-3 text-sm leading-6 text-white">{execution.question}</div>}
+          {!execution.viewContinuation && <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-[#1E3A2F] px-4 py-2.5 text-sm leading-6 text-white shadow-[0_1px_2px_rgba(28,25,23,0.08)]">{execution.question}</div>}
           <details className={calmChrome ? undefined : 'rounded-2xl border border-slate-200 bg-slate-50/70 p-3'}>
             <summary className={calmChrome ? 'w-fit cursor-pointer list-none rounded-md px-1 text-xs text-slate-500 hover:text-slate-800 [&::-webkit-details-marker]:hidden' : 'cursor-pointer text-xs font-semibold text-slate-500'}>{calmChrome ? 'Earlier version of this answer · show' : 'Superseded by a refinement below · view original response'}</summary>
             <div className={cn('mr-auto mt-3 w-full space-y-3 opacity-75', askAnswerWidthClass(answerWidth), calmChrome && FRAMELESS_LISTS)}>
@@ -359,8 +359,8 @@ export function ExecutionCard({
       const scrollOffset = event.currentTarget.getBoundingClientRect().top;
       controls.change((view) => ({ ...view, scrollOffset, selectedTaskId: url.searchParams.get('taskId') ?? view.selectedTaskId }));
     }}>
-      {!execution.viewContinuation && <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-slate-900 px-4 py-3 text-sm leading-6 text-white">{execution.question}</div>}
-      {onEditQuestion && !execution.viewContinuation && <div className="flex justify-end"><button type="button" disabled={loading} onClick={() => onEditQuestion(execution)} aria-label="Change and resend this question" className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 opacity-0 transition hover:bg-slate-100 hover:opacity-100 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100">Change and resend</button></div>}
+      {!execution.viewContinuation && <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-[#1E3A2F] px-4 py-2.5 text-sm leading-6 text-white shadow-[0_1px_2px_rgba(28,25,23,0.08)]">{execution.question}</div>}
+      {onEditQuestion && !execution.viewContinuation && <div className="-mt-2 flex justify-end"><button type="button" disabled={loading} onClick={() => onEditQuestion(execution)} aria-label="Change and resend this question" className="rounded-lg px-2 py-0.5 text-[11px] font-medium text-stone-400 opacity-0 transition hover:bg-stone-100 hover:text-stone-700 hover:opacity-100 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100">Edit</button></div>}
       <div className={cn('mr-auto w-full', askAnswerWidthClass(answerWidth), calmChrome ? 'space-y-3' : 'space-y-3 rounded-3xl border border-slate-200 bg-white/60 p-3 shadow-sm sm:p-4')}>
         {calmChrome ? <div className="flex items-center justify-between gap-2">
           <h2 ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-xs font-semibold text-teal-800 focus:outline-none"><span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full bg-teal-700 text-[11px] font-bold text-white">C</span><span>Cozy<span className="sr-only"> response</span></span></h2>
@@ -392,7 +392,7 @@ export function ExecutionCard({
 
         {folded && canFoldResult(execution) && <p data-ask-folded-headline="" className="text-sm font-semibold text-slate-900">{resultHeadline(execution)}<span className="ml-2 text-xs font-normal text-slate-500">Updated {new Date(execution.updatedAt).toLocaleString()}</span></p>}
         <div hidden={folded && canFoldResult(execution)} className="space-y-3">
-        <AnswerModeBadge mode={execution.answerMode} asOf={execution.answerAsOf} />
+        {!calmChrome && <AnswerModeBadge mode={execution.answerMode} asOf={execution.answerAsOf} />}
         {execution.regeneratedFromExecutionId && (
           <p data-ask-regeneration-lineage={execution.regeneratedFromExecutionId} className="text-xs font-medium text-teal-800">
             Regenerated attempt · original answer preserved in this conversation

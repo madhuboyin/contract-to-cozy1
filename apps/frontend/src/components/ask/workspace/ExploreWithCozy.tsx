@@ -184,15 +184,32 @@ export function ExploreRailGroup({ state, activeTopicId, onOpen, onAskShortcut, 
   /** Fired once, only after the topics are on screen. */
   onVisible?: () => void;
 }) {
-  const ref = useVisibleOnce<HTMLElement>(state.topics.length ? 'topics' : 'none', state.topics.length ? onVisible : undefined);
+  const [expanded, setExpanded] = useState(Boolean(activeTopicId));
+  const ref = useVisibleOnce<HTMLElement>(expanded && state.topics.length ? 'topics' : 'none', expanded && state.topics.length ? onVisible : undefined);
   return (
-    <section ref={ref} className="mt-3 border-y border-stone-200 py-3" aria-labelledby="ask-explore-rail-title" data-ask-explore="rail">
-      <h3 id="ask-explore-rail-title" className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-700">Explore with Cozy</h3>
-      <div className="mt-1">
-        <ExploreStatus state={state} />
-        {state.topics.length > 0 && <TopicButtons topics={state.topics} activeTopicId={activeTopicId} onOpen={onOpen} moreIdeas={moreIdeas} />}
-      </div>
-      {onAskShortcut && <div className="mt-1"><ViewShortcuts onAsk={onAskShortcut} /></div>}
+    <section ref={ref} className="mt-2 border-y border-stone-200/80 py-2" aria-labelledby="ask-explore-rail-title" data-ask-explore="rail">
+      <button
+        type="button"
+        id="ask-explore-rail-title"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((current) => !current)}
+        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold text-stone-700 transition hover:bg-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+      >
+        <span className="inline-flex items-center gap-2">
+          <Compass className="h-4 w-4 text-teal-700" aria-hidden="true" />
+          Explore home topics
+        </span>
+        <ChevronDown className={cn('h-3.5 w-3.5 text-stone-400 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
+      </button>
+      {expanded && (
+        <>
+          <div className="mt-1">
+            <ExploreStatus state={state} />
+            {state.topics.length > 0 && <TopicButtons topics={state.topics} activeTopicId={activeTopicId} onOpen={onOpen} moreIdeas={moreIdeas} />}
+          </div>
+          {onAskShortcut && <div className="mt-1"><ViewShortcuts onAsk={onAskShortcut} /></div>}
+        </>
+      )}
     </section>
   );
 }
