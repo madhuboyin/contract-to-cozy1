@@ -5,7 +5,8 @@ import { getCaptureDefinition } from '../../../modules/propertyContext/catalog/c
 import { PROPERTY_AREA_CAPTURE_FEATURE, PROPERTY_AREA_CAPTURE_OPERATION, PROPERTY_AREA_CAPTURE_SCOPES, type PropertyAreaCaptureScope } from '../../../modules/propertyContext/catalog/featureRequirementRegistry';
 import { getFactDefinition, PROPERTY_FACT_CATALOG } from '../../../modules/propertyContext/catalog/factCatalog';
 import { getContextCompleteness } from '../../../modules/propertyContext/application/getContextCompleteness';
-import { HouseholdRole } from '@prisma/client';
+import { HouseholdRole, MaintenanceTaskStatus } from '@prisma/client';
+import { PropertyMaintenanceTaskService } from '../../PropertyMaintenanceTask.service';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
@@ -139,7 +140,11 @@ export function propertyOverviewMissingLine(property: OverviewFactProperty): str
  * conflicted or stale -- never automatic), otherwise a plain reassurance. A recent material change would sit between these (see the
  * header note above for why it is not implemented yet).
  */
-export function propertyOverviewStatusObservation(pendingDetailCount: number): string {
+export function propertyOverviewStatusObservation(pendingDetailCount: number, overdueTaskCount = 0): string {
+  // Browser run 2026-12-28 (CP-05): the summary said nothing suggested an urgent issue while 21 maintenance tasks were overdue. Overdue work is named instead.
+  if (overdueTaskCount > 0) {
+    return `${overdueTaskCount} maintenance task${overdueTaskCount === 1 ? ' is' : 's are'} overdue. Ask “What needs my attention at home?” to see what to do first.`;
+  }
   if (pendingDetailCount > 0) {
     return `${pendingDetailCount} home detail${pendingDetailCount === 1 ? '' : 's'} still need${pendingDetailCount === 1 ? 's' : ''} review, but nothing in the current record suggests an urgent issue.`;
   }
@@ -263,7 +268,12 @@ async function propertySummaryResult(userId: string, propertyId: string, message
   const vagueOverview = !roomFocus && !completenessFocus && !completeRecordFocus;
   const factRows = (vagueOverview || completenessFocus) ? propertyOverviewFactRows(property, { includeOccupantCount: access.role === HouseholdRole.OWNER }) : [];
   const missingLine = vagueOverview ? propertyOverviewMissingLine(property) : null;
-  const statusObservation = vagueOverview ? propertyOverviewStatusObservation(pendingDetailCount) : null;
+  const overdueTaskCount = vagueOverview
+    ? await PropertyMaintenanceTaskService.getTasksForProperty(userId, propertyId, { includeCompleted: false })
+      .then((tasks) => tasks.filter((task) => task.status !== MaintenanceTaskStatus.CANCELLED && task.nextDueDate && task.nextDueDate < new Date()).length)
+      .catch(() => 0)
+    : 0;
+  const statusObservation = vagueOverview ? propertyOverviewStatusObservation(pendingDetailCount, overdueTaskCount) : null;
   // The recorded areas this overview can count without reading them again (a null is an area that could not be read, never zero).
   const recordAreaCounts = [rooms?.count, inventory?.totalCount, documents?.totalCount, warranties?.totalCount, timeline?.confirmedCount, household?.totalCount];
   const blocks: AskPresentationBlock[] = [{

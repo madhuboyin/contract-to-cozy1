@@ -62,14 +62,16 @@ test('the review action survives the trust policy for HOME_DEADLINE_MONITOR', as
 // Maintenance, task or inventory page link (owner decision, 2026-10-10).
 const { PropertyMaintenanceTaskService } = require('../../src/services/PropertyMaintenanceTask.service.ts');
 
-test('an expiration reminder with no policy or warranty on file says adding a coverage record is not available in Ask, and links nowhere', async () => {
+test('an expiration reminder with no policy or warranty on file says nothing is recorded to remind about, and links nowhere', async () => {
   conflict.assertCoverageConflictFree = async () => undefined;
   prisma.insurancePolicy = { findFirst: async () => null, findMany: async () => [] };
   prisma.warranty = { findFirst: async () => null, findMany: async () => [] };
   const result = await homeDeadlineMonitorResult('u1', 'prop1', 'Remind me before my insurance policy expires');
   assert.equal(result.reasonCode, 'EXPIRATION_DATE_REQUIRED');
   assert.deepEqual(result.blocks[0].actions, []);
-  assert.match(result.blocks[0].body, /adding a coverage record is not currently available in Ask/);
+  // Browser run 2026-12-28 (PM-17): adding a policy IS available in Ask, so the answer no longer says it is not.
+  assert.match(result.blocks[0].body, /No warranty or insurance policy with a future expiration date is recorded/);
+  assert.doesNotMatch(result.blocks[0].body, /not currently available in Ask/);
   assert.doesNotMatch(JSON.stringify(result), /\/dashboard/);
 });
 

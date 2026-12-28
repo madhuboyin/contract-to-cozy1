@@ -170,7 +170,12 @@ async function coverageResult(userId: string, propertyId: string, message: strin
       : missingFocus && !confirmedGapCount && unclearCount
         ? `No confirmed coverage gaps; ${unclearCount} item${unclearCount === 1 ? ' needs' : 's need'} a coverage check`
         : focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
-    body: scopedItems.length
+    // Browser run 2026-12-28 (RI-17): an "incomplete coverage information" answer headed "1 item has incomplete coverage information in the Kitchen" while its
+    // counts (and the card's badge, read from them) said "2 confirmed gaps" for the whole room. The counts now describe the items shown; confirmed gaps left out
+    // by the focus are mentioned separately.
+    body: incompleteFocus && scopedItems.length
+      ? `0 confirmed missing or expired, ${focusedUnclearCount} unclear, and ${focused.filter((item) => item.group === 'EVIDENCE_MISSING').length} missing supporting evidence among the items shown.${confirmedGapCount ? ` ${confirmedGapCount} other item${confirmedGapCount === 1 ? ' has' : 's have'} confirmed missing or expired coverage${roomScope ? ` in the ${roomScope}` : ''} and ${confirmedGapCount === 1 ? 'is' : 'are'} not shown here.` : ''} Unknown records remain separate from confirmed gaps.`
+      : scopedItems.length
       ? `${confirmedGapCount} confirmed missing or expired, ${unclearCount} unclear, and ${scopedItems.filter((item) => item.group === 'EVIDENCE_MISSING').length} missing supporting evidence. Unknown records remain separate from confirmed gaps.`
       : 'No material item-level issue is surfaced from the recorded inventory, policies, warranties, responsibilities, and evidence. This is a record review—not a guarantee that every loss is covered.',
     tone: confirmedGapCount || unclearCount ? 'CAUTION' : focused.length ? 'DEFAULT' : 'POSITIVE',

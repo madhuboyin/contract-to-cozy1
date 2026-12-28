@@ -14,7 +14,7 @@ import { humanDate } from '../askFormatting';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import * as HomeManagementService from '../../home-management.service';
 import {
-  INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_CAPTURE_KEY, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES, insurancePolicyChanges, insurancePolicySeedFromMessage, maskedPolicyNumber, money, parseInsurancePolicyAnswer,
+  INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_CAPTURE_KEY, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES, insurancePolicyChanges, insurancePolicySeedFromMessage, unreadableInsuranceAmount, maskedPolicyNumber, money, parseInsurancePolicyAnswer,
   type InsurancePolicyForm, type InsurancePolicyKind, nonHomePolicyKind, insurancePerilOf, INSURANCE_PERIL_GENERAL,
 } from '../support/insurancePolicyCommand';
 
@@ -253,9 +253,12 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
     suggestions: [],
   };
 
+  const unreadable = supplied ? null : unreadableInsuranceAmount(message);
   if (!supplied) return {
     status: 'NEEDS_CONTEXT', reasonCode: 'INSURANCE_POLICY_EDIT_INPUT_REQUIRED', contextVersion, parameters: launchParameters,
-    blocks: [{ type: 'SUMMARY', id: 'insurance-policy-edit-input', title: `Change the ${row.carrierName} policy`, body: 'The form shows what is recorded. Change what is wrong, then review the changes.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'insurance-policy-edit-input', title: `Change the ${row.carrierName} policy`,
+      body: `${unreadable ? `“${unreadable.text}” isn’t an amount, so the ${unreadable.label} was not changed. ` : ''}The form shows what is recorded. Change what is wrong, then review the changes.`,
+      tone: unreadable ? 'CAUTION' : 'DEFAULT', actions: [] }],
     captureRequests: [formCapture('EDIT', contextVersion, { ...current, ...insurancePolicySeedFromMessage(message) })], suggestions: [],
   };
   const parsed = parseInsurancePolicyAnswer(supplied);

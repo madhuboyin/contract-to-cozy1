@@ -6,6 +6,7 @@ import {
   getAskOperationDefinition,
   messageNamesOnlyNonHvacItem,
   resolveAskOperation,
+  ruleIdOfResolution,
   type AskOperationId,
   type AskOperationResolution,
 } from './askOperationRegistry';
@@ -209,7 +210,12 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
   }
   const directHomeAdvisorIntent = /\b(?:set\s*up\s+my\s+home|help\s+me\s+get\s+started|get\s+started\s+with\s+(?:cozy|my\s+home)|home\s+setup\s+(?:checklist|guide|walkthrough)|what\s+(?:did\s+i\s+miss|is\s+missing\s+from\s+my\s+home\s+setup|should\s+i\s+set\s+up\s+first))\b/i.test(rawMessage)
     || /\b(?:my|our|upcoming|scheduled|active|open|past|recent)\s+(?:service\s+)?(?:bookings?|appointments?)\b|\b(?:what|which|show|list|check)\b.{0,30}\b(?:bookings?|service\s+appointments?)\b|\bstatus\s+of\s+my\s+(?:booking|appointment)\b/i.test(rawMessage)
-    || /\b(?:find|search|show|recommend|suggest|need|looking for|hire|book|get)\b.{0,45}\b(?:pro|pros|provider|providers|contractor|contractors|technician|tech|plumber|plumbers|electrician|electricians|hvac|roofer|roofers|handyman|handymen|painter|painters|landscaper|landscapers|cleaner|cleaners|inspector|inspectors|appliance\s+repair|gutter|mold|solar|flooring)\b|\bwho\s+can\s+(?:fix|repair|install|inspect|service|replace)\b/i.test(rawMessage)
+    // Browser run 2026-12-28 (WA-08): "Show my warranties by provider" is a warranty list grouped by its provider, not a search for a service provider; "show my contractor projects" is the Project Tracker.
+    || (/\b(?:find|search|show|recommend|suggest|need|looking for|hire|book|get)\b.{0,45}\b(?:pro|pros|provider|providers|contractor|contractors|technician|tech|plumber|plumbers|electrician|electricians|hvac|roofer|roofers|handyman|handymen|painter|painters|landscaper|landscapers|cleaner|cleaners|inspector|inspectors|appliance\s+repair|gutter|mold|solar|flooring)\b|\bwho\s+can\s+(?:fix|repair|install|inspect|service|replace)\b/i.test(rawMessage)
+      && !/\b(?:warrant(?:y|ies)|insurance|insurer|polic(?:y|ies)|claims?|quotes?|bids?|proposals?)\b|\b(?:my|our|the)\s+(?:contractor\s+|diy\s+|renovation\s+)?projects\b/i.test(rawMessage))
+    // Browser run 2026-12-28 (SU-17): "I want to scan a receipt and add it to my home" matched the upload/scan guidance rule, but a GROUNDED_GUIDANCE rule never
+    // claims the turn, so it was offered a household invitation. The guidance answer is authored in the GROUNDED_GUIDANCE handler.
+    || ruleIdOfResolution(direct) === 'DET_GROUNDED_GUIDANCE_02'
     || /\b(?:summarize|summary|recap)\b.{0,45}\b(?:we\s+(?:just\s+)?(?:talked|discussed)|conversation|chat|partner|spouse)\b/i.test(rawMessage);
   if (directHomeAdvisorIntent) {
     const advisorOp = resolution('GROUNDED_GUIDANCE', 0.96);

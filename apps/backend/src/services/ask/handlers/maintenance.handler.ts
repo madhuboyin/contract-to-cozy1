@@ -1381,10 +1381,12 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
   }
 
   const obligations = collapseForecastPredictions(predictions);
-  const overdueCount = obligations.filter((prediction) => prediction.status === 'OVERDUE').length;
   const now = new Date();
   const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
   const isPastDue = (prediction: ForecastObligationDTO) => prediction.status === 'OVERDUE' || prediction.predictedDate < now;
+  // Browser run 2026-12-28 (MP-01): the support line counted only status OVERDUE, so with two past-dated needs listed under "Overdue" it said
+  // "Next: Professional Tune-up around Sep 15, 2026" (a past date). The count uses the same past-due rule as the list.
+  const overdueCount = obligations.filter((prediction) => isPastDue(prediction)).length;
   const groups: Array<{ id: string; title: string; records: ForecastObligationDTO[] }> = [
     { id: 'overdue', title: 'Overdue', records: obligations.filter((item) => isPastDue(item)) },
     { id: 'coming-soon', title: 'Next 30 days', records: obligations.filter((item) => !isPastDue(item) && item.predictedDate <= inDays(30)) },
@@ -1426,7 +1428,7 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     headline: `${obligations.length} maintenance need${obligations.length === 1 ? '' : 's'} may be coming up`,
     supportLine: overdueCount
       ? `${overdueCount} ${overdueCount === 1 ? 'is' : 'are'} already overdue; each recurring need is shown once.`
-      : `Next: ${obligations[0].taskName} around ${humanDate(obligations[0].predictedDate)}; recurring needs are shown once.`,
+      : `Next: ${obligations.find((prediction) => !isPastDue(prediction))?.taskName ?? obligations[0].taskName} around ${humanDate((obligations.find((prediction) => !isPastDue(prediction)) ?? obligations[0]).predictedDate)}; recurring needs are shown once.`,
     body: 'Based on the verified systems recorded for this home.',
     chips: [
       ...(overdueCount ? [{ label: `${overdueCount} overdue`, tone: 'CRITICAL' as const }] : []),

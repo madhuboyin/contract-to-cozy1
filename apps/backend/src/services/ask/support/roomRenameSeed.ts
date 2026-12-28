@@ -23,6 +23,16 @@ const titleCase = (value: string): string => value.replace(/\b([a-z])([a-z']*)/g
 
 /** The part of a typed rename that says which room, and the new name it states (null when none). Names typed all lowercase are written the way rooms are named in the record ("office" -> "Office"). */
 export function roomRenameRequestFromMessage(message: string): RoomRenameRequest {
+  // Browser run 2026-12-28 (RI-36.2): a typed reply to "What different name would you like?" arrives as "<original>\nClarification: <reply>". The reply is
+  // the new name; the original request still says which room. Before, the reply was glued onto the old name ("kitchen. Clarification: Kitchen").
+  // Only a request that already stated a new name was asked for a different one; a reply to "Which room?" stays in the message as the room's name.
+  const reply = message.match(/\nClarification:\s*(.+)$/s);
+  const original = reply ? roomRenameRequestFromMessage(message.slice(0, reply.index)) : null;
+  if (reply && original?.newName) {
+    const answer = roomRenameRequestFromMessage(`Rename it to ${reply[1].trim()}`).newName;
+    return { subject: original.subject, newName: answer ?? original.newName };
+  }
+  if (reply && original) return original;
   const text = message.replace(POLITE_TAIL, '').trim();
   const callMatch = text.match(/^call\s+((?:(?:the|my|our)\s+)?(?:spare\s+)?(?:bedroom|bathroom|kitchen|garage|basement|attic|office|den|laundry|pantry|nursery|study|playroom|sunroom|mudroom|foyer|loft|studio|gym|library|hallway|closet))\s+([a-z][a-z' -]{0,79}?)\s+from now on$/i);
   if (callMatch) {

@@ -30,6 +30,46 @@ export function selectFundingItems<T extends { name: string; category: string }>
   });
 }
 
+// Browser run 2026-12-28 (SC-11/12/13): "my furnace" matched both "HVAC Furnace" and "Basement furnace" (every HVAC word counts as the furnace), and the funding
+// goal, the replacement cost and the reserve allocation each added the two together as if they were one system. A word the homeowner used that names only
+// some of the matched items ("basement furnace") narrows to those items; when a singular request still matches more than one recorded item, the answer asks
+// which one instead of combining them.
+const MANY_ITEMS_WORDING = /\b(?:both|all|each|every|together|combined|total)\b/i;
+const QUALIFIER_STOP_WORDS = new Set(['what', 'which', 'when', 'where', 'much', 'many', 'does', 'will', 'would', 'should', 'could', 'have', 'need', 'from', 'with', 'that', 'this', 'there', 'their', 'your', 'about', 'into', 'over', 'goal', 'cost', 'costs', 'price', 'replace', 'replacing', 'replacement', 'recorded', 'reserve', 'allocation', 'funding', 'saving', 'save', 'show', 'tell', 'years', 'year', 'month', 'months', 'new']);
+
+export interface FundingItemChoice<T> { items: T[]; ambiguous: boolean }
+
+export function chooseFundingItems<T extends { name: string; category: string }>(message: string, matched: readonly T[]): FundingItemChoice<T> {
+  if (matched.length <= 1) return { items: [...matched], ambiguous: false };
+  const itemWords = new Set(namedFundingTerms(message).flatMap((term) => term.toLowerCase().split(/\s+/)));
+  const qualifiers = (message.toLowerCase().match(/[a-z][a-z'-]{3,}/g) ?? []).filter((word) => !QUALIFIER_STOP_WORDS.has(word) && !itemWords.has(word));
+  const named = matched.filter((item) => qualifiers.some((word) => containsWholeWord(item.name, word)));
+  const items = named.length && named.length < matched.length ? named : [...matched];
+  if (items.length <= 1 || MANY_ITEMS_WORDING.test(message)) return { items, ambiguous: false };
+  const terms = namedFundingTerms(message);
+  const plural = terms.some((term) => containsWholeWord(message, `${term}s`) || containsWholeWord(message, `${term}es`));
+  // Only items named with the word the homeowner used are alternatives: "my HVAC" over a furnace and an AC unit is one system and stays combined.
+  const spoken = spokenFundingTerm(message);
+  const sameNamed = spoken ? items.filter((item) => containsWholeWord(item.name, spoken)) : [];
+  if (plural || sameNamed.length < 2) return { items, ambiguous: false };
+  return { items: sameNamed, ambiguous: true };
+}
+
+/** The word the homeowner used for the item ("furnace", not the first HVAC synonym), for the "which one?" title. */
+export function spokenFundingTerm(message: string): string | null {
+  const hvac = message.match(HVAC_PATTERN)?.[0];
+  if (hvac) return hvac.toLowerCase();
+  const terms = namedFundingTerms(message);
+  return terms.find((term) => containsWholeWord(message, term)) ?? terms[0] ?? null;
+}
+
+/** The "which one?" answer for a singular request that matches more than one recorded item. */
+export function fundingItemAmbiguityBody(names: readonly string[]): string {
+  const shown = names.slice(0, 6);
+  const listed = shown.length <= 2 ? shown.join(' and ') : `${shown.slice(0, -1).join(', ')}, and ${shown[shown.length - 1]}`;
+  return `You have ${names.length} recorded items this could mean: ${listed}. They are separate items, so I won’t add them together. Ask again with the one you mean, for example “…for my ${shown[shown.length - 1]}”.`;
+}
+
 // Words that ask for an amount to put aside. "Capital", "reserve", "fund" and "budget" also name the plan read ("show my capital plan"), so they count only
 // when the homeowner has named a date.
 const STRONG_SAVING_WORDING = /\b(?:funding goals?|sav(?:e|ed|ing|ings)|set(?:ting)? aside|put(?:ting)? aside|afford|contribut\w+|how much (?:do|would|will|should) (?:i|we) need|how much (?:money|cash) (?:do|would|will) (?:i|we) need)\b|\benough\b.{0,40}\b(?:reserves?|fund|saved|savings)\b/i;

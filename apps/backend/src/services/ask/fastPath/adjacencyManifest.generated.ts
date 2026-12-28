@@ -192,9 +192,6 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "DOCUMENT_PROMOTION_REVIEW": {
-  "CAPABILITY_DISCOVERY": [
-   "Upload a new document"
-  ],
   "DOCUMENT_PROMOTION_CONFIRM": [
    "Confirm this extraction now"
   ]
@@ -295,6 +292,9 @@ export const FAST_PATH_ADJACENCY: Readonly<Record<string, Readonly<Record<string
   ]
  },
  "BUYER_GUIDANCE": {
+  "CANDIDATE_HOMES_REVIEW": [
+   "Compare my candidate homes"
+  ],
   "INSPECTION_REPORTS": [
    "What does my inspection report say?"
   ]

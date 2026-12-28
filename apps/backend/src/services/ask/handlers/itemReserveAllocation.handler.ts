@@ -10,7 +10,7 @@ import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { humanDate, money } from '../askFormatting';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { namedFundingTerms, selectFundingItems } from '../support/itemFundingWording';
+import { chooseFundingItems, fundingItemAmbiguityBody, spokenFundingTerm, namedFundingTerms, selectFundingItems } from '../support/itemFundingWording';
 
 const words = (value: unknown) => String(value).toLowerCase().replace(/_/g, ' ');
 const dollars = (cents: number) => money(Math.round(cents / 100));
@@ -34,7 +34,8 @@ export async function itemReserveAllocationResult(userId: string, propertyId: st
   });
   const named = namedFundingTerms(message);
   const candidates = lines.map((line) => ({ line, name: String(line.timelineItem?.inventoryItem?.name ?? words(line.timelineItem?.category ?? 'item')), category: String(line.timelineItem?.category ?? '') }));
-  const matched = selectFundingItems(message, candidates);
+  const choice = chooseFundingItems(message, selectFundingItems(message, candidates));
+  const matched = choice.items;
   if (!matched.length) {
     const spoken = named[0] ?? null;
     // The roof can be on the home profile without a reserve line; the funding goal still plans for it, so say that rather than only "no line".
@@ -49,6 +50,9 @@ export async function itemReserveAllocationResult(userId: string, propertyId: st
       spoken ? `Your reserve fund tracks the items on your capital timeline. If the ${spoken} is not on it, nothing is set aside for it yet.` : 'Name the roof, HVAC, water heater or an appliance.', [sourceRef('HomeReserveFund', String(fund.id))]);
   }
 
+  if (choice.ambiguous) {
+    return notice('ITEM_RESERVE_ITEM_AMBIGUOUS', 'item-reserve-ambiguous', `Which ${spokenFundingTerm(message) ?? 'item'} do you mean?`, fundingItemAmbiguityBody(matched.map((item) => item.name)));
+  }
   const rows = matched.map(({ line, name }) => {
     const target = Number(line.targetCostCents ?? 0);
     const allocated = Number(line.allocatedBalanceCents ?? 0);

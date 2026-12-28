@@ -111,7 +111,7 @@ export function warrantyProviderFocus(message: string, providers: readonly strin
     const fromMatches = providers.filter((provider) => fromWords.every((word) => provider.toLowerCase().split(/[^a-z0-9&'.-]+/).includes(word)));
     return fromMatches.length ? { named: [...new Set(fromMatches)], unmatched: null } : { named: [], unmatched: fromPhrase };
   }
-  const phrase = message.replace(/^\s*[A-Z]/, (first) => first.toLowerCase()).match(/\b(?:find|show|open|get|pull up|where is)\s+(?:me\s+)?(?:my|the|our)\s+((?:[A-Z][\w&'.-]*\s+){0,3}[A-Z][\w&'.-]*)\s+(?:home\s+)?(?:warranty|warranties|record|plan)\b/)?.[1]?.trim() ?? null;
+  const phrase = message.replace(/^\s*[A-Z]/, (first) => first.toLowerCase()).match(/\b(?:find|show|open|get|pull up|where is|change|update|edit|correct|fix|delete|remove)\s+(?:me\s+)?(?:my|the|our)\s+((?:[A-Z][\w&'.-]*\s+){0,3}[A-Z][\w&'.-]*)\s+(?:home\s+)?(?:warranty|warranties|record|plan)\b/)?.[1]?.trim() ?? null;
   // "Choice Home Warranty" names the company; its trailing "Home Warranty" is not the home-warranty-plan category.
   const core = phrase?.replace(/\s+(?:home\s+)?warrant(?:y|ies)$/i, '').trim() ?? '';
   if (!core || CATEGORY_TERMS.some((entry) => entry.test.test(core)) || ITEM_TERMS.some((entry) => entry.test.test(core))) return { named: [], unmatched: null };

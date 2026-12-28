@@ -17,7 +17,7 @@ import { itemCostBases, yearsBetween } from '../support/itemCost';
 import { humanDate, money } from '../askFormatting';
 import { ensurePropertyAccess, isCapitalTimelineAnalysisStale } from '../askHandlerSupport';
 import { inventoryAddItemAction } from './inventoryAskActions';
-import { namedFundingTerms, selectFundingItems, wantsAllFundingItems } from '../support/itemFundingWording';
+import { chooseFundingItems, fundingItemAmbiguityBody, spokenFundingTerm, namedFundingTerms, selectFundingItems, wantsAllFundingItems } from '../support/itemFundingWording';
 import { parseTargetDate } from '../support/targetDate';
 import { parseMonthlyBudget } from '../support/moneyAmount';
 import {
@@ -73,9 +73,10 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   }
   const named = namedFundingTerms(message);
   const everything = wantsAllFundingItems(message);
-  const matched = everything
-    ? timelineItems.filter((item) => !target || new Date(item.windowStart) <= target.date)
-    : selectFundingItems(message, timelineItems.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) })));
+  const choice = everything
+    ? { items: timelineItems.filter((item) => !target || new Date(item.windowStart) <= target.date), ambiguous: false }
+    : chooseFundingItems(message, selectFundingItems(message, timelineItems.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) }))));
+  const matched = choice.items;
   if (!matched.length) {
     const spoken = named.length ? namedFundingTerms(message)[0] : null;
     return notice('ITEM_FUNDING_ITEM_NOT_ON_TIMELINE', 'item-funding-no-item',
@@ -86,6 +87,9 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
       canManage ? [{ ...inventoryAddItemAction(), label: spoken ? `Add a ${spoken} to my home` : 'Add an inventory item' }] : []);
   }
 
+  if (choice.ambiguous) {
+    return notice('ITEM_FUNDING_ITEM_AMBIGUOUS', 'item-funding-ambiguous', `Which ${spokenFundingTerm(message) ?? 'item'} do you mean?`, fundingItemAmbiguityBody(matched.map((item: any) => item.name)), []);
+  }
   const [fund, lineItems, contributionPage]: any[] = await Promise.all([
     homeReserveFundService.getSummary(propertyId),
     homeReserveFundService.listLineItems(propertyId),

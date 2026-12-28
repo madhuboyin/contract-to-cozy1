@@ -1809,6 +1809,16 @@ const dataPointQuestionPattern = /^\s*(?:what(?:'s|s)?|when(?:'s)?|who|which|how
  * The deterministic RULE that produced a resolution (FR-FAST-1): every `return resolved('OP', confidence, 'DET_OP_NN')` site in resolveAskOperation is one rule with a stable id. Kept beside the resolution (a WeakMap, so the
  * resolution objects, which are spread and compared everywhere, are unchanged). scripts/ask-fast-path-rules.js assigns the ids and hashes each rule.
  */
+const typedBuyerDeadlinesPattern = /\bbuyer\s+deadlines?\b|\b(?:purchase|contract|closing)\s+deadlines?\b.{0,30}\b(?:due|coming|upcoming|next)\b/i;
+const typedBuyerFinancingReadinessPattern = /^\s*(?:am i|are we)\s+ready\s+for\s+(?:my\s+|our\s+|the\s+)?(?:financing|mortgage|loan|lender)\s*[?.!]*\s*$/i;
+const typedBuyerClosingDayReadinessPattern = /^\s*(?:am i|are we)\s+ready\s+(?:for|to)\s+(?:the\s+)?clos(?:e|ing)(?:\s+day)?\s*[?.!]*\s*$/i;
+const typedBuyerInsuranceReadinessPattern = /\b(?:ready to|can i|how do i|when (?:do|should) (?:i|we)|need to)\s+bind\b.{0,30}\binsurance\b|\bbind(?:ing)?\s+(?:my\s+|the\s+|our\s+)?(?:homeowners?\s+|home\s+)?insurance\b/i;
+const typedBuyerMoveStatusPattern = /\b(?:my|our|the)\s+move(?:[- ]in)?\s+status\b|\bmove[- ]in\s+(?:status|plan|tasks?)\b/i;
+const typedBuyerCostReadinessPattern = /\b(?:costs?|funds?|cash|money)\b.{0,40}\b(?:need(?:ed)?|left|still|required|due)\b.{0,30}\bbefore\s+(?:the\s+)?closing\b/i;
+const typedBuyerTitleEscrowPattern = /\btitle\s+(?:and|&)\s+escrow\b|\bescrow\s+(?:and|&)\s+title\b/i;
+const typedCandidateHomesPattern = /\b(?:my|our|the)\s+candidate\s+homes?\b|\bhomes?\s+(?:i'?m|i am|we'?re|we are)\s+considering\b/i;
+// Browser run 2026-12-28 (BJ-19): a general "how does buying a home work" question, with or without a selected home.
+const typedBuyerGuidancePattern = /^\s*(?:(?:can you\s+|please\s+)?(?:help me\s+)?(?:understand|explain|walk me through)\s+)(?:the\s+|how\s+)?(?:home[- ]?buying|house[- ]?buying|buying\s+a\s+(?:home|house))(?:\s+process|\s+works?)?\s*[?.!]*\s*$/i;
 const RESOLUTION_RULE_IDS = new WeakMap<object, string>();
 export const ruleIdOfResolution = (resolution: object): string | null => RESOLUTION_RULE_IDS.get(resolution) ?? null;
 
@@ -1962,6 +1972,16 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (buyerCostReadinessPattern.test(message)) {
     return resolved('BUYER_COST_READINESS', 0.95, 'DET_BUYER_COST_READINESS_01');
   }
+  // Browser run 2026-12-28 (BJ-06/09/11/14/21/23, CP-03): buyer phrasings that reached no buyer rule and were guessed (a status board, an article, the
+  // document list, this home's costs). A matched buyer rule on a home that isn't being bought answers "This home isn't in a purchase".
+  if (typedBuyerDeadlinesPattern.test(message)) return resolved('BUYER_DEADLINES', 0.95, 'DET_BUYER_DEADLINES_02');
+  if (typedBuyerFinancingReadinessPattern.test(message)) return resolved('BUYER_FINANCING_READINESS', 0.95, 'DET_BUYER_FINANCING_READINESS_02');
+  if (typedBuyerClosingDayReadinessPattern.test(message)) return resolved('BUYER_CLOSING_DAY_READINESS', 0.95, 'DET_BUYER_CLOSING_DAY_READINESS_02');
+  if (typedBuyerInsuranceReadinessPattern.test(message) && !coverageComparisonPattern.test(message)) return resolved('BUYER_INSURANCE_READINESS', 0.94, 'DET_BUYER_INSURANCE_READINESS_02');
+  if (typedBuyerMoveStatusPattern.test(message)) return resolved('BUYER_MOVE_STATUS', 0.95, 'DET_BUYER_MOVE_STATUS_02');
+  if (typedBuyerCostReadinessPattern.test(message)) return resolved('BUYER_COST_READINESS', 0.95, 'DET_BUYER_COST_READINESS_02');
+  if (typedBuyerTitleEscrowPattern.test(message)) return resolved('BUYER_TITLE_ESCROW_READINESS', 0.95, 'DET_BUYER_TITLE_ESCROW_READINESS_02');
+  if (typedCandidateHomesPattern.test(message)) return resolved('CANDIDATE_HOMES_REVIEW', 0.95, 'DET_CANDIDATE_HOMES_REVIEW_01');
   // Ask Intelligence FRD Phase 8A: checked ahead of quoteComparisonReviewPattern
   // and replacementPattern below, since both are generic enough to otherwise
   // capture HVAC-specific decision-thread phrasing (e.g. a quote-plus-decision
@@ -2010,7 +2030,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('HOME_HABIT_UPDATE', 0.97, 'DET_HOME_HABIT_UPDATE_01');
   }
   if (/\b(?:show|view|see|list|open)\s+(?:my |our |the )?home\s+(?:events?|timeline|history)\b/i.test(message) && !homeEventRadarFeedPattern.test(message) && !/\bradar\b/i.test(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('HOME_TIMELINE_EVENTS', 0.96, 'DET_HOME_TIMELINE_02');
+    return resolved('HOME_TIMELINE_EVENTS', 0.96, 'DET_HOME_TIMELINE_EVENTS_02');
   }
   // FRD 1.605: a typed "record a warranty" opens the same add form as the list's and the item's add actions; nothing is saved before review and confirm.
   // Before the record-link rule: "Add a warranty for my dishwasher" records a warranty; a warranty document ("the warranty card") is excluded and links.
@@ -2079,7 +2099,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('MAINTENANCE_TASK_CREATE', 0.97, 'DET_MAINTENANCE_TASK_CREATE_02');
   }
   if (typedTimelineEventAddPattern.test(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('CAPTURE_EVENT_CONFIRM', 0.96, 'DET_CAPTURE_EVENT_ADD_01');
+    return resolved('CAPTURE_EVENT_CONFIRM', 0.96, 'DET_CAPTURE_EVENT_CONFIRM_01');
   }
   if (typedMaterialSpecAddPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('MATERIAL_SPEC_ADD', 0.96, 'DET_MATERIAL_SPEC_ADD_01');
@@ -2178,7 +2198,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('PERMIT_TRACKER_STATUS', 0.96, 'DET_PERMIT_TRACKER_STATUS_01');
   }
   if (diyTemplateBrowsePattern.test(message) && !explicitCapabilityPattern.test(message)) {
-    return resolved('DIY_TEMPLATE_BROWSE', 0.95, 'DET_DIY_TEMPLATE_BROWSE_01');
+    return resolved('DIY_TEMPLATE_BROWSE', 0.95, 'DET_DIY_TEMPLATE_BROWSE_02');
   }
   if ((renovationPermitPattern.test(message) || isRenovationCaseOverviewRequest(message) || isRenovationRequirementsRequest(message) || isRenovationComplianceRequest(message) || isRenovationRetroactiveRequest(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('RENOVATION_PERMIT_READINESS', 0.97, 'DET_RENOVATION_PERMIT_READINESS_01');
@@ -2514,7 +2534,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (lateGapHomeRecordExport02Pattern.test(message)) return resolved('HOME_RECORD_EXPORT', 0.9, 'DET_HOME_RECORD_EXPORT_02');
   if (lateGapBuyerTaskUpdate02Pattern.test(message)) return resolved('BUYER_TASK_UPDATE', 0.9, 'DET_BUYER_TASK_UPDATE_02');
   if (uploadOrScanGuidancePattern.test(message)) {
-    return resolved('GROUNDED_GUIDANCE', 0.96, 'DET_UPLOAD_SCAN_GUIDANCE_01');
+    return resolved('GROUNDED_GUIDANCE', 0.96, 'DET_GROUNDED_GUIDANCE_02');
   }
   if (explicitCapabilityPattern.test(message) || capabilityPattern.test(message)) {
     return resolved('CAPABILITY_DISCOVERY', 0.88, 'DET_CAPABILITY_DISCOVERY_01');
@@ -2529,5 +2549,6 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('DATA_POINT_READ', 0.9, 'DET_DATA_POINT_READ_03');
   }
   if (openBuyerGuidancePattern.test(message.trim())) return resolved('BUYER_GUIDANCE', 0.9, 'DET_BUYER_GUIDANCE_01');
+  if (typedBuyerGuidancePattern.test(message)) return resolved('BUYER_GUIDANCE', 0.9, 'DET_BUYER_GUIDANCE_02');
   return resolved('GROUNDED_GUIDANCE', 0.55, 'DET_GROUNDED_GUIDANCE_01');
 }

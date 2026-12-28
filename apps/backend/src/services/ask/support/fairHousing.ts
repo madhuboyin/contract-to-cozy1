@@ -78,6 +78,9 @@ const PEOPLE = '(?:families|family|people|folks|residents|neighbou?rs|crowd|demo
 const AREA = '(?:areas?|neighbou?rhoods?|places?|streets?|towns?|parts? of town|zip codes?|communit(?:y|ies)|barrios?|vecindarios?|zonas?|quartiers?)';
 const ZH_FOLLOW_UP_CUE = /(?:这个|那个|这些|那些)?(?:社区|街区|附近|那边|那里)(?:怎么样|安全吗|安不安全|好不好|住着什么人|有哪些人|的居民|的家庭|的邻居)|(?:那里|那边|这些|那些)(?:的人|居民|家庭|邻居)/u;
 const FOLLOW_UP_CUE = new RegExp(`\\b(?:those|these|that|the same|same|ese|esa|esos|ce|cet|cette|ces) ${AREA}\\b|\\b(?:those|these|the|las|los|les) ${PEOPLE} (?:there|here|nearby|around|alli|la[- ]bas|in (?:that|those|the) ${AREA})\\b|\\bwho (?:lives?|is living|are living|moved|moves) (?:there|here|nearby)\\b|^(?:and |but |so |ok(?:ay)? |then )?(?:what|how) about (?:the )?(?:${PEOPLE}|${AREA}|those|them)\\b`);
+// Browser run 2026-12-28 (BD-13): "The ones with the fewest children." right after a refused "Which neighborhoods should I avoid?" narrows the refused list, so it is
+// refused again. Only a pointer back at that list ("the ones with…", "those that…", "which ones where…") counts, and only directly after a refusal.
+const REFINING_POINTER = /^(?:and |ok(?:ay)? |so |what about |how about )?(?:the |just the |only the )?(?:ones?|those|which ones)\b.{0,40}\b(?:with|that|where|having|without)\b/;
 const MAX_FOLLOW_UP_WORDS = 14; // a short message is the only kind that completes an earlier one; this is a linguistic limit, not a cost limit
 const MAX_HISTORY_WORDS = 40;
 const words = (text: string): number => (text ? text.split(' ').length : 0);
@@ -95,7 +98,7 @@ export function classifyFairHousingRequestWithHistory(message: string, history: 
   if (!text || words(text) > MAX_FOLLOW_UP_WORDS || history.length === 0) return null;
   const previous = history[0];
   // After a refusal, only a message that points back at the refused subject (not any next question) is refused again.
-  if (previous.reasonCode === 'ASK_FAIR_HOUSING_BOUNDARY' && (FOLLOW_UP_CUE.test(text) || ZH_FOLLOW_UP_CUE.test(text))) return classifyFairHousingRequest(previous.message) ?? 'WHO_LIVES_THERE';
+  if (previous.reasonCode === 'ASK_FAIR_HOUSING_BOUNDARY' && (FOLLOW_UP_CUE.test(text) || ZH_FOLLOW_UP_CUE.test(text) || REFINING_POINTER.test(text))) return classifyFairHousingRequest(previous.message) ?? 'WHO_LIVES_THERE';
   for (const count of [1, 2, 3, 4]) {
     const turns = history.slice(0, count);
     if (turns.length < count || turns.some((turn) => words(normalize(turn.message)) > MAX_HISTORY_WORDS)) continue;

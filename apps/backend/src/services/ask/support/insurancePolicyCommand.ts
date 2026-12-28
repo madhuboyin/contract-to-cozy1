@@ -80,6 +80,18 @@ export function insurancePolicySeedFromMessage(message: string): Partial<Insuran
 }
 
 /**
+ * Browser run 2026-12-28 (IP-24): "Change my insurance premium to free dollars" opened the edit form with no word that "free dollars" is not an
+ * amount. The value given for the premium or deductible, when it is not a number, is named back so the form's note can say it was not used.
+ */
+export function unreadableInsuranceAmount(message: string): { label: 'premium' | 'deductible'; text: string } | null {
+  const match = message.match(/\b(premium|deductible)\b(?:\s+amount)?\s+(?:to|at|is|of|=)\s+(?:be\s+)?([^.,;!?]{1,40}?)\s*[.,;!?]*\s*$/i);
+  if (!match) return null;
+  const text = match[2].trim();
+  if (/\d/.test(text) || !text) return null;
+  return { label: match[1].toLowerCase() as 'premium' | 'deductible', text };
+}
+
+/**
  * A question about the homeowner's own insurance policies (as records), not about comparing, claiming, reminding or saving on them. The coverage
  * comparison, review, deadline-monitor, claim and savings patterns are matched earlier in the router; this only has to stay narrow.
  */

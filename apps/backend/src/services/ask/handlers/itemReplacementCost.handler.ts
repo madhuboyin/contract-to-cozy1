@@ -12,7 +12,7 @@ import { HomeCapitalTimelineService, capitalCategoryDefault } from '../../homeCa
 import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofTimelineItem } from '../support/profileRoof';
 import { humanDate, money } from '../askFormatting';
 import { ensurePropertyAccess, isCapitalTimelineAnalysisStale } from '../askHandlerSupport';
-import { namedFundingTerms, selectFundingItems } from '../support/itemFundingWording';
+import { chooseFundingItems, fundingItemAmbiguityBody, spokenFundingTerm, namedFundingTerms, selectFundingItems } from '../support/itemFundingWording';
 import { parseTargetDate } from '../support/targetDate';
 import { growthRateOf } from '../support/capitalTimelineCost';
 import { itemCostBases } from '../support/itemCost';
@@ -44,7 +44,8 @@ export async function itemReplacementCostResult(userId: string, propertyId: stri
   if (profileRoofYear && !timelineItems.some((item) => item.category === 'ROOF')) {
     timelineItems.push(profileRoofTimelineItem({ roofReplacementYear: profileRoofYear, now, growthRate, roofDefault: capitalCategoryDefault('ROOF') }));
   }
-  const matched = selectFundingItems(message, timelineItems.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) })));
+  const choice = chooseFundingItems(message, selectFundingItems(message, timelineItems.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) }))));
+  const matched = choice.items;
   if (!matched.length) {
     const spoken = namedFundingTerms(message)[0] ?? null;
     if (!analysis && !profileRoofYear) {
@@ -60,6 +61,9 @@ export async function itemReplacementCostResult(userId: string, propertyId: stri
       spoken ? `Your timeline covers the systems and appliances recorded for your home. If the ${spoken} is not recorded, add it with its age and condition and I’ll state what a new one costs.` : 'Name the roof, HVAC, water heater or an appliance.');
   }
 
+  if (choice.ambiguous) {
+    return notice('ITEM_COST_ITEM_AMBIGUOUS', 'item-cost-ambiguous', `Which ${spokenFundingTerm(message) ?? 'item'} do you mean?`, fundingItemAmbiguityBody(matched.map((item) => item.name)));
+  }
   const rows = matched.map((item) => {
     const stored = { min: item.estimatedCostMinCents ?? item.estimatedCostMaxCents ?? 0, max: item.estimatedCostMaxCents ?? item.estimatedCostMinCents ?? 0 };
     const windowStart = new Date(item.windowStart);

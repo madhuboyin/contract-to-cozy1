@@ -2118,7 +2118,8 @@ function executeNewStackFacet(
       && (job === 'job.buyer.contingency_deadlines' ? t.isContingency : new Date(t.dueAt).getTime() <= closingMs),
     );
     const rows = tasks.map((t) => ({ id: t.id, label: t.title, subtitle: `Due ${plainDate(t.dueAt)}` }));
-    const summary = `${tasks.length} open buyer task(s): ${tasks.map((t) => t.title).join(', ')}.`;
+    // Browser run 2026-12-28 (CP-07): an empty list printed "0 open buyer tasks: .".
+    const summary = tasks.length ? `${tasks.length} open buyer task${tasks.length === 1 ? '' : 's'}: ${tasks.map((t) => t.title).join(', ')}.` : 'No open buyer tasks are recorded for this home.';
     const finalized = finalizeReceiptAndPresentation({
       facet,
       snapshot,

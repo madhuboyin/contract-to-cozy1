@@ -727,6 +727,7 @@ export async function warrantyUpdateResult(
       ?? exactEntityMatch(warrantyRows, message, launchContext);
   if (!selected) {
     const mine = warranties.filter((warranty) => warranty.homeownerProfile.userId === userId);
+    const unmatchedProvider = submitted ? null : warrantyProviderFocus(request.subject || message, warranties.map((warranty) => warranty.providerName)).unmatched;
     const sections = [{ id: 'warranties', title: 'Your warranties', count: sourceTotal, items: mine.slice(0, 20).map((warranty) => ({
       id: warranty.id, title: warranty.providerName, entityType: 'WARRANTY' as const, description: null,
       meta: [`Expires ${humanDate(warranty.expiryDate) ?? 'date unavailable'}`], status: null, href: null,
@@ -736,8 +737,9 @@ export async function warrantyUpdateResult(
       status: 'NEEDS_ENTITY', reasonCode: 'WARRANTY_TARGET_REQUIRED',
       ...durableFreeTextClarification('WARRANTY_UPDATE', 'Which warranty should Ask edit? Select one above or enter its provider name.'),
       blocks: [{
-        type: 'GROUPED_LIST', filters: [], id: 'warranty-selection', title: 'Choose the warranty to edit',
-        description: 'Only warranties you added can be edited here. Select one below or enter its provider name; nothing has changed.',
+        // Browser run 2026-12-28 (WA-11): "Change the Carrier warranty…" with no Carrier warranty showed the generic picker; the missing provider is named first.
+        type: 'GROUPED_LIST', filters: [], id: 'warranty-selection', title: unmatchedProvider ? `No warranty from ${unmatchedProvider} is recorded` : 'Choose the warranty to edit',
+        description: `${unmatchedProvider ? `None of this home’s warranties is from ${unmatchedProvider}. ` : ''}Only warranties you added can be edited here. Select one below or enter its provider name; nothing has changed.`,
         sections,
         collection: collectionDescriptor({ sourceTotal, fetchedCount: mine.length, sections, nextPageAvailable: false }),
         actions: [],
@@ -1084,6 +1086,7 @@ import { roomCreateSeedFromMessage, type RoomCreateSeed } from '../support/roomC
 import { basementProfileConflict, findRoomNameClash, isBasementRoom } from '../../inventoryRoomRules';
 import { roomRenameRequestFromMessage } from '../support/roomRenameSeed';
 import { warrantyUpdateRequestFromMessage } from '../support/warrantyUpdateSeed';
+import { warrantyProviderFocus } from './warranties.handler';
 
 type RoomCreateInput = z.infer<typeof RoomCreateInputSchema>;
 

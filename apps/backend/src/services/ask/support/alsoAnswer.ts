@@ -23,9 +23,10 @@ const ALREADY_COVERED_CLAUSES: Readonly<Record<string, ReadonlySet<string>>> = {
 const NEVER_OFFERED = new Set<string>(['DATA_POINT_READ', 'GROUNDED_GUIDANCE', 'EMERGENCY_BOUNDARY', 'UNSAFE_RESTRICTED_BOUNDARY', 'OUT_OF_SCOPE_BOUNDARY']);
 
 /** The question split at its joining words, each part trimmed of its own joiner. Parts too short to be a question are folded into the part before them. */
+// Browser run 2026-12-28 (CP-02): "Show overdue maintenance and estimate what it may cost" was one clause, so the cost part was dropped with no note.
 export function splitQuestionClauses(message: string): string[] {
   const parts = message
-    .split(/\s*(?:[?;]\s+|,\s*(?:and\s+(?:also\s+)?|then\s+|plus\s+)?|\s+and\s+(?:also\s+|then\s+)?|\s+(?:plus|as well as)\s+)(?=(?:what|how|which|when|where|who|is|are|do|does|can|could|should|will|would|show|tell|list|compare|replace|repair|fix|upgrade)\b)/i)
+    .split(/\s*(?:[?;]\s+|,\s*(?:and\s+(?:also\s+)?|then\s+|plus\s+)?|\s+and\s+(?:also\s+|then\s+)?|\s+(?:plus|as well as)\s+)(?=(?:what|how|which|when|where|who|is|are|do|does|can|could|should|will|would|show|tell|list|compare|replace|repair|fix|upgrade|estimate|calculate)\b)/i)
     .map((part) => part.trim().replace(/[?.!]+$/, '').trim())
     .filter(Boolean);
   const merged: string[] = [];

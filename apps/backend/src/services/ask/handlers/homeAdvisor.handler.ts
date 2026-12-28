@@ -291,6 +291,20 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
   return null;
 }
 
+const GENERAL_HOW_TO_QUESTION = /^\s*(?:how\s+often|how\s+(?:do|can|should)\s+(?:i|we)|how\s+to|when\s+should\s+(?:i|we)|what(?:'s|’s| is)\s+the\s+best\s+way\s+to)\b/i;
+const ADVISOR_TROUBLE_WORDING = /\b(?:leak|leaking|not working|broken|noise|smell|error|won't start|dripping|stopped|fix)\b/i;
+
+function curatedGuidanceResult(approved: { title: string; text: string; source: string }): AskOperationResult {
+  return {
+    status: 'ANSWERED',
+    blocks: [
+      { type: 'SUMMARY', id: 'home-advisor-curated', title: approved.title, body: approved.text, tone: 'DEFAULT', actions: [] },
+      { type: 'EVIDENCE', id: 'home-advisor-curated-source', title: 'Source used', items: [{ label: approved.title, source: approved.source, observedAt: null }] },
+    ],
+    suggestions: [],
+  };
+}
+
 export async function runHomeAdvisorFallback(input: {
   userId: string;
   sessionId: string;
@@ -303,20 +317,19 @@ export async function runHomeAdvisorFallback(input: {
     const recap = buildDeterministicAdvisorFallback(input.message, ctx);
     if (recap) return recap;
   }
+  // Browser run 2026-12-28 (AM-02): "How often should I check my HVAC filter?" is a general how-to question. Matching the word "HVAC" to a recorded item gave
+  // a generic "Next steps for your HVAC Furnace" card that never said how often. Approved general guidance answers it first; trouble reports keep the item path.
+  if (GENERAL_HOW_TO_QUESTION.test(input.message) && !ADVISOR_TROUBLE_WORDING.test(input.message)) {
+    const approved = await findApprovedGeneralGuidanceText(input.message);
+    if (approved) return curatedGuidanceResult(approved);
+  }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     const det = buildDeterministicAdvisorFallback(input.message, ctx);
     if (det) return det;
     const approved = await findApprovedGeneralGuidanceText(input.message);
     if (!approved) return null;
-    return {
-      status: 'ANSWERED',
-      blocks: [
-        { type: 'SUMMARY', id: 'home-advisor-curated', title: approved.title, body: approved.text, tone: 'DEFAULT', actions: [] },
-        { type: 'EVIDENCE', id: 'home-advisor-curated-source', title: 'Source used', items: [{ label: approved.title, source: approved.source, observedAt: null }] },
-      ],
-      suggestions: [],
-    };
+    return curatedGuidanceResult(approved);
   }
 
   try {
