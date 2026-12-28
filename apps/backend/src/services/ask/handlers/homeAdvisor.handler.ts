@@ -294,11 +294,26 @@ function buildDeterministicAdvisorFallback(message: string, ctx: HomeAdvisorCont
 const GENERAL_HOW_TO_QUESTION = /^\s*(?:how\s+often|how\s+(?:do|can|should)\s+(?:i|we)|how\s+to|when\s+should\s+(?:i|we)|what(?:'s|’s| is)\s+the\s+best\s+way\s+to)\b/i;
 const ADVISOR_TROUBLE_WORDING = /\b(?:leak|leaking|not working|broken|noise|smell|error|won't start|dripping|stopped|fix)\b/i;
 
-function curatedGuidanceResult(approved: { title: string; text: string; source: string }): AskOperationResult {
+function curatedGuidanceResult(approved: { title: string; text: string; steps?: readonly { label: string; body: string }[]; source: string }): AskOperationResult {
+  const hasSteps = Boolean(approved.steps && approved.steps.length > 0);
   return {
     status: 'ANSWERED',
     blocks: [
-      { type: 'SUMMARY', id: 'home-advisor-curated', title: approved.title, body: approved.text, tone: 'DEFAULT', actions: [] },
+      {
+        type: 'SUMMARY',
+        id: 'home-advisor-curated',
+        title: approved.title,
+        headline: approved.title,
+        ...(hasSteps
+          ? {
+              supportLine: 'Quick steps to follow:',
+              body: approved.text,
+              bullets: approved.steps!.map((s) => ({ label: s.label, body: s.body })),
+            }
+          : { body: approved.text }),
+        tone: 'DEFAULT',
+        actions: [],
+      },
       { type: 'EVIDENCE', id: 'home-advisor-curated-source', title: 'Source used', items: [{ label: approved.title, source: approved.source, observedAt: null }] },
     ],
     suggestions: [],
@@ -419,13 +434,6 @@ export async function runHomeAdvisorFallback(input: {
     if (det) return det;
     const approved = await findApprovedGeneralGuidanceText(input.message);
     if (!approved) return null;
-    return {
-      status: 'ANSWERED',
-      blocks: [
-        { type: 'SUMMARY', id: 'home-advisor-curated', title: approved.title, body: approved.text, tone: 'DEFAULT', actions: [] },
-        { type: 'EVIDENCE', id: 'home-advisor-curated-source', title: 'Source used', items: [{ label: approved.title, source: approved.source, observedAt: null }] },
-      ],
-      suggestions: [],
-    };
+    return curatedGuidanceResult(approved);
   }
 }

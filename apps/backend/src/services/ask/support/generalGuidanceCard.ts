@@ -11,7 +11,7 @@ export const ASK_GENERAL_GUIDANCE_CARD_TITLE = 'General guidance — not based o
 // Guidance that asserts or implies an outcome for a particular home is not eligible for this card.
 const OUTCOME_CLAIM_WORDING = /\b(eligible|eligibility|qualif(?:y|ies|ied)\s+for|covered|coverage|insured|insurance|claim|warranty|compliant|compliance|code[- ]compliant|legal(?:ly)?|permit|guarantee[sd]?|safe to|mortgage|loan|tax(?:es)?|worth|save[sd]? you|your home|your house|your property)\b|[$€£]\s?\d|\d\s?%|\byour\s+(?:\w+\s+){0,2}(?:is|are|was|were|has|have|must|will)\b/i;
 
-export interface GeneralGuidanceCardSource { id: string; title: string; text: string; source: string }
+export interface GeneralGuidanceCardSource { id: string; title: string; text: string; steps?: readonly { label: string; body: string }[]; source: string }
 
 export function isEligibleGeneralGuidance(guidance: GeneralGuidanceCardSource | null): guidance is GeneralGuidanceCardSource {
   return Boolean(guidance && guidance.text.trim() && !OUTCOME_CLAIM_WORDING.test(`${guidance.title} ${guidance.text}`));
@@ -21,9 +21,15 @@ export function isEligibleGeneralGuidance(guidance: GeneralGuidanceCardSource | 
 export function withGeneralGuidanceCard(operationId: string, result: AskOperationResult, guidance: GeneralGuidanceCardSource | null): AskOperationResult {
   if (!isAskHonestNoAnswerResult(operationId, result) || !isEligibleGeneralGuidance(guidance)) return result;
   if (result.blocks.some((block) => block.type === 'SUMMARY' && block.id === ASK_GENERAL_GUIDANCE_CARD_ID)) return result;
+  const hasSteps = Boolean(guidance.steps && guidance.steps.length > 0);
   const card = {
     type: 'SUMMARY' as const, id: ASK_GENERAL_GUIDANCE_CARD_ID, title: ASK_GENERAL_GUIDANCE_CARD_TITLE,
     body: `${guidance.title}: ${guidance.text.trim()} This is general information from ${guidance.source}. It does not use your home record, so add the relevant details about your home if you want an answer specific to it.`,
+    ...(hasSteps ? {
+      headline: guidance.title,
+      supportLine: `General guidance from ${guidance.source} (not based on your home record):`,
+      bullets: guidance.steps!.map((s) => ({ label: s.label, body: s.body })),
+    } : {}),
     tone: 'DEFAULT' as const, actions: [],
   };
   const summaryIndex = result.blocks.findIndex((block) => block.type === 'SUMMARY' && block.id === 'grounded-guidance');

@@ -81,7 +81,7 @@ async function approvedGeneralGuidance(message: string): Promise<GeneralGuidance
   return entry ? { kind: 'CURATED_CATALOG', entry } : null;
 }
 
-export interface ApprovedGeneralGuidanceText { id: string; title: string; text: string; source: string }
+export interface ApprovedGeneralGuidanceText { id: string; title: string; text: string; steps?: readonly { label: string; body: string }[]; source: string }
 
 /** The approved general guidance (published Knowledge Hub article, else the code-owned catalog) that matches a question, as plain text, or null. */
 export async function findApprovedGeneralGuidanceText(message: string): Promise<ApprovedGeneralGuidanceText | null> {
@@ -89,7 +89,7 @@ export async function findApprovedGeneralGuidanceText(message: string): Promise<
   if (!found) return null;
   return found.kind === 'PUBLISHED_ARTICLE'
     ? { id: found.article.slug, title: found.article.title, text: (found.article.excerpt?.trim() || found.article.subtitle!.trim()), source: 'ContractToCozy Knowledge Hub' }
-    : { id: found.entry.id, title: found.entry.title, text: found.entry.guidance, source: 'ContractToCozy curated guidance v1' };
+    : { id: found.entry.id, title: found.entry.title, text: found.entry.guidance, ...(found.entry.steps?.length ? { steps: found.entry.steps } : {}), source: 'ContractToCozy curated guidance v1' };
 }
 
 export async function answerGroundedAsk(input: {
