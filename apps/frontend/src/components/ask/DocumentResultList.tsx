@@ -202,7 +202,7 @@ export function DocumentResultList({ block, propertyId, onFilter, onPage, onAcce
       return <div key={section.id} className="border-b border-stone-100 px-4 py-3">
         <h4 className="text-sm font-semibold text-stone-800">{section.title} · {section.count}</h4>
         {section.items.length === 0 && <p className="mt-2 text-sm text-stone-500">No matching documents.</p>}
-        <ul className="mt-2.5 space-y-2">
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {section.items.slice(0, controls ? visible : section.items.length).map((item) => {
             const selected = controls?.view.selectedTaskId === item.id;
             const statusText = item.status ? formatStatusLabel(item.status) : null;
@@ -210,20 +210,18 @@ export function DocumentResultList({ block, propertyId, onFilter, onPage, onAcce
               ? item.meta.filter((entry) => entry.trim().toLowerCase() !== statusText.trim().toLowerCase())
               : item.meta;
             const { Icon: DocIcon, badge: docBadge } = docIconFor(section.title, item.title);
-            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('rounded-xl border px-3.5 py-2.5 outline-offset-2 transition-colors', selected ? 'border-teal-600 bg-teal-50/40' : 'border-stone-200/80 bg-white hover:border-stone-300')}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span aria-hidden="true" className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1', docBadge)}>
+            return <li key={item.id} data-ask-task-id={item.id} tabIndex={-1} className={cn('flex flex-col justify-between rounded-2xl border p-4 outline-offset-2 shadow-[0_2px_10px_rgba(15,23,42,0.05),0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)]', selected ? 'border-teal-600 bg-teal-50/40' : 'border-stone-200/85 bg-white hover:border-stone-300')}>
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <span aria-hidden="true" className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl ring-1', docBadge)}>
                     <DocIcon className="h-4 w-4" />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <button type="button" data-document-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailDocumentId === item.id} aria-controls={`document-detail-${item.id}`} onClick={() => openDetail(item)} className="block truncate text-left text-sm font-semibold text-stone-950 underline-offset-4 hover:text-teal-800 hover:underline">{humanizeDocTitle(item.title)}</button>
-                    {nonDuplicateMeta.length > 0 && <p className="mt-0.5 text-xs text-stone-500">{nonDuplicateMeta.join(' · ')}</p>}
-                  </div>
+                  {statusText && <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold', /verified/i.test(statusText) && !/unverified/i.test(statusText) ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600')}>{statusText}</span>}
                 </div>
-                {statusText && <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', /verified/i.test(statusText) && !/unverified/i.test(statusText) ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-stone-600')}>{statusText}</span>}
+                <button type="button" data-document-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailDocumentId === item.id} aria-controls={`document-detail-${item.id}`} onClick={() => openDetail(item)} className="mt-3 line-clamp-2 text-left text-sm font-semibold leading-snug tracking-[-0.01em] text-[#0F241D] underline-offset-4 hover:text-teal-800 hover:underline">{humanizeDocTitle(item.title)}</button>
+                {item.description && <p className="mt-1 line-clamp-2 text-xs text-stone-500">{item.description}</p>}
               </div>
-              {item.description && <p className="mt-1.5 pl-11 text-xs text-stone-600">{item.description}</p>}
+              {nonDuplicateMeta.length > 0 && <p className="mt-3 border-t border-stone-100 pt-2 text-[11px] font-medium tabular-nums text-stone-500">{nonDuplicateMeta.join(' · ')}</p>}
             </li>;
           })}
         </ul>

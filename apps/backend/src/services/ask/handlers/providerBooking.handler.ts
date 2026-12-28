@@ -143,11 +143,32 @@ export async function tryProviderOrBookingResult(input: {
       ? await prisma.property.findFirst({ where: { id: propertyId }, select: { id: true, zipCode: true, city: true, state: true } })
       : null;
 
+    const US_STATE_CODES: Record<string, string> = {
+      ALABAMA: 'AL', ALASKA: 'AK', ARIZONA: 'AZ', ARKANSAS: 'AR', CALIFORNIA: 'CA',
+      COLORADO: 'CO', CONNECTICUT: 'CT', DELAWARE: 'DE', 'DISTRICT OF COLUMBIA': 'DC',
+      FLORIDA: 'FL', GEORGIA: 'GA', HAWAII: 'HI', IDAHO: 'ID', ILLINOIS: 'IL',
+      INDIANA: 'IN', IOWA: 'IA', KANSAS: 'KS', KENTUCKY: 'KY', LOUISIANA: 'LA',
+      MAINE: 'ME', MARYLAND: 'MD', MASSACHUSETTS: 'MA', MICHIGAN: 'MI', MINNESOTA: 'MN',
+      MISSISSIPPI: 'MS', MISSOURI: 'MO', MONTANA: 'MT', NEBRASKA: 'NE', NEVADA: 'NV',
+      'NEW HAMPSHIRE': 'NH', 'NEW JERSEY': 'NJ', 'NEW MEXICO': 'NM', 'NEW YORK': 'NY',
+      'NORTH CAROLINA': 'NC', 'NORTH DAKOTA': 'ND', OHIO: 'OH', OKLAHOMA: 'OK',
+      OREGON: 'OR', PENNSYLVANIA: 'PA', 'RHODE ISLAND': 'RI', 'SOUTH CAROLINA': 'SC',
+      'SOUTH DAKOTA': 'SD', TENNESSEE: 'TN', TEXAS: 'TX', UTAH: 'UT', VERMONT: 'VT',
+      VIRGINIA: 'VA', WASHINGTON: 'WA', 'WEST VIRGINIA': 'WV', WISCONSIN: 'WI', WYOMING: 'WY',
+    };
+    const normalizeUsState = (value?: string | null): string | null => {
+      const cleaned = value?.trim().toUpperCase();
+      if (!cleaned) return null;
+      if (cleaned.length === 2) return cleaned;
+      return US_STATE_CODES[cleaned] ?? cleaned;
+    };
+    const propertyStateCode = normalizeUsState(property?.state);
+
     const searchResult = await ProviderService.searchProviders({
       propertyId: property?.id,
       zipCode: property?.zipCode && /^\d{5}$/.test(property.zipCode) ? property.zipCode : undefined,
       city: property?.city ?? undefined,
-      state: property?.state && property.state.length === 2 ? property.state : undefined,
+      state: propertyStateCode && propertyStateCode.length === 2 ? propertyStateCode : undefined,
       category: matchedTrade?.category,
       radius: 25,
       sortBy: 'rating',
@@ -157,12 +178,12 @@ export async function tryProviderOrBookingResult(input: {
     }, userId);
 
     const rawProviders = searchResult.providers ?? [];
-    // Never present out-of-state providers as "near your home" when geocoded coordinates are missing.
-    const providers = property?.state
+    // Never present out-of-state providers as "near your home" even if distance is missing or defaulted.
+    const providers = propertyStateCode
       ? rawProviders.filter((provider) => {
-          if (typeof provider.distance === 'number') return provider.distance <= 35;
-          const providerState = provider.user.address?.state?.trim().toUpperCase();
-          return Boolean(providerState) && providerState === property.state!.trim().toUpperCase();
+          const providerStateCode = normalizeUsState(provider.user.address?.state);
+          if (providerStateCode) return providerStateCode === propertyStateCode;
+          return typeof provider.distance === 'number' && provider.distance > 0 && provider.distance <= 35;
         })
       : rawProviders;
     const tradeLabel = matchedTrade?.label ?? 'Service';

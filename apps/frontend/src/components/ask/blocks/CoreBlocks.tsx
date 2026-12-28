@@ -33,7 +33,7 @@ function RefinanceScenarioSummaryCard({ block }: { block: Extract<AskPresentatio
             {paymentHigher ? 'Payment increases' : 'Payment comparison'}
           </span>
         </div>
-        <h3 className="mt-3 font-display text-xl font-medium leading-snug tracking-tight text-slate-950 sm:text-2xl">{block.title}</h3>
+        <h3 className="mt-3 text-xl font-semibold leading-snug tracking-[-0.02em] text-[#0F241D] sm:text-2xl">{block.title}</h3>
         {block.supportLine && <p className="mt-1 text-sm text-slate-600">{block.supportLine}</p>}
       </div>
       <div className="px-4 py-4 sm:px-5">
@@ -66,7 +66,7 @@ function CalmSummary({ block }: { block: Extract<AskPresentationBlock, { type: '
   const distinctChips = block.chips?.filter((chip) => chip.label.toLocaleLowerCase('en-US').replace(/[^a-z0-9]+/g, ' ').trim() !== normalizedHeadline);
   return (
     <section data-calm-summary="" className={cn('max-w-[960px]', CALM_TONE_RULE[block.tone])}>
-      <h3 className="font-display text-[22px] font-medium leading-snug tracking-[-0.01em] text-slate-950 sm:text-[26px]">{headline}</h3>
+      <h3 className="text-[22px] font-semibold leading-snug tracking-[-0.025em] text-[#0F241D] sm:text-[26px]">{headline}</h3>
       {supportLine && (declared
         ? <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-500">{supportLine}</p>
         : <BodyText body={supportLine} className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700" />)}

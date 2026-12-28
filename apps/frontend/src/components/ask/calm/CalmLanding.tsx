@@ -57,7 +57,7 @@ export function CalmLanding({ view, loading, failed, hasProperty = Boolean(view)
     const whyId = `why-${entry.id}`;
     const open = openWhy === entry.id;
     return (
-      <li key={entry.id} className={cn('min-w-0 rounded-2xl border p-4 shadow-[0_2px_8px_rgba(28,25,23,0.04)] transition', open && 'pb-3.5', TONE[entry.tone].chip)}>
+      <li key={entry.id} className={cn('min-w-0 rounded-2xl border p-4 shadow-[0_2px_10px_rgba(15,23,42,0.05),0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] sm:p-5', open && 'pb-4', TONE[entry.tone].chip)}>
         <button type="button" data-strip-chip={entry.id} onClick={() => onAsk(entry.prompt, entry.source)} className="group block w-full text-left">
           <span className="flex items-center justify-between gap-3">
             <span className={cn('inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em]', TONE[entry.tone].label)}>

@@ -206,7 +206,7 @@ export function WarrantyResultList({ block, propertyId, disabled, onAction, onFi
   };
 
   const visibleCount = block.sections.reduce((total, section) => total + section.items.length, 0);
-  const hasActiveFilter = block.filters.some((filter) => filter.active && !/^(?:status-all|category-all|all)$/i.test(filter.id) && !/^all\b/i.test(filter.label.trim()));
+  const hasActiveFilter = block.filters.some((filter) => filter.id.startsWith('clear-'));
   const showWarrantyFilters = block.filters.length > 0 && (visibleCount > 3 || hasActiveFilter);
   return <section className="overflow-hidden rounded-2xl border border-stone-200/85 bg-white shadow-[0_1px_4px_rgba(28,25,23,0.04)]">
     <div className="border-b border-stone-100 px-4 py-3.5 sm:px-5">

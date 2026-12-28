@@ -956,6 +956,15 @@ async function groundedGuidanceResult(input: { userId: string; sessionId: string
       message: input.message,
     });
     if (marketplaceResult) return marketplaceResult;
+    if (/\b(?:summarize|summary|recap|what we (?:just )?(?:talked|discussed)|text (?:my )?(?:partner|spouse|wife|husband))\b/i.test(input.message)) {
+      const recapResult = await runHomeAdvisorFallback({
+        userId: input.userId,
+        sessionId: input.sessionId,
+        message: input.message,
+        propertyId: input.propertyId ?? null,
+      });
+      if (recapResult) return recapResult;
+    }
   }
   const groundedMessage = input.message;
   let answer: Awaited<ReturnType<typeof answerGroundedAsk>>;
