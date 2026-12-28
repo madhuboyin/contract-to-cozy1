@@ -790,7 +790,7 @@ export function parseDeterministicSemanticRequest(
       fields,
       where: null,
       sort: [], limit: null, time: maintenanceTime, groupBy: [],
-      targetCandidates: [{ id: 'data-point-read.read', score: 1 }],
+      targetCandidates: [{ id: inferredEntityId === 'entity.home_event' && projection === 'LIST' && fields.length === 0 ? 'home-timeline.events' : 'data-point-read.read', score: 1 }],
       requiredSlots: [], dependsOn: [],
       evidence: {
         jobMatch: meta.jobId,

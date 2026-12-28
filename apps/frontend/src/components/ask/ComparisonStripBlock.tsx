@@ -561,9 +561,8 @@ export function ComparisonStripBlock({
 
         {layout === 'STRIP' && block.options.length > 2 && (
           <div className="mt-3 hidden items-center justify-between gap-3 sm:flex">
-            <p className="text-xs text-slate-500" aria-live="polite">
-              Option {activeIndex + 1} of {block.options.length}. All options remain reachable by scrolling or choosing
-              Show all.
+            <p className="text-xs text-stone-500" aria-live="polite">
+              Option {activeIndex + 1} of {block.options.length}. Scroll or use the arrows to compare all options.
             </p>
             <div className="flex gap-2">
               <button
