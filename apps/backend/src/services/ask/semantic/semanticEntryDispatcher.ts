@@ -73,7 +73,7 @@ export function resolveAskSemanticEntryDecision(
 
   // "Should I repair or replace my furnace?" is routed on purpose to the HVAC decision, which opens its own confirmed start. Moving it into the data read ran the replacement
   // slice there, whose confirmation has no registered command under that operation, so the answer was replaced by "I need one more detail".
-  if (input.routingStage === 'DETERMINISTIC' && input.routingOperationId === 'HVAC_DECISION_START') {
+  if (input.routingStage === 'DETERMINISTIC' && (input.routingOperationId === 'HVAC_DECISION_START' || input.routingOperationId === 'HOME_TIMELINE_EVENTS')) {
     return { shouldDispatchToSemanticEntry: false, reasonCode: 'KEEP_LEGACY_ROUTE' };
   }
 
