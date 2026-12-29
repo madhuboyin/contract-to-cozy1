@@ -74,6 +74,9 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, acces
   );
 }
 
+/** A query that failed and has nothing to show. It stays true while loading again (`isError` does not), so nothing jumps. */
+export const didNotLoad = (query: { data: unknown; errorUpdateCount: number }) => query.data === undefined && query.errorUpdateCount > 0;
+
 /** Something on the screen didn't load: say what, and offer to load it again. */
 export function LoadFailed({ message, busy, onRetry }: { message: string; busy: boolean; onRetry: () => void }) {
   return (

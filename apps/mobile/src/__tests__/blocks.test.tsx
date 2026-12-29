@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { FlatList } from 'react-native';
 import { BlockView, UpdateNotice } from '../ask/blocks/Blocks';
 import { Thread } from '../ask/Thread';
@@ -100,7 +100,9 @@ describe('the latest question comes into view', () => {
   beforeEach(() => { scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(noop); });
   afterEach(() => scroll.mockRestore());
   const list = () => screen.getByTestId('conversation');
-  const laidOut = () => fireEvent(list(), 'contentSizeChange', 300, 2000);
+  const resized = () => fireEvent(list(), 'contentSizeChange', 300, 2000);
+  const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
+  const laidOut = async () => { await resized(); await wait(90); };
   const drag = () => fireEvent(list(), 'scrollBeginDrag', {});
 
   test('on opening a conversation, on asking, and when the answer arrives', async () => {
@@ -115,6 +117,38 @@ describe('the latest question comes into view', () => {
     await view.rerender(thread([answered('a'), answered('b'), answered('c')]));
     await laidOut();
     expect(scroll).toHaveBeenCalledTimes(3);
+  });
+
+  test('only once the size is quiet, so rows have their new places; a drag before that cancels it', async () => {
+    await render(thread([answered('a'), answered('b')]));
+    await resized();
+    expect(scroll).not.toHaveBeenCalled();
+    await wait(30);
+    await resized();
+    await wait(40);
+    expect(scroll).not.toHaveBeenCalled();
+    await wait(50);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    scroll.mockClear();
+    await screen.rerender(thread([answered('a'), answered('b'), sending('c')]));
+    await resized();
+    await drag();
+    await wait(90);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  test('another conversation gets a fresh list, even one that shares its first answers; asking does not', async () => {
+    const view = await render(thread([answered('a'), answered('b')]));
+    await laidOut();
+    const used = () => scroll.mock.contexts[scroll.mock.contexts.length - 1];
+    const first = used();
+    await view.rerender(thread([answered('a'), answered('b'), sending('c')]));
+    await laidOut();
+    expect(used()).toBe(first);
+    await view.rerender(thread([answered('a'), answered('b'), answered('restored-c')]));
+    await laidOut();
+    expect(used()).not.toBe(first);
+    expect(scroll).toHaveBeenLastCalledWith({ index: 2, animated: false });
   });
 
   test('not for someone who scrolled away while waiting; the next question follows again', async () => {

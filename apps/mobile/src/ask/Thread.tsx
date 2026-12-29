@@ -28,6 +28,8 @@ interface Props {
   focusId?: string | null;
 }
 
+const SETTLE_MS = 60;
+
 export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
   const theme = useTheme();
   const online = useOnline();
@@ -36,8 +38,15 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
   const follow = useRef(false);
   const scrolledAway = useRef(false);
   const seen = useRef<string | null>(null);
+  const opened = useRef(0);
+  const settling = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retrying = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopTimers = () => { for (const timer of [settling, retrying]) if (timer.current) clearTimeout(timer.current); };
+  useEffect(() => stopTimers, []);
   useEffect(() => {
-    if (focusIndex >= 0) follow.current = false;
+    if (focusIndex < 0) return;
+    follow.current = false;
+    scrolledAway.current = false;
     if (focusIndex > 0) list.current?.scrollToIndex({ index: focusIndex, animated: false });
   }, [focusId, focusIndex]);
   // A new question, its answer, or a conversation just opened: bring the latest question into view once it is laid out.
@@ -46,28 +55,40 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
   const step = last ? last.id + (last.state === 'sending' ? ':sending' : '') : null;
   if (seen.current !== step) {
     const answered = step !== null && seen.current === step + ':sending';
-    if (!answered) scrolledAway.current = false;
     const asked = answered || last?.state === 'sending';
+    if (!answered) scrolledAway.current = false;
+    // Another conversation: a fresh list. The old one's measurements would send this one to the wrong place.
+    if (!asked) opened.current += 1;
     follow.current = turns.length > 1 && (asked || focusIndex < 0) && !scrolledAway.current;
     seen.current = step;
   }
+  const latest = useRef(0);
+  latest.current = turns.length - 1;
+  // The list reports its new size before its rows' new places (the last answer's follow-ups go when the next arrives),
+  // so wait until the size is quiet.
   const showLatest = () => {
-    if (!follow.current || turns.length < 2) return;
-    follow.current = false;
-    list.current?.scrollToIndex({ index: turns.length - 1, animated: false });
+    if (!follow.current || latest.current < 1) return;
+    if (settling.current) clearTimeout(settling.current);
+    settling.current = setTimeout(() => {
+      if (!follow.current || latest.current < 1) return;
+      follow.current = false;
+      list.current?.scrollToIndex({ index: latest.current, animated: false });
+    }, SETTLE_MS);
   };
   // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
   const latestAnswerId = [...turns].reverse().find(t => t.state === 'answer')?.id;
   return (
     <FlatList
+      key={opened.current}
       ref={list}
       testID="conversation"
       onContentSizeChange={showLatest}
-      onScrollBeginDrag={() => { scrolledAway.current = true; follow.current = false; }}
+      onScrollBeginDrag={() => { scrolledAway.current = true; follow.current = false; stopTimers(); }}
       // Answers above it were not measured yet: go near it, which measures them, then to it.
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
-        setTimeout(() => { if (index < turns.length) list.current?.scrollToIndex({ index, animated: false }); }, 100);
+        if (retrying.current) clearTimeout(retrying.current);
+        retrying.current = setTimeout(() => { if (index <= latest.current) list.current?.scrollToIndex({ index, animated: false }); }, 100);
       }}
       data={turns}
       keyExtractor={turn => turn.id}

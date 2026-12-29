@@ -8,7 +8,7 @@ import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { PushSettings } from '../../src/push/PushSettings';
 import { RefinanceAlerts } from '../../src/push/RefinanceAlerts';
 import { api } from '../../src/services';
-import { Body, Button, LoadFailed, Notice, Screen, Title } from '../../src/ui/controls';
+import { Body, Button, didNotLoad, LoadFailed, Notice, Screen, Title } from '../../src/ui/controls';
 import { TOUCH, useTheme } from '../../src/ui/theme';
 
 /**
@@ -67,7 +67,7 @@ export default function Notifications() {
       {selected ? <RefinanceAlerts propertyId={selected.id} homeName={homeLabel(selected)} /> : null}
       <Heading>Email</Heading>
       {email ? <Body muted>{email.disclosure}</Body> : null}
-      {settings.isError ? <LoadFailed message="We couldn’t load your email settings." busy={settings.isFetching} onRetry={() => void settings.refetch()} /> : null}
+      {didNotLoad(settings) ? <LoadFailed message="We couldn’t load your email settings." busy={settings.isFetching} onRetry={() => void settings.refetch()} /> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {settings.data?.categories.map(category => (
         <View key={category.category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH, paddingVertical: 6 }}>

@@ -462,6 +462,12 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Failed:* the account push setting and refinance alerts did not load. The cause is not confirmed; the live API may predate Phase 0B or lack its schema. Links could not be tested because the website's Phase 3 changes were not live.
   - *Not tested:* typing, voice, camera, turning notifications on, links, offline and reconnect, cold start, signing out, and Face ID.
   - *Fixed in code, not yet on a device:* app and notification icons; "Try again" for settings that did not load; Back fixed at the top of Notifications; the latest question scrolls into view on asking, answering and opening a conversation; repeated facts in task rows; Face ID availability is read again on return to the app; and the web deployment now passes `APPLE_TEAM_ID` and `ANDROID_APP_LINK_SHA256`, which it did not before.
+- *Second phone test (2026-12-29).* iOS build 7 (`fcb53998`), same setup.
+  - *Worked:* cold start with the session kept, Back and "Try again" on Notifications, task rows saying each fact once, a new question scrolling into view, a typed question sent and answered, and the four "+" options.
+  - *Still failing on the server:* the push setting and refinance alerts. A new maintenance answer still had the paging sentence removed in FRD 1.632, so the live API was not on the latest code. The website's Phase 3 changes were not live either.
+  - *Found and fixed in code, not yet on a device:* an answer could stop about 160 px too far down (the previous answer's follow-ups go when a new one arrives, and the position was read before that settled); reopening a conversation could open at its first question (the list kept the previous one's measurements); and a section disappeared while "Try again" was loading.
+  - *Unclear:* the icon was still blank in TestFlight; the Home Screen was not checked. The status bar is missing inside the app through mirroring only as far as known.
+  - *Not tested:* voice, camera, photo and PDF pickers, turning notifications on, links, offline and reconnect, signing out, and Face ID.
 
 ---
 

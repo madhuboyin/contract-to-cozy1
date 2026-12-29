@@ -71,7 +71,14 @@ test('an account setting that did not load can be tried again in place', async (
   mockPush.consent.mockRejectedValueOnce(new Error('down'));
   await show(<PushSettings accountId="u1" />);
   await waitFor(() => screen.getByText('We couldn’t load your account’s notification setting.'));
+  let answer!: (v: unknown) => void;
+  mockPush.consent.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
   await press('Try again');
+  // Nothing on the screen goes away while it loads again.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled());
+  expect(screen.getByText('We couldn’t load your account’s notification setting.')).toBeTruthy();
+  expect(screen.getByText(/Your account’s choice covers/)).toBeTruthy();
+  await act(async () => { answer({ granted: false }); });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Turn on app notifications' })).toBeTruthy());
   expect(screen.queryByText('We couldn’t load your account’s notification setting.')).toBeNull();
 });

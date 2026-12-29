@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
-import { Body, Button, LoadFailed, Notice } from '../ui/controls';
+import { Body, Button, didNotLoad, LoadFailed, Notice } from '../ui/controls';
 import { onPushChange, readHere, readPermission, turnOffEverywhere, turnOffHere, turnOn } from './devicePush';
 
 /** The phone's permission and this device's choice are read from the phone; consent from the server. */
@@ -22,7 +22,7 @@ function usePush(accountId: string) {
     return () => { sub.remove(); unsubscribe(); };
   }, [client]);
   const refresh = () => Promise.all(['push-device', 'push-consent', 'refinance-alerts'].map(key => client.invalidateQueries({ queryKey: [key] })));
-  return { device: device.data, consent: consent.data, failed: consent.isError, loading: consent.isFetching, reload: () => void consent.refetch(), refresh };
+  return { device: device.data, consent: consent.data, failed: didNotLoad(consent), loading: consent.isFetching, reload: () => void consent.refetch(), refresh };
 }
 
 export function PushSettings({ accountId }: { accountId: string }) {
