@@ -68,6 +68,10 @@ export function createEndpoints(http: Http) {
           body: { ...body, mobileRecovery: { version: 1, operationId: body.clientRequestId } },
         }),
       operation: (operationId: string) => get<MobileOperationStatus>(`/api/ask/mobile/operations/${enc(operationId)}`),
+      attachments: (sessionId: string) =>
+        get<{ attachments: Array<{ id: string; fileName: string; state: string }> }>(`/api/ask/attachments?sessionId=${enc(sessionId)}`),
+      deleteAttachment: (id: string) =>
+        http.request<{ deleted: boolean }>(`/api/ask/attachments/${enc(id)}`, { method: 'DELETE' }),
       uploadAttachment: (form: FormData) =>
         http.request<{ id: string; fileName: string }>('/api/ask/attachments', { method: 'POST', form }),
     },

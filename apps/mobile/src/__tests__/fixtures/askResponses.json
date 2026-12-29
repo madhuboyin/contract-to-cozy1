@@ -1,0 +1,397 @@
+{
+  "maintenanceList": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-maintenance",
+    "sessionId": "session-1",
+    "question": "What maintenance is coming up?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "ENTITY_LIST",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SUMMARY",
+        "id": "sum",
+        "title": "Upcoming maintenance",
+        "body": "You have 3 tasks due in the next 60 days.",
+        "tone": "CAUTION",
+        "actions": [
+          {
+            "id": "ask-urgent",
+            "label": "Snooze reminders",
+            "style": "PRIMARY",
+            "interactionType": "START_WORKFLOW",
+            "operationId": "MAINTENANCE_REMINDER_SNOOZE",
+            "message": "Snooze maintenance reminders"
+          },
+          {
+            "id": "open-desk",
+            "label": "Open maintenance page",
+            "style": "SECONDARY",
+            "href": "/dashboard/maintenance"
+          }
+        ]
+      },
+      {
+        "type": "GROUPED_LIST",
+        "id": "list",
+        "title": "Maintenance tasks",
+        "actions": [],
+        "filters": [],
+        "recordKind": "MAINTENANCE_TASK",
+        "sections": [
+          {
+            "id": "soon",
+            "title": "Due soon",
+            "count": 3,
+            "items": [
+              {
+                "id": "t1",
+                "entityType": "MAINTENANCE_TASK",
+                "status": "Due",
+                "title": "Replace HVAC filter",
+                "meta": [
+                  "Every 90 days"
+                ],
+                "timingLabel": "Due Jan 5",
+                "tone": "CAUTION"
+              },
+              {
+                "id": "t2",
+                "entityType": "MAINTENANCE_TASK",
+                "status": "PENDING",
+                "title": "Clean gutters",
+                "meta": [
+                  "Seasonal"
+                ],
+                "timingLabel": "Due Jan 20"
+              },
+              {
+                "id": "t3",
+                "entityType": "MAINTENANCE_TASK",
+                "status": "PENDING",
+                "title": "Test smoke detectors",
+                "meta": [
+                  "Safety"
+                ],
+                "timingLabel": "Due Feb 1",
+                "warnings": [
+                  "Overdue last year"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "EVIDENCE",
+        "id": "ev",
+        "title": "Based on",
+        "items": [
+          {
+            "label": "Maintenance schedule",
+            "source": "Home Record",
+            "observedAt": "2026-12-28T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "newerServer": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-newer",
+    "sessionId": "session-1",
+    "question": "What does my home cost each month?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "ANALYSIS",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SUMMARY",
+        "id": "sum",
+        "title": "Monthly cost",
+        "body": "About $3,100 a month, mostly mortgage.",
+        "tone": "DEFAULT",
+        "actions": []
+      },
+      {
+        "type": "METRIC_ROW",
+        "id": "metrics",
+        "title": "Costs",
+        "metrics": [
+          {
+            "label": "Mortgage",
+            "value": "$2,400"
+          },
+          {
+            "label": "Insurance",
+            "value": "$180"
+          }
+        ]
+      },
+      {
+        "type": "TIMELINE",
+        "id": "tl",
+        "title": "History",
+        "items": [
+          {
+            "id": "i",
+            "label": "Refinanced",
+            "date": "2024-03-01"
+          }
+        ]
+      },
+      {
+        "type": "LIMITATION",
+        "id": "lim",
+        "title": "Estimate",
+        "body": "Utilities are estimated.",
+        "severity": "INFO"
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "CALCULATION",
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "emergencyBoundary": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-gas",
+    "sessionId": "session-1",
+    "question": "I smell gas in the kitchen",
+    "status": "OUT_OF_SCOPE",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "BOUNDARY",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "BOUNDARY",
+        "id": "b",
+        "title": "Leave the house now",
+        "body": "A gas smell can be dangerous. Get everyone outside and call your gas company or 911 from outside.",
+        "severity": "EMERGENCY",
+        "suggestions": [
+          "How do I find my gas shutoff?"
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "GENERAL_GUIDANCE",
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "emptyAndError": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-empty",
+    "sessionId": "session-1",
+    "question": "What warranties do I have?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "DIRECT_ANSWER",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "EMPTY_STATE",
+        "id": "empty",
+        "title": "No warranties yet",
+        "body": "Add a warranty and Ask Cozy will track it.",
+        "actions": [
+          {
+            "id": "add",
+            "label": "Add a warranty",
+            "style": "PRIMARY",
+            "interactionType": "OPEN_FILE_INTAKE",
+            "intakeKind": "WARRANTY"
+          }
+        ]
+      },
+      {
+        "type": "ERROR_STATE",
+        "id": "err",
+        "title": "Recalls unavailable",
+        "body": "We couldn’t check recalls right now.",
+        "retryable": true,
+        "actions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "needsConfirmation": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-confirm",
+    "sessionId": "session-1",
+    "question": "Mark the gutter cleaning done",
+    "status": "NEEDS_CONFIRMATION",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "DIRECT_ANSWER",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SUMMARY",
+        "id": "sum",
+        "title": "Confirm the change",
+        "body": "Mark “Clean gutters” as done today?",
+        "tone": "DEFAULT",
+        "actions": [
+          {
+            "id": "confirm",
+            "label": "Mark done",
+            "style": "PRIMARY",
+            "interactionType": "START_WORKFLOW",
+            "operationId": "MAINTENANCE_TASK_COMPLETE",
+            "message": "Mark it done"
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": {
+      "confirmationId": "conf-1",
+      "version": 1,
+      "title": "Mark task done",
+      "description": "Clean gutters will be marked done.",
+      "fields": [],
+      "confirmLabel": "Mark done",
+      "consentText": "I confirm.",
+      "expiresAt": "2026-12-29T16:00:00.000Z"
+    },
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  }
+}

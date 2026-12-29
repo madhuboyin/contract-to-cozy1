@@ -57,7 +57,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, acces
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: background, borderColor: kind === 'secondary' ? theme.border : background, opacity: inactive ? 0.55 : pressed ? 0.8 : 1 },
+        { backgroundColor: background, borderColor: kind === 'secondary' ? theme.control : background, opacity: inactive ? 0.55 : pressed ? 0.8 : 1 },
         kind === 'quiet' && styles.quiet,
       ]}
     >
@@ -75,7 +75,7 @@ export function Field({ label, error, style, ...props }: TextInputProps & { labe
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={theme.muted}
-        style={[styles.input, { color: theme.text, borderColor: error ? theme.critical : theme.border, backgroundColor: theme.surface }, style]}
+        style={[styles.input, { color: theme.text, borderColor: error ? theme.critical : theme.control, backgroundColor: theme.surface }, style]}
         {...props}
       />
       {error ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: theme.critical }]}>{error}</Text> : null}

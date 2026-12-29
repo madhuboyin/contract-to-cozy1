@@ -4,7 +4,7 @@
  * contents are removed. Only allowlisted keys keep their values, and those values are scrubbed too.
  */
 const ALLOWED_KEYS = new Set([
-  'event', 'platform', 'build', 'appVersion', 'correlationId', 'code', 'status', 'durationMs',
+  'event', 'platform', 'osVersion', 'build', 'appVersion', 'correlationId', 'code', 'status', 'durationMs',
   'blockType', 'pendingKind', 'actionKind', 'count', 'reason', 'outcome', 'route', 'stage',
 ]);
 
@@ -21,6 +21,8 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/\b\d{7,}\b/g, '[number]'],
 ];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function scrub(value: string): string {
   let out = value;
   for (const [pattern, replacement] of PATTERNS) out = out.replace(pattern, replacement);
@@ -33,6 +35,11 @@ export function redact(fields: Record<string, unknown>): Record<string, Telemetr
   const out: Record<string, TelemetryValue> = {};
   for (const [key, value] of Object.entries(fields)) {
     if (!ALLOWED_KEYS.has(key)) continue;
+    if (key === 'correlationId') {
+      // Kept only in its own random-UUID shape; anything else is dropped.
+      if (typeof value === 'string' && UUID.test(value)) out[key] = value.toLowerCase();
+      continue;
+    }
     if (typeof value === 'number' || typeof value === 'boolean' || value === null) out[key] = value;
     else if (typeof value === 'string') out[key] = scrub(value);
   }

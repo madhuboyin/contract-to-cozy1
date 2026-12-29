@@ -20,3 +20,10 @@ test('drops unknown keys and scrubs tokens, emails, URLs, IDs, money and address
 test('caps long strings', () => {
   expect(scrub('a'.repeat(500)).length).toBe(201);
 });
+
+test('a correlation ID survives only in its random-UUID shape; build and OS version pass through', () => {
+  expect(redact({ correlationId: 'C0FFEE00-0000-4000-8000-000000000000', build: '42', osVersion: '18.2' }))
+    .toEqual({ correlationId: 'c0ffee00-0000-4000-8000-000000000000', build: '42', osVersion: '18.2' });
+  expect(redact({ correlationId: 'sarah@example.com' })).toEqual({});
+  expect(redact({ correlationId: null })).toEqual({});
+});

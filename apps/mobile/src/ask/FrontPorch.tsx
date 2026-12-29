@@ -27,7 +27,7 @@ export function FrontPorch({ firstName, propertyId, homeName, onPrompt }: {
       <View style={styles.prompts}>
         {(prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => (
           <Pressable key={prompt} accessibilityRole="button" accessibilityHint="Asks this" onPress={() => onPrompt(prompt)}
-            style={[styles.prompt, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+            style={[styles.prompt, { borderColor: theme.control, backgroundColor: theme.surface }]}>
             <Text style={[styles.body, { color: theme.text }]}>{prompt}</Text>
           </Pressable>
         ))}

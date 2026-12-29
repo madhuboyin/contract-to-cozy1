@@ -34,7 +34,7 @@ export function Thread({ turns, header, onPrompt, onCheckAgain, onRetry }: Props
               <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.text }]}>
                 We lost the connection before the answer arrived. Your question wasn’t sent twice.
               </Text>
-              <Pressable accessibilityRole="button" onPress={() => onCheckAgain(turn)} style={[styles.button, { borderColor: theme.border }]}>
+              <Pressable accessibilityRole="button" onPress={() => onCheckAgain(turn)} style={[styles.button, { borderColor: theme.control }]}>
                 <Text style={[styles.buttonText, { color: theme.text }]}>Check again</Text>
               </Pressable>
             </View>
@@ -42,7 +42,7 @@ export function Thread({ turns, header, onPrompt, onCheckAgain, onRetry }: Props
           {turn.state === 'rejected' ? (
             <View style={styles.gap}>
               <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.critical }]}>{turn.message}</Text>
-              <Pressable accessibilityRole="button" onPress={() => onRetry(turn.question)} style={[styles.button, { borderColor: theme.border }]}>
+              <Pressable accessibilityRole="button" onPress={() => onRetry(turn.question)} style={[styles.button, { borderColor: theme.control }]}>
                 <Text style={[styles.buttonText, { color: theme.text }]}>Ask again</Text>
               </Pressable>
             </View>
@@ -62,7 +62,7 @@ export function Thread({ turns, header, onPrompt, onCheckAgain, onRetry }: Props
                 <View style={styles.suggestions}>
                   {turn.answer.suggestions.map(s => (
                     <Pressable key={s} accessibilityRole="button" accessibilityHint="Asks this" onPress={() => onPrompt(s)}
-                      style={[styles.suggestion, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+                      style={[styles.suggestion, { borderColor: theme.control, backgroundColor: theme.surface }]}>
                       <Text style={[styles.small, { color: theme.text }]}>{s}</Text>
                     </Pressable>
                   ))}

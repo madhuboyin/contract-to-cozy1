@@ -92,7 +92,7 @@ export default function Homes() {
       {homes.homes.map(home => (
         <Pressable key={home.id} accessibilityRole="button" accessibilityState={{ selected: homes.selected?.id === home.id }}
           onPress={() => void choose(home)}
-          style={{ minHeight: TOUCH, borderWidth: 1, borderColor: homes.selected?.id === home.id ? theme.brand : theme.border, borderRadius: 12, padding: 14, backgroundColor: theme.surface }}>
+          style={{ minHeight: TOUCH, borderWidth: 1, borderColor: homes.selected?.id === home.id ? theme.brand : theme.control, borderRadius: 12, padding: 14, backgroundColor: theme.surface }}>
           <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>{homeLabel(home)}</Text>
           <Text style={{ color: theme.muted, fontSize: 15 }}>{home.city}, {home.state} {home.zipCode}</Text>
         </Pressable>

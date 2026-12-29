@@ -12,11 +12,12 @@ interface Props {
   onAttach(file: PickedFile): void;
   uploading: boolean;
   disabled?: boolean;
-  attachedNames: string[];
+  attached: Array<{ id: string; name: string }>;
+  onDetach(id: string): void;
   uploadError: string | null;
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, uploading, disabled, attachedNames, uploadError }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, onDetach, uploading, disabled, attached, uploadError }: Props) {
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
   const canSend = !!draft.trim() && !disabled && !uploading;
@@ -40,10 +41,19 @@ export function Composer({ draft, onDraft, onSend, onAttach, uploading, disabled
 
   return (
     <View style={[styles.wrap, { borderColor: theme.border, backgroundColor: theme.background }]}>
-      {attachedNames.length ? (
-        <Text style={[styles.small, { color: theme.muted }]} accessibilityLiveRegion="polite">
-          Attached: {attachedNames.join(', ')}
-        </Text>
+      {attached.length ? (
+        <View style={styles.chips} accessibilityLiveRegion="polite">
+          <Text style={[styles.small, { color: theme.muted }]}>Used for this conversation:</Text>
+          {attached.map(file => (
+            <View key={file.id} style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+              <Text numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>{file.name}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} hitSlop={8}
+                onPress={() => onDetach(file.id)} style={styles.chipRemove}>
+                <Text style={[styles.iconText, { color: theme.text }]}>×</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       ) : null}
       {uploadError ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{uploadError}</Text> : null}
       {menu ? (
@@ -54,7 +64,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, uploading, disabled
             ['Choose a PDF', pickPdf],
           ].map(([label, handler]) => (
             <Pressable key={label as string} accessibilityRole="button" onPress={handler as () => void}
-              style={[styles.menuItem, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+              style={[styles.menuItem, { borderColor: theme.control, backgroundColor: theme.surface }]}>
               <Text style={[styles.menuText, { color: theme.text }]}>{label as string}</Text>
             </Pressable>
           ))}
@@ -67,7 +77,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, uploading, disabled
           accessibilityState={{ expanded: menu, busy: uploading }}
           disabled={uploading || disabled}
           onPress={() => setMenu(open => !open)}
-          style={[styles.icon, { borderColor: theme.border }]}
+          style={[styles.icon, { borderColor: theme.control }]}
         >
           {uploading ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.iconText, { color: theme.text }]}>{menu ? '×' : '+'}</Text>}
         </Pressable>
@@ -79,7 +89,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, uploading, disabled
           onChangeText={onDraft}
           multiline
           maxLength={4000}
-          style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+          style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
         />
         <Pressable
           accessibilityRole="button"
@@ -105,6 +115,10 @@ const styles = StyleSheet.create({
   send: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
   sendText: { fontSize: 16, fontWeight: '700' },
   small: { fontSize: 14 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16, paddingLeft: 10, maxWidth: '100%' },
+  chipText: { fontSize: 14, flexShrink: 1 },
+  chipRemove: { width: TOUCH, height: 32, alignItems: 'center', justifyContent: 'center' },
   menu: { gap: 6 },
   menuItem: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
   menuText: { fontSize: 16 },

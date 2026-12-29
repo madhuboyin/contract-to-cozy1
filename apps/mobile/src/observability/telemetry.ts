@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { APP_VERSION } from '../config';
+import { APP_VERSION, BUILD_NUMBER } from '../config';
 import { redact, type TelemetryValue } from './redact';
 
 export type TelemetryEvent =
@@ -18,7 +18,7 @@ export function setTelemetrySink(next: TelemetrySink) {
 
 export function record(event: TelemetryEvent, fields: Record<string, unknown> = {}) {
   try {
-    sink(redact({ ...fields, event, platform: Platform.OS, appVersion: APP_VERSION }));
+    sink(redact({ ...fields, event, platform: Platform.OS, osVersion: String(Platform.Version), build: BUILD_NUMBER, appVersion: APP_VERSION }));
   } catch {
     // Telemetry must never break the app.
   }

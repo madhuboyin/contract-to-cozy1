@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { secureCredentialStore } from './auth/credentialStore';
 import { Session, type SignedOutReason } from './auth/session';
 import { createEndpoints } from './api/endpoints';
@@ -16,7 +17,7 @@ export function onSignedOut(listener: Listener): () => void {
 
 // The refresh-proof routes go through a separate client that never attaches the access token, so
 // they bypass automatic refresh (sign-out must not trigger a rotation).
-const proofHttp = createHttp(API_URL, { accessToken: async () => null, refreshAfterRejection: async () => null });
+const proofHttp = createHttp(API_URL, { accessToken: async () => null, refreshAfterRejection: async () => null }, fetch, randomUUID);
 const proof = createEndpoints(proofHttp);
 
 export const session = new Session({
@@ -31,6 +32,6 @@ export const session = new Session({
 export const http = createHttp(API_URL, {
   accessToken: () => session.accessToken(),
   refreshAfterRejection: rejected => session.refreshAfterRejection(rejected),
-});
+}, fetch, randomUUID);
 
 export const api = createEndpoints(http);

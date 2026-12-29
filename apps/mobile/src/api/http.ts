@@ -27,9 +27,11 @@ export interface Http {
  * sent again: that 401 comes from the auth middleware before any handler runs, so nothing executed and
  * the resend is not a duplicate. Every other failure is returned to the caller unchanged.
  */
-export function createHttp(baseUrl: string, access: AccessProvider, fetchImpl: Fetch = fetch): Http {
-  async function send(path: string, options: RequestOptions, bearer: string | null) {
+export function createHttp(baseUrl: string, access: AccessProvider, fetchImpl: Fetch = fetch, newRequestId?: () => string): Http {
+  async function send(path: string, options: RequestOptions, bearer: string | null, requestId: string | null) {
     const headers: Record<string, string> = { Accept: 'application/json' };
+    // The backend adopts X-Request-Id as its request ID and logs it, so client reports and server logs line up.
+    if (requestId) headers['X-Request-Id'] = requestId;
     let body: BodyInit | undefined;
     if (options.form) body = options.form;
     else if (options.body !== undefined) {
@@ -44,7 +46,7 @@ export function createHttp(baseUrl: string, access: AccessProvider, fetchImpl: F
       });
     } catch (error) {
       if ((error as { name?: string })?.name === 'AbortError') throw error;
-      throw new ApiError('Network error. Check your connection.', 'NETWORK');
+      throw new ApiError('Network error. Check your connection.', 'NETWORK', null, null, requestId);
     }
     let parsed: unknown = null;
     if (response.status !== 204) {
@@ -57,17 +59,22 @@ export function createHttp(baseUrl: string, access: AccessProvider, fetchImpl: F
     async request<T>(path: string, options: RequestOptions = {}) {
       const mode = options.auth ?? 'access';
       let bearer = mode === 'none' ? null : mode === 'access' ? await access.accessToken() : mode.bearer;
-      let { response, parsed } = await send(path, options, bearer);
+      const requestId = newRequestId?.() ?? null;
+      const fail = (error: ApiError) => {
+        error.correlationId = requestId;
+        return error;
+      };
+      let { response, parsed } = await send(path, options, bearer, requestId);
       if (mode === 'access' && bearer && response.status === 401 && errorFromBody(401, parsed).code === 'INVALID_TOKEN') {
         const renewed = await access.refreshAfterRejection(bearer);
         if (renewed) {
           bearer = renewed;
-          ({ response, parsed } = await send(path, options, bearer));
+          ({ response, parsed } = await send(path, options, bearer, requestId));
         }
       }
-      if (!response.ok) throw errorFromBody(response.status, parsed);
+      if (!response.ok) throw fail(errorFromBody(response.status, parsed));
       const envelope = parsed as { success?: boolean; data?: T } | null;
-      if (envelope && envelope.success === false) throw errorFromBody(response.status, parsed);
+      if (envelope && envelope.success === false) throw fail(errorFromBody(response.status, parsed));
       return { status: response.status, data: (envelope && 'data' in envelope ? envelope.data : envelope) as T };
     },
   };

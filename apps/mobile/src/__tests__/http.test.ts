@@ -29,3 +29,32 @@ test('a fetch failure becomes a NETWORK error', async () => {
   const http = createHttp('https://api', { accessToken: async () => null, refreshAfterRejection: async () => null }, async () => { throw new TypeError('Network request failed'); });
   await expect(http.request('/x')).rejects.toMatchObject({ status: 'NETWORK' });
 });
+
+test('each request carries its own correlation ID, which failures keep (also with no response)', async () => {
+  const sent: string[] = [];
+  let n = 0;
+  const access: AccessProvider = { accessToken: async () => null, refreshAfterRejection: async () => null };
+  const responses: Array<() => Response> = [
+    () => json(503, { success: false, message: 'down' }),
+    () => { throw new TypeError('Network request failed'); },
+  ];
+  const http = createHttp('https://api', access, async (_url, init) => {
+    sent.push((init?.headers as Record<string, string>)['X-Request-Id']);
+    return responses.shift()!();
+  }, () => `11111111-1111-4111-8111-00000000000${++n}`);
+  await expect(http.request('/a')).rejects.toMatchObject({ status: 503, correlationId: '11111111-1111-4111-8111-000000000001' });
+  await expect(http.request('/b')).rejects.toMatchObject({ status: 'NETWORK', correlationId: '11111111-1111-4111-8111-000000000002' });
+  expect(sent).toEqual(['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000002']);
+});
+
+test('a refreshed resend reuses the same correlation ID', async () => {
+  const sent: string[] = [];
+  const responses = [json(401, { success: false, error: { code: 'INVALID_TOKEN' } }), json(200, { success: true, data: 1 })];
+  const access: AccessProvider = { accessToken: async () => 'old', refreshAfterRejection: async () => 'new' };
+  const http = createHttp('https://api', access, async (_url, init) => {
+    sent.push((init?.headers as Record<string, string>)['X-Request-Id']);
+    return responses.shift()!;
+  }, () => 'c0ffee00-0000-4000-8000-000000000000');
+  await http.request('/x');
+  expect(sent).toEqual(['c0ffee00-0000-4000-8000-000000000000', 'c0ffee00-0000-4000-8000-000000000000']);
+});

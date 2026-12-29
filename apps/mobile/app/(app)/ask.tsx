@@ -71,7 +71,8 @@ export default function Ask() {
           onSend={() => void conversation.send(conversation.draft)}
           onAttach={file => void conversation.attach(file)}
           uploading={conversation.uploading}
-          attachedNames={conversation.attached.map(a => a.name)}
+          attached={conversation.attached}
+          onDetach={id => void conversation.detach(id)}
           uploadError={conversation.uploadError}
         />
       </KeyboardAvoidingView>

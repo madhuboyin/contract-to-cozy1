@@ -36,7 +36,7 @@ function Actions({ actions, onPrompt, pendingUnsupported }: { actions?: AskActio
             accessibilityState={{ disabled: !enabled }}
             disabled={!enabled}
             onPress={() => support.kind === 'prompt' && onPrompt(support.message)}
-            style={[styles.action, { borderColor: theme.border, backgroundColor: primary ? theme.brand : theme.surface, opacity: enabled ? 1 : 0.55 }]}
+            style={[styles.action, { borderColor: theme.control, backgroundColor: primary ? theme.brand : theme.surface, opacity: enabled ? 1 : 0.55 }]}
           >
             <Text style={[styles.actionText, { color: primary ? theme.brandText : theme.text }]}>{action.label}</Text>
             {!enabled ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[support.reason]}</Text> : null}
@@ -163,7 +163,7 @@ export function ErrorStateBlock({ block, ...props }: { block: Block<'ERROR_STATE
       <Heading theme={theme}>{block.title}</Heading>
       <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
       {block.retryable && props.onRetry ? (
-        <Pressable accessibilityRole="button" onPress={props.onRetry} style={[styles.action, { borderColor: theme.border }]}>
+        <Pressable accessibilityRole="button" onPress={props.onRetry} style={[styles.action, { borderColor: theme.control }]}>
           <Text style={[styles.actionText, { color: theme.text }]}>Try again</Text>
         </Pressable>
       ) : null}
@@ -184,7 +184,7 @@ export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } 
         <View style={styles.actions}>
           {block.suggestions.map(s => (
             <Pressable key={s} accessibilityRole="button" accessibilityHint="Asks this" onPress={() => props.onPrompt(s)}
-              style={[styles.action, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+              style={[styles.action, { borderColor: theme.control, backgroundColor: theme.surface }]}>
               <Text style={[styles.actionText, { color: theme.text }]}>{s}</Text>
             </Pressable>
           ))}

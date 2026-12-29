@@ -5,6 +5,8 @@ export class ApiError extends Error {
     public readonly status: number | 'NETWORK',
     public readonly code: string | null = null,
     public readonly payload: unknown = null,
+    /** The X-Request-Id this request was sent with; the backend logs it, so it ties a report to server logs. */
+    public correlationId: string | null = null,
   ) {
     super(message);
     this.name = 'ApiError';

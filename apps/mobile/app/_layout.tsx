@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { useStackAnimation } from '../src/ui/motion';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -22,7 +23,7 @@ export default function RootLayout() {
         <AuthProvider>
           <HomeProvider>
             <StatusBar style="auto" />
-            <Stack screenOptions={{ headerShown: false }} />
+            <RootStack />
           </HomeProvider>
         </AuthProvider>
       </QueryClientProvider>
@@ -40,4 +41,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <Text accessibilityRole="button" onPress={() => void retry()} style={{ fontSize: 17, fontWeight: '600', padding: 12 }}>Try again</Text>
     </View>
   );
+}
+
+function RootStack() {
+  const animation = useStackAnimation();
+  return <Stack screenOptions={{ headerShown: false, animation }} />;
 }

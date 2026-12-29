@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useReducedMotion } from '../ui/motion';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../services';
@@ -19,6 +20,7 @@ interface Props {
 /** Conversation history for the selected home, with pin, rename, archive and delete. */
 export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, onOpen, onNew, onActiveRemoved }: Props) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const [archived, setArchived] = useState(false);
   const [sessions, setSessions] = useState<AskRecentSessionSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -64,7 +66,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
     ]);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose} presentationStyle="pageSheet">
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Conversations</Text>
@@ -73,11 +75,11 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
           </Pressable>
         </View>
         <View style={styles.tabs}>
-          <Pressable accessibilityRole="button" onPress={() => { onNew(); onClose(); }} style={[styles.chip, { borderColor: theme.border }]}>
+          <Pressable accessibilityRole="button" onPress={() => { onNew(); onClose(); }} style={[styles.chip, { borderColor: theme.control }]}>
             <Text style={[styles.chipText, { color: theme.text }]}>New conversation</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: archived }} onPress={() => setArchived(a => !a)}
-            style={[styles.chip, { borderColor: theme.border, backgroundColor: archived ? theme.subtle : 'transparent' }]}>
+            style={[styles.chip, { borderColor: theme.control, backgroundColor: archived ? theme.subtle : 'transparent' }]}>
             <Text style={[styles.chipText, { color: theme.text }]}>{archived ? 'Showing archived' : 'Show archived'}</Text>
           </Pressable>
         </View>
@@ -101,7 +103,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
                     value={renaming.title}
                     onChangeText={title => setRenaming({ id: item.sessionId, title })}
                     maxLength={120}
-                    style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+                    style={[styles.input, { color: theme.text, borderColor: theme.control }]}
                   />
                   <Pressable accessibilityRole="button" disabled={!renaming.title.trim()}
                     onPress={() => { const title = renaming.title.trim(); setRenaming(null); void act(item, { title }); }} style={styles.headerButton}>
@@ -140,7 +142,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
 function MenuItem({ label, onPress, destructive }: { label: string; onPress(): void; destructive?: boolean }) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.menuItem, { borderColor: theme.border }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.menuItem, { borderColor: theme.control }]}>
       <Text style={[styles.body, { color: destructive ? theme.critical : theme.text }]}>{label}</Text>
     </Pressable>
   );

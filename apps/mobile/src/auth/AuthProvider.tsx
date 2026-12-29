@@ -131,7 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { kind: 'done' };
       } catch (error) {
         if (error instanceof ApiError) {
-          record('auth_failure', { code: error.code ?? String(error.status), stage: 'login' });
+          record('auth_failure', { code: error.code ?? String(error.status), stage: 'login', correlationId: error.correlationId });
           if (error.code === 'EMAIL_NOT_VERIFIED') return { kind: 'unverified', email: email.trim() };
         }
         throw error;
@@ -143,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if ('mfaRequired' in result) throw new ApiError('Unexpected response.', 500);
         await establish(result, useBiometric);
       } catch (error) {
-        if (error instanceof ApiError) record('auth_failure', { code: error.code ?? String(error.status), stage: 'mfa' });
+        if (error instanceof ApiError) record('auth_failure', { code: error.code ?? String(error.status), stage: 'mfa', correlationId: error.correlationId });
         throw error;
       }
     },

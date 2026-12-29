@@ -1,3 +1,4 @@
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 
 /** API origin for this build (EXPO_PUBLIC_API_URL via app.config.ts). No trailing slash. */
@@ -10,3 +11,6 @@ export const WEB_URL: string = String(
 ).replace(/\/+$/, '');
 
 export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.0.0';
+
+/** Native build number (CFBundleVersion / versionCode); null in Expo Go and on the web. */
+export const BUILD_NUMBER: string | null = Application.nativeBuildVersion ?? null;
