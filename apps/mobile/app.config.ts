@@ -7,6 +7,7 @@ const suffix = variant === 'production' ? '' : '.' + variant;
 const identifier = 'com.contracttocozy.app' + suffix;
 
 const config: ExpoConfig = {
+  owner: 'contracttocozy-team',
   name: variant === 'production' ? 'Contract to Cozy' : 'Cozy (' + variant + ')',
   slug: 'contract-to-cozy',
   scheme: 'contracttocozy',
@@ -39,6 +40,9 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: false },
   extra: {
+    eas: {
+      projectId: 'b4efd424-8286-484b-aecc-57e3ca565b92',
+    },
     // The API origin. Set EXPO_PUBLIC_API_URL per build profile in eas.json.
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080',
     // Public website, only for legal pages opened in the system browser (never a WebView).
