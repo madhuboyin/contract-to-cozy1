@@ -174,31 +174,17 @@
         ]
       },
       {
-        "type": "TREND_CHART",
-        "id": "cost-trend",
-        "title": "Cost over time",
-        "basis": "Recorded expenses",
-        "valueFormat": "CURRENCY",
-        "scale": "ZERO",
-        "categories": [
-          "2024",
-          "2025",
-          "2026"
-        ],
-        "series": [
-          {
-            "id": "s",
-            "label": "Spend",
-            "style": "SOLID",
-            "tone": "DEFAULT",
-            "values": [
-              1200,
-              1800,
-              2400
-            ]
-          }
-        ],
-        "markers": [],
+        "type": "MONITOR",
+        "id": "rate-monitor",
+        "monitorId": "monitor-1",
+        "title": "Mortgage rate watch",
+        "status": "ACTIVE",
+        "threshold": "Below 6.50%",
+        "product": "30-year fixed",
+        "channel": "Email",
+        "cadence": "Weekly",
+        "quietHours": null,
+        "sourceBoundary": "National benchmarks.",
         "actions": []
       },
       {
@@ -2523,6 +2509,754 @@
         "body": "A professional should confirm anything safety-related.",
         "severity": "INFO",
         "suggestions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "refinanceComparison": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-refi-compare",
+    "sessionId": "session-1",
+    "question": "Should I refinance?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "REFINANCE_ANALYSIS",
+      "version": "1",
+      "family": "FINANCIAL"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "COMPARISON",
+        "id": "refinance-options",
+        "title": "Keep or refinance",
+        "description": "Modeled from your recorded mortgage.",
+        "actions": [],
+        "options": [
+          {
+            "id": "keep",
+            "label": "Keep current loan",
+            "summary": "No closing costs.",
+            "badges": [],
+            "actions": [],
+            "attributes": [
+              {
+                "label": "Monthly payment",
+                "value": "$2,140"
+              },
+              {
+                "label": "Closing costs",
+                "value": "$0",
+                "leading": true,
+                "tone": "POSITIVE"
+              },
+              {
+                "label": "Lifetime interest",
+                "value": "$212,400",
+                "tone": "CAUTION"
+              }
+            ]
+          },
+          {
+            "id": "refinance-30",
+            "label": "Refinance, 30-year",
+            "summary": "Lower payment, longer term.",
+            "actions": [
+              {
+                "id": "save-refi",
+                "label": "Save this scenario",
+                "interactionType": "START_WORKFLOW",
+                "message": "Save this refinance scenario.",
+                "operationId": "REFINANCE_COMMAND",
+                "style": "SECONDARY"
+              }
+            ],
+            "badges": [
+              {
+                "label": "Lowest payment",
+                "basis": "Lowest modeled monthly payment of the options shown.",
+                "policyCode": "REFINANCE_LOWEST_PAYMENT"
+              }
+            ],
+            "attributes": [
+              {
+                "label": "Monthly payment",
+                "value": "$1,890",
+                "leading": true,
+                "tone": "POSITIVE"
+              },
+              {
+                "label": "Closing costs",
+                "value": "$6,200"
+              },
+              {
+                "label": "Lifetime interest",
+                "value": "$198,100",
+                "leading": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "BOUNDARY",
+        "id": "refinance-boundary",
+        "title": "About this",
+        "body": "National benchmarks, not a lender quote.",
+        "severity": "INFO",
+        "suggestions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "hvacScenario": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-hvac-scenario",
+    "sessionId": "session-1",
+    "question": "What if the repair costs $3,000?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "HVAC_DECISION_SCENARIO",
+      "version": "1",
+      "family": "DECISION"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SCENARIO_COMPARISON",
+        "id": "hvac-scenario",
+        "title": "Repair at $3,000",
+        "decisionThreadId": "thread-1",
+        "scenarioId": "scenario-1",
+        "baseline": {
+          "label": "Current",
+          "verdict": "REPAIR",
+          "reasonCodes": [
+            "UNIT_WITHIN_TYPICAL_LIFE",
+            "REPAIR_COST_LOW"
+          ],
+          "limitationCodes": []
+        },
+        "scenario": {
+          "label": "With a $3,000 repair",
+          "verdict": "REPLACE",
+          "reasonCodes": [
+            "REPAIR_COST_HIGH_SHARE_OF_REPLACEMENT"
+          ],
+          "limitationCodes": [],
+          "assumptions": [
+            {
+              "label": "Repair cost",
+              "value": "$3,000"
+            },
+            {
+              "label": "Replacement cost",
+              "value": "$9,500"
+            }
+          ]
+        },
+        "comparisonDirection": "SCENARIO_FAVORS_REPLACE",
+        "actions": [
+          {
+            "id": "try-again",
+            "label": "Try different numbers",
+            "interactionType": "START_WORKFLOW",
+            "message": "Try different numbers for this decision.",
+            "operationId": "HVAC_DECISION_SCENARIO",
+            "style": "SECONDARY"
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "applianceLifespan": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-lifespan",
+    "sessionId": "session-1",
+    "question": "Which appliances are near the end of their life?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "APPLIANCE_FAILURE_RISK",
+      "version": "1",
+      "family": "MAINTENANCE"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "LIFESPAN",
+        "id": "appliance-lifespan",
+        "title": "Appliance lifespans",
+        "description": "Age against typical life.",
+        "basis": "Typical lives are industry ranges, not a prediction for your unit.",
+        "items": [
+          {
+            "id": "item-dishwasher",
+            "label": "Dishwasher",
+            "ageYears": 4,
+            "typicalLifeYears": {
+              "min": 9,
+              "max": 12
+            },
+            "status": "WITHIN_RANGE",
+            "statusLabel": "Within range",
+            "entityType": "INVENTORY_ITEM",
+            "actions": [],
+            "meta": []
+          },
+          {
+            "id": "item-water-heater",
+            "label": "Water heater",
+            "ageYears": 13,
+            "typicalLifeYears": {
+              "min": 8,
+              "max": 12
+            },
+            "status": "PAST_RANGE",
+            "statusLabel": "Past typical life",
+            "entityType": "INVENTORY_ITEM",
+            "meta": [
+              "Tank, gas"
+            ],
+            "actions": [
+              {
+                "id": "plan-replacement",
+                "label": "Plan a replacement",
+                "message": "Plan replacing the water heater.",
+                "interactionType": "CONVERSATION_CONTINUE",
+                "operationId": "CAPITAL_PLAN",
+                "style": "SECONDARY"
+              }
+            ]
+          },
+          {
+            "id": "item-furnace",
+            "label": "Furnace",
+            "ageYears": 14.5,
+            "typicalLifeYears": {
+              "min": 15,
+              "max": 20
+            },
+            "status": "PLAN_AHEAD",
+            "statusLabel": "Plan ahead",
+            "entityType": "INVENTORY_ITEM",
+            "actions": [],
+            "meta": []
+          }
+        ],
+        "missingAge": [
+          {
+            "id": "item-fridge",
+            "label": "Refrigerator",
+            "entityType": "INVENTORY_ITEM",
+            "actions": [
+              {
+                "id": "add-year",
+                "label": "Add the purchase year",
+                "message": "Add when the refrigerator was bought.",
+                "interactionType": "CONVERSATION_CONTINUE",
+                "operationId": "INVENTORY_ITEM_UPDATE",
+                "style": "SECONDARY"
+              }
+            ]
+          }
+        ],
+        "missingAgeTitle": null,
+        "collection": {
+          "sourceTotal": 6,
+          "fetchedCount": 4,
+          "deliveredCount": 4,
+          "nextPageAvailable": false,
+          "deliveryTruncated": false
+        }
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "rateHistoryChart": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-rates",
+    "sessionId": "session-1",
+    "question": "How have mortgage rates moved?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "REFINANCE_ANALYSIS",
+      "version": "1",
+      "family": "FINANCIAL"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "TREND_CHART",
+        "id": "refinance-rate-history-chart",
+        "title": "Mortgage rates, last 5 weeks",
+        "description": null,
+        "basis": "Every available weekly observation is plotted from governed national benchmarks, not a lender quote.",
+        "valueFormat": "PERCENT",
+        "scale": "FIT",
+        "categories": [
+          "11/27",
+          "12/04",
+          "12/11",
+          "12/18",
+          "12/25"
+        ],
+        "series": [
+          {
+            "id": "rate-30",
+            "label": "30-year fixed",
+            "style": "SOLID",
+            "tone": "DEFAULT",
+            "values": [
+              6.81,
+              6.72,
+              6.69,
+              6.75,
+              6.62
+            ]
+          },
+          {
+            "id": "rate-15",
+            "label": "15-year fixed",
+            "style": "DASHED",
+            "tone": "POSITIVE",
+            "values": [
+              6.02,
+              5.98,
+              5.91,
+              5.95,
+              5.88
+            ]
+          }
+        ],
+        "markers": [],
+        "ranges": [
+          {
+            "id": "window-1",
+            "label": "Worth reviewing",
+            "startIndex": 3,
+            "endIndex": 4,
+            "tone": "POSITIVE"
+          }
+        ],
+        "referenceLines": [
+          {
+            "id": "review-threshold",
+            "label": "Review below 6.50%",
+            "value": 6.5,
+            "tone": "CAUTION",
+            "style": "DASHED",
+            "seriesId": "rate-30"
+          },
+          {
+            "id": "current-rate",
+            "label": "Your rate 7.25%",
+            "value": 7.25,
+            "tone": "CRITICAL",
+            "style": "SOLID"
+          }
+        ],
+        "highlights": [
+          {
+            "id": "rate-30-low",
+            "label": "5-week low 6.620%",
+            "categoryIndex": 4,
+            "seriesId": "rate-30",
+            "tone": "POSITIVE"
+          }
+        ],
+        "actions": [
+          {
+            "id": "refinance-history-52",
+            "label": "Last 52 weeks",
+            "interactionType": "START_WORKFLOW",
+            "message": "Show the mortgage rate history for the last 52 weeks.",
+            "operationId": "REFINANCE_ANALYSIS",
+            "style": "SECONDARY"
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "breakEvenChart": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-break-even",
+    "sessionId": "session-1",
+    "question": "When does my home break even?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "BREAK_EVEN_ANALYSIS",
+      "version": "1",
+      "family": "FINANCIAL"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "TREND_CHART",
+        "id": "break-even-chart",
+        "title": "Cost vs appreciation",
+        "description": "Cumulative ownership costs against cumulative projected appreciation.",
+        "basis": "Planning projection over 5 years; mortgage costs are not included.",
+        "valueFormat": "CURRENCY",
+        "scale": "ZERO",
+        "categories": [
+          "2027",
+          "2028",
+          "2029",
+          "2030",
+          "2031"
+        ],
+        "series": [
+          {
+            "id": "costs",
+            "label": "Cumulative costs",
+            "style": "SOLID",
+            "tone": "CAUTION",
+            "values": [
+              18000,
+              36500,
+              55500,
+              75000,
+              95000
+            ]
+          },
+          {
+            "id": "appreciation",
+            "label": "Cumulative appreciation",
+            "style": "DASHED",
+            "tone": "POSITIVE",
+            "values": [
+              14000,
+              29000,
+              56000,
+              86000,
+              118000
+            ]
+          }
+        ],
+        "markers": [
+          {
+            "id": "break-even",
+            "label": "Break-even, year 3",
+            "categoryIndex": 2
+          }
+        ],
+        "actions": [
+          {
+            "id": "rerun-break-even-10",
+            "label": "Show 10-year horizon",
+            "interactionType": "START_WORKFLOW",
+            "message": "Show my home break-even analysis for a 10-year horizon.",
+            "operationId": "BREAK_EVEN_ANALYSIS",
+            "style": "SECONDARY"
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "doNothingBoard": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-do-nothing",
+    "sessionId": "session-1",
+    "question": "What happens if I do nothing?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "DO_NOTHING_SIMULATION",
+      "version": "1",
+      "family": "FINANCIAL"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "INSIGHT_BOARD",
+        "id": "do-nothing-board",
+        "title": "What drives the estimate",
+        "description": "From the latest run.",
+        "sections": [
+          {
+            "id": "costs",
+            "title": "Biggest cost risks",
+            "layout": "BARS",
+            "items": [
+              {
+                "id": "roof",
+                "title": "Roof leak",
+                "valueLabel": "$4,000–$12,000",
+                "range": {
+                  "min": 4000,
+                  "max": 12000
+                },
+                "detail": "Shingles are past typical life."
+              },
+              {
+                "id": "water-heater",
+                "title": "Water heater failure",
+                "valueLabel": "$1,500–$3,000",
+                "range": {
+                  "min": 1500,
+                  "max": 3000
+                }
+              }
+            ]
+          },
+          {
+            "id": "risks",
+            "title": "What to watch",
+            "layout": "CARDS",
+            "items": [
+              {
+                "id": "moisture",
+                "title": "Basement moisture",
+                "detail": "Raised by the last inspection.",
+                "badge": {
+                  "label": "High",
+                  "tone": "CRITICAL"
+                },
+                "entityType": "HOME_ISSUE",
+                "actions": [
+                  {
+                    "id": "plan-moisture",
+                    "label": "Plan a fix",
+                    "message": "Plan fixing the basement moisture.",
+                    "interactionType": "CONVERSATION_CONTINUE",
+                    "operationId": "HOME_ACTIONS",
+                    "style": "SECONDARY"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "next",
+            "title": "Do these first",
+            "layout": "STEPS",
+            "items": [
+              {
+                "id": "step-roof",
+                "title": "Get a roof inspection",
+                "badge": {
+                  "label": "This month",
+                  "tone": "CAUTION"
+                }
+              },
+              {
+                "id": "step-heater",
+                "title": "Flush the water heater"
+              }
+            ]
+          },
+          {
+            "id": "method",
+            "title": "How it was estimated",
+            "layout": "DISCLOSURE",
+            "summary": "Show the 2 assumptions",
+            "items": [
+              {
+                "id": "horizon",
+                "title": "5-year horizon",
+                "detail": "The run used five years."
+              },
+              {
+                "id": "inflation",
+                "title": "3% cost inflation"
+              }
+            ]
+          }
+        ]
       }
     ],
     "captureRequests": [],

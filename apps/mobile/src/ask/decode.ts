@@ -1,11 +1,12 @@
 import { decodeCaptureRequest, type CaptureForm } from './capture';
 import type { AskClarification, AskConfirmation, AskExecutionResponse, AskPresentationBlock, SuggestedNextAction } from './contracts';
 
-/** Blocks this build renders natively: the Phase 1 set plus Waves 2A and 2B. Everything else gets the update notice. */
+/** Blocks this build renders natively: the Phase 1 set plus Waves 2A, 2B and 2C. Everything else gets the update notice. */
 export const SUPPORTED_BLOCK_TYPES = [
   'SUMMARY', 'GROUPED_LIST', 'EVIDENCE', 'EMPTY_STATE', 'ERROR_STATE', 'BOUNDARY',
   'METRIC_ROW', 'ASSUMPTIONS', 'LIMITATION', 'CAPABILITY_LIST', 'RELATED_RECORDS', 'OUTPUT_ARTIFACTS',
   'TABLE', 'TIMELINE', 'TASK_GUIDE', 'WORKFLOW_PROGRESS', 'PROGRESS', 'PRIORITY_LIST', 'ENVIRONMENT_REPORT',
+  'COMPARISON', 'SCENARIO_COMPARISON', 'LIFESPAN', 'TREND_CHART', 'INSIGHT_BOARD',
 ] as const;
 export type SupportedBlockType = (typeof SUPPORTED_BLOCK_TYPES)[number];
 export type SupportedBlock = Extract<AskPresentationBlock, { type: SupportedBlockType }>;
@@ -82,6 +83,18 @@ const VALID: Record<SupportedBlockType, (b: Record<string, unknown>) => boolean>
   PROGRESS: b => str(b.title) && num(b.percent) && str(b.basis),
   PRIORITY_LIST: b => str(b.title) && arr(b.items) && b.items.every(i => isObject(i) && str(i.homeActionId) && str(i.title) && str(i.consumerPriority)),
   ENVIRONMENT_REPORT: b => str(b.title) && str(b.summary),
+  COMPARISON: b => str(b.title) && arr(b.options)
+    && b.options.every(o => isObject(o) && str(o.id) && str(o.label) && arr(o.attributes) && o.attributes.every(a => isObject(a) && str(a.label) && str(a.value))),
+  SCENARIO_COMPARISON: b => str(b.title) && str(b.comparisonDirection) && isObject(b.baseline) && str(b.baseline.verdict) && arr(b.baseline.reasonCodes)
+    && isObject(b.scenario) && str(b.scenario.label) && str(b.scenario.verdict) && arr(b.scenario.reasonCodes) && arr(b.scenario.assumptions),
+  LIFESPAN: b => str(b.title) && str(b.basis) && arr(b.items)
+    && b.items.every(i => isObject(i) && str(i.id) && str(i.label) && num(i.ageYears) && isObject(i.typicalLifeYears)
+      && num(i.typicalLifeYears.min) && num(i.typicalLifeYears.max) && str(i.statusLabel)),
+  // Every series must have one value per category, or the chart would draw points that are not there.
+  TREND_CHART: b => str(b.title) && str(b.basis) && strings(b.categories) && arr(b.series) && b.series.length > 0
+    && b.series.every(s => isObject(s) && str(s.id) && str(s.label) && arr(s.values) && s.values.every(num) && s.values.length === (b.categories as unknown[]).length),
+  INSIGHT_BOARD: b => str(b.title) && arr(b.sections)
+    && b.sections.every(s => isObject(s) && str(s.id) && str(s.title) && str(s.layout) && arr(s.items) && s.items.every(i => isObject(i) && str(i.id) && str(i.title))),
 };
 
 const validClarification = (c: unknown): c is AskClarification =>

@@ -7,12 +7,13 @@ import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
 } from '../journeys';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
 } from '../decode';
 
-type Block<T extends SupportedBlock['type']> = Extract<SupportedBlock, { type: T }>;
+export type Block<T extends SupportedBlock['type']> = Extract<SupportedBlock, { type: T }>;
 
 export interface BlockProps {
   /** Sends a new Ask message (a follow-up, a workflow button, a row action) with its declared context. */
@@ -34,7 +35,7 @@ const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
   INTAKE: 'Not available here',
 };
 
-function ActionButton({ label, support, primary, busy, onAsk }: { label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'] }) {
+export function ActionButton({ label, support, primary, busy, onAsk }: { label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'] }) {
   const theme = useTheme();
   const openIntake = useOpenIntake();
   // Without a mounted intake sheet (never on the Ask screen) a file action says so instead of doing nothing.
@@ -60,7 +61,7 @@ function ActionButton({ label, support, primary, busy, onAsk }: { label: string;
   );
 }
 
-function Actions({ actions, ...props }: { actions?: AskAction[] } & BlockProps) {
+export function Actions({ actions, ...props }: { actions?: AskAction[] } & BlockProps) {
   if (!actions?.length) return null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   return (
@@ -73,7 +74,7 @@ function Actions({ actions, ...props }: { actions?: AskAction[] } & BlockProps) 
   );
 }
 
-function Card({ theme, accent, children, label }: { theme: Theme; accent?: string; children: React.ReactNode; label?: string }) {
+export function Card({ theme, accent, children, label }: { theme: Theme; accent?: string; children: React.ReactNode; label?: string }) {
   return (
     <View accessible={false} accessibilityLabel={label} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderLeftColor: accent ?? theme.border }]}>
       {children}
@@ -81,7 +82,7 @@ function Card({ theme, accent, children, label }: { theme: Theme; accent?: strin
   );
 }
 
-function Heading({ children, theme }: { children: string; theme: Theme }) {
+export function Heading({ children, theme }: { children: string; theme: Theme }) {
   return <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{children}</Text>;
 }
 
@@ -405,6 +406,11 @@ export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?
     case 'PROGRESS': return <ProgressBlock block={block} {...props} />;
     case 'PRIORITY_LIST': return <PriorityListBlock block={block} {...props} />;
     case 'ENVIRONMENT_REPORT': return <EnvironmentReportBlock block={block} {...props} />;
+    case 'COMPARISON': return <ComparisonBlock block={block} {...props} />;
+    case 'SCENARIO_COMPARISON': return <ScenarioComparisonBlock block={block} {...props} />;
+    case 'LIFESPAN': return <LifespanBlock block={block} {...props} />;
+    case 'TREND_CHART': return <TrendChartBlock block={block} {...props} />;
+    case 'INSIGHT_BOARD': return <InsightBoardBlock block={block} {...props} />;
   }
 }
 
@@ -413,7 +419,7 @@ export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?
 type AnyItemAction = Parameters<typeof itemActionSupport>[0];
 
 /** Row buttons for any record-shaped item (timeline entries, next steps, environment rows), as on the web. */
-function ItemActions({ actions, item, ...props }: { actions?: AnyItemAction[]; item: { id: string; entityType?: string | null } } & BlockProps) {
+export function ItemActions({ actions, item, ...props }: { actions?: AnyItemAction[]; item: { id: string; entityType?: string | null } } & BlockProps) {
   const shown = (actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
   if (!shown.length) return null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
@@ -427,7 +433,7 @@ function ItemActions({ actions, item, ...props }: { actions?: AnyItemAction[]; i
   );
 }
 
-function Fact({ label, value, theme }: { label: string; value: string; theme: Theme }) {
+export function Fact({ label, value, theme }: { label: string; value: string; theme: Theme }) {
   return (
     <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.fact}>
       <Text style={[styles.small, { color: theme.muted }]}>{label}</Text>

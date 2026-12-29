@@ -3,7 +3,7 @@
   "summary": {
     "operations": 234,
     "excluded": 0,
-    "rendererReady": 215,
+    "rendererReady": 223,
     "usable": 0,
     "usablePercent": 0
   },
@@ -11,21 +11,26 @@
     "ASSUMPTIONS",
     "BOUNDARY",
     "CAPABILITY_LIST",
+    "COMPARISON",
     "EMPTY_STATE",
     "ENVIRONMENT_REPORT",
     "ERROR_STATE",
     "EVIDENCE",
     "GROUPED_LIST",
+    "INSIGHT_BOARD",
+    "LIFESPAN",
     "LIMITATION",
     "METRIC_ROW",
     "OUTPUT_ARTIFACTS",
     "PRIORITY_LIST",
     "PROGRESS",
     "RELATED_RECORDS",
+    "SCENARIO_COMPARISON",
     "SUMMARY",
     "TABLE",
     "TASK_GUIDE",
     "TIMELINE",
+    "TREND_CHART",
     "WORKFLOW_PROGRESS"
   ],
   "operations": [
@@ -40,10 +45,8 @@
         "LIMITATION",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "LIFESPAN"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -65,10 +68,8 @@
         "TABLE",
         "TREND_CHART"
       ],
-      "missingBlockTypes": [
-        "TREND_CHART"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -906,10 +907,8 @@
         "GROUPED_LIST",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "COMPARISON"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -1230,10 +1229,8 @@
         "METRIC_ROW",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "INSIGHT_BOARD"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2217,10 +2214,8 @@
         "GROUPED_LIST",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "COMPARISON"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2424,8 +2419,7 @@
         "SUMMARY"
       ],
       "missingBlockTypes": [
-        "PREFERENCE_REFERENCE",
-        "SCENARIO_COMPARISON"
+        "PREFERENCE_REFERENCE"
       ],
       "rendererReady": false,
       "verified": {
@@ -3836,10 +3830,8 @@
         "SUMMARY",
         "TABLE"
       ],
-      "missingBlockTypes": [
-        "COMPARISON"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -3903,9 +3895,7 @@
         "WORKFLOW_PROGRESS"
       ],
       "missingBlockTypes": [
-        "COMPARISON",
-        "MONITOR",
-        "TREND_CHART"
+        "MONITOR"
       ],
       "rendererReady": false,
       "verified": {
@@ -3927,10 +3917,8 @@
         "TABLE",
         "WORKFLOW_PROGRESS"
       ],
-      "missingBlockTypes": [
-        "COMPARISON"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -3991,10 +3979,8 @@
         "PROGRESS",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "COMPARISON"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -4290,7 +4276,6 @@
         "WHY_NOW"
       ],
       "missingBlockTypes": [
-        "COMPARISON",
         "DECISION_PROGRESS",
         "WHY_NOW"
       ],

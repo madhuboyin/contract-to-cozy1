@@ -221,7 +221,43 @@ contract-to-cozy/
   - *Differences from the web.* The web keeps the opened journey in the result's view state across a reload; mobile does not keep it, and a reopened conversation shows the list. The web layout leaves out the SECONDARY "add a missing detail" actions; mobile shows them with the current step.
   - *No backend change.* Fixtures `journeyList` and `journeyWorkspace` are validated by `mobileAskFixtures.test.js` (25/25).
   - *Evidence.* 193 Jest tests (`journeys.test.tsx` 5, two more in `conversation.test.tsx`), plus `tsc`, `expo install --check` and the iOS and Android bundles. Nothing has run against a real backend or a device.
-- *Wave 2B status.* The planned slices are all built. What is left: dismiss/remind-later and the other 14 cards.
+- *Wave 2B status.* The planned slices are all built. Dismiss/remind-later is still open.
+- *Wave 2C (2026-12-29): comparisons, charts and lifespan.* These five blocks follow their web renderers. The cards are in `src/ask/blocks/Wave2C.tsx`; the rules are in `src/ask/blocks/wave2cRules.ts`, each one a port of its web helper. 24 of 33 block types now render natively.
+  - *COMPARISON* (refinance, coverage, upgrades, sell/hold/rent, quotes, permit readiness):
+    - One card per option, in a horizontal snap-scroll strip.
+    - Each card shows the option's badges (their basis is the accessibility hint), its summary, its attributes and its own actions.
+    - A value is marked "Leads" only where the server set `leading`. The "At a glance" lines come from those marks alone (web `comparisonLeaders`), so the phone never ranks options itself.
+    - The option `amount` is not shown, matching the web.
+  - *SCENARIO_COMPARISON* (HVAC repair or replace): the direction sentence, the current and what-if verdicts with up to four reasons each, the scenario's assumptions, and its actions.
+  - *LIFESPAN* (appliance failure risk):
+    - One bar per item on a shared year scale (`lifespanScaleMax`), furthest through its life first (`lifespanOrder`): the age fill, the dashed typical-life band and an age marker.
+    - The status label is the server's.
+    - Items with no age are listed with their "add the year" actions.
+    - The "Showing X of Y." note follows the web `collectionNote`.
+  - *TREND_CHART* (refinance rate history, break-even):
+    - Drawn with `react-native-svg` (15.16.0, Expo-pinned; new dependency). The value range and mapping are the web's: FIT pads by 12%, ZERO keeps zero in view.
+    - Drawn on the chart: the series, area fills, ticks, category labels, opportunity windows, reference lines, markers and highlights.
+    - Below the chart: a legend with each series' last value. A reference line outside the range is said in words.
+    - The rate-history chart keeps the web's "Both rates / 30-year / 15-year" switch.
+    - Screen readers hear the web's summary sentence. "Show the numbers" lists every value.
+    - Chart range actions (e.g. "Last 52 weeks") are ordinary Ask actions.
+  - *INSIGHT_BOARD* (do-nothing simulator): each section in its declared layout:
+    - BARS: range bars scaled to the section's largest maximum, at least 4% wide;
+    - CARDS: tone-accented cards with their actions;
+    - STEPS: numbered steps;
+    - DISCLOSURE: collapsed until opened.
+  - *The decoder* checks each new block's shape. A trend chart whose series do not have one value per category is treated as unknown (update notice) instead of being drawn wrong.
+  - *Differences from the web:*
+    - Tap or drag on any chart to read a point's values; the web inspects only the rate-history chart, by hover.
+    - The web's Auto/Card strip/Table choice for comparisons, and its Sell/Hold/Rent path visuals (which parse currency strings on the client), are not carried over: the strip is the phone layout, and every value shown is the server's.
+    - The web rebuilds a missing rate-history chart from the rate table for older servers. The current producer always sends the chart when there are two or more points, so mobile does not.
+    - The web's id-specific SUMMARY cards for refinance, ownership costs, break-even and the like render as the generic summary on mobile; their content is the same.
+  - *Coverage.* The manifest was regenerated: 223 of 234 operations are renderer-ready (was 215). What is still missing is Wave 2D's types (DECISION_PROGRESS, WHY_NOW, PREFERENCE_REFERENCE, OUTCOME_SUMMARY, RECOMMENDATION_CHANGE, MONITOR, CHANGE_SUMMARY). The "newer server" fixture now uses MONITOR as its unknown block.
+  - *Evidence:*
+    - 202 Jest tests, including 9 in `wave2c.test.tsx`;
+    - fixtures `refinanceComparison`, `hvacScenario`, `applianceLifespan`, `rateHistoryChart`, `breakEvenChart` and `doNothingBoard`, validated by `mobileAskFixtures.test.js` (31/31);
+    - `tsc`, `expo install --check`, and the iOS and Android bundles.
+    Nothing has run against a real backend or a device; the SVG chart has not been seen on a screen.
 - *Earlier review fixes.* an action in flight on an answer blocks a second tap synchronously (a same-tick double tap could otherwise let the second intent's conflict overwrite the first's result), and a capability that is not ready shows its reason instead of a launch button. Optional editable confirmation fields cannot be cleared from either client: `EditAskConfirmationSchema` requires a non-empty value.
 
 #### A. Target Coverage of All 33 `AskBlock` Types (`apps/frontend/src/features/ask/types.ts:130-220`)
