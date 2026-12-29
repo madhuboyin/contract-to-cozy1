@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AuthTemplate from '@/components/auth/AuthTemplate';
+import ResendVerificationEmail from '@/components/auth/ResendVerificationEmail';
 import { api } from '@/lib/api/client';
 
 type VerificationState = 'verifying' | 'success' | 'error';
@@ -57,6 +58,15 @@ export default function VerifyEmailPage() {
 
           {state === 'error' ? (
             <Link
+              href="/login"
+              className="inline-flex rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Back to sign in
+            </Link>
+          ) : null}
+
+          {state === 'error' ? (
+            <Link
               href="/signup"
               className="inline-flex rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
@@ -64,6 +74,13 @@ export default function VerifyEmailPage() {
             </Link>
           ) : null}
         </div>
+
+        {state === 'error' ? (
+          <div className="mt-6 border-t border-slate-200 pt-5">
+            <p className="mb-3 text-sm text-slate-700">Need a new link? Enter your email and we&apos;ll send another.</p>
+            <ResendVerificationEmail />
+          </div>
+        ) : null}
       </div>
     </AuthTemplate>
   );

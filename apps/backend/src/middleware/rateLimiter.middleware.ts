@@ -7,6 +7,7 @@ import { getAccessTokenFromRequest } from '../utils/authCookies.util';
 import { redis } from '../lib/redis';
 import { logger } from '../lib/logger';
 import { apiRateLimitRejectionsTotal } from '../lib/metrics';
+import { VERIFICATION_RESEND_PER_EMAIL_PER_HOUR, VERIFICATION_RESEND_PER_IP_PER_HOUR, normalizeEmailForLimit } from '../utils/verificationResend';
 
 /**
  * Redis-backed rate-limit store.
@@ -495,3 +496,25 @@ export function mobileAuthLimiter(scope: string, identity?: (req: Request) => st
     message: apiRateLimitMessage, standardHeaders: true, legacyHeaders: false,
   });
 }
+
+// Public verification resend: separate buckets per IP and per normalized email, so the existing
+// strict limiter shared by forgot-password and change-password is not consumed.
+const verificationResendWindowMs = 60 * 60 * 1000;
+const verificationResendMessage = {
+  success: false,
+  error: { message: 'Too many attempts, please try again later', code: 'RATE_LIMIT_EXCEEDED' },
+};
+export const verificationResendIpLimiter = rateLimit({
+  windowMs: verificationResendWindowMs,
+  max: VERIFICATION_RESEND_PER_IP_PER_HOUR,
+  keyGenerator: req => ipKeyGenerator(req.ip ?? req.socket?.remoteAddress ?? 'unknown'),
+  store: new RedisRateLimitStore('verify-resend-ip', verificationResendWindowMs),
+  message: verificationResendMessage, standardHeaders: true, legacyHeaders: false,
+});
+export const verificationResendEmailLimiter = rateLimit({
+  windowMs: verificationResendWindowMs,
+  max: VERIFICATION_RESEND_PER_EMAIL_PER_HOUR,
+  keyGenerator: req => hashTokenForRateLimit(normalizeEmailForLimit(String(req.body?.email ?? ''))),
+  store: new RedisRateLimitStore('verify-resend-email', verificationResendWindowMs),
+  message: verificationResendMessage, standardHeaders: true, legacyHeaders: false,
+});

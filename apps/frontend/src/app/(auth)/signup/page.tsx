@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { KeyRound, Mail, User } from 'lucide-react';
 
 import AuthTemplate from '@/components/auth/AuthTemplate';
+import ResendVerificationEmail from '@/components/auth/ResendVerificationEmail';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -143,6 +144,8 @@ export default function SignupPage() {
           .
         </div>
       ) : null}
+
+      {registrationMessage ? <ResendVerificationEmail email={formData.email} className="mb-4" /> : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

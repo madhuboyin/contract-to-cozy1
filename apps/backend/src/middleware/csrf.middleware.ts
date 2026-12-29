@@ -33,6 +33,7 @@ const csrfExemptAuthPaths = new Set([
   '/auth/forgot-password',
   '/auth/reset-password',
   '/auth/verify-email',
+  '/auth/resend-verification-by-email',
   '/auth/mfa/challenge',
   '/auth/mfa/challenge/recovery',
 ]);

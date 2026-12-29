@@ -2,7 +2,12 @@ import { Router } from 'express';
 import { AuthController } from '../controllers/auth.controller';
 import { validateBody } from '../middleware/validate.middleware';
 import { authenticate, authenticateAllowUnverified } from '../middleware/auth.middleware';
-import { authRateLimiter, strictRateLimiter } from '../middleware/rateLimiter.middleware';
+import {
+  authRateLimiter,
+  strictRateLimiter,
+  verificationResendEmailLimiter,
+  verificationResendIpLimiter,
+} from '../middleware/rateLimiter.middleware';
 import {
   registerSchema,
   loginSchema,
@@ -346,6 +351,43 @@ router.post(
   authenticateAllowUnverified,
   strictRateLimiter,
   authController.resendVerification.bind(authController)
+);
+
+/**
+ * @swagger
+ * /api/auth/resend-verification-by-email:
+ *   post:
+ *     summary: Request another verification email without signing in
+ *     description: >
+ *       For an account that cannot sign in until its email is verified. Always returns 202
+ *       with the same message, whether or not the account exists or needs verification.
+ *       At most one email per address per minute; never returns a token.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *     responses:
+ *       202:
+ *         description: Request accepted
+ *       400:
+ *         description: Invalid email format
+ *       429:
+ *         description: Too many requests
+ */
+router.post(
+  '/resend-verification-by-email',
+  verificationResendIpLimiter,
+  validateBody(forgotPasswordSchema),
+  verificationResendEmailLimiter,
+  authController.resendVerificationByEmail.bind(authController)
 );
 
 /**

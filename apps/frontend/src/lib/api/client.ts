@@ -759,6 +759,37 @@ class APIClient {
   }
 
   /**
+   * Ask for another verification email without signing in (an unverified account cannot sign in).
+   * The server answers the same way for every account; only a rate limit (429) or a server error
+   * (5xx) is surfaced.
+   */
+  async requestVerificationEmail(email: string): Promise<{ message: string }> {
+    const response = await fetch(`${this.baseURL}/api/auth/resend-verification-by-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+
+    let data: any = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (response.status === 429) {
+      throw new APIError('Too many requests. Please wait a few minutes and try again.', 429, data);
+    }
+    if (response.status >= 500) {
+      throw new APIError('Server error. Please try again later.', response.status, data);
+    }
+
+    return {
+      message: 'If your account requires verification, a verification email will be sent.',
+    };
+  }
+
+  /**
    * Reset password using token from email flow.
    */
   async resetPasswordWithToken(

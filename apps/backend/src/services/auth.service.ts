@@ -36,6 +36,13 @@ const TOS_VERSION = '2026-07-09';
 import { logger, auditLog } from '../lib/logger';
 import { securityTokenReuseTotal } from '../lib/metrics';
 import { isEmailVerificationDisabled } from '../config/appConfig';
+import { createHash } from 'crypto';
+import { redis } from '../lib/redis';
+import {
+  PUBLIC_VERIFICATION_RESEND_MESSAGE,
+  VERIFICATION_RESEND_COOLDOWN_SECONDS,
+  normalizeEmailForLimit,
+} from '../utils/verificationResend';
 
 export class AuthService {
   private buildSessionUser(user: {
@@ -657,6 +664,40 @@ export class AuthService {
    */
   async getCurrentUser(userId: string) {
     return this.getUserById(userId);
+  }
+
+  /**
+   * Public, unauthenticated resend for an account that cannot sign in until it is verified
+   * (POST /api/auth/resend-verification-by-email). Every outcome looks the same to the caller,
+   * and the work after the lookup never runs on the request path, so neither the response nor
+   * its timing reveals whether the account exists or what state it is in. Unlike the
+   * authenticated resend, it never changes the account (not even when verification is
+   * disabled) and never returns a token.
+   */
+  async requestVerificationEmailByAddress(email: string): Promise<{ message: string }> {
+    const generic = { message: PUBLIC_VERIFICATION_RESEND_MESSAGE };
+    void this.sendPendingVerification(email).catch((error: unknown) => {
+      logger.error({ err: error }, 'Public verification resend failed');
+    });
+    return generic;
+  }
+
+  private async sendPendingVerification(email: string): Promise<void> {
+    if (isEmailVerificationDisabled()) return;
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, emailVerified: true, status: true },
+    });
+    if (!user || user.emailVerified || user.status !== 'PENDING_VERIFICATION') return;
+    // Server-side cooldown: at most one delivery per address per window, silently.
+    const cooldownKey = 'auth:verify-resend:' + createHash('sha256').update(normalizeEmailForLimit(user.email)).digest('hex');
+    const claimed = await redis.set(cooldownKey, '1', 'EX', VERIFICATION_RESEND_COOLDOWN_SECONDS, 'NX');
+    if (claimed !== 'OK') return;
+    await this.enqueueVerificationDelivery(
+      { id: user.id, email: user.email },
+      generateEmailVerificationToken(user.id, user.email),
+    );
+    auditLog('AUTH_VERIFICATION_RESEND_PUBLIC', user.id, {});
   }
 
   /**

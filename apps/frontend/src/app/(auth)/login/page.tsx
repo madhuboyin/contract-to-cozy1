@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth/AuthContext';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { UserRole } from '@/types';
 import AuthTemplate from '@/components/auth/AuthTemplate';
+import ResendVerificationEmail from '@/components/auth/ResendVerificationEmail';
 
 const POST_LOGIN_TRANSITION_KEY = 'ctc.postLoginTransition';
 
@@ -24,6 +25,8 @@ export default function LoginPage() {
         : null
   );
   const [showPassword, setShowPassword] = useState(false);
+  // Set when sign-in is refused because the email is not verified yet.
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -59,6 +62,7 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setUnverifiedEmail(null);
 
     try {
       setLoading(true);
@@ -89,6 +93,11 @@ export default function LoginPage() {
       }
     } catch (err: any) {
       console.error('Login component caught network error:', err);
+      if (err?.payload?.error?.code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedEmail(formData.email);
+        setError('Verify your email address before signing in. Use the link we emailed you, or request a new one.');
+        return;
+      }
       setError(err.message || 'An unexpected error occurred.');
     } finally {
       setLoading(false);
@@ -144,6 +153,8 @@ export default function LoginPage() {
           </div>
         </div>
       )}
+
+      {unverifiedEmail ? <ResendVerificationEmail email={unverifiedEmail} className="mb-6" /> : null}
 
       {!mfaToken ? (
         <form onSubmit={handleSubmit} className="space-y-4">

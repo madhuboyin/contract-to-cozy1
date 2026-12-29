@@ -276,4 +276,19 @@ export class AuthController {
       next(error);
     }
   }
+
+  /**
+   * Public verification resend for an account that cannot sign in yet.
+   * POST /api/auth/resend-verification-by-email
+   * Always 202 with the same message, whatever the account state.
+   */
+  async resendVerificationByEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { email } = req.body as { email: string };
+      const result = await authService.requestVerificationEmailByAddress(email);
+      res.status(202).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
