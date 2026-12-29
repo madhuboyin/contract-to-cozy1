@@ -11,6 +11,7 @@ import { getAggregationContextEnvelope } from './aggregationContext/context';
 import { resolveNotificationPolicy } from './notificationPreference.service';
 import type { NotificationCategory, NotificationUrgency } from '../productFramework/notificationPolicy.contract';
 import { logger } from '../lib/logger';
+import { fanOutNativeNotification } from './nativePush/nativePushFanOut';
 
 type CreateNotificationInput = {
   userId: string;
@@ -156,6 +157,9 @@ export class NotificationService {
       attentionPriority: resolveAttentionPriority(input.metadata, policy.category, policy.urgency),
       signalSource: input.signalSource ?? input.metadata?.signalSource ?? undefined,
       notificationPolicy: policy,
+      // Mobile app Phase 0B: marks dry-run notifications so the native recovery poll never pushes them later.
+      // Present only when transport is suppressed; every other notification's metadata is unchanged.
+      ...(input.transportEnabled === false ? { outboundSuppressed: true } : {}),
     };
 
     /**
@@ -269,6 +273,25 @@ export class NotificationService {
         } catch (error) {
           logger.warn({ err: error, notificationId: notification.id, deliveryId: delivery.id }, '[NOTIFICATION] Immediate enqueue failed; pending delivery remains eligible for retry.');
         }
+      }
+    }
+
+    /**
+     * Mobile app Phase 0B: Expo push fan-out, independent of the legacy enqueue above (its rows, claims and job IDs
+     * are untouched). Dry-run (transportEnabled=false) and routine notifications are never pushed. Errors stay here.
+     */
+    if (isImportant && input.transportEnabled !== false) {
+      try {
+        await fanOutNativeNotification({
+          notificationId: notification.id,
+          userId: notification.userId,
+          createdAt: notification.createdAt,
+          propertyId: propertyId ?? null,
+          category: policy.category,
+          urgency: policy.urgency,
+        });
+      } catch (error) {
+        logger.warn({ err: error, notificationId: notification.id }, '[NOTIFICATION] Native push fan-out failed; the native poller will retry within its lookback.');
       }
     }
 

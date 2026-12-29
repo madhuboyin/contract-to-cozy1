@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'crypto';
+import { disableNativeDevicesForSession } from './pushDevice.service';
 import type { RefreshTokenSession } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { securityTokenReuseTotal } from '../lib/metrics';
@@ -110,6 +111,8 @@ export async function useMobileSession(payload: RefreshTokenPayload, raw: string
     }
     if (action === 'logout') {
       await tx.refreshTokenSession.update({ where: { id: row.id }, data: { ...clearRetry, revokedAt: now } });
+      // Phase 0B: retire only the Expo registration bound to this verified session. Never blocks the sign-out.
+      await disableNativeDevicesForSession(tx, row.userId, row.id, now);
       return { signedOut: true };
     }
     checkAccount(row.user, payload);

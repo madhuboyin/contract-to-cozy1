@@ -12,6 +12,8 @@ function loadService({ upsert, updateMany, findMany } = {}) {
   const calls = { upsert: [], updateMany: [], findMany: [] };
   const prismaMock = {
     pushDevice: {
+      // Phase 0B: the legacy path first checks the token is not an Expo registration.
+      findUnique: async () => null,
       upsert: async (args) => {
         calls.upsert.push(args);
         return (upsert ? upsert(args) : {
@@ -73,6 +75,7 @@ test('unregisterDevice soft-disables only the caller\'s active row', async () =>
     platform: 'IOS',
     token: 'apns-token-abc',
     userId: 'user-1',
+    clientFamily: null,
     disabledAt: null,
   });
   assert.ok(args.data.disabledAt instanceof Date);
@@ -93,6 +96,7 @@ test('listDevices returns only active devices as views', async () => {
 
   assert.equal(calls.findMany[0].where.userId, 'user-1');
   assert.equal(calls.findMany[0].where.disabledAt, null);
+  assert.equal(calls.findMany[0].where.clientFamily, null);
   assert.equal(devices.length, 1);
   assert.equal(devices[0].id, 'dev-1');
   assert.equal(typeof devices[0].lastSeenAt, 'string');

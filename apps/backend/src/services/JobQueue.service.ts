@@ -95,6 +95,20 @@ export const getPushNotificationQueue = createLazyQueue<PushNotificationJobPaylo
     }),
 );
 
+// Mobile app Phase 0B: Expo push. Carries only the NativePushDelivery ID; never selected by the legacy push worker.
+export interface NativePushJobPayload {
+  nativePushDeliveryId: string;
+}
+export const NATIVE_PUSH_QUEUE_NAME = 'native-push-queue';
+export const NATIVE_PUSH_JOB_NAME = 'SEND_NATIVE_PUSH';
+export const getNativePushQueue = createLazyQueue<NativePushJobPayload>(
+  () =>
+    new Queue<NativePushJobPayload>(NATIVE_PUSH_QUEUE_NAME, {
+      connection,
+      defaultJobOptions: DEFAULT_JOB_RETENTION,
+    }),
+);
+
 // SMS notification queue
 interface SmsNotificationJobPayload {
   notificationDeliveryId: string;

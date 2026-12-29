@@ -5,7 +5,11 @@ import { apiRateLimiter } from '../middleware/rateLimiter.middleware';
 import {
   registerPushDeviceSchema,
   unregisterPushDeviceSchema,
+  nativePushConsentSchema,
+  nativeRefinancePreferenceSchema,
 } from '../validators/pushDevice.validators';
+import { propertyAuthMiddleware } from '../middleware/propertyAuth.middleware';
+import { getConsent, putConsent, getRefinancePreference, putRefinancePreference } from '../controllers/nativePush.controller';
 import {
   registerPushDevice,
   unregisterPushDevice,
@@ -70,5 +74,27 @@ router.post(
 router.get('/devices', getPushDevices);
 router.post('/devices', validateBody(registerPushDeviceSchema), registerPushDevice);
 router.delete('/devices', validateBody(unregisterPushDeviceSchema), unregisterPushDevice);
+
+/**
+ * @swagger
+ * /api/push/consent:
+ *   get:
+ *     summary: Account-wide Ask Cozy app push consent (native sessions only)
+ *     tags: [Push]
+ *   put:
+ *     summary: Grant or revoke Ask Cozy app push consent ({ granted })
+ *     tags: [Push]
+ * /api/push/properties/{propertyId}/refinance-preference:
+ *   get:
+ *     summary: Ask Cozy app refinance alerts for one home (native sessions only; off by default)
+ *     tags: [Push]
+ *   put:
+ *     summary: Turn Ask Cozy app refinance alerts on or off for one home
+ *     tags: [Push]
+ */
+router.get('/consent', getConsent);
+router.put('/consent', validateBody(nativePushConsentSchema), putConsent);
+router.get('/properties/:propertyId/refinance-preference', propertyAuthMiddleware, getRefinancePreference);
+router.put('/properties/:propertyId/refinance-preference', propertyAuthMiddleware, validateBody(nativeRefinancePreferenceSchema), putRefinancePreference);
 
 export default router;

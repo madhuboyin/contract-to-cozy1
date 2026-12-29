@@ -2,7 +2,7 @@
 
 > **Document Class:** Target-Architecture & Implementation Plan (`docs/architecture/`)
 > **Audit Standard:** Verified against [`docs/architecture/AUDIT_METHODOLOGY.md`](./AUDIT_METHODOLOGY.md)
-> **Status:** v8.2 — Phase 0A implemented in source. See the [Phase 0A API and recovery reference](../../apps/mobile/README.md). Database application, runtime integration checks, Phase 0B and the Expo client remain separate.
+> **Status:** v8.2 — Phase 0A implemented in source. See the [Phase 0A API and recovery reference](../../apps/mobile/README.md). Phases 1 and 2 and the Phase 0B server side (2026-12-29, see Phase 0B) are built in source. Database application, runtime integration checks, the Phase 3 push client and device verification remain.
 > **Audience:** Homeowners only. Ask is the primary surface for every home, including the first one.
 
 ---
@@ -130,6 +130,62 @@ contract-to-cozy/
 ### Phase 0B — Independent Expo registration, preferences and delivery
 
 **Dependencies.** Use the Phase 0A verified session identity. Complete these services before Phase 3 push integration. Preserve existing Swift and browser dispatch while this work proceeds.
+
+**Implementation status (2026-12-29).** Built in source; not yet applied to a database or run against APNs/FCM.
+- **Schema** (`schema.prisma`, applied by the owner with `prisma db push`):
+  - `PushDevice` gains nullable `clientFamily` (`MOBILE_NATIVE`), `registrationRevision`, `registrationStartedAt` and `registeredSessionId`. No default and no backfill.
+  - New `NativePushDelivery` table, unique on source event key and device.
+  - New `NativeRefinancePreference` table, unique on user and property, off by default.
+- **Registration** (`pushDevice.service.ts`):
+  - The family comes from `req.user.mobileSessionId`. GET, POST and DELETE on `/api/push/devices` are scoped by owner and family.
+  - These start a new registration: a new token, an owner change, a reactivation, or a row with no start time. Each one advances the revision, sets the server start time and skips the old registration's outstanding native sends.
+  - A heartbeat keeps the revision and start time and rebinds the calling session. The same session's older token is retired.
+  - A cross-family token collision returns `409 PUSH_DEVICE_FAMILY_CONFLICT` and leaves the existing row as it is, in both directions.
+  - No Swift cutover transfer is built, because the Swift app was retired unpublished (decision 1).
+  - Native logout (`useMobileSession`, inside its transaction) disables only the registrations bound to that verified session.
+- **Consent and refinance endpoints** (`nativePushSettings.service.ts`, `nativePush.controller.ts`):
+  - `GET/PUT /api/push/consent` serves native sessions only (`403 NATIVE_SESSION_REQUIRED` otherwise). It reads and writes the `ALL`/`PUSH` row, and a re-grant after revocation starts a new interval.
+  - `GET/PUT /api/push/properties/:propertyId/refinance-preference` runs behind `propertyAuthMiddleware`.
+  - Enabling refinance alerts needs account consent, an active Expo registration and that platform's transport flag (`409` with `NATIVE_PUSH_CONSENT_REQUIRED`, `NATIVE_DEVICE_REQUIRED` or `NATIVE_TRANSPORT_UNAVAILABLE`). Turning it off always works.
+  - Web notification settings, email consent and browser push are untouched. Every existing consent reader filters on `EMAIL`.
+- **Shared policy and fan-out** (`services/nativePush/nativePushPolicy.ts`, `nativePushFanOut.ts`), used by the backend and the workers. Eligibility and timing:
+  - Notifications are pushed only when non-routine.
+  - The user's PUSH preference for the category can mute, snooze or quiet a notification. Critical notifications ignore quiet hours.
+  - Savings and Benefits needs an explicit PUSH opt-in. Refinance is excluded here because it has its own path.
+  - Radar follows the decision schedule. A deferred decision is never advanced.
+  - Refinance uses the same readiness, confidence, rollout and cooldown safeguards as the web path. Its outbound gate is `WORKER_OUTBOUND_NOTIFICATIONS_ENABLED` plus `REFINANCE_PUSH_ALERTS_ENABLED`, never the web push flags. Its cooldown reads native history only.
+- **Fan-out requirements and payloads.** Every candidate requires:
+  - active consent with `consentedAt <= dueAt`;
+  - a registration with `registrationStartedAt <= dueAt`;
+  - property access;
+  - a due time inside the 24-hour lookback.
+
+  Rows are inserted conflict-safe, then a job carrying only the row ID is queued. Payloads use fixed templates and destination v1 (`ASK_HOME` with property and notification IDs; `REFINANCE_WORKSPACE` with property ID and snapshot ID). Source keys are the notification ID, or `refinance/<domainEventId>`.
+- **Fan-out points.** Each is isolated in its own try/catch:
+  - after the legacy enqueue in `NotificationService.create`, skipped for dry-run;
+  - a separate 60-second due-decision query at the end of each radar delivery tick;
+  - before the web decision in the refinance domain event handler.
+
+  Dry-run notifications are marked `outboundSuppressed: true` in metadata. That key is present only on dry-run notifications, so the recovery poll never sends them.
+- **Workers:**
+  - `lib/fcmClient.ts`: HTTP v1 client with an RS256 service-account grant, using `FCM_DELIVERY_ENABLED` and `FCM_SERVICE_ACCOUNT_JSON`.
+  - APNs payloads gain an optional `destination` key.
+  - `jobs/sendNativePush.job.ts`: atomic claim of pending, due-retry and expired-claim rows. Before sending it rechecks device, owner, revision, start time, consent, refinance preference, access, lookback and transport. Backoff runs 5 min, 15 min, 1 h, 4 h, with at most 5 attempts. A dead token disables the device only at the matching revision.
+  - `runners/nativePush.poller.ts`: every 5 minutes, and only while APNs or FCM is enabled, repairs missed fan-out over 24 hours (notifications, radar decisions, refinance events) and replays due rows.
+  - The legacy push job now also filters `clientFamily: null`. Runner `native-push-poller` owns the `native-push-queue` consumer.
+- **Evidence:**
+  - Backend: `tests/unit/nativePushPhase0B.test.js` (17).
+  - Workers: `tests/unit/nativePushDelivery.test.js` (20).
+  - Related suites pass: push device service, Phase 0A session, notification create, legacy push/SMS job, radar delivery poller, refinance alert job, domain events.
+  - `tsc` is clean for backend and workers.
+- **Not yet verified:**
+  - the database push;
+  - a real APNs or FCM send;
+  - a device tap through destination v1 (Phase 3);
+  - the byte-for-byte web settings integration test, which needs a database.
+- **Settings to configure:**
+  - Workers need `APNS_DELIVERY_ENABLED` and `APNS_*` (`APNS_BUNDLE_ID=com.contracttocozy.app`), plus `FCM_DELIVERY_ENABLED=false` until Android tokens exist.
+  - The backend reads the same two `*_DELIVERY_ENABLED` flags when someone enables refinance alerts.
 
 1. **Native push infrastructure**
    - **Android FCM delivery:** Add `apps/workers/src/lib/fcmClient.ts` mirroring `apnsClient.ts` (`FCM_DELIVERY_ENABLED`, Firebase service-account secret in workers' k8s config). Keep **`FCM_DELIVERY_ENABLED=false`** until Expo registers Android tokens. Use an independent Expo job that skips only when both native transports are disabled. Select registered Expo IOS and ANDROID devices for the enabled transports. Disable dead FCM tokens with `disabledAt` and `disabledReason`.

@@ -1366,6 +1366,17 @@ export const RUNNER_REGISTRY: RunnerRegistryEntry[] = [
     humanApprovalClass: 'NONE',
   },
   {
+    key: 'native-push-poller',
+    name: 'Ask Cozy App Push Poller',
+    description: 'Delivers Ask Cozy app (Expo) push notifications: consumes native-push-queue, replays due and expired native deliveries, and repairs missed fan-out over a 24-hour lookback. Does nothing while APNs and FCM are both disabled.',
+    impact: 'OUTBOUND',
+    customerJob: 'STAY_AHEAD',
+    defaultEnabledInBeta: true,
+    supportsDryRun: false,
+    supportsPropertyScope: false,
+    humanApprovalClass: 'NONE',
+  },
+  {
     key: 'domain-events-poller',
     name: 'Domain Events Poller',
     description: 'Processes pending/failed DomainEvent records (claims follow-ups and related cross-cutting effects).',

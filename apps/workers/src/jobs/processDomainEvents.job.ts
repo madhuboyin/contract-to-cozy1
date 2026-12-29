@@ -4,8 +4,10 @@ import { NotificationService } from '@worker-shared/services/notification.servic
 import { claimDetailUrl } from '../lib/deepLinks';
 import {
   processRefinanceTransitionAlert,
+  processNativeRefinanceTransition,
   type RefinanceAlertTransition,
 } from './refinanceTransitionAlert.job';
+import { logger } from '../lib/logger';
 import {
   processRadarPropertyReconciliationEvent,
 } from '@worker-shared/modules/homeEventRadar/services/radarPropertyReconciliation.service';
@@ -45,6 +47,7 @@ export interface ProcessDomainEventsDeps {
   prisma: Pick<typeof prisma, 'notification' | 'domainEvent' | 'intelligenceRecomputeRun' | 'intelligenceRecomputeTarget'>;
   notificationService: Pick<typeof NotificationService, 'create'>;
   refinanceTransitionAlert?: typeof processRefinanceTransitionAlert;
+  nativeRefinanceTransition?: typeof processNativeRefinanceTransition;
   radarPropertyReconciliation?: typeof processRadarPropertyReconciliationEvent;
   recomputeRequested?: typeof processRecomputeRequestedEvent;
   recomputeRetryRequested?: typeof processRecomputeRetryRequestedEvent;
@@ -61,6 +64,7 @@ const defaultDeps: ProcessDomainEventsDeps = {
   prisma,
   notificationService: NotificationService,
   refinanceTransitionAlert: processRefinanceTransitionAlert,
+  nativeRefinanceTransition: processNativeRefinanceTransition,
   radarPropertyReconciliation: processRadarPropertyReconciliationEvent,
   recomputeRequested: processRecomputeRequestedEvent,
   recomputeRetryRequested: processRecomputeRetryRequestedEvent,
@@ -251,6 +255,22 @@ async function handleRefinanceTransition(
 
   // CLOSED updates the canonical Home projection silently. OPEN and material
   // UPDATE transitions may enter the separately gated external-alert policy.
+  // Mobile app Phase 0B: the Expo alert is evaluated first and on its own, so the web path's early returns never
+  // decide it, and its errors never change the web outcome (the native recovery poll retries it).
+  if (expectedTransition !== 'CLOSED' && deps.nativeRefinanceTransition) {
+    try {
+      await deps.nativeRefinanceTransition({
+        domainEventId: ev.id,
+        propertyId,
+        snapshotId,
+        transitionType: expectedTransition as RefinanceAlertTransition,
+        materialChangeReasons: Array.isArray(ev.payload?.materialChangeReasons) ? ev.payload.materialChangeReasons : [],
+        eventAt: ev.createdAt instanceof Date ? ev.createdAt : new Date(),
+      });
+    } catch (error) {
+      logger.warn({ err: error, domainEventId: ev.id }, '[DOMAIN-EVENTS] Native refinance fan-out failed; left to the native poller');
+    }
+  }
   if (expectedTransition !== 'CLOSED' && deps.refinanceTransitionAlert) {
     return deps.refinanceTransitionAlert({
       domainEventId: ev.id,

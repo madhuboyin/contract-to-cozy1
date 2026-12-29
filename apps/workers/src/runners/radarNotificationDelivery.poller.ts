@@ -2,6 +2,9 @@ import { Queue } from 'bullmq';
 import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
 import { DEFAULT_JOB_RETENTION } from '@worker-shared/config/queueDefaults';
+import { fanOutNativeRadarDecision } from '@worker-shared/services/nativePush/nativePushFanOut';
+import { isApnsDeliveryEnabled } from '../lib/apnsClient';
+import { isFcmDeliveryEnabled } from '../lib/fcmClient';
 
 type DeliveryQueue = {
   add(name: string, data: unknown, opts?: unknown): Promise<unknown>;
@@ -30,6 +33,12 @@ export async function radarNotificationDeliveryTick(input: {
   now?: Date;
   batchSize: number;
   pushTransportEnabled?: boolean;
+  /**
+   * Mobile app Phase 0B: Expo fan-out for decisions that just became due. Runs after the legacy loop on its own
+   * query (it does not depend on pending web rows, web push flags or the claims above) and its errors never change
+   * the legacy result. The native poller repairs anything missed over 24 hours.
+   */
+  nativeFanOut?: (now: Date) => Promise<void>;
 }): Promise<RadarNotificationDeliveryTickResult> {
   const db = input.db ?? prisma as any;
   const now = input.now ?? new Date();
@@ -128,7 +137,39 @@ export async function radarNotificationDeliveryTick(input: {
       }
     }
   }
+  if (input.nativeFanOut) {
+    try {
+      await input.nativeFanOut(now);
+    } catch (error) {
+      logger.warn({ err: error }, '[RADAR-NOTIFICATION] Native fan-out failed; left to the native poller');
+    }
+  }
   return result;
+}
+
+/** Decisions due within this window are fanned out on every radar tick; the native poller covers the rest. */
+export const RADAR_NATIVE_FANOUT_WINDOW_MS = 60_000;
+
+export async function fanOutDueRadarDecisionsToNative(now: Date, db: any = prisma, fanOut = fanOutNativeRadarDecision): Promise<number> {
+  const since = new Date(now.getTime() - RADAR_NATIVE_FANOUT_WINDOW_MS);
+  const decisions = await db.propertyRadarNotificationDecision.findMany({
+    where: {
+      notificationId: { not: null },
+      OR: [
+        { outcome: 'immediate', evaluatedAt: { gte: since, lte: now } },
+        { outcome: 'deferred', deferredUntil: { gte: since, lte: now } },
+      ],
+    },
+    select: { id: true, userId: true, propertyId: true, notificationId: true, outcome: true, evaluatedAt: true, deferredUntil: true },
+    orderBy: [{ evaluatedAt: 'asc' }, { id: 'asc' }],
+    take: 200,
+  });
+  let queued = 0;
+  for (const decision of decisions) {
+    const outcome = await fanOut(decision);
+    if (outcome.status === 'QUEUED') queued += outcome.created;
+  }
+  return queued;
 }
 
 export function startRadarNotificationDeliveryPoller(options: {
@@ -158,6 +199,10 @@ export function startRadarNotificationDeliveryPoller(options: {
         pushQueue,
         batchSize,
         pushTransportEnabled: options.pushTransportEnabled,
+        nativeFanOut: async (now) => {
+          if (!isApnsDeliveryEnabled() && !isFcmDeliveryEnabled()) return;
+          await fanOutDueRadarDecisionsToNative(now);
+        },
       });
       if (result.examined > 0) {
         logger.info(

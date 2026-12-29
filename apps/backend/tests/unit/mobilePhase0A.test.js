@@ -21,6 +21,9 @@ const prisma = {
   $transaction: work => work(prisma),
   $queryRaw: async () => [],
   user: { findUnique: async () => user },
+  // Phase 0B: logout retires the Expo registration bound to the session (none in these tests).
+  pushDevice: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
+  nativePushDelivery: { updateMany: async () => ({ count: 0 }) },
   refreshTokenSession: {
     create: async ({ data }) => sessions.set(data.id, data),
     findUnique: async ({ where }) => ({ ...sessions.get(where.id), user }),

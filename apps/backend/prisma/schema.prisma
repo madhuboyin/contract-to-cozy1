@@ -2468,6 +2468,8 @@ model User {
   canonicalNotificationPreferences NotificationPreference[]
   pushSubscriptions                PushSubscription[]
   pushDevices                      PushDevice[]
+  nativePushDeliveries             NativePushDelivery[]
+  nativeRefinancePreferences       NativeRefinancePreference[]
   notificationOutcomes             NotificationOutcome[]
   notificationChannelConsents      NotificationChannelConsent[]
   favorites                        Favorite[]
@@ -4298,6 +4300,7 @@ model Property {
   askSessions              AskSession[]
   askExecutions            AskExecution[]
   askSuggestedActionLifecycles AskSuggestedActionLifecycle[]
+  nativeRefinancePreferences NativeRefinancePreference[]
   refinanceRateMonitors    RefinanceRateMonitor[]
 
   inventoryOcrSessions     InventoryOcrSession[]
@@ -8135,17 +8138,101 @@ model PushDevice {
   lastSeenAt     DateTime           @default(now())
   disabledAt     DateTime?
   disabledReason String?
+  // Mobile app Phase 0B. Null for every legacy registration (no default, no backfill); only a verified Expo session
+  // writes MOBILE_NATIVE. The revision changes on owner change, reactivation or token replacement, so a stale job or
+  // provider result can never act on a device that has since been reassigned. registrationStartedAt is the server
+  // time of that change (heartbeats keep it), and registeredSessionId binds the registration to the native session
+  // that made it: logging out of that session disables it, and a newer session's re-registration rebinds it.
+  clientFamily          PushClientFamily?
+  registrationRevision  Int?
+  registrationStartedAt DateTime?
+  registeredSessionId   String?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nativePushDeliveries NativePushDelivery[]
 
   @@unique([platform, token])
   @@index([userId, disabledAt])
+  @@index([userId, clientFamily, disabledAt])
+  @@index([registeredSessionId])
   @@map("push_devices")
 }
 
 enum PushDevicePlatform {
   IOS
   ANDROID
+}
+
+enum PushClientFamily {
+  MOBILE_NATIVE
+}
+
+enum NativePushDeliveryStatus {
+  PENDING
+  CLAIMED
+  SENT
+  FAILED
+  SKIPPED
+}
+
+// One native (Expo app) push per source event and device. Kept apart from NotificationDelivery, whose
+// notification/channel uniqueness, claims and retries stay exactly as they are for web and email. The source key is
+// the notification ID for notification-backed sends, or a namespaced domain event key (refinance/<domainEventId>).
+// The payload holds only a fixed lock-screen template and a versioned destination; never event text or amounts.
+model NativePushDelivery {
+  id                   String                   @id @default(uuid())
+  sourceEventKey       String
+  notificationId       String?
+  pushDeviceId         String
+  registrationRevision Int
+  userId               String
+  propertyId           String?
+  category             String
+  templateKey          String
+  destination          Json
+  status               NativePushDeliveryStatus @default(PENDING)
+  attempts             Int                      @default(0)
+  dueAt                DateTime
+  nextAttemptAt        DateTime                 @default(now())
+  claimedAt            DateTime?
+  sentAt               DateTime?
+  providerMessageId    String?
+  failureReason        String?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  pushDevice PushDevice @relation(fields: [pushDeviceId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceEventKey, pushDeviceId])
+  @@index([status, nextAttemptAt])
+  @@index([status, claimedAt])
+  @@index([userId, category, propertyId, createdAt])
+  @@map("native_push_deliveries")
+}
+
+// Expo refinance alerts for one home (mobile app Phase 0B). Off by default and never derived from email or browser
+// push preferences: enabling it is its own property-level consent.
+model NativeRefinancePreference {
+  id          String                  @id @default(uuid())
+  userId      String
+  propertyId  String
+  enabled     Boolean                 @default(false)
+  consentedAt DateTime?
+  revokedAt   DateTime?
+  cadence     NotificationCadence     @default(IMMEDIATE)
+  sensitivity NotificationSensitivity @default(BALANCED)
+  quietStart  String?
+  quietEnd    String?
+  timezone    String                  @default("UTC")
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+  @@map("native_refinance_preferences")
 }
 
 model NotificationOutcome {

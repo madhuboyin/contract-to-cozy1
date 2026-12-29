@@ -13,6 +13,7 @@ import {
   type RefinanceAlertPreferenceDTO,
 } from '@worker-shared/refinanceRadar/refinanceAlertPreference.service';
 import { buildRefinanceFreshness } from '@worker-shared/refinanceRadar/refinanceFreshness';
+import { fanOutNativeRefinance, type NativeFanOutResult } from '@worker-shared/services/nativePush/nativePushFanOut';
 import {
   decideRefinanceAlertRollout,
   type RefinanceAlertRolloutDecision,
@@ -374,4 +375,42 @@ export async function processRefinanceTransitionAlert(
     return { status: 'SUPPRESSED', reason: 'NOTIFICATION_POLICY' };
   }
   return { status: 'CREATED', reason: null };
+}
+
+/**
+ * Mobile app Phase 0B: the Expo refinance alert for one validated transition. Runs before, and independently of, the
+ * browser/email decision above (whose early returns, cooldown and rows it never touches). It reads the same context
+ * (owner, confidence, input freshness) and the same recipient rollout; consent, cooldown and timing come from the
+ * Expo preference and native history only. Used by the domain event job and the native recovery poll.
+ */
+export async function processNativeRefinanceTransition(
+  input: {
+    domainEventId: string;
+    propertyId: string;
+    snapshotId: string;
+    transitionType: RefinanceAlertTransition;
+    materialChangeReasons?: string[];
+    eventAt: Date;
+  },
+  deps: { loadContext?: typeof loadContext; rollout?: typeof decideRefinanceAlertRollout; fanOut?: typeof fanOutNativeRefinance; now?: () => Date } = {},
+): Promise<NativeFanOutResult> {
+  const context = await (deps.loadContext ?? loadContext)(input.propertyId);
+  if (!context) return { status: 'SUPPRESSED', reason: 'PROPERTY_NOT_FOUND' };
+  const freshness = buildRefinanceFreshness(
+    { mortgageDataAsOf: context.mortgageDataAsOf, marketDataAsOf: context.marketDataAsOf, marketDataSource: context.marketDataSource },
+    (deps.now ?? (() => new Date()))(),
+  );
+  const rollout = (deps.rollout ?? decideRefinanceAlertRollout)(context.ownerEmail);
+  return (deps.fanOut ?? fanOutNativeRefinance)({
+    domainEventId: input.domainEventId,
+    propertyId: input.propertyId,
+    snapshotId: input.snapshotId,
+    ownerUserId: context.ownerUserId,
+    eventAt: input.eventAt,
+    transitionType: input.transitionType === 'UPDATE' ? 'UPDATE' : 'OPEN',
+    materialChangeReasons: input.materialChangeReasons ?? [],
+    confidenceLevel: context.confidenceLevel,
+    alertReadiness: freshness.alertReadiness,
+    rolloutAllowed: rollout.allowed,
+  });
 }

@@ -154,6 +154,8 @@ export async function sendPushNotificationJob(
             userId: delivery.notification.userId,
             platform: 'IOS',
             disabledAt: null,
+            // Mobile app Phase 0B: Expo registrations are delivered only by the native push job.
+            clientFamily: null,
           },
           select: { id: true, token: true },
         })

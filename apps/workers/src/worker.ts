@@ -28,6 +28,8 @@ import { runMaterialSpecExportCleanup, stopMaterialSpecExportCleanup } from './r
 import { startDomainEventsPoller } from './runners/domainEvents.poller';
 import { startHighPriorityEmailEnqueuePoller } from './runners/highPriorityEmailEnqueue.poller';
 import { startRadarNotificationDeliveryPoller } from './runners/radarNotificationDelivery.poller';
+import { startNativePushPoller } from './runners/nativePush.poller';
+import { sendNativePushJob } from './jobs/sendNativePush.job';
 import { startClaimFollowUpDuePoller } from './runners/claimFollowUpDue.poller';
 import { alertOnJobFailure } from './lib/jobFailureAlert';
 import { initCronRunHistory, recordCronRun } from './lib/cronRunHistory';
@@ -1301,6 +1303,26 @@ if (runnerAllowed('radar-notification-delivery-poller')) {
   );
 }
 
+// Mobile app Phase 0B: Expo push. The consumer and the poller start together; both do nothing while APNs and FCM are
+// both disabled (APNS_DELIVERY_ENABLED / FCM_DELIVERY_ENABLED plus their credentials and outbound notifications).
+if (runnerAllowed('native-push-poller')) {
+  const nativePushWorker = new Worker(
+    'native-push-queue',
+    async (job) => {
+      if (job.name !== 'SEND_NATIVE_PUSH') throw new Error(`[NATIVE-PUSH] Unknown job name: ${job.name}`);
+      await sendNativePushJob(job.data.nativePushDeliveryId);
+    },
+    { connection: redisConnection },
+  );
+  nativePushWorker.on('failed', (job, err) => {
+    logger.error({ err }, `[NATIVE-PUSH] delivery ${job?.data?.nativePushDeliveryId} failed`);
+    void alertOnJobFailure('native-push-queue', job, err);
+  });
+  registerShutdownHandler('nativePushWorker', () => nativePushWorker.close());
+  const stopNativePushPoller = startNativePushPoller({ redisConnection });
+  registerShutdownHandler('native-push-poller', stopNativePushPoller);
+}
+
 if (runnerAllowed('domain-events-poller')) {
   const stopDomainEventsPoller = startDomainEventsPoller({
     intervalMs: 30_000,
@@ -1780,6 +1802,7 @@ const KNOWN_QUEUE_NAMES = new Set<string>([
   PROPERTY_ENRICHMENT_QUEUE_NAME,
   'email-notification-queue',
   'push-notification-queue',
+  'native-push-queue',
   'sms-notification-queue',
   RECALL_QUEUE_NAME,
   DIY_AI_GUIDE_QUEUE,

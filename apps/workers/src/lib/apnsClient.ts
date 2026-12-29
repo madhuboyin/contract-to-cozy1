@@ -21,6 +21,8 @@ export interface ApnsAlertPayload {
   title: string;
   body: string;
   url?: string;
+  /** Mobile app Phase 0B: the versioned Expo destination, sent as a top-level custom key. */
+  destination?: Record<string, unknown>;
 }
 
 export type ApnsSendResult =
@@ -116,6 +118,7 @@ export async function sendApnsNotification(
   const body = JSON.stringify({
     aps: { alert: { title: payload.title, body: payload.body }, sound: 'default' },
     ...(payload.url ? { url: payload.url } : {}),
+    ...(payload.destination ? { destination: payload.destination } : {}),
   });
 
   return new Promise<ApnsSendResult>((resolve) => {

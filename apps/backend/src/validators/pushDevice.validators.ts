@@ -25,3 +25,20 @@ export const unregisterPushDeviceSchema = z.object({
 
 export type RegisterPushDeviceInput = z.infer<typeof registerPushDeviceSchema>;
 export type UnregisterPushDeviceInput = z.infer<typeof unregisterPushDeviceSchema>;
+
+// Mobile app Phase 0B: Expo push consent and the Expo refinance preference.
+export const nativePushConsentSchema = z.object({ granted: z.boolean() }).strict();
+
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'use HH:MM');
+export const nativeRefinancePreferenceSchema = z.object({
+  enabled: z.boolean(),
+  cadence: z.enum(['IMMEDIATE', 'MUTED']).optional(),
+  sensitivity: z.enum(['CONSERVATIVE', 'BALANCED', 'EARLY']).optional(),
+  quietStart: clockTime.nullable().optional(),
+  quietEnd: clockTime.nullable().optional(),
+  timezone: z.string().trim().min(1).max(64).refine((zone) => {
+    try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
+  }, 'unknown time zone').optional(),
+}).strict().refine((value) => (value.quietStart == null) === (value.quietEnd == null), {
+  message: 'quietStart and quietEnd go together',
+});
