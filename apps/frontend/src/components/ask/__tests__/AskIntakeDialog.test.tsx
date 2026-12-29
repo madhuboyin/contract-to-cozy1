@@ -526,4 +526,20 @@ describe('intake presentation', () => {
     expect(await screen.findByText('Item added to your inventory.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Read the label again' })).toBeNull();
   });
+
+  it('a label added before whose item was deleted says so, not "Rejected", shows the reading, and can be read again (browser run 2026-12-29)', async () => {
+    freshMocks();
+    const orphaned = view({ state: 'COMPLETED', kind: 'APPLIANCE_LABEL', result: null, labelDraft: { id: 'd0', status: 'CONFIRMED', itemId: null, roomId: null, rooms: [], fields: [] } });
+    let finish: (value: unknown) => void = () => undefined;
+    mocks.uploadAskIntakeFile.mockResolvedValue(ok(orphaned));
+    mocks.analyzeAskIntake.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderDialog();
+    await upload();
+    expect(await screen.findByText(/added to your inventory before, but that item has since been deleted/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Rejected\./)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the label again' }));
+    expect(await screen.findByText('Reading the label…')).toBeInTheDocument();
+    finish(ok(view({ state: 'REVIEW', kind: 'APPLIANCE_LABEL', labelDraft: { id: 'd1', status: 'DRAFT', itemId: null, roomId: null, rooms: [], fields: [{ key: 'manufacturer', label: 'Brand', value: 'Rheem', confidence: 0.9 }] } })));
+    expect(await screen.findByRole('button', { name: 'Add to inventory' })).toBeInTheDocument();
+  });
 });

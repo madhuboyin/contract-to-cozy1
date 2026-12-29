@@ -432,5 +432,10 @@ test('a rejected label that added nothing can be read again into a new draft; a 
 
   install({ record: { recordType: 'PHOTO', currentVersion: version({ mimeType: 'image/png' }) }, draft: { id: 'd0', status: 'CONFIRMED', sessionId: 's0', roomId: null }, item: { id: 'item-1' } });
   await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
-  assert.ok(!names().includes('ocr'), 'a label already added is never read again');
+  assert.ok(!names().includes('ocr'), 'a label whose item still exists is never read again');
+
+  // Browser run 2026-12-29: the label was added, then its item deleted. It is read again rather than shown as "Rejected".
+  install({ record: { recordType: 'PHOTO', currentVersion: version({ mimeType: 'image/png' }) }, draft: { id: 'd0', status: 'CONFIRMED', sessionId: 's0', roomId: null }, item: null });
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
+  assert.ok(names().includes('ocr'), 'a label whose item was deleted can be read again');
 });

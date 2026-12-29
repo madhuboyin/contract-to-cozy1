@@ -1,5 +1,23 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.630 — prod check of 1.629, and a label whose item was deleted (2026-12-29):**
+- **Prod check of 1.629 (passed):**
+  - "Scan the label instead" turns the form into "Switched to scanning the label".
+  - The previously removed dishwasher photo was read as a new file, with the form's room and name.
+  - Rejecting that draft offered "Read the label again", which opened a new draft with the room and name.
+- **Found in the check:**
+  - The water-heater photo's earlier record had been added to inventory, and that item was deleted since. Its view (draft CONFIRMED, no item, `result` null) fell through to "Rejected", with no way to read the photo again.
+  - Reading a label again showed nothing for the 10+ seconds the reader takes.
+- **Fixes:**
+  - `analyzeAskIntake` also reads again a label whose CONFIRMED draft has no inventory item left. A label whose item still exists is never read again.
+  - That view now says "This label was added to your inventory before, but that item has since been deleted", and offers "Read the label again".
+  - The dialog shows "Reading the label…" while a finished label is read again.
+- **Tests:**
+  - Backend `askIntake.test.js`: 26/26 pass, typecheck clean.
+  - Frontend intake tests: 37/37 pass. The Ask folder has the same 65 failures as before.
+  - `next build` is clean.
+  - Not checked in the browser yet.
+
 **Revision 1.629 — the same label photo is never a dead end; the add-item form says it switched to the scan (2026-12-28):** In the prod check of 1.628, both test-fixture label photos had been used before. Adding either again opened the old record, which only said "The file was removed" or "Rejected", with no way to scan that photo again. The add-item form closed for the scan read "Item not added", which looked like a failure.
 - **Removed files:** Home Records' duplicate check (`homeRecords.service.ts` `create`) no longer counts a trashed record as a copy. The same file added after removing it becomes a new record; the trashed one stays in the trash until it expires or is restored.
 - **Rejected labels:** `analyzeAskIntake` reads a label again when its draft was rejected and nothing was added, but only for an explicit `APPLIANCE_LABEL` read. The new draft is the one shown. A label that became an inventory item is never read again.
@@ -384,7 +402,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.629
+**Version:** 1.630
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

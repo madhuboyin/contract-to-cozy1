@@ -104,7 +104,8 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
     <div className="space-y-3"><p className="text-sm text-slate-800" role="status">Kept in your Home Records without being read. Nothing was added to your home.</p>
       <div className="flex flex-wrap gap-2"><button type="button" className={PRIMARY_LINK} onClick={() => askAbout(originalQuestion())}>Show it in my documents</button><button type="button" className={LINK} onClick={startOver}>Add another file</button></div></div>
   );
-  else if (view.state === 'UPLOADED' && labelScan && busy === 'READING') body = <p className="text-sm text-slate-700" role="status">Reading the label…</p>;
+  // Reading a label takes several seconds, also when a label is read again from its finished view.
+  else if ((view.state === 'UPLOADED' || view.state === 'COMPLETED') && busy === 'READING' && (labelScan || view.kind === 'APPLIANCE_LABEL')) body = <p className="text-sm text-slate-700" role="status">Reading the label…</p>;
   else if (view.state === 'UPLOADED') body = (
     <IntakeReadStep presetKind={presetKind} key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} view={view} config={config} busy={busy === 'READING' || busy === 'SAVING'}
       onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => setKept(true)} onDiscard={() => void intake.discard()} />
@@ -121,10 +122,13 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
   else if (view.state === 'REVIEW') body = <IntakeCandidates view={view} busy={busy === 'SAVING'} onReview={(id, action, value) => void intake.reviewCandidate(id, action, value)} onSupply={(fieldKey, value) => void intake.supplyDetail(fieldKey, value)} onAdd={() => void intake.addToHome()} onDiscard={() => void intake.discard()} />;
   else body = (
     <div className="space-y-3" data-intake-done>
-      <p className="text-sm text-slate-800" role="status">{view.result ? RESULT_COPY[view.result.entityType].done : 'Rejected. Nothing was added to your home. The original is still in your Home Records.'}</p>
+      {/* A label added before whose item was deleted since is not "Rejected" (browser run 2026-12-29). */}
+      <p className="text-sm text-slate-800" role="status">{view.result ? RESULT_COPY[view.result.entityType].done
+        : view.labelDraft?.status === 'CONFIRMED' ? 'This label was added to your inventory before, but that item has since been deleted. The original is still in your Home Records.'
+        : 'Rejected. Nothing was added to your home. The original is still in your Home Records.'}</p>
       <div className="flex flex-wrap gap-2">{resultQuestion && view.result && <button type="button" className={PRIMARY_LINK} onClick={() => askAbout(resultQuestion)}>Show it in my home record</button>}
         {/* A rejected label is not a dead end: the same photo, added again or reopened, can be read into a new draft (browser run 2026-12-28). */}
-        {!view.result && view.labelDraft?.status === 'DISMISSED' && <button type="button" className={PRIMARY_LINK} disabled={Boolean(busy)} onClick={() => void intake.read('APPLIANCE_LABEL', false)}>Read the label again</button>}<button type="button" className={LINK} onClick={startOver}>Add another file</button></div>
+        {!view.result && (view.labelDraft?.status === 'DISMISSED' || view.labelDraft?.status === 'CONFIRMED') && <button type="button" className={PRIMARY_LINK} disabled={Boolean(busy)} onClick={() => void intake.read('APPLIANCE_LABEL', false)}>Read the label again</button>}<button type="button" className={LINK} onClick={startOver}>Add another file</button></div>
     </div>
   );
 
