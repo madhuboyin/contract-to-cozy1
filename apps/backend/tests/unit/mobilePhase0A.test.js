@@ -1,4 +1,5 @@
 const { test } = require('node:test');
+const { EventEmitter } = require('node:events');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
 require('ts-node/register/transpile-only');
@@ -32,11 +33,25 @@ const prisma = {
     },
     create: async ({ data }) => {
       if (operations.has(data.operationId)) throw { code: 'P2002' };
+      // revisionClaim is @unique, as in the schema.
+      if (data.revisionClaim && [...operations.values()].some(r => r.revisionClaim === data.revisionClaim)) {
+        throw { code: 'P2002' };
+      }
       const row = { ...data, createdAt: new Date(), state: 'PENDING' };
       operations.set(data.operationId, row);
       return row;
     },
     update: async ({ where, data }) => Object.assign(operations.get(where.userId_operationId.operationId), data),
+    updateMany: async ({ where, data }) => {
+      let count = 0;
+      for (const row of operations.values()) {
+        if (row.revisionClaim === where.revisionClaim && row.state === where.state && row.createdAt < where.createdAt.lt) {
+          Object.assign(row, data);
+          count++;
+        }
+      }
+      return { count };
+    },
   },
   askConfirmationReceipt: { findUnique: async () => null },
   askExecution: {
@@ -222,4 +237,62 @@ test('lost confirmation response reconciles against a completed domain receipt w
   };
   assert.equal((await operationStatus('owner', operationId)).state, 'ACCEPTED');
   assert.equal(await reserveOperation(binding), null);
+});
+
+// A response sent with res.status(204).send() (postAskCaptureEvent) never goes through res.json.
+function fakeResponse() {
+  const res = new EventEmitter();
+  Object.assign(res, {
+    statusCode: 200, locals: {}, set() {},
+    status(code) { res.statusCode = code; return res; },
+    json(data) { res.body = data; res.emit('finish'); return res; },
+    send() { res.emit('finish'); return res; },
+  });
+  return res;
+}
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('a 204 response records its outcome and releases the revision claim', async () => {
+  const { revision } = await currentTarget('owner', 'execution', 'events');
+  const mobile = { userId: 'owner', mobileSessionId: 's' };
+  const request = operationId => ({ user: mobile, params: { executionId: 'events' }, method: 'POST', path: '/ask/executions/events/captures/events',
+    body: { propertyId: 'home', event: 'FIELD_FOCUSED', mobileRecovery: { version: 1, operationId, expectedRevision: revision } } });
+  for (let i = 0; i < 2; i++) {
+    const operationId = randomUUID();
+    const req = request(operationId);
+    const res = fakeResponse();
+    await new Promise((resolve, reject) => recoverAsk('execution')(req, res, err => (err ? reject(err) : resolve())));
+    res.status(204).send();
+    await settle();
+    const status = await operationStatus('owner', operationId);
+    assert.equal(status.state, 'ACCEPTED');
+    assert.equal(status.httpStatus, 204);
+  }
+  // The second event reused the unchanged revision, so the first claim must have been released.
+  assert.ok([...operations.values()].every(row => row.revisionClaim !== revision));
+});
+
+test('an abandoned reservation releases its claim once stale; a live claim still conflicts', async () => {
+  const { revision } = await currentTarget('owner', 'execution', 'abandoned');
+  const binding = operationId => ({ userId: 'owner', kind: 'execution', targetId: 'abandoned', propertyId: 'home',
+    path: 'POST /ask/executions/abandoned/feedback', body: { useful: true },
+    recovery: { version: 1, operationId, expectedRevision: revision } });
+  const live = await reserveOperation(binding(randomUUID()));
+  await assert.rejects(reserveOperation(binding(randomUUID())), { statusCode: 409 });
+  live.createdAt = new Date(Date.now() - 121_000);
+  const next = await reserveOperation(binding(randomUUID()));
+  assert.ok(next, 'the stale claim was released and the new operation reserved');
+  assert.equal(live.state, 'UNKNOWN');
+  assert.equal(live.revisionClaim, null);
+  assert.equal((await operationStatus('owner', live.operationId)).state, 'UNKNOWN');
+});
+
+test('logout of an expired native session is an idempotent no-op', async () => {
+  const pair = await createMobileSession(claims);
+  const row = sessions.get(jwt.verifyAccessToken(pair.accessToken).sessionId);
+  row.expiresAt = new Date(Date.now() - 1000);
+  assert.deepEqual(await use(pair.refreshToken, 'logout'), { signedOut: true });
+  assert.ok(row.revokedAt);
+  assert.deepEqual(await use(pair.refreshToken, 'logout'), { signedOut: true });
+  await assert.rejects(use(pair.refreshToken), { code: 'TOKEN_REVOKED' });
 });

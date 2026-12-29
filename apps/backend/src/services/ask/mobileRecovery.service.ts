@@ -9,6 +9,9 @@ import type { MobileOperationStatus, MobileRecovery, MobileRecoveryTarget } from
 const missing = () => new APIError('Operation or resource unavailable.', 404, 'ASK_MOBILE_NOT_FOUND');
 const conflict = () => new APIError('Reload the current resource before continuing.', 409, 'ASK_MOBILE_CONFLICT');
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+// A reservation still PENDING after this long is treated as abandoned (process died or the
+// connection closed before the response finished). Its outcome is reported as UNKNOWN.
+export const STALE_OPERATION_MS = 120_000;
 
 // Order-independent JSON objects, ordered arrays, exact uploaded bytes. Store the digest only.
 export function fingerprint(value: unknown): string {
@@ -94,7 +97,7 @@ export async function operationStatus(userId: string, operationId: string): Prom
       id = null;
     }
   }
-  const stale = row.state === 'PENDING' && Date.now() - row.createdAt.getTime() > 120_000;
+  const stale = row.state === 'PENDING' && Date.now() - row.createdAt.getTime() > STALE_OPERATION_MS;
   let state = stale ? 'UNKNOWN' : row.state as MobileOperationStatus['state'];
   // A committed domain receipt outranks an interrupted HTTP response. A claim alone
   // never proves completion. The normal Ask reconciliation path owns uncertain effects.
@@ -142,28 +145,41 @@ export async function reserveOperation(input: RequestBinding) {
   const propertyId = current?.propertyId ?? input.propertyId;
   await authorize(userId, propertyId, kind === 'intake');
   const resultId = file ? randomUUID() : null;
-  try {
-    const row = await prisma.mobileAskOperation.create({ data: {
-      userId, operationId, route, propertyId, fingerprint: digest, targetId, resultId,
-      revisionClaim: expectedRevision ?? null,
-    } });
-    // A different claimant can finish between our snapshot and our insert.
-    // Re-read after winning the unique claim. Keep domain CAS/confirmation checks
-    // in the actual write path for edits made by other clients.
-    if (targetId) {
-      try {
-        if ((await currentTarget(userId, kind, targetId)).revision !== expectedRevision) throw conflict();
-      } catch (error) {
-        await recordOutcome(row, error instanceof APIError ? error.statusCode : 500);
-        throw error;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const row = await prisma.mobileAskOperation.create({ data: {
+        userId, operationId, route, propertyId, fingerprint: digest, targetId, resultId,
+        revisionClaim: expectedRevision ?? null,
+      } });
+      // A different claimant can finish between our snapshot and our insert.
+      // Re-read after winning the unique claim. Keep domain CAS/confirmation checks
+      // in the actual write path for edits made by other clients.
+      if (targetId) {
+        try {
+          if ((await currentTarget(userId, kind, targetId)).revision !== expectedRevision) throw conflict();
+        } catch (error) {
+          await recordOutcome(row, error instanceof APIError ? error.statusCode : 500);
+          throw error;
+        }
       }
+      return row;
+    } catch (err) {
+      if ((err as {code?: string}).code !== 'P2002') throw err;
+      if (await existing()) return null;
+      // The revision is held by another operation. Release it only if that operation was
+      // abandoned, then try once more; a live claim is a genuine concurrent edit.
+      if (attempt === 0 && expectedRevision && await releaseStaleClaim(expectedRevision)) continue;
+      throw conflict();
     }
-    return row;
-  } catch (err) {
-    if ((err as {code?: string}).code !== 'P2002') throw err;
-    if (await existing()) return null;
-    throw conflict();
   }
+}
+
+async function releaseStaleClaim(revision: string) {
+  const released = await prisma.mobileAskOperation.updateMany({
+    where: { revisionClaim: revision, state: 'PENDING', createdAt: { lt: new Date(Date.now() - STALE_OPERATION_MS) } },
+    data: { revisionClaim: null, state: 'UNKNOWN' },
+  });
+  return released.count > 0;
 }
 
 export async function recordOutcome(row: MobileAskOperation, httpStatus: number, executionId?: string) {

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { AuthRequest } from '../types/auth.types';
 import { APIError } from './error.middleware';
+import { logger } from '../lib/logger';
 import { MobileRecoverySchema, MobileRecoveryTarget } from '../services/ask/mobileRecovery.contract';
 import { currentTarget, operationStatus, recordOutcome, reserveOperation } from '../services/ask/mobileRecovery.service';
 
@@ -63,15 +64,21 @@ export function recoverAsk(kind: MobileRecoveryTarget): RequestHandler {
       if (req.file) res.locals.mobileUploadId = row.resultId;
       // Preserve the controller's live response, including role-based redactions.
       // Only persist the receipt. A lost response is reconciled through a fresh domain read.
+      // Note the execution id if the controller returns one, but never hold or replace the response.
+      let executionId: string | undefined;
       const send = res.json;
-      res.json = function receipt(data) {
+      res.json = function noteExecution(data) {
         res.json = send;
-        const executionId = typeof data?.data?.executionId === 'string' ? data.data.executionId : undefined;
-        recordOutcome(row, res.statusCode, executionId)
-          .then(() => { send.call(res, data); })
-          .catch(next);
-        return res;
+        if (typeof data?.data?.executionId === 'string') executionId = data.data.executionId;
+        return send.call(res, data);
       };
+      // Record once the response has been sent by any method (json, send, a 204 end), which
+      // also releases the revision claim. A connection that closes before finishing leaves the
+      // row PENDING; reserveOperation releases such claims once they are stale.
+      res.once('finish', () => {
+        recordOutcome(row, res.statusCode, executionId)
+          .catch(() => logger.warn('Mobile Ask outcome could not be recorded'));
+      });
       next();
     } catch (err) { next(err); }
   };

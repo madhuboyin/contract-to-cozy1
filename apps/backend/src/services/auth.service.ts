@@ -368,7 +368,7 @@ export class AuthService {
     }
 
     // Generate access and refresh tokens
-    const issue = mobile ? (await import('./mobileSession.service')).createMobileSession : this.issueAuthTokens;
+    const issue = mobile ? (await import('./mobileSession.service')).createMobileSession : this.issueAuthTokens.bind(this);
     const { accessToken, refreshToken } = await issue({
       userId: user.id,
       email: user.email,

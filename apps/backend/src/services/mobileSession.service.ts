@@ -98,7 +98,10 @@ export async function useMobileSession(payload: RefreshTokenPayload, raw: string
       include: { user: { select: { status: true, role: true, tokenVersion: true, mfaEnabled: true, email: true } } } });
     const now = new Date();
     if (!row || row.clientType !== 'MOBILE_NATIVE' || row.userId !== payload.userId) throw revoked();
-    if (action === 'logout' && row.revokedAt) return { signedOut: true };
+    if (action === 'logout' && (row.revokedAt || row.expiresAt <= now)) {
+      if (!row.revokedAt) await tx.refreshTokenSession.update({ where: { id: row.id }, data: { ...clearRetry, revokedAt: now } });
+      return { signedOut: true };
+    }
     if (row.revokedAt || row.expiresAt <= now) throw revoked();
     const previous = incoming === row.previousTokenHash && row.retryExpiresAt && row.retryExpiresAt > now;
     if (!previous && row.tokenHash !== incoming) {
