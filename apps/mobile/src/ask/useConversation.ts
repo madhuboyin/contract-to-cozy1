@@ -201,22 +201,37 @@ export function useConversation(propertyId: string | null) {
   const markWorking = (turnId: string) => setTurns(current => current.map(t => (t.id === turnId && t.state === 'answer' ? { ...t, work: { state: 'working' } } : t)));
 
   /** Confirm, edit, answer a clarification, pick a home or cancel, on one answer. One operation ID per intent. */
+  // Answers with an action in flight. Checked synchronously: a second tap in the same tick, before the disabled
+  // state renders, would otherwise send a second intent whose conflict could overwrite the first one's result.
+  const busyTurns = useRef(new Set<string>());
+
   const act = useCallback(async (turnId: string, executionId: string, action: ExecutionAction, body: Record<string, unknown>) => {
-    const started = generation.current;
-    const operationId = randomUUID();
-    markWorking(turnId);
-    const input: ActInput = { executionId, action, operationId, body: KEYED_ACTIONS.has(action) ? { ...body, idempotencyKey: operationId } : body };
-    const outcome = await actOnExecution(api.ask, input).catch((): ActOutcome => ({ kind: 'rejected', message: 'Something went wrong. Nothing was changed.' }));
-    applyOutcome(turnId, outcome, started);
+    if (busyTurns.current.has(turnId)) return;
+    busyTurns.current.add(turnId);
+    try {
+      const started = generation.current;
+      const operationId = randomUUID();
+      markWorking(turnId);
+      const input: ActInput = { executionId, action, operationId, body: KEYED_ACTIONS.has(action) ? { ...body, idempotencyKey: operationId } : body };
+      const outcome = await actOnExecution(api.ask, input).catch((): ActOutcome => ({ kind: 'rejected', message: 'Something went wrong. Nothing was changed.' }));
+      applyOutcome(turnId, outcome, started);
+    } finally {
+      busyTurns.current.delete(turnId);
+    }
   }, [applyOutcome]);
 
   /** Look up an action whose response was lost, under its original operation ID. */
   const checkAgainAction = useCallback(async (turnId: string) => {
     const turn = turns.find(t => t.id === turnId);
-    if (!turn || turn.state !== 'answer' || !turn.retry) return;
-    const started = generation.current;
-    markWorking(turnId);
-    applyOutcome(turnId, await checkAction(api.ask, turn.retry).catch((): ActOutcome => ({ kind: 'pending', input: turn.retry! })), started);
+    if (!turn || turn.state !== 'answer' || !turn.retry || busyTurns.current.has(turnId)) return;
+    busyTurns.current.add(turnId);
+    try {
+      const started = generation.current;
+      markWorking(turnId);
+      applyOutcome(turnId, await checkAction(api.ask, turn.retry).catch((): ActOutcome => ({ kind: 'pending', input: turn.retry! })), started);
+    } finally {
+      busyTurns.current.delete(turnId);
+    }
   }, [turns, applyOutcome]);
 
   return {

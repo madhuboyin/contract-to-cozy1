@@ -64,3 +64,21 @@ test('thread shows answers, lost responses and refusals with the right recovery'
   await fireEvent.press(screen.getByRole('button', { name: 'Ask again' }));
   expect(onRetry).toHaveBeenCalledWith('Q3');
 });
+
+test('only a ready capability launches; one that is not ready explains why and offers no button', async () => {
+  const onAsk = jest.fn();
+  const capability = (id: string, readiness: string, readinessLabel: string | null) => ({
+    id, label: id, description: 'd', expectedOutput: 'o', href: '/dashboard/x', inlineBoundary: 'b', readinessLabel, readinessReasons: [], releaseStage: 'ACTIVE',
+    readiness, inlineLaunch: { interactionType: 'CONVERSATION_CONTINUE', operationId: 'OP_' + id, message: 'Run ' + id },
+  });
+  await render(<BlockView onAsk={onAsk} executionId="e1" pendingUnsupported={false} block={{
+    type: 'CAPABILITY_LIST', id: 'c', title: 'Tools',
+    capabilities: [capability('ready', 'READY', null), capability('off', 'UNAVAILABLE', 'Not available yet'), capability('home', 'NEEDS_PROPERTY', 'Add a home first')],
+  } as never} />);
+  expect(screen.getAllByRole('button', { name: 'Explore in Ask' })).toHaveLength(1);
+  expect(screen.getByText('Not available yet')).toBeTruthy();
+  expect(screen.getByText('Add a home first')).toBeTruthy();
+  expect(screen.queryByText('Needs an app update')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Explore in Ask' }));
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'Run ready' }));
+});

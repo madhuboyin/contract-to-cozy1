@@ -128,3 +128,21 @@ test('a lost response leaves the answer waiting to be checked under the same ope
   expect(mockApi.ask.operation).toHaveBeenLastCalledWith(firstOperation);
   expect(result.current.turns[0]).toMatchObject({ state: 'answer', answer: { status: 'COMPLETED' }, work: undefined });
 });
+
+test('a second tap in the same tick sends nothing, so it cannot overwrite the first result with a conflict', async () => {
+  let finish!: (value: unknown) => void;
+  mockApi.ask.revision.mockResolvedValue('f'.repeat(64));
+  mockApi.ask.act.mockReset();
+  mockApi.ask.act.mockReturnValueOnce(new Promise(r => { finish = r; }));
+  const { result } = await withAnswer();
+  const id = result.current.turns[0].id;
+  let first!: Promise<void>;
+  let second!: Promise<void>;
+  await act(async () => {
+    first = result.current.act(id, 'e1', 'confirm', { confirmationVersion: 1, consentConfirmed: true });
+    second = result.current.act(id, 'e1', 'confirm', { confirmationVersion: 1, consentConfirmed: true });
+  });
+  await act(async () => { finish({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } }); await first; await second; });
+  expect(mockApi.ask.act).toHaveBeenCalledTimes(1);
+  expect(result.current.turns[0]).toMatchObject({ state: 'answer', answer: { status: 'COMPLETED' }, work: undefined });
+});

@@ -270,8 +270,10 @@ export function CapabilityListBlock({ block, ...props }: { block: Block<'CAPABIL
       {block.capabilities.map(capability => {
         const notReady = capability.readiness !== 'READY' && capability.readiness !== 'AVAILABLE';
         const note = notReady ? [capability.readinessLabel, capability.readinessReasons[0]].filter(Boolean).join(' · ') : null;
-        const launch = capability.inlineLaunch;
-        const support: ActionSupport = launch && capability.readiness !== 'NEEDS_PROPERTY' && !props.pendingUnsupported
+        // Only a ready capability launches. One that is not ready shows why (the note above) instead of a button,
+        // so it is never mislabelled as needing an app update.
+        const launch = notReady ? null : capability.inlineLaunch;
+        const support: ActionSupport = launch && !props.pendingUnsupported
           ? { kind: 'ask', request: { message: launch.message, launchContext: {
             surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: launch.operationId, capabilityId: capability.id,
           } } }
@@ -281,7 +283,7 @@ export function CapabilityListBlock({ block, ...props }: { block: Block<'CAPABIL
             <Text style={[styles.rowTitle, { color: theme.text }]}>{capability.label}{capability.releaseStage === 'BETA' ? ' (beta)' : ''}</Text>
             <Text style={[styles.small, { color: theme.text }]}>{capability.description}</Text>
             {note ? <Text style={[styles.small, { color: theme.muted }]}>{note}</Text> : null}
-            {launch || capability.href ? (
+            {launch || (capability.href && !notReady) ? (
               <ActionButton label={launch ? 'Explore in Ask' : capability.label} support={support} busy={props.busy} onAsk={props.onAsk} />
             ) : null}
           </View>
