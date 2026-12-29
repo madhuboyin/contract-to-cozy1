@@ -98,6 +98,19 @@ export function useConversation(propertyId: string | null) {
     settle(id, message, outcome, input, started);
   }, [propertyId, sessionId, settle]);
 
+  /**
+   * A read shown in place (web `presentInConversation: false`): sent in this conversation's session, so the server
+   * keeps its history and context, but not added as a turn. Null when it did not produce an answer.
+   */
+  const readInPlace = useCallback(async (request: AskRequest): Promise<DecodedAnswer | null> => {
+    if (!propertyId) return null;
+    const started = generation.current;
+    const input: SendInput = { ...request, operationId: randomUUID(), sessionId, propertyId };
+    const outcome = await sendAskMessage(api.ask, input).catch(() => null);
+    if (!alive.current || started !== generation.current || outcome?.kind !== 'answer') return null;
+    return outcome.answer;
+  }, [propertyId, sessionId]);
+
   const checkAgain = useCallback(async (turn: Extract<Turn, { state: 'pending' }>) => {
     const started = generation.current;
     setTurns(current => current.map(t => (t.id === turn.id ? { id: t.id, question: t.question, state: 'sending' } : t)));
@@ -236,6 +249,6 @@ export function useConversation(propertyId: string | null) {
 
   return {
     sessionId, turns, draft, setDraft, attached, uploading, uploadError, loadingSession,
-    send, checkAgain, openSession, newConversation: reset, attach, detach, act, checkAgainAction,
+    send, readInPlace, checkAgain, openSession, newConversation: reset, attach, detach, act, checkAgainAction,
   };
 }

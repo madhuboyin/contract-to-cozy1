@@ -208,7 +208,20 @@ contract-to-cozy/
   - *Share links.* A shared home report ("Shared until …" rows, or the `HOME_RECORD_EXPORT_SHARE` receipt) gets "Share the link": the token is read fresh from `/reports/exports`, refused when revoked or expired, and the link `WEB_URL/reports/share/<token>` (the public redacted copy, meant for someone else) goes to the share sheet, which includes Copy. No link is kept in the answer.
   - *No backend change.* Fixtures `documentLookup` and `exportStatus` are validated by `mobileAskFixtures.test.js` (23/23).
   - *Evidence.* 186 Jest tests (`documents.test.tsx` 8), `tsc`, `expo install --check`, iOS/Android bundles. Nothing has run against a real backend or device.
-- *Remaining in Wave 2B.* The guidance-journey workspace.
+- *Wave 2B, fifth slice (2026-12-29): the guided-journey workspace.* This follows the web `GuidanceJourneyWorkspace` and `GuidanceJourneyList` (`src/ask/journeys.ts` rules; the cards are in `src/ask/blocks/Blocks.tsx`).
+  - *The workspace.* The Guidance Overview's `guidance-journey-workspace` (a TASK_GUIDE from GUIDANCE_JOURNEY_CONTINUE) shows, in order:
+    - where the journey stands: the producer's progress label, with a bar whose width is the producer's completed/total;
+    - the steps, as one horizontal strip (the web's phone layout), so they never push the current step down;
+    - the current step, with its facts, its primary action, and the "add a missing detail" actions;
+    - what has been recorded;
+    - when no step is left, a closing note instead of the current step.
+    Skip and dismiss are the producer's QUIET actions, kept behind "More". Nothing shown is computed here.
+  - *Opening in place.* "Open journey" in the `guidance-journeys-items` list is read the way the web reads it (`presentInConversation: false`). The same request goes in this conversation's session, so the server keeps its history and context, but it is not added as a turn (`useConversation().readInPlace`, through `ReadInPlaceContext`). The journey replaces the list inside the card, with "All journeys" to go back and its boundary note below. Its own actions name the read that opened it as their source.
+  - *Fresh reads.* Every open reads the journey fresh. If it is no longer available, the list returns with what the server said ("This journey was dismissed. Your journeys are listed below."), or a plain failure line. Going back, or switching homes, while a journey is opening drops the late result.
+  - *Differences from the web.* The web keeps the opened journey in the result's view state across a reload; mobile does not keep it, and a reopened conversation shows the list. The web layout leaves out the SECONDARY "add a missing detail" actions; mobile shows them with the current step.
+  - *No backend change.* Fixtures `journeyList` and `journeyWorkspace` are validated by `mobileAskFixtures.test.js` (25/25).
+  - *Evidence.* 193 Jest tests (`journeys.test.tsx` 5, two more in `conversation.test.tsx`), plus `tsc`, `expo install --check` and the iOS and Android bundles. Nothing has run against a real backend or a device.
+- *Wave 2B status.* The planned slices are all built. What is left: dismiss/remind-later and the other 14 cards.
 - *Earlier review fixes.* an action in flight on an answer blocks a second tap synchronously (a same-tick double tap could otherwise let the second intent's conflict overwrite the first's result), and a capability that is not ready shows its reason instead of a launch button. Optional editable confirmation fields cannot be cleared from either client: `EditAskConfirmationSchema` requires a non-empty value.
 
 #### A. Target Coverage of All 33 `AskBlock` Types (`apps/frontend/src/features/ask/types.ts:130-220`)

@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenIntake } from '../../intake/IntakeContext';
+import {
+  GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
+} from '../journeys';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
@@ -142,6 +145,11 @@ function ListRow({ item, document, ...props }: { item: GroupedListItem; document
 }
 
 export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
+  if (block.id === GUIDANCE_JOURNEY_LIST_ID) return <JourneyListBlock block={block} {...props} />;
+  return <GenericGroupedList block={block} {...props} />;
+}
+
+function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   // Document lists (web DocumentResultList): one row's current record is open at a time, inline under it.
@@ -490,6 +498,147 @@ const STEP_STATE: Record<string, string> = { DONE: 'done', SKIPPED: 'skipped', C
 
 /** One task, habit or guide step (web TaskGuideBlock). Every string is the producer's; a note may hold one of the actions. */
 export function TaskGuideBlock({ block, ...props }: { block: Block<'TASK_GUIDE'> } & BlockProps) {
+  if (block.id === GUIDANCE_JOURNEY_WORKSPACE_ID) return <GuidanceJourneyWorkspace block={block} {...props} />;
+  return <TaskGuideCard block={block} {...props} />;
+}
+
+const RAIL_STATE: Record<string, string> = { DONE: 'Done', SKIPPED: 'Skipped', CURRENT: 'Current step', UPCOMING: 'Not started' };
+
+/**
+ * A guided journey (web GuidanceJourneyWorkspace): where it stands, the one step to do now, the ordered steps and what
+ * has been recorded. Everything shown is the producer's own; skip and dismiss are its QUIET actions, kept behind "More".
+ */
+export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TASK_GUIDE'> } & BlockProps) {
+  const theme = useTheme();
+  const [more, setMore] = useState(false);
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const primary = block.actions.find(a => a.style === 'PRIMARY');
+  const quiet = block.actions.filter(a => a.style === 'QUIET');
+  // "Add a missing detail" actions (at most two, SECONDARY) sit with the current step; the web layout leaves them out.
+  const secondary = block.actions.filter(a => a.style === 'SECONDARY');
+  const outline = block.outline ?? [];
+  const percent = journeyPercent(block.progress);
+  return (
+    <Card theme={theme}>
+      <View style={styles.journeyHead}>
+        <View style={styles.fillRow}>
+          {block.eyebrow.length ? <Text style={[styles.small, styles.bold, { color: theme.brand }]}>{block.eyebrow.join(' · ')}</Text> : null}
+          <Heading theme={theme}>{block.title}</Heading>
+        </View>
+        {quiet.length ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="More journey options" accessibilityState={{ expanded: more }}
+            onPress={() => setMore(m => !m)} style={[styles.moreButton, { borderColor: theme.control }]}>
+            <Text style={[styles.small, styles.bold, { color: theme.text }]}>More {more ? '▴' : '▾'}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {block.chips.length ? (
+        <View style={styles.chips}>
+          {block.chips.map(chip => <Text key={chip.label} style={[styles.chip, { borderColor: theme.border, color: theme.text }]}>{chip.label}</Text>)}
+        </View>
+      ) : null}
+      {more && quiet.length ? (
+        <View style={styles.actions}>
+          {quiet.map(action => (
+            <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} busy={props.busy}
+              onAsk={request => { setMore(false); props.onAsk(request); }} />
+          ))}
+        </View>
+      ) : null}
+      <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
+      {block.progress ? (
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={`Journey progress, ${block.progress.label}`}
+          accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.gapSmall}>
+          <View style={[styles.track, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+            <View style={[styles.fill, { width: `${percent}%`, backgroundColor: theme.brand }]} />
+          </View>
+          <Text style={[styles.small, styles.bold, { color: theme.text }]}>{block.progress.label}</Text>
+        </View>
+      ) : null}
+      {outline.length ? (
+        // One horizontal strip, so the steps never push the current step below the fold (the web's phone layout).
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Steps in this journey" contentContainerStyle={styles.rail}>
+          {outline.map((step, index) => (
+            <View key={step.stepId} accessible accessibilityLabel={`Step ${index + 1}, ${step.title}, ${RAIL_STATE[step.state]}${step.optional ? ', optional' : ''}`}
+              style={[styles.railStep, { borderColor: step.state === 'CURRENT' ? theme.brand : theme.border, backgroundColor: step.state === 'CURRENT' ? theme.surface : theme.subtle }]}>
+              <Text style={[styles.small, { color: theme.text, fontWeight: step.state === 'CURRENT' ? '700' : '400' }]}>{STEP_MARK[step.state]} {index + 1}. {step.title}</Text>
+              <Text style={[styles.small, { color: theme.muted }]}>{RAIL_STATE[step.state]}{step.optional ? ' · Optional' : ''}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+      {block.main ? (
+        <View style={[styles.callout, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+          <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.brand }]}>{block.main.title}</Text>
+          <Text style={[styles.body, { color: theme.text }]}>{block.main.body}</Text>
+          {block.main.facts.map(f => <Fact key={f.label} theme={theme} label={f.label} value={f.value} />)}
+          {primary ? <ActionButton label={primary.label} primary support={actionSupport(primary, context)} busy={props.busy} onAsk={props.onAsk} /> : null}
+          {secondary.map(action => <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} busy={props.busy} onAsk={props.onAsk} />)}
+        </View>
+      ) : (
+        <View style={[styles.callout, { borderColor: theme.positive, backgroundColor: theme.subtle }]}>
+          <Text style={[styles.small, { color: theme.text }]}>{block.summary}</Text>
+        </View>
+      )}
+      {block.history.length ? (
+        <View style={styles.section} accessibilityLabel="What has been recorded">
+          <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>What has been recorded</Text>
+          {block.history.map((h, i) => <Text key={`${h.label}-${i}`} style={[styles.small, { color: theme.text }]}>{h.label} · {h.value}</Text>)}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+/** The journey list's "Open journey", read in place and shown in the list card with a way back (web GuidanceJourneyList). */
+function JourneyListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
+  const theme = useTheme();
+  const readInPlace = useReadInPlace();
+  const [opening, setOpening] = useState<string | null>(null);
+  const [opened, setOpened] = useState<OpenedJourney | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const request = useRef(0);
+  if (!readInPlace) return <GenericGroupedList block={block} {...props} />;
+
+  const onAsk: BlockProps['onAsk'] = req => {
+    if (!opensJourney(req)) return props.onAsk(req);
+    const mine = ++request.current;
+    setNotice(null); setOpened(null); setOpening(req.launchContext!.entityId!);
+    void readInPlace(req).then(answer => {
+      if (mine !== request.current) return;
+      const read = readJourney(answer);
+      if ('opened' in read) setOpened(read.opened);
+      else { setOpening(null); setNotice(read.unavailable); }
+    });
+  };
+  const back = () => { request.current += 1; setOpening(null); setOpened(null); };
+
+  if (opening) {
+    return (
+      <View style={styles.stack}>
+        <Pressable accessibilityRole="button" accessibilityLabel="All journeys" onPress={back} style={[styles.moreButton, { borderColor: theme.control, alignSelf: 'flex-start' }]}>
+          <Text style={[styles.small, styles.bold, { color: theme.text }]}>← All journeys</Text>
+        </Pressable>
+        {!opened ? <View style={styles.inline}><ActivityIndicator color={theme.brand} /><Text style={[styles.small, { color: theme.muted }]}>Opening this journey…</Text></View> : (
+          <>
+            {/* Its own actions name the read that opened it as their source. */}
+            <GuidanceJourneyWorkspace block={opened.workspace} {...props} executionId={opened.answer.executionId}
+              pendingUnsupported={opened.answer.unsupported.pendingKinds.length > 0} />
+            {opened.boundary ? <Text style={[styles.small, { color: theme.muted }]}>{opened.boundary}</Text> : null}
+          </>
+        )}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.stack}>
+      {notice ? <Text accessibilityRole="alert" style={[styles.small, styles.notice, { color: theme.text, borderColor: theme.caution }]}>{notice}</Text> : null}
+      <GenericGroupedList block={block} {...props} onAsk={onAsk} />
+    </View>
+  );
+}
+
+function TaskGuideCard({ block, ...props }: { block: Block<'TASK_GUIDE'> } & BlockProps) {
   const theme = useTheme();
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const byId = new Map(block.actions.map(a => [a.id, a]));
@@ -747,6 +896,14 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
 }
 
 const styles = StyleSheet.create({
+  journeyHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  fillRow: { flex: 1, gap: 2 },
+  moreButton: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  rail: { gap: 8, paddingVertical: 2 },
+  railStep: { minWidth: 160, maxWidth: 220, borderWidth: 1, borderRadius: 10, padding: 8, gap: 2 },
+  notice: { borderWidth: 1, borderRadius: 10, padding: 10 },
+  stack: { gap: 10 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   docTitle: { minHeight: TOUCH, justifyContent: 'center' },
   link: { textDecorationLine: 'underline' },
   card: { borderWidth: 1, borderLeftWidth: 4, borderRadius: 12, padding: 14, gap: 8 },

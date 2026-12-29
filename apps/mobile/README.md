@@ -46,7 +46,8 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - **File intake (Wave 2B):** `src/intake/` adds a file to the home's records. It is kept first, read only with consent, reviewed detail by detail, and then added. Every step runs through the recovery ledger with the file's revision. It opens from an answer's "add a file" action or the composer's "+" menu. Fixtures in `src/__tests__/fixtures/intake.ts` are typed against the generated `AskIntakeView`.
 - **Uploads in forms (Wave 2B):** a document field that allows uploads keeps a new photo or PDF as a household Home Record and selects it (`src/ask/recordUpload.ts`). A lost response is resent once with the same bytes; Home Records recognises them, so the file is never kept twice.
 - **Documents (Wave 2B):** document rows open their current record inline with "Open the file" (the phone's viewer), and ready exports can be downloaded or their share link shared (`src/documents/`).
-- Still to come: the guidance-journey workspace, dismiss/remind-later, and the other 14 cards.
+- **Guided journeys (Wave 2B):** a journey shows where it stands, its steps, the current step and what has been recorded, with skip and dismiss under "More". "Open journey" reads it inside the list card, with no new turn (`src/ask/journeys.ts`).
+- Still to come: dismiss/remind-later, and the other 14 cards.
 
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 

@@ -2249,5 +2249,302 @@
     "updatedAt": "2026-12-29T15:00:05.000Z",
     "feedback": null,
     "childExecutions": []
+  },
+  "journeyList": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-journeys",
+    "sessionId": "session-1",
+    "question": "What guided journeys do I have?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "GUIDANCE_JOURNEYS",
+      "version": "1",
+      "family": "GUIDANCE"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SUMMARY",
+        "id": "guidance-journeys-summary",
+        "title": "2 guided journeys in progress",
+        "body": "1 needs attention now.",
+        "tone": "CAUTION",
+        "actions": []
+      },
+      {
+        "type": "GROUPED_LIST",
+        "filters": [],
+        "id": "guidance-journeys-items",
+        "title": "Guided journeys",
+        "description": "By urgency. Open a journey to work through its next step.",
+        "actions": [],
+        "sections": [
+          {
+            "id": "guidance-journeys-immediate",
+            "title": "Act now",
+            "count": 1,
+            "items": [
+              {
+                "id": "journey-1",
+                "title": "Water heater",
+                "description": "Replacement Action Plan · 1 of 4 steps done",
+                "meta": [
+                  "Next: Get two quotes"
+                ],
+                "status": "Ready",
+                "href": null,
+                "entityType": "GUIDANCE_JOURNEY",
+                "actions": [
+                  {
+                    "id": "continue-guided-journey",
+                    "label": "Open journey",
+                    "message": "Continue this guided journey.",
+                    "style": "SECONDARY",
+                    "interactionType": "CONVERSATION_CONTINUE",
+                    "operationId": "GUIDANCE_JOURNEY_CONTINUE"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "guidance-journeys-upcoming",
+            "title": "Upcoming",
+            "count": 1,
+            "items": [
+              {
+                "id": "journey-2",
+                "title": "Roof",
+                "description": "Inspection Action Plan · 0 of 3 steps done",
+                "meta": [
+                  "Not started"
+                ],
+                "status": "Ready",
+                "href": null,
+                "entityType": "GUIDANCE_JOURNEY",
+                "actions": [
+                  {
+                    "id": "continue-guided-journey",
+                    "label": "Open journey",
+                    "message": "Continue this guided journey.",
+                    "style": "SECONDARY",
+                    "interactionType": "CONVERSATION_CONTINUE",
+                    "operationId": "GUIDANCE_JOURNEY_CONTINUE"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "BOUNDARY",
+        "id": "guidance-boundary",
+        "title": "About these journeys",
+        "body": "Each step is a suggested path built from what is recorded for this home.",
+        "severity": "INFO",
+        "suggestions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "journeyWorkspace": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-journey-1",
+    "sessionId": "session-1",
+    "question": "Continue this guided journey.",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "GUIDANCE_JOURNEY_CONTINUE",
+      "version": "1",
+      "family": "GUIDANCE"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "TASK_GUIDE",
+        "id": "guidance-journey-workspace",
+        "title": "Water heater replacement",
+        "summary": "Next: Get two quotes.",
+        "eyebrow": [
+          "Guided journey"
+        ],
+        "icon": "TASK",
+        "chips": [
+          {
+            "label": "Add 1 detail to continue",
+            "kind": "STATUS"
+          }
+        ],
+        "main": {
+          "title": "Current step",
+          "body": "Ask two licensed plumbers for written quotes.",
+          "facts": [
+            {
+              "label": "In Ask",
+              "value": "Yes, and it is recorded on this journey"
+            },
+            {
+              "label": "Records",
+              "value": "A quote on this journey"
+            }
+          ]
+        },
+        "history": [
+          {
+            "label": "Check the unit: Photo",
+            "value": "Reported by you"
+          }
+        ],
+        "notes": [],
+        "actions": [
+          {
+            "id": "continue-step-in-ask",
+            "label": "Add a quote",
+            "interactionType": "START_WORKFLOW",
+            "message": "Add a quote for this step.",
+            "operationId": "QUOTE_COMPARISON_REVIEW",
+            "style": "PRIMARY",
+            "entityType": "GUIDANCE_STEP",
+            "entityId": "step-2"
+          },
+          {
+            "id": "resolve-missing-context-1",
+            "label": "Add the install year",
+            "interactionType": "START_WORKFLOW",
+            "message": "Add when the water heater was installed.",
+            "operationId": "PROPERTY_SYSTEM_UPDATE",
+            "style": "SECONDARY"
+          },
+          {
+            "id": "skip-guided-journey-step",
+            "label": "Skip this step",
+            "interactionType": "START_WORKFLOW",
+            "message": "Skip this guided journey step.",
+            "operationId": "GUIDANCE_STEP_SKIP",
+            "entityType": "GUIDANCE_STEP",
+            "entityId": "step-2",
+            "style": "QUIET"
+          },
+          {
+            "id": "dismiss-guided-journey",
+            "label": "Dismiss this journey",
+            "interactionType": "START_WORKFLOW",
+            "message": "Dismiss this guided journey.",
+            "operationId": "GUIDANCE_JOURNEY_DISMISS",
+            "entityType": "GUIDANCE_JOURNEY",
+            "entityId": "journey-1",
+            "style": "QUIET"
+          }
+        ],
+        "progress": {
+          "current": 2,
+          "total": 4,
+          "completed": 1,
+          "skipped": 0,
+          "label": "Step 2 of 4 · 25% done",
+          "asOf": "2026-12-29T15:00:00.000Z"
+        },
+        "outline": [
+          {
+            "stepId": "step-1",
+            "title": "Check the unit",
+            "optional": false,
+            "state": "DONE"
+          },
+          {
+            "stepId": "step-2",
+            "title": "Get two quotes",
+            "optional": false,
+            "state": "CURRENT"
+          },
+          {
+            "stepId": "step-3",
+            "title": "Choose a plumber",
+            "optional": false,
+            "state": "UPCOMING"
+          },
+          {
+            "stepId": "step-4",
+            "title": "Register the warranty",
+            "optional": true,
+            "state": "UPCOMING"
+          }
+        ]
+      },
+      {
+        "type": "BOUNDARY",
+        "id": "guidance-boundary",
+        "title": "About this journey",
+        "body": "A professional should confirm anything safety-related.",
+        "severity": "INFO",
+        "suggestions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
   }
 }

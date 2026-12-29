@@ -159,3 +159,25 @@ test('a form answer is sent with its operation ID as the idempotency key', async
   expect(action).toBe('captures');
   expect(body.idempotencyKey).toBe(recovery.operationId);
 });
+
+test('a read shown in place is sent in this conversation but adds no turn', async () => {
+  mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: { executionId: 'e-journey', sessionId: 's', question: 'Continue this guided journey.', status: 'ANSWERED', blocks: [] } });
+  const { result } = await renderHook(() => useConversation('A'));
+  let answer: unknown;
+  await act(async () => { answer = await result.current.readInPlace({ message: 'Continue this guided journey.' }); });
+  expect(mockApi.ask.createExecution).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: result.current.sessionId, propertyId: 'A', message: 'Continue this guided journey.' }));
+  expect(answer).toEqual(expect.objectContaining({ executionId: 'e-journey' }));
+  expect(result.current.turns).toEqual([]);
+});
+
+test('a read shown in place that settles after a home switch is dropped', async () => {
+  const reply = deferred<{ status: number; data: unknown }>();
+  mockApi.ask.createExecution.mockReturnValueOnce(reply.promise);
+  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
+  let reading!: Promise<unknown>;
+  await act(async () => { reading = result.current.readInPlace({ message: 'Continue this guided journey.' }); });
+  await rerender({ home: 'B' });
+  let answer: unknown;
+  await act(async () => { reply.resolve({ status: 201, data: { executionId: 'e', sessionId: 's', question: 'q', status: 'ANSWERED', blocks: [] } }); answer = await reading; });
+  expect(answer).toBeNull();
+});

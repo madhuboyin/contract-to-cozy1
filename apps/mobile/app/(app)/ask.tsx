@@ -8,6 +8,7 @@ import { FrontPorch } from '../../src/ask/FrontPorch';
 import { SessionDrawer } from '../../src/ask/SessionDrawer';
 import { Thread } from '../../src/ask/Thread';
 import { UploadHomeContext } from '../../src/ask/UploadHome';
+import { ReadInPlaceContext } from '../../src/ask/journeys';
 import { useConversation } from '../../src/ask/useConversation';
 import { useAuth } from '../../src/auth/AuthProvider';
 import { IntakeContext } from '../../src/intake/IntakeContext';
@@ -62,6 +63,7 @@ export default function Ask() {
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home.id}>
+          <ReadInPlaceContext.Provider value={conversation.readInPlace}>
           <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
           <Thread
             turns={conversation.turns}
@@ -76,6 +78,7 @@ export default function Ask() {
             onCheckAgainAction={turnId => void conversation.checkAgainAction(turnId)}
           />
           </IntakeContext.Provider>
+          </ReadInPlaceContext.Provider>
           </UploadHomeContext.Provider>
         </View>
         <Composer
