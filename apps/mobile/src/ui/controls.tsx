@@ -6,14 +6,22 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TOUCH, useTheme } from './theme';
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+/** `onBack` stays above the content, so it is in reach however long the screen is. */
+export function Screen({ children, scroll = true, onBack }: { children: ReactNode; scroll?: boolean; onBack?: () => void }) {
   const theme = useTheme();
   const body = scroll ? (
     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">{children}</ScrollView>
   ) : <View style={styles.fill}>{children}</View>;
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'bottom', 'left', 'right']}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>{body}</KeyboardAvoidingView>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {onBack ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={styles.back}>
+            <Text style={[styles.body, { color: theme.brand, fontWeight: '600' }]}>‹ Back</Text>
+          </Pressable>
+        ) : null}
+        {body}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -66,6 +74,16 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, acces
   );
 }
 
+/** Something on the screen didn't load: say what, and offer to load it again. */
+export function LoadFailed({ message, busy, onRetry }: { message: string; busy: boolean; onRetry: () => void }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Notice tone="error">{message}</Notice>
+      <Button label="Try again" kind="secondary" busy={busy} accessibilityHint={message} onPress={onRetry} />
+    </View>
+  );
+}
+
 // React 19 passes `ref` as an ordinary prop, so Field needs no forwardRef.
 export function Field({ label, error, style, ...props }: TextInputProps & { label: string; error?: string | null }) {
   const theme = useTheme();
@@ -84,6 +102,7 @@ export function Field({ label, error, style, ...props }: TextInputProps & { labe
 }
 
 const styles = StyleSheet.create({
+  back: { minHeight: TOUCH, minWidth: TOUCH, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 20 },
   fill: { flex: 1 },
   scroll: { padding: 20, gap: 14, flexGrow: 1 },
   title: { fontSize: 26, fontWeight: '700' },

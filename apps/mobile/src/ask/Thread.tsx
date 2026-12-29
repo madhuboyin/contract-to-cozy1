@@ -33,14 +33,37 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
   const online = useOnline();
   const list = useRef<FlatList<Turn>>(null);
   const focusIndex = focusId ? turns.findIndex(t => t.id === focusId) : -1;
+  const follow = useRef(false);
+  const scrolledAway = useRef(false);
+  const seen = useRef<string | null>(null);
   useEffect(() => {
+    if (focusIndex >= 0) follow.current = false;
     if (focusIndex > 0) list.current?.scrollToIndex({ index: focusIndex, animated: false });
   }, [focusId, focusIndex]);
+  // A new question, its answer, or a conversation just opened: bring the latest question into view once it is laid out.
+  // Someone who scrolled away while waiting stays where they are, and a link's own answer comes first.
+  const last = turns[turns.length - 1];
+  const step = last ? last.id + (last.state === 'sending' ? ':sending' : '') : null;
+  if (seen.current !== step) {
+    const answered = step !== null && seen.current === step + ':sending';
+    if (!answered) scrolledAway.current = false;
+    const asked = answered || last?.state === 'sending';
+    follow.current = turns.length > 1 && (asked || focusIndex < 0) && !scrolledAway.current;
+    seen.current = step;
+  }
+  const showLatest = () => {
+    if (!follow.current || turns.length < 2) return;
+    follow.current = false;
+    list.current?.scrollToIndex({ index: turns.length - 1, animated: false });
+  };
   // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
   const latestAnswerId = [...turns].reverse().find(t => t.state === 'answer')?.id;
   return (
     <FlatList
       ref={list}
+      testID="conversation"
+      onContentSizeChange={showLatest}
+      onScrollBeginDrag={() => { scrolledAway.current = true; follow.current = false; }}
       // Answers above it were not measured yet: go near it, which measures them, then to it.
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });

@@ -117,10 +117,22 @@ export function SummaryBlock({ block, ...props }: { block: Block<'SUMMARY'> } & 
   );
 }
 
+/** The short timing and cost labels some lists carry repeat facts in `meta` in other words: say each one once. */
+function rowDetails(item: GroupedListItem): string[] {
+  const short = (fact: string) => fact
+    .replace(/^Completed (?=[A-Z])/, 'Done ').replace(/^Cancelled · updated /, 'Cancelled ')
+    .replace(/^Estimated cost /, 'Est. ').replace(/^Actual cost /, 'Spent ').replace(/^Due date not recorded$/, 'No due date');
+  const labels = [item.timingLabel, item.amountLabel].filter((v): v is string => Boolean(v));
+  // Record states arrive as codes ("OVERDUE", "IN_PROGRESS"); anything else is already worded.
+  const status = item.status && /^[A-Z]+(_[A-Z]+)*$/.test(item.status)
+    ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
+  return [...new Set([status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)))].filter((v): v is string => Boolean(v)))];
+}
+
 function ListRow({ item, document, ...props }: { item: GroupedListItem; document?: { open: boolean; onToggle(): void; onClose(): void } } & BlockProps) {
   const theme = useTheme();
   const doc = document ? documentRef(item) : null;
-  const details = [item.status, item.timingLabel, item.amountLabel, ...item.meta].filter(Boolean);
+  const details = rowDetails(item);
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   // Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps.
   const actions = (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
@@ -171,6 +183,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         const limit = section.initialVisibleCount ?? 5;
         const open = expanded[section.id] ?? false;
         const items = open ? section.items : section.items.slice(0, limit);
+        const missing = section.count - (section.offset ?? 0) - section.items.length;
         return (
           <View key={section.id} style={styles.section}>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
@@ -184,10 +197,11 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
             {section.items.length > limit ? (
               <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={styles.more}>
                 <Text style={[styles.actionText, { color: theme.brand }]}>
-                  {open ? 'Show fewer' : `Show all ${section.items.length}`}
+                  {open ? 'Show fewer' : `Show ${missing > 0 ? 'the first' : 'all'} ${section.items.length}`}
                 </Text>
               </Pressable>
             ) : null}
+            {missing > 0 && items.length === section.items.length ? <Text style={[styles.small, { color: theme.muted }]}>{missing} more not shown here</Text> : null}
           </View>
         );
       })}

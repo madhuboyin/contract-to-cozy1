@@ -25,6 +25,8 @@ const config: ExpoConfig = {
     url: 'https://u.expo.dev/b4efd424-8286-484b-aecc-57e3ca565b92',
   },
   orientation: 'portrait',
+  // Made from the web logo (apps/frontend/public/ctc_logo.png). iOS icons must not have transparency.
+  icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: identifier,
@@ -39,6 +41,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: identifier,
+    // The logo sits inside the part every launcher shape shows.
+    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#FFFFFF' },
     ...(googleServicesFile ? { googleServicesFile } : {}),
     // Exactly /app/ask and what is under it, never /dashboard: existing links keep opening in the browser.
     intentFilters: linkHosts.length ? [{
@@ -55,7 +59,7 @@ const config: ExpoConfig = {
     'expo-status-bar',
     ['expo-local-authentication', { faceIDPermission: 'Unlock Contract to Cozy with Face ID instead of your password.' }],
     // Development builds are signed for Apple's sandbox push service, the others for production.
-    ['expo-notifications', { mode: variant === 'development' ? 'development' : 'production', defaultChannel: 'updates' }],
+    ['expo-notifications', { mode: variant === 'development' ? 'development' : 'production', defaultChannel: 'updates', icon: './assets/notification-icon.png', color: '#0F766E' }],
     ['expo-speech-recognition', {
       microphonePermission: 'Ask Cozy a question by voice.',
       speechRecognitionPermission: 'Turn what you say into text in the message box. Your phone’s speech service may process the audio.',

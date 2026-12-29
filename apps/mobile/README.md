@@ -65,12 +65,14 @@ Values the owner supplies (none are in the repository; without them the app runs
 
 | Value | Where | For |
 |---|---|---|
-| `APPLE_TEAM_ID` | Web server environment | iOS links |
-| `ANDROID_APP_LINK_SHA256` (signing certificate SHA-256; comma-separate several) | Web server environment | Android links |
+| `APPLE_TEAM_ID` | Web server environment (Kubernetes: `app-config`) | iOS links |
+| `ANDROID_APP_LINK_SHA256` (signing certificate SHA-256; comma-separate several) | Web server environment (Kubernetes: `app-config`) | Android links |
 | `GOOGLE_SERVICES_JSON` (path to the file; an EAS file variable) | App build | Android push |
 | `APNS_*` with `APNS_DELIVERY_ENABLED`, `FCM_SERVICE_ACCOUNT_JSON` with `FCM_DELIVERY_ENABLED` | Workers and API | Sending push |
 
 New native modules (`expo-notifications`, `expo-network`, `expo-speech-recognition`) need a new development build. Jest mocks for them are in `jest.setup.js`.
+
+Icons are in `assets/`, made from the web logo (`apps/frontend/public/ctc_logo.png`). A change to them needs a new build.
 
 Still to come: store submission (Phase 4).
 

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
-import { Body, Button, Notice } from '../ui/controls';
+import { Button, LoadFailed, Notice } from '../ui/controls';
 import { TOUCH, useTheme } from '../ui/theme';
 
 /** Refinance alerts in the app, for one home. Off by default and separate from both app notifications and email. */
@@ -27,7 +27,7 @@ export function RefinanceAlerts({ propertyId, homeName }: { propertyId: string; 
     }
     setSaving(false);
   };
-  if (!settings.data) return settings.isError ? <Body muted>We couldn’t load app alerts for refinancing.</Body> : null;
+  if (!settings.data) return settings.isError ? <LoadFailed message="We couldn’t load app alerts for refinancing." busy={settings.isFetching} onRetry={() => void settings.refetch()} /> : null;
   const label = `Refinance alerts in the app${homeName ? ` for ${homeName}` : ''}`;
   return (
     <View style={{ gap: 8 }}>

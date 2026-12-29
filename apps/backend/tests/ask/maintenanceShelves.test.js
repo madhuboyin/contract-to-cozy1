@@ -169,6 +169,7 @@ test('a date-filtered answer for an underscore time zone passes the answer check
   const list = result.blocks.find((block) => block.id === 'maintenance-groups');
   assert.match(list.description, /Date filter: .+ in America\/New York\./);
   assert.doesNotMatch(list.description, /_/);
+  assert.doesNotMatch(list.description, /server page|\s$/);
   const checked = validateAskAnswerTrustPipeline({
     question, operationId: 'MAINTENANCE_STATUS', propertyId: 'p1', semanticEnabled: true,
     result: attachAskAuthoritativeSourceEvidence(result, [completedAskAuthoritativeSourceEvidence('MAINTENANCE_STATUS')]),

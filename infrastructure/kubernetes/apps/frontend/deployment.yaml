@@ -58,6 +58,19 @@ spec:
                 configMapKeyRef:
                   name: frontend-feature-flags
                   key: NEXT_PUBLIC_FEATURE_MILESTONE_CELEBRATIONS
+            # Public identifiers in the /.well-known app link files. Links open the browser until these are set.
+            - name: APPLE_TEAM_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: APPLE_TEAM_ID
+                  optional: true
+            - name: ANDROID_APP_LINK_SHA256
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: ANDROID_APP_LINK_SHA256
+                  optional: true
             - name: PREVIEW_KEY
               valueFrom:
                 configMapKeyRef:

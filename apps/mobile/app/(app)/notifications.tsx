@@ -8,7 +8,7 @@ import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { PushSettings } from '../../src/push/PushSettings';
 import { RefinanceAlerts } from '../../src/push/RefinanceAlerts';
 import { api } from '../../src/services';
-import { Body, Button, Notice, Screen, Title } from '../../src/ui/controls';
+import { Body, Button, LoadFailed, Notice, Screen, Title } from '../../src/ui/controls';
 import { TOUCH, useTheme } from '../../src/ui/theme';
 
 /**
@@ -60,14 +60,14 @@ export default function Notifications() {
 
   const email = settings.data?.channels.find(c => c.channel === 'EMAIL');
   return (
-    <Screen>
+    <Screen onBack={() => router.back()}>
       <Title>Notifications</Title>
       <Heading>On your phone</Heading>
       {user ? <PushSettings accountId={user.id} /> : null}
       {selected ? <RefinanceAlerts propertyId={selected.id} homeName={homeLabel(selected)} /> : null}
       <Heading>Email</Heading>
       {email ? <Body muted>{email.disclosure}</Body> : null}
-      {settings.isError ? <Notice tone="error">We couldn’t load your settings.</Notice> : null}
+      {settings.isError ? <LoadFailed message="We couldn’t load your email settings." busy={settings.isFetching} onRetry={() => void settings.refetch()} /> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {settings.data?.categories.map(category => (
         <View key={category.category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH, paddingVertical: 6 }}>
@@ -85,7 +85,6 @@ export default function Notifications() {
           />
         </View>
       ))}
-      <Button label="Back" kind="quiet" onPress={() => router.back()} />
     </Screen>
   );
 }

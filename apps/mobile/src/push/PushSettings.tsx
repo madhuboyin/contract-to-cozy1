@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
-import { Body, Button, Notice } from '../ui/controls';
+import { Body, Button, LoadFailed, Notice } from '../ui/controls';
 import { onPushChange, readHere, readPermission, turnOffEverywhere, turnOffHere, turnOn } from './devicePush';
 
 /** The phone's permission and this device's choice are read from the phone; consent from the server. */
@@ -22,11 +22,11 @@ function usePush(accountId: string) {
     return () => { sub.remove(); unsubscribe(); };
   }, [client]);
   const refresh = () => Promise.all(['push-device', 'push-consent', 'refinance-alerts'].map(key => client.invalidateQueries({ queryKey: [key] })));
-  return { device: device.data, consent: consent.data, failed: consent.isError, refresh };
+  return { device: device.data, consent: consent.data, failed: consent.isError, loading: consent.isFetching, reload: () => void consent.refetch(), refresh };
 }
 
 export function PushSettings({ accountId }: { accountId: string }) {
-  const { device, consent, failed, refresh } = usePush(accountId);
+  const { device, consent, failed, loading, reload, refresh } = usePush(accountId);
   const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function PushSettings({ accountId }: { accountId: string }) {
   const unsure = device.here === 'starting' || device.here === 'unknown';
   return (
     <View style={{ gap: 12 }}>
-      {consent ? null : <Notice tone="error">We couldn’t load your account’s notification setting.</Notice>}
+      {consent ? null : <LoadFailed message="We couldn’t load your account’s notification setting." busy={loading} onRetry={reload} />}
       <Body>{device.here === 'stopping' ? 'We couldn’t confirm that notifications are off for this device. Turn them off again to be sure.'
         : on ? 'App notifications are on for this device.'
         : blocked ? 'Notifications for this app are turned off in your phone’s settings.'

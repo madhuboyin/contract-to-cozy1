@@ -106,14 +106,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadUser, finishSignedOut]);
 
+  // Asked again on return: Face ID or a fingerprint may have been set up, or been unavailable, since launch.
+  const readBiometric = useCallback(async () => {
+    const hardware = await LocalAuthentication.hasHardwareAsync().catch(() => false);
+    const enrolled = hardware && (await LocalAuthentication.isEnrolledAsync().catch(() => false));
+    setBiometricAvailable(Boolean(enrolled));
+  }, []);
   useEffect(() => {
-    void (async () => {
-      const hardware = await LocalAuthentication.hasHardwareAsync().catch(() => false);
-      const enrolled = hardware && (await LocalAuthentication.isEnrolledAsync().catch(() => false));
-      setBiometricAvailable(Boolean(enrolled));
-    })();
+    void readBiometric();
     void restore();
-  }, [restore]);
+  }, [readBiometric, restore]);
 
   const check = useCallback(async (): Promise<'ok' | 'retry' | 'none'> => {
     if (phaseRef.current === 'offline' || phaseRef.current === 'unavailable') { await restore(); return 'none'; }
@@ -137,9 +139,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Refresh account status on resume (plan Phase 1: verification and closure take effect without relaunch).
   useEffect(() => {
-    const sub = AppState.addEventListener('change', state => { if (state === 'active') void recheck(); });
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') { void readBiometric(); void recheck(); } });
     return () => sub.remove();
-  }, [recheck]);
+  }, [readBiometric, recheck]);
 
   const establish = useCallback(async (result: Extract<LoginResult, { user: SessionUser }>, useBiometric: boolean) => {
     if (!homeownerOnly(result.user)) {

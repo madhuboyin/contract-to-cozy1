@@ -457,6 +457,11 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Token upkeep:* registration is repeated on return to the app and after a reconnect (the server treats an unchanged token as a heartbeat). Failures are recorded without the token and shown in settings.
   - *Checked:* 331 Jest tests, `tsc`, iOS and Android bundles, and 19 more deliberate breakages, each caught by a test.
 - *Phase 3 second review fix (2026-12-29).* Confirmed and fixed in `apps/mobile` only. A push request now belongs to the account that made it from the moment it is asked for, before the permission prompt or the queue. That is checked again right before every registration, removal, consent change and local write, so a request left over from a signed-out account does nothing. 339 Jest tests, `tsc`.
+- *First phone test and fixes (2026-12-29).* iOS build 6 (`d0b89cf8`) on an iPhone through iPhone Mirroring, against the live server.
+  - *Worked:* update with the session kept, starters, answers, switching homes, history, and return from the background.
+  - *Failed:* the account push setting and refinance alerts did not load. The cause is not confirmed; the live API may predate Phase 0B or lack its schema. Links could not be tested because the website's Phase 3 changes were not live.
+  - *Not tested:* typing, voice, camera, turning notifications on, links, offline and reconnect, cold start, signing out, and Face ID.
+  - *Fixed in code, not yet on a device:* app and notification icons; "Try again" for settings that did not load; Back fixed at the top of Notifications; the latest question scrolls into view on asking, answering and opening a conversation; repeated facts in task rows; Face ID availability is read again on return to the app; and the web deployment now passes `APPLE_TEAM_ID` and `ANDROID_APP_LINK_SHA256`, which it did not before.
 
 ---
 

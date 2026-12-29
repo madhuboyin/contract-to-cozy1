@@ -1244,7 +1244,8 @@ export function buildMaintenanceStatusResult(input: {
     // "urgent" here is the existing canonical interpretation (URGENT or HIGH
     // priority, not URGENT alone), so it is labeled accurately rather than
     // implying a narrower or newly-invented urgency score.
-    description: `${highPriorityOnly ? 'Priority filter: urgent and high priority. ' : ''}${timeframe ? `Date filter: ${timeframe.label} in ${timeZone.replace(/_/g, ' ')}. ` : ''}${scopeTerms.length ? `System/category filter: ${scopeTerms[0]}. ` : ''}${roomScope ? `Room filter: ${roomScope}. ` : ''}Showing ${MAX_RESULT_ITEMS}-item server pages when a section exceeds that size.`,
+    // Paging is the client's to show (section counts and "more" controls); nothing applied means no description.
+    description: `${highPriorityOnly ? 'Priority filter: urgent and high priority. ' : ''}${timeframe ? `Date filter: ${timeframe.label} in ${timeZone.replace(/_/g, ' ')}. ` : ''}${scopeTerms.length ? `System/category filter: ${scopeTerms[0]}. ` : ''}${roomScope ? `Room filter: ${roomScope}. ` : ''}`.trim() || null,
     // MAINT-003: Ask links to no Maintenance page, so a section past MAX_RESULT_ITEMS reads "+N more not shown here" and the filter chips
     // narrow the result; "Create a task" (when permitted) stays available as an action.
     sections,

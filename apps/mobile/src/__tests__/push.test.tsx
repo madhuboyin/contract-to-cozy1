@@ -67,6 +67,23 @@ test('nothing is asked or registered until the person turns it on; then prompt, 
   expect(mockPush.register).toHaveBeenCalledWith(expect.objectContaining({ platform: 'IOS', token: 'a'.repeat(64), bundleId: 'com.contracttocozy.app' }));
 });
 
+test('an account setting that did not load can be tried again in place', async () => {
+  mockPush.consent.mockRejectedValueOnce(new Error('down'));
+  await show(<PushSettings accountId="u1" />);
+  await waitFor(() => screen.getByText('We couldn’t load your account’s notification setting.'));
+  await press('Try again');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Turn on app notifications' })).toBeTruthy());
+  expect(screen.queryByText('We couldn’t load your account’s notification setting.')).toBeNull();
+});
+
+test('refinance alerts that did not load can be tried again in place', async () => {
+  mockPush.refinance.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ enabled: false });
+  await show(<RefinanceAlerts propertyId="A" homeName="Lake house" />);
+  await waitFor(() => screen.getByText('We couldn’t load app alerts for refinancing.'));
+  await press('Try again');
+  await waitFor(() => expect(screen.getByLabelText('Refinance alerts in the app for Lake house')).toBeTruthy());
+});
+
 test('a refusal registers nothing, grants nothing and points to Settings', async () => {
   mockRequest.mockImplementation(async () => Object.assign(mockPermission, { granted: false, canAskAgain: false }));
   await show(<PushSettings accountId="u1" />);

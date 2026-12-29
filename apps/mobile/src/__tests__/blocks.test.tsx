@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { FlatList } from 'react-native';
 import { BlockView, UpdateNotice } from '../ask/blocks/Blocks';
 import { Thread } from '../ask/Thread';
 import { decodeExecution } from '../ask/decode';
@@ -81,4 +82,59 @@ test('only a ready capability launches; one that is not ready explains why and o
   expect(screen.queryByText('Needs an app update')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Explore in Ask' }));
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'Run ready' }));
+});
+
+test('a task row says each fact once, in words, and a long section says what is left out', async () => {
+  const task = { id: 't', title: 'Clean gutters', status: 'OVERDUE', timingLabel: 'Was due Aug 26, 2026', amountLabel: 'Est. $25', tone: 'CRITICAL', meta: ['Roof', 'Was due Aug 26, 2026', 'high priority', 'Estimated cost $25'] };
+  await render(<BlockView {...props} block={{ type: 'GROUPED_LIST', id: 'g', title: 'Maintenance', actions: [], filters: [], sections: [{ id: 's', title: 'Overdue', count: 60, offset: 0, items: [task] }] } as never} />);
+  expect(screen.getByText('Overdue · Was due Aug 26, 2026 · Est. $25 · Roof · high priority')).toBeTruthy();
+  expect(screen.getByText('59 more not shown here')).toBeTruthy();
+});
+
+describe('the latest question comes into view', () => {
+  const answered = (id: string) => ({ id, question: 'Q ' + id, state: 'pending', input: {} }) as never;
+  const sending = (id: string) => ({ id, question: 'Q ' + id, state: 'sending' }) as never;
+  const noop = () => undefined;
+  const thread = (turns: never[], focusId: string | null = null) => <Thread header={null} turns={turns} focusId={focusId} onAsk={noop} onCheckAgain={noop} onRetry={noop} />;
+  let scroll: jest.SpyInstance;
+  beforeEach(() => { scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(noop); });
+  afterEach(() => scroll.mockRestore());
+  const list = () => screen.getByTestId('conversation');
+  const laidOut = () => fireEvent(list(), 'contentSizeChange', 300, 2000);
+  const drag = () => fireEvent(list(), 'scrollBeginDrag', {});
+
+  test('on opening a conversation, on asking, and when the answer arrives', async () => {
+    const view = await render(thread([answered('a'), answered('b')]));
+    await laidOut();
+    expect(scroll).toHaveBeenLastCalledWith({ index: 1, animated: false });
+    await laidOut();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    await view.rerender(thread([answered('a'), answered('b'), sending('c')]));
+    await laidOut();
+    expect(scroll).toHaveBeenLastCalledWith({ index: 2, animated: false });
+    await view.rerender(thread([answered('a'), answered('b'), answered('c')]));
+    await laidOut();
+    expect(scroll).toHaveBeenCalledTimes(3);
+  });
+
+  test('not for someone who scrolled away while waiting; the next question follows again', async () => {
+    const view = await render(thread([answered('a'), sending('b')]));
+    await laidOut();
+    await drag();
+    await view.rerender(thread([answered('a'), answered('b')]));
+    await laidOut();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    await view.rerender(thread([answered('a'), answered('b'), sending('c')]));
+    await laidOut();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  test('a link’s own answer comes first, then new questions follow', async () => {
+    const view = await render(thread([answered('a'), answered('b'), answered('c')], 'b'));
+    await laidOut();
+    expect(scroll.mock.calls).toEqual([[{ index: 1, animated: false }]]);
+    await view.rerender(thread([answered('a'), answered('b'), answered('c'), sending('d')], 'b'));
+    await laidOut();
+    expect(scroll).toHaveBeenLastCalledWith({ index: 3, animated: false });
+  });
 });
