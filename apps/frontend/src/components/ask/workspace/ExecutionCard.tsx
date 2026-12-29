@@ -25,7 +25,7 @@ import { answerPlainText } from '@/features/ask/answerText';
 import { AnswerModeBadge, CompositeFreshnessRange } from './AnswerModeBadge';
 import { facetAsOfFor, facetBadgeFor, facetClauseFor } from '@/features/ask/answerModeLabel';
 import { AskPromptAttribution, FOCUSABLE_SELECTOR, draftStorageKey } from './support';
-import { ClarificationCard, ConfirmationCard, InlineCaptureCard, PendingOutcomeCard, PropertySelectionCard } from './CaptureCards';
+import { ClarificationCard, ConfirmationCard, InlineCaptureCard, PendingOutcomeCard, PropertySelectionCard, type AskLabelScanPreset } from './CaptureCards';
 
 // IW-CALM-002 (FRD v1.111): every domain list draws its own bordered frame; inside a calm answer the outer frame goes and the
 // list's own section dividers stay, so no answer is a card holding cards.
@@ -193,7 +193,7 @@ export function ExecutionCard({
   onAccessLost: (execution: Pick<AskExecutionResponse, 'sessionId' | 'property' | 'executionId'>) => void;
   contextOpen: boolean;
   onOpenContext: (trigger: HTMLButtonElement) => void;
-  onOpenFileIntake?: (execution: AskExecutionResponse, opener: HTMLButtonElement, intakeKind?: AskAction['intakeKind']) => void;
+  onOpenFileIntake?: (execution: AskExecutionResponse, opener: HTMLButtonElement, intakeKind?: AskAction['intakeKind'], labelPreset?: AskLabelScanPreset) => void;
   // IW-PRES-021 (FRD v1.95): folding and pinning only change what is shown; they never re-run the request.
   folded?: boolean;
   pinned?: boolean;
@@ -445,7 +445,7 @@ export function ExecutionCard({
         </div>
         {execution.status === 'NEEDS_PROPERTY' && <PropertySelectionCard executionId={execution.executionId} onCompleted={updateExecution} autoFocus={isJustUpdated} />}
         {execution.correctionCapabilities.retryResponse && <div><button type="button" disabled={loading} onClick={() => void (retryExecution ? retryExecution(execution) : ask(execution.question))} className="min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Try again with current records</button></div>}
-        {!(execution.status === 'NEEDS_CONFIRMATION' && execution.confirmation) && execution.captureRequests.map((request, index) => <InlineCaptureCard key={request.requirementId} executionId={execution.executionId} request={request} propertyId={execution.property?.id} onCompleted={updateExecution} autoFocus={index === 0 && isJustUpdated} />)}
+        {!(execution.status === 'NEEDS_CONFIRMATION' && execution.confirmation) && execution.captureRequests.map((request, index) => <InlineCaptureCard key={request.requirementId} executionId={execution.executionId} request={request} propertyId={execution.property?.id} onCompleted={updateExecution} onScanLabel={onOpenFileIntake && execution.property?.id ? (opener, preset) => onOpenFileIntake(execution, opener, 'APPLIANCE_LABEL', preset) : undefined} autoFocus={index === 0 && isJustUpdated} />)}
         {execution.clarification && !(execution.status === 'NEEDS_ENTITY' && execution.blocks.some((b) => b.type === 'GROUPED_LIST' && (b.id === 'inventory-entity-selection' || b.id === 'warranty-selection' || b.id === 'room-selection') && b.sections.some((s) => s.items.some((item) => (item.actions?.length ?? 0) > 0)))) && <ClarificationCard executionId={execution.executionId} clarification={execution.clarification} onCompleted={updateExecution} autoFocus={isJustUpdated} />}
         {execution.confirmation && execution.status === 'NEEDS_CONFIRMATION' && <ConfirmationCard executionId={execution.executionId} confirmation={execution.confirmation} onCompleted={updateExecution} autoFocus={isJustUpdated} onAccessLost={() => onAccessLost(execution)} />}
         {/* External review [P2]: status RUNNING with confirmation still

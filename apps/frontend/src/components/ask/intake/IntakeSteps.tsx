@@ -237,13 +237,15 @@ export function IntakeCandidates({ view, busy, onReview, onSupply, onAdd, onDisc
 export function IntakeLabelReview({ view, busy, onSave, onConfirm, onReject }: { view: AskIntakeView; busy: boolean; onSave: (patch: Record<string, string | null>) => void; onConfirm: () => void; onReject: () => void }) {
   const draft = view.labelDraft!;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(draft.fields.map((field) => [field.key, field.value ?? ''])));
-  const [name, setName] = useState('');
+  // The draft's own name, when it has one (carried from the add-item form's "Scan the label instead"), is shown and is not an unsaved change.
+  const [name, setName] = useState(draft.name ?? '');
+  const nameChanged = name.trim() !== (draft.name ?? '').trim();
   const [roomId, setRoomId] = useState(draft.roomId ?? '');
   const rooms = draft.rooms ?? [];
   const roomChanged = roomId !== (draft.roomId ?? '');
   const dirty = draft.fields.some((field) => (values[field.key] ?? '') !== (field.value ?? '')) || roomChanged;
   const empty = draft.fields.every((field) => !(values[field.key] ?? '').trim());
-  const save = () => onSave({ ...Object.fromEntries(draft.fields.map((field) => [field.key, values[field.key]?.trim() || null])), ...(name.trim() ? { name: name.trim() } : {}), ...(roomChanged ? { roomId: roomId || null } : {}) });
+  const save = () => onSave({ ...Object.fromEntries(draft.fields.map((field) => [field.key, values[field.key]?.trim() || null])), ...(nameChanged ? { name: name.trim() || null } : {}), ...(roomChanged ? { roomId: roomId || null } : {}) });
   // A barcode or SKU is rarely on a rating plate: shown when one was read, otherwise kept under "More details" instead of two empty boxes.
   const isExtra = (key: string) => key === 'upc' || key === 'sku';
   const field = (item: (typeof draft.fields)[number]) => {
@@ -276,11 +278,11 @@ export function IntakeLabelReview({ view, busy, onSave, onConfirm, onReject }: {
           <div className="mt-2 grid gap-3 sm:grid-cols-2">{extra.map(field)}</div></details>
       )}
       <div className="flex flex-wrap gap-2">
-        {(dirty || name.trim()) && <button type="button" className={SECONDARY} disabled={busy} onClick={save}>Save changes</button>}
-        <button type="button" className={PRIMARY} disabled={busy || dirty || Boolean(name.trim()) || empty} onClick={onConfirm} title={dirty || name.trim() ? 'Save your changes first' : undefined}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}Add to inventory</button>
+        {(dirty || nameChanged) && <button type="button" className={SECONDARY} disabled={busy} onClick={save}>Save changes</button>}
+        <button type="button" className={PRIMARY} disabled={busy || dirty || nameChanged || empty} onClick={onConfirm} title={dirty || nameChanged ? 'Save your changes first' : undefined}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}Add to inventory</button>
         <button type="button" className={SECONDARY} disabled={busy} onClick={onReject}>Reject</button>
       </div>
-      {(dirty || name.trim()) && <p className="text-xs text-slate-600">Save your changes, then add it to your inventory.</p>}
+      {(dirty || nameChanged) && <p className="text-xs text-slate-600">Save your changes, then add it to your inventory.</p>}
     </div>
   );
 }

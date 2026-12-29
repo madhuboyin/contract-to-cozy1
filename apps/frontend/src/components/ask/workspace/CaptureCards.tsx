@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, Ref, useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, ExternalLink, Leaf } from 'lucide-react';
+import { Camera, ChevronDown, ExternalLink, Leaf } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { usePropertyContext } from '@/lib/property/PropertyContext';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,10 @@ const COMPACT_PENDING_PANEL = 'w-full max-w-[680px]';
 const FIELD_HEAVY_REVIEW_PANEL = 'w-full max-w-[880px]';
 const FIELD_HEAVY_REVIEW_MIN_FIELDS = 6;
 const FORM_FIRST_CAPTURE_KEYS = new Set(['ROOM_CREATE_INPUTS', 'INVENTORY_ITEM_CREATE_INPUTS']);
+/** The add-item form's "no room" choice (backend INVENTORY_NO_ROOM_VALUE); it is not a room to carry into a label scan. */
+const INVENTORY_NO_ROOM_VALUE = 'NONE';
+/** What a label scan started from the add-item form carries: the room picked and the name typed, either of which may be missing. */
+export type AskLabelScanPreset = { roomId: string | null; name: string | null };
 
 /** The one rule the warranty forms share: the expiration date must be after the start date (the server enforces it too). */
 const warrantyDateOrder = (values: Record<string, string>): Record<string, string> => (
@@ -462,12 +466,15 @@ export function InlineCaptureCard({
   onCompleted,
   autoFocus = false,
   propertyId,
+  onScanLabel,
 }: {
   executionId: string;
   request: AskCaptureRequest;
   onCompleted: (execution: AskExecutionResponse) => void;
   autoFocus?: boolean;
   propertyId?: string;
+  /** Opens the appliance-label scan with what the form already holds. Given only where the scan is available (a selected home). */
+  onScanLabel?: (opener: HTMLButtonElement, preset: AskLabelScanPreset) => void;
 }) {
   const calm = useCalmAnswers();
   const containerRef = useAutoFocusFirstControl<HTMLElement>(autoFocus && !calm);
@@ -1034,9 +1041,22 @@ export function InlineCaptureCard({
           <p className="mt-1 text-sm leading-6 text-slate-600">{request.question} Change any assumption, then compare the result with your current mortgage.</p>
         </div>
       ) : compactInventoryCreate ? (
-        <div className="border-b border-slate-100 pb-3">
-          <h3 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg">{request.title}</h3>
-          <p className="mt-0.5 text-xs leading-5 text-slate-500 sm:text-sm">Enter the name, category, and room — you’ll review before saving.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg">{request.title}</h3>
+            <p className="mt-0.5 text-xs leading-5 text-slate-500 sm:text-sm">{onScanLabel ? 'Enter the name, category, and room, or scan the appliance label' : 'Enter the name, category, and room'} — you’ll review before saving.</p>
+          </div>
+          {/* Scanning was only in the message bar and never reached this form (owner report 2026-12-28). The scan reads the label into its own draft item,
+              so the form steps aside: the room picked and any name typed go with it, and this form is cancelled so only one item is proposed. */}
+          {onScanLabel && <button type="button" disabled={saving || cancelling} data-ask-scan-label="" onClick={(event) => {
+            const roomId = typeof values.roomId === 'string' && values.roomId && values.roomId !== INVENTORY_NO_ROOM_VALUE ? values.roomId : null;
+            const name = typeof values.name === 'string' && values.name.trim() ? values.name.trim() : null;
+            onScanLabel(event.currentTarget, { roomId, name });
+            window.localStorage.removeItem(captureDraftStorageKey(executionId, request.requirementId));
+            void cancelContinuityWorkflow();
+          }} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50">
+            <Camera className="h-4 w-4" aria-hidden="true" />Scan the label instead
+          </button>}
         </div>
       ) : (
         <>

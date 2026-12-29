@@ -487,4 +487,21 @@ describe('intake presentation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mocks.updateAskIntakeLabel).toHaveBeenCalledWith('home-1', 'rec-1', expect.objectContaining({ roomId: 'room-b' })));
   });
+
+  it('a scan started from the add-item form saves that form\'s room and name onto the draft once, and the review opens ready to add', async () => {
+    freshMocks();
+    const photo = view({ provenance: { ...view().provenance, original: { ...view().provenance.original, mimeType: 'image/jpeg', fileName: 'label.jpg' } } });
+    const draft = view({ state: 'REVIEW', kind: 'APPLIANCE_LABEL', labelDraft: { id: 'd1', status: 'DRAFT', itemId: null, roomId: null, name: null, rooms: [{ id: 'room-k', name: 'Kitchen' }],
+      fields: [{ key: 'manufacturer', label: 'Brand', value: 'Bosch', confidence: 0.9 }] } });
+    mocks.uploadAskIntakeFile.mockResolvedValue(ok(photo));
+    mocks.analyzeAskIntake.mockResolvedValue(ok(draft));
+    mocks.updateAskIntakeLabel.mockResolvedValue(ok({ ...draft, generatedAt: '2026-12-28T12:00:09.000Z', labelDraft: { ...draft.labelDraft!, roomId: 'room-k', name: 'Dishwasher' } }));
+    render(<AskInlineContext.Provider value={{ launch, openExecution: jest.fn() }}><AskIntakeDialog open onOpenChange={jest.fn()} propertyId="home-1" presetKind="APPLIANCE_LABEL" labelPreset={{ roomId: 'room-k', name: 'Dishwasher' }} /></AskInlineContext.Provider>);
+    fireEvent.change(await screen.findByLabelText('Choose a file to add'), { target: { files: [new File(['x'], 'label.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(mocks.updateAskIntakeLabel).toHaveBeenCalledWith('home-1', 'rec-1', { roomId: 'room-k', name: 'Dishwasher' }));
+    expect(await screen.findByDisplayValue('Dishwasher')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add to inventory' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(mocks.updateAskIntakeLabel).toHaveBeenCalledTimes(1);
+  });
 });

@@ -49,7 +49,7 @@ import { PendingTurn } from './calm/PendingTurn';
 import { FollowUpRow } from './calm/FollowUpRow'; import { useStarterDismissal } from './workspace/useStarterDismissal';
 import { ACCESS_LOST_CODES, ASK_ACCOUNT_ROLE_ELIGIBILITY_DISABLED, AskPromptAttribution, AskPromptSource, askFailureCode, askServiceIsPaused, askSuggestionKey, contextPanelStorageKey, draftStorageKey, fallbackPrompts, newId, updateAskLocation, useConciergeHome, useMediaQuery } from './workspace/support';
 import { CapabilityCategoryIcon, CapabilityExplorer, ConciergeHome } from './workspace/ConciergeHome';
-import { ConfirmationCard } from './workspace/CaptureCards';
+import { ConfirmationCard, type AskLabelScanPreset } from './workspace/CaptureCards';
 import { ExecutionCard } from './workspace/ExecutionCard';
 import { ConversationHistoryNav, PendingWorkInbox } from './workspace/ConversationHistoryNav';
 import { AttachEvidenceControl } from './AttachEvidenceControl';
@@ -148,8 +148,11 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const activeSessionRef = useRef('');
   const { refreshIssues, setRefreshIssues, refreshRequests, setRefreshRequests, redactAccessLostResult, refreshResult, updateExecution } = useResultRefresh({ executions, activeSessionRef, requests, deniedProperties, setExecutions, setPendingWork, setJustUpdatedExecutionId });
   const [intakePresetKind, setIntakePresetKind] = useState<AskAction['intakeKind']>(undefined);
-  const openFileIntake = useCallback((opener: HTMLElement, sourceExecution: AskExecutionResponse | null = null, presetKind?: AskAction['intakeKind']) => {
+  // A label scan started from the add-item form carries that form's room and name into the scan's draft.
+  const [intakeLabelPreset, setIntakeLabelPreset] = useState<AskLabelScanPreset | null>(null);
+  const openFileIntake = useCallback((opener: HTMLElement, sourceExecution: AskExecutionResponse | null = null, presetKind?: AskAction['intakeKind'], labelPreset: AskLabelScanPreset | null = null) => {
     setIntakePresetKind(presetKind);
+    setIntakeLabelPreset(labelPreset);
     intakeOpenerRef.current = opener;
     intakeSourceExecutionRef.current = sourceExecution;
     setIntakeOpen(true);
@@ -430,7 +433,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
     <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes'); }} />
     <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} onCountChange={setAttachedCount} onContinueInHomeRecords={continueChatFileInHomeRecords} />
     <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
-    <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} resumeRecordId={intakeResumeRecordId} onResumeConsumed={() => setIntakeResumeRecordId(null)} />
+    <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} labelPreset={intakeLabelPreset} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} resumeRecordId={intakeResumeRecordId} onResumeConsumed={() => setIntakeResumeRecordId(null)} />
     <div data-ask-layout={mode === 'page' ? 'full-window' : 'panel'} onDragOver={(event) => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); }} onDrop={(event) => { if (!event.dataTransfer?.files?.length) return; event.preventDefault(); if (!loading) seedFileIntake(event.dataTransfer.files, null); }} className={cn('flex min-h-0 flex-col', mode === 'page' ? 'h-full bg-white' : 'h-full bg-slate-50', calm && 'ask-calm')}>
       {/* Safe-area padding only changes anything on the mobile full-screen
           sheet (mode="panel" below the lg breakpoint, where this header sits
@@ -596,7 +599,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
                   onAccessLost={redactAccessLostResult}
                   contextOpen={contextExecutionId === execution.executionId}
                   onOpenContext={(trigger) => openResponseContext(execution, trigger)}
-                  onOpenFileIntake={(sourceExecution, opener, intakeKind) => openFileIntake(opener, sourceExecution, intakeKind)}
+                  onOpenFileIntake={(sourceExecution, opener, intakeKind, labelPreset) => openFileIntake(opener, labelPreset ? null : sourceExecution, intakeKind, labelPreset ?? null)}
                   folded={conversationView.view.folded.includes(execution.executionId)}
                   pinned={conversationView.view.pinned.includes(execution.executionId)}
                   onToggleFold={() => conversationView.toggleFold(execution.executionId)}

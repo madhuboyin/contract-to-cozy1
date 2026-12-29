@@ -1,5 +1,18 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.628 — "Scan the label instead" on the Ask Add an item form (2026-12-28):** Owner report: the Ask "Add an item" form offered no way to scan. Scanning was only in the message bar (the camera button and the + menu), and its label scan creates its own draft item, so it never filled this form. The old desktop add-item drawer had barcode and QR scanning; the Ask form had none.
+- **Button:** the form's header now has "Scan the label instead" whenever a home is selected, and the subtitle reads "…or scan the appliance label". It opens the existing appliance-label scan (`APPLIANCE_LABEL` intake). It carries the room picked (not "No room") and any name typed, then cancels the form, so only one item is ever proposed.
+- **Room and name:** the upload dialog saves the carried room and name onto the label's draft once, after the label is read. A draft that already has a room keeps it, and only the draft is changed, never an inventory item. The review then opens with that room and name and "Add to inventory" ready, with no extra save.
+- **Server:** the intake view's `labelDraft` now returns the draft's `name`. The label review shows it and treats only a changed name as unsaved.
+- **Not built:** filling the form's own fields from the label, and barcode/QR lookup (desktop `applyLookupAutofill`).
+- **Tests:**
+  - `apps/frontend/src/components/ask/__tests__/inventoryCreateScanLabel.test.tsx` (3).
+  - One added to `AskIntakeDialog.test.tsx` (31/31 pass).
+  - Backend `askIntake.test.js` 25/25.
+  - Frontend Ask folder: the same 65 failures as clean HEAD.
+  - Backend typecheck and `next build` clean.
+  - Not checked in the browser.
+
 **Revision 1.627 — typed reply to an open question: skip the reply's own turn (2026-12-28):** The prod re-run after 1.626 confirmed WA-08.2, SU-76 and BD-14. RI-36.2 still failed. `createAskExecution` creates the new turn's row (status `RECEIVED`) before `resolveAskFollowUpMessage` runs, so the "latest turn" lookup in `findOpenFreeTextClarification` always found the reply itself and never the open question. That lookup now skips in-flight turns (`RECEIVED`, `ROUTING`, `RUNNING`). The test stub in `tests/ask/libraryRerun20261228.test.js` now includes the current turn's own row, as production does, so it fails without the fix.
 
 **Revision 1.626 — items still open after the post-deploy prod re-run (2026-12-28):** All 232 library prompts were re-run on production in one conversation after FRD 1.622-1.625 were deployed (`docs/operations/ASK_COZY_BROWSER_RUN_2026-12-28.md`, "Re-run after deploy"). Four items were still open; all four are fixed here.
@@ -359,7 +372,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.627
+**Version:** 1.628
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

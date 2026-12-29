@@ -174,6 +174,7 @@ export async function getAskIntake(ctx: AskIntakeContext, recordId: string): Pro
     fields: LABEL_FIELDS.map(({ key, label }) => ({ key, label, value: (draft as unknown as Record<string, string | null>)[key] ?? null, confidence: ((draft.confidenceJson as Record<string, number> | null) ?? {})[key] ?? null })),
     itemId: labelItem?.id ?? null,
     roomId: draft.roomId ?? null,
+    name: draft.name ?? null,
     rooms: await prisma.inventoryRoom.findMany({ where: { propertyId: ctx.propertyId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   } : null;
 

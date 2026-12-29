@@ -16,7 +16,9 @@ const PRIMARY_LINK = 'inline-flex min-h-11 items-center justify-center rounded-x
  * involves, then each proposed detail is accepted, edited, rejected or left for later. Nothing reaches the home without "Add to my home" or
  * "Add to inventory". Every step has a keyboard and form path: the camera, drop and paste are shortcuts to the same file chooser.
  */
-export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef, onRecordChanged, presetKind, seedFiles, onSeedConsumed, resumeRecordId, onResumeConsumed }: { presetKind?: AskIntakeKind;
+export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef, onRecordChanged, presetKind, seedFiles, onSeedConsumed, resumeRecordId, onResumeConsumed, labelPreset = null }: { presetKind?: AskIntakeKind;
+  /** From the add-item form's "Scan the label instead": its room and name, written onto the label's draft once the label is read. */
+  labelPreset?: { roomId: string | null; name: string | null } | null;
   /** A file already in Home Records to open where it was left (a chat file handed over by "Save to Home Records"). */
   resumeRecordId?: string | null; onResumeConsumed?: () => void;
   // UX-07: files dropped or pasted on the workspace/composer arrive here and take the same one-file path as the dialog's own drop; nothing uploads before the dialog opens.
@@ -32,7 +34,7 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [error]);
 
-  useEffect(() => { if (!open) { intake.reset(); setKept(false); setProblem(null); setDragging(false); autoRead.current = null; } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!open) { intake.reset(); setKept(false); setProblem(null); setDragging(false); autoRead.current = null; presetApplied.current = null; } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) { reportedRecordId.current = null; return; }
     if (!view?.recordId || reportedRecordId.current === view.recordId) return;
@@ -43,6 +45,17 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
   // "Scan an appliance label": the photo is read on our own server, so there is no AI disclosure to agree to and no type to choose; the
   // label is read as soon as it is kept. A PDF chosen here falls back to the normal read step.
   const labelScan = presetKind === 'APPLIANCE_LABEL';
+  // The form's room and name are saved onto the draft once, before the review is shown, so the review opens with them and needs no extra save.
+  // A draft that already has a room keeps it; only a draft (never an inventory item) is changed here.
+  const presetApplied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || !labelPreset || busy || !view?.labelDraft || view.state !== 'REVIEW' || presetApplied.current === view.recordId) return;
+    presetApplied.current = view.recordId;
+    const patch: Record<string, string | null> = {};
+    if (labelPreset.roomId && !view.labelDraft.roomId && (view.labelDraft.rooms ?? []).some((room) => room.id === labelPreset.roomId)) patch.roomId = labelPreset.roomId;
+    if (labelPreset.name) patch.name = labelPreset.name;
+    if (Object.keys(patch).length) void intake.saveLabel(patch);
+  }, [open, labelPreset, busy, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoRead = useRef<string | null>(null);
   useEffect(() => {
     if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || autoRead.current === view.recordId) return;
