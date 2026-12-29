@@ -589,7 +589,15 @@ export function cancellationCopy(base: { title: string; body: string }, paramete
   return base;
 }
 
-export async function cancelAskExecution(userId: string, executionId: string): Promise<AskExecutionResponse> {
+/** What a closed form or question says. "Item not added" read like a failure while the label scan that replaced the add-item form was still open (browser run 2026-12-28). */
+export function dismissedPendingRequestCopy(operationId: string | null, reason?: 'SWITCHED_TO_LABEL_SCAN'): { title: string; body: string } {
+  if (operationId === 'INVENTORY_ITEM_CREATE' && reason === 'SWITCHED_TO_LABEL_SCAN') return { title: 'Switched to scanning the label', body: 'The item will be added from the label scan, after you check its details. Nothing was added from this form.' };
+  if (operationId === 'INVENTORY_ITEM_CREATE') return { title: 'Item not added', body: 'No inventory item was added. You can start again when you are ready.' };
+  if (operationId === 'ROOM_CREATE') return { title: 'Room not added', body: 'No room was added. You can start again when you are ready.' };
+  return { title: 'Cancelled', body: 'No action was performed. You can ask the question again whenever you are ready.' };
+}
+
+export async function cancelAskExecution(userId: string, executionId: string, options: { reason?: 'SWITCHED_TO_LABEL_SCAN' } = {}): Promise<AskExecutionResponse> {
   const execution = await prisma.askExecution.findFirst({ where: { id: executionId, userId } });
   if (!execution) {
     const error = new Error('Ask execution not found.');
@@ -600,11 +608,7 @@ export async function cancelAskExecution(userId: string, executionId: string): P
   await prisma.askSession.update({ where: { id: execution.sessionId }, data: { lastActiveAt: new Date() } });
   if (execution.status !== 'NEEDS_CONFIRMATION') {
     if (!INTERACTIVE_ASK_STATUSES.includes(execution.status)) return mapPersistedExecution(execution, await propertySummary(execution.propertyId));
-    const dismissedCopy = execution.operationId === 'INVENTORY_ITEM_CREATE'
-      ? { title: 'Item not added', body: 'No inventory item was added. You can start again when you are ready.' }
-      : execution.operationId === 'ROOM_CREATE'
-        ? { title: 'Room not added', body: 'No room was added. You can start again when you are ready.' }
-        : { title: 'Cancelled', body: 'No action was performed. You can ask the question again whenever you are ready.' };
+    const dismissedCopy = dismissedPendingRequestCopy(execution.operationId, options.reason);
     const dismissedBlocks: AskPresentationBlock[] = [{
       type: 'SUMMARY', id: 'pending-request-dismissed', title: dismissedCopy.title,
       body: dismissedCopy.body, tone: 'DEFAULT', actions: [],

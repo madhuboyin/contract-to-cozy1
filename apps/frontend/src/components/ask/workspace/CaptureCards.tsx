@@ -836,12 +836,12 @@ export function InlineCaptureCard({
     }
   };
 
-  const cancelContinuityWorkflow = async () => {
+  const cancelContinuityWorkflow = async (reason?: 'SWITCHED_TO_LABEL_SCAN') => {
     if (saving || cancelling) return;
     setCancelling(true);
     setError(null);
     try {
-      const response = await api.cancelAskExecution(executionId);
+      const response = await (reason ? api.cancelAskExecution(executionId, { reason }) : api.cancelAskExecution(executionId));
       if (!response.success || !response.data) throw new Error(response.message || 'Could not cancel this workflow.');
       window.localStorage.removeItem(captureDraftStorageKey(executionId, request.requirementId));
       onCompleted(response.data);
@@ -1053,7 +1053,7 @@ export function InlineCaptureCard({
             const name = typeof values.name === 'string' && values.name.trim() ? values.name.trim() : null;
             onScanLabel(event.currentTarget, { roomId, name });
             window.localStorage.removeItem(captureDraftStorageKey(executionId, request.requirementId));
-            void cancelContinuityWorkflow();
+            void cancelContinuityWorkflow('SWITCHED_TO_LABEL_SCAN');
           }} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50">
             <Camera className="h-4 w-4" aria-hidden="true" />Scan the label instead
           </button>}

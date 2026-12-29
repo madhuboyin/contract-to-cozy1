@@ -318,7 +318,9 @@ export async function postAskCancellation(req: AuthRequest, res: Response, next:
     if (!userId) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     // BICC-TRN-001: abort any in-flight work bound to this execution before updating persisted state.
     abortActiveAskExecution(userId, req.params.executionId);
-    return res.json({ success: true, data: await cancelAskExecution(userId, req.params.executionId) });
+    // The add-item form steps aside for a label scan; that close is not the person giving up, so it is worded as the switch it is.
+    const reason = req.body?.reason === 'SWITCHED_TO_LABEL_SCAN' ? 'SWITCHED_TO_LABEL_SCAN' as const : undefined;
+    return res.json({ success: true, data: await cancelAskExecution(userId, req.params.executionId, { reason }) });
   } catch (error) {
     return next(error);
   }

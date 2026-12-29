@@ -246,8 +246,11 @@ export async function analyzeAskIntake(ctx: AskIntakeContext, recordId: string, 
   if (version.scanStatus !== 'CLEAN') throw new APIError('This file has not passed content validation.', 409, 'PROPERTY_RECORD_VERSION_NOT_CLEAN');
 
   // Reading again never reprocesses a file that already has candidates, a draft or a report; it shows what is there.
+  // The one exception is a label whose details were rejected and that added nothing: reading it again proposes a new draft, so the same
+  // photo is never a dead end at "Rejected" (browser run 2026-12-28). A label that became an inventory item is never read again.
   const existing = await getAskIntake(ctx, recordId);
-  if (existing.state !== 'UPLOADED') return existing;
+  const rereadsRejectedLabel = input.kind === 'APPLIANCE_LABEL' && existing.labelDraft?.status === 'DISMISSED' && !existing.result;
+  if (existing.state !== 'UPLOADED' && !rereadsRejectedLabel) return existing;
 
   const requested = input.kind ?? 'AUTO';
   const readsWithModel = requested !== 'APPLIANCE_LABEL';

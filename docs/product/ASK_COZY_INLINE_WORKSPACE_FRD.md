@@ -1,5 +1,17 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.629 — the same label photo is never a dead end; the add-item form says it switched to the scan (2026-12-28):** In the prod check of 1.628, both test-fixture label photos had been used before. Adding either again opened the old record, which only said "The file was removed" or "Rejected", with no way to scan that photo again. The add-item form closed for the scan read "Item not added", which looked like a failure.
+- **Removed files:** Home Records' duplicate check (`homeRecords.service.ts` `create`) no longer counts a trashed record as a copy. The same file added after removing it becomes a new record; the trashed one stays in the trash until it expires or is restored.
+- **Rejected labels:** `analyzeAskIntake` reads a label again when its draft was rejected and nothing was added, but only for an explicit `APPLIANCE_LABEL` read. The new draft is the one shown. A label that became an inventory item is never read again.
+- **Upload dialog:**
+  - The "Rejected" view now offers "Read the label again".
+  - The add-item form's room and name are applied per draft, not per file, so a draft read again gets them too.
+- **Form wording:** "Scan the label instead" cancels the form with reason `SWITCHED_TO_LABEL_SCAN` (optional body on `POST /api/ask/executions/:id/cancel`). The turn then reads "Switched to scanning the label — The item will be added from the label scan, after you check its details. Nothing was added from this form." The copy is in `dismissedPendingRequestCopy` (askConfirm.ts). Other cancels are unchanged.
+- **Tests:**
+  - Backend: `askIntake.test.js`, `homeRecordsFoundation.test.js`, `libraryRerun20261228.test.js` and `exactFourActivation.test.js` all pass.
+  - Frontend: 2 new tests in `AskIntakeDialog.test.tsx`. The Ask folder has the same 65 failures as before.
+  - Typecheck and `next build` are clean.
+
 **Revision 1.628 — "Scan the label instead" on the Ask Add an item form (2026-12-28):** Owner report: the Ask "Add an item" form offered no way to scan. Scanning was only in the message bar (the camera button and the + menu), and its label scan creates its own draft item, so it never filled this form. The old desktop add-item drawer had barcode and QR scanning; the Ask form had none.
 - **Button:** the form's header now has "Scan the label instead" whenever a home is selected, and the subtitle reads "…or scan the appliance label". It opens the existing appliance-label scan (`APPLIANCE_LABEL` intake). It carries the room picked (not "No room") and any name typed, then cancels the form, so only one item is ever proposed.
 - **Room and name:** the upload dialog saves the carried room and name onto the label's draft once, after the label is read. A draft that already has a room keeps it, and only the draft is changed, never an inventory item. The review then opens with that room and name and "Add to inventory" ready, with no extra save.
@@ -372,7 +384,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.628
+**Version:** 1.629
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

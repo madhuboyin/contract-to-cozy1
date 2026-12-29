@@ -29,7 +29,7 @@ it('offers "Scan the label instead" on the add-item form, carries the room and n
   expect(screen.getByText(/or scan the appliance label/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Scan the label instead' }));
   expect(onScanLabel).toHaveBeenCalledWith(expect.any(HTMLButtonElement), { roomId: 'room-k', name: 'Dishwasher' });
-  await waitFor(() => expect(cancel).toHaveBeenCalledWith('add-1'));
+  await waitFor(() => expect(cancel).toHaveBeenCalledWith('add-1', { reason: 'SWITCHED_TO_LABEL_SCAN' }));
   await waitFor(() => expect(onCompleted).toHaveBeenCalled());
 });
 

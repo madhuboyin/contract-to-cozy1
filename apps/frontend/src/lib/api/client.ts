@@ -1281,8 +1281,8 @@ class APIClient {
   async editAskConfirmation(executionId: string, payload: import('@/features/ask/types').EditAskConfirmationPayload): Promise<APIResponse<AskExecutionResponse>> {
     return this.request<AskExecutionResponse>(`/api/ask/executions/${encodeURIComponent(executionId)}/confirm/edit`, { method: 'POST', body: payload });
   }
-  async cancelAskExecution(executionId: string): Promise<APIResponse<AskExecutionResponse>> {
-    return this.request<AskExecutionResponse>(`/api/ask/executions/${encodeURIComponent(executionId)}/cancel`, { method: 'POST' });
+  async cancelAskExecution(executionId: string, options: { reason?: 'SWITCHED_TO_LABEL_SCAN' } = {}): Promise<APIResponse<AskExecutionResponse>> {
+    return this.request<AskExecutionResponse>(`/api/ask/executions/${encodeURIComponent(executionId)}/cancel`, { method: 'POST', ...(options.reason ? { body: JSON.stringify({ reason: options.reason }) } : {}) });
   }
   async refreshAskExecution(executionId: string): Promise<APIResponse<AskExecutionResponse>> {
     return this.request<AskExecutionResponse>(`/api/ask/executions/${encodeURIComponent(executionId)}/refresh`, { method: 'POST' });

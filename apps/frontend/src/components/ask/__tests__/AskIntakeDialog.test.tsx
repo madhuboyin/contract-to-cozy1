@@ -504,4 +504,26 @@ describe('intake presentation', () => {
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(mocks.updateAskIntakeLabel).toHaveBeenCalledTimes(1);
   });
+
+  it('a rejected label is not a dead end: the same photo can be read again into a new draft (browser run 2026-12-28)', async () => {
+    freshMocks();
+    const rejected = view({ state: 'COMPLETED', kind: 'APPLIANCE_LABEL', labelDraft: { id: 'd0', status: 'DISMISSED', itemId: null, roomId: null, rooms: [], fields: [{ key: 'manufacturer', label: 'Brand', value: 'Bosch', confidence: 0.9 }] } });
+    const reread = view({ state: 'REVIEW', kind: 'APPLIANCE_LABEL', labelDraft: { id: 'd1', status: 'DRAFT', itemId: null, roomId: null, rooms: [], fields: [{ key: 'manufacturer', label: 'Brand', value: 'Bosch', confidence: 0.9 }] } });
+    mocks.uploadAskIntakeFile.mockResolvedValue(ok(rejected));
+    mocks.analyzeAskIntake.mockResolvedValue(ok(reread));
+    renderDialog();
+    await upload();
+    fireEvent.click(await screen.findByRole('button', { name: 'Read the label again' }));
+    await waitFor(() => expect(mocks.analyzeAskIntake).toHaveBeenCalledWith('home-1', 'rec-1', { kind: 'APPLIANCE_LABEL', acknowledgedProcessing: false, inspection: undefined }));
+    expect(await screen.findByRole('button', { name: 'Add to inventory' })).toBeInTheDocument();
+  });
+
+  it('a label that became an inventory item offers no second reading', async () => {
+    freshMocks();
+    mocks.uploadAskIntakeFile.mockResolvedValue(ok(view({ state: 'COMPLETED', kind: 'APPLIANCE_LABEL', result: { entityType: 'INVENTORY_ITEM', entityId: 'item-1' }, labelDraft: { id: 'd0', status: 'CONFIRMED', itemId: 'item-1', roomId: null, rooms: [], fields: [] } })));
+    renderDialog();
+    await upload();
+    expect(await screen.findByText('Item added to your inventory.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read the label again' })).toBeNull();
+  });
 });

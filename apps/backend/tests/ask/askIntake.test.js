@@ -420,3 +420,17 @@ test('full-text extraction starts only after the person agrees to AI processing,
   await intake.analyzeAskIntake(ctx, 'r1', { kind: 'RECEIPT', acknowledgedProcessing: true });
   assert.ok(!names().includes('fullText'), 'text already extracted is not extracted again');
 });
+
+test('a rejected label that added nothing can be read again into a new draft; a label that became an item never is (browser run 2026-12-28)', async () => {
+  install({ record: { recordType: 'PHOTO', currentVersion: version({ mimeType: 'image/png' }) }, draft: { id: 'd0', status: 'DISMISSED', sessionId: null, roomId: null } });
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
+  assert.ok(names().includes('ocr'), 'the photo is read again');
+
+  install({ record: { recordType: 'PHOTO', currentVersion: version({ mimeType: 'image/png' }) }, draft: { id: 'd0', status: 'DISMISSED', sessionId: null, roomId: null } });
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'AUTO', acknowledgedProcessing: true });
+  assert.ok(!names().includes('ocr') && !names().includes('model'), 'only an explicit label read starts again');
+
+  install({ record: { recordType: 'PHOTO', currentVersion: version({ mimeType: 'image/png' }) }, draft: { id: 'd0', status: 'CONFIRMED', sessionId: 's0', roomId: null }, item: { id: 'item-1' } });
+  await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
+  assert.ok(!names().includes('ocr'), 'a label already added is never read again');
+});

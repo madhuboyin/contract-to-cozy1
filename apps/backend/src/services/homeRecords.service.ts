@@ -526,7 +526,9 @@ export class HomeRecordsService {
       // Duplicate content is judged among the records this role can see: the conflict body carries a record id, which must never be one the caller cannot read.
       // A version whose file never reached storage (scanStatus FAILED) is not a copy of anything: counting it blocked every retry with
       // "This exact file already exists" after a storage failure (browser re-run 2026-12-15).
-      where: { sha256: checksum, scanStatus: { not: 'FAILED' }, record: { propertyId: input.propertyId, ...visibleWhere(input.role) } },
+      // A removed (trashed) record is not a copy either: adding the same file again after removing it led only to "The file was removed"
+      // (browser run 2026-12-28). It is added as a new record; the trashed one stays in the trash until it expires or is restored.
+      where: { sha256: checksum, scanStatus: { not: 'FAILED' }, record: { propertyId: input.propertyId, lifecycleStatus: { not: 'TRASHED' }, ...visibleWhere(input.role) } },
       select: { id: true, recordId: true, versionNumber: true },
     });
     if (duplicate) {

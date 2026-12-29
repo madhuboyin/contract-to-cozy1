@@ -49,8 +49,9 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
   // A draft that already has a room keeps it; only a draft (never an inventory item) is changed here.
   const presetApplied = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || !labelPreset || busy || !view?.labelDraft || view.state !== 'REVIEW' || presetApplied.current === view.recordId) return;
-    presetApplied.current = view.recordId;
+    // Keyed by the draft, not the file: a rejected label read again is a new draft, and it gets the form's room and name too.
+    if (!open || !labelPreset || busy || !view?.labelDraft || view.state !== 'REVIEW' || presetApplied.current === view.labelDraft.id) return;
+    presetApplied.current = view.labelDraft.id;
     const patch: Record<string, string | null> = {};
     if (labelPreset.roomId && !view.labelDraft.roomId && (view.labelDraft.rooms ?? []).some((room) => room.id === labelPreset.roomId)) patch.roomId = labelPreset.roomId;
     if (labelPreset.name) patch.name = labelPreset.name;
@@ -121,7 +122,9 @@ export function AskIntakeDialog({ open, onOpenChange, propertyId, returnFocusRef
   else body = (
     <div className="space-y-3" data-intake-done>
       <p className="text-sm text-slate-800" role="status">{view.result ? RESULT_COPY[view.result.entityType].done : 'Rejected. Nothing was added to your home. The original is still in your Home Records.'}</p>
-      <div className="flex flex-wrap gap-2">{resultQuestion && view.result && <button type="button" className={PRIMARY_LINK} onClick={() => askAbout(resultQuestion)}>Show it in my home record</button>}<button type="button" className={LINK} onClick={startOver}>Add another file</button></div>
+      <div className="flex flex-wrap gap-2">{resultQuestion && view.result && <button type="button" className={PRIMARY_LINK} onClick={() => askAbout(resultQuestion)}>Show it in my home record</button>}
+        {/* A rejected label is not a dead end: the same photo, added again or reopened, can be read into a new draft (browser run 2026-12-28). */}
+        {!view.result && view.labelDraft?.status === 'DISMISSED' && <button type="button" className={PRIMARY_LINK} disabled={Boolean(busy)} onClick={() => void intake.read('APPLIANCE_LABEL', false)}>Read the label again</button>}<button type="button" className={LINK} onClick={startOver}>Add another file</button></div>
     </div>
   );
 

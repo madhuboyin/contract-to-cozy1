@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto');
 require('ts-node/register');
 
 let duplicateVersion = null;
+let lastDuplicateWhere = null;
 let recordForVersion = null;
 let recordForTrash = null;
 let recordForLink = null;
@@ -54,6 +55,7 @@ require.cache[prismaPath] = {
         // exercised without a shared mutable flag masking the difference.
         findFirst: async (args) => {
           if (args?.select?.originalFileName !== undefined) return versionForDownload;
+          lastDuplicateWhere = args?.where ?? null;
           if (duplicateVersion?.sha256 && args?.where?.sha256 !== duplicateVersion.sha256) return null;
           return duplicateVersion;
         },
@@ -241,6 +243,8 @@ test('exact duplicate content is rejected before storage upload', async () => {
     },
   );
   assert.equal(storageUploadCalls, 0);
+  // Browser run 2026-12-28: a removed (trashed) record is not a copy; adding the same file again after removing it is a new record.
+  assert.deepEqual(lastDuplicateWhere.record.lifecycleStatus, { not: 'TRASHED' });
 });
 
 test('a replacement with the current hash is rejected instead of overwriting history', async () => {

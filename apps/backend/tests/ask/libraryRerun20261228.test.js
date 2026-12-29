@@ -91,3 +91,10 @@ test('BD-14: the Chinese steering request and its follow-up get the fair-housing
     assert.equal(classifyFairHousingRequestWithHistory(ordinary, refused), null, ordinary);
   }
 });
+
+test('add-item form closed for a label scan says it switched, not that the item was not added', () => {
+  const { dismissedPendingRequestCopy } = require('../../src/services/ask/execution/askConfirm.ts');
+  assert.equal(dismissedPendingRequestCopy('INVENTORY_ITEM_CREATE', 'SWITCHED_TO_LABEL_SCAN').title, 'Switched to scanning the label');
+  assert.equal(dismissedPendingRequestCopy('INVENTORY_ITEM_CREATE').title, 'Item not added');
+  assert.equal(dismissedPendingRequestCopy('ROOM_CREATE', 'SWITCHED_TO_LABEL_SCAN').title, 'Room not added', 'the reason only rewords the add-item form');
+});
