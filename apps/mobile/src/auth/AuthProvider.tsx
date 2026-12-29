@@ -32,6 +32,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const homeownerOnly = (user: SessionUser) => user.role === 'HOMEOWNER' && user.status === 'ACTIVE';
 
+/**
+ * The account can no longer use this session: revoked or expired elsewhere, suspended or deactivated. Anything
+ * else (network, 5xx, 429, a response from an earlier session) keeps the current session.
+ */
+export const isTerminalAccountError = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 401 || (error.status === 403 && (error.code === 'ACCOUNT_SUSPENDED' || error.code === 'ACCOUNT_INACTIVE')));
+
+/** Shown when sign-out could neither delete the stored credential nor mark the device signed out. */
+const LEFT_ON_DEVICE = 'We couldn’t remove your sign-in from this device’s secure storage. Sign in and out again, or reinstall the app, to remove it.';
+
 /** No response, or a server-side failure: worth retrying, never a reason to sign out. */
 export const isTransient = (error: unknown) =>
   error instanceof ApiError && (error.isNetwork || (typeof error.status === 'number' && error.status >= 500));
@@ -102,7 +113,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state !== 'active') return;
-      if (phaseRef.current === 'signedIn') void loadUser().catch(() => undefined);
+      if (phaseRef.current === 'signedIn') {
+        void loadUser().catch(async error => {
+          // Suspended, deactivated or revoked elsewhere: purge and return to sign-in. Transient failures and
+          // responses from an earlier session keep the current one.
+          if (!isTerminalAccountError(error)) return;
+          const cleared = await session.dropLocal();
+          await finishSignedOut(cleared
+            ? (error as ApiError).status === 401 ? 'Your session ended. Sign in again.' : 'This account is not active.'
+            : LEFT_ON_DEVICE);
+        });
+      }
       if (phaseRef.current === 'offline') void restore();
     });
     return () => sub.remove();
@@ -149,13 +170,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     unlock: restore,
     async signOut() {
-      const { remoteConfirmed } = await session.signOut();
+      const { remoteConfirmed, localCleared } = await session.signOut();
       record('sign_out', { outcome: remoteConfirmed ? 'confirmed' : 'unconfirmed' });
-      await finishSignedOut(remoteConfirmed ? null : 'You’re signed out on this device. We couldn’t confirm that with the server; it will expire on its own.');
+      await finishSignedOut(!localCleared ? LEFT_ON_DEVICE
+        : remoteConfirmed ? null : 'You’re signed out on this device. We couldn’t confirm that with the server; it will expire on its own.');
     },
     async closeLocally() {
-      await session.dropLocal();
-      await finishSignedOut(null);
+      const cleared = await session.dropLocal();
+      await finishSignedOut(cleared ? null : LEFT_ON_DEVICE);
     },
     async setBiometric(enabled) {
       if (enabled) {

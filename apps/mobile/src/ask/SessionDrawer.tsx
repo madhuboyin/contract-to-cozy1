@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../ui/motion';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,11 +27,36 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  // Bumped whenever the home or the archive filter changes: a response for an earlier one is ignored.
+  const generation = useRef(0);
+  // The cursor whose page is being fetched; stops onEndReached from requesting the same page twice.
+  const pageInFlight = useRef<string | null>(null);
+
+  // A different home starts from nothing: no rows, paging, menu or rename from the previous one.
+  useEffect(() => {
+    generation.current += 1;
+    pageInFlight.current = null;
+    setSessions([]);
+    setCursor(null);
+    setMenuFor(null);
+    setRenaming(null);
+    setStatus('loading');
+  }, [propertyId, archived]);
+
+  // The archive filter belongs to the home it was chosen for.
+  useEffect(() => { setArchived(false); }, [propertyId]);
 
   const load = useCallback(async (next?: string) => {
-    if (!next) setStatus('loading');
+    const gen = generation.current;
+    if (next) {
+      if (pageInFlight.current === next) return;
+      pageInFlight.current = next;
+    } else {
+      setStatus('loading');
+    }
     try {
       const page = await api.ask.recentSessions(propertyId, { cursor: next, archived });
+      if (gen !== generation.current) return;
       const pinned = !next && !archived ? page.pinned ?? [] : [];
       setSessions(current => {
         const merged = [...(next ? current : []), ...pinned, ...page.items];
@@ -40,7 +65,9 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
       setCursor(page.nextCursor);
       setStatus('ready');
     } catch {
-      setStatus('error');
+      if (gen === generation.current) setStatus('error');
+    } finally {
+      if (next && pageInFlight.current === next) pageInFlight.current = null;
     }
   }, [propertyId, archived]);
 

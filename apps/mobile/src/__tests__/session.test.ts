@@ -141,7 +141,7 @@ test('sign-out offline still clears and reports the revocation as unconfirmed', 
   const h = harness();
   await h.session.establish({ accessToken: jwt(1_000_000_000 + 900), refreshToken: 'r0' }, false);
   h.setRespond(async () => { throw new ApiError('net', 'NETWORK'); });
-  expect(await h.session.signOut()).toEqual({ remoteConfirmed: false });
+  expect(await h.session.signOut()).toEqual({ remoteConfirmed: false, localCleared: true });
   expect(await h.store.read()).toEqual({ status: 'none' });
 });
 
@@ -195,4 +195,61 @@ test('revoke sends logout for a credential that is never stored', async () => {
   await h.session.revoke('provider-token');
   expect(h.calls).toEqual([['/api/auth/mobile/logout', 'provider-token']]);
   expect(h.store.writes).toEqual([]);
+});
+
+// ---- Phase 1 review: session generations and credential cleanup ----
+
+test('a 401 retry from an earlier session is refused, never answered with the next account\'s token', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: jwt(1_000_000_000 + 900), refreshToken: 'a0' }, false);
+  const sentUnder = h.session.generation;
+  h.setRespond(async () => ({}));
+  await h.session.signOut();
+  await h.session.establish({ accessToken: 'account-b', refreshToken: 'b0' }, false);
+  expect(await h.session.refreshAfterRejection('account-a-token', sentUnder)).toBeNull();
+  expect(await h.session.refreshAfterRejection('account-a-token', h.session.generation)).toBe('account-b');
+});
+
+test('a rotation that outlives sign-out never overwrites the next account\'s stored credential', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: jwt(0), refreshToken: 'a0' }, false);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  h.setRespond(async path => {
+    if (path.endsWith('/logout')) return {};
+    await gate;
+    return { accessToken: 'late-a', refreshToken: 'late-a' };
+  });
+  const pending = h.session.accessToken();
+  await h.session.signOut(); // the bounded wait (50 ms) expires with the rotation still open
+  await h.session.establish({ accessToken: 'account-b', refreshToken: 'b0' }, false);
+  release();
+  expect(await pending).toBeNull();
+  expect(await h.store.read()).toEqual({ status: 'ok', token: 'b0' });
+  expect(await h.session.accessToken()).toBe('account-b');
+});
+
+test('a sign-out during sign-in wins: the queued clear runs after the write and sign-in reports failure', async () => {
+  const h = harness();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const write = h.store.write.bind(h.store);
+  h.store.write = async (token, bio) => { await gate; return write(token, bio); };
+  h.setRespond(async () => ({}));
+  const signingIn = h.session.establish({ accessToken: 'a', refreshToken: 'r0' }, false);
+  const out = h.session.signOut();
+  release();
+  await expect(signingIn).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+  await out;
+  expect(h.session.signedIn).toBe(false);
+  expect(await h.store.read()).toEqual({ status: 'none' });
+});
+
+test('a credential that cannot be removed is reported, not hidden', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: jwt(1_000_000_000 + 900), refreshToken: 'r0' }, false);
+  h.store.clear = async () => { throw new Error('keychain'); };
+  h.setRespond(async () => ({}));
+  expect(await h.session.signOut()).toEqual({ remoteConfirmed: true, localCleared: false });
+  expect(h.session.signedIn).toBe(false);
 });

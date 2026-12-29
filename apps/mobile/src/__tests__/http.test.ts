@@ -13,7 +13,7 @@ test('protected call retries once after INVALID_TOKEN with the refreshed token, 
   });
   expect((await http.request('/x')).data).toEqual({ ok: 1 });
   expect(seen).toEqual([{ auth: 'Bearer old', credentials: 'omit' }, { auth: 'Bearer new', credentials: 'omit' }]);
-  expect(access.refreshAfterRejection).toHaveBeenCalledWith('old');
+  expect(access.refreshAfterRejection).toHaveBeenCalledWith('old', undefined);
 });
 
 test('other 401s, explicit bearers and unauthenticated calls are not retried', async () => {
@@ -57,4 +57,44 @@ test('a refreshed resend reuses the same correlation ID', async () => {
   }, () => 'c0ffee00-0000-4000-8000-000000000000');
   await http.request('/x');
   expect(sent).toEqual(['c0ffee00-0000-4000-8000-000000000000', 'c0ffee00-0000-4000-8000-000000000000']);
+});
+
+// ---- Phase 1 review: automatic retry is for safe reads only, and never crosses a session ----
+
+test('a write that gets 401 INVALID_TOKEN is returned to its caller, not resent', async () => {
+  let sends = 0;
+  const access: AccessProvider = { accessToken: async () => 'old', refreshAfterRejection: jest.fn(async () => 'new') };
+  const http = createHttp('https://api', access, async () => { sends += 1; return json(401, { success: false, error: { code: 'INVALID_TOKEN' } }); });
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+    await expect(http.request('/x', { method, body: {} })).rejects.toMatchObject({ status: 401, code: 'INVALID_TOKEN' });
+  }
+  expect(sends).toBe(4);
+  expect(access.refreshAfterRejection).not.toHaveBeenCalled();
+});
+
+test('a response that arrives after the session changed is discarded and never retried', async () => {
+  let generation = 1;
+  let release!: (r: Response) => void;
+  const access: AccessProvider = { accessToken: async () => 'a-token', refreshAfterRejection: jest.fn(async () => 'b-token'), generation: () => generation };
+  const http = createHttp('https://api', access, () => new Promise<Response>(resolve => { release = resolve; }));
+  const pending = http.request('/x');
+  await Promise.resolve();
+  await Promise.resolve();
+  generation = 2; // signed out, and someone else signed in
+  release(json(401, { success: false, error: { code: 'INVALID_TOKEN' } }));
+  await expect(pending).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+  expect(access.refreshAfterRejection).not.toHaveBeenCalled();
+});
+
+test('a request whose session changes while its token is read is never sent', async () => {
+  let generation = 1;
+  let sends = 0;
+  const access: AccessProvider = {
+    accessToken: async () => { generation = 2; return 'b-token'; },
+    refreshAfterRejection: async () => null,
+    generation: () => generation,
+  };
+  const http = createHttp('https://api', access, async () => { sends += 1; return json(200, { success: true, data: 1 }); });
+  await expect(http.request('/x', { method: 'POST', body: {} })).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+  expect(sends).toBe(0);
 });

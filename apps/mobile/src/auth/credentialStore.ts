@@ -12,12 +12,18 @@ export interface CredentialStore {
   read(): Promise<StoredCredential>;
   /** Throws when the write fails; the caller then requires sign-in. */
   write(token: string, biometric: boolean): Promise<void>;
+  /**
+   * Record the device as signed out, then delete the credential. Rejects only when neither happened: a relaunch
+   * could then restore the account. While the signed-out marker is set, read() never returns a credential.
+   */
   clear(): Promise<void>;
   biometricEnabled(): Promise<boolean>;
 }
 
 const REFRESH_KEY = 'ctc.refresh';
 const BIOMETRIC_KEY = 'ctc.biometric';
+/** '1' after sign-out until the next successful sign-in write; stops a credential that failed to delete from restoring. */
+const SIGNED_OUT_KEY = 'ctc.signedOut';
 const PROMPT = 'Unlock Contract to Cozy';
 
 const base: SecureStore.SecureStoreOptions = {
@@ -35,6 +41,12 @@ export function classifyReadFailure(error: unknown): 'cancelled' | 'invalidated'
 
 export const secureCredentialStore: CredentialStore = {
   async read() {
+    const signedOut = await SecureStore.getItemAsync(SIGNED_OUT_KEY, base).then(value => value === '1', () => false);
+    if (signedOut) {
+      // A credential left behind by a failed delete is never restored; try the delete again.
+      await this.clear().catch(() => undefined);
+      return { status: 'none' };
+    }
     const biometric = await this.biometricEnabled();
     try {
       const token = await SecureStore.getItemAsync(REFRESH_KEY, biometric ? gated : base);
@@ -49,11 +61,15 @@ export const secureCredentialStore: CredentialStore = {
     if (current !== biometric) await SecureStore.deleteItemAsync(REFRESH_KEY, current ? gated : base).catch(() => undefined);
     await SecureStore.setItemAsync(REFRESH_KEY, token, biometric ? gated : base);
     await SecureStore.setItemAsync(BIOMETRIC_KEY, biometric ? '1' : '0', base);
+    // Only now is the device signed in again; if this fails the caller requires sign-in (fail closed).
+    await SecureStore.setItemAsync(SIGNED_OUT_KEY, '0', base);
   },
   async clear() {
+    const marked = await SecureStore.setItemAsync(SIGNED_OUT_KEY, '1', base).then(() => true, () => false);
     const biometric = await this.biometricEnabled();
-    await SecureStore.deleteItemAsync(REFRESH_KEY, biometric ? gated : base).catch(() => undefined);
+    const deleted = await SecureStore.deleteItemAsync(REFRESH_KEY, biometric ? gated : base).then(() => true, () => false);
     await SecureStore.deleteItemAsync(BIOMETRIC_KEY, base).catch(() => undefined);
+    if (!marked && !deleted) throw new Error('The sign-in could not be removed from this device.');
   },
   async biometricEnabled() {
     try { return (await SecureStore.getItemAsync(BIOMETRIC_KEY, base)) === '1'; } catch { return false; }

@@ -31,7 +31,8 @@ export const session = new Session({
 
 export const http = createHttp(API_URL, {
   accessToken: () => session.accessToken(),
-  refreshAfterRejection: rejected => session.refreshAfterRejection(rejected),
+  refreshAfterRejection: (rejected, generation) => session.refreshAfterRejection(rejected, generation),
+  generation: () => session.generation,
 }, fetch, randomUUID);
 
 export const api = createEndpoints(http);
