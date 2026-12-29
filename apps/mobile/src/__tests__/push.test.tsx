@@ -34,7 +34,7 @@ jest.mock('../services', () => ({ api: { push: mockPush } }));
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { PushBridge } = require('../push/PushBridge');
 const { PushSettings } = require('../push/PushSettings');
-const { maintain, readHere, turnOn } = require('../push/devicePush');
+const { maintain, readHere, turnOffHere, turnOn } = require('../push/devicePush');
 const { RefinanceAlerts } = require('../push/RefinanceAlerts');
 const { pendingDestination } = require('../links/pendingDestination');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -230,4 +230,118 @@ test('signing out while a registration waits for its token registers nothing aft
   token({ data: 'x' });
   await running;
   expect(mockPush.register).not.toHaveBeenCalled();
+});
+
+describe('an account change never lets the previous person’s request run as the next one', () => {
+  const settle = () => act(async () => { await new Promise(r => setTimeout(r, 5)); });
+  const held = <T,>() => { let give!: (v: T) => void; const promise = new Promise<T>(r => { give = r; }); return { promise, give }; };
+  /** A signs out and B, who has notifications on here, signs in. */
+  const switchToB = async () => { await purgeAll(); mockStore.set('ctc.push', 'u2'); };
+  const untouched = () => {
+    expect(mockPush.register).not.toHaveBeenCalled();
+    expect(mockPush.unregister).not.toHaveBeenCalled();
+    expect(mockPush.setConsent).not.toHaveBeenCalled();
+    expect(mockStore.get('ctc.push')).toBe('u2');
+  };
+
+  for (const [label, request] of [
+    ['turning on', () => turnOn('u1')], ['turning off', () => turnOffHere('u1')], ['upkeep', () => maintain('u1')],
+  ] as const) {
+    test(`${label}, still waiting in line`, async () => {
+      mockStore.set('ctc.push', 'u1'); mockPermission.granted = true;
+      const token = held<unknown>();
+      mockToken.mockReturnValueOnce(token.promise);
+      const running = maintain('u1');
+      await settle();
+      const queued = request();
+      await settle();
+      await switchToB();
+      token.give({ data: 'x' });
+      await Promise.all([running, queued]);
+      untouched();
+      // B's own requests still go through.
+      await maintain('u2');
+      expect(mockPush.register).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  test('turning on, while the permission prompt is open', async () => {
+    const answer = held<unknown>();
+    mockRequest.mockReturnValueOnce(answer.promise);
+    const turning = turnOn('u1');
+    await switchToB();
+    answer.give({ granted: true });
+    await turning;
+    untouched();
+  });
+
+  test('turning on, while waiting for the phone’s token', async () => {
+    const token = held<unknown>();
+    mockToken.mockReturnValueOnce(token.promise);
+    const turning = turnOn('u1');
+    await settle();
+    await switchToB();
+    token.give({ data: 'x' });
+    await turning;
+    untouched();
+  });
+
+  test('turning on, while its registration is on the way: no consent, and nothing remembered for the next person', async () => {
+    const reply = held<void>();
+    mockPush.register.mockReturnValueOnce(reply.promise);
+    const turning = turnOn('u1');
+    await settle();
+    expect(mockPush.register).toHaveBeenCalledTimes(1);
+    await switchToB();
+    reply.give();
+    await turning;
+    expect(mockPush.setConsent).not.toHaveBeenCalled();
+    expect(mockStore.get('ctc.push')).toBe('u2');
+    mockToken.mockResolvedValue({ data: 'b-token' });
+    await turnOffHere('u2');
+    expect(mockPush.unregister.mock.calls.map(([d]: [{ token: string }]) => d.token)).toEqual(['b-token']);
+  });
+
+  test('turning off, while waiting for the token or the first removal', async () => {
+    mockStore.set('ctc.push', 'u1');
+    const token = held<unknown>();
+    mockToken.mockReturnValueOnce(token.promise);
+    const turning = turnOffHere('u1');
+    await settle();
+    await switchToB();
+    token.give({ data: 'x' });
+    await turning;
+    untouched();
+    const reply = held<void>();
+    mockStore.set('ctc.push', 'u1');
+    mockPush.unregister.mockReturnValueOnce(reply.promise);
+    const second = turnOffHere('u1');
+    await settle();
+    await switchToB();
+    reply.give();
+    await second;
+    expect(mockStore.get('ctc.push')).toBe('u2');
+  });
+
+  test('upkeep, while consent is being read, or when it fails after the change', async () => {
+    mockStore.set('ctc.push', 'u1|starting'); mockPermission.granted = true;
+    const consent = held<{ granted: boolean }>();
+    mockPush.consent.mockReturnValueOnce(consent.promise);
+    const running = maintain('u1');
+    await settle();
+    await switchToB();
+    consent.give({ granted: true });
+    await running;
+    expect(mockStore.get('ctc.push')).toBe('u2');
+    let fail!: (e: unknown) => void;
+    mockStore.set('ctc.push', 'u1');
+    mockPush.register.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    const failing = maintain('u1');
+    await settle();
+    await switchToB();
+    fail(new ApiError('changed', 0, 'SESSION_CHANGED'));
+    await failing;
+    expect(await readHere('u2')).toBe('on');
+    expect(mockRecord).not.toHaveBeenCalled();
+  });
 });

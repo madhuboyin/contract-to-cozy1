@@ -456,6 +456,7 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Voice:* listening stops when the home or conversation changes or another screen opens, a permission answered afterwards starts nothing, and a new run waits for the cancelled one's last event.
   - *Token upkeep:* registration is repeated on return to the app and after a reconnect (the server treats an unchanged token as a heartbeat). Failures are recorded without the token and shown in settings.
   - *Checked:* 331 Jest tests, `tsc`, iOS and Android bundles, and 19 more deliberate breakages, each caught by a test.
+- *Phase 3 second review fix (2026-12-29).* Confirmed and fixed in `apps/mobile` only. A push request now belongs to the account that made it from the moment it is asked for, before the permission prompt or the queue. That is checked again right before every registration, removal, consent change and local write, so a request left over from a signed-out account does nothing. 339 Jest tests, `tsc`.
 
 ---
 

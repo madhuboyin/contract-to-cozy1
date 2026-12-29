@@ -50,13 +50,22 @@ export function onPushChange(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/** The person who asked has signed out since. Nothing more is done for them, and it is not an error to show anyone. */
+class SignedOut extends Error {}
+/**
+ * Taken when something is asked for, before any prompt or waiting in line. `owned()` is called right before every
+ * request and write, which otherwise would run as whoever is signed in by then.
+ */
+type Owned = () => void;
+function ownership(): Owned {
+  const mine = account;
+  return () => { if (mine !== account) throw new SignedOut(); };
+}
+
 /** One at a time, so a background registration can never land after the person turned notifications off. */
 let tail: Promise<unknown> = Promise.resolve();
-function exclusive<T>(step: (current: () => boolean) => Promise<T>): Promise<T> {
-  const result = tail.then(() => {
-    const mine = account;
-    return step(() => mine === account);
-  });
+function exclusive(owned: Owned, step: () => Promise<void>): Promise<void> {
+  const result = tail.then(() => { owned(); return step(); }).catch(error => { if (!(error instanceof SignedOut)) throw error; });
   tail = result.catch(() => undefined).then(changed);
   return result;
 }
@@ -84,16 +93,23 @@ async function deviceToken(): Promise<string> {
   throw new PushUnavailable();
 }
 
-async function register(token: string) {
+async function register(token: string, owned: Owned) {
+  owned();
   await api.push.register({ token, platform, appVersion: APP_VERSION, ...(Application.applicationId ? { bundleId: Application.applicationId } : {}) });
+  owned();
   registered = token;
   failing = false;
 }
 
 /** The current token, and the one registered earlier if the phone has replaced it (or will not give one now). */
-async function unregister() {
+async function unregister(owned: Owned) {
   const now = await deviceToken().catch(error => { if (!registered) throw error; return null; });
-  for (const token of new Set([registered, now])) if (token) await api.push.unregister({ token, platform });
+  for (const token of new Set([registered, now])) {
+    if (!token) continue;
+    owned();
+    await api.push.unregister({ token, platform });
+  }
+  owned();
   registered = null;
   failing = false;
 }
@@ -114,39 +130,46 @@ export async function readHere(accountId: string): Promise<Here> {
 
 /** The person turned notifications on: the system prompt, this device, then the account's consent. */
 export async function turnOn(accountId: string): Promise<Permission> {
+  const owned = ownership();
   const permission = await requestPermission();
   if (permission !== 'granted') return permission;
-  await exclusive(async current => {
+  await exclusive(owned, async () => {
     const token = await deviceToken();
-    if (!current()) return;
     const before = await readChoice(accountId);
+    owned();
     // Nothing is registered that this phone could not later show and turn off.
     await writeChoice(accountId, 'starting').catch(() => { throw new Error('Your phone couldn’t save this, so notifications weren’t turned on. Try again.'); });
     try {
-      await register(token);
+      await register(token, owned);
     } catch (error) {
+      owned();
       // Refused outright: there is no registration. Anything else may have reached the server.
       const refused = error instanceof ApiError && typeof error.status === 'number' && error.status >= 400 && error.status < 500;
-      if (refused && before === 'off' && current()) await SecureStore.deleteItemAsync(KEY).catch(() => undefined);
+      if (refused && before === 'off') await SecureStore.deleteItemAsync(KEY).catch(() => undefined);
       throw error;
     }
+    owned();
     await api.push.setConsent(true);
+    owned();
     // If this write fails it stays "not confirmed", and `maintain` settles it.
-    if (current()) await writeChoice(accountId).catch(() => undefined);
+    await writeChoice(accountId).catch(() => undefined);
   });
   return permission;
 }
 
 /** This device only. The account's consent and its other devices are left as they are. */
-export const turnOffHere = (accountId: string) => exclusive(async current => {
-  // Unregistering goes ahead even when this cannot be saved.
-  const saved = await writeChoice(accountId, 'stopping').then(() => true, () => false);
-  await unregister();
-  if (!current()) return;
-  await SecureStore.deleteItemAsync(KEY).catch(() => {
-    if (!saved) throw new Error('Notifications are off for now, but your phone couldn’t save that. Turn them off again later to be sure.');
+export function turnOffHere(accountId: string): Promise<void> {
+  const owned = ownership();
+  return exclusive(owned, async () => {
+    // Unregistering goes ahead even when this cannot be saved.
+    const saved = await writeChoice(accountId, 'stopping').then(() => true, () => false);
+    await unregister(owned);
+    owned();
+    await SecureStore.deleteItemAsync(KEY).catch(() => {
+      if (!saved) throw new Error('Notifications are off for now, but your phone couldn’t save that. Turn them off again later to be sure.');
+    });
   });
-});
+}
 
 /** Every device: the account's consent is withdrawn. */
 export const turnOffEverywhere = () => api.push.setConsent(false);
@@ -156,29 +179,35 @@ export const turnOffEverywhere = () => api.push.setConsent(false);
  * when the phone replaces its token. It finishes turning off, or registers again (a heartbeat when nothing changed).
  * Consent is only ever read. Failures are recorded and shown in settings as "not confirmed"; the next pass retries.
  */
-export const maintain = (accountId: string, token?: string): Promise<void> => exclusive(async current => {
-  const choice = await readChoice(accountId);
-  if (choice === 'off' || choice === 'unknown' || !current()) return;
-  try {
-    if (choice === 'stopping') {
-      await unregister();
-      if (current()) await SecureStore.deleteItemAsync(KEY);
-      return;
+export function maintain(accountId: string, token?: string): Promise<void> {
+  const owned = ownership();
+  return exclusive(owned, async () => {
+    const choice = await readChoice(accountId);
+    if (choice === 'off' || choice === 'unknown') return;
+    try {
+      if (choice === 'stopping') {
+        await unregister(owned);
+        owned();
+        await SecureStore.deleteItemAsync(KEY);
+        return;
+      }
+      if ((await readPermission()) !== 'granted') return;
+      await register(token ?? (await deviceToken()), owned);
+      if (choice !== 'starting') return;
+      owned();
+      const { granted } = await api.push.consent();
+      owned();
+      if (granted) await writeChoice(accountId);
+    } catch (error) {
+      owned();
+      if (choice !== 'stopping') failing = true;
+      record('push_registration_failure', {
+        stage: choice, outcome: error instanceof PushUnavailable ? 'no_token' : 'failed',
+        ...(error instanceof ApiError ? { status: error.status, code: error.code } : {}),
+      });
     }
-    if ((await readPermission()) !== 'granted') return;
-    const latest = token ?? (await deviceToken());
-    if (!current()) return;
-    await register(latest);
-    if (choice === 'starting' && (await api.push.consent()).granted && current()) await writeChoice(accountId);
-  } catch (error) {
-    if (!current()) return;
-    if (choice !== 'stopping') failing = true;
-    record('push_registration_failure', {
-      stage: choice, outcome: error instanceof PushUnavailable ? 'no_token' : 'failed',
-      ...(error instanceof ApiError ? { status: error.status, code: error.code } : {}),
-    });
-  }
-});
+  });
+}
 
 // The server ends this device's registration with the session; the next person signs in with notifications off.
 registerPurge(() => {
