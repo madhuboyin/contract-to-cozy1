@@ -9,6 +9,10 @@ import {
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
+  ChangeSummaryList, DecisionProgressBlock, DecisionTraceBlock, MonitorBlock, OutcomeSummaryBlock, PreferenceReferenceBlock, ProactiveInsightBlock,
+  RecommendationChangeBlock, WhyNowBlock,
+} from './Wave2D';
+import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
 } from '../decode';
@@ -411,6 +415,16 @@ export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?
     case 'LIFESPAN': return <LifespanBlock block={block} {...props} />;
     case 'TREND_CHART': return <TrendChartBlock block={block} {...props} />;
     case 'INSIGHT_BOARD': return <InsightBoardBlock block={block} {...props} />;
+    case 'PROACTIVE_INSIGHT': return <ProactiveInsightBlock block={block} {...props} />;
+    case 'MONITOR': return <MonitorBlock block={block} {...props} />;
+    // Thread groups consecutive changes into one list; a lone one is a list of one.
+    case 'CHANGE_SUMMARY': return <ChangeSummaryList blocks={[block]} {...props} />;
+    case 'DECISION_PROGRESS': return <DecisionProgressBlock block={block} {...props} />;
+    case 'DECISION_TRACE': return <DecisionTraceBlock block={block} {...props} />;
+    case 'OUTCOME_SUMMARY': return <OutcomeSummaryBlock block={block} {...props} />;
+    case 'PREFERENCE_REFERENCE': return <PreferenceReferenceBlock block={block} {...props} />;
+    case 'RECOMMENDATION_CHANGE': return <RecommendationChangeBlock block={block} {...props} />;
+    case 'WHY_NOW': return <WhyNowBlock block={block} {...props} />;
   }
 }
 

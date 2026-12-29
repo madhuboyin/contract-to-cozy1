@@ -163,6 +163,12 @@ export function createEndpoints(http: Http) {
       permitDownload: async (propertyId: string, exportId: string) =>
         (await get<{ export: { fileUrl?: string | null } }>(`/api/properties/${enc(propertyId)}/permits/disclosure/${enc(exportId)}`)).export?.fileUrl ?? null,
     },
+    /** Refinance rate monitors (the MONITOR block). A status change sets an absolute status, so a resend is safe. */
+    monitors: {
+      get: (monitorId: string) => get<{ id: string; status: 'ACTIVE' | 'PAUSED' | 'STOPPED' }>(`/api/ask/monitors/${enc(monitorId)}`),
+      update: async (monitorId: string, action: 'PAUSE' | 'RESUME' | 'STOP') =>
+        (await http.request<{ id: string; status: 'ACTIVE' | 'PAUSED' | 'STOPPED' }>(`/api/ask/monitors/${enc(monitorId)}`, { method: 'PATCH', body: { action } })).data,
+    },
     intake: {
       config: () => get<IntakeConfig>('/api/ask/intake/config'),
       view: (propertyId: string, recordId: string) =>

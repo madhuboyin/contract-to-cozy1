@@ -1,12 +1,14 @@
 import { decodeCaptureRequest, type CaptureForm } from './capture';
 import type { AskClarification, AskConfirmation, AskExecutionResponse, AskPresentationBlock, SuggestedNextAction } from './contracts';
 
-/** Blocks this build renders natively: the Phase 1 set plus Waves 2A, 2B and 2C. Everything else gets the update notice. */
+/** Blocks this build renders natively: the Phase 1 set plus Waves 2A-2D. Everything else gets the update notice. */
 export const SUPPORTED_BLOCK_TYPES = [
   'SUMMARY', 'GROUPED_LIST', 'EVIDENCE', 'EMPTY_STATE', 'ERROR_STATE', 'BOUNDARY',
   'METRIC_ROW', 'ASSUMPTIONS', 'LIMITATION', 'CAPABILITY_LIST', 'RELATED_RECORDS', 'OUTPUT_ARTIFACTS',
   'TABLE', 'TIMELINE', 'TASK_GUIDE', 'WORKFLOW_PROGRESS', 'PROGRESS', 'PRIORITY_LIST', 'ENVIRONMENT_REPORT',
   'COMPARISON', 'SCENARIO_COMPARISON', 'LIFESPAN', 'TREND_CHART', 'INSIGHT_BOARD',
+  'PROACTIVE_INSIGHT', 'MONITOR', 'CHANGE_SUMMARY', 'DECISION_PROGRESS', 'DECISION_TRACE', 'OUTCOME_SUMMARY',
+  'PREFERENCE_REFERENCE', 'RECOMMENDATION_CHANGE', 'WHY_NOW',
 ] as const;
 export type SupportedBlockType = (typeof SUPPORTED_BLOCK_TYPES)[number];
 export type SupportedBlock = Extract<AskPresentationBlock, { type: SupportedBlockType }>;
@@ -95,6 +97,18 @@ const VALID: Record<SupportedBlockType, (b: Record<string, unknown>) => boolean>
     && b.series.every(s => isObject(s) && str(s.id) && str(s.label) && arr(s.values) && s.values.every(num) && s.values.length === (b.categories as unknown[]).length),
   INSIGHT_BOARD: b => str(b.title) && arr(b.sections)
     && b.sections.every(s => isObject(s) && str(s.id) && str(s.title) && str(s.layout) && arr(s.items) && s.items.every(i => isObject(i) && str(i.id) && str(i.title))),
+  PROACTIVE_INSIGHT: b => str(b.title) && str(b.body) && arr(b.actions),
+  MONITOR: b => str(b.title) && str(b.monitorId) && str(b.status) && str(b.threshold) && str(b.product) && str(b.channel) && str(b.cadence)
+    && str(b.sourceBoundary) && arr(b.actions),
+  CHANGE_SUMMARY: b => str(b.title) && str(b.summary) && str(b.whyItMatters) && str(b.detectedAt) && str(b.dateLabel) && str(b.materiality)
+    && str(b.source) && arr(b.actions),
+  DECISION_PROGRESS: b => str(b.title) && str(b.lifecycleStatus) && str(b.contextStatus) && arr(b.reasonCodes) && arr(b.limitationCodes) && arr(b.actions),
+  DECISION_TRACE: b => str(b.title) && arr(b.steps) && b.steps.every(s => isObject(s) && str(s.label) && str(s.detail)),
+  OUTCOME_SUMMARY: b => str(b.title) && str(b.limitation) && arr(b.entries)
+    && b.entries.every(e => isObject(e) && str(e.outcomeObservationId) && str(e.verificationStatus) && str(e.relationshipType) && str(e.sourceLabel) && str(e.occurredAt)),
+  PREFERENCE_REFERENCE: b => str(b.title) && str(b.summary) && str(b.visibility),
+  RECOMMENDATION_CHANGE: b => str(b.title) && str(b.previousVerdict) && str(b.currentVerdict) && str(b.category) && strings(b.changedFactors),
+  WHY_NOW: b => str(b.title) && strings(b.triggerCodes),
 };
 
 const validClarification = (c: unknown): c is AskClarification =>

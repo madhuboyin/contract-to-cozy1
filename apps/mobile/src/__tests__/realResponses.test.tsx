@@ -35,7 +35,7 @@ test('a maintenance list: its workflow button runs in Ask with its operation; th
 test('blocks newer than this build are counted and announced, and the known ones still render', async () => {
   const { answer } = await show(fixtures.newerServer);
   expect(answer.blocks.map(b => b.type)).toEqual(['SUMMARY', 'METRIC_ROW', 'LIMITATION']);
-  expect(answer.unsupported.blockTypes).toEqual(['MONITOR']);
+  expect(answer.unsupported.blockTypes).toEqual(['FUTURE_BLOCK']);
   expect(screen.getByText('$2,400')).toBeTruthy();
   expect(screen.getByText(/Update the app/)).toBeTruthy();
 });

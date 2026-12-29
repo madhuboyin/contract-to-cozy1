@@ -174,18 +174,9 @@
         ]
       },
       {
-        "type": "MONITOR",
-        "id": "rate-monitor",
-        "monitorId": "monitor-1",
-        "title": "Mortgage rate watch",
-        "status": "ACTIVE",
-        "threshold": "Below 6.50%",
-        "product": "30-year fixed",
-        "channel": "Email",
-        "cadence": "Weekly",
-        "quietHours": null,
-        "sourceBoundary": "National benchmarks.",
-        "actions": []
+        "type": "FUTURE_BLOCK",
+        "id": "future",
+        "title": "Something newer"
       },
       {
         "type": "LIMITATION",
@@ -3255,6 +3246,524 @@
                 "title": "3% cost inflation"
               }
             ]
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "rateMonitor": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-monitor",
+    "sessionId": "session-1",
+    "question": "Watch mortgage rates for me",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "REFINANCE_RATE_MONITOR",
+      "version": "1",
+      "family": "FINANCIAL"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "MONITOR",
+        "id": "rate-monitor",
+        "monitorId": "monitor-1",
+        "title": "Mortgage rate watch",
+        "status": "ACTIVE",
+        "threshold": "Tell me when the 30-year rate is below 6.50%",
+        "product": "30-year fixed",
+        "channel": "Email",
+        "cadence": "WEEKLY_DIGEST",
+        "quietHours": null,
+        "sourceBoundary": "National benchmarks, not a lender quote.",
+        "actions": [
+          {
+            "id": "edit-monitor",
+            "label": "Change the threshold",
+            "interactionType": "START_WORKFLOW",
+            "message": "Change my mortgage rate monitor.",
+            "operationId": "REFINANCE_RATE_MONITOR",
+            "style": "SECONDARY"
+          },
+          {
+            "id": "other",
+            "label": "Not shown",
+            "interactionType": "START_WORKFLOW",
+            "message": "Ignored.",
+            "operationId": "REFINANCE_ANALYSIS",
+            "style": "SECONDARY"
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "homeChanges": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-changes",
+    "sessionId": "session-1",
+    "question": "What changed recently?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "HOME_CHANGE_SUMMARY",
+      "version": "1",
+      "family": "RECORDS"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SUMMARY",
+        "id": "changes-summary",
+        "title": "3 changes",
+        "body": "From the last 30 days.",
+        "tone": "DEFAULT",
+        "actions": []
+      },
+      {
+        "type": "CHANGE_SUMMARY",
+        "id": "c1",
+        "title": "Furnace filter",
+        "source": "Home Records",
+        "changeType": "SOURCE_RECORD_CREATED",
+        "summary": "Filter change is overdue.",
+        "effectiveAt": "2026-12-20T00:00:00.000Z",
+        "detectedAt": "2026-12-20T09:00:00.000Z",
+        "materiality": "URGENT",
+        "materialityReasonCodes": [],
+        "whyItMatters": "It changes what Cozy suggests next.",
+        "dateLabel": "Due",
+        "confidence": null,
+        "linkedAction": {
+          "label": "Water heater",
+          "href": "/dashboard/properties/p1/inventory/i1"
+        },
+        "reviewAction": {
+          "id": "review-c1",
+          "label": "Review this task",
+          "interactionType": "START_WORKFLOW",
+          "message": "Show the furnace filter task.",
+          "operationId": "MAINTENANCE_TASKS",
+          "style": "SECONDARY"
+        },
+        "actions": []
+      },
+      {
+        "type": "CHANGE_SUMMARY",
+        "id": "c2",
+        "title": "Water heater added",
+        "source": "Home Records",
+        "changeType": "SOURCE_RECORD_CREATED",
+        "summary": "A water heater was added to your home.",
+        "effectiveAt": "2019-03-03T00:00:00.000Z",
+        "detectedAt": "2026-12-28T15:00:00.000Z",
+        "materiality": "IMPORTANT",
+        "materialityReasonCodes": [],
+        "whyItMatters": "It changes what Cozy suggests next.",
+        "dateLabel": "Recorded",
+        "confidence": null,
+        "linkedAction": {
+          "label": "Water heater",
+          "href": "/dashboard/properties/p1/inventory/i1"
+        },
+        "reviewAction": null,
+        "actions": []
+      },
+      {
+        "type": "CHANGE_SUMMARY",
+        "id": "c3",
+        "title": "Roof inspection",
+        "source": "Home Records",
+        "changeType": "SOURCE_RECORD_CREATED",
+        "summary": "Inspection report recorded.",
+        "effectiveAt": "2026-11-10T12:00:00.000Z",
+        "detectedAt": "2026-11-10T12:00:00.000Z",
+        "materiality": "INFORMATIONAL",
+        "materialityReasonCodes": [],
+        "whyItMatters": "It changes what Cozy suggests next.",
+        "dateLabel": "Changed",
+        "confidence": null,
+        "linkedAction": {
+          "label": "Water heater",
+          "href": "/dashboard/properties/p1/inventory/i1"
+        },
+        "reviewAction": null,
+        "actions": [
+          {
+            "id": "older",
+            "label": "Show older history",
+            "interactionType": "START_WORKFLOW",
+            "message": "Show my home timeline.",
+            "operationId": "HOME_TIMELINE_EVENTS",
+            "style": "SECONDARY"
+          }
+        ]
+      },
+      {
+        "type": "BOUNDARY",
+        "id": "changes-boundary",
+        "title": "About this",
+        "body": "Only covered sources are listed.",
+        "severity": "INFO",
+        "suggestions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "hvacDecision": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-hvac",
+    "sessionId": "session-1",
+    "question": "Should I repair or replace my furnace?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "HVAC_DECISION_START",
+      "version": "1",
+      "family": "DECISION"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "DECISION_PROGRESS",
+        "id": "hvac-progress",
+        "title": "Furnace: repair or replace",
+        "decisionThreadId": "thread-1",
+        "lifecycleStatus": "RECOMMENDATION_AVAILABLE",
+        "contextStatus": "STALE",
+        "verdict": "REPAIR_FOR_NOW",
+        "reasonCodes": [
+          "UNIT_WITHIN_TYPICAL_LIFE"
+        ],
+        "limitationCodes": [
+          "NO_EFFICIENCY_DATA",
+          "NO_QUOTE_ON_FILE"
+        ],
+        "contextIssueCodes": [],
+        "confidenceLabel": "MEDIUM",
+        "generatedAt": "2026-12-20T10:00:00.000Z",
+        "actions": [
+          {
+            "id": "refresh",
+            "label": "Recalculate",
+            "interactionType": "START_WORKFLOW",
+            "message": "Recalculate this decision.",
+            "operationId": "HVAC_DECISION_CONTINUE",
+            "style": "PRIMARY"
+          }
+        ]
+      },
+      {
+        "type": "WHY_NOW",
+        "id": "hvac-why",
+        "title": "Why now",
+        "triggerCodes": [
+          "REPAIR_QUOTE_RECEIVED"
+        ],
+        "evidenceCodes": [],
+        "timingNote": "Heating season is under way.",
+        "confidenceLabel": "HIGH"
+      },
+      {
+        "type": "RECOMMENDATION_CHANGE",
+        "id": "hvac-change",
+        "title": "Since last time",
+        "decisionThreadId": "thread-1",
+        "previousVerdict": "REPLACE",
+        "currentVerdict": "REPAIR_FOR_NOW",
+        "category": "MATERIAL",
+        "changedFactors": [
+          "REPAIR_COST"
+        ],
+        "changedAt": "2026-12-20T10:00:00.000Z"
+      },
+      {
+        "type": "PREFERENCE_REFERENCE",
+        "id": "hvac-pref",
+        "title": "Your preference",
+        "preferenceKey": "hvac.budget",
+        "summary": "You prefer to keep upfront costs low.",
+        "visibility": "OWNER_ONLY",
+        "confirmedAt": "2026-11-01T00:00:00.000Z",
+        "expiresAt": "2027-05-01T00:00:00.000Z",
+        "withoutPreferenceQuestion": "Should I repair or replace my furnace, ignoring my budget preference?"
+      },
+      {
+        "type": "DECISION_TRACE",
+        "id": "hvac-trace",
+        "title": "How this was decided",
+        "steps": [
+          {
+            "label": "Age",
+            "detail": "12 of 15-20 years.",
+            "outcome": "Within typical life"
+          },
+          {
+            "label": "Repair cost",
+            "detail": "$900 quoted."
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "hvacOutcome": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-outcome",
+    "sessionId": "session-1",
+    "question": "What happened with my furnace decision?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "HVAC_DECISION_OUTCOME_VIEW",
+      "version": "1",
+      "family": "DECISION"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "OUTCOME_SUMMARY",
+        "id": "hvac-outcome",
+        "title": "What happened",
+        "decisionThreadId": "thread-1",
+        "limitation": "Outcomes you report are not verified by Cozy.",
+        "entries": [
+          {
+            "outcomeObservationId": "o1",
+            "recommendationSnapshotId": "s1",
+            "observedType": "REPAIR",
+            "occurredAt": "2026-12-22T12:00:00.000Z",
+            "verificationStatus": "VERIFIED",
+            "sourceLabel": "Invoice from Ace HVAC",
+            "relationshipType": "ACTION_COMPLETED",
+            "attributionConfidence": 0.9,
+            "reviewStatus": "CONFIRMED",
+            "comparable": true,
+            "observedCostLabel": "$950",
+            "predictedCostLabel": "$900",
+            "note": null
+          },
+          {
+            "outcomeObservationId": "o2",
+            "recommendationSnapshotId": "s1",
+            "observedType": "COST",
+            "occurredAt": "2026-12-23T12:00:00.000Z",
+            "verificationStatus": "SUPERSEDED",
+            "sourceLabel": "Your note",
+            "relationshipType": "COST_OBSERVED",
+            "attributionConfidence": null,
+            "reviewStatus": "DISPUTED",
+            "comparable": false,
+            "observedCostLabel": null,
+            "predictedCostLabel": null,
+            "note": "Replaced by the invoice."
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "proactiveInsight": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-proactive",
+    "sessionId": "session-1",
+    "question": "What should I know?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "HOME_ACTIONS",
+      "version": "1",
+      "family": "HOME"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "PROACTIVE_INSIGHT",
+        "id": "insight-freeze",
+        "title": "A hard freeze is coming",
+        "body": "Lows of 18°F on Friday.\nCover outdoor faucets.",
+        "tone": "CAUTION",
+        "triggerSource": "WEATHER",
+        "source": {
+          "label": "National Weather Service",
+          "observedAt": null
+        },
+        "affectedSubject": {
+          "kind": "PROPERTY",
+          "id": "p1",
+          "label": "12 Oak St"
+        },
+        "whyNow": "The freeze starts in two days.",
+        "availableDispositions": [
+          "DISMISS",
+          "REMIND_LATER",
+          "ALREADY_HANDLED"
+        ],
+        "actions": [
+          {
+            "id": "plan-freeze",
+            "label": "Plan freeze prep",
+            "interactionType": "START_WORKFLOW",
+            "message": "Help me prepare for the freeze.",
+            "operationId": "HOME_ACTIONS",
+            "style": "PRIMARY"
           }
         ]
       }

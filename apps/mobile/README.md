@@ -48,7 +48,8 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - **Documents (Wave 2B):** document rows open their current record inline with "Open the file" (the phone's viewer), and ready exports can be downloaded or their share link shared (`src/documents/`).
 - **Guided journeys (Wave 2B):** a journey shows where it stands, its steps, the current step and what has been recorded, with skip and dismiss under "More". "Open journey" reads it inside the list card, with no new turn (`src/ask/journeys.ts`).
 - **Comparisons, charts and lifespan (Wave 2C):** comparison options as a swipeable strip with the server's "Leads" marks, scenario what-ifs, lifespan bars, SVG trend charts (`react-native-svg`; tap to read a point, "Show the numbers" for every value) and insight boards (`src/ask/blocks/Wave2C.tsx`, rules in `wave2cRules.ts`).
-- Still to come: dismiss/remind-later, and the Wave 2D cards (decisions, monitors, changes, outcomes).
+- **Decisions, monitors, changes and outcomes (Wave 2D):** rate monitors with Pause/Resume/Stop (one confirmed resend on a lost response, `src/ask/monitor.ts`), grouped home changes, decision progress and trace, why-now, recommendation changes, preferences, outcomes and proactive insights (`src/ask/blocks/Wave2D.tsx`). All 33 Ask block types now render.
+- Still to come: priority-list acknowledge/remind-later, and device verification of each operation.
 
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 

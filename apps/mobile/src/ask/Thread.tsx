@@ -3,6 +3,8 @@ import { ExportDownloads } from '../documents/DocumentViews';
 import type { ExecutionAction } from '../api/endpoints';
 import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
+import { ChangeSummaryList } from './blocks/Wave2D';
+import { groupChanges } from './blocks/wave2dRules';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
 import { Interaction } from './Interactions';
@@ -63,11 +65,14 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             return (
               <View style={styles.gap} accessibilityLiveRegion="polite">
-                {answer.blocks.map(block => (
-                  <BlockView key={block.id} block={block} onAsk={onAsk} executionId={answer.executionId} busy={busy} propertyId={answer.property?.id}
+                {groupChanges(answer.blocks).map(group => (group.kind === 'changes' ? (
+                  <ChangeSummaryList key={group.id} blocks={group.blocks} onAsk={onAsk} executionId={answer.executionId} busy={busy}
+                    propertyId={answer.property?.id} pendingUnsupported={answer.unsupported.pendingKinds.length > 0} />
+                ) : (
+                  <BlockView key={group.block.id} block={group.block} onAsk={onAsk} executionId={answer.executionId} busy={busy} propertyId={answer.property?.id}
                     pendingUnsupported={answer.unsupported.pendingKinds.length > 0}
                     onRetry={() => onRetry(turn.question)} />
-                ))}
+                )))}
                 <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
                 <Interaction answer={answer} work={turn.work} homes={homes}

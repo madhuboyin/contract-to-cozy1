@@ -9,7 +9,20 @@ const { AskExecutionResponseSchema } = require('../../src/productFramework/ask/a
 
 const fixtures = require(path.join(__dirname, '../../../mobile/src/__tests__/fixtures/askResponses.json'));
 
+// `newerServer` stands for a server newer than this schema: its FUTURE_BLOCK is a type the schema does not know,
+// which is the point of it (the mobile build must announce it and still render the rest). Its other blocks are
+// checked on their own, so the fixture cannot drift from the server shape either.
+const NEWER_SERVER_TYPES = new Set(['FUTURE_BLOCK']);
 for (const [name, fixture] of Object.entries(fixtures)) {
+  if (name === 'newerServer') {
+    test('mobile Ask fixture "newerServer" is valid apart from its newer block', () => {
+      const unknown = fixture.blocks.filter((block) => NEWER_SERVER_TYPES.has(block.type));
+      assert.equal(unknown.length, 1);
+      const result = AskExecutionResponseSchema.safeParse({ ...fixture, blocks: fixture.blocks.filter((block) => !NEWER_SERVER_TYPES.has(block.type)) });
+      assert.ok(result.success, result.success ? '' : JSON.stringify(result.error.issues.slice(0, 5)));
+    });
+    continue;
+  }
   test(`mobile Ask fixture "${name}" is a valid server response`, () => {
     const result = AskExecutionResponseSchema.safeParse(fixture);
     assert.ok(result.success, result.success ? '' : JSON.stringify(result.error.issues.slice(0, 5)));

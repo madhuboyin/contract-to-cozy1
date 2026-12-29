@@ -3,7 +3,7 @@
   "summary": {
     "operations": 234,
     "excluded": 0,
-    "rendererReady": 223,
+    "rendererReady": 234,
     "usable": 0,
     "usablePercent": 0
   },
@@ -11,7 +11,10 @@
     "ASSUMPTIONS",
     "BOUNDARY",
     "CAPABILITY_LIST",
+    "CHANGE_SUMMARY",
     "COMPARISON",
+    "DECISION_PROGRESS",
+    "DECISION_TRACE",
     "EMPTY_STATE",
     "ENVIRONMENT_REPORT",
     "ERROR_STATE",
@@ -21,9 +24,14 @@
     "LIFESPAN",
     "LIMITATION",
     "METRIC_ROW",
+    "MONITOR",
+    "OUTCOME_SUMMARY",
     "OUTPUT_ARTIFACTS",
+    "PREFERENCE_REFERENCE",
     "PRIORITY_LIST",
+    "PROACTIVE_INSIGHT",
     "PROGRESS",
+    "RECOMMENDATION_CHANGE",
     "RELATED_RECORDS",
     "SCENARIO_COMPARISON",
     "SUMMARY",
@@ -31,6 +39,7 @@
     "TASK_GUIDE",
     "TIMELINE",
     "TREND_CHART",
+    "WHY_NOW",
     "WORKFLOW_PROGRESS"
   ],
   "operations": [
@@ -1718,10 +1727,8 @@
         "EMPTY_STATE",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "CHANGE_SUMMARY"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2330,13 +2337,8 @@
         "RECOMMENDATION_CHANGE",
         "WHY_NOW"
       ],
-      "missingBlockTypes": [
-        "DECISION_PROGRESS",
-        "PREFERENCE_REFERENCE",
-        "RECOMMENDATION_CHANGE",
-        "WHY_NOW"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2355,10 +2357,8 @@
         "OUTCOME_SUMMARY",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "OUTCOME_SUMMARY"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2395,10 +2395,8 @@
         "GROUPED_LIST",
         "OUTCOME_SUMMARY"
       ],
-      "missingBlockTypes": [
-        "OUTCOME_SUMMARY"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2418,10 +2416,8 @@
         "SCENARIO_COMPARISON",
         "SUMMARY"
       ],
-      "missingBlockTypes": [
-        "PREFERENCE_REFERENCE"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2445,13 +2441,8 @@
         "SUMMARY",
         "WHY_NOW"
       ],
-      "missingBlockTypes": [
-        "DECISION_PROGRESS",
-        "PREFERENCE_REFERENCE",
-        "RECOMMENDATION_CHANGE",
-        "WHY_NOW"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -2487,10 +2478,8 @@
         "SUMMARY",
         "WORKFLOW_PROGRESS"
       ],
-      "missingBlockTypes": [
-        "PREFERENCE_REFERENCE"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -3894,10 +3883,8 @@
         "TREND_CHART",
         "WORKFLOW_PROGRESS"
       ],
-      "missingBlockTypes": [
-        "MONITOR"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -3937,10 +3924,8 @@
         "SUMMARY",
         "WORKFLOW_PROGRESS"
       ],
-      "missingBlockTypes": [
-        "MONITOR"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -4275,11 +4260,8 @@
         "TABLE",
         "WHY_NOW"
       ],
-      "missingBlockTypes": [
-        "DECISION_PROGRESS",
-        "WHY_NOW"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null
@@ -4316,11 +4298,8 @@
         "SUMMARY",
         "WHY_NOW"
       ],
-      "missingBlockTypes": [
-        "DECISION_PROGRESS",
-        "WHY_NOW"
-      ],
-      "rendererReady": false,
+      "missingBlockTypes": [],
+      "rendererReady": true,
       "verified": {
         "ios": null,
         "android": null

@@ -258,6 +258,41 @@ contract-to-cozy/
     - fixtures `refinanceComparison`, `hvacScenario`, `applianceLifespan`, `rateHistoryChart`, `breakEvenChart` and `doNothingBoard`, validated by `mobileAskFixtures.test.js` (31/31);
     - `tsc`, `expo install --check`, and the iOS and Android bundles.
     Nothing has run against a real backend or a device; the SVG chart has not been seen on a screen.
+- *Wave 2D (2026-12-29): proactive insights, monitors, changes, decisions and outcomes.* These nine blocks follow their web renderers. The cards are in `src/ask/blocks/Wave2D.tsx` and the rules, ported from the web, in `src/ask/blocks/wave2dRules.ts`. **All 33 block types now render natively**, and the coverage manifest counts 234 of 234 operations renderer-ready. That is a necessary condition only: none is verified on a device, so `usable` stays 0.
+  - *MONITOR* (refinance rate monitor):
+    - The status is read fresh from `GET /api/ask/monitors/:id` when the card appears, as on the web.
+    - Pause or Resume, and Stop behind a confirmation, go through `PATCH /api/ask/monitors/:id`. Only the producer's `edit-monitor` action is shown.
+    - The route sets an absolute status and has no recovery ledger, so a lost or 5xx response is settled by reading the monitor. If it already has the asked status, the change happened; otherwise the same action is resent once. If the outcome is still unknown, the card says so and never tries a third time (`src/ask/monitor.ts`).
+    - A 404/403 hides the controls ("This monitor is no longer available.").
+    - One change at a time, checked synchronously.
+  - *CHANGE_SUMMARY* (home change summary):
+    - Consecutive changes are grouped into one list in the Thread (web `BlockSequence` → `groupChanges`), with the web header, urgent and important counts, and "Looking for older history?" carrying the HOME_TIMELINE_EVENTS action.
+    - Each row opens in place: why it matters, when, source and its review action. A Recorded row is dated by when it was recorded; a Due date is read as a calendar date (UTC).
+    - The row's `linkedAction` is a desktop page, so it is not shown (Ask on mobile never links to one).
+  - *DECISION_PROGRESS*:
+    - Lifecycle and context are shown as two separate chips.
+    - A stale or conflicted context shows the web's warning above the verdict.
+    - Reasons are listed; limitations open on tap.
+  - *DECISION_TRACE*: collapsed until opened.
+  - *WHY_NOW*, *RECOMMENDATION_CHANGE*: the previous verdict struck through → the current one; the web's category sentence; the changed factors.
+  - *PREFERENCE_REFERENCE*: visibility, expiry and "Answer without this preference", which sends the producer's question as a follow-up.
+  - *OUTCOME_SUMMARY*: verification and dispute badges, a superseded entry dimmed, the observed cost, and the limitation.
+  - *PROACTIVE_INSIGHT*:
+    - "Cozy noticed this", with source and freshness, the affected home or candidate, why now, and its actions.
+    - The available dispositions are *listed* ("Notification controls available: …"), exactly as on the web, which does not run them from an answer either. No disposition route is called. Mobile adds no write the web does not make.
+    - No current operation declares PROACTIVE_INSIGHT or DECISION_TRACE in `allowedBlockTypes`; both render if a producer sends them.
+  - *Fixtures:* `rateMonitor`, `homeChanges`, `hvacDecision`, `hvacOutcome` and `proactiveInsight`.
+    - Every schema type now renders, so `newerServer` carries a `FUTURE_BLOCK` the schema does not know.
+    - `mobileAskFixtures.test.js` checks that fixture's other blocks against the schema, and checks that exactly one block is the newer type.
+    - That is the only backend change (a test file).
+  - *Evidence:*
+    - 210 Jest tests, including 8 in `wave2d.test.tsx`. The double-tap test fails when the guard is removed (3 sends).
+    - The backend fixture test passes 36/36.
+    - `tsc`, `expo install --check`, and the iOS and Android bundles pass.
+    Nothing has run against a real backend or a device.
+- *Phase 2 status.* All four waves' block renderers are built. Still open:
+  - Priority-list acknowledge/remind-later, which needs its separate Home Actions route.
+  - Per-operation device verification, which is what the plan's milestones count.
 - *Earlier review fixes.* an action in flight on an answer blocks a second tap synchronously (a same-tick double tap could otherwise let the second intent's conflict overwrite the first's result), and a capability that is not ready shows its reason instead of a launch button. Optional editable confirmation fields cannot be cleared from either client: `EditAskConfirmationSchema` requires a non-empty value.
 
 #### A. Target Coverage of All 33 `AskBlock` Types (`apps/frontend/src/features/ask/types.ts:130-220`)
