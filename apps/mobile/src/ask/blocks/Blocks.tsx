@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
@@ -8,6 +8,8 @@ import {
 } from '../journeys';
 import { api } from '../../services';
 import { haptics } from '../../ui/haptics';
+import { RoomContents } from '../RoomContents';
+import { useUploadHome } from '../UploadHome';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, type IconName } from '../../ui/Icon';
 import { RoomArt } from '../../ui/RoomArt';
@@ -154,7 +156,7 @@ function rowDetails(item: GroupedListItem): string[] {
     ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
   // "Overdue" beside "Was due Aug 26" says it twice.
   const said = status === 'Overdue' && item.timingLabel?.startsWith('Was due');
-  return [...new Set([said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)))].filter((v): v is string => Boolean(v)))];
+  return [...new Set([said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)) && fact.toLowerCase() !== item.title.toLowerCase())].filter((v): v is string => Boolean(v)))];
 }
 
 const KIND_ICON: Record<string, IconName> = {
@@ -167,7 +169,7 @@ const itemIcon = (item: GroupedListItem) => iconFor(item.title, KIND_ICON[item.e
 const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
 
 /** Everything about one row and what can be done with it. */
-function ItemSheet({ item, sheet, ...props }: { item: GroupedListItem; sheet: ReturnType<typeof useSheet> } & BlockProps) {
+function ItemSheet({ item, sheet, children, ...props }: { item: GroupedListItem; sheet: ReturnType<typeof useSheet>; children?: ReactNode } & BlockProps) {
   const theme = useTheme();
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
@@ -180,6 +182,7 @@ function ItemSheet({ item, sheet, ...props }: { item: GroupedListItem; sheet: Re
       </View>
       {item.description ? <Text style={[styles.body, { color: theme.text }]}>{item.description}</Text> : null}
       <Details item={item} />
+      {children}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       <View style={styles.sheetActions}>
         {ordered.map(action => (
@@ -275,10 +278,12 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const sheet = useSheet();
   const count = item.countLabel ?? item.meta[item.meta.length - 1];
   const { fontScale } = useWindowDimensions();
-  const opens = offered(item).length > 0;
+  const home = useUploadHome();
+  const isRoom = item.entityType === 'INVENTORY_ROOM' && !!home;
+  const opens = isRoom || offered(item).length > 0;
   return (
     <>
-      <Pressable accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count].filter(Boolean).join(', ')} accessibilityHint={opens ? 'Shows what you can do' : undefined}
+      <Pressable accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
         disabled={!opens} onPress={sheet.open} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
         <View style={styles.tileArt}><RoomArt name={item.title} /></View>
         <View style={styles.tileWords}>
@@ -286,7 +291,11 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
           {count ? <Text style={[styles.small, { color: theme.muted }]}>{count}</Text> : null}
         </View>
       </Pressable>
-      {opens ? <ItemSheet item={item} sheet={sheet} {...props} /> : null}
+      {opens ? (
+        <ItemSheet item={item} sheet={sheet} {...props}>
+          {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} /> : null}
+        </ItemSheet>
+      ) : null}
     </>
   );
 }

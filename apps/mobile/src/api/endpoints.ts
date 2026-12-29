@@ -34,6 +34,13 @@ export interface IntakeConfig {
   safetyChecks: { engine: 'CLAMD' | 'NONE'; statement: string };
 }
 
+/** GET /api/properties/:propertyId/inventory/rooms/:roomId/insights, as far as Ask shows it (the first 20 items). */
+export interface RoomContents {
+  stats: { itemCount: number };
+  items: Array<{ id: string; name: string; category: string; condition: string | null }>;
+  itemsTruncated: boolean;
+}
+
 /** GET /api/properties/:propertyId/records/:recordId (homeRecords.service.get), as far as Ask shows it. */
 export interface HomeRecordDetail {
   id: string;
@@ -126,6 +133,8 @@ export function createEndpoints(http: Http) {
       /** Marks it read and says what it is about now, after checking current access. */
       openNotification: async (notificationId: string) =>
         (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
+      roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
+        get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
       conciergeHome: (propertyId: string, signal?: AbortSignal) =>
         get<ConciergeHomeView>(`/api/ask/concierge-home?propertyId=${enc(propertyId)}`, signal),
       recentSessions: (propertyId: string, options: { cursor?: string; archived?: boolean } = {}) => {

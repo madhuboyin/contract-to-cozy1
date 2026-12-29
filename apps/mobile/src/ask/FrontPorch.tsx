@@ -13,7 +13,7 @@ const FALLBACK_PROMPTS = [
   'What warranties do I have?',
 ];
 const SEE_ALL = 'What should I take care of first?';
-const SCENE = 320;
+const SCENE = 276;
 
 /** What the server ranked as needing attention, without what it says is settled, hidden or out of date. */
 export function attentionItems(list: ConciergeHomeView['priorityList'] | undefined) {
@@ -56,7 +56,7 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
       </View>
       <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
         {concierge.isPending ? (
-          <View style={styles.inline}><ActivityIndicator color={theme.brand} /><Text style={[styles.body, { color: theme.muted }]}>Checking what needs attention…</Text></View>
+          <View style={[styles.inline, styles.waiting]}><ActivityIndicator color={theme.brand} /><Text style={[styles.body, { color: theme.muted }]}>Checking what needs attention…</Text></View>
         ) : unavailable ? (
           <>
             <Text style={[styles.body, { color: theme.text }]}>We couldn’t check what needs attention.</Text>
@@ -79,7 +79,8 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.prompts}>
-        {(prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => {
+        {/* Held open while loading, so a question never changes under a finger. */}
+        {concierge.isPending && online ? [0, 1, 2].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => {
           const icon = iconFor(prompt);
           const tint = iconTint(theme, icon);
           return (
@@ -101,6 +102,7 @@ const styles = StyleSheet.create({
   home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH },
   homeName: { ...HEADING, fontSize: 32, lineHeight: 42, letterSpacing: -0.5, flexShrink: 1 },
   card: { marginHorizontal: 14, borderRadius: 32, padding: 20, gap: 16 },
+  waiting: { minHeight: 118 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   words: { gap: 3 },
   heading: { ...HEADING, fontSize: 21, lineHeight: 28 },

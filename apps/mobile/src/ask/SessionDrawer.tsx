@@ -72,6 +72,9 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   // The archive filter and the search belong to the home they were chosen for.
   useEffect(() => { setArchived(false); setTyped(''); setQuery(''); }, [propertyId]);
 
+  // Opening history always starts from the whole list, not from the last thing looked for.
+  useEffect(() => { if (!visible) { setArchived(false); setTyped(''); setQuery(''); } }, [visible]);
+
   const load = useCallback(async (next?: string) => {
     const gen = generation.current;
     if (next) {
@@ -206,9 +209,9 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
             <>
               <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, styles.menuTitle, { color: theme.text }]}>{menuFor.title}</Text>
               <View>
-                {!archived ? <Row icon="pin" label={menuFor.pinned ? 'Unpin' : 'Pin'} onPress={() => { menu.close(); void act(menuFor, { pinned: !menuFor.pinned }); }} /> : null}
+                {!archived ? <Row icon="pin" label={menuFor.pinned ? 'Unpin' : 'Pin'} plain onPress={() => { menu.close(); void act(menuFor, { pinned: !menuFor.pinned }); }} /> : null}
                 <Row icon="edit" label="Rename" onPress={() => menu.close(() => setRenaming({ id: menuFor.sessionId, title: menuFor.title }))} />
-                <Row icon="archive" label={archived ? 'Unarchive' : 'Archive'} onPress={() => { menu.close(); void act(menuFor, { archived: !archived }); }} />
+                <Row icon="archive" label={archived ? 'Unarchive' : 'Archive'} plain onPress={() => { menu.close(); void act(menuFor, { archived: !archived }); }} />
                 <Row icon="trash" label="Delete" danger onPress={() => menu.close(() => confirmDelete(menuFor))} />
               </View>
             </>

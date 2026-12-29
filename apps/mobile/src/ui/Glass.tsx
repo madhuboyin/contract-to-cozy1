@@ -23,7 +23,7 @@ export function Fade({ from }: { from: 'top' | 'bottom' }) {
         <Defs>
           <LinearGradient id={'fade-' + from} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={background} stopOpacity={first} />
-            <Stop offset="0.55" stopColor={background} stopOpacity={from === 'top' ? 0.9 : 1} />
+            <Stop offset={from === 'top' ? 0.8 : 0.55} stopColor={background} stopOpacity={1} />
             <Stop offset="1" stopColor={background} stopOpacity={last} />
           </LinearGradient>
         </Defs>

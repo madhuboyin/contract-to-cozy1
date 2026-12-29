@@ -4,12 +4,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 const mockHome = jest.fn();
 const mockRecent = jest.fn();
 const mockSearch = jest.fn();
+const mockRoom = jest.fn();
 jest.mock('../services', () => ({ api: { ask: {
+  roomContents: (...args: unknown[]) => mockRoom(...args),
   conciergeHome: (...args: unknown[]) => mockHome(...args), recentSessions: (...args: unknown[]) => mockRecent(...args), searchSessions: (...args: unknown[]) => mockSearch(...args),
 } } }));
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { BlockView } = require('../ask/blocks/Blocks');
+const { UploadHomeContext } = require('../ask/UploadHome');
 const { FrontPorch } = require('../ask/FrontPorch');
 const { SessionDrawer, groupSessions } = require('../ask/SessionDrawer');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -123,4 +126,49 @@ describe('conversations', () => {
     expect(mockSearch).toHaveBeenCalledWith('p1', 'boil', undefined);
     expect(screen.queryByText('Roof')).toBeNull();
   });
+});
+
+describe('a room', () => {
+  const room = { id: 'r1', title: 'Kitchen', entityType: 'INVENTORY_ROOM', status: null, meta: ['kitchen', '2 items'], countLabel: '2 items', actions: [] };
+  const show = (item: object = room) => render(
+    <UploadHomeContext.Provider value="p1">
+      <BlockView {...blockProps} onAsk={jest.fn()} block={{ type: 'GROUPED_LIST', id: 'property-rooms', title: 'Rooms', actions: [], filters: [], presentation: { pattern: 'ROOM_MAP' },
+        sections: [{ id: 'rooms', title: 'Rooms', count: 1, items: [item] }] }} />
+    </UploadHomeContext.Provider>);
+
+  test('opens to what is in it, even for someone who can only look, and says its name once', async () => {
+    mockRoom.mockResolvedValueOnce({ stats: { itemCount: 2 }, itemsTruncated: false, items: [{ id: 'i1', name: 'Refrigerator', category: 'APPLIANCE', condition: 'GOOD' }, { id: 'i2', name: 'Oven', category: 'APPLIANCE', condition: 'UNKNOWN' }] });
+    await show();
+    expect(mockRoom).not.toHaveBeenCalled();
+    await press('Kitchen, 2 items');
+    await waitFor(() => expect(screen.getByText('Refrigerator')).toBeTruthy());
+    expect(screen.getByText('Appliance · Good')).toBeTruthy();
+    expect(screen.getByText('Appliance')).toBeTruthy();
+    expect(screen.queryByText(/kitchen ·/)).toBeNull();
+    expect(mockRoom).toHaveBeenCalledWith('p1', 'r1', expect.anything());
+  });
+
+  test('says when its items could not be loaded, and tries again', async () => {
+    mockRoom.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce({ stats: { itemCount: 1 }, itemsTruncated: false, items: [{ id: 'i1', name: 'Oven', category: 'APPLIANCE', condition: null }] });
+    await show();
+    await press('Kitchen, 2 items');
+    await waitFor(() => expect(screen.getByText('We couldn’t load what’s in this room.')).toBeTruthy());
+    await press('Try again');
+    await waitFor(() => expect(screen.getByText('Oven')).toBeTruthy());
+  });
+});
+
+test('history reopens on the whole list, not the last search', async () => {
+  mockRecent.mockResolvedValue({ items: [], nextCursor: null });
+  mockSearch.mockResolvedValue({ items: [], nextCursor: null });
+  const drawer = (visible: boolean) => <SessionDrawer visible={visible} propertyId="p1" activeSessionId="s" onClose={jest.fn()} onOpen={jest.fn()} onNew={jest.fn()} onActiveRemoved={jest.fn()} />;
+  const view = await render(drawer(true));
+  await fireEvent.changeText(screen.getByLabelText('Search conversations'), 'washer');
+  await waitFor(() => expect(mockSearch).toHaveBeenCalled());
+  await view.rerender(drawer(false));
+  mockSearch.mockClear(); mockRecent.mockClear();
+  await view.rerender(drawer(true));
+  await waitFor(() => expect(mockRecent).toHaveBeenCalled());
+  expect(mockSearch).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Search conversations').props.value).toBe('');
 });

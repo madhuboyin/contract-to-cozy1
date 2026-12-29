@@ -476,6 +476,10 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Native parts added:* `expo-font`, `expo-glass-effect`, `expo-splash-screen`, `expo-system-ui`. The app version is 0.2.0, so a new store build is required and updates stay off older builds.
   - *Checked:* 360 Jest tests, `tsc`, iOS and Android bundles, native project generation for both platforms, and the real screens drawn in a desktop browser with sample data in light, dark and large text. *Not checked:* any phone or simulator, including the glass effect, sheet dragging, keyboard behaviour, VoiceOver and TalkBack.
   - *Open:* whether to offer a photo of the owner's own home in place of the drawing. That would need storage.
+- *Third phone test (2026-12-29).* iOS build 8 (0.2.0, `7037496c`), iPhone Mirroring, live server, dark mode.
+  - *Worked:* the new design throughout, including iOS glass; suggested and typed questions; the latest question in view on asking and on reopening a conversation; sheets opening and closing; history search; homes, account and notifications. The push setting and refinance alerts, which failed in the first two tests, now load. The app icon shows in TestFlight and search.
+  - *Found and fixed in code, not yet on a device:* a white flash on opening in dark mode (the navigator's default background); text showing through behind the header; history reopening on the last search; Home slightly too tall, and changing under the finger while loading; a room's sheet not showing its items (now read from the existing room insights endpoint, for viewers too) and repeating its name; arrows on Pin and Archive; and the error screen having no dark colours.
+  - *Not tested:* turning notifications on, voice, camera and file pickers, links, offline and reconnect, signing out, the on-screen keyboard, light mode, VoiceOver, and any action that changes a record. The Face ID option was not offered; it may be unavailable through mirroring, so check it on the phone itself.
 
 ---
 
