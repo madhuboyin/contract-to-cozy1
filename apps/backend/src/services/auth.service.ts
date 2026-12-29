@@ -429,6 +429,8 @@ export class AuthService {
 
     const now = new Date();
     const incomingTokenHash = hashRefreshToken(refreshToken);
+    // Rotate within the same session: the new refresh token must carry the id
+    // of the row updated below, or the next refresh cannot find its session.
     const issued = issueRefreshSessionTokenPair({
       userId: user.id,
       email: user.email,
@@ -436,7 +438,7 @@ export class AuthService {
       tokenVersion: user.tokenVersion,
       mfaEnabled: payload.mfaEnabled,
       mfaVerified: payload.mfaVerified,
-    });
+    }, payload.sessionId);
 
     const rotateResult = await prisma.refreshTokenSession.updateMany({
       where: {

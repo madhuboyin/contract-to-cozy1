@@ -43,8 +43,15 @@ export interface RefreshSessionIssueResult {
   tokens: TokenPair;
 }
 
-export const issueRefreshSessionTokenPair = (payload: JWTPayload): RefreshSessionIssueResult => {
-  const sessionId = randomUUID();
+/**
+ * Issue a token pair for a refresh session. With no `sessionId` a new session
+ * id is allocated (login, MFA). Rotation must pass the persisted id of the
+ * session it updates, so the new refresh token names a row that exists.
+ */
+export const issueRefreshSessionTokenPair = (
+  payload: JWTPayload,
+  sessionId: string = randomUUID(),
+): RefreshSessionIssueResult => {
   const tokens = generateTokenPair(payload, sessionId);
 
   return {
