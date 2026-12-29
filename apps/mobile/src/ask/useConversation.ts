@@ -7,12 +7,18 @@ import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepare
 import { record } from '../observability/telemetry';
 import { api } from '../services';
 import { registerPurge } from '../state/purge';
-import { decodeExecution, type DecodedAnswer } from './decode';
+import type { ExecutionAction } from '../api/endpoints';
+import { actOnExecution, checkAction, type ActInput, type ActOutcome } from './act';
+import { decodeExecution, type AskRequest, type DecodedAnswer } from './decode';
+import type { TurnWork } from './Interactions';
 import { checkOperation, sendAskMessage, type SendInput } from './send';
+
+// Routes whose body carries an idempotency key; the recovery ledger requires it to equal the operation ID.
+const KEYED_ACTIONS = new Set<ExecutionAction>(['confirm', 'clarifications']);
 
 export type Turn =
   | { id: string; question: string; state: 'sending' }
-  | { id: string; question: string; state: 'answer'; answer: DecodedAnswer }
+  | { id: string; question: string; state: 'answer'; answer: DecodedAnswer; work?: TurnWork; retry?: ActInput }
   | { id: string; question: string; state: 'pending'; input: SendInput }
   | { id: string; question: string; state: 'rejected'; message: string };
 
@@ -70,13 +76,14 @@ export function useConversation(propertyId: string | null) {
     }
   }, []);
 
-  const send = useCallback(async (text: string) => {
-    const message = text.trim();
+  const send = useCallback(async (request: string | AskRequest) => {
+    const { message: raw, ...context } = typeof request === 'string' ? { message: request } : request;
+    const message = raw.trim();
     if (!message || !propertyId) return;
     // One operation ID per intent, reused for every attempt at it.
     const id = randomUUID();
     const started = generation.current;
-    const input: SendInput = { operationId: id, sessionId, message, propertyId };
+    const input: SendInput = { ...context, operationId: id, sessionId, message, propertyId };
     haptics.tap();
     setTurns(current => [...current, { id, question: message, state: 'sending' }]);
     setDraft('');
@@ -172,8 +179,48 @@ export function useConversation(propertyId: string | null) {
     }
   }, []);
 
+  /** Show an action's result on the answer it acted on (the same execution, updated in place). */
+  const applyOutcome = useCallback((turnId: string, outcome: ActOutcome, started: number) => {
+    if (!alive.current || started !== generation.current) return;
+    setTurns(current => current.flatMap((turn): Turn[] => {
+      if (turn.id !== turnId || turn.state !== 'answer') return [turn];
+      switch (outcome.kind) {
+        case 'updated': return [{ ...turn, answer: outcome.answer, work: undefined, retry: undefined }];
+        case 'changed': return [{ ...turn, answer: outcome.answer ?? turn.answer, retry: undefined,
+          work: { state: 'error', message: 'This changed since it was shown. Review the latest version.' } }];
+        case 'pending': return [{ ...turn, work: { state: 'pending' }, retry: outcome.input }];
+        case 'rejected': return [{ ...turn, answer: outcome.answer ?? turn.answer, retry: undefined, work: { state: 'error', message: outcome.message } }];
+        // Access was lost (home removed, answer deleted): withdraw the content rather than leave stale controls.
+        case 'gone': return [{ id: turn.id, question: turn.question, state: 'rejected', message: 'This answer is no longer available.' }];
+      }
+    }));
+    if (outcome.kind === 'updated') haptics.tap();
+    else if (outcome.kind !== 'pending') haptics.failed();
+  }, []);
+
+  const markWorking = (turnId: string) => setTurns(current => current.map(t => (t.id === turnId && t.state === 'answer' ? { ...t, work: { state: 'working' } } : t)));
+
+  /** Confirm, edit, answer a clarification, pick a home or cancel, on one answer. One operation ID per intent. */
+  const act = useCallback(async (turnId: string, executionId: string, action: ExecutionAction, body: Record<string, unknown>) => {
+    const started = generation.current;
+    const operationId = randomUUID();
+    markWorking(turnId);
+    const input: ActInput = { executionId, action, operationId, body: KEYED_ACTIONS.has(action) ? { ...body, idempotencyKey: operationId } : body };
+    const outcome = await actOnExecution(api.ask, input).catch((): ActOutcome => ({ kind: 'rejected', message: 'Something went wrong. Nothing was changed.' }));
+    applyOutcome(turnId, outcome, started);
+  }, [applyOutcome]);
+
+  /** Look up an action whose response was lost, under its original operation ID. */
+  const checkAgainAction = useCallback(async (turnId: string) => {
+    const turn = turns.find(t => t.id === turnId);
+    if (!turn || turn.state !== 'answer' || !turn.retry) return;
+    const started = generation.current;
+    markWorking(turnId);
+    applyOutcome(turnId, await checkAction(api.ask, turn.retry).catch((): ActOutcome => ({ kind: 'pending', input: turn.retry! })), started);
+  }, [turns, applyOutcome]);
+
   return {
     sessionId, turns, draft, setDraft, attached, uploading, uploadError, loadingSession,
-    send, checkAgain, openSession, newConversation: reset, attach, detach,
+    send, checkAgain, openSession, newConversation: reset, attach, detach, act, checkAgainAction,
   };
 }

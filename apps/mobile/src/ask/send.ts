@@ -1,7 +1,7 @@
 import { ApiError } from '../api/errors';
 import type { Endpoints } from '../api/endpoints';
 import type { MobileOperationStatus } from './contracts';
-import { decodeExecution, type DecodedAnswer } from './decode';
+import { decodeExecution, type AskRequest, type DecodedAnswer } from './decode';
 
 export type SendOutcome =
   | { kind: 'answer'; answer: DecodedAnswer }
@@ -9,7 +9,14 @@ export type SendOutcome =
   | { kind: 'pending'; operationId: string }
   | { kind: 'rejected'; error: ApiError };
 
-export interface SendInput { operationId: string; sessionId: string; message: string; propertyId: string }
+export interface SendInput extends AskRequest { operationId: string; sessionId: string; propertyId: string }
+
+/** The request body. Built only from the input, so every attempt at one intent sends identical bytes. */
+const bodyOf = (input: SendInput) => ({
+  clientRequestId: input.operationId, sessionId: input.sessionId, message: input.message, propertyId: input.propertyId,
+  ...(input.launchContext ? { launchContext: input.launchContext } : {}),
+  ...(input.suggestedActionSelection ? { suggestedActionSelection: input.suggestedActionSelection } : {}),
+});
 
 const isServerFailure = (error: ApiError) => typeof error.status === 'number' && error.status >= 500;
 
@@ -21,9 +28,8 @@ const isStatus = (data: unknown): data is MobileOperationStatus =>
  * by the caller and reused for every attempt, so a lost response is reconciled, never duplicated.
  */
 export async function sendAskMessage(api: Endpoints['ask'], input: SendInput): Promise<SendOutcome> {
-  const body = { clientRequestId: input.operationId, sessionId: input.sessionId, message: input.message, propertyId: input.propertyId };
   try {
-    const { status, data } = await api.createExecution(body);
+    const { status, data } = await api.createExecution(bodyOf(input));
     if (status === 202 && isStatus(data)) return resolveStatus(api, data);
     return asAnswer(data, input.operationId);
   } catch (error) {
@@ -51,7 +57,7 @@ export async function checkOperation(api: Endpoints['ask'], input: SendInput, ma
 
 async function sendAskMessageOnce(api: Endpoints['ask'], input: SendInput): Promise<SendOutcome> {
   try {
-    const { status, data } = await api.createExecution({ clientRequestId: input.operationId, sessionId: input.sessionId, message: input.message, propertyId: input.propertyId });
+    const { status, data } = await api.createExecution(bodyOf(input));
     if (status === 202 && isStatus(data)) return resolveStatus(api, data);
     return asAnswer(data, input.operationId);
   } catch (error) {

@@ -3,6 +3,11 @@ import type { EmailNotificationSettings, LoginResult, NewPropertyInput, Property
 import type {
   AskExecutionResponse, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
 } from '../ask/contracts';
+import type { AskRequest, LaunchContext } from '../ask/decode';
+
+/** The Ask execution actions that run through the Phase 0A recovery ledger (`recoverAsk('execution')`). */
+export type ExecutionAction = 'confirm' | 'confirm/edit' | 'clarifications' | 'property' | 'cancel';
+export interface RecoveryEnvelope { version: 1; operationId: string; expectedRevision?: string }
 
 const enc = encodeURIComponent;
 
@@ -62,10 +67,17 @@ export function createEndpoints(http: Http) {
       },
       execution: (executionId: string) => get<AskExecutionResponse>(`/api/ask/executions/${enc(executionId)}`),
       /** POST /api/ask/executions with the Phase 0A recovery envelope; `operationId` equals `clientRequestId`. */
-      createExecution: (body: { clientRequestId: string; sessionId: string; message: string; propertyId: string }) =>
+      createExecution: (body: { clientRequestId: string; sessionId: string; message: string; propertyId: string; launchContext?: LaunchContext; suggestedActionSelection?: AskRequest['suggestedActionSelection'] }) =>
         http.request<AskExecutionResponse | MobileOperationStatus>('/api/ask/executions', {
           method: 'POST',
           body: { ...body, mobileRecovery: { version: 1, operationId: body.clientRequestId } },
+        }),
+      /** Opaque revision the next action on this execution must name (Phase 0A); it changes whenever the execution does. */
+      revision: async (executionId: string) =>
+        (await get<{ revision: string }>(`/api/ask/mobile/revisions/execution/${enc(executionId)}`)).revision,
+      act: (executionId: string, action: ExecutionAction, body: Record<string, unknown>, mobileRecovery: RecoveryEnvelope) =>
+        http.request<AskExecutionResponse | MobileOperationStatus>(`/api/ask/executions/${enc(executionId)}/${action}`, {
+          method: 'POST', body: { ...body, mobileRecovery },
         }),
       operation: (operationId: string) => get<MobileOperationStatus>(`/api/ask/mobile/operations/${enc(operationId)}`),
       attachments: (sessionId: string) =>

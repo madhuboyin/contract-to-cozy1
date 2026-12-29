@@ -5,7 +5,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-' + ++mockId }));
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: async () => undefined } }));
 jest.mock('../observability/telemetry', () => ({ record: () => undefined }));
 jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
-const mockApi = { ask: { session: jest.fn(), uploadAttachment: jest.fn(), attachments: jest.fn(), deleteAttachment: jest.fn(), createExecution: jest.fn() } };
+const mockApi = { ask: { session: jest.fn(), uploadAttachment: jest.fn(), attachments: jest.fn(), deleteAttachment: jest.fn(), createExecution: jest.fn(), revision: jest.fn(), act: jest.fn(), operation: jest.fn(), execution: jest.fn() } };
 jest.mock('../services', () => ({ api: mockApi }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -67,4 +67,64 @@ test('opening a conversation from history lists its files that are still in use'
   await act(async () => { await result.current.openSession('s-old'); });
   expect(mockApi.ask.attachments).toHaveBeenCalledWith('s-old');
   expect(result.current.attached).toEqual([{ id: 'f1', name: 'policy.pdf' }]);
+});
+
+const pendingConfirm = { executionId: 'e1', sessionId: 's', question: 'Mark it done', status: 'NEEDS_CONFIRMATION', blocks: [],
+  confirmation: { confirmationId: 'c', version: 1, title: 'Mark done', description: 'd', fields: [], confirmLabel: 'Mark done', consentText: 'ok', expiresAt: '2030-01-01T00:00:00.000Z' } };
+
+async function withAnswer() {
+  mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: pendingConfirm });
+  const hook = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
+  await act(async () => { await hook.result.current.send('Mark it done'); });
+  return hook;
+}
+
+test('confirming sends its operation ID as the idempotency key and updates the same answer in place', async () => {
+  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } });
+  const { result } = await withAnswer();
+  const turn = result.current.turns[0];
+  await act(async () => { await result.current.act(turn.id, 'e1', 'confirm', { confirmationVersion: 1, consentConfirmed: true }); });
+  const [, action, body, recovery] = mockApi.ask.act.mock.calls[0];
+  expect(action).toBe('confirm');
+  expect(body.idempotencyKey).toBe(recovery.operationId);
+  expect(recovery.expectedRevision).toBe('f'.repeat(64));
+  expect(result.current.turns).toHaveLength(1);
+  expect(result.current.turns[0]).toMatchObject({ state: 'answer', answer: { status: 'COMPLETED' } });
+});
+
+test('picking a home sends no idempotency key (its route takes only the home)', async () => {
+  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'ANSWERED', confirmation: null } });
+  const { result } = await withAnswer();
+  await act(async () => { await result.current.act(result.current.turns[0].id, 'e1', 'property', { propertyId: 'p2' }); });
+  expect(mockApi.ask.act.mock.calls.at(-1)[2]).toEqual({ propertyId: 'p2' });
+});
+
+test('an action that finishes after a home switch never lands in the new home', async () => {
+  let finish!: (value: unknown) => void;
+  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
+  mockApi.ask.act.mockReturnValueOnce(new Promise(r => { finish = r; }));
+  const { result, rerender } = await withAnswer();
+  let acting!: Promise<void>;
+  await act(async () => { acting = result.current.act(result.current.turns[0].id, 'e1', 'confirm', { confirmationVersion: 1, consentConfirmed: true }); });
+  await rerender({ home: 'B' });
+  await act(async () => { finish({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED' } }); await acting; });
+  expect(result.current.turns).toEqual([]);
+});
+
+test('a lost response leaves the answer waiting to be checked under the same operation', async () => {
+  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.ask.act.mockRejectedValueOnce(new ApiError('Gateway', 504));
+  mockApi.ask.operation.mockResolvedValueOnce({ operationId: 'x', state: 'PENDING', httpStatus: null, target: 'execution', resourceId: 'e1', revision: null });
+  const { result } = await withAnswer();
+  await act(async () => { await result.current.act(result.current.turns[0].id, 'e1', 'confirm', { confirmationVersion: 1, consentConfirmed: true }); });
+  expect(result.current.turns[0]).toMatchObject({ state: 'answer', work: { state: 'pending' } });
+  const firstOperation = mockApi.ask.act.mock.calls.at(-1)[3].operationId;
+  mockApi.ask.operation.mockResolvedValueOnce({ operationId: firstOperation, state: 'ACCEPTED', httpStatus: 200, target: 'execution', resourceId: 'e1', revision: null });
+  mockApi.ask.execution.mockResolvedValueOnce({ ...pendingConfirm, status: 'COMPLETED' });
+  await act(async () => { await result.current.checkAgainAction(result.current.turns[0].id); });
+  expect(mockApi.ask.operation).toHaveBeenLastCalledWith(firstOperation);
+  expect(result.current.turns[0]).toMatchObject({ state: 'answer', answer: { status: 'COMPLETED' }, work: undefined });
 });

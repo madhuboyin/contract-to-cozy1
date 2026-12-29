@@ -1,19 +1,27 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ExecutionAction } from '../api/endpoints';
 import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
-import { statusFallback } from './decode';
+import { statusFallback, type AskRequest } from './decode';
+import { Interaction } from './Interactions';
 import type { Turn } from './useConversation';
 
 interface Props {
   turns: Turn[];
   header: React.ReactElement | null;
-  onPrompt(message: string): void;
+  /** The person's homes, for an answer that asks which home it is about. */
+  homes?: Array<{ id: string; label: string }>;
+  onAsk(request: AskRequest): void;
   onCheckAgain(turn: Extract<Turn, { state: 'pending' }>): void;
   onRetry(question: string): void;
+  onAct?(turnId: string, executionId: string, action: ExecutionAction, body: Record<string, unknown>): void;
+  onCheckAgainAction?(turnId: string): void;
 }
 
-export function Thread({ turns, header, onPrompt, onCheckAgain, onRetry }: Props) {
+export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined }: Props) {
   const theme = useTheme();
+  // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
+  const latestAnswerId = [...turns].reverse().find(t => t.state === 'answer')?.id;
   return (
     <FlatList
       data={turns}
@@ -47,29 +55,36 @@ export function Thread({ turns, header, onPrompt, onCheckAgain, onRetry }: Props
               </Pressable>
             </View>
           ) : null}
-          {turn.state === 'answer' ? (
-            <View style={styles.gap} accessibilityLiveRegion="polite">
-              {turn.answer.blocks.map(block => (
-                <BlockView key={block.id} block={block} onPrompt={onPrompt}
-                  pendingUnsupported={turn.answer.unsupported.pendingKinds.length > 0}
-                  onRetry={() => onRetry(turn.question)} />
-              ))}
-              {!turn.answer.blocks.length && statusFallback(turn.answer.status) ? (
-                <Text style={[styles.body, { color: theme.text }]}>{statusFallback(turn.answer.status)}</Text>
-              ) : null}
-              <UpdateNotice {...turn.answer.unsupported} />
-              {turn.answer.suggestions.length ? (
-                <View style={styles.suggestions}>
-                  {turn.answer.suggestions.map(s => (
-                    <Pressable key={s} accessibilityRole="button" accessibilityHint="Asks this" onPress={() => onPrompt(s)}
-                      style={[styles.suggestion, { borderColor: theme.control, backgroundColor: theme.surface }]}>
-                      <Text style={[styles.small, { color: theme.text }]}>{s}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-          ) : null}
+          {turn.state === 'answer' ? (() => {
+            const { answer } = turn;
+            const busy = turn.work?.state === 'working' || turn.work?.state === 'pending';
+            const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
+            return (
+              <View style={styles.gap} accessibilityLiveRegion="polite">
+                {answer.blocks.map(block => (
+                  <BlockView key={block.id} block={block} onAsk={onAsk} executionId={answer.executionId} busy={busy}
+                    pendingUnsupported={answer.unsupported.pendingKinds.length > 0}
+                    onRetry={() => onRetry(turn.question)} />
+                ))}
+                {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
+                <Interaction answer={answer} work={turn.work} homes={homes}
+                  onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
+                  onCheckAgain={() => onCheckAgainAction(turn.id)} />
+                <UpdateNotice {...answer.unsupported} />
+                {turn.id === latestAnswerId && answer.followUps.length ? (
+                  <View style={styles.suggestions}>
+                    {answer.followUps.map(followUp => (
+                      <Pressable key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" disabled={busy}
+                        onPress={() => onAsk(followUp.request)}
+                        style={[styles.suggestion, { borderColor: theme.control, backgroundColor: theme.surface, opacity: busy ? 0.5 : 1 }]}>
+                        <Text style={[styles.small, { color: theme.text }]}>{followUp.label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })() : null}
         </View>
       )}
     />

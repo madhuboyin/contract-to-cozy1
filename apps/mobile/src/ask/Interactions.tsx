@@ -1,0 +1,289 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import type { ExecutionAction } from '../api/endpoints';
+import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import type { AskConfirmation } from './contracts';
+import type { DecodedAnswer } from './decode';
+
+/** What the conversation knows about the action in flight on one answer. */
+export type TurnWork =
+  | { state: 'working' }
+  | { state: 'pending' }
+  | { state: 'error'; message: string };
+
+export interface InteractionProps {
+  answer: DecodedAnswer;
+  work?: TurnWork;
+  homes: Array<{ id: string; label: string }>;
+  onAct(action: ExecutionAction, body: Record<string, unknown>): void;
+  onCheckAgain(): void;
+}
+
+type EditableField = AskConfirmation['editableFields'][number];
+
+// Same rule as the web ConfirmationCard: these actions need an explicit tick before the button works.
+const EXPLICIT_CONSENT = /\b(?:delete|remove|cancel|file\s+claim|submit\s+claim|invite|share|export|abandon|revoke|stop\s+project|dispute|appeal|book)\b/i;
+const ENTITY_PICKERS = new Set(['inventory-entity-selection', 'warranty-selection', 'room-selection']);
+
+const expired = (iso: string) => Date.parse(iso) <= Date.now();
+
+/**
+ * The step an answer is waiting on, if any (web: ExecutionCard): pick a home, answer a clarification,
+ * review a confirmation, or check an outcome that is not known yet. Exactly one is shown.
+ */
+export function Interaction(props: InteractionProps) {
+  const { answer } = props;
+  const status = answer.status;
+  if (status === 'NEEDS_PROPERTY') return <PropertySelectionCard {...props} />;
+  if (answer.confirmation && (status === 'RUNNING' || status === 'OUTCOME_UNKNOWN')) return <PendingOutcomeCard {...props} confirmation={answer.confirmation} />;
+  if (answer.confirmation && status === 'NEEDS_CONFIRMATION') {
+    const c = answer.confirmation;
+    // A new version or a different proposal at the same version starts a fresh review (consent, edits).
+    return <ConfirmationCard key={`${c.confirmationId}:${c.version}:${JSON.stringify(c.fields)}`} {...props} confirmation={c} />;
+  }
+  if (answer.clarification) {
+    // An entity question answered by a list with row buttons is answered from the list, not this card (web parity).
+    const answeredByList = status === 'NEEDS_ENTITY' && answer.blocks.some(b => b.type === 'GROUPED_LIST' && ENTITY_PICKERS.has(b.id)
+      && b.sections.some(s => s.items.some(i => (i.actions?.length ?? 0) > 0)));
+    if (!answeredByList) return <ClarificationCard key={answer.clarification.version} {...props} clarification={answer.clarification} />;
+  }
+  return null;
+}
+
+function Panel({ theme, label, children }: { theme: Theme; label: string; children: React.ReactNode }) {
+  return (
+    <View accessibilityLabel={label} style={[styles.panel, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+      {children}
+    </View>
+  );
+}
+
+function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint }: {
+  label: string; onPress(): void; disabled?: boolean; kind?: 'primary' | 'secondary' | 'quiet' | 'danger'; theme: Theme; hint?: string;
+}) {
+  const bg = kind === 'primary' ? theme.brand : kind === 'danger' ? theme.critical : 'transparent';
+  const fg = kind === 'primary' ? theme.brandText : kind === 'danger' ? theme.brandText : theme.text;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled} onPress={onPress}
+      style={[styles.button, { backgroundColor: bg, borderColor: kind === 'quiet' ? 'transparent' : kind === 'secondary' ? theme.control : bg, opacity: disabled ? 0.5 : 1 }]}>
+      <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onCheckAgain(): void; theme: Theme }) {
+  if (!work) return null;
+  if (work.state === 'working') return <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>Working…</Text>;
+  if (work.state === 'error') return <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{work.message}</Text>;
+  return (
+    <View style={styles.gap}>
+      <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
+        We lost the connection before hearing back. Checking picks up the result and won’t apply it twice.
+      </Text>
+      <Btn theme={theme} label="Check again" onPress={onCheckAgain} />
+    </View>
+  );
+}
+
+export function PropertySelectionCard({ homes, work, onAct, onCheckAgain }: InteractionProps) {
+  const theme = useTheme();
+  const busy = work?.state === 'working' || work?.state === 'pending';
+  if (!homes.length) return null;
+  return (
+    <Panel theme={theme} label="Select a home">
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Which home is this about?</Text>
+      {homes.map(home => (
+        <Btn key={home.id} theme={theme} label={home.label} disabled={busy} onPress={() => onAct('property', { propertyId: home.id })} />
+      ))}
+      <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+    </Panel>
+  );
+}
+
+export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: InteractionProps & { clarification: NonNullable<DecodedAnswer['clarification']> }) {
+  const theme = useTheme();
+  const [answer, setAnswer] = useState('');
+  const busy = work?.state === 'working' || work?.state === 'pending';
+  const isExpired = expired(clarification.expiresAt);
+  const choose = (option?: { operationId: string; optionId?: string }) => {
+    if (busy || isExpired || (!option && !answer.trim())) return;
+    onAct('clarifications', {
+      clarificationVersion: clarification.version,
+      ...(option ? (option.optionId ? { optionId: option.optionId } : { operationId: option.operationId }) : { answer: answer.trim() }),
+    });
+  };
+  return (
+    <Panel theme={theme} label="One detail needed">
+      <Text style={[styles.eyebrow, { color: theme.brand }]}>One detail needed</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{clarification.question}</Text>
+      {clarification.options.map(option => (
+        <Btn key={option.optionId ?? option.operationId} theme={theme} label={option.label} disabled={busy || isExpired} onPress={() => choose(option)} />
+      ))}
+      {clarification.allowFreeText ? (
+        <View style={styles.gap}>
+          <TextInput
+            accessibilityLabel="Your answer"
+            placeholder={clarification.options.length ? 'Or type a specific detail' : 'Type your answer'}
+            placeholderTextColor={theme.muted}
+            value={answer} onChangeText={setAnswer} maxLength={500} editable={!busy && !isExpired}
+            onSubmitEditing={() => choose()} returnKeyType="send"
+            style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
+          />
+          <Btn theme={theme} kind="primary" label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
+        </View>
+      ) : null}
+      {isExpired
+        ? <Text style={[styles.small, { color: theme.caution }]}>This question expired. Ask again to use current records.</Text>
+        : <Btn theme={theme} kind="quiet" label="Never mind" disabled={busy} onPress={() => onAct('cancel', {})} hint="Cancels this request. Nothing has changed yet." />}
+      <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+    </Panel>
+  );
+}
+
+function EditableValue({ field, value, onChange, theme }: { field: EditableField; value: string; onChange(v: string): void; theme: Theme }) {
+  if (field.type === 'SELECT') {
+    return (
+      <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
+        {(field.options ?? []).map(option => {
+          const selected = option.value === value;
+          return (
+            <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => onChange(option.value)}
+              style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface }]}>
+              <Text style={[styles.small, { color: theme.text, fontWeight: selected ? '700' : '400' }]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+  return (
+    <TextInput
+      accessibilityLabel={field.label}
+      value={value}
+      onChangeText={onChange}
+      multiline={field.type === 'TEXTAREA'}
+      maxLength={field.type === 'TEXTAREA' ? 2000 : field.type === 'MONEY' ? 11 : field.type === 'DATE' ? 10 : 160}
+      keyboardType={field.type === 'MONEY' ? 'decimal-pad' : field.type === 'DATE' ? 'numbers-and-punctuation' : 'default'}
+      placeholder={field.type === 'DATE' ? 'YYYY-MM-DD' : field.type === 'MONEY' ? '0.00' : undefined}
+      placeholderTextColor={theme.muted}
+      style={[styles.input, field.type === 'TEXTAREA' && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
+    />
+  );
+}
+
+const display = (field: EditableField, value: string) => {
+  if (!value) return 'Not set';
+  if (field.type === 'SELECT') return field.options?.find(o => o.value === value)?.label ?? value;
+  if (field.type === 'MONEY') return '$' + value;
+  return value;
+};
+
+export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: InteractionProps & { confirmation: AskConfirmation }) {
+  const theme = useTheme();
+  const editable = confirmation.editableFields;
+  const [consent, setConsent] = useState(false);
+  // A required field with no value yet opens straight into editing, as on the web.
+  const [editingKey, setEditingKey] = useState<string | null>(editable.find(f => !f.optional && !f.value)?.key ?? null);
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(editable.map(f => [f.key, f.value])));
+  const busy = work?.state === 'working' || work?.state === 'pending';
+  const isExpired = expired(confirmation.expiresAt);
+  const needsConsent = EXPLICIT_CONSENT.test(`${confirmation.confirmLabel} ${confirmation.title}`);
+  const destructive = /^delete\b/i.test(confirmation.confirmLabel);
+  const missingRequired = editable.some(f => !f.optional && !f.value);
+  const canConfirm = !busy && !isExpired && !editingKey && !missingRequired && (!needsConsent || consent);
+  return (
+    <Panel theme={theme} label="Review before saving">
+      <Text style={[styles.eyebrow, { color: destructive ? theme.critical : theme.brand }]}>
+        {destructive ? 'Permanent delete · nothing changed yet' : 'Review · nothing is saved until you confirm'}
+      </Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{confirmation.title}</Text>
+      <Text style={[styles.small, { color: theme.text }]}>{confirmation.description}</Text>
+      <View style={[styles.fields, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
+        {confirmation.fields.map(field => (
+          <View key={field.label} accessible accessibilityLabel={`${field.label}: ${field.value}`} style={styles.field}>
+            <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
+            <Text style={[styles.value, { color: theme.text }]}>{field.value}</Text>
+          </View>
+        ))}
+        {editable.map(field => (
+          <View key={field.key} style={styles.field}>
+            <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
+            {editingKey === field.key ? (
+              <View style={styles.gap}>
+                <EditableValue field={field} theme={theme} value={values[field.key] ?? ''} onChange={v => setValues(c => ({ ...c, [field.key]: v }))} />
+                <View style={styles.row}>
+                  <Btn theme={theme} kind="primary" label="Save" disabled={busy || !(values[field.key] ?? '').trim()}
+                    onPress={() => onAct('confirm/edit', { confirmationVersion: confirmation.version, edits: { [field.key]: (values[field.key] ?? '').trim() } })} />
+                  {field.value || field.optional ? (
+                    <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy}
+                      onPress={() => { setEditingKey(null); setValues(c => ({ ...c, [field.key]: field.value })); }} />
+                  ) : null}
+                </View>
+              </View>
+            ) : (
+              <View style={styles.row}>
+                <Text style={[styles.value, { color: theme.text, flexShrink: 1 }]}>{display(field, field.value)}</Text>
+                <Btn theme={theme} kind="quiet" label="Edit" hint={`Change ${field.label}`} disabled={busy || isExpired} onPress={() => setEditingKey(field.key)} />
+              </View>
+            )}
+          </View>
+        ))}
+      </View>
+      {needsConsent ? (
+        <View style={styles.consent}>
+          <Switch accessibilityLabel={confirmation.consentText} value={consent} onValueChange={setConsent} disabled={busy || isExpired} />
+          <Text style={[styles.small, { color: theme.text, flex: 1 }]}>{confirmation.consentText}</Text>
+        </View>
+      ) : null}
+      {isExpired ? <Text style={[styles.small, { color: theme.caution }]}>This review expired. Ask again to use current settings.</Text> : null}
+      <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+      <View style={styles.row}>
+        <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
+        <Btn theme={theme} kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
+          onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />
+      </View>
+    </Panel>
+  );
+}
+
+/**
+ * A confirmed action whose outcome is not known yet (claimed, still running, or interrupted). Checking
+ * re-submits the same confirmation version, which the server reconciles through its own receipt and the
+ * domain command's idempotency guard: it picks up the result or resumes, never applies it twice (web parity).
+ */
+export function PendingOutcomeCard({ confirmation, work, onAct, onCheckAgain }: InteractionProps & { confirmation: AskConfirmation }) {
+  const theme = useTheme();
+  const busy = work?.state === 'working' || work?.state === 'pending';
+  return (
+    <Panel theme={theme} label="Outcome not yet known">
+      <Text style={[styles.eyebrow, { color: theme.caution }]}>Outcome not yet known</Text>
+      <Text style={[styles.small, { color: theme.text }]}>
+        This may still be running, or it may have finished. Checking picks up the result and won’t apply it twice.
+      </Text>
+      <Btn theme={theme} kind="primary" label="Check status" disabled={busy}
+        onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />
+      <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+    </Panel>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
+  eyebrow: { fontSize: 13, fontWeight: '700' },
+  title: { fontSize: 17, fontWeight: '700' },
+  small: { fontSize: 15, lineHeight: 21 },
+  gap: { gap: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center', alignSelf: 'flex-start' },
+  buttonText: { fontSize: 16, fontWeight: '600' },
+  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
+  fields: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
+  field: { paddingVertical: 8, gap: 4 },
+  label: { fontSize: 13, fontWeight: '600' },
+  value: { fontSize: 16, fontWeight: '600' },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+});

@@ -1,18 +1,49 @@
-import type { AskExecutionResponse, AskPresentationBlock } from './contracts';
+import type { AskClarification, AskConfirmation, AskExecutionResponse, AskPresentationBlock, SuggestedNextAction } from './contracts';
 
-/** Blocks this build renders natively (Phase 1 first set). Everything else gets the update notice. */
-export const SUPPORTED_BLOCK_TYPES = ['SUMMARY', 'GROUPED_LIST', 'EVIDENCE', 'EMPTY_STATE', 'ERROR_STATE', 'BOUNDARY'] as const;
+/** Blocks this build renders natively: the Phase 1 set plus Wave 2A. Everything else gets the update notice. */
+export const SUPPORTED_BLOCK_TYPES = [
+  'SUMMARY', 'GROUPED_LIST', 'EVIDENCE', 'EMPTY_STATE', 'ERROR_STATE', 'BOUNDARY',
+  'METRIC_ROW', 'ASSUMPTIONS', 'LIMITATION', 'CAPABILITY_LIST', 'RELATED_RECORDS', 'OUTPUT_ARTIFACTS',
+] as const;
 export type SupportedBlockType = (typeof SUPPORTED_BLOCK_TYPES)[number];
 export type SupportedBlock = Extract<AskPresentationBlock, { type: SupportedBlockType }>;
 export type AskAction = Extract<AskPresentationBlock, { type: 'SUMMARY' }>['actions'][number];
+export type GroupedListItem = Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>['sections'][number]['items'][number];
+export type ItemAction = NonNullable<GroupedListItem['actions']>[number];
+
+/** Where a follow-up came from, sent as `launchContext` so the server routes it directly (it re-checks everything). */
+export interface LaunchContext {
+  surface: 'MOBILE_ASK';
+  sourceExecutionId?: string;
+  operationId?: string;
+  capabilityId?: string;
+  entityType?: string;
+  entityId?: string;
+  actionId?: string;
+  guidanceStepId?: string;
+}
+
+/** One new Ask message, from the composer, a suggestion, a workflow button or a row action. */
+export interface AskRequest {
+  message: string;
+  launchContext?: LaunchContext;
+  /** A selected server-offered Suggested Next Action: the server resolves everything else from its own record. */
+  suggestedActionSelection?: { suggestedActionId: string; suggestedActionFromExecutionId: string; message: string };
+}
+
+/** A follow-up chip: a typed server action when the answer offers them, otherwise a historical text suggestion. */
+export type FollowUp = { key: string; label: string; request: AskRequest };
 
 export interface DecodedAnswer {
   executionId: string;
   sessionId: string;
   question: string;
   status: string;
+  property: { id: string; label: string } | null;
   blocks: SupportedBlock[];
-  suggestions: string[];
+  followUps: FollowUp[];
+  clarification: AskClarification | null;
+  confirmation: AskConfirmation | null;
   /** Server content this build cannot show or act on yet. */
   unsupported: { blockTypes: string[]; pendingKinds: string[] };
   raw: AskExecutionResponse;
@@ -20,7 +51,9 @@ export interface DecodedAnswer {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === 'string';
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const arr = (v: unknown): v is unknown[] => Array.isArray(v);
+const strings = (v: unknown) => arr(v) && v.every(str);
 
 // Minimal structural checks: a block that claims a supported type but is malformed is treated as unknown.
 const VALID: Record<SupportedBlockType, (b: Record<string, unknown>) => boolean> = {
@@ -30,14 +63,70 @@ const VALID: Record<SupportedBlockType, (b: Record<string, unknown>) => boolean>
   EMPTY_STATE: b => str(b.title) && str(b.body) && arr(b.actions),
   ERROR_STATE: b => str(b.title) && str(b.body) && arr(b.actions),
   BOUNDARY: b => str(b.title) && str(b.body) && arr(b.suggestions),
+  METRIC_ROW: b => str(b.title) && arr(b.metrics) && b.metrics.every(m => isObject(m) && str(m.label) && str(m.value)),
+  ASSUMPTIONS: b => str(b.title) && strings(b.items),
+  LIMITATION: b => str(b.title) && str(b.body),
+  CAPABILITY_LIST: b => str(b.title) && arr(b.capabilities) && b.capabilities.every(c => isObject(c) && str(c.id) && str(c.label) && str(c.description)),
+  RELATED_RECORDS: b => str(b.title) && arr(b.relationships)
+    && b.relationships.every(r => isObject(r) && isObject(r.source) && str(r.source.label) && isObject(r.target) && str(r.target.label)),
+  OUTPUT_ARTIFACTS: b => str(b.title) && arr(b.items) && b.items.every(i => isObject(i) && str(i.label) && str(i.artifactType)),
 };
+
+const validClarification = (c: unknown): c is AskClarification =>
+  isObject(c) && num(c.version) && str(c.question) && str(c.expiresAt) && typeof c.allowFreeText === 'boolean'
+  && arr(c.options) && c.options.every(o => isObject(o) && str(o.label) && str(o.operationId));
+
+const EDITABLE_TYPES = new Set(['DATE', 'TEXT', 'TEXTAREA', 'SELECT', 'MONEY']);
+const validConfirmation = (c: unknown): c is AskConfirmation =>
+  isObject(c) && str(c.confirmationId) && num(c.version) && str(c.title) && str(c.description) && str(c.confirmLabel)
+  && str(c.consentText) && str(c.expiresAt)
+  && arr(c.fields) && c.fields.every(f => isObject(f) && str(f.label) && str(f.value))
+  && (c.editableFields === undefined || (arr(c.editableFields)
+    && c.editableFields.every(f => isObject(f) && str(f.key) && str(f.label) && str(f.value) && str(f.type) && EDITABLE_TYPES.has(f.type))));
+
+const validSuggested = (a: unknown): a is SuggestedNextAction =>
+  isObject(a) && str(a.id) && str(a.label) && str(a.message);
+
+const FOLLOW_UP_LIMIT = 4;
+
+/** Matches the web shell (features/ask/followUps.ts): typed actions win; a governed answer with none shows none. */
+function followUpsOf(raw: Record<string, unknown>, executionId: string, now: number): FollowUp[] {
+  const typed = arr(raw.suggestedNextActions) ? raw.suggestedNextActions.filter(validSuggested) : [];
+  if (typed.length) {
+    const seen = new Set<string>();
+    const items: FollowUp[] = [];
+    for (const action of typed) {
+      const expires = str(action.expiresAt) ? Date.parse(action.expiresAt) : NaN;
+      if (seen.has(action.id) || (Number.isFinite(expires) && expires <= now)) continue;
+      seen.add(action.id);
+      items.push({
+        key: 'action:' + action.id,
+        label: action.label,
+        request: {
+          message: action.message,
+          launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: executionId },
+          suggestedActionSelection: { suggestedActionId: action.id, suggestedActionFromExecutionId: executionId, message: action.message },
+        },
+      });
+      if (items.length >= FOLLOW_UP_LIMIT) break;
+    }
+    return items;
+  }
+  if (raw.suggestedNextActionsGoverned === true) return [];
+  const texts = arr(raw.suggestions) ? raw.suggestions.filter(str).map(s => s.trim()).filter(Boolean) : [];
+  return [...new Set(texts)].slice(0, FOLLOW_UP_LIMIT).map(text => ({
+    key: 'text:' + text,
+    label: text,
+    request: { message: text, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: executionId } },
+  }));
+}
 
 /**
  * Runtime decode of an execution response (plan Phase 1, "Permanent fallback"). Never trusts the static
  * type: an older build receiving newer payloads renders what it recognizes and reports the rest.
  * Returns null only when the response is not an execution at all.
  */
-export function decodeExecution(raw: unknown): DecodedAnswer | null {
+export function decodeExecution(raw: unknown, now: number = Date.now()): DecodedAnswer | null {
   if (!isObject(raw) || !str(raw.executionId) || !str(raw.sessionId) || !str(raw.status)) return null;
   const blocks: SupportedBlock[] = [];
   const unsupportedBlocks: string[] = [];
@@ -47,36 +136,95 @@ export function decodeExecution(raw: unknown): DecodedAnswer | null {
     if (check && isObject(block) && str(block.id) && check(block)) blocks.push(block as unknown as SupportedBlock);
     else unsupportedBlocks.push(type);
   }
-  // Pending interactions (clarification, confirmation, capture) arrive in Phase 2. Until then they are
-  // shown as needing an update, and nothing that depends on them can be confirmed from this build.
+  // Clarifications and confirmations are handled here (Wave 2A). Context capture forms arrive in Wave 2B;
+  // until then they are reported, and nothing that depends on them can be completed from this build.
   const pendingKinds: string[] = [];
-  if (isObject(raw.clarification)) pendingKinds.push('CLARIFICATION');
-  if (isObject(raw.confirmation)) pendingKinds.push('CONFIRMATION');
-  if (arr(raw.captureRequests) && raw.captureRequests.length > 0) pendingKinds.push('CAPTURE');
+  const clarification = validClarification(raw.clarification) ? raw.clarification : null;
+  if (raw.clarification != null && !clarification) pendingKinds.push('CLARIFICATION');
+  const confirmation = validConfirmation(raw.confirmation)
+    ? { ...raw.confirmation, editableFields: raw.confirmation.editableFields ?? [] } : null;
+  if (raw.confirmation != null && !confirmation) pendingKinds.push('CONFIRMATION');
+  // A capture form is not shown while a confirmation is open (web: ExecutionCard), so it only counts without one.
+  if (arr(raw.captureRequests) && raw.captureRequests.length > 0 && !(raw.status === 'NEEDS_CONFIRMATION' && confirmation)) {
+    pendingKinds.push('CONTEXT_CAPTURE');
+  }
+  const property = isObject(raw.property) && str(raw.property.id) && str(raw.property.label)
+    ? { id: raw.property.id, label: raw.property.label } : null;
   return {
     executionId: raw.executionId,
     sessionId: raw.sessionId,
     question: str(raw.question) ? raw.question : '',
     status: raw.status,
+    property,
     blocks,
-    suggestions: arr(raw.suggestions) ? raw.suggestions.filter(str).slice(0, 4) : [],
+    followUps: followUpsOf(raw, raw.executionId, now),
+    clarification,
+    confirmation,
     unsupported: { blockTypes: unsupportedBlocks, pendingKinds },
     raw: raw as unknown as AskExecutionResponse,
   };
 }
 
-export type ActionSupport = { kind: 'prompt'; message: string } | { kind: 'unsupported'; reason: 'LINK' | 'WORKFLOW' | 'PENDING' };
+export type UnsupportedReason = 'LINK' | 'WORKFLOW' | 'PENDING' | 'INTAKE';
+export type ActionSupport = { kind: 'ask'; request: AskRequest } | { kind: 'unsupported'; reason: UnsupportedReason };
 
 /**
- * What a server action does on this build. Ask never opens desktop pages, so a link is never followed.
- * A plain follow-up question is sent as a new Ask message. Workflows and file intake come in Phase 2.
+ * What an answer-level action does on this build. Ask never opens desktop pages, so a link is never
+ * followed. A START_WORKFLOW action is sent as a new Ask message carrying its declared operation and
+ * entity, exactly like the web (ExecutionCard.dispatchBlockAction); the server re-validates all of it.
+ * File intake is Wave 2B.
  */
-export function actionSupport(action: AskAction, hasUnsupportedPending: boolean): ActionSupport {
+export function actionSupport(action: AskAction, context: { executionId: string; hasUnsupportedPending: boolean }): ActionSupport {
   if (action.href) return { kind: 'unsupported', reason: 'LINK' };
-  if (action.interactionType) return { kind: 'unsupported', reason: 'WORKFLOW' };
-  if (hasUnsupportedPending && action.operationId) return { kind: 'unsupported', reason: 'PENDING' };
-  if (action.message && action.message.trim()) return { kind: 'prompt', message: action.message.trim() };
+  if (action.interactionType === 'OPEN_FILE_INTAKE') return { kind: 'unsupported', reason: 'INTAKE' };
+  if (context.hasUnsupportedPending && action.operationId) return { kind: 'unsupported', reason: 'PENDING' };
+  const message = action.message?.trim();
+  if (action.interactionType === 'START_WORKFLOW' && message && action.operationId) {
+    return {
+      kind: 'ask',
+      request: {
+        message,
+        launchContext: {
+          surface: 'MOBILE_ASK', sourceExecutionId: context.executionId, operationId: action.operationId,
+          entityType: action.entityType, entityId: action.entityId,
+          actionId: action.actionId, guidanceStepId: action.guidanceStepId,
+        },
+      },
+    };
+  }
+  if (!action.interactionType && message) {
+    return { kind: 'ask', request: { message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: context.executionId } } };
+  }
   return { kind: 'unsupported', reason: 'WORKFLOW' };
+}
+
+/**
+ * A list row's declared action (web: interactionDispatch.resolveItemActionDispatch). Continue and record
+ * changes are sent with the row as their entity and the operation forced; a filter re-asks in context.
+ * Confirm/edit happen in the confirmation card; dismiss, remind-later and navigation are not offered yet.
+ */
+export function itemActionSupport(action: ItemAction, item: GroupedListItem, context: { executionId: string; hasUnsupportedPending: boolean }): ActionSupport {
+  if (context.hasUnsupportedPending) return { kind: 'unsupported', reason: 'PENDING' };
+  switch (action.interactionType) {
+    case 'CONVERSATION_CONTINUE':
+    case 'MUTATE_RECORD':
+      return {
+        kind: 'ask',
+        request: {
+          message: action.message,
+          launchContext: {
+            surface: 'MOBILE_ASK', sourceExecutionId: context.executionId, operationId: action.operationId,
+            entityType: action.entityType ?? item.entityType ?? undefined, entityId: action.entityId ?? item.id, actionId: action.actionId,
+          },
+        },
+      };
+    case 'FILTER_RESULT':
+      return { kind: 'ask', request: { message: action.message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: context.executionId } } };
+    case 'NAVIGATE':
+      return { kind: 'unsupported', reason: 'LINK' };
+    default:
+      return { kind: 'unsupported', reason: 'WORKFLOW' };
+  }
 }
 
 /** Short homeowner-facing text for statuses that carry no blocks of their own. */
@@ -86,8 +234,9 @@ export function statusFallback(status: string): string | null {
     case 'FAILED_TERMINAL': return 'Ask Cozy couldn’t answer that one.';
     case 'OUT_OF_SCOPE': case 'NOT_APPLICABLE': return 'That’s outside what Ask Cozy can help with.';
     case 'UNAVAILABLE': return 'That isn’t available right now.';
-    case 'EXPIRED': case 'CANCELLED': return 'This answer is no longer active.';
-    case 'RUNNING': case 'RECEIVED': case 'ROUTING': return 'Still working on it…';
+    case 'EXPIRED': return 'This answer is no longer active. Ask again to use current records.';
+    case 'CANCELLED': return 'Cancelled. Nothing was changed.';
+    case 'RECEIVED': case 'ROUTING': case 'RUNNING': return 'Still working on it…';
     default: return null;
   }
 }

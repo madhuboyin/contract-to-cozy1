@@ -32,6 +32,12 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - **Accessibility** (`src/ui`): 44-point touch targets, dynamic type, safe areas, keyboard avoidance. Screen transitions and the history sheet stop animating when Reduce Motion / Remove animations is on (`motion.ts`). Contrast is measured in `src/__tests__/contrast.test.ts`: text colors reach 4.5:1 on every surface in both themes, and the `control` color used for input and button outlines reaches 3:1. Light haptics confirm a send or an attachment and mark a failure (`haptics.ts`); each also has a visible, announced change.
 - **Telemetry** (`src/observability`): every record carries platform, OS version, build number and app version; failures carry the request's correlation ID (each request sends its own `X-Request-Id`, which the backend adopts and logs). Redacted records only (tokens, emails, URLs, IDs, money, addresses, prompts and file contents removed; a correlation ID is kept only as a random UUID). No crash/analytics vendor is chosen yet; development builds log redacted records, and `setTelemetrySink` connects one later.
 
+**Phase 2, Wave 2A (first slice)** (`src/ask/act.ts`, `src/ask/Interactions.tsx`, `src/ask/decode.ts`, `src/ask/blocks`):
+- Workflow buttons, list-row actions, capability launches and typed suggested actions are sent as new Ask messages with their `launchContext` or `suggestedActionSelection`, as on the web.
+- Clarifications, home selection, entity selection, confirmations (with editable fields and the explicit-consent rule) and "outcome not yet known" are handled in the thread. Every one of these actions names the answer's current revision, uses one operation ID per intent, and is looked up rather than repeated when its response is lost (`actOnExecution` / `checkAction`).
+- New cards: `METRIC_ROW`, `ASSUMPTIONS`, `LIMITATION`, `CAPABILITY_LIST`, `RELATED_RECORDS`, `OUTPUT_ARTIFACTS`.
+- Still to come: capture forms (`captureRequests`), file intake, dismiss/remind-later, and the other 21 cards.
+
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 
 ## Backend prerequisites

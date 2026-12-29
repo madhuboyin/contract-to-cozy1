@@ -376,7 +376,7 @@
       "fields": [],
       "confirmLabel": "Mark done",
       "consentText": "I confirm.",
-      "expiresAt": "2026-12-29T16:00:00.000Z"
+      "expiresAt": "2030-01-01T00:00:00.000Z"
     },
     "correctionCapabilities": {
       "intent": false,
@@ -389,6 +389,547 @@
     "answerMode": null,
     "suggestions": [],
     "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "needsClarification": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-clarify",
+    "sessionId": "session-1",
+    "question": "Schedule the furnace service",
+    "status": "NEEDS_CLARIFICATION",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "CLARIFICATION",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [],
+    "captureRequests": [],
+    "clarification": {
+      "version": 1,
+      "question": "Which furnace do you mean?",
+      "options": [
+        {
+          "operationId": "MAINTENANCE_SCHEDULE",
+          "optionId": "basement",
+          "label": "Basement furnace"
+        },
+        {
+          "operationId": "MAINTENANCE_SCHEDULE",
+          "optionId": "attic",
+          "label": "Attic furnace"
+        }
+      ],
+      "allowFreeText": true,
+      "expiresAt": "2030-01-01T00:00:00.000Z"
+    },
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "needsProperty": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-property",
+    "sessionId": "session-1",
+    "question": "When is my tax bill due?",
+    "status": "NEEDS_PROPERTY",
+    "property": null,
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "CLARIFICATION",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "entitySelection": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-entity",
+    "sessionId": "session-1",
+    "question": "Is my water heater under warranty?",
+    "status": "NEEDS_ENTITY",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "ENTITY_LIST",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "GROUPED_LIST",
+        "id": "inventory-entity-selection",
+        "title": "Choose an item",
+        "actions": [],
+        "filters": [],
+        "recordKind": "INVENTORY_ITEM",
+        "sections": [
+          {
+            "id": "items",
+            "title": "Water heaters",
+            "count": 2,
+            "items": [
+              {
+                "id": "inv-1",
+                "entityType": "INVENTORY_ITEM",
+                "status": "Active",
+                "title": "Rheem 50 gal",
+                "meta": [
+                  "Garage"
+                ],
+                "actions": [
+                  {
+                    "id": "pick-1",
+                    "label": "Choose",
+                    "message": "Is the Rheem 50 gal under warranty?",
+                    "style": "PRIMARY",
+                    "interactionType": "CONVERSATION_CONTINUE",
+                    "operationId": "WARRANTY_COVERAGE"
+                  }
+                ]
+              },
+              {
+                "id": "inv-2",
+                "entityType": "INVENTORY_ITEM",
+                "status": "Active",
+                "title": "Tankless unit",
+                "meta": [
+                  "Basement"
+                ],
+                "actions": [
+                  {
+                    "id": "pick-2",
+                    "label": "Choose",
+                    "message": "Is the tankless unit under warranty?",
+                    "style": "PRIMARY",
+                    "interactionType": "CONVERSATION_CONTINUE",
+                    "operationId": "WARRANTY_COVERAGE"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": {
+      "version": 1,
+      "question": "Which item?",
+      "options": [],
+      "allowFreeText": true,
+      "expiresAt": "2030-01-01T00:00:00.000Z"
+    },
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "editableConfirmation": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-delete",
+    "sessionId": "session-1",
+    "question": "Delete the old gutter task",
+    "status": "NEEDS_CONFIRMATION",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "DIRECT_ANSWER",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": {
+      "confirmationId": "conf-del",
+      "version": 3,
+      "title": "Delete task",
+      "description": "The task and its reminders are removed.",
+      "fields": [
+        {
+          "label": "Task",
+          "value": "Clean gutters"
+        }
+      ],
+      "editableFields": [
+        {
+          "key": "reason",
+          "label": "Reason",
+          "type": "SELECT",
+          "value": "",
+          "options": [
+            {
+              "label": "Done already",
+              "value": "DONE"
+            },
+            {
+              "label": "Not needed",
+              "value": "NOT_NEEDED"
+            }
+          ]
+        }
+      ],
+      "confirmLabel": "Delete task",
+      "consentText": "I understand this cannot be undone.",
+      "expiresAt": "2030-01-01T00:00:00.000Z"
+    },
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "outcomeUnknown": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-running",
+    "sessionId": "session-1",
+    "question": "Mark the filter replaced",
+    "status": "OUTCOME_UNKNOWN",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "DIRECT_ANSWER",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": {
+      "confirmationId": "conf-run",
+      "version": 1,
+      "title": "Mark done",
+      "description": "Replace HVAC filter will be marked done.",
+      "fields": [],
+      "confirmLabel": "Mark done",
+      "consentText": "I confirm.",
+      "expiresAt": "2030-01-01T00:00:00.000Z"
+    },
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "wave2ABlocks": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-2a",
+    "sessionId": "session-1",
+    "question": "What would solar save me?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "ANALYSIS",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "METRIC_ROW",
+        "id": "m",
+        "title": "Estimate",
+        "metrics": [
+          {
+            "label": "Yearly savings",
+            "value": "$1,240",
+            "tone": "POSITIVE"
+          },
+          {
+            "label": "Payback",
+            "value": "9 years",
+            "detail": "After incentives"
+          }
+        ]
+      },
+      {
+        "type": "ASSUMPTIONS",
+        "id": "a",
+        "title": "Assumptions",
+        "items": [
+          "6 kW system",
+          "Current utility rates"
+        ]
+      },
+      {
+        "type": "LIMITATION",
+        "id": "l",
+        "title": "Estimate only",
+        "body": "Roof shading was not measured.",
+        "severity": "CAUTION"
+      },
+      {
+        "type": "CAPABILITY_LIST",
+        "id": "c",
+        "title": "Go further",
+        "capabilities": [
+          {
+            "id": "solar-quotes",
+            "label": "Compare installer quotes",
+            "description": "Put quotes side by side.",
+            "expectedOutput": "A comparison",
+            "href": null,
+            "inlineLaunch": {
+              "interactionType": "CONVERSATION_CONTINUE",
+              "operationId": "QUOTE_COMPARISON",
+              "message": "Compare my solar quotes"
+            },
+            "inlineBoundary": "Uses quotes you add.",
+            "readiness": "READY",
+            "readinessLabel": null,
+            "readinessReasons": [],
+            "releaseStage": "ACTIVE"
+          }
+        ]
+      },
+      {
+        "type": "RELATED_RECORDS",
+        "id": "r",
+        "title": "Related records",
+        "relationships": [
+          {
+            "relationshipType": "DOCUMENT_EVIDENCE_FOR_HOME_EVENT",
+            "source": {
+              "recordType": "DOCUMENT",
+              "recordId": "d1",
+              "label": "Roof inspection.pdf"
+            },
+            "target": {
+              "recordType": "HOME_EVENT",
+              "recordId": "h1",
+              "label": "Roof replaced 2019"
+            },
+            "navigation": {
+              "label": "Open",
+              "href": "/dashboard/events/h1"
+            }
+          }
+        ]
+      },
+      {
+        "type": "OUTPUT_ARTIFACTS",
+        "id": "o",
+        "title": "Created for you",
+        "items": [
+          {
+            "artifactType": "PROPERTY_MAINTENANCE_TASK",
+            "artifactId": "t9",
+            "relationship": "CREATED",
+            "label": "Get solar quotes",
+            "status": "PENDING",
+            "createdAt": "2026-12-29T15:00:00.000Z",
+            "navigation": {
+              "label": "Open task",
+              "href": "/dashboard/maintenance/t9"
+            }
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "CALCULATION",
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "suggestedActions": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-suggest",
+    "sessionId": "session-1",
+    "question": "How old is my roof?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": "DIRECT_ANSWER",
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "SUMMARY",
+        "id": "s",
+        "title": "Roof age",
+        "body": "Your roof is 7 years old.",
+        "tone": "DEFAULT",
+        "actions": []
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "This text suggestion is replaced by the typed action"
+    ],
+    "suggestedNextActions": [
+      {
+        "id": "v1.roof_plan_0123456789ab",
+        "outcomeKey": "ROOF_PLAN",
+        "label": "Plan for replacement",
+        "message": "Help me plan for a roof replacement",
+        "operationId": "CAPITAL_PLAN",
+        "interactionType": "CONVERSATION_CONTINUE",
+        "entityContext": {
+          "propertyId": "home-1",
+          "entityType": null,
+          "entityId": null,
+          "contextVersion": null
+        },
+        "eligibility": {
+          "state": "ELIGIBLE",
+          "reasonCodes": [],
+          "missingFactKeys": []
+        },
+        "provenance": {
+          "source": "OPERATION_RESULT",
+          "sourceOperationId": "ROOF_AGE",
+          "sourceExecutionId": "exec-suggest",
+          "reasonCodes": []
+        },
+        "createdAt": "2026-12-29T15:00:00.000Z",
+        "expiresAt": "2030-01-01T00:00:00.000Z",
+        "priority": {
+          "tier": "CONTINUE",
+          "score": 10
+        }
+      }
+    ],
     "createdAt": "2026-12-29T15:00:00.000Z",
     "updatedAt": "2026-12-29T15:00:05.000Z",
     "feedback": null,

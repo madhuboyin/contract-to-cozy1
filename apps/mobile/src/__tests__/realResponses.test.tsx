@@ -6,53 +6,124 @@ import fixtures from './fixtures/askResponses.json';
 // Server-shaped responses (each one passes the backend's AskExecutionResponseSchema; see
 // apps/backend/tests/unit/mobileAskFixtures.test.js). This is how this build behaves against what the server
 // sends today, including content newer than this build: it shows what it knows and says what it cannot.
-const show = async (raw: unknown, onPrompt = jest.fn()) => {
-  const answer = decodeExecution(raw)!;
+const homes = [{ id: 'home-1', label: '12 Elm Street' }, { id: 'home-2', label: 'Lake cabin' }];
+const show = async (raw: unknown) => {
+  const answer = decodeExecution(raw, Date.parse('2026-12-29T15:00:00.000Z'))!;
   expect(answer).not.toBeNull();
-  await render(<Thread header={null} onPrompt={onPrompt} onCheckAgain={jest.fn()} onRetry={jest.fn()}
-    turns={[{ id: answer.executionId, question: answer.question, state: 'answer', answer }]} />);
-  return answer;
+  const onAsk = jest.fn();
+  const onAct = jest.fn();
+  await render(<Thread header={null} homes={homes} onAsk={onAsk} onAct={onAct} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+    turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />);
+  return { answer, onAsk, onAct };
 };
 
-test('a maintenance list renders its rows, and its workflow and link actions stay disabled', async () => {
-  const onPrompt = jest.fn();
-  const answer = await show(fixtures.maintenanceList, onPrompt);
+test('a maintenance list: its workflow button runs in Ask with its operation; the desktop link stays disabled', async () => {
+  const { answer, onAsk } = await show(fixtures.maintenanceList);
   expect(answer.unsupported).toEqual({ blockTypes: [], pendingKinds: [] });
   expect(screen.getByText('Replace HVAC filter')).toBeTruthy();
-  expect(screen.getByText('Maintenance schedule')).toBeTruthy();
-  // Real follow-up buttons are START_WORKFLOW actions (the server never sends a bare message action). They
-  // need the Phase 2 workflow handlers, so this build disables them; plain-text suggestions still work.
-  await fireEvent.press(screen.getByRole('button', { name: 'Snooze reminders' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Open maintenance page' }));
-  expect(onPrompt).not.toHaveBeenCalled();
+  expect(onAsk).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Snooze reminders' }));
+  expect(onAsk).toHaveBeenCalledWith({ message: 'Snooze maintenance reminders', launchContext: expect.objectContaining({
+    surface: 'MOBILE_ASK', sourceExecutionId: 'exec-maintenance', operationId: 'MAINTENANCE_REMINDER_SNOOZE',
+  }) });
   await fireEvent.press(screen.getByRole('button', { name: 'Which of these is most urgent?' }));
-  expect(onPrompt).toHaveBeenCalledWith('Which of these is most urgent?');
+  expect(onAsk).toHaveBeenLastCalledWith({ message: 'Which of these is most urgent?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'exec-maintenance' } });
 });
 
 test('blocks newer than this build are counted and announced, and the known ones still render', async () => {
-  const answer = await show(fixtures.newerServer);
-  expect(answer.blocks.map(b => b.type)).toEqual(['SUMMARY']);
-  expect(answer.unsupported.blockTypes).toEqual(['METRIC_ROW', 'TIMELINE', 'LIMITATION']);
-  expect(screen.getByText('About $3,100 a month, mostly mortgage.')).toBeTruthy();
-  expect(screen.getByText(/update/i)).toBeTruthy();
+  const { answer } = await show(fixtures.newerServer);
+  expect(answer.blocks.map(b => b.type)).toEqual(['SUMMARY', 'METRIC_ROW', 'LIMITATION']);
+  expect(answer.unsupported.blockTypes).toEqual(['TIMELINE']);
+  expect(screen.getByText('$2,400')).toBeTruthy();
+  expect(screen.getByText(/Update the app/)).toBeTruthy();
 });
 
-test('an emergency boundary renders as an alert with its safety text', async () => {
+test('the Wave 2A cards render; a capability launches inline; created and related records are named, not linked', async () => {
+  const { answer, onAsk } = await show(fixtures.wave2ABlocks);
+  expect(answer.unsupported.blockTypes).toEqual([]);
+  expect(screen.getByText('$1,240')).toBeTruthy();
+  expect(screen.getByText(/6 kW system/)).toBeTruthy();
+  expect(screen.getByText('Roof shading was not measured.')).toBeTruthy();
+  expect(screen.getByText('Roof inspection.pdf')).toBeTruthy();
+  expect(screen.getByText('Get solar quotes')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Explore in Ask' }));
+  expect(onAsk).toHaveBeenCalledWith({ message: 'Compare my solar quotes', launchContext: expect.objectContaining({ operationId: 'QUOTE_COMPARISON', capabilityId: 'solar-quotes' }) });
+});
+
+test('an emergency boundary renders with its safety text', async () => {
   await show(fixtures.emergencyBoundary);
   expect(screen.getByText(/Get everyone outside/)).toBeTruthy();
 });
 
-test('empty and error states render; file intake waits for Phase 2', async () => {
-  const answer = await show(fixtures.emptyAndError);
-  expect(answer.unsupported.blockTypes).toEqual([]);
-  expect(screen.getByText('No warranties yet')).toBeTruthy();
-  expect(screen.getByText('Recalls unavailable')).toBeTruthy();
+test('a clarification: an option sends its own option id; free text sends the answer; never mind cancels', async () => {
+  const { onAct } = await show(fixtures.needsClarification);
+  expect(screen.getByText('Which furnace do you mean?')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Attic furnace' }));
+  expect(onAct).toHaveBeenCalledWith('t1', 'exec-clarify', 'clarifications', { clarificationVersion: 1, optionId: 'attic' });
+  await fireEvent.changeText(screen.getByLabelText('Your answer'), '  the old one ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(onAct).toHaveBeenLastCalledWith('t1', 'exec-clarify', 'clarifications', { clarificationVersion: 1, answer: 'the old one' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Never mind' }));
+  expect(onAct).toHaveBeenLastCalledWith('t1', 'exec-clarify', 'cancel', {});
 });
 
-test('an answer that needs a confirmation is shown, and its confirm action cannot be pressed', async () => {
-  const onPrompt = jest.fn();
-  const answer = await show(fixtures.needsConfirmation, onPrompt);
-  expect(answer.unsupported.pendingKinds).toEqual(['CONFIRMATION']);
-  await fireEvent.press(screen.getByRole('button', { name: 'Mark done' }));
-  expect(onPrompt).not.toHaveBeenCalled();
+test('a home question lists the person’s homes', async () => {
+  const { onAct } = await show(fixtures.needsProperty);
+  await fireEvent.press(screen.getByRole('button', { name: 'Lake cabin' }));
+  expect(onAct).toHaveBeenCalledWith('t1', 'exec-property', 'property', { propertyId: 'home-2' });
+});
+
+test('an entity question answered by a list is answered from its row buttons, not a second card', async () => {
+  const { onAsk } = await show(fixtures.entitySelection);
+  expect(screen.queryByText('Which item?')).toBeNull();
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Choose' })[1]);
+  expect(onAsk).toHaveBeenCalledWith({ message: 'Is the tankless unit under warranty?', launchContext: expect.objectContaining({
+    operationId: 'WARRANTY_COVERAGE', entityType: 'INVENTORY_ITEM', entityId: 'inv-2', sourceExecutionId: 'exec-entity',
+  }) });
+});
+
+test('a confirmation: shown for review, confirmed with its version; the workflow button behind it waits', async () => {
+  const { answer, onAct } = await show(fixtures.needsConfirmation);
+  expect(answer.unsupported.pendingKinds).toEqual([]);
+  expect(screen.getByText('Clean gutters will be marked done.')).toBeTruthy();
+  const buttons = screen.getAllByRole('button', { name: 'Mark done' });
+  await fireEvent.press(buttons[buttons.length - 1]);
+  expect(onAct).toHaveBeenCalledWith('t1', 'exec-confirm', 'confirm', { confirmationVersion: 1, consentConfirmed: true });
+});
+
+test('a destructive confirmation needs its required edit and an explicit tick before it can run', async () => {
+  const { onAct } = await show(fixtures.editableConfirmation);
+  const confirm = screen.getByRole('button', { name: 'Delete task' });
+  expect(confirm.props.accessibilityState.disabled).toBe(true);
+  // The empty required field opens straight into editing; saving it is a server-validated edit, never a write.
+  await fireEvent.press(screen.getByRole('radio', { name: 'Not needed' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(onAct).toHaveBeenCalledWith('t1', 'exec-delete', 'confirm/edit', { confirmationVersion: 3, edits: { reason: 'NOT_NEEDED' } });
+  await fireEvent(screen.getByLabelText('I understand this cannot be undone.'), 'valueChange', true);
+  // Still disabled: the edit has not come back as a new version yet.
+  expect(screen.getByRole('button', { name: 'Delete task' }).props.accessibilityState.disabled).toBe(true);
+});
+
+test('an outcome not yet known is checked, never offered as a fresh confirmation', async () => {
+  const { onAct } = await show(fixtures.outcomeUnknown);
+  expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
+  expect(onAct).toHaveBeenCalledWith('t1', 'exec-running', 'confirm', { confirmationVersion: 1, consentConfirmed: true });
+});
+
+test('typed suggested actions replace text suggestions and carry their selection proof', async () => {
+  const { onAsk } = await show(fixtures.suggestedActions);
+  expect(screen.queryByText('This text suggestion is replaced by the typed action')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Plan for replacement' }));
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({
+    message: 'Help me plan for a roof replacement',
+    suggestedActionSelection: { suggestedActionId: 'v1.roof_plan_0123456789ab', suggestedActionFromExecutionId: 'exec-suggest', message: 'Help me plan for a roof replacement' },
+  }));
+});
+
+test('empty and error states render; file intake waits for Wave 2B', async () => {
+  await show(fixtures.emptyAndError);
+  expect(screen.getByText('No warranties yet')).toBeTruthy();
+  expect(screen.getByText('Coming soon to the app')).toBeTruthy();
 });

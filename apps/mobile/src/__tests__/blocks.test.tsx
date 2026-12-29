@@ -3,25 +3,25 @@ import { BlockView, UpdateNotice } from '../ask/blocks/Blocks';
 import { Thread } from '../ask/Thread';
 import { decodeExecution } from '../ask/decode';
 
-const props = { onPrompt: jest.fn(), pendingUnsupported: false };
+const props = { onAsk: jest.fn(), executionId: 'e1', pendingUnsupported: false };
 
-test('summary renders text and a follow-up action; links and workflows are disabled with a reason', async () => {
-  const onPrompt = jest.fn();
-  await render(<BlockView onPrompt={onPrompt} pendingUnsupported={false} block={{
+test('summary renders text and a workflow action; links and file intake are disabled with a reason', async () => {
+  const onAsk = jest.fn();
+  await render(<BlockView onAsk={onAsk} executionId="e1" pendingUnsupported={false} block={{
     type: 'SUMMARY', id: 's', title: 'Roof', body: 'Your roof is 18 years old.', tone: 'CAUTION',
     actions: [
-      { id: 'a1', label: 'What does replacement cost?', style: 'PRIMARY', message: 'What does a roof replacement cost?' },
+      { id: 'a1', label: 'What does replacement cost?', style: 'PRIMARY', interactionType: 'START_WORKFLOW', operationId: 'ROOF_COST', message: 'What does a roof replacement cost?' },
       { id: 'a2', label: 'Open roof page', style: 'SECONDARY', href: '/dashboard/roof' },
       { id: 'a3', label: 'Add a warranty', style: 'SECONDARY', interactionType: 'OPEN_FILE_INTAKE', intakeKind: 'WARRANTY' },
     ],
   }} />);
   expect(screen.getByText('Your roof is 18 years old.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'What does replacement cost?' }));
-  expect(onPrompt).toHaveBeenCalledWith('What does a roof replacement cost?');
+  expect(onAsk).toHaveBeenCalledWith({ message: 'What does a roof replacement cost?', launchContext: expect.objectContaining({ surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'ROOF_COST' }) });
   expect(screen.getByText('Available on the website')).toBeTruthy();
-  expect(screen.getByText('Needs an app update')).toBeTruthy();
+  expect(screen.getByText('Coming soon to the app')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Open roof page' }));
-  expect(onPrompt).toHaveBeenCalledTimes(1);
+  expect(onAsk).toHaveBeenCalledTimes(1);
 });
 
 test('grouped list shows the first items and expands', async () => {
@@ -37,12 +37,12 @@ test('grouped list shows the first items and expands', async () => {
 });
 
 test('boundary suggestions are asked; the update notice explains unsupported parts', async () => {
-  const onPrompt = jest.fn();
-  await render(<BlockView onPrompt={onPrompt} pendingUnsupported={false} block={{
+  const onAsk = jest.fn();
+  await render(<BlockView onAsk={onAsk} executionId="e1" pendingUnsupported={false} block={{
     type: 'BOUNDARY', id: 'b', title: 'Call a pro', body: 'Gas smell is an emergency.', severity: 'EMERGENCY', suggestions: ['Who do I call?'],
   }} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Who do I call?' }));
-  expect(onPrompt).toHaveBeenCalledWith('Who do I call?');
+  expect(onAsk).toHaveBeenCalledWith({ message: 'Who do I call?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1' } });
   await render(<UpdateNotice blockTypes={['CHART']} pendingKinds={['CONFIRMATION']} />);
   expect(screen.getByText(/can’t be shown in this version of the app/)).toBeTruthy();
 });
@@ -52,7 +52,7 @@ test('thread shows answers, lost responses and refusals with the right recovery'
     blocks: [{ type: 'EMPTY_STATE', id: 'x', title: 'Nothing yet', body: 'No records.', actions: [] }] })!;
   const onCheckAgain = jest.fn();
   const onRetry = jest.fn();
-  await render(<Thread header={null} onPrompt={jest.fn()} onCheckAgain={onCheckAgain} onRetry={onRetry} turns={[
+  await render(<Thread header={null} onAsk={jest.fn()} onCheckAgain={onCheckAgain} onRetry={onRetry} turns={[
     { id: '1', question: 'Q1', state: 'answer', answer },
     { id: '2', question: 'Q2', state: 'pending', input: { operationId: '2', sessionId: 's', message: 'Q2', propertyId: 'p' } },
     { id: '3', question: 'Q3', state: 'rejected', message: 'Not allowed.' },

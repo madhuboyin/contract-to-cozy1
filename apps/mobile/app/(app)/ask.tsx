@@ -60,9 +60,12 @@ export default function Ask() {
             header={conversation.turns.length ? null : (
               <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} onPrompt={m => void conversation.send(m)} />
             )}
-            onPrompt={m => void conversation.send(m)}
+            homes={homes.homes.map(h => ({ id: h.id, label: homeLabel(h) }))}
+            onAsk={request => void conversation.send(request)}
             onCheckAgain={turn => void conversation.checkAgain(turn)}
             onRetry={q => void conversation.send(q)}
+            onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
+            onCheckAgainAction={turnId => void conversation.checkAgainAction(turnId)}
           />
         </View>
         <Composer

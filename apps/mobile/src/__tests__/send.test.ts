@@ -57,3 +57,21 @@ test('a 5xx (gateway timeout after commit) is reconciled under the same ID, neve
   const lost = jest.fn().mockRejectedValue(new ApiError('nf', 404));
   expect(await sendAskMessage(api({ createExecution, operation: lost }), input)).toEqual({ kind: 'pending', operationId: 'op-1' });
 });
+
+test('a workflow or suggested action sends its context, identically on every attempt', async () => {
+  const bodies: unknown[] = [];
+  let calls = 0;
+  const createExecution = jest.fn(async (body: unknown) => {
+    bodies.push(body);
+    calls += 1;
+    if (calls === 1) throw new ApiError('Network', 'NETWORK');
+    return { status: 201, data: { executionId: 'e2', sessionId: 's1', question: 'q', status: 'ANSWERED', blocks: [] } };
+  });
+  const lost = jest.fn().mockRejectedValue(new ApiError('nf', 404));
+  const launchContext = { surface: 'MOBILE_ASK' as const, sourceExecutionId: 'e1', operationId: 'SNOOZE' };
+  const suggestedActionSelection = { suggestedActionId: 'v1.abcdefghijklmnop', suggestedActionFromExecutionId: 'e1', message: 'Snooze' };
+  expect((await sendAskMessage(api({ createExecution, operation: lost }), { ...input, launchContext, suggestedActionSelection })).kind).toBe('answer');
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]).toEqual(bodies[1]);
+  expect(bodies[0]).toMatchObject({ launchContext, suggestedActionSelection, clientRequestId: input.operationId });
+});

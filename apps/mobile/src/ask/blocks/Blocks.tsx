@@ -1,48 +1,60 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
-import { actionSupport, type AskAction, type SupportedBlock } from '../decode';
+import {
+  actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
+  type SupportedBlock, type UnsupportedReason,
+} from '../decode';
 
 type Block<T extends SupportedBlock['type']> = Extract<SupportedBlock, { type: T }>;
 
 export interface BlockProps {
-  /** Sends a follow-up question as a new Ask message. */
-  onPrompt(message: string): void;
+  /** Sends a new Ask message (a follow-up, a workflow button, a row action) with its declared context. */
+  onAsk(request: AskRequest): void;
+  /** The execution these blocks belong to: every action launched from them names it as its source. */
+  executionId: string;
   /** True when the answer carries a pending interaction this build cannot complete. */
   pendingUnsupported: boolean;
+  /** True while another action on this answer is in flight. */
+  busy?: boolean;
 }
 
-const UNSUPPORTED_ACTION: Record<'LINK' | 'WORKFLOW' | 'PENDING', string> = {
+const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
   LINK: 'Available on the website',
   WORKFLOW: 'Needs an app update',
   PENDING: 'Needs an app update',
+  INTAKE: 'Coming soon to the app',
 };
 
-function Actions({ actions, onPrompt, pendingUnsupported }: { actions?: AskAction[] } & BlockProps) {
+function ActionButton({ label, support, primary, busy, onAsk }: { label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'] }) {
   const theme = useTheme();
+  const enabled = support.kind === 'ask' && !busy;
+  const filled = primary && support.kind === 'ask';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={support.kind === 'ask' ? undefined : UNSUPPORTED_ACTION[support.reason]}
+      accessibilityState={{ disabled: !enabled }}
+      disabled={!enabled}
+      onPress={() => support.kind === 'ask' && onAsk(support.request)}
+      style={[styles.action, { borderColor: theme.control, backgroundColor: filled ? theme.brand : theme.surface, opacity: enabled ? 1 : 0.55 }]}
+    >
+      <Text style={[styles.actionText, { color: filled ? theme.brandText : theme.text }]}>{label}</Text>
+      {support.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[support.reason]}</Text> : null}
+    </Pressable>
+  );
+}
+
+function Actions({ actions, ...props }: { actions?: AskAction[] } & BlockProps) {
   if (!actions?.length) return null;
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   return (
     <View style={styles.actions}>
-      {actions.map(action => {
-        const support = actionSupport(action, pendingUnsupported);
-        const enabled = support.kind === 'prompt';
-        const primary = action.style === 'PRIMARY' && enabled;
-        return (
-          <Pressable
-            key={action.id}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            accessibilityHint={enabled ? 'Asks this as a follow-up' : UNSUPPORTED_ACTION[support.reason]}
-            accessibilityState={{ disabled: !enabled }}
-            disabled={!enabled}
-            onPress={() => support.kind === 'prompt' && onPrompt(support.message)}
-            style={[styles.action, { borderColor: theme.control, backgroundColor: primary ? theme.brand : theme.surface, opacity: enabled ? 1 : 0.55 }]}
-          >
-            <Text style={[styles.actionText, { color: primary ? theme.brandText : theme.text }]}>{action.label}</Text>
-            {!enabled ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[support.reason]}</Text> : null}
-          </Pressable>
-        );
-      })}
+      {actions.map(action => (
+        <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)}
+          primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
+      ))}
     </View>
   );
 }
@@ -83,6 +95,32 @@ export function SummaryBlock({ block, ...props }: { block: Block<'SUMMARY'> } & 
   );
 }
 
+function ListRow({ item, ...props }: { item: GroupedListItem } & BlockProps) {
+  const theme = useTheme();
+  const details = [item.status, item.timingLabel, item.amountLabel, ...item.meta].filter(Boolean);
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  // Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps.
+  const actions = (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
+  return (
+    <View style={[styles.row, { borderColor: theme.border }]}>
+      <View accessible accessibilityLabel={[item.title, item.description, ...details].filter(Boolean).join(', ')}>
+        <Text style={[styles.rowTitle, { color: toneColor(theme, item.tone) }]}>{item.title}</Text>
+        {item.description ? <Text style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+        {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
+        {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
+      </View>
+      {actions.length ? (
+        <View style={styles.rowActions}>
+          {actions.map(action => (
+            <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
+              primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -100,19 +138,7 @@ export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LI
               {section.title} ({section.count})
             </Text>
             {section.caption ? <Text style={[styles.small, { color: theme.muted }]}>{section.caption}</Text> : null}
-            {items.map(item => (
-              <View key={item.id} accessible accessibilityLabel={[item.title, item.status, ...item.meta].filter(Boolean).join(', ')}
-                style={[styles.row, { borderColor: theme.border }]}>
-                <Text style={[styles.rowTitle, { color: toneColor(theme, item.tone) }]}>{item.title}</Text>
-                {item.description ? <Text style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
-                {[item.status, item.timingLabel, item.amountLabel, ...item.meta].filter(Boolean).length ? (
-                  <Text style={[styles.small, { color: theme.muted }]}>
-                    {[item.status, item.timingLabel, item.amountLabel, ...item.meta].filter(Boolean).join(' · ')}
-                  </Text>
-                ) : null}
-                {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
-              </View>
-            ))}
+            {items.map(item => <ListRow key={item.id} item={item} {...props} />)}
             {section.items.length > limit ? (
               <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={styles.more}>
                 <Text style={[styles.actionText, { color: theme.brand }]}>
@@ -183,14 +209,124 @@ export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } 
       {block.suggestions.length ? (
         <View style={styles.actions}>
           {block.suggestions.map(s => (
-            <Pressable key={s} accessibilityRole="button" accessibilityHint="Asks this" onPress={() => props.onPrompt(s)}
-              style={[styles.action, { borderColor: theme.control, backgroundColor: theme.surface }]}>
-              <Text style={[styles.actionText, { color: theme.text }]}>{s}</Text>
-            </Pressable>
+            <ActionButton key={s} label={s} busy={props.busy} onAsk={props.onAsk}
+              support={{ kind: 'ask', request: { message: s, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } } }} />
           ))}
         </View>
       ) : null}
       <Actions actions={block.actions} {...props} />
+    </Card>
+  );
+}
+
+/** Up to six figures, stacked two to a row so long values stay readable at large text sizes. */
+export function MetricRowBlock({ block }: { block: Block<'METRIC_ROW'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      <View style={styles.metrics}>
+        {block.metrics.map(metric => (
+          <View key={metric.label} accessible accessibilityLabel={[metric.label, metric.value, metric.detail].filter(Boolean).join(', ')}
+            style={[styles.metric, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
+            <Text style={[styles.small, { color: theme.muted }]}>{metric.label}</Text>
+            <Text style={[styles.metricValue, { color: toneColor(theme, metric.tone) }]}>{metric.value}</Text>
+            {metric.detail ? <Text style={[styles.small, { color: theme.muted }]}>{metric.detail}</Text> : null}
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+export function AssumptionsBlock({ block }: { block: Block<'ASSUMPTIONS'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.items.map((item, i) => <Text key={i} style={[styles.small, { color: theme.text }]}>{'• '}{item}</Text>)}
+    </Card>
+  );
+}
+
+export function LimitationBlock({ block }: { block: Block<'LIMITATION'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme} accent={block.severity === 'CAUTION' ? theme.caution : theme.info}>
+      <Heading theme={theme}>{block.title}</Heading>
+      <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
+    </Card>
+  );
+}
+
+/** What Ask can do here. "Explore" runs the capability's own inline launch, as on the web; full-page links stay on the web. */
+export function CapabilityListBlock({ block, ...props }: { block: Block<'CAPABILITY_LIST'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.capabilities.map(capability => {
+        const notReady = capability.readiness !== 'READY' && capability.readiness !== 'AVAILABLE';
+        const note = notReady ? [capability.readinessLabel, capability.readinessReasons[0]].filter(Boolean).join(' · ') : null;
+        const launch = capability.inlineLaunch;
+        const support: ActionSupport = launch && capability.readiness !== 'NEEDS_PROPERTY' && !props.pendingUnsupported
+          ? { kind: 'ask', request: { message: launch.message, launchContext: {
+            surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: launch.operationId, capabilityId: capability.id,
+          } } }
+          : { kind: 'unsupported', reason: launch ? 'PENDING' : 'LINK' };
+        return (
+          <View key={capability.id} style={[styles.row, { borderColor: theme.border }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>{capability.label}{capability.releaseStage === 'BETA' ? ' (beta)' : ''}</Text>
+            <Text style={[styles.small, { color: theme.text }]}>{capability.description}</Text>
+            {note ? <Text style={[styles.small, { color: theme.muted }]}>{note}</Text> : null}
+            {launch || capability.href ? (
+              <ActionButton label={launch ? 'Explore in Ask' : capability.label} support={support} busy={props.busy} onAsk={props.onAsk} />
+            ) : null}
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
+/** Which documents back which events. The records open on the web; here they are named, never linked. */
+export function RelatedRecordsBlock({ block }: { block: Block<'RELATED_RECORDS'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.relationships.map((relationship, i) => (
+        <View key={i} accessible style={[styles.row, { borderColor: theme.border }]}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>{relationship.source.label}</Text>
+          <Text style={[styles.small, { color: theme.muted }]}>Evidence for {relationship.target.label}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+const ARTIFACT_STATUS: Record<string, string> = {
+  PENDING: 'Pending', IN_PROGRESS: 'In progress', COMPLETED: 'Done', CANCELLED: 'Cancelled', NEEDS_REVIEW: 'Needs review',
+};
+
+/** What this answer created or reused (a task, a quote comparison). Named here; opening them stays on the web. */
+export function OutputArtifactsBlock({ block }: { block: Block<'OUTPUT_ARTIFACTS'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme} accent={theme.positive}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.items.map(item => {
+        const status = 'status' in item && typeof item.status === 'string' ? ARTIFACT_STATUS[item.status] ?? null : null;
+        const relationship = item.relationship === 'REUSED' ? 'Already existed' : 'Created';
+        return (
+          <View key={item.artifactType + item.artifactId} accessible style={[styles.row, { borderColor: theme.border }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>{item.label}</Text>
+            <Text style={[styles.small, { color: theme.muted }]}>{[relationship, status].filter(Boolean).join(' · ')}</Text>
+          </View>
+        );
+      })}
     </Card>
   );
 }
@@ -220,6 +356,12 @@ export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?
     case 'EMPTY_STATE': return <EmptyStateBlock block={block} {...props} />;
     case 'ERROR_STATE': return <ErrorStateBlock block={block} {...props} />;
     case 'BOUNDARY': return <BoundaryBlock block={block} {...props} />;
+    case 'METRIC_ROW': return <MetricRowBlock block={block} {...props} />;
+    case 'ASSUMPTIONS': return <AssumptionsBlock block={block} {...props} />;
+    case 'LIMITATION': return <LimitationBlock block={block} {...props} />;
+    case 'CAPABILITY_LIST': return <CapabilityListBlock block={block} {...props} />;
+    case 'RELATED_RECORDS': return <RelatedRecordsBlock block={block} {...props} />;
+    case 'OUTPUT_ARTIFACTS': return <OutputArtifactsBlock block={block} {...props} />;
   }
 }
 
@@ -236,8 +378,12 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 16, fontWeight: '600' },
   section: { gap: 6, marginTop: 4 },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
-  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 2 },
+  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 4 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
+  rowActions: { gap: 6, marginTop: 2 },
   more: { minHeight: TOUCH, justifyContent: 'center' },
   evidence: { gap: 2 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metric: { flexGrow: 1, flexBasis: '45%', borderWidth: 1, borderRadius: 10, padding: 10, gap: 2 },
+  metricValue: { fontSize: 20, fontWeight: '700' },
 });
