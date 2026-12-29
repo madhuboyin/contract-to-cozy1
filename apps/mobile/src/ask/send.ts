@@ -11,6 +11,8 @@ export type SendOutcome =
 
 export interface SendInput { operationId: string; sessionId: string; message: string; propertyId: string }
 
+const isServerFailure = (error: ApiError) => typeof error.status === 'number' && error.status >= 500;
+
 const isStatus = (data: unknown): data is MobileOperationStatus =>
   typeof data === 'object' && data !== null && 'operationId' in data && 'state' in data && !('executionId' in data);
 
@@ -26,8 +28,11 @@ export async function sendAskMessage(api: Endpoints['ask'], input: SendInput): P
     return asAnswer(data, input.operationId);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
-    if (!error.isNetwork) return { kind: 'rejected', error };
-    return checkOperation(api, input, true);
+    if (error.isNetwork) return checkOperation(api, input, true);
+    // A 5xx (including a gateway timeout after the backend committed) is uncertain: the server records
+    // it as UNKNOWN. Reconcile under the same ID instead of offering a retry under a new one.
+    if (isServerFailure(error)) return checkOperation(api, input, false);
+    return { kind: 'rejected', error };
   }
 }
 
@@ -50,7 +55,7 @@ async function sendAskMessageOnce(api: Endpoints['ask'], input: SendInput): Prom
     if (status === 202 && isStatus(data)) return resolveStatus(api, data);
     return asAnswer(data, input.operationId);
   } catch (error) {
-    if (error instanceof ApiError && !error.isNetwork) return { kind: 'rejected', error };
+    if (error instanceof ApiError && !error.isNetwork && !isServerFailure(error)) return { kind: 'rejected', error };
     return { kind: 'pending', operationId: input.operationId };
   }
 }

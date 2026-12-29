@@ -162,3 +162,37 @@ test('a rotation response arriving after sign-out is ignored', async () => {
   expect(await pending).toBeNull();
   expect(await h.store.read()).toEqual({ status: 'none' });
 });
+
+test('a failed biometric toggle puts the credential back under its old protection', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: 'a', refreshToken: 'r0' }, false);
+  const write = h.store.write.bind(h.store);
+  let calls = 0;
+  // Like the real store: changing protection deletes the item first, then the new write fails.
+  h.store.write = async (token, bio) => {
+    calls += 1;
+    if (calls === 1) { await h.store.clear(); throw new Error('keychain'); }
+    return write(token, bio);
+  };
+  await expect(h.session.setBiometric(true)).rejects.toThrow('keychain');
+  expect(h.session.biometricEnabled).toBe(false);
+  expect(h.session.signedIn).toBe(true);
+  expect(await h.store.read()).toEqual({ status: 'ok', token: 'r0' });
+});
+
+test('if the credential cannot be put back either, the app signs out instead of pretending', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: 'a', refreshToken: 'r0' }, false);
+  h.store.failWrites = true;
+  await expect(h.session.setBiometric(true)).rejects.toThrow('keychain');
+  expect(h.session.signedIn).toBe(false);
+  expect(h.signedOut).toEqual(['storage']);
+});
+
+test('revoke sends logout for a credential that is never stored', async () => {
+  const h = harness();
+  h.setRespond(async () => ({ signedOut: true }));
+  await h.session.revoke('provider-token');
+  expect(h.calls).toEqual([['/api/auth/mobile/logout', 'provider-token']]);
+  expect(h.store.writes).toEqual([]);
+});

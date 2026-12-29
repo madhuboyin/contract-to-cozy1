@@ -84,11 +84,34 @@ export class Session {
     return this.refresh ? 'offline' : 'none';
   }
 
-  /** Change biometric protection by rewriting the stored credential. */
+  /**
+   * Change biometric protection by rewriting the stored credential. If the new write fails, the
+   * credential is put back under its previous protection; if that also fails, the device no longer
+   * holds a usable credential, so sign out instead of appearing signed in until the next launch.
+   */
   async setBiometric(enabled: boolean): Promise<void> {
-    if (!this.refresh) return;
-    await this.deps.store.write(this.refresh, enabled);
-    this.biometric = enabled;
+    if (!this.refresh || enabled === this.biometric) return;
+    try {
+      await this.deps.store.write(this.refresh, enabled);
+      this.biometric = enabled;
+    } catch (error) {
+      try {
+        await this.deps.store.write(this.refresh, this.biometric);
+      } catch {
+        await this.dropLocal();
+        this.deps.onSignedOut('storage');
+      }
+      throw error;
+    }
+  }
+
+  /** Revoke a credential that was never stored (for example, an account this app cannot serve). */
+  async revoke(refreshToken: string): Promise<void> {
+    const wait = this.deps.signOutWaitMs ?? 3000;
+    await Promise.race([
+      this.deps.postRefreshProof('/api/auth/mobile/logout', refreshToken).catch(() => undefined),
+      delay(wait),
+    ]);
   }
 
   async accessToken(): Promise<string | null> {

@@ -45,3 +45,15 @@ test('a refusal is reported', async () => {
   const outcome = await sendAskMessage(api({ createExecution: jest.fn().mockRejectedValue(new ApiError('bad', 400, 'ASK_INVALID_REQUEST')) }), input);
   expect(outcome).toMatchObject({ kind: 'rejected' });
 });
+
+test('a 5xx (gateway timeout after commit) is reconciled under the same ID, never rejected', async () => {
+  const createExecution = jest.fn().mockRejectedValue(new ApiError('Gateway Timeout', 504));
+  const operation = jest.fn(async () => ({ operationId: 'op-1', state: 'ACCEPTED', resourceId: 'e1', httpStatus: 201, target: 'execution', revision: null }));
+  const execution = jest.fn(async () => ({ executionId: 'e1', sessionId: 's1', question: 'q', status: 'ANSWERED', blocks: [] }));
+  const outcome = await sendAskMessage(api({ createExecution, operation, execution }), input);
+  expect(outcome.kind).toBe('answer');
+  expect(createExecution).toHaveBeenCalledTimes(1);
+  // A 5xx is uncertain: even with no record found it stays pending rather than resending.
+  const lost = jest.fn().mockRejectedValue(new ApiError('nf', 404));
+  expect(await sendAskMessage(api({ createExecution, operation: lost }), input)).toEqual({ kind: 'pending', operationId: 'op-1' });
+});

@@ -32,6 +32,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const homeownerOnly = (user: SessionUser) => user.role === 'HOMEOWNER' && user.status === 'ACTIVE';
 
+/** No response, or a server-side failure: worth retrying, never a reason to sign out. */
+export const isTransient = (error: unknown) =>
+  error instanceof ApiError && (error.isNetwork || (typeof error.status === 'number' && error.status >= 500));
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<AuthPhase>('loading');
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -78,9 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       if (await loadUser()) setPhase('signedIn');
     } catch (error) {
-      setPhase(error instanceof ApiError && error.isNetwork ? 'offline' : 'signedOut');
+      // An outage keeps the session for a retry; anything else ends it, credential included.
+      if (isTransient(error)) return setPhase('offline');
+      await session.dropLocal();
+      await finishSignedOut('Your session ended. Sign in again.');
     }
-  }, [loadUser]);
+  }, [loadUser, finishSignedOut]);
 
   useEffect(() => {
     void (async () => {
@@ -103,9 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const establish = useCallback(async (result: Extract<LoginResult, { user: SessionUser }>, useBiometric: boolean) => {
     if (!homeownerOnly(result.user)) {
-      // Still revoke the session the server just created.
-      await session.establish(result, false).catch(() => undefined);
-      await session.signOut();
+      // Revoke the session the server just created without ever storing its credential.
+      await session.revoke(result.refreshToken);
       throw new ApiError('This app is for homeowners. Use the website for this account.', 403, 'UNSUPPORTED_ROLE');
     }
     await session.establish(result, useBiometric && biometricAvailable);

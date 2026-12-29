@@ -27,8 +27,11 @@ export function useConversation(propertyId: string | null) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [loadingSession, setLoadingSession] = useState(false);
   const alive = useRef(true);
+  // Bumped on every reset (new conversation, home switch, purge); late results from an older one are dropped.
+  const generation = useRef(0);
 
   const reset = useCallback(() => {
+    generation.current += 1;
     setSessionId(randomUUID());
     setTurns([]);
     setDraft('');
@@ -45,8 +48,8 @@ export function useConversation(propertyId: string | null) {
   // Switching homes starts a fresh conversation.
   useEffect(() => { reset(); }, [propertyId, reset]);
 
-  const settle = useCallback((id: string, question: string, outcome: Awaited<ReturnType<typeof sendAskMessage>>, input: SendInput) => {
-    if (!alive.current) return;
+  const settle = useCallback((id: string, question: string, outcome: Awaited<ReturnType<typeof sendAskMessage>>, input: SendInput, started: number) => {
+    if (!alive.current || started !== generation.current) return;
     setTurns(current => current.map(turn => {
       if (turn.id !== id) return turn;
       if (outcome.kind === 'answer') return { id, question, state: 'answer', answer: outcome.answer };
@@ -67,27 +70,32 @@ export function useConversation(propertyId: string | null) {
     if (!message || !propertyId) return;
     // One operation ID per intent, reused for every attempt at it.
     const id = randomUUID();
+    const started = generation.current;
     const input: SendInput = { operationId: id, sessionId, message, propertyId };
     setTurns(current => [...current, { id, question: message, state: 'sending' }]);
     setDraft('');
     setAttached([]);
-    const started = Date.now();
+    const startedAt = Date.now();
     const outcome = await sendAskMessage(api.ask, input).catch(error => ({
       kind: 'rejected' as const, error: error instanceof ApiError ? error : new ApiError('Something went wrong.', 500),
     }));
-    record('ask_latency', { durationMs: Date.now() - started, outcome: outcome.kind });
-    settle(id, message, outcome, input);
+    record('ask_latency', { durationMs: Date.now() - startedAt, outcome: outcome.kind });
+    settle(id, message, outcome, input, started);
   }, [propertyId, sessionId, settle]);
 
   const checkAgain = useCallback(async (turn: Extract<Turn, { state: 'pending' }>) => {
+    const started = generation.current;
     setTurns(current => current.map(t => (t.id === turn.id ? { id: t.id, question: t.question, state: 'sending' } : t)));
-    settle(turn.id, turn.question, await checkOperation(api.ask, turn.input, true), turn.input);
+    settle(turn.id, turn.question, await checkOperation(api.ask, turn.input, true), turn.input, started);
   }, [settle]);
 
   const openSession = useCallback(async (id: string) => {
+    const started = ++generation.current;
     setLoadingSession(true);
     try {
       const { executions } = await api.ask.session(id);
+      // The person opened another conversation or switched homes while this one loaded.
+      if (started !== generation.current) return;
       const restored: Turn[] = [];
       for (const execution of executions) {
         const answer = decodeExecution(execution);
@@ -105,6 +113,8 @@ export function useConversation(propertyId: string | null) {
   /** Convert (photos always to JPEG) and upload one file to this conversation. */
   const attach = useCallback(async (file: PickedFile) => {
     if (!propertyId) return;
+    const started = generation.current;
+    const current = () => alive.current && started === generation.current;
     setUploadError(null);
     setUploading(true);
     let prepared: Awaited<ReturnType<typeof prepareUpload>> | null = null;
@@ -119,11 +129,11 @@ export function useConversation(propertyId: string | null) {
       // React Native's FormData accepts a { uri, name, type } file descriptor.
       form.append('file', { uri: prepared.uri, name: prepared.name, type: prepared.mimeType } as unknown as Blob);
       const { data } = await api.ask.uploadAttachment(form);
-      if (alive.current && data && 'id' in data) setAttached(current => [...current, { id: data.id, name: prepared!.name }]);
+      if (current() && data && 'id' in data) setAttached(current => [...current, { id: data.id, name: prepared!.name }]);
     } catch (error) {
       const message = error instanceof UploadRejected || error instanceof ApiError ? error.message : 'That file could not be shared.';
       record('upload_failure', { reason: error instanceof UploadRejected ? error.reason : error instanceof ApiError ? error.code ?? String(error.status) : 'UNKNOWN' });
-      if (alive.current) setUploadError(message);
+      if (current()) setUploadError(message);
     } finally {
       if (prepared?.temporary) await nativeMedia.remove(prepared.uri);
       if (alive.current) setUploading(false);
