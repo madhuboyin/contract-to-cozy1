@@ -15,3 +15,15 @@ for (const [name, fixture] of Object.entries(fixtures)) {
     assert.ok(result.success, result.success ? '' : JSON.stringify(result.error.issues.slice(0, 5)));
   });
 }
+
+// The mobile app checks that it can render every inline form in the capture catalog
+// (apps/mobile/src/__tests__/captureForms.test.tsx). This keeps its copy of the catalog current: a new or
+// changed capture definition fails here until the fixture is regenerated.
+test('the mobile copy of the capture catalog matches the live catalog', () => {
+  const { CONTEXT_CAPTURE_DEFINITIONS } = require('../../src/modules/propertyContext/catalog/captureRegistry');
+  const copy = require(path.join(__dirname, '../../../mobile/src/__tests__/fixtures/captureCatalog.json'));
+  const live = [...CONTEXT_CAPTURE_DEFINITIONS]
+    .sort((a, b) => (a.captureKey < b.captureKey ? -1 : 1))
+    .map((d) => ({ captureKey: d.captureKey, title: d.title, question: d.question, helpText: d.helpText ?? null, allowNotSure: d.allowNotSure, sensitivity: d.sensitivity, inputSchema: d.inputSchema }));
+  assert.deepEqual(JSON.parse(JSON.stringify(copy)), JSON.parse(JSON.stringify(live)));
+});

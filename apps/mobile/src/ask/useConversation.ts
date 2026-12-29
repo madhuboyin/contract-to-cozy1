@@ -14,7 +14,7 @@ import type { TurnWork } from './Interactions';
 import { checkOperation, sendAskMessage, type SendInput } from './send';
 
 // Routes whose body carries an idempotency key; the recovery ledger requires it to equal the operation ID.
-const KEYED_ACTIONS = new Set<ExecutionAction>(['confirm', 'clarifications']);
+const KEYED_ACTIONS = new Set<ExecutionAction>(['confirm', 'clarifications', 'captures']);
 
 export type Turn =
   | { id: string; question: string; state: 'sending' }

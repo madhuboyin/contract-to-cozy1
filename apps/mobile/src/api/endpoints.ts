@@ -6,7 +6,7 @@ import type {
 import type { AskRequest, LaunchContext } from '../ask/decode';
 
 /** The Ask execution actions that run through the Phase 0A recovery ledger (`recoverAsk('execution')`). */
-export type ExecutionAction = 'confirm' | 'confirm/edit' | 'clarifications' | 'property' | 'cancel';
+export type ExecutionAction = 'confirm' | 'confirm/edit' | 'clarifications' | 'captures' | 'property' | 'cancel';
 export interface RecoveryEnvelope { version: 1; operationId: string; expectedRevision?: string }
 
 const enc = encodeURIComponent;

@@ -146,3 +146,16 @@ test('a second tap in the same tick sends nothing, so it cannot overwrite the fi
   expect(mockApi.ask.act).toHaveBeenCalledTimes(1);
   expect(result.current.turns[0]).toMatchObject({ state: 'answer', answer: { status: 'COMPLETED' }, work: undefined });
 });
+
+test('a form answer is sent with its operation ID as the idempotency key', async () => {
+  mockApi.ask.revision.mockResolvedValue('f'.repeat(64));
+  mockApi.ask.act.mockReset();
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'ANSWERED', confirmation: null } });
+  const { result } = await withAnswer();
+  await act(async () => {
+    await result.current.act(result.current.turns[0].id, 'e1', 'captures', { requirementId: 'r', captureKey: 'k', expectedContextVersion: 'v', answer: { value: true } });
+  });
+  const [, action, body, recovery] = mockApi.ask.act.mock.calls[0];
+  expect(action).toBe('captures');
+  expect(body.idempotencyKey).toBe(recovery.operationId);
+});

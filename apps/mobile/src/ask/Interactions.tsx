@@ -50,7 +50,7 @@ export function Interaction(props: InteractionProps) {
   return null;
 }
 
-function Panel({ theme, label, children }: { theme: Theme; label: string; children: React.ReactNode }) {
+export function Panel({ theme, label, children }: { theme: Theme; label: string; children: React.ReactNode }) {
   return (
     <View accessibilityLabel={label} style={[styles.panel, { borderColor: theme.border, backgroundColor: theme.surface }]}>
       {children}
@@ -58,7 +58,7 @@ function Panel({ theme, label, children }: { theme: Theme; label: string; childr
   );
 }
 
-function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint }: {
+export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint }: {
   label: string; onPress(): void; disabled?: boolean; kind?: 'primary' | 'secondary' | 'quiet' | 'danger'; theme: Theme; hint?: string;
 }) {
   const bg = kind === 'primary' ? theme.brand : kind === 'danger' ? theme.critical : 'transparent';
@@ -72,7 +72,7 @@ function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint }: {
   );
 }
 
-function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onCheckAgain(): void; theme: Theme }) {
+export function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onCheckAgain(): void; theme: Theme }) {
   if (!work) return null;
   if (work.state === 'working') return <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>Working…</Text>;
   if (work.state === 'error') return <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{work.message}</Text>;

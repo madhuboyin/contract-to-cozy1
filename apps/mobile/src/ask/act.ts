@@ -5,7 +5,7 @@ import { decodeExecution, type DecodedAnswer } from './decode';
 
 /**
  * One homeowner action on an existing answer: confirm, edit a proposal, answer a clarification, pick a
- * home, or cancel. Each runs through the Phase 0A recovery ledger (`recoverAsk('execution')`):
+ * home, fill in a form, or cancel. Each runs through the Phase 0A recovery ledger (`recoverAsk('execution')`):
  *  - the action names the execution's current revision, so a stale screen can never act on a changed
  *    proposal (the server answers 409 ASK_MOBILE_CONFLICT and the fresh state is shown instead);
  *  - one operation ID per intent, reused for every attempt, and sent as `idempotencyKey` where the route
@@ -65,7 +65,13 @@ async function attempt(api: Endpoints['ask'], input: ActInput, mayLookUp: boolea
     if (error.code === 'ASK_MOBILE_CONFLICT') return changed(api, input);
     if (lost(error)) return { kind: 'gone' };
     if (uncertain(error)) return mayLookUp ? checkAction(api, input) : { kind: 'pending', input };
-    return { kind: 'rejected', message: error.message };
+    // A form answered against a record that changed meanwhile: the server sends the refreshed answer with it (web parity).
+    const fresh = refreshedFrom(error, input.executionId);
+    if (error.code === 'ASK_CONTEXT_VERSION_CONFLICT') {
+      return { kind: 'rejected', message: 'The home record changed while this form was open. Review the refreshed values and continue.', answer: fresh };
+    }
+    if (error.code === 'ASK_CAPTURE_NOT_ACTIVE') return changed(api, input);
+    return fresh ? { kind: 'rejected', message: error.message, answer: fresh } : { kind: 'rejected', message: error.message };
   }
 }
 
@@ -101,6 +107,12 @@ async function reload(api: Endpoints['ask'], input: ActInput, kind: 'updated' | 
     if (lost(error)) return { kind: 'gone' };
     return kind === 'updated' ? { kind: 'pending', input } : { kind: 'changed', answer: null };
   }
+}
+
+function refreshedFrom(error: ApiError, executionId: string): DecodedAnswer | null {
+  const payload = error.payload as { data?: unknown } | null;
+  const answer = payload && typeof payload === 'object' ? decodeExecution(payload.data) : null;
+  return answer?.executionId === executionId ? answer : null;
 }
 
 function changed(api: Endpoints['ask'], input: ActInput) {

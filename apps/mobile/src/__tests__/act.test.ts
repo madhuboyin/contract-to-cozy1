@@ -87,3 +87,19 @@ test('a refusal recorded in the ledger shows the current state with the reason',
   });
   expect(await actOnExecution(a, input)).toMatchObject({ kind: 'rejected', answer: { status: 'EXPIRED' } });
 });
+
+test('a form answered against a changed record shows the refreshed answer the server sent with the refusal', async () => {
+  const refreshed = { ...execution('NEEDS_CONTEXT'), contextVersion: 'ctx-2' };
+  const a = api({ act: jest.fn(async () => { throw new ApiError('The home record changed.', 409, 'ASK_CONTEXT_VERSION_CONFLICT', { success: false, data: refreshed }); }) as never });
+  const outcome = await actOnExecution(a, { ...input, action: 'captures' });
+  expect(outcome).toMatchObject({ kind: 'rejected', message: expect.stringContaining('changed while this form was open'), answer: { status: 'NEEDS_CONTEXT' } });
+  expect(a.execution).not.toHaveBeenCalled();
+});
+
+test('a form that is no longer active reloads the answer as it stands', async () => {
+  const a = api({
+    act: jest.fn(async () => { throw new ApiError('Inline capture is no longer active.', 409, 'ASK_CAPTURE_NOT_ACTIVE'); }) as never,
+    execution: jest.fn(async () => execution('ANSWERED')) as never,
+  });
+  expect(await actOnExecution(a, { ...input, action: 'captures' })).toMatchObject({ kind: 'changed', answer: { status: 'ANSWERED' } });
+});

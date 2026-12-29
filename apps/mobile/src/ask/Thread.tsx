@@ -3,6 +3,7 @@ import type { ExecutionAction } from '../api/endpoints';
 import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
 import { statusFallback, type AskRequest } from './decode';
+import { CaptureCard } from './CaptureForms';
 import { Interaction } from './Interactions';
 import type { Turn } from './useConversation';
 
@@ -70,6 +71,13 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
                 <Interaction answer={answer} work={turn.work} homes={homes}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                   onCheckAgain={() => onCheckAgainAction(turn.id)} />
+                {answer.captures.map(form => (
+                  // A refreshed record (new context version, or problems from the last save) starts the form from the server's values.
+                  <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}`}
+                    form={form} work={turn.work}
+                    onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
+                    onCheckAgain={() => onCheckAgainAction(turn.id)} />
+                ))}
                 <UpdateNotice {...answer.unsupported} />
                 {turn.id === latestAnswerId && answer.followUps.length ? (
                   <View style={styles.suggestions}>

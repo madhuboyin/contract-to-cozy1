@@ -36,7 +36,12 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - Workflow buttons, list-row actions, capability launches and typed suggested actions are sent as new Ask messages with their `launchContext` or `suggestedActionSelection`, as on the web.
 - Clarifications, home selection, entity selection, confirmations (with editable fields and the explicit-consent rule) and "outcome not yet known" are handled in the thread. Every one of these actions names the answer's current revision, uses one operation ID per intent, and is looked up rather than repeated when its response is lost (`actOnExecution` / `checkAction`).
 - New cards: `METRIC_ROW`, `ASSUMPTIONS`, `LIMITATION`, `CAPABILITY_LIST`, `RELATED_RECORDS`, `OUTPUT_ARTIFACTS`.
-- Still to come: capture forms (`captureRequests`), file intake, dismiss/remind-later, and the other 21 cards.
+- Capture forms (`src/ask/capture.ts`, `src/ask/CaptureForms.tsx`): the details Cozy asks for mid-answer, including the record editor, sent as the server validates them. After changing a capture definition in the backend catalog, regenerate `src/__tests__/fixtures/captureCatalog.json` (the backend test `tests/unit/mobileAskFixtures.test.js` fails until you do). From `apps/backend`:
+
+  ```bash
+  node -r ts-node/register/transpile-only -e "const {CONTEXT_CAPTURE_DEFINITIONS:d}=require('./src/modules/propertyContext/catalog/captureRegistry');require('fs').writeFileSync('../mobile/src/__tests__/fixtures/captureCatalog.json',JSON.stringify([...d].sort((a,b)=>a.captureKey<b.captureKey?-1:1).map(x=>({captureKey:x.captureKey,title:x.title,question:x.question,helpText:x.helpText??null,allowNotSure:x.allowNotSure,sensitivity:x.sensitivity,inputSchema:x.inputSchema})),null,1))"
+  ```
+- Still to come: file intake (including uploads inside forms), dismiss/remind-later, and the other 21 cards.
 
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 

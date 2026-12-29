@@ -1,0 +1,392 @@
+/**
+ * Inline capture forms (`captureRequests`): the details Ask needs before it can answer or act. This module
+ * decodes a request, holds the rules for each field, and builds the answer exactly as the server validates it
+ * (`captureFeatureContext.validateInputValue` and the web `InlineCaptureCard` / `RecordEditor`):
+ *  - a scalar question answers `{ value }`; a group answers its field keys; an update of one record answers
+ *    `{ mode: 'UPDATE', entityId, values }`; "add new" answers `{ mode: 'CREATE', values }` and picking an
+ *    existing record answers `{ mode: 'SELECT', entityId }`;
+ *  - only active fields are sent (a field whose `when` does not match is left out), and an empty optional
+ *    field is left out entirely: the server rejects unknown keys and empty text;
+ *  - numbers are sent as numbers, "I'm not sure" as `null`, and an approximate date as
+ *    `{ precision, value?, rangeEnd? }`;
+ *  - a record editor sends every field as a string, hidden ones as '' (web `RecordEditor`), and the server
+ *    returns per-field problems in `editor.errors`.
+ * A request this build cannot render (an unknown field type, a malformed shape) returns null, and the answer
+ * keeps the update notice instead of a form it cannot complete.
+ */
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): v is string => typeof v === 'string';
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const arr = (v: unknown): v is unknown[] => Array.isArray(v);
+
+export type DatePrecision = 'EXACT_DATE' | 'MONTH' | 'YEAR' | 'RANGE' | 'UNKNOWN';
+export const DATE_PRECISIONS: Array<{ value: DatePrecision; label: string }> = [
+  { value: 'EXACT_DATE', label: 'Exact date' },
+  { value: 'MONTH', label: 'Month' },
+  { value: 'YEAR', label: 'Year' },
+  { value: 'RANGE', label: 'Date range' },
+  { value: 'UNKNOWN', label: 'I’m not sure' },
+];
+
+type Option = { label: string; value: string };
+export type FieldSchema =
+  | { type: 'BOOLEAN'; trueLabel: string; falseLabel: string; unknownLabel?: string }
+  | { type: 'SINGLE_SELECT'; options: Option[] }
+  | { type: 'MULTI_SELECT' | 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean }
+  | { type: 'INTEGER' | 'DECIMAL' | 'NUMBER' | 'MONEY'; min?: number; max?: number; unit?: string; currency?: string }
+  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number }
+  | { type: 'TIME' }
+  | { type: 'APPROXIMATE_DATE'; allowedPrecisions?: DatePrecision[]; allowFuture?: boolean };
+
+export interface CaptureField {
+  key: string;
+  label: string;
+  helpText?: string;
+  required: boolean;
+  inputSchema: FieldSchema;
+  when?: { fieldKey: string; operator: 'EQUALS' | 'NOT_EQUALS'; value: string | number | boolean };
+}
+
+export interface EditorField {
+  key: string;
+  label: string;
+  shortLabel?: string;
+  kind: 'TEXT' | 'TEXTAREA' | 'SELECT' | 'DATE' | 'MONEY' | 'APPROX_DATE';
+  section: string;
+  required: boolean;
+  maxLength?: number;
+  options?: Option[];
+  helpText?: string;
+  placeholder?: string;
+  inputType?: 'email' | 'tel';
+  emptyLabel?: string;
+  disabledReason?: string;
+  visibleWhen?: { field: string; in: string[] };
+}
+
+export interface RecordEditorSpec {
+  recordLabel: string;
+  mode?: 'add' | 'edit';
+  saveLabel?: string;
+  sections: Array<{ id: string; title: string; collapsed?: boolean }>;
+  fields: EditorField[];
+  original: Record<string, string>;
+  errors?: Record<string, string>;
+}
+
+export interface CaptureRequest {
+  requirementId: string;
+  captureKey: string;
+  classification: string;
+  title: string;
+  question: string;
+  helpText: string | null;
+  allowNotSure: boolean;
+  sensitivity: 'STANDARD' | 'FINANCIAL' | 'SECURITY';
+  confirmationText: string | null;
+  expectedContextVersion: string;
+  skippable: boolean;
+  currentAnswer: unknown;
+}
+
+export type CaptureForm =
+  | { kind: 'fields'; request: CaptureRequest; shape: 'SCALAR' | 'GROUP' | 'UPDATE'; entityId?: string; fields: CaptureField[];
+      groups: Array<{ id: string; title: string; description?: string; fieldKeys: string[] }>; initial: Values }
+  | { kind: 'select-create'; request: CaptureRequest; selectLabel: string; createLabel: string;
+      options: Array<{ id: string; label: string; description?: string }>; fields: CaptureField[]; initial: Values }
+  | { kind: 'editor'; request: CaptureRequest; editor: RecordEditorSpec; shape: 'UPDATE' | 'PLAIN'; entityId?: string; initial: Record<string, string> };
+
+/** Form state. Numbers are held as the text typed, and converted only when the answer is built. */
+export type Values = Record<string, unknown>;
+export type ApproximateDate = { precision: DatePrecision; value?: string; rangeEnd?: string };
+
+const NUMERIC = new Set(['INTEGER', 'DECIMAL', 'NUMBER', 'MONEY']);
+const SELECTS = new Set(['MULTI_SELECT', 'DOCUMENT_MULTI_SELECT']);
+const options = (v: unknown): v is Option[] => arr(v) && v.every(o => isObject(o) && str(o.label) && str(o.value));
+const optionalNum = (v: unknown) => v === undefined || num(v);
+
+function validSchema(s: unknown): s is FieldSchema {
+  if (!isObject(s) || !str(s.type)) return false;
+  switch (s.type) {
+    case 'BOOLEAN': return str(s.trueLabel) && str(s.falseLabel) && (s.unknownLabel === undefined || str(s.unknownLabel));
+    case 'SINGLE_SELECT': return options(s.options);
+    case 'MULTI_SELECT': case 'DOCUMENT_MULTI_SELECT': return options(s.options) && optionalNum(s.maxItems);
+    case 'INTEGER': case 'DECIMAL': case 'NUMBER': case 'MONEY': return optionalNum(s.min) && optionalNum(s.max);
+    case 'SHORT_TEXT': case 'LONG_TEXT': return num(s.maxLength);
+    case 'TIME': return true;
+    case 'APPROXIMATE_DATE': return s.allowedPrecisions === undefined || (arr(s.allowedPrecisions)
+      && s.allowedPrecisions.every(p => DATE_PRECISIONS.some(d => d.value === p)));
+    default: return false;
+  }
+}
+
+function validField(f: unknown): f is CaptureField {
+  return isObject(f) && str(f.key) && str(f.label) && typeof f.required === 'boolean' && validSchema(f.inputSchema)
+    && (f.when === undefined || (isObject(f.when) && str(f.when.fieldKey) && (f.when.operator === 'EQUALS' || f.when.operator === 'NOT_EQUALS')));
+}
+
+const EDITOR_KINDS = new Set(['TEXT', 'TEXTAREA', 'SELECT', 'DATE', 'MONEY', 'APPROX_DATE']);
+function validEditor(e: unknown): e is RecordEditorSpec {
+  return isObject(e) && str(e.recordLabel) && arr(e.sections) && e.sections.every(s => isObject(s) && str(s.id) && str(s.title))
+    && arr(e.fields) && e.fields.every(f => isObject(f) && str(f.key) && str(f.label) && str(f.kind) && EDITOR_KINDS.has(f.kind)
+      && str(f.section) && typeof f.required === 'boolean' && (f.kind !== 'SELECT' || options(f.options)))
+    && isObject(e.original) && Object.values(e.original).every(str)
+    && (e.errors === undefined || (isObject(e.errors) && Object.values(e.errors).every(str)));
+}
+
+/** Holds numbers as text for the input, and leaves everything else as the server sent it. */
+function toFormValues(fields: CaptureField[], source: Record<string, unknown>): Values {
+  const out: Values = {};
+  for (const field of fields) {
+    if (!(field.key in source)) continue;
+    const value = source[field.key];
+    out[field.key] = NUMERIC.has(field.inputSchema.type) && num(value) ? String(value) : value;
+  }
+  return out;
+}
+
+export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
+  if (!isObject(raw) || !str(raw.requirementId) || !str(raw.captureKey) || !str(raw.title) || !str(raw.question)
+    || !str(raw.expectedContextVersion) || typeof raw.allowNotSure !== 'boolean' || !isObject(raw.inputSchema)) return null;
+  const sensitivity = raw.sensitivity === 'FINANCIAL' || raw.sensitivity === 'SECURITY' ? raw.sensitivity : 'STANDARD';
+  const request: CaptureRequest = {
+    requirementId: raw.requirementId,
+    captureKey: raw.captureKey,
+    classification: str(raw.classification) ? raw.classification : '',
+    title: raw.title,
+    question: raw.question,
+    helpText: str(raw.helpText) ? raw.helpText : null,
+    allowNotSure: raw.allowNotSure,
+    sensitivity,
+    confirmationText: str(raw.confirmationText) ? raw.confirmationText : null,
+    expectedContextVersion: raw.expectedContextVersion,
+    skippable: raw.skippable === true,
+    currentAnswer: raw.currentAnswer,
+  };
+  const schema = raw.inputSchema;
+  const answer = isObject(raw.currentAnswer) ? raw.currentAnswer : {};
+
+  if (raw.editor !== undefined) {
+    if (!validEditor(raw.editor)) return null;
+    const editor = raw.editor;
+    // The values entered before a submit that came back with problems, else the record as it stands (web).
+    const initial = isObject(raw.currentAnswer)
+      ? Object.fromEntries(Object.entries(raw.currentAnswer).map(([k, v]) => [k, str(v) ? v : '']))
+      : { ...editor.original };
+    const update = schema.type === 'RELATIONAL_UPDATE' && str(schema.entityId);
+    return { kind: 'editor', request, editor, shape: update ? 'UPDATE' : 'PLAIN', entityId: update ? schema.entityId as string : undefined, initial };
+  }
+
+  if (schema.type === 'RELATIONAL_SELECT_CREATE') {
+    if (!str(schema.selectLabel) || !str(schema.createLabel) || !arr(schema.createFields) || !schema.createFields.every(validField)
+      || !arr(schema.options) || !schema.options.every(o => isObject(o) && str(o.id) && str(o.label))) return null;
+    const fields = schema.createFields as CaptureField[];
+    return {
+      kind: 'select-create', request, selectLabel: schema.selectLabel, createLabel: schema.createLabel,
+      options: schema.options as Array<{ id: string; label: string; description?: string }>, fields, initial: toFormValues(fields, answer),
+    };
+  }
+  if (schema.type === 'RELATIONAL_UPDATE') {
+    if (!str(schema.entityId) || !arr(schema.fields) || !schema.fields.every(validField) || !isObject(schema.currentValues)) return null;
+    const fields = schema.fields as CaptureField[];
+    return { kind: 'fields', request, shape: 'UPDATE', entityId: schema.entityId, fields, groups: [], initial: toFormValues(fields, schema.currentValues) };
+  }
+  if (schema.type === 'GROUP') {
+    if (!arr(schema.fields) || !schema.fields.every(validField)) return null;
+    const fields = schema.fields as CaptureField[];
+    const groups = arr(schema.groups) && schema.groups.every(g => isObject(g) && str(g.id) && str(g.title) && arr(g.fieldKeys) && g.fieldKeys.every(str))
+      ? schema.groups as Array<{ id: string; title: string; description?: string; fieldKeys: string[] }> : [];
+    return { kind: 'fields', request, shape: 'GROUP', fields, groups, initial: toFormValues(fields, answer) };
+  }
+  if (!validSchema(schema)) return null;
+  const field: CaptureField = { key: 'value', label: 'Answer', required: true, inputSchema: schema };
+  // A scalar whose recorded answer is "not known" starts empty rather than pre-selecting "not sure" (web).
+  const initial = answer.value === null ? {} : toFormValues([field], answer);
+  return { kind: 'fields', request, shape: 'SCALAR', fields: [field], groups: [], initial };
+}
+
+// ---- Field rules ----
+
+/** The value as the server will receive it; `undefined` means "leave this field out". */
+export function wireValue(field: CaptureField, raw: unknown): unknown {
+  if (raw === null) return null;
+  const type = field.inputSchema.type;
+  if (NUMERIC.has(type)) {
+    const text = str(raw) ? raw.trim() : num(raw) ? String(raw) : '';
+    if (!text) return undefined;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  if (type === 'SHORT_TEXT' || type === 'LONG_TEXT' || type === 'TIME') {
+    const text = str(raw) ? raw.trim() : '';
+    return text || undefined;
+  }
+  if (type === 'BOOLEAN') return typeof raw === 'boolean' ? raw : undefined;
+  if (type === 'SINGLE_SELECT') return str(raw) && raw ? raw : undefined;
+  if (SELECTS.has(type)) return arr(raw) ? raw.filter(str) : undefined;
+  if (type === 'APPROXIMATE_DATE') {
+    if (!isObject(raw) || !str(raw.precision)) return undefined;
+    if (raw.precision === 'UNKNOWN') return { precision: 'UNKNOWN' };
+    const value = str(raw.value) ? raw.value.trim() : '';
+    const rangeEnd = str(raw.rangeEnd) ? raw.rangeEnd.trim() : '';
+    if (!value || (raw.precision === 'RANGE' && !rangeEnd)) return undefined;
+    return raw.precision === 'RANGE' ? { precision: 'RANGE', value, rangeEnd } : { precision: raw.precision, value };
+  }
+  return undefined;
+}
+
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime());
+
+/** Same shape checks as the web RecordEditor's approximate date. */
+export function approxDateProblem(date: { precision?: string; value?: string; rangeEnd?: string }): string | null {
+  const value = date.value?.trim() ?? '';
+  const end = date.rangeEnd?.trim() ?? '';
+  switch (date.precision) {
+    case 'UNKNOWN': return null;
+    case 'EXACT_DATE': return isDay(value) ? null : 'Enter a date as YYYY-MM-DD.';
+    case 'MONTH': return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? null : 'Enter a month as YYYY-MM.';
+    case 'YEAR': return /^\d{4}$/.test(value) ? null : 'Enter a four-digit year.';
+    case 'RANGE': return !isDay(value) || !isDay(end) ? 'Enter both dates as YYYY-MM-DD.' : end < value ? 'The end date must be on or after the start date.' : null;
+    default: return 'Choose how precise the date is.';
+  }
+}
+
+/** Why this field's value cannot be sent, or null. A missing required value reads as "Required". */
+export function fieldProblem(field: CaptureField, raw: unknown, allowNotSure: boolean): string | null {
+  const s = field.inputSchema;
+  if (raw === null) {
+    return allowNotSure || (s.type === 'BOOLEAN' && s.unknownLabel) ? null : field.required ? 'Required.' : null;
+  }
+  if (NUMERIC.has(s.type) && str(raw) && raw.trim()) {
+    const n = Number(raw.trim());
+    if (!Number.isFinite(n)) return 'Enter a number.';
+    if (s.type === 'INTEGER' && !Number.isInteger(n)) return 'Enter a whole number.';
+    const bounds = s as { min?: number; max?: number };
+    if (bounds.min !== undefined && n < bounds.min) return `Enter ${bounds.min} or more.`;
+    if (bounds.max !== undefined && n > bounds.max) return `Enter ${bounds.max} or less.`;
+  }
+  if ((s.type === 'SHORT_TEXT' || s.type === 'LONG_TEXT') && str(raw) && raw.trim().length > s.maxLength) return `Use at most ${s.maxLength} characters.`;
+  if (s.type === 'TIME' && str(raw) && raw.trim() && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw.trim())) return 'Enter a 24-hour time such as 07:30.';
+  if (s.type === 'APPROXIMATE_DATE' && isObject(raw)) {
+    if (raw.precision === 'UNKNOWN') return allowNotSure ? null : field.required ? 'Required.' : null;
+    const touched = str(raw.value) && raw.value.trim();
+    if (touched || field.required) {
+      const problem = approxDateProblem(raw as ApproximateDate);
+      if (problem) return touched ? problem : 'Required.';
+    }
+  }
+  if (SELECTS.has(s.type) && arr(raw)) {
+    const max = (s as { maxItems?: number }).maxItems;
+    if (max !== undefined && raw.length > max) return `Choose at most ${max}.`;
+    if (field.required && raw.length === 0) return 'Required.';
+  }
+  return field.required && wireValue(field, raw) === undefined ? 'Required.' : null;
+}
+
+/** The fields whose `when` matches the current answers (compared as the server compares them). */
+export function activeFields(fields: CaptureField[], values: Values): CaptureField[] {
+  const byKey = new Map(fields.map(f => [f.key, f]));
+  return fields.filter(field => {
+    if (!field.when) return true;
+    const other = byKey.get(field.when.fieldKey);
+    const actual = other ? wireValue(other, values[field.when.fieldKey]) : values[field.when.fieldKey];
+    return field.when.operator === 'EQUALS' ? actual === field.when.value : actual !== field.when.value;
+  });
+}
+
+export function formProblems(fields: CaptureField[], values: Values, allowNotSure: boolean): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const field of activeFields(fields, values)) {
+    const problem = fieldProblem(field, values[field.key], allowNotSure);
+    if (problem) out[field.key] = problem;
+  }
+  return out;
+}
+
+/** The answer object the capture route takes, from the active fields only. */
+export function buildAnswer(form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }>, values: Values): Record<string, unknown> {
+  const answers: Record<string, unknown> = {};
+  for (const field of activeFields(form.fields, values)) {
+    const value = wireValue(field, values[field.key]);
+    if (value !== undefined) answers[field.key] = value;
+  }
+  if (form.kind === 'select-create') return { mode: 'CREATE', values: answers };
+  if (form.shape === 'UPDATE') return { mode: 'UPDATE', entityId: form.entityId, values: answers };
+  return answers;
+}
+
+/** Financial and security details need an explicit tick before they are saved (web), except a refinance what-if. */
+export function needsSensitiveConsent(request: CaptureRequest): boolean {
+  return (request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY') && request.captureKey !== 'REFINANCE_SCENARIO_INPUTS';
+}
+
+export function saveLabelOf(request: CaptureRequest): string {
+  if (request.captureKey === 'REFINANCE_SCENARIO_INPUTS') return 'Run this scenario';
+  if (request.captureKey === 'WORK_ITEM_RESCHEDULE') return 'Review change';
+  return request.classification === 'WORKFLOW_INPUT' ? 'Continue to review' : 'Save and update answer';
+}
+
+// ---- Record editor (web RecordEditor) ----
+
+export function normalizeEditorValue(field: EditorField, raw: string): string {
+  const text = raw.trim();
+  if (field.kind === 'APPROX_DATE') return text.split('|').map(p => p.trim()).filter(Boolean).length >= 2 ? text : '';
+  if (field.kind === 'MONEY' && /^\d{1,8}(?:\.\d{1,2})?$/.test(text)) return Number(text).toFixed(2);
+  return text;
+}
+
+/** `PRECISION|value|rangeEnd` as the editor stores an approximate date. */
+export const approxParts = (text: string): ApproximateDate => {
+  const [precision = 'EXACT_DATE', value = '', rangeEnd = ''] = text.split('|');
+  return { precision: (DATE_PRECISIONS.some(p => p.value === precision) ? precision : 'EXACT_DATE') as DatePrecision, value, rangeEnd };
+};
+export const approxText = (d: ApproximateDate) => d.precision === 'RANGE' ? `RANGE|${d.value ?? ''}|${d.rangeEnd ?? ''}` : `${d.precision}|${d.value ?? ''}`;
+
+export function editorFieldProblem(field: EditorField, value: string): string | null {
+  if (!value) return field.required ? `${field.label} is required.` : null;
+  if (field.kind === 'APPROX_DATE') return approxDateProblem(approxParts(value));
+  if (field.kind === 'DATE') return isDay(value) ? null : 'Enter a date as YYYY-MM-DD.';
+  if (field.kind === 'MONEY') return /^\d{1,8}(?:\.\d{2})$/.test(value) ? null : 'Enter an amount in dollars, such as 850 or 850.50.';
+  if (field.kind === 'SELECT') return (field.options ?? []).some(o => o.value === value) ? null : 'Choose an option.';
+  return field.maxLength !== undefined && value.length > field.maxLength ? `Use at most ${field.maxLength} characters.` : null;
+}
+
+export interface EditorState {
+  shown: Set<string>;
+  normalized: Record<string, string>;
+  changed: Set<string>;
+  problems: Record<string, string>;
+  adding: boolean;
+}
+
+export function editorState(form: Extract<CaptureForm, { kind: 'editor' }>, values: Record<string, string>): EditorState {
+  const { editor } = form;
+  const raw = Object.fromEntries(editor.fields.map(f => [f.key, normalizeEditorValue(f, values[f.key] ?? '')]));
+  const shown = new Set(editor.fields.filter(f => !f.visibleWhen || f.visibleWhen.in.includes(raw[f.visibleWhen.field] ?? '')).map(f => f.key));
+  const normalized = Object.fromEntries(editor.fields.map(f => [f.key, shown.has(f.key) ? raw[f.key] : '']));
+  const changed = new Set(editor.fields.filter(f => normalized[f.key] !== (editor.original[f.key] ?? '')).map(f => f.key));
+  const problems: Record<string, string> = {};
+  for (const f of editor.fields) {
+    if (!shown.has(f.key)) continue;
+    const p = editorFieldProblem(f, normalized[f.key]);
+    if (p) problems[f.key] = p;
+  }
+  const adding = (editor.mode ?? (form.request.captureKey === 'HOA_ASSOCIATION' && !editor.original.name ? 'add' : 'edit')) === 'add';
+  return { shown, normalized, changed, problems, adding };
+}
+
+export function editorAnswer(form: Extract<CaptureForm, { kind: 'editor' }>, normalized: Record<string, string>): Record<string, unknown> {
+  return form.shape === 'UPDATE' ? { mode: 'UPDATE', entityId: form.entityId, values: normalized } : normalized;
+}
+
+/** The capture route body. `idempotencyKey` is added by the conversation (it equals the operation ID). */
+export function captureBody(request: CaptureRequest, answer: Record<string, unknown>, sensitiveDataConfirmed?: boolean): Record<string, unknown> {
+  return {
+    requirementId: request.requirementId,
+    captureKey: request.captureKey,
+    expectedContextVersion: request.expectedContextVersion,
+    answer,
+    ...(sensitiveDataConfirmed !== undefined ? { sensitiveDataConfirmed } : {}),
+  };
+}

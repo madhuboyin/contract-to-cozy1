@@ -934,5 +934,511 @@
     "updatedAt": "2026-12-29T15:00:05.000Z",
     "feedback": null,
     "childExecutions": []
+  },
+  "captureGroup": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-group",
+    "sessionId": "session-1",
+    "question": "Is the yard my job?",
+    "status": "NEEDS_CONTEXT",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": "ctx-1",
+    "blocks": [],
+    "captureRequests": [
+      {
+        "requirementId": "req-outdoor_space_profile",
+        "captureKey": "OUTDOOR_SPACE_PROFILE",
+        "classification": "REQUIRED_APPLICABILITY",
+        "state": "UNKNOWN",
+        "title": "Outdoor space details",
+        "question": "Tell us about the outdoor space this home is responsible for.",
+        "helpText": "Follow-up details appear only when private outdoor space is present.",
+        "inputSchema": {
+          "type": "GROUP",
+          "fields": [
+            {
+              "key": "hasPrivateOutdoorSpace",
+              "label": "Private outdoor space",
+              "required": true,
+              "inputSchema": {
+                "type": "BOOLEAN",
+                "trueLabel": "Yes",
+                "falseLabel": "No"
+              }
+            },
+            {
+              "key": "outdoorSpaceTypes",
+              "label": "Outdoor space types",
+              "required": true,
+              "inputSchema": {
+                "type": "MULTI_SELECT",
+                "options": [
+                  {
+                    "label": "Private Yard",
+                    "value": "PRIVATE_YARD"
+                  },
+                  {
+                    "label": "Balcony",
+                    "value": "BALCONY"
+                  },
+                  {
+                    "label": "Patio",
+                    "value": "PATIO"
+                  },
+                  {
+                    "label": "Deck",
+                    "value": "DECK"
+                  },
+                  {
+                    "label": "Garden Bed",
+                    "value": "GARDEN_BED"
+                  },
+                  {
+                    "label": "Shared Yard",
+                    "value": "SHARED_YARD"
+                  },
+                  {
+                    "label": "Rooftop",
+                    "value": "ROOFTOP"
+                  }
+                ],
+                "maxItems": 7
+              },
+              "when": {
+                "fieldKey": "hasPrivateOutdoorSpace",
+                "operator": "EQUALS",
+                "value": true
+              }
+            },
+            {
+              "key": "landscapingResponsibility",
+              "label": "Who handles landscaping?",
+              "required": true,
+              "inputSchema": {
+                "type": "SINGLE_SELECT",
+                "options": [
+                  {
+                    "value": "OWNER",
+                    "label": "I am responsible"
+                  },
+                  {
+                    "value": "ASSOCIATION",
+                    "label": "My HOA or association"
+                  },
+                  {
+                    "value": "LANDLORD",
+                    "label": "My landlord"
+                  },
+                  {
+                    "value": "SHARED",
+                    "label": "Responsibility is shared"
+                  },
+                  {
+                    "value": "UNKNOWN",
+                    "label": "I’m not sure"
+                  }
+                ]
+              },
+              "when": {
+                "fieldKey": "hasPrivateOutdoorSpace",
+                "operator": "EQUALS",
+                "value": true
+              }
+            }
+          ]
+        },
+        "allowNotSure": false,
+        "sensitivity": "STANDARD",
+        "destinationLabel": null,
+        "confirmationText": null,
+        "expectedContextVersion": "ctx-1"
+      }
+    ],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "captureSelectCreate": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-selectCreate",
+    "sessionId": "session-1",
+    "question": "File a claim on the dishwasher",
+    "status": "NEEDS_CONTEXT",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": "ctx-1",
+    "blocks": [],
+    "captureRequests": [
+      {
+        "requirementId": "req-warranty_select_or_create",
+        "captureKey": "WARRANTY_SELECT_OR_CREATE",
+        "classification": "WORKFLOW_INPUT",
+        "state": "UNKNOWN",
+        "title": "Record warranty",
+        "question": "Which warranty should this claim use?",
+        "helpText": "Add the minimum warranty identity and active dates needed to continue. Full terms and documents can be added later.",
+        "inputSchema": {
+          "type": "RELATIONAL_SELECT_CREATE",
+          "entityType": "WARRANTY",
+          "selectLabel": "Select an existing warranty",
+          "createLabel": "Record warranty",
+          "options": [
+            {
+              "id": "war-1",
+              "label": "AHS home plan",
+              "description": "Ends 2027-03-01"
+            }
+          ],
+          "createFields": [
+            {
+              "key": "providerName",
+              "label": "Warranty provider",
+              "required": true,
+              "inputSchema": {
+                "type": "SHORT_TEXT",
+                "maxLength": 120
+              }
+            },
+            {
+              "key": "category",
+              "label": "Warranty category",
+              "required": true,
+              "inputSchema": {
+                "type": "SINGLE_SELECT",
+                "options": [
+                  {
+                    "label": "Appliance",
+                    "value": "APPLIANCE"
+                  },
+                  {
+                    "label": "Hvac",
+                    "value": "HVAC"
+                  },
+                  {
+                    "label": "Roofing",
+                    "value": "ROOFING"
+                  },
+                  {
+                    "label": "Plumbing",
+                    "value": "PLUMBING"
+                  },
+                  {
+                    "label": "Electrical",
+                    "value": "ELECTRICAL"
+                  },
+                  {
+                    "label": "Structural",
+                    "value": "STRUCTURAL"
+                  },
+                  {
+                    "label": "Home Warranty Plan",
+                    "value": "HOME_WARRANTY_PLAN"
+                  },
+                  {
+                    "label": "Other",
+                    "value": "OTHER"
+                  }
+                ]
+              }
+            },
+            {
+              "key": "policyNumber",
+              "label": "Contract or policy number",
+              "required": false,
+              "inputSchema": {
+                "type": "SHORT_TEXT",
+                "maxLength": 120
+              }
+            },
+            {
+              "key": "startDate",
+              "label": "Coverage start date",
+              "helpText": "Use YYYY-MM-DD.",
+              "required": true,
+              "inputSchema": {
+                "type": "SHORT_TEXT",
+                "maxLength": 10
+              }
+            },
+            {
+              "key": "expiryDate",
+              "label": "Coverage expiry date",
+              "helpText": "Use YYYY-MM-DD.",
+              "required": true,
+              "inputSchema": {
+                "type": "SHORT_TEXT",
+                "maxLength": 10
+              }
+            }
+          ]
+        },
+        "allowNotSure": false,
+        "sensitivity": "FINANCIAL",
+        "destinationLabel": null,
+        "confirmationText": "I confirm this warranty can be saved to the home record.",
+        "expectedContextVersion": "ctx-1"
+      }
+    ],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "captureSkippable": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-skippable",
+    "sessionId": "session-1",
+    "question": "Plan my winter prep",
+    "status": "NEEDS_CONTEXT",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": "ctx-1",
+    "blocks": [],
+    "captureRequests": [
+      {
+        "requirementId": "req-exterior_has_driveway",
+        "captureKey": "EXTERIOR_HAS_DRIVEWAY",
+        "classification": "ENHANCEMENT_ACCURACY",
+        "state": "UNKNOWN",
+        "title": "Has Driveway",
+        "question": "What should we know about has driveway?",
+        "helpText": null,
+        "inputSchema": {
+          "type": "BOOLEAN",
+          "trueLabel": "Yes",
+          "falseLabel": "No"
+        },
+        "allowNotSure": true,
+        "sensitivity": "STANDARD",
+        "destinationLabel": null,
+        "confirmationText": null,
+        "expectedContextVersion": "ctx-1",
+        "skippable": true,
+        "currentAnswer": {
+          "value": null
+        }
+      }
+    ],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "captureEditor": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-editor",
+    "sessionId": "session-1",
+    "question": "Edit my AHS warranty",
+    "status": "NEEDS_CONTEXT",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": "ctx-1",
+    "blocks": [],
+    "captureRequests": [
+      {
+        "requirementId": "req-warranty_update_inputs",
+        "captureKey": "WARRANTY_UPDATE_INPUTS",
+        "classification": "WORKFLOW_INPUT",
+        "state": "UNKNOWN",
+        "title": "Edit AHS warranty",
+        "question": "Change what is wrong, then review.",
+        "helpText": null,
+        "inputSchema": {
+          "type": "GROUP",
+          "fields": []
+        },
+        "allowNotSure": false,
+        "sensitivity": "STANDARD",
+        "destinationLabel": null,
+        "confirmationText": null,
+        "expectedContextVersion": "ctx-1",
+        "editor": {
+          "recordLabel": "warranty",
+          "mode": "edit",
+          "sections": [
+            {
+              "id": "basics",
+              "title": "Basics"
+            },
+            {
+              "id": "terms",
+              "title": "Coverage terms",
+              "collapsed": true
+            }
+          ],
+          "fields": [
+            {
+              "key": "providerName",
+              "label": "Provider",
+              "kind": "TEXT",
+              "section": "basics",
+              "required": true,
+              "maxLength": 120
+            },
+            {
+              "key": "category",
+              "label": "Category",
+              "kind": "SELECT",
+              "section": "basics",
+              "required": true,
+              "options": [
+                {
+                  "label": "Appliance",
+                  "value": "APPLIANCE"
+                },
+                {
+                  "label": "Home warranty plan",
+                  "value": "HOME_WARRANTY_PLAN"
+                }
+              ]
+            },
+            {
+              "key": "expiryDate",
+              "label": "Expiry date",
+              "kind": "DATE",
+              "section": "basics",
+              "required": true
+            },
+            {
+              "key": "cost",
+              "label": "Cost",
+              "kind": "MONEY",
+              "section": "terms",
+              "required": false
+            },
+            {
+              "key": "purchasedOn",
+              "label": "Bought",
+              "kind": "APPROX_DATE",
+              "section": "terms",
+              "required": false
+            },
+            {
+              "key": "planName",
+              "label": "Plan name",
+              "kind": "TEXT",
+              "section": "terms",
+              "required": false,
+              "visibleWhen": {
+                "field": "category",
+                "in": [
+                  "HOME_WARRANTY_PLAN"
+                ]
+              }
+            }
+          ],
+          "original": {
+            "providerName": "AHS",
+            "category": "HOME_WARRANTY_PLAN",
+            "expiryDate": "2027-03-01",
+            "cost": "540.00",
+            "purchasedOn": "YEAR|2024",
+            "planName": "ShieldPlus"
+          }
+        }
+      }
+    ],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
   }
 }
