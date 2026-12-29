@@ -223,6 +223,12 @@ contract-to-cozy/
 - **Foreground refresh.** On resume, `401`, `403 ACCOUNT_SUSPENDED` and `403 ACCOUNT_INACTIVE` purge local state and return to sign-in. Network errors, 5xx responses, stale responses and unrelated 403s keep the session.
 - **Evidence.** 230 Jest tests, `tsc` and an iOS bundle. Each new regression test was checked to fail with its fix removed.
 
+**Phase 1 second review fixes (2026-12-29).** Three more findings, all confirmed and fixed in `apps/mobile` only.
+- **Sign-out marker read fails closed.** If the `ctc.signedOut` marker cannot be read, `read()` returns `unavailable`: nothing is restored and nothing is deleted. The app shows a "We couldn’t check your sign-in" retry screen (new phase `unavailable`, handled like offline) with Try again and Sign out.
+- **Biometric changes are generation-checked.** The biometric write and its rollback each run only if the session is still current and not signing out. Each one writes the credential current when the queued step runs, never one captured earlier. A rotation adopts its new credential inside the same queued step as its write, so later queued writes already see it. A stale change alters nothing.
+- **Drawer actions are generation-checked.** Pin, rename, archive and delete capture the drawer generation. If the home or filter changed while the request ran, they don’t reload, report or close the open conversation.
+- **Evidence.** 236 Jest tests, `tsc` and an iOS bundle. Each new test was checked to fail with its fix removed.
+
 1. **Workspace & Build Setup (`apps/mobile/`):**
    - Resolve Swift distribution status, bundle ID, signing ownership, APNs topic and credentials before configuring iOS builds (§6).
    - Initialize Expo using the **current stable Expo SDK at kickoff** with TypeScript, Expo Router, TanStack React Query v5, `expo-secure-store`, `expo-local-authentication`, `expo-haptics`, and `eas.json` (`development`, `preview`, `production` profiles).

@@ -253,3 +253,72 @@ test('a credential that cannot be removed is reported, not hidden', async () => 
   expect(await h.session.signOut()).toEqual({ remoteConfirmed: true, localCleared: false });
   expect(h.session.signedIn).toBe(false);
 });
+
+test('an unreadable sign-out marker never restores a session', async () => {
+  const h = harness(memoryStore({ status: 'unavailable' }));
+  expect(await h.session.restore()).toBe('unavailable');
+  expect(h.session.signedIn).toBe(false);
+  expect(h.calls).toHaveLength(0);
+});
+
+test('a biometric change that fails during sign-out never rolls the credential back in', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: jwt(1_000_000_000 + 900), refreshToken: 'r0' }, false);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const write = h.store.write.bind(h.store);
+  // The first queued write (the biometric change) is held, then fails, as a busy keychain might.
+  let calls = 0;
+  h.store.write = async (token, bio) => {
+    calls += 1;
+    if (calls === 1) { await gate; throw new Error('keychain'); }
+    return write(token, bio);
+  };
+  h.setRespond(async () => ({}));
+  const toggling = h.session.setBiometric(true);
+  for (let i = 0; i < 10 && calls === 0; i++) await Promise.resolve();
+  expect(calls).toBe(1); // the biometric write is running when sign-out starts
+  const out = h.session.signOut();
+  release();
+  await toggling.catch(() => undefined);
+  await out;
+  expect(calls).toBe(1); // its rollback never wrote the credential back after sign-out began
+  expect(await h.store.read()).toEqual({ status: 'none' });
+  expect(h.session.signedIn).toBe(false);
+});
+
+test('a biometric change queued behind a rotation rewrites the rotated credential, not the one it started with', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: jwt(0), refreshToken: 'r0' }, false);
+  h.setRespond(async () => ({ accessToken: jwt(1_000_000_000 + 900), refreshToken: 'r1' }));
+  // Hold the rotation's credential write so the biometric change is queued behind it.
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const write = h.store.write.bind(h.store);
+  let held = false;
+  h.store.write = async (token, bio) => {
+    if (!held) { held = true; await gate; }
+    return write(token, bio);
+  };
+  const rotating = h.session.accessToken();
+  for (let i = 0; i < 20 && !held; i++) await Promise.resolve();
+  expect(held).toBe(true);
+  const toggling = h.session.setBiometric(true);
+  release();
+  await rotating;
+  await toggling;
+  expect(h.store.writes.at(-1)).toEqual(['r1', true]);
+  expect(await h.store.read()).toEqual({ status: 'ok', token: 'r1' });
+});
+
+test('a biometric change still queued when sign-out starts never writes at all', async () => {
+  const h = harness();
+  await h.session.establish({ accessToken: jwt(1_000_000_000 + 900), refreshToken: 'r0' }, false);
+  h.setRespond(async () => ({}));
+  const before = h.store.writes.length;
+  const toggling = h.session.setBiometric(true);
+  await h.session.signOut();
+  await toggling;
+  expect(h.store.writes.length).toBe(before);
+  expect(await h.store.read()).toEqual({ status: 'none' });
+});

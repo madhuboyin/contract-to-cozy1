@@ -15,7 +15,7 @@ export interface SessionDeps {
   signOutWaitMs?: number;
 }
 
-export type RestoreResult = 'signed-in' | 'none' | 'locked' | 'offline';
+export type RestoreResult = 'signed-in' | 'none' | 'locked' | 'offline' | 'unavailable';
 
 /** Seconds of headroom before access-token expiry at which we refresh ahead of time. */
 const EXPIRY_SKEW_SECONDS = 60;
@@ -103,6 +103,7 @@ export class Session {
     this.biometric = await this.deps.store.biometricEnabled();
     const stored = await this.deps.store.read();
     if (stored.status === 'cancelled') return 'locked';
+    if (stored.status === 'unavailable') return 'unavailable';
     if (stored.status !== 'ok') {
       if (stored.status === 'invalidated') await this.deps.store.clear();
       return 'none';
@@ -120,14 +121,23 @@ export class Session {
    */
   async setBiometric(enabled: boolean): Promise<void> {
     if (!this.refresh || enabled === this.biometric) return;
-    const token = this.refresh;
+    const gen = this.gen;
+    const previous = this.biometric;
+    // Each write runs only if this session is still the current one and not signing out, and writes the
+    // credential current at that moment (a rotation may have replaced it while this waited in the queue).
+    const writeIfCurrent = (biometric: boolean) => this.serial(async () => {
+      if (this.closing || gen !== this.gen || !this.refresh) throw STALE;
+      await this.deps.store.write(this.refresh, biometric);
+    });
     try {
-      await this.serial(() => this.deps.store.write(token, enabled));
+      await writeIfCurrent(enabled);
       this.biometric = enabled;
     } catch (error) {
+      if (error === STALE) return; // signed out (or replaced) meanwhile: nothing to change or put back
       try {
-        await this.serial(() => this.deps.store.write(token, this.biometric));
-      } catch {
+        await writeIfCurrent(previous);
+      } catch (rollbackError) {
+        if (rollbackError === STALE) return;
         await this.dropLocal();
         this.deps.onSignedOut('storage');
       }
@@ -193,6 +203,11 @@ export class Session {
       await this.serial(async () => {
         if (this.closing || gen !== this.gen) throw STALE;
         await this.deps.store.write(pair.refreshToken, this.biometric);
+        // Adopted in the same queued step, so the next queued write already sees the new credential.
+        if (gen === this.gen) {
+          this.refresh = pair.refreshToken;
+          this.access = pair.accessToken;
+        }
       });
     } catch (error) {
       if (error === STALE) return null;
@@ -201,8 +216,6 @@ export class Session {
       return null;
     }
     if (gen !== this.gen) return null; // the session ended while the write ran; its clear runs after it
-    this.refresh = pair.refreshToken;
-    this.access = pair.accessToken;
     return this.access;
   }
 

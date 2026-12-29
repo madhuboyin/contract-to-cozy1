@@ -75,14 +75,18 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
 
   const act = async (session: AskRecentSessionSummary, update: Parameters<typeof api.ask.updateSession>[1] | 'delete') => {
     setMenuFor(null);
+    // The home (or filter) this action was taken in. If it changes while the request runs, the result belongs to a
+    // list that is no longer shown: do not reload it, report on it, or touch the open conversation.
+    const gen = generation.current;
     try {
       if (update === 'delete') await api.ask.deleteSession(session.sessionId);
       else await api.ask.updateSession(session.sessionId, update);
+      if (gen !== generation.current) return;
       const removed = update === 'delete' || 'archived' in update;
       if (removed && session.sessionId === activeSessionId) onActiveRemoved();
       await load();
     } catch {
-      Alert.alert('That didn’t work', 'Check your connection and try again.');
+      if (gen === generation.current) Alert.alert('That didn’t work', 'Check your connection and try again.');
     }
   };
 

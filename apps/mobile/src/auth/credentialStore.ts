@@ -6,7 +6,9 @@ export type StoredCredential =
   /** The person dismissed the Face ID / fingerprint prompt: stay locked, keep the credential. */
   | { status: 'cancelled' }
   /** The key is gone (biometrics changed, OS reset) or unreadable: sign in again. */
-  | { status: 'invalidated' };
+  | { status: 'invalidated' }
+  /** Secure storage could not say whether the device is signed out: restore nothing, keep everything, retry. */
+  | { status: 'unavailable' };
 
 export interface CredentialStore {
   read(): Promise<StoredCredential>;
@@ -41,7 +43,13 @@ export function classifyReadFailure(error: unknown): 'cancelled' | 'invalidated'
 
 export const secureCredentialStore: CredentialStore = {
   async read() {
-    const signedOut = await SecureStore.getItemAsync(SIGNED_OUT_KEY, base).then(value => value === '1', () => false);
+    // Fail closed: a credential is only ever restored after the sign-out marker was read and is not set.
+    let signedOut: boolean;
+    try {
+      signedOut = (await SecureStore.getItemAsync(SIGNED_OUT_KEY, base)) === '1';
+    } catch {
+      return { status: 'unavailable' };
+    }
     if (signedOut) {
       // A credential left behind by a failed delete is never restored; try the delete again.
       await this.clear().catch(() => undefined);

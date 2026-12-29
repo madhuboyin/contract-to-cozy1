@@ -7,7 +7,7 @@ import { record } from '../observability/telemetry';
 import { api, onSignedOut, session } from '../services';
 import { purgeAll } from '../state/purge';
 
-export type AuthPhase = 'loading' | 'locked' | 'offline' | 'signedOut' | 'signedIn';
+export type AuthPhase = 'loading' | 'locked' | 'offline' | 'unavailable' | 'signedOut' | 'signedIn';
 
 export type SignInOutcome = { kind: 'done' } | { kind: 'mfa'; mfaToken: string } | { kind: 'unverified'; email: string };
 
@@ -89,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBiometricEnabled(session.biometricEnabled);
     if (result === 'locked') return setPhase('locked');
     if (result === 'offline') return setPhase('offline');
+    if (result === 'unavailable') return setPhase('unavailable');
     if (result === 'none') return setPhase('signedOut');
     try {
       if (await loadUser()) setPhase('signedIn');
@@ -124,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : LEFT_ON_DEVICE);
         });
       }
-      if (phaseRef.current === 'offline') void restore();
+      if (phaseRef.current === 'offline' || phaseRef.current === 'unavailable') void restore();
     });
     return () => sub.remove();
   }, [loadUser, restore]);

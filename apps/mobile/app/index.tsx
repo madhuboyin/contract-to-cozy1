@@ -9,7 +9,7 @@ export default function Index() {
   const theme = useTheme();
   if (phase === 'signedIn') return <Redirect href="/ask" />;
   if (phase === 'signedOut') return <Redirect href="/login" />;
-  if (phase === 'locked' || phase === 'offline') return <Redirect href="/unlock" />;
+  if (phase === 'locked' || phase === 'offline' || phase === 'unavailable') return <Redirect href="/unlock" />;
   return (
     <View accessibilityLabel="Loading" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.background }}>
       <ActivityIndicator color={theme.brand} />
