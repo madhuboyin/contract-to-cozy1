@@ -75,7 +75,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       return null;
     }
   }, []);
-  useEffect(() => onReconnect('homes', async () => { await refresh(); }), [refresh]);
+  useEffect(() => onReconnect('homes', async () => {
+    if (!(await refresh())) throw new Error('Homes could not be confirmed.');
+  }), [refresh]);
 
   const select = useCallback(async (home: Property) => {
     setSelectedId(home.id);

@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import fixtures from './fixtures/askResponses.json';
 import { OnlineContext } from '../state/connection';
 import { purgeAll } from '../state/purge';
-import { runReconnect } from '../state/resume';
+import { onReconnect, runReconnect } from '../state/resume';
 
 jest.mock('expo-secure-store', () => ({ getItemAsync: async () => 'B', setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 jest.mock('../config', () => ({ WEB_URL: 'https://contracttocozy.com' }));
@@ -32,9 +32,18 @@ test('after a reconnect a home they lost is deselected; a list that can’t be r
   mockList.mockResolvedValueOnce(homes('A', 'B', 'C')).mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(homes('A', 'C'));
   await show();
   await waitFor(() => expect(screen.getByText('ready:B:3')).toBeTruthy());
-  await act(() => runReconnect(() => true));
+  const later = jest.fn();
+  const off = onReconnect('data', later);
+  let confirmed: boolean | undefined;
+  await act(async () => { confirmed = await runReconnect(() => true); });
   expect(screen.getByText('ready:B:3')).toBeTruthy();
-  await act(() => runReconnect(() => true));
+  // Not confirmed, so nothing after it runs.
+  expect(confirmed).toBe(false);
+  expect(later).not.toHaveBeenCalled();
+  await act(async () => { confirmed = await runReconnect(() => true); });
+  expect(confirmed).toBe(true);
+  expect(later).toHaveBeenCalledTimes(1);
+  off();
   expect(screen.getByText('ready:none:2')).toBeTruthy();
 });
 
@@ -43,7 +52,7 @@ test('a homes list that arrives after sign-out is dropped', async () => {
   mockList.mockResolvedValueOnce(homes('A', 'B')).mockReturnValueOnce(new Promise(r => { arrive = r; }));
   await show();
   await waitFor(() => expect(screen.getByText('ready:B:2')).toBeTruthy());
-  let running!: Promise<void>;
+  let running!: Promise<unknown>;
   await act(async () => { running = runReconnect(() => true); await purgeAll(); });
   await act(async () => { arrive(homes('A', 'B')); await running; });
   expect(screen.getByText('loading:none:0')).toBeTruthy();

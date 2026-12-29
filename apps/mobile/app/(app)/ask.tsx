@@ -1,5 +1,5 @@
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, Platform } from 'react-native';
@@ -20,7 +20,8 @@ import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { Body, Button, Screen } from '../../src/ui/controls';
 import { DestinationNotice } from '../../src/links/DestinationNotice';
 import { useDestination } from '../../src/links/useDestination';
-import { OFFLINE_NOTE, useOnline } from '../../src/state/connection';
+import { useOnline } from '../../src/state/connection';
+import { ConnectionBanner } from '../../src/state/ConnectionBanner';
 import { useRecoveryNotices } from '../../src/state/useRecoveryNotices';
 import { TOUCH, useTheme } from '../../src/ui/theme';
 import { useVoiceInput } from '../../src/voice/useVoiceInput';
@@ -34,12 +35,15 @@ export default function Ask() {
   const accountId = user?.id ?? null;
   const conversation = useConversation(homes.selected?.id ?? null, accountId);
   const recovery = useRecoveryNotices(accountId, homes.selected?.id ?? null);
+  const online = useOnline();
   const destination = useDestination({
-    ready: homes.status === 'ready', homes: homes.homes, selected: homes.selected, select: homes.select, refresh: homes.refresh,
+    ready: homes.status === 'ready' && online, homes: homes.homes, selected: homes.selected, select: homes.select, refresh: homes.refresh,
     openSession: conversation.openSession, askFresh: conversation.askFresh,
   });
-  const online = useOnline();
-  const voice = useVoiceInput(conversation.draft, conversation.setDraft);
+  const voice = useVoiceInput(conversation.draft, conversation.setDraft, `${homes.selected?.id ?? ''}:${conversation.sessionId}`);
+  // Another screen on top of this one keeps it mounted.
+  const stopListening = voice.cancel;
+  useFocusEffect(useCallback(() => stopListening, [stopListening]));
   // Every question from this screen: none is sent, or kept to be sent later, without a connection.
   const send = async (request: string | AskRequest) => { voice.cancel(); return online ? conversation.send(request) : false; };
   const [drawer, setDrawer] = useState(false);
@@ -81,7 +85,7 @@ export default function Ask() {
           </Pressable>
         </View>
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
-        {online ? null : <Text accessibilityLiveRegion="polite" style={[styles.offline, { color: theme.text, backgroundColor: theme.subtle }]}>{OFFLINE_NOTE}</Text>}
+        <ConnectionBanner />
         <DestinationNotice state={destination.state} onAgree={destination.agree} onRetry={destination.retry} onDismiss={destination.dismiss} />
         <RecoveryNotices notices={recovery.notices} onDismiss={id => void recovery.dismiss(id)}
           onOpen={(target, operationId) => {
@@ -166,6 +170,5 @@ const styles = StyleSheet.create({
   homeButton: { flex: 1, minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 6 },
   homeText: { fontSize: 17, fontWeight: '700' },
   avatar: { width: 36, height: 36, borderRadius: 18, margin: 4, alignItems: 'center', justifyContent: 'center' },
-  offline: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 15 },
   avatarText: { fontSize: 14, fontWeight: '700' },
 });

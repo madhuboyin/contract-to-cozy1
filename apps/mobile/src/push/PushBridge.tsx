@@ -1,9 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { destinationOf } from '../links/destination';
 import { pendingDestination } from '../links/pendingDestination';
-import { keepRegistered } from './devicePush';
+import { onReconnect } from '../state/resume';
+import { maintain } from './devicePush';
 
 // While the app is open a notification still shows as a banner; tapping it goes through the same path as any other tap.
 Notifications.setNotificationHandler({
@@ -32,11 +34,14 @@ export function PushBridge() {
 
   useEffect(() => {
     if (!accountId) return;
-    void keepRegistered(accountId).catch(() => undefined);
+    const keep = () => void maintain(accountId);
+    keep();
+    const app = AppState.addEventListener('change', state => { if (state === 'active') keep(); });
+    const reconnect = onReconnect('data', keep);
     const subscription = Notifications.addPushTokenListener(token => {
-      if (typeof token.data === 'string') void keepRegistered(accountId, token.data).catch(() => undefined);
+      if (typeof token.data === 'string') void maintain(accountId, token.data);
     });
-    return () => subscription.remove();
+    return () => { app.remove(); reconnect(); subscription.remove(); };
   }, [accountId]);
 
   return null;

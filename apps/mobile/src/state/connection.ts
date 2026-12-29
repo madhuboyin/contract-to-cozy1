@@ -17,8 +17,14 @@ export function watchConnection(onChange: (online: boolean) => void): () => void
   return () => { stopped = true; subscription.remove(); };
 }
 
-export const OnlineContext = createContext(true);
-/** Submissions are off while this is false. Nothing is queued to be sent later. */
-export const useOnline = () => useContext(OnlineContext);
+/**
+ * 'checking' and 'unconfirmed' have a connection but not yet a confirmed session and homes, so sending stays off:
+ * the first while that is being checked, the second between attempts after one failed.
+ */
+export type ConnectionState = 'ready' | 'offline' | 'checking' | 'unconfirmed';
+export const ConnectionContext = createContext<{ state: ConnectionState; retry(): void }>({ state: 'ready', retry: () => undefined });
+export const useConnection = () => useContext(ConnectionContext);
 
-export const OFFLINE_NOTE = 'You’re offline. You can read what’s on screen; sending is off until you’re connected.';
+export const OnlineContext = createContext(true);
+/** Whether anything may be sent: connected, and checked since the connection returned. Nothing is queued for later. */
+export const useOnline = () => useContext(OnlineContext);

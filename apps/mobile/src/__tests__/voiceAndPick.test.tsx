@@ -16,7 +16,7 @@ const { pick } = require('../media/pick');
 
 const emit = (name: string, event: unknown = null) => act(async () => { mockListeners.get(name)!(event); });
 const heard = (transcript: string, isFinal = false) => emit('result', { isFinal, results: [{ transcript }] });
-const hook = (initial = '') => renderHook(() => { const [draft, setDraft] = useState(initial); return { draft, setDraft, voice: useVoiceInput(draft, setDraft) }; });
+const hook = (initial = '') => renderHook(({ scope }: { scope: string }) => { const [draft, setDraft] = useState(initial); return { draft, setDraft, voice: useVoiceInput(draft, setDraft, scope) }; }, { initialProps: { scope: 'A:1' } });
 beforeEach(() => { for (const fn of [mockSpeech.requestPermissionsAsync, mockSpeech.start, mockSpeech.abort, mockSpeech.stop]) fn.mockReset(); mockSpeech.requestPermissionsAsync.mockResolvedValue({ granted: true }); });
 
 test('speech appears as it is heard, after what was already typed', async () => {
@@ -38,6 +38,44 @@ test('after it is cancelled (sent, edited or left), late words change nothing', 
   await heard('delete everything', true);
   expect(result.current.draft).toBe('');
   expect(mockSpeech.abort).toHaveBeenCalled();
+});
+
+test('another home or conversation gets none of it, and a permission answered there starts nothing', async () => {
+  const { result, rerender } = await hook('Home A: ');
+  await act(async () => { await result.current.voice.start(); });
+  await rerender({ scope: 'B:2' });
+  await act(async () => { result.current.setDraft(''); });
+  await heard('from home A', true);
+  expect(result.current.draft).toBe('');
+  expect(mockSpeech.abort).toHaveBeenCalledTimes(1);
+  expect(result.current.voice.listening).toBe(false);
+  await emit('end');
+  let grant!: (v: unknown) => void;
+  mockSpeech.requestPermissionsAsync.mockReturnValueOnce(new Promise(r => { grant = r; }));
+  let starting!: Promise<void>;
+  await act(async () => { starting = result.current.voice.start(); });
+  await rerender({ scope: 'B:3' });
+  await act(async () => { grant({ granted: true }); await starting; });
+  expect(mockSpeech.start).toHaveBeenCalledTimes(1);
+});
+
+test('late events from a cancelled run neither fill in nor end the next one', async () => {
+  const { result } = await hook();
+  await act(async () => { await result.current.voice.start(); });
+  await act(async () => { result.current.voice.cancel(); });
+  let starting!: Promise<void>;
+  await act(async () => { starting = result.current.voice.start(); });
+  // The first run has not ended, so the second has not begun.
+  expect(mockSpeech.start).toHaveBeenCalledTimes(1);
+  await heard('old words', true);
+  await emit('error', { error: 'aborted' });
+  await emit('end');
+  // Straight away: it was the end of the first run it waited for, not the time limit.
+  expect(mockSpeech.start).toHaveBeenCalledTimes(2);
+  await act(async () => { await starting; });
+  expect(result.current.voice.listening).toBe(true);
+  await heard('new words', true);
+  expect(result.current.draft).toBe('new words');
 });
 
 test('a refused microphone explains itself; permission granted after leaving starts nothing', async () => {

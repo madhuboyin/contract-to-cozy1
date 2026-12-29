@@ -16,7 +16,13 @@ jest.mock('../media/nativeMedia', () => ({ nativeMedia: { remove: async () => un
 jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
 jest.mock('../observability/telemetry', () => ({ record: () => undefined }));
 jest.mock('../ask/FrontPorch', () => ({ FrontPorch: () => null }));
-jest.mock('../ask/SessionDrawer', () => ({ SessionDrawer: () => null }));
+let mockDrawer: { onNew(): void };
+jest.mock('../ask/SessionDrawer', () => ({ SessionDrawer: (props: typeof mockDrawer) => { mockDrawer = props; return null; } }));
+const mockVoice = { hear: (_: unknown): void => undefined, abort: jest.fn() };
+let mockBlur: (() => void) | undefined;
+jest.mock('expo-router', () => ({ router: { push() {} }, Redirect: () => null, useFocusEffect: (e: () => () => void) => { mockBlur = e(); } }));
+jest.mock('expo-speech-recognition', () => ({ ExpoSpeechRecognitionModule: { requestPermissionsAsync: async () => ({ granted: true }), isRecognitionAvailable: () => true, start() {}, stop() {}, abort: () => mockVoice.abort(),
+  addListener: (name: string, l: (e: unknown) => void) => { if (name === 'result') mockVoice.hear = l; return { remove() {} }; } } }));
 jest.mock('../intake/IntakeSheet', () => ({ IntakeSheet: () => null }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'u1', firstName: 'Sam', lastName: 'Lee' } }) }));
 type Home = { id: string; name: string };
@@ -129,4 +135,30 @@ test('offline, nothing is sent or queued, and writing still works', async () => 
   expect(mockApi.ask.createExecution).not.toHaveBeenCalled();
   await press('Send');
   await waitFor(() => expect(mockApi.ask.createExecution).toHaveBeenCalledTimes(1));
+});
+
+test('a tap while sending is off waits, then opens once', async () => {
+  await render(<App />);
+  await act(async () => { setOnline(false); });
+  await tap('t7');
+  expect(mockApi.ask.openNotification).not.toHaveBeenCalled();
+  await act(async () => { setOnline(true); });
+  await waitFor(() => expect(mockApi.ask.createExecution).toHaveBeenCalledTimes(1));
+});
+
+test('speech stops with a new conversation, and when another screen opens', async () => {
+  await render(<App />);
+  const say = (transcript: string) => act(async () => { mockVoice.hear({ isFinal: false, results: [{ transcript }] }); });
+  const box = () => screen.getByLabelText('Ask Cozy a question').props.value;
+  await press('Ask by voice');
+  await say('about the roof');
+  expect(box()).toBe('about the roof');
+  await act(async () => { mockDrawer.onNew(); });
+  await say('about the roof leak');
+  expect(box()).toBe('');
+  expect(mockVoice.abort).toHaveBeenCalledTimes(1);
+  await render(<App />);
+  await press('Ask by voice');
+  await act(async () => { mockBlur!(); });
+  expect(mockVoice.abort).toHaveBeenCalledTimes(2);
 });

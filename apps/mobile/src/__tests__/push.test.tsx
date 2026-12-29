@@ -2,10 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '../api/errors';
 import { purgeAll } from '../state/purge';
+import { runReconnect } from '../state/resume';
+import { AppState } from 'react-native';
 
 const mockStore = new Map<string, string>();
+const mockFail = { write: 0, read: false };
+const mockRecord = jest.fn();
+jest.mock('../observability/telemetry', () => ({ record: (...a: unknown[]) => mockRecord(...a) }));
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: async (k: string) => mockStore.get(k) ?? null, setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); }, deleteItemAsync: async (k: string) => { mockStore.delete(k); },
+  getItemAsync: async (k: string) => { if (mockFail.read) throw new Error('locked'); return mockStore.get(k) ?? null; },
+  setItemAsync: async (k: string, v: string) => { if (mockFail.write && --mockFail.write === 0) throw new Error('full'); mockStore.set(k, v); }, deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
 jest.mock('expo-application', () => ({ applicationId: 'com.contracttocozy.app' }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.0.0' } } }));
@@ -28,6 +34,7 @@ jest.mock('../services', () => ({ api: { push: mockPush } }));
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { PushBridge } = require('../push/PushBridge');
 const { PushSettings } = require('../push/PushSettings');
+const { maintain, readHere, turnOn } = require('../push/devicePush');
 const { RefinanceAlerts } = require('../push/RefinanceAlerts');
 const { pendingDestination } = require('../links/pendingDestination');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -36,7 +43,9 @@ const show = (node: React.ReactElement) => render(<QueryClientProvider client={n
 const press = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })); };
 const calls: string[] = [];
 let consented = false;
-beforeEach(() => {
+beforeEach(async () => {
+  await purgeAll();
+  Object.assign(mockFail, { write: 0, read: false }); mockRecord.mockReset();
   mockStore.clear(); calls.length = 0; consented = false; mockLaunch = null;
   Object.assign(mockPermission, { granted: false, canAskAgain: true });
   mockAuth = { phase: 'signedIn', user: { id: 'u1' } };
@@ -116,4 +125,109 @@ test('refinance alerts are their own choice, and say what is missing', async () 
   await fireEvent(screen.getByLabelText(name), 'valueChange', true);
   await waitFor(() => expect(screen.getByLabelText(name).props.value).toBe(true));
   expect(mockPush.setRefinance).toHaveBeenLastCalledWith('A', true);
+});
+
+const settings = async () => { const v = await show(<PushSettings accountId="u1" />); await waitFor(() => screen.getByText(/Your account’s choice covers/)); return v; };
+const has = (name: string) => !!screen.queryByRole('button', { name });
+
+test('a phone that can’t save the choice registers nothing', async () => {
+  mockFail.write = 1;
+  await settings();
+  await press('Turn on app notifications');
+  await waitFor(() => expect(screen.getByText(/notifications weren’t turned on/)).toBeTruthy());
+  expect(calls).toEqual(['prompt']);
+});
+
+test('everything succeeded but the last save: shown as not confirmed, can be turned off, and settles by itself', async () => {
+  mockFail.write = 2;
+  await settings();
+  await press('Turn on app notifications');
+  await waitFor(() => expect(screen.getByText(/couldn’t confirm notifications/)).toBeTruthy());
+  expect(has('Turn off on this device')).toBe(true);
+  await act(() => maintain('u1'));
+  await waitFor(() => expect(screen.getByText('App notifications are on for this device.')).toBeTruthy());
+  expect(calls).toEqual(['prompt', 'device', 'consent true', 'device']);
+});
+
+test('consent already given elsewhere, and this request fails: never shown as off, and consent is never revoked', async () => {
+  consented = true;
+  mockPush.setConsent.mockRejectedValueOnce(new ApiError('down', 503));
+  await settings();
+  await press('Turn on app notifications');
+  await waitFor(() => expect(has('Finish turning on')).toBe(true));
+  await press('Turn off on this device');
+  await waitFor(() => expect(has('Turn off on this device')).toBe(false));
+  expect(mockPush.unregister).toHaveBeenCalledTimes(1);
+  expect(mockPush.setConsent.mock.calls).toEqual([[true]]);
+  expect(consented).toBe(true);
+});
+
+test('settling a half-finished turn-on never grants consent', async () => {
+  mockStore.set('ctc.push', 'u1|starting'); mockPermission.granted = true;
+  await maintain('u1');
+  expect(calls).toEqual(['device']);
+  expect(mockStore.get('ctc.push')).toBe('u1|starting');
+});
+
+test('a refused registration leaves it off; a lost answer does not', async () => {
+  mockPush.register.mockRejectedValueOnce(new ApiError('no', 409, 'NATIVE_TRANSPORT_UNAVAILABLE')).mockRejectedValueOnce(new ApiError('net', 'NETWORK'));
+  await expect(turnOn('u1')).rejects.toThrow();
+  expect(await readHere('u1')).toBe('off');
+  await expect(turnOn('u1')).rejects.toThrow();
+  expect(await readHere('u1')).toBe('starting');
+});
+
+test('a turn-off that isn’t confirmed is finished later, never undone', async () => {
+  mockStore.set('ctc.push', 'u1'); consented = true; mockPermission.granted = true;
+  mockPush.unregister.mockRejectedValueOnce(new ApiError('net', 'NETWORK'));
+  await settings();
+  await press('Turn off on this device');
+  await waitFor(() => expect(screen.getByText(/couldn’t confirm that notifications are off/)).toBeTruthy());
+  await maintain('u1');
+  expect(mockPush.unregister).toHaveBeenCalledTimes(2);
+  expect(mockPush.register).not.toHaveBeenCalled();
+  expect(await readHere('u1')).toBe('off');
+});
+
+test('this device can be turned off when the phone’s storage or the account’s setting can’t be read', async () => {
+  mockFail.read = true; mockPermission.granted = true;
+  mockPush.consent.mockRejectedValue(new ApiError('down', 503));
+  await settings();
+  await press('Turn off on this device');
+  await waitFor(() => expect(mockPush.unregister).toHaveBeenCalledTimes(1));
+  expect(mockPush.setConsent).not.toHaveBeenCalled();
+});
+
+test('a token replaced during an outage is registered on return and on reconnect; the gap is shown and recorded', async () => {
+  let resume!: (s: string) => void;
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, l: typeof resume) => { resume = l; return { remove: () => undefined }; }) as never);
+  mockStore.set('ctc.push', 'u1'); mockPermission.granted = true;
+  await show(<PushBridge />);
+  await waitFor(() => expect(mockPush.register).toHaveBeenCalledTimes(1));
+  const fresh = 'c'.repeat(64);
+  mockToken.mockResolvedValue({ type: 'ios', data: fresh });
+  mockPush.register.mockRejectedValueOnce(new ApiError('net', 'NETWORK'));
+  await act(async () => { mockNewToken({ type: 'ios', data: fresh }); });
+  expect(await readHere('u1')).toBe('starting');
+  expect(mockRecord).toHaveBeenCalledWith('push_registration_failure', { stage: 'on', outcome: 'failed', status: 'NETWORK', code: null });
+  expect(JSON.stringify(mockRecord.mock.calls)).not.toContain(fresh);
+  await act(async () => { resume('active'); });
+  expect(mockPush.register).toHaveBeenLastCalledWith(expect.objectContaining({ token: fresh }));
+  expect(await readHere('u1')).toBe('on');
+  await act(async () => { await runReconnect(() => true); });
+  await waitFor(() => expect(mockPush.register).toHaveBeenCalledTimes(4));
+  expect(mockPush.setConsent).not.toHaveBeenCalled();
+  spy.mockRestore();
+});
+
+test('signing out while a registration waits for its token registers nothing afterwards', async () => {
+  mockStore.set('ctc.push', 'u1'); mockPermission.granted = true;
+  let token!: (t: unknown) => void;
+  mockToken.mockReturnValueOnce(new Promise(r => { token = r; }));
+  const running = maintain('u1');
+  await act(async () => { await new Promise(r => setTimeout(r, 5)); });
+  await purgeAll();
+  token({ data: 'x' });
+  await running;
+  expect(mockPush.register).not.toHaveBeenCalled();
 });

@@ -9,5 +9,5 @@ jest.mock('expo-notifications', () => ({
   clearLastNotificationResponse() {}, addPushTokenListener: () => ({ remove() {} }), getPermissionsAsync: async () => ({ granted: false, canAskAgain: true }),
 }));
 jest.mock('expo-router', () => ({
-  router: { push() {}, replace() {}, back() {}, navigate() {}, dismissTo() {} }, usePathname: () => '/ask', Redirect: () => null, Stack: () => null, Link: () => null,
+  router: { push() {}, replace() {}, back() {}, navigate() {}, dismissTo() {} }, usePathname: () => '/ask', useFocusEffect: effect => require('react').useEffect(effect, [effect]), Redirect: () => null, Stack: () => null, Link: () => null,
 }));

@@ -1,50 +1,76 @@
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { OnlineContext, watchConnection } from './connection';
+import { ConnectionContext, OnlineContext, watchConnection, type ConnectionState } from './connection';
 import { onReconnect, runReconnect } from './resume';
 
+/** Between attempts; the last one repeats until the checks pass. */
 const RETRY_MS = [3_000, 10_000, 30_000];
 
 /**
- * Follows the connection. Offline, reads pause and submissions are disabled (`useOnline`). When it returns, the session
- * is confirmed before anything else runs, and queries stay paused until access and unsettled operations were checked.
+ * Follows the connection. Having one again is not enough to send: the session and access to homes are confirmed and
+ * unsettled operations looked up first. Until then submissions stay disabled (`useOnline`) and reads stay paused.
  */
 export function ConnectionProvider({ children }: { children: ReactNode }) {
-  const { recheck } = useAuth();
+  const { phase, recheck } = useAuth();
   const client = useQueryClient();
-  const [online, setOnline] = useState(true);
-  const recheckRef = useRef(recheck);
-  recheckRef.current = recheck;
+  const [state, setState] = useState<ConnectionState>('ready');
+  const latest = useRef({ recheck });
+  latest.current = { recheck };
+  const connected = useRef(true);
+  const run = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => onReconnect('data', async () => {
-    onlineManager.setOnline(true);
-    await client.invalidateQueries();
-  }), [client]);
+  /** Ends whatever attempt is running; its late answers are ignored. */
+  const next = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    return ++run.current;
+  }, []);
+  const ready = useCallback(() => { onlineManager.setOnline(true); setState('ready'); }, []);
+
+  useEffect(() => onReconnect('data', () => { ready(); void client.invalidateQueries(); }), [client, ready]);
+
+  const check = useCallback(() => {
+    const mine = next();
+    const current = () => mine === run.current;
+    const attempt = async (n: number): Promise<void> => {
+      setState('checking');
+      const session = await latest.current.recheck();
+      if (!current()) return;
+      // Not signed in: nothing of theirs to check. Signing in, or restoring the session, loads everything afresh.
+      if (session === 'none') return ready();
+      if (session === 'ok' && await runReconnect(current)) return;
+      if (!current()) return;
+      setState('unconfirmed');
+      timer.current = setTimeout(() => void attempt(n + 1), RETRY_MS[Math.min(n, RETRY_MS.length - 1)]);
+    };
+    void attempt(0);
+  }, [next, ready]);
 
   useEffect(() => {
-    let run = 0;
-    let wasOnline = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const back = async (mine: number, attempt: number) => {
-      const result = await recheckRef.current();
-      if (mine !== run) return;
-      if (result === 'ok') return runReconnect(() => mine === run);
-      // Not signed in (any more): nothing of theirs to refresh, and the next sign-in must not find reads paused.
-      if (result === 'none' || attempt >= RETRY_MS.length) { onlineManager.setOnline(true); return; }
-      timer = setTimeout(() => void back(mine, attempt + 1), RETRY_MS[attempt]);
-    };
-    const stop = watchConnection(next => {
-      if (next === wasOnline) return;
-      wasOnline = next;
-      run += 1;
-      if (timer) clearTimeout(timer);
-      setOnline(next);
-      if (next) void back(run, 0);
-      else onlineManager.setOnline(false);
+    const stop = watchConnection(online => {
+      if (online === connected.current) return;
+      connected.current = online;
+      if (online) return check();
+      next();
+      onlineManager.setOnline(false);
+      setState('offline');
     });
-    return () => { run += 1; if (timer) clearTimeout(timer); stop(); onlineManager.setOnline(true); };
-  }, []);
+    return () => { next(); stop(); onlineManager.setOnline(true); };
+  }, [check, next]);
 
-  return <OnlineContext.Provider value={online}>{children}</OnlineContext.Provider>;
+  // Signed out while checking: the next sign-in must not find the previous person's check still holding it back.
+  useEffect(() => {
+    if (phase === 'signedIn' || !connected.current) return;
+    next();
+    ready();
+  }, [phase, next, ready]);
+
+  const connection = useMemo(() => ({ state, retry: check }), [state, check]);
+  return (
+    <ConnectionContext.Provider value={connection}>
+      <OnlineContext.Provider value={state === 'ready'}>{children}</OnlineContext.Provider>
+    </ConnectionContext.Provider>
+  );
 }

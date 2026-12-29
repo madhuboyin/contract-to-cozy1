@@ -4,7 +4,7 @@ import { redact, type TelemetryValue } from './redact';
 
 export type TelemetryEvent =
   | 'app_start' | 'auth_failure' | 'ask_latency' | 'ask_unsupported' | 'upload_failure'
-  | 'refresh_failure' | 'sign_out' | 'crash';
+  | 'refresh_failure' | 'push_registration_failure' | 'sign_out' | 'crash';
 
 export type TelemetrySink = (record: Record<string, TelemetryValue>) => void;
 

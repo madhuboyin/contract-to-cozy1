@@ -7,7 +7,7 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },
   deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Redirect: () => null }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Redirect: () => null, useFocusEffect: () => undefined }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('expo-document-picker', () => ({}));
 jest.mock('expo-image-picker', () => ({}));

@@ -5,7 +5,8 @@ import type { IntakeConfig } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
 import { pick, type Picked, type PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
-import { OFFLINE_NOTE, useOnline } from '../state/connection';
+import { useOnline } from '../state/connection';
+import { ConnectionBanner } from '../state/ConnectionBanner';
 import { TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
@@ -447,6 +448,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
             <Text style={[styles.title, { color: theme.text }]}>×</Text>
           </Pressable>
         </View>
+        <ConnectionBanner />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View accessibilityLiveRegion="polite" style={styles.gap}>
             {intake.notice ? <Note theme={theme} tone="text">{intake.notice}</Note> : null}

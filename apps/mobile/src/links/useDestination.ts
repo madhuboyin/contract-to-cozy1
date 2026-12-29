@@ -40,6 +40,8 @@ export function useDestination(deps: Deps) {
   const homeId = deps.selected?.id ?? null;
 
   useEffect(() => {
+    // Not ready (also: offline, or still being checked after a reconnect): it keeps waiting, and nothing is asked.
+    if (waiting && !deps.ready) setState(null);
     if (!waiting || !deps.ready || !homeId) return;
     const mine = ++run.current;
     const current = () => mine === run.current;

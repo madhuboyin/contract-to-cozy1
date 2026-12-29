@@ -450,6 +450,12 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
 - *Reconnect* runs in order: session, homes, unsettled operations, then data. Nothing is queued while offline.
 - *Checked:* 315 Jest tests, `tsc`, 20 deliberate breakages each caught by a test, iOS and Android bundles, `expo prebuild` for both platforms (entitlements and intent filters inspected), and the web production build served locally with both association files and the `/app/ask` redirects requested over HTTP.
 - *Not checked:* anything on a device or simulator, a real push, a verified universal or app link, speech recognition, a run against a real backend, and VoiceOver or TalkBack.
+- *Phase 3 review fixes (2026-12-29).* All four findings confirmed and fixed in `apps/mobile` only.
+  - *Reconnect:* a connection alone no longer allows sending. Submissions stay disabled, and taps keep waiting, until the session and homes are confirmed and unsettled operations were looked up. A failed check is retried (3, 10, then every 30 seconds) or at once with "Try now". The banner says which state it is.
+  - *Push registration:* the choice is saved on the phone before the server is told, and settled after it answers. A step that fails or whose answer is lost shows as "couldn't confirm", with both "Finish turning on" and "Turn off on this device". Settling never grants or revokes the account's consent. Turning off is tracked the same way, so an unconfirmed turn-off is finished later instead of being registered again.
+  - *Voice:* listening stops when the home or conversation changes or another screen opens, a permission answered afterwards starts nothing, and a new run waits for the cancelled one's last event.
+  - *Token upkeep:* registration is repeated on return to the app and after a reconnect (the server treats an unchanged token as a heartbeat). Failures are recorded without the token and shown in settings.
+  - *Checked:* 331 Jest tests, `tsc`, iOS and Android bundles, and 19 more deliberate breakages, each caught by a test.
 
 ---
 
