@@ -9,7 +9,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 let mockId = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${++mockId}` }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaInsetsContext: jest.requireActual('react').createContext(null), SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('expo-document-picker', () => ({}));
 jest.mock('expo-image-picker', () => ({}));
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { remove: async () => undefined } }));

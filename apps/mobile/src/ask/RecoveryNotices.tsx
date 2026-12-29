@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { RecoveryNotice } from '../state/reconcile';
-import { useTheme } from '../ui/theme';
+import { Icon } from '../ui/Icon';
+import { lift, useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
 
 const OPEN_LABEL = { conversation: 'Open the conversation', file: 'Open the file', documents: 'Show my documents' } as const;
@@ -15,7 +16,8 @@ export function RecoveryNotices({ notices, onOpen, onDismiss }: {
   const notice = notices[0];
   const { open } = notice;
   return (
-    <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: notice.tone === 'done' ? theme.border : theme.caution }]}>
+    <View style={[styles.notice, { backgroundColor: theme.surface }, lift(theme)]}>
+      <Icon name={notice.tone === 'done' ? 'check' : 'alert'} color={notice.tone === 'done' ? theme.positive : theme.caution} />
       <Text accessibilityRole="alert" style={[styles.text, { color: theme.text }]}>{notice.message}</Text>
       <View style={styles.row}>
         {open ? <Btn theme={theme} label={OPEN_LABEL[open.kind]} onPress={() => onOpen(open, notice.operationId)} /> : null}
@@ -26,7 +28,7 @@ export function RecoveryNotices({ notices, onOpen, onDismiss }: {
 }
 
 const styles = StyleSheet.create({
-  notice: { borderWidth: 1, borderRadius: 12, padding: 12, margin: 10, gap: 8 },
+  notice: { borderRadius: 26, padding: 16, margin: 12, gap: 8 },
   text: { fontSize: 15, lineHeight: 21 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

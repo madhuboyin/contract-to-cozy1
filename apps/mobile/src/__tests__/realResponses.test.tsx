@@ -13,7 +13,7 @@ const show = async (raw: unknown) => {
   expect(answer).not.toBeNull();
   const onAsk = jest.fn();
   const onAct = jest.fn();
-  await render(<Thread header={null} homes={homes} onAsk={onAsk} onAct={onAct} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+  await render(<Thread homes={homes} onAsk={onAsk} onAct={onAct} onCheckAgain={jest.fn()} onRetry={jest.fn()}
     turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />);
   return { answer, onAsk, onAct };
 };
@@ -129,7 +129,7 @@ test('empty and error states render; "Add a warranty" opens the file intake pres
   const onAsk = jest.fn();
   await render(
     <IntakeContext.Provider value={openIntake}>
-      <Thread header={null} homes={homes} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+      <Thread homes={homes} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
         turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />
     </IntakeContext.Provider>,
   );

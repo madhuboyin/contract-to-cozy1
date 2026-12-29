@@ -36,7 +36,7 @@ afterEach(() => { openURL.mockRestore(); share.mockRestore(); });
 const show = async (raw: unknown) => {
   const answer = decodeExecution(raw, Date.parse('2026-12-29T15:00:00.000Z'))!;
   const onAsk = jest.fn();
-  await render(<Thread header={null} homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+  await render(<Thread homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
     turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />);
   return { answer, onAsk };
 };

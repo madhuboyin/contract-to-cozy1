@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../services';
 import { RefinanceAlerts } from '../../push/RefinanceAlerts';
 import { useOnline } from '../../state/connection';
-import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { Icon } from '../../ui/Icon';
+import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { currentMonitorStatus, setMonitorStatus } from '../monitor';
 import { Actions, Card, Fact, Heading, type Block, type BlockProps } from './Blocks';
 import {
@@ -70,7 +71,7 @@ export function MonitorBlock({ block, ...props }: { block: Block<'MONITOR'> } & 
   const edit = block.actions.filter(a => a.id === 'edit-monitor');
   const button = (label: string, onPress: () => void, color = theme.text) => (
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={onPress}
-      style={[styles.button, { borderColor: theme.control, opacity: blocked ? 0.55 : 1 }]}>
+      style={[styles.button, { backgroundColor: theme.tint, opacity: blocked ? 0.55 : 1 }]}>
       <Text style={[styles.buttonText, { color }]}>{label}</Text>
     </Pressable>
   );
@@ -125,7 +126,10 @@ function ChangeRow({ block, ...props }: { block: ChangeSummary } & BlockProps) {
           <Pill label={badge.label} color={color} />
         </View>
         <Text style={[styles.small, { color: theme.muted }]}>{block.summary}</Text>
-        <Text style={[styles.small, { color: theme.muted }]}>{block.dateLabel} {changeDateHeading(block)} {open ? '▴' : '▾'}</Text>
+        <View style={styles.inline}>
+          <Text style={[styles.small, { color: theme.muted }]}>{block.dateLabel} {changeDateHeading(block)}</Text>
+          <Icon name={open ? 'up' : 'down'} size={14} color={theme.muted} />
+        </View>
       </Pressable>
       {open ? (
         <View style={[styles.callout, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
@@ -193,8 +197,9 @@ export function DecisionProgressBlock({ block, ...props }: { block: Block<'DECIS
       ) : null}
       {block.limitationCodes.length ? (
         <View style={styles.section}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: limits }} onPress={() => setLimits(l => !l)} style={styles.more}>
-            <Text style={[styles.small, styles.bold, { color: theme.brand }]}>Limitations ({block.limitationCodes.length}) {limits ? '▴' : '▾'}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: limits }} onPress={() => setLimits(l => !l)} style={[styles.more, styles.inline]}>
+            <Text style={[styles.small, styles.bold, { color: theme.brand }]}>Limitations ({block.limitationCodes.length})</Text>
+            <Icon name={limits ? 'up' : 'down'} size={14} color={theme.brand} />
           </Pressable>
           {limits ? block.limitationCodes.map(code => <Text key={code} style={[styles.small, { color: theme.muted }]}>• {lowerCode(code)}</Text>) : null}
         </View>
@@ -240,8 +245,8 @@ export function PreferenceReferenceBlock({ block, ...props }: { block: Block<'PR
       {question ? (
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!props.busy }} disabled={props.busy}
           onPress={() => props.onAsk({ message: question, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })}
-          style={[styles.button, { borderColor: theme.control, opacity: props.busy ? 0.55 : 1 }]}>
-          <Text style={[styles.buttonText, { color: theme.text }]}>Answer without this preference</Text>
+          style={[styles.button, { backgroundColor: theme.tint, opacity: props.busy ? 0.55 : 1 }]}>
+          <Text style={[styles.buttonText, { color: theme.onTint }]}>Answer without this preference</Text>
         </Pressable>
       ) : null}
     </Card>
@@ -306,24 +311,24 @@ export function OutcomeSummaryBlock({ block }: { block: Block<'OUTCOME_SUMMARY'>
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 18, fontWeight: '700' },
+  heading: { ...HEADING, fontSize: 18, lineHeight: 25 },
   eyebrow: { fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   body: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 19 },
   bold: { fontWeight: '700' },
   struck: { textDecorationLine: 'line-through' },
-  verdict: { fontSize: 18, fontWeight: '700' },
+  verdict: { ...HEADING, fontSize: 18, lineHeight: 25 },
   grow: { flex: 1 },
   inline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700', textTransform: 'capitalize' },
-  callout: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
+  callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 6, gap: 6 },
   rowButton: { minHeight: TOUCH, gap: 2, justifyContent: 'center' },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   section: { gap: 4 },
-  more: { minHeight: TOUCH, justifyContent: 'center' },
+  more: { minHeight: TOUCH, alignContent: 'center', justifyContent: 'flex-start' },
   step: { gap: 2, paddingVertical: 4 },
 });

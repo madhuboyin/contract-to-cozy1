@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, Text } from 'react-native';
 import type { EmailCategorySetting } from '../../src/api/types';
 import { useAuth } from '../../src/auth/AuthProvider';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
@@ -9,7 +9,8 @@ import { PushSettings } from '../../src/push/PushSettings';
 import { RefinanceAlerts } from '../../src/push/RefinanceAlerts';
 import { api } from '../../src/services';
 import { Body, Button, didNotLoad, LoadFailed, Notice, Screen, Title } from '../../src/ui/controls';
-import { TOUCH, useTheme } from '../../src/ui/theme';
+import { Group, Row } from '../../src/ui/List';
+import { HEADING, useTheme } from '../../src/ui/theme';
 
 /**
  * App notifications (Phase 0B endpoints), refinance alerts for the selected home, and email preferences: three separate
@@ -60,8 +61,7 @@ export default function Notifications() {
 
   const email = settings.data?.channels.find(c => c.channel === 'EMAIL');
   return (
-    <Screen onBack={() => router.back()}>
-      <Title>Notifications</Title>
+    <Screen title="Notifications" onBack={() => router.back()}>
       <Heading>On your phone</Heading>
       {user ? <PushSettings accountId={user.id} /> : null}
       {selected ? <RefinanceAlerts propertyId={selected.id} homeName={homeLabel(selected)} /> : null}
@@ -69,27 +69,22 @@ export default function Notifications() {
       {email ? <Body muted>{email.disclosure}</Body> : null}
       {didNotLoad(settings) ? <LoadFailed message="We couldn’t load your email settings." busy={settings.isFetching} onRetry={() => void settings.refetch()} /> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {settings.data?.categories.map(category => (
-        <View key={category.category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH, paddingVertical: 6 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>{category.label}</Text>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>
-              {!category.canPause ? 'Always sent for your safety.' : category.email.mode === 'SNOOZED' ? 'Snoozed' : category.description}
-            </Text>
-          </View>
-          <Switch
+      {settings.data?.categories.length ? <Group>{settings.data.categories.map(category => (
+        <Row key={category.category} label={category.label}
+          detail={!category.canPause ? 'Always sent for your safety.' : category.email.mode === 'SNOOZED' ? 'Snoozed' : category.description}
+          right={<Switch
+            trackColor={{ true: theme.brand }}
             accessibilityLabel={'Email for ' + category.label}
             value={category.email.mode === 'ON'}
             disabled={!category.canPause}
             onValueChange={value => void change(category, value)}
-          />
-        </View>
-      ))}
+          />} />
+      ))}</Group> : null}
     </Screen>
   );
 }
 
 function Heading({ children }: { children: string }) {
   const theme = useTheme();
-  return <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 20, fontWeight: '700', marginTop: 8 }}>{children}</Text>;
+  return <Text accessibilityRole="header" style={{ ...HEADING, color: theme.text, fontSize: 19, lineHeight: 26, marginTop: 8 }}>{children}</Text>;
 }

@@ -468,6 +468,14 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Found and fixed in code, not yet on a device:* an answer could stop about 160 px too far down (the previous answer's follow-ups go when a new one arrives, and the position was read before that settled); reopening a conversation could open at its first question (the list kept the previous one's measurements); and a section disappeared while "Try again" was loading.
   - *Unclear:* the icon was still blank in TestFlight; the Home Screen was not checked. The status bar is missing inside the app through mirroring only as far as known.
   - *Not tested:* voice, camera, photo and PDF pickers, turning notifications on, links, offline and reconnect, signing out, and Face ID.
+- *App redesign (2026-12-29).* `apps/mobile` only: no website, PWA or API change. Still one Ask surface with no tab bar.
+  - *Look:* new light and dark colours, Poppins headings with the system body font, one drawn icon set, floating header and composer (iOS 26 glass where the phone has it, a solid surface elsewhere), bottom sheets, grouped lists, and a light and dark launch screen.
+  - *Home:* a drawn house, a card with what needs attention from the existing concierge response (loading, unavailable and nothing-due are each said plainly), and suggested questions.
+  - *Answers:* headline first, a "First up" card, filter chips, room tiles, and rows that open a sheet when they have two or more actions. A row with one action keeps its button. Ordinary notes are quiet text; cautions stay cards.
+  - *History:* grouped by day, with search through the existing `POST /api/ask/sessions/search`.
+  - *Native parts added:* `expo-font`, `expo-glass-effect`, `expo-splash-screen`, `expo-system-ui`. The app version is 0.2.0, so a new store build is required and updates stay off older builds.
+  - *Checked:* 360 Jest tests, `tsc`, iOS and Android bundles, native project generation for both platforms, and the real screens drawn in a desktop browser with sample data in light, dark and large text. *Not checked:* any phone or simulator, including the glass effect, sheet dragging, keyboard behaviour, VoiceOver and TalkBack.
+  - *Open:* whether to offer a photo of the owner's own home in place of the drawing. That would need storage.
 
 ---
 

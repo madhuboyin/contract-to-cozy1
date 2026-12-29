@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
-import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import { Icon } from '../ui/Icon';
+import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, readyExports, shareLink, shareLinkOf, sharedExports,
   type DetailOutcome, type DocumentRef,
@@ -14,8 +15,8 @@ function Btn({ label, onPress, disabled, primary, hint, theme }: { label: string
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.button, { backgroundColor: primary ? theme.brand : theme.surface, borderColor: primary ? theme.brand : theme.control, opacity: disabled ? 0.55 : 1 }]}>
-      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
+      style={[styles.button, { backgroundColor: primary ? theme.brand : theme.tint, opacity: disabled ? 0.55 : 1 }]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.onTint }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -74,7 +75,7 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{cleanTitle(title)}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Close details for ${doc.title}`} onPress={onClose} style={styles.close}>
-          <Text style={[styles.title, { color: theme.text }]}>×</Text>
+          <Icon name="close" color={theme.text} />
         </Pressable>
       </View>
       {!outcome ? <ActivityIndicator color={theme.brand} accessibilityLabel="Loading the current record" /> : null}
@@ -167,16 +168,16 @@ export function ExportDownloads({ answer }: { answer: DecodedAnswer }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8, marginTop: 6 },
+  card: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 8, marginTop: 6 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   close: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { fontSize: 12, fontWeight: '700' },
-  title: { fontSize: 17, fontWeight: '700' },
+  title: { ...HEADING, fontSize: 17, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 20 },
   bold: { fontWeight: '600' },
   facts: { gap: 6 },
   fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
 });

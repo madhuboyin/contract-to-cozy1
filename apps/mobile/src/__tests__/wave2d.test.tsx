@@ -19,7 +19,7 @@ const show = async (raw: unknown) => {
   const answer = decode(raw);
   expect(answer.unsupported.blockTypes).toEqual([]);
   const onAsk = jest.fn();
-  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}><Thread header={null} homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}><Thread homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
     turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} /></QueryClientProvider>);
   return { onAsk, answer };
 };
@@ -131,7 +131,7 @@ test('a stale decision says so, and its limitations, trace and preference are th
   expect(screen.getByText('REPAIR FOR NOW')).toBeTruthy();
   expect(screen.getByText('• unit within typical life')).toBeTruthy();
   expect(screen.queryByText('• no efficiency data')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Limitations (2) ▾' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Limitations (2)' }));
   expect(screen.getByText('• no efficiency data')).toBeTruthy();
 
   expect(screen.getByText('Heating season is under way.')).toBeTruthy();

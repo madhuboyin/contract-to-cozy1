@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Switch, Text, View } from 'react-native';
 import { ApiError } from '../../src/api/errors';
 import { useAuth } from '../../src/auth/AuthProvider';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { api } from '../../src/services';
 import { Body, Button, Field, Notice, Screen, Title } from '../../src/ui/controls';
-import { TOUCH, useTheme } from '../../src/ui/theme';
+import { Group, Row } from '../../src/ui/List';
+import { HEADING, useTheme } from '../../src/ui/theme';
+import { WEB_URL } from '../../src/config';
 
 type Closure = 'deactivate' | 'delete';
 
@@ -76,28 +78,38 @@ export default function Settings() {
     );
   }
 
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  const initials = ((user?.firstName?.[0] ?? '') + (user?.lastName?.[0] ?? '')).toUpperCase() || '?';
   return (
-    <Screen>
-      <Title>Account</Title>
-      <View style={{ gap: 2 }}>
-        <Text style={{ color: theme.text, fontSize: 18, fontWeight: '600' }}>{user?.firstName} {user?.lastName}</Text>
-        <Text style={{ color: theme.muted, fontSize: 16 }}>{user?.email}</Text>
-      </View>
-      {homes.selected ? <Body>Home: {homeLabel(homes.selected)}</Body> : null}
-      <Button label="Change home" kind="secondary" onPress={() => router.push('/homes')} />
-      <Button label="Notifications" kind="secondary" onPress={() => router.push('/notifications')} />
-      {biometricAvailable ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TOUCH }}>
-          <Text style={{ color: theme.text, fontSize: 16, flex: 1 }}>Unlock with Face ID or fingerprint</Text>
-          <Switch accessibilityLabel="Unlock with Face ID or fingerprint" value={biometricEnabled}
-            onValueChange={value => void setBiometric(value).catch(() => Alert.alert('That didn’t work', 'Try again.'))} />
+    <Screen title="Account" onBack={() => router.back()}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 6 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.brand, alignItems: 'center', justifyContent: 'center' }}>
+          <Text accessible={false} maxFontSizeMultiplier={1.3} style={{ ...HEADING, color: theme.brandText, fontSize: 22 }}>{initials}</Text>
         </View>
-      ) : null}
-      <Button label="Sign out" onPress={() => void signOut()} />
-      <View style={{ height: 16 }} />
-      <Button label="Deactivate account" kind="secondary" onPress={() => setClosing('deactivate')} />
-      <Button label="Delete account" kind="quiet" onPress={() => setClosing('delete')} />
-      <Button label="Back to Ask" kind="quiet" onPress={() => router.back()} />
+        <View style={{ flex: 1 }}>
+          {name ? <Text style={{ ...HEADING, color: theme.text, fontSize: 21, lineHeight: 29 }}>{name}</Text> : null}
+          <Text style={{ color: theme.muted, fontSize: 15 }}>{user?.email}</Text>
+        </View>
+      </View>
+      <Group title="Your home">
+        <Row icon="home" label="Change home" value={homes.selected ? homeLabel(homes.selected) : undefined} onPress={() => router.push('/homes')} />
+      </Group>
+      <Group title="Preferences">
+        <Row icon="bell" label="Notifications" onPress={() => router.push('/notifications')} />
+        {biometricAvailable ? (
+          <Row icon="face" label="Unlock with Face ID or fingerprint" right={(
+            <Switch accessibilityLabel="Unlock with Face ID or fingerprint" value={biometricEnabled} trackColor={{ true: theme.brand }}
+              onValueChange={value => void setBiometric(value).catch(() => Alert.alert('That didn’t work', 'Try again.'))} />
+          )} />
+        ) : null}
+      </Group>
+      <Group title="Privacy and account">
+        <Row icon="lock" label="Terms of Service" hint="Opens in your browser" onPress={() => void Linking.openURL(WEB_URL + '/terms')} />
+        <Row icon="shield" label="Privacy Policy" hint="Opens in your browser" onPress={() => void Linking.openURL(WEB_URL + '/privacy')} />
+        <Row icon="signOut" label="Sign out" plain onPress={() => void signOut()} />
+        <Row label="Deactivate account" onPress={() => setClosing('deactivate')} />
+        <Row label="Delete account" danger onPress={() => setClosing('delete')} />
+      </Group>
     </Screen>
   );
 }

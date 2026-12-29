@@ -33,7 +33,7 @@ export default function Login() {
   };
 
   return (
-    <Screen>
+    <Screen scene>
       <Title>Sign in</Title>
       <Body muted>Ask Cozy about your home.</Body>
       {notice ? <Notice>{notice}</Notice> : null}

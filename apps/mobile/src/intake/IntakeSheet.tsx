@@ -7,7 +7,8 @@ import { pick, type Picked, type PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
 import { useOnline } from '../state/connection';
 import { ConnectionBanner } from '../state/ConnectionBanner';
-import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import { Icon } from '../ui/Icon';
+import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
   RESULT_DONE, resultQuestion, SENSITIVITY_CHOICES, statusLabel,
@@ -36,8 +37,8 @@ function Btn({ label, onPress, disabled, primary, theme, hint }: { label: string
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.button, { backgroundColor: primary ? theme.brand : theme.surface, borderColor: primary ? theme.brand : theme.control, opacity: disabled ? 0.5 : 1 }]}>
-      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
+      style={[styles.button, { backgroundColor: primary ? theme.brand : theme.tint, opacity: disabled ? 0.5 : 1 }]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.onTint }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -105,7 +106,7 @@ function Disclosure({ title, children, theme }: { title: string; children: React
     <View style={[styles.disclosure, { borderColor: theme.border }]}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)} style={styles.disclosureHead}>
         <Text style={[styles.body, styles.bold, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.body, { color: theme.muted }]}>{open ? '−' : '+'}</Text>
+        <Icon name={open ? 'up' : 'down'} size={16} color={theme.muted} />
       </Pressable>
       {open ? <View style={styles.gap}>{children}</View> : null}
     </View>
@@ -445,7 +446,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
             <Note theme={theme}>{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : 'Add a document or photo. Cozy proposes the details; you decide what is added.'}</Note>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
-            <Text style={[styles.title, { color: theme.text }]}>×</Text>
+            <Icon name="close" color={theme.text} />
           </Pressable>
         </View>
         <ConnectionBanner />
@@ -469,7 +470,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   close: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, paddingBottom: 40 },
-  title: { fontSize: 18, fontWeight: '700' },
+  title: { ...HEADING, fontSize: 18, lineHeight: 25 },
   eyebrow: { fontSize: 13, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 20 },
@@ -478,13 +479,13 @@ const styles = StyleSheet.create({
   gap: { gap: 10 },
   gapSmall: { gap: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
-  radio: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
-  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  callout: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  radio: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
+  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
+  callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 8 },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   candidate: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
-  disclosure: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  disclosure: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 8 },
   disclosureHead: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

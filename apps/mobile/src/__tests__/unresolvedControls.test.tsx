@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import fixtures from './fixtures/askResponses.json';
 
 jest.mock('../services', () => ({ api: {} }));
@@ -16,7 +16,7 @@ const button = (name: string) => screen.queryByRole('button', { name });
 const thread = async (state: 'pending' | 'unresolved') => {
   const onCheck = jest.fn();
   const onAct = jest.fn();
-  await render(<Thread header={null} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} onAct={onAct} onCheckAgainAction={onCheck}
+  await render(<Thread onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} onAct={onAct} onCheckAgainAction={onCheck}
     turns={[{ id: 't1', question: 'q', state: 'answer', answer: confirmation, work: { state } }]} />);
   return { onCheck, onAct };
 };
@@ -57,7 +57,7 @@ test('the composer holds back another file until the last upload is settled', as
 
 test('a held answer disables its own step and says why; other answers keep theirs', async () => {
   const other = { ...confirmation, executionId: 'other' };
-  await render(<Thread header={null} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} held={new Set(['action:' + confirmation.executionId])}
+  await render(<Thread onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} held={new Set(['action:' + confirmation.executionId])}
     turns={[{ id: 't1', question: 'q', state: 'answer', answer: confirmation }, { id: 't2', question: 'q', state: 'answer', answer: other }]} />);
   expect(screen.getAllByText(/hasn’t been confirmed yet/)).toHaveLength(1);
   expect(screen.getAllByRole('button', { name: 'Cancel' }).map(b => b.props.accessibilityState.disabled)).toEqual([true, false]);
@@ -70,6 +70,7 @@ test('a held upload stops sharing files here but not adding one to the home reco
   expect(screen.getByText(/shared earlier hasn’t been confirmed yet/)).toBeTruthy();
   await fireEvent.press(button('Attach a photo or PDF')!);
   expect(button('Take a photo')).toBeNull();
-  await fireEvent.press(button('Add a file to my home records')!);
-  expect(onAddToHome).toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: /Add a file to my home records/ }));
+  // Once the sheet has gone: the file screen cannot open over one that is still leaving.
+  await waitFor(() => expect(onAddToHome).toHaveBeenCalledTimes(1));
 });

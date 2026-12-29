@@ -1,7 +1,6 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Composer } from '../../src/ask/Composer';
 import { FrontPorch } from '../../src/ask/FrontPorch';
@@ -17,13 +16,16 @@ import { IntakeSheet } from '../../src/intake/IntakeSheet';
 import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
 import type { IntakeKind } from '../../src/intake/useIntake';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
-import { Body, Button, Screen } from '../../src/ui/controls';
+import { Body, Button, RoundButton, Screen } from '../../src/ui/controls';
+import { Fade, Glass } from '../../src/ui/Glass';
+import { Icon } from '../../src/ui/Icon';
+import { useInsets, useKeyboardOpen } from '../../src/ui/insets';
 import { DestinationNotice } from '../../src/links/DestinationNotice';
 import { useDestination } from '../../src/links/useDestination';
 import { useOnline } from '../../src/state/connection';
 import { ConnectionBanner } from '../../src/state/ConnectionBanner';
 import { useRecoveryNotices } from '../../src/state/useRecoveryNotices';
-import { TOUCH, useTheme } from '../../src/ui/theme';
+import { HEADING, TOUCH, useTheme } from '../../src/ui/theme';
 import { useVoiceInput } from '../../src/voice/useVoiceInput';
 import type { AskRequest } from '../../src/ask/decode';
 
@@ -47,6 +49,11 @@ export default function Ask() {
   // Every question from this screen: none is sent, or kept to be sent later, without a connection.
   const send = async (request: string | AskRequest) => { voice.cancel(); return online ? conversation.send(request) : false; };
   const [drawer, setDrawer] = useState(false);
+  const insets = useInsets();
+  const typing = useKeyboardOpen();
+  // How much of the conversation the floating header and message bar cover.
+  const [covered, setCovered] = useState({ top: insets.top + 60, bottom: insets.bottom + 72 });
+  const cover = (edge: 'top' | 'bottom', size: number) => setCovered(c => (Math.abs(c[edge] - size) < 1 ? c : { ...c, [edge]: size }));
   // undefined: closed; null: open with no preset kind.
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
   // The kept file a recovery notice reopens, and the operation that notice is about.
@@ -66,24 +73,55 @@ export default function Ask() {
   if (!homes.homes.length || homes.needsChoice || !homes.selected) return <Redirect href="/homes" />;
 
   const home = homes.selected;
+  // Before the first question: the home itself, what needs attention, and things to ask.
+  const porch = !conversation.turns.length;
   const initials = ((user?.firstName?.[0] ?? '') + (user?.lastName?.[0] ?? '')).toUpperCase() || '?';
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'left', 'right', 'bottom']}>
+    <View style={[styles.fill, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.header, { borderColor: theme.border }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Conversation history" onPress={() => setDrawer(true)} style={styles.headerButton}>
-            <Text style={[styles.headerIcon, { color: theme.text }]}>☰</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeLabel(home) + '. Change home'}
-            onPress={() => router.push('/homes')} style={styles.homeButton}>
-            <Text numberOfLines={1} style={[styles.homeText, { color: theme.text }]}>{homeLabel(home)} ▾</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Account and settings" onPress={() => router.push('/settings')}
-            style={[styles.avatar, { backgroundColor: theme.brand }]}>
-            <Text style={[styles.avatarText, { color: theme.brandText }]}>{initials}</Text>
-          </Pressable>
+        {/* The bars float over the conversation, inside the part of the screen the keyboard leaves. */}
+        <View style={styles.fill}>
+        <View style={styles.fill}>
+          <UploadHomeContext.Provider value={home.id}>
+          <ReadInPlaceContext.Provider value={conversation.readInPlace}>
+          <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
+          {porch ? (
+            <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} insets={covered}
+              onHome={() => router.push('/homes')} onPrompt={m => void send(m)} />
+          ) : <Thread
+            turns={conversation.turns}
+            insets={covered}
+            homes={homes.homes.map(h => ({ id: h.id, label: homeLabel(h) }))}
+            onAsk={request => void send(request)}
+            onCheckAgain={turn => void conversation.checkAgain(turn)}
+            onRetry={q => void send(q)}
+            onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
+            onCheckAgainAction={(turnId, resend) => void conversation.checkAgainAction(turnId, resend)}
+            held={recovery.held}
+            focusId={destination.focus}
+          />}
+          </IntakeContext.Provider>
+          </ReadInPlaceContext.Provider>
+          </UploadHomeContext.Provider>
         </View>
+        <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 4 }]} onLayout={e => cover('top', e.nativeEvent.layout.height)}>
+          {porch ? null : <View pointerEvents="none" style={[styles.topFade, { height: insets.top + 72 }]}><Fade from="top" /></View>}
+          <View pointerEvents="box-none" style={styles.header}>
+            <RoundButton icon="history" label="Conversation history" onPress={() => setDrawer(true)} />
+            {porch ? null : (
+              <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeLabel(home) + '. Change home'} onPress={() => router.push('/homes')} style={styles.homeButton}>
+                <Glass style={styles.home}>
+                  <Text numberOfLines={1} style={[styles.homeText, { color: theme.text }]}>{homeLabel(home)}</Text>
+                  <Icon name="down" size={18} />
+                </Glass>
+              </Pressable>
+            )}
+            <Pressable accessibilityRole="button" accessibilityLabel="Account and settings" onPress={() => router.push('/settings')}
+              style={[styles.avatar, { backgroundColor: theme.brand }]}>
+              <Text maxFontSizeMultiplier={1.3} style={[styles.avatarText, { color: theme.brandText }]}>{initials}</Text>
+            </Pressable>
+          </View>
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
         <ConnectionBanner />
         <DestinationNotice state={destination.state} onAgree={destination.agree} onRetry={destination.retry} onDismiss={destination.dismiss} />
@@ -97,28 +135,9 @@ export default function Ask() {
             } else if (target.kind === 'file') { setResume({ recordId: target.recordId, operationId }); setIntake(null); }
             else void send(ORIGINAL_QUESTION).then(answered => { if (answered) return recovery.dismiss(operationId); });
           }} />
-        <View style={styles.fill}>
-          <UploadHomeContext.Provider value={home.id}>
-          <ReadInPlaceContext.Provider value={conversation.readInPlace}>
-          <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
-          <Thread
-            turns={conversation.turns}
-            header={conversation.turns.length ? null : (
-              <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} onPrompt={m => void send(m)} />
-            )}
-            homes={homes.homes.map(h => ({ id: h.id, label: homeLabel(h) }))}
-            onAsk={request => void send(request)}
-            onCheckAgain={turn => void conversation.checkAgain(turn)}
-            onRetry={q => void send(q)}
-            onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
-            onCheckAgainAction={(turnId, resend) => void conversation.checkAgainAction(turnId, resend)}
-            held={recovery.held}
-            focusId={destination.focus}
-          />
-          </IntakeContext.Provider>
-          </ReadInPlaceContext.Provider>
-          </UploadHomeContext.Provider>
         </View>
+        <View pointerEvents="box-none" style={[styles.bottom, { paddingBottom: typing ? 8 : Math.max(insets.bottom, 12) }]} onLayout={e => cover('bottom', e.nativeEvent.layout.height - FADE)}>
+          <Fade from="bottom" />
         <Composer
           draft={conversation.draft}
           onDraft={text => { voice.cancel(); conversation.setDraft(text); }}
@@ -136,6 +155,8 @@ export default function Ask() {
           onCheckUpload={() => void conversation.checkUpload()}
           onRetryUpload={() => void conversation.retryUpload()}
         />
+        </View>
+        </View>
       </KeyboardAvoidingView>
       <IntakeSheet
         open={intake !== undefined}
@@ -157,18 +178,23 @@ export default function Ask() {
         onNew={conversation.newConversation}
         onActiveRemoved={conversation.newConversation}
       />
-    </SafeAreaView>
+    </View>
   );
 }
+
+/** The see-through edge above the message bar. */
+const FADE = 28;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
-  headerButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  headerIcon: { fontSize: 22 },
-  homeButton: { flex: 1, minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 6 },
-  homeText: { fontSize: 17, fontWeight: '700' },
-  avatar: { width: 36, height: 36, borderRadius: 18, margin: 4, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 14, fontWeight: '700' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0 },
+  topFade: { position: 'absolute', top: 0, left: 0, right: 0 },
+  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingTop: FADE },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, gap: 10, paddingBottom: 8 },
+  homeButton: { flexShrink: 1 },
+  home: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: TOUCH / 2, paddingLeft: 18, paddingRight: 12 },
+  homeText: { ...HEADING, fontSize: 16, flexShrink: 1 },
+  avatar: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 15, fontWeight: '700' },
 });

@@ -37,7 +37,7 @@ export default function Register() {
   };
 
   return (
-    <Screen>
+    <Screen scene>
       <Title>Create your account</Title>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Field label="First name" value={form.firstName} onChangeText={set('firstName')} autoComplete="given-name" maxLength={50} />

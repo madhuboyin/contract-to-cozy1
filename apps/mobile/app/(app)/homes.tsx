@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { ApiError } from '../../src/api/errors';
 import type { NewPropertyInput, Property } from '../../src/api/types';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { api } from '../../src/services';
 import { Body, Button, Field, Notice, Screen, Title } from '../../src/ui/controls';
-import { TOUCH, useTheme } from '../../src/ui/theme';
+import { Group, Row } from '../../src/ui/List';
+import { useTheme } from '../../src/ui/theme';
 
 const STATE = /^[A-Za-z]{2}$/;
 const ZIP = /^\d{5}$/;
@@ -61,7 +62,7 @@ export default function Homes() {
         {confirming ? (
           <>
             <Body>Is this address right?</Body>
-            <View accessible style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 14, backgroundColor: theme.surface }}>
+            <View accessible style={{ borderRadius: 26, padding: 18, backgroundColor: theme.surface }}>
               <Text style={{ color: theme.text, fontSize: 17 }}>{[input.address, input.unit].filter(Boolean).join(', ')}</Text>
               <Text style={{ color: theme.text, fontSize: 17 }}>{input.city}, {input.state} {input.zipCode}</Text>
             </View>
@@ -86,19 +87,17 @@ export default function Homes() {
   }
 
   return (
-    <Screen>
-      <Title>Choose a home</Title>
+    <Screen title={homes.selected ? 'Your homes' : undefined} onBack={homes.selected ? () => router.back() : undefined} scene={!homes.selected}>
+      {homes.selected ? null : <Title>Choose a home</Title>}
       {homes.status === 'error' ? <Notice tone="error">We couldn’t load your homes.</Notice> : null}
-      {homes.homes.map(home => (
-        <Pressable key={home.id} accessibilityRole="button" accessibilityState={{ selected: homes.selected?.id === home.id }}
-          onPress={() => void choose(home)}
-          style={{ minHeight: TOUCH, borderWidth: 1, borderColor: homes.selected?.id === home.id ? theme.brand : theme.control, borderRadius: 12, padding: 14, backgroundColor: theme.surface }}>
-          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>{homeLabel(home)}</Text>
-          <Text style={{ color: theme.muted, fontSize: 15 }}>{home.city}, {home.state} {home.zipCode}</Text>
-        </Pressable>
-      ))}
+      {homes.homes.length ? (
+        <Group>
+          {homes.homes.map(home => (
+            <Row key={home.id} icon="home" label={homeLabel(home)} detail={`${home.city}, ${home.state} ${home.zipCode}`} selected={homes.selected?.id === home.id} onPress={() => void choose(home)} />
+          ))}
+        </Group>
+      ) : null}
       <Button label="Add a home" kind="secondary" onPress={() => setAdding(true)} />
-      {homes.selected ? <Button label="Back to Ask" kind="quiet" onPress={() => router.back()} /> : null}
     </Screen>
   );
 }

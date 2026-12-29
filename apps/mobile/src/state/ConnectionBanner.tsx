@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Btn } from '../ask/Interactions';
-import { useTheme } from '../ui/theme';
+import { lift, useTheme } from '../ui/theme';
 import { useConnection, useOnline } from './connection';
 
 const TEXT = {
@@ -16,11 +16,11 @@ export function ConnectionBanner() {
   if (useOnline()) return null;
   const shown = state === 'ready' ? 'offline' : state;
   return (
-    <View style={[styles.wrap, { backgroundColor: theme.subtle }]}>
+    <View style={[styles.wrap, { backgroundColor: theme.surface }, lift(theme)]}>
       <Text accessibilityLiveRegion="polite" style={[styles.text, { color: theme.text }]}>{TEXT[shown]}</Text>
       {shown === 'unconfirmed' ? <Btn theme={theme} label="Try now" onPress={retry} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ wrap: { paddingHorizontal: 14, paddingVertical: 8, gap: 8 }, text: { fontSize: 15, lineHeight: 21 } });
+const styles = StyleSheet.create({ wrap: { marginHorizontal: 14, marginTop: 4, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, gap: 8 }, text: { fontSize: 15, lineHeight: 21 } });

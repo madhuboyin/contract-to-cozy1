@@ -77,7 +77,7 @@ test('offline, an answer waiting for confirmation cannot be confirmed or cancell
   const onAct = jest.fn();
   const draw = (online: boolean) => (
     <OnlineContext.Provider value={online}>
-      <Thread header={null} homes={[]} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} onAct={onAct} turns={[{ id: 't', question: 'q', state: 'answer', answer: confirm }]} />
+      <Thread homes={[]} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} onAct={onAct} turns={[{ id: 't', question: 'q', state: 'answer', answer: confirm }]} />
     </OnlineContext.Provider>
   );
   const enabled = () => screen.queryAllByRole('button').filter(b => !b.props.accessibilityState?.disabled).map(b => b.props.accessibilityLabel);

@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { pick, type Picked, type PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
-import Svg, { Path, Rect } from 'react-native-svg';
-import { TOUCH, useTheme } from '../ui/theme';
+import { Glass } from '../ui/Glass';
+import { Icon, IconTile, type IconName } from '../ui/Icon';
+import { Row } from '../ui/List';
+import { Sheet, useSheet } from '../ui/Sheet';
+import { HEADING, TOUCH, useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
 import type { UploadState } from './useConversation';
 
@@ -31,9 +34,15 @@ interface Props {
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
+const SOURCES: Array<{ source: PickSource; icon: IconName; name: string; label: string }> = [
+  { source: 'camera', icon: 'camera', name: 'Camera', label: 'Take a photo' },
+  { source: 'library', icon: 'photo', name: 'Photos', label: 'Choose a photo' },
+  { source: 'pdf', icon: 'document', name: 'PDF', label: 'Choose a PDF' },
+];
+
 export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
-  const [menu, setMenu] = useState(false);
+  const sheet = useSheet();
   const [picked, setPicked] = useState<Picked | null>(null);
   // Sharing another file waits; keeping one in the home's records is a separate upload and stays available.
   const attachBlocked = !!uploadState || uploadHeld;
@@ -41,7 +50,6 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
   const canSend = !!draft.trim() && !disabled && !uploading;
 
   const choose = async (source: PickSource) => {
-    setMenu(false);
     setPicked(null);
     const result = await pick(source);
     if (result.file) onAttach(result.file);
@@ -50,16 +58,16 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
   const problem = picked?.problem ? { message: picked.problem, settings: picked.settings } : voice?.problem ?? null;
 
   return (
-    <View style={[styles.wrap, { borderColor: theme.border, backgroundColor: theme.background }]}>
+    <View style={styles.wrap}>
       {attached.length ? (
         <View style={styles.chips} accessibilityLiveRegion="polite">
           <Text style={[styles.small, { color: theme.muted }]}>Used for this conversation:</Text>
           {attached.map(file => (
-            <View key={file.id} style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+            <View key={file.id} style={[styles.chip, { backgroundColor: theme.tint }]}>
               <Text numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>{file.name}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} hitSlop={8}
                 onPress={() => onDetach(file.id)} style={styles.chipRemove}>
-                <Text style={[styles.iconText, { color: theme.text }]}>×</Text>
+                <Icon name="close" size={16} />
               </Pressable>
             </View>
           ))}
@@ -90,33 +98,31 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           A file you shared earlier hasn’t been confirmed yet. You can share another once that’s settled.
         </Text>
       ) : null}
-      {menu && !attachDisabled ? (
-        <View style={styles.menu}>
-          {[
-            ...(attachBlocked ? [] : [
-              ['Take a photo', () => choose('camera')],
-              ['Choose a photo', () => choose('library')],
-              ['Choose a PDF', () => choose('pdf')],
-            ]),
-            ...(onAddToHome ? [['Add a file to my home records', () => { setMenu(false); onAddToHome(); }]] : []),
-          ].map(([label, handler]) => (
-            <Pressable key={label as string} accessibilityRole="button" onPress={handler as () => void}
-              style={[styles.menuItem, { borderColor: theme.control, backgroundColor: theme.surface }]}>
-              <Text style={[styles.menuText, { color: theme.text }]}>{label as string}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      <View style={styles.row}>
+      <Sheet sheet={sheet} label="Add a photo or file">
+        <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>Add to your question</Text>
+        {attachBlocked ? null : (
+          <View style={styles.sources}>
+            {SOURCES.map(({ source, icon, name, label }) => (
+              <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} onPress={() => sheet.close(() => void choose(source))}
+                style={({ pressed }) => [styles.source, { backgroundColor: theme.subtle, opacity: pressed ? 0.7 : 1 }]}>
+                <IconTile name={icon} />
+                <Text style={[styles.sourceText, { color: theme.text }]}>{name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {onAddToHome ? <Row icon="box" label="Add a file to my home records" detail="Save a warranty, receipt or label" onPress={() => sheet.close(onAddToHome)} /> : null}
+      </Sheet>
+      <Glass style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={menu ? 'Close attachment options' : 'Attach a photo or PDF'}
-          accessibilityState={{ expanded: menu && !attachDisabled, busy: uploading, disabled: attachDisabled }}
+          accessibilityLabel="Attach a photo or PDF"
+          accessibilityState={{ busy: uploading, disabled: attachDisabled }}
           disabled={attachDisabled}
-          onPress={() => setMenu(open => !open)}
-          style={[styles.icon, { borderColor: theme.control, opacity: attachDisabled && !uploading ? 0.5 : 1 }]}
+          onPress={sheet.open}
+          style={[styles.icon, { opacity: attachDisabled && !uploading ? 0.5 : 1 }]}
         >
-          {uploading ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.iconText, { color: theme.text }]}>{menu ? '×' : '+'}</Text>}
+          {uploading ? <ActivityIndicator color={theme.text} /> : <Icon name="plus" color={theme.muted} />}
         </Pressable>
         <TextInput
           accessibilityLabel="Ask Cozy a question"
@@ -126,7 +132,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           onChangeText={onDraft}
           multiline
           maxLength={4000}
-          style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
+          style={[styles.input, { color: theme.text }]}
         />
         {voice ? (
           <Pressable
@@ -135,13 +141,9 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
             accessibilityHint={voice.listening ? undefined : 'Writes what you say in the message box. Nothing is sent until you press Send.'}
             accessibilityState={{ selected: voice.listening }}
             onPress={() => { setPicked(null); if (voice.listening) voice.stop(); else void voice.start(); }}
-            style={[styles.icon, { borderColor: voice.listening ? theme.critical : theme.control }]}
+            style={styles.icon}
           >
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={voice.listening ? theme.critical : theme.text} strokeWidth={2} strokeLinecap="round">
-              {voice.listening ? <Rect x={7} y={7} width={10} height={10} rx={2} /> : (
-                <><Rect x={9} y={3} width={6} height={11} rx={3} /><Path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>
-              )}
-            </Svg>
+            <Icon name={voice.listening ? 'stop' : 'mic'} color={voice.listening ? theme.critical : theme.muted} />
           </Pressable>
         ) : null}
         <Pressable
@@ -150,29 +152,29 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           accessibilityState={{ disabled: !canSend }}
           disabled={!canSend}
           onPress={onSend}
-          style={[styles.send, { backgroundColor: theme.brand, opacity: canSend ? 1 : 0.5 }]}
+          style={[styles.send, { backgroundColor: theme.brand, opacity: canSend ? 1 : 0.4 }]}
         >
-          <Text style={[styles.sendText, { color: theme.brandText }]}>Send</Text>
+          <Icon name="send" color={theme.brandText} strokeWidth={2.4} />
         </Pressable>
-      </View>
+      </Glass>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderTopWidth: StyleSheet.hairlineWidth, padding: 10, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  icon: { width: TOUCH, height: TOUCH, borderWidth: 1, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
-  iconText: { fontSize: 24, lineHeight: 26 },
-  input: { flex: 1, minHeight: TOUCH, maxHeight: 140, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 11, fontSize: 16 },
-  send: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
-  sendText: { fontSize: 16, fontWeight: '700' },
-  small: { fontSize: 14 },
+  wrap: { paddingHorizontal: 14, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, borderRadius: 30, padding: 7 },
+  icon: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: TOUCH, maxHeight: 140, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 11, fontSize: 16 },
+  send: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
+  small: { fontSize: 14, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16, paddingLeft: 10, maxWidth: '100%' },
+  chip: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, paddingLeft: 12, maxWidth: '100%' },
   chipText: { fontSize: 14, flexShrink: 1 },
-  chipRemove: { width: TOUCH, height: 32, alignItems: 'center', justifyContent: 'center' },
+  chipRemove: { width: TOUCH, height: 36, alignItems: 'center', justifyContent: 'center' },
   menu: { gap: 6 },
-  menuItem: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
-  menuText: { fontSize: 16 },
+  sheetTitle: { ...HEADING, fontSize: 20, lineHeight: 27 },
+  sources: { flexDirection: 'row', gap: 10 },
+  source: { flex: 1, alignItems: 'center', gap: 8, borderRadius: 20, paddingVertical: 18, paddingHorizontal: 6 },
+  sourceText: { fontSize: 15, fontWeight: '500' },
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
-import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
 import type { DecodedAnswer } from './decode';
 
@@ -63,7 +63,7 @@ export function Interaction(props: InteractionProps) {
 
 export function Panel({ theme, label, children }: { theme: Theme; label: string; children: React.ReactNode }) {
   return (
-    <View accessibilityLabel={label} style={[styles.panel, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+    <View accessibilityLabel={label} style={[styles.panel, { backgroundColor: theme.surface }, lift(theme)]}>
       {children}
     </View>
   );
@@ -72,12 +72,12 @@ export function Panel({ theme, label, children }: { theme: Theme; label: string;
 export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint }: {
   label: string; onPress(): void; disabled?: boolean; kind?: 'primary' | 'secondary' | 'quiet' | 'danger'; theme: Theme; hint?: string;
 }) {
-  const bg = kind === 'primary' ? theme.brand : kind === 'danger' ? theme.critical : 'transparent';
-  const fg = kind === 'primary' ? theme.brandText : kind === 'danger' ? theme.brandText : theme.text;
+  const bg = kind === 'primary' ? theme.brand : kind === 'danger' ? theme.critical : kind === 'quiet' ? 'transparent' : theme.tint;
+  const fg = kind === 'primary' || kind === 'danger' ? theme.brandText : kind === 'quiet' ? theme.brand : theme.onTint;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.button, { backgroundColor: bg, borderColor: kind === 'quiet' ? 'transparent' : kind === 'secondary' ? theme.control : bg, opacity: disabled ? 0.5 : 1 }]}>
+      style={[styles.button, { backgroundColor: bg, opacity: disabled ? 0.5 : 1 }]}>
       <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
     </Pressable>
   );
@@ -225,37 +225,39 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
       </Text>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{confirmation.title}</Text>
       <Text style={[styles.small, { color: theme.text }]}>{confirmation.description}</Text>
-      <View style={[styles.fields, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
-        {confirmation.fields.map(field => (
-          <View key={field.label} accessible accessibilityLabel={`${field.label}: ${field.value}`} style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
-            <Text style={[styles.value, { color: theme.text }]}>{field.value}</Text>
-          </View>
-        ))}
-        {editable.map(field => (
-          <View key={field.key} style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
-            {editingKey === field.key ? (
-              <View style={styles.gap}>
-                <EditableValue field={field} theme={theme} value={values[field.key] ?? ''} onChange={v => setValues(c => ({ ...c, [field.key]: v }))} />
-                <View style={styles.row}>
-                  <Btn theme={theme} kind="primary" label="Save" disabled={busy || !(values[field.key] ?? '').trim()}
-                    onPress={() => onAct('confirm/edit', { confirmationVersion: confirmation.version, edits: { [field.key]: (values[field.key] ?? '').trim() } })} />
-                  {field.value || field.optional ? (
-                    <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy}
-                      onPress={() => { setEditingKey(null); setValues(c => ({ ...c, [field.key]: field.value })); }} />
-                  ) : null}
+      {confirmation.fields.length || editable.length ? (
+        <View style={[styles.fields, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
+          {confirmation.fields.map(field => (
+            <View key={field.label} accessible accessibilityLabel={`${field.label}: ${field.value}`} style={styles.field}>
+              <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
+              <Text style={[styles.value, { color: theme.text }]}>{field.value}</Text>
+            </View>
+          ))}
+          {editable.map(field => (
+            <View key={field.key} style={styles.field}>
+              <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
+              {editingKey === field.key ? (
+                <View style={styles.gap}>
+                  <EditableValue field={field} theme={theme} value={values[field.key] ?? ''} onChange={v => setValues(c => ({ ...c, [field.key]: v }))} />
+                  <View style={styles.row}>
+                    <Btn theme={theme} kind="primary" label="Save" disabled={busy || !(values[field.key] ?? '').trim()}
+                      onPress={() => onAct('confirm/edit', { confirmationVersion: confirmation.version, edits: { [field.key]: (values[field.key] ?? '').trim() } })} />
+                    {field.value || field.optional ? (
+                      <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy}
+                        onPress={() => { setEditingKey(null); setValues(c => ({ ...c, [field.key]: field.value })); }} />
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ) : (
-              <View style={styles.row}>
-                <Text style={[styles.value, { color: theme.text, flexShrink: 1 }]}>{display(field, field.value)}</Text>
-                <Btn theme={theme} kind="quiet" label="Edit" hint={`Change ${field.label}`} disabled={busy || isExpired} onPress={() => setEditingKey(field.key)} />
-              </View>
-            )}
-          </View>
-        ))}
-      </View>
+              ) : (
+                <View style={styles.row}>
+                  <Text style={[styles.value, { color: theme.text, flexShrink: 1 }]}>{display(field, field.value)}</Text>
+                  <Btn theme={theme} kind="quiet" label="Edit" hint={`Change ${field.label}`} disabled={busy || isExpired} onPress={() => setEditingKey(field.key)} />
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      ) : null}
       {needsConsent ? (
         <View style={styles.consent}>
           <Switch accessibilityLabel={confirmation.consentText} value={consent} onValueChange={setConsent} disabled={busy || isExpired} />
@@ -295,21 +297,21 @@ export function PendingOutcomeCard({ confirmation, work, onAct, onCheckAgain }: 
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
+  panel: { borderRadius: 26, padding: 18, gap: 10 },
   eyebrow: { fontSize: 13, fontWeight: '700' },
-  title: { fontSize: 17, fontWeight: '700' },
+  title: { ...HEADING, fontSize: 17, lineHeight: 23 },
   small: { fontSize: 15, lineHeight: 21 },
   gap: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center', alignSelf: 'flex-start' },
+  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center', alignSelf: 'flex-start' },
   buttonText: { fontSize: 16, fontWeight: '600' },
-  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   fields: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
   field: { paddingVertical: 8, gap: 4 },
   label: { fontSize: 13, fontWeight: '600' },
   value: { fontSize: 16, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

@@ -17,7 +17,8 @@ const config: ExpoConfig = {
   name: variant === 'production' ? 'Contract to Cozy' : 'Cozy (' + variant + ')',
   slug: 'contract-to-cozy',
   scheme: 'contracttocozy',
-  version: '0.1.0',
+  // The redesign adds native parts (fonts, glass, launch screen): 0.2.0 keeps its updates off 0.1.0 builds.
+  version: '0.2.0',
   runtimeVersion: {
     policy: 'appVersion',
   },
@@ -57,6 +58,14 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-status-bar',
+    'expo-system-ui',
+    ['expo-font', { fonts: ['./assets/fonts/Poppins-SemiBold.ttf'] }],
+    ['expo-splash-screen', {
+      image: './assets/splash-light.png', imageWidth: 180, backgroundColor: '#F6F5F1',
+      dark: { image: './assets/splash-dark.png', backgroundColor: '#0E1514' },
+      // Android shows only what fits a circle.
+      android: { image: './assets/splash-light.png', imageWidth: 130, backgroundColor: '#F6F5F1', dark: { image: './assets/splash-dark.png', backgroundColor: '#0E1514' } },
+    }],
     ['expo-local-authentication', { faceIDPermission: 'Unlock Contract to Cozy with Face ID instead of your password.' }],
     // Development builds are signed for Apple's sandbox push service, the others for production.
     ['expo-notifications', { mode: variant === 'development' ? 'development' : 'production', defaultChannel: 'updates', icon: './assets/notification-icon.png', color: '#0F766E' }],

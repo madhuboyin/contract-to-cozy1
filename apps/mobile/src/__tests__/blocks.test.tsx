@@ -33,7 +33,7 @@ test('grouped list shows the first items and expands', async () => {
   }} />);
   expect(screen.getByText('Task 4')).toBeTruthy();
   expect(screen.queryByText('Task 6')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Show all 7' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Show 2 more' }));
   expect(screen.getByText('Task 6')).toBeTruthy();
 });
 
@@ -53,7 +53,7 @@ test('thread shows answers, lost responses and refusals with the right recovery'
     blocks: [{ type: 'EMPTY_STATE', id: 'x', title: 'Nothing yet', body: 'No records.', actions: [] }] })!;
   const onCheckAgain = jest.fn();
   const onRetry = jest.fn();
-  await render(<Thread header={null} onAsk={jest.fn()} onCheckAgain={onCheckAgain} onRetry={onRetry} turns={[
+  await render(<Thread onAsk={jest.fn()} onCheckAgain={onCheckAgain} onRetry={onRetry} turns={[
     { id: '1', question: 'Q1', state: 'answer', answer },
     { id: '2', question: 'Q2', state: 'pending', input: { operationId: '2', sessionId: 's', message: 'Q2', propertyId: 'p' } },
     { id: '3', question: 'Q3', state: 'rejected', message: 'Not allowed.' },
@@ -87,7 +87,7 @@ test('only a ready capability launches; one that is not ready explains why and o
 test('a task row says each fact once, in words, and a long section says what is left out', async () => {
   const task = { id: 't', title: 'Clean gutters', status: 'OVERDUE', timingLabel: 'Was due Aug 26, 2026', amountLabel: 'Est. $25', tone: 'CRITICAL', meta: ['Roof', 'Was due Aug 26, 2026', 'high priority', 'Estimated cost $25'] };
   await render(<BlockView {...props} block={{ type: 'GROUPED_LIST', id: 'g', title: 'Maintenance', actions: [], filters: [], sections: [{ id: 's', title: 'Overdue', count: 60, offset: 0, items: [task] }] } as never} />);
-  expect(screen.getByText('Overdue · Was due Aug 26, 2026 · Est. $25 · Roof · high priority')).toBeTruthy();
+  expect(screen.getByText('Was due Aug 26, 2026 · Est. $25 · Roof · high priority')).toBeTruthy();
   expect(screen.getByText('59 more not shown here')).toBeTruthy();
 });
 
@@ -95,7 +95,7 @@ describe('the latest question comes into view', () => {
   const answered = (id: string) => ({ id, question: 'Q ' + id, state: 'pending', input: {} }) as never;
   const sending = (id: string) => ({ id, question: 'Q ' + id, state: 'sending' }) as never;
   const noop = () => undefined;
-  const thread = (turns: never[], focusId: string | null = null) => <Thread header={null} turns={turns} focusId={focusId} onAsk={noop} onCheckAgain={noop} onRetry={noop} />;
+  const thread = (turns: never[], focusId: string | null = null) => <Thread turns={turns} focusId={focusId} onAsk={noop} onCheckAgain={noop} onRetry={noop} />;
   let scroll: jest.SpyInstance;
   beforeEach(() => { scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(noop); });
   afterEach(() => scroll.mockRestore());
@@ -108,12 +108,12 @@ describe('the latest question comes into view', () => {
   test('on opening a conversation, on asking, and when the answer arrives', async () => {
     const view = await render(thread([answered('a'), answered('b')]));
     await laidOut();
-    expect(scroll).toHaveBeenLastCalledWith({ index: 1, animated: false });
+    expect(scroll).toHaveBeenLastCalledWith({ index: 1, viewOffset: 0, animated: false });
     await laidOut();
     expect(scroll).toHaveBeenCalledTimes(1);
     await view.rerender(thread([answered('a'), answered('b'), sending('c')]));
     await laidOut();
-    expect(scroll).toHaveBeenLastCalledWith({ index: 2, animated: false });
+    expect(scroll).toHaveBeenLastCalledWith({ index: 2, viewOffset: 0, animated: false });
     await view.rerender(thread([answered('a'), answered('b'), answered('c')]));
     await laidOut();
     expect(scroll).toHaveBeenCalledTimes(3);
@@ -148,7 +148,7 @@ describe('the latest question comes into view', () => {
     await view.rerender(thread([answered('a'), answered('b'), answered('restored-c')]));
     await laidOut();
     expect(used()).not.toBe(first);
-    expect(scroll).toHaveBeenLastCalledWith({ index: 2, animated: false });
+    expect(scroll).toHaveBeenLastCalledWith({ index: 2, viewOffset: 0, animated: false });
   });
 
   test('not for someone who scrolled away while waiting; the next question follows again', async () => {
@@ -166,9 +166,9 @@ describe('the latest question comes into view', () => {
   test('a link’s own answer comes first, then new questions follow', async () => {
     const view = await render(thread([answered('a'), answered('b'), answered('c')], 'b'));
     await laidOut();
-    expect(scroll.mock.calls).toEqual([[{ index: 1, animated: false }]]);
+    expect(scroll.mock.calls).toEqual([[{ index: 1, viewOffset: 0, animated: false }]]);
     await view.rerender(thread([answered('a'), answered('b'), answered('c'), sending('d')], 'b'));
     await laidOut();
-    expect(scroll).toHaveBeenLastCalledWith({ index: 3, animated: false });
+    expect(scroll).toHaveBeenLastCalledWith({ index: 3, viewOffset: 0, animated: false });
   });
 });

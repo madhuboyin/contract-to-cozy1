@@ -1,47 +1,115 @@
 import { useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
-import { TOUCH, useTheme } from '../ui/theme';
+import { HomeScene } from '../ui/HomeScene';
+import { Icon, iconFor, iconTint } from '../ui/Icon';
+import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
+import type { ConciergeHomeView } from './contracts';
 
 const FALLBACK_PROMPTS = [
   'What maintenance is coming up?',
   'What should I take care of first?',
   'What warranties do I have?',
 ];
+const SEE_ALL = 'What should I take care of first?';
+const SCENE = 320;
 
-/** Greeting and starter prompts shown before the first question of a conversation. */
-export function FrontPorch({ firstName, propertyId, homeName, onPrompt }: {
-  firstName: string; propertyId: string; homeName: string; onPrompt(message: string): void;
+/** What the server ranked as needing attention, without what it says is settled, hidden or out of date. */
+export function attentionItems(list: ConciergeHomeView['priorityList'] | undefined) {
+  return (list?.items ?? []).filter(i => !i.suppressed && !i.completed && !i.unavailable && !i.stale && i.consumerPriority !== 'NO_ACTION');
+}
+
+/** The home, what needs attention, and things to ask: shown before the first question of a conversation. */
+export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, onPrompt }: {
+  firstName: string; propertyId: string; homeName: string; insets: { top: number; bottom: number }; onHome(): void; onPrompt(message: string): void;
 }) {
   const theme = useTheme();
   const online = useOnline();
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
+  const list = concierge.data?.priorityList;
+  const attention = attentionItems(list);
+  const top = attention[0];
+  const now = attention.filter(i => i.consumerPriority === 'DO_NOW').length;
   const featured = concierge.data?.featuredPrompts?.map(p => p.question) ?? [];
-  const suggested = concierge.data?.suggestedQuestions ?? [];
-  const prompts = [...new Set([...featured, ...suggested])].slice(0, 5);
+  const prompts = [...new Set([...featured, ...(concierge.data?.suggestedQuestions ?? [])])].filter(p => p !== top?.askQuestion).slice(0, 5);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const failed = !concierge.data && concierge.errorUpdateCount > 0;
+  const unavailable = failed || list?.state === 'UNAVAILABLE';
+  const heading = now > 1 ? `${now}${list?.truncated ? '+' : ''} things need attention now` : top?.title;
+  const ask = (label: string, message: string, primary?: boolean) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(message)}
+      style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
+    </Pressable>
+  );
   return (
-    <View style={styles.wrap}>
-      <Text accessibilityRole="header" style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>
-      <Text style={[styles.body, { color: theme.muted }]}>Ask anything about {homeName}.</Text>
-      <View style={styles.prompts}>
-        {(prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => (
-          <Pressable key={prompt} accessibilityRole="button" accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(prompt)}
-            style={[styles.prompt, { borderColor: theme.control, backgroundColor: theme.surface, opacity: online ? 1 : 0.5 }]}>
-            <Text style={[styles.body, { color: theme.text }]}>{prompt}</Text>
-          </Pressable>
-        ))}
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}>
+      <HomeScene height={insets.top + SCENE + 60} />
+      <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: insets.top + SCENE }]}>
+        <Text style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeName + '. Change home'} onPress={onHome} style={styles.home}>
+          <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[styles.homeName, { color: theme.text }]}>{homeName}</Text>
+          <Icon name="down" size={24} strokeWidth={2.4} />
+        </Pressable>
       </View>
-    </View>
+      <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
+        {concierge.isPending ? (
+          <View style={styles.inline}><ActivityIndicator color={theme.brand} /><Text style={[styles.body, { color: theme.muted }]}>Checking what needs attention…</Text></View>
+        ) : unavailable ? (
+          <>
+            <Text style={[styles.body, { color: theme.text }]}>We couldn’t check what needs attention.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Try again" disabled={concierge.isFetching} onPress={() => void concierge.refetch()}
+              style={[styles.button, styles.alone, { backgroundColor: theme.subtle }]}>
+              {concierge.isFetching ? <ActivityIndicator color={theme.brand} /> : <Text style={[styles.buttonText, { color: theme.text }]}>Try again</Text>}
+            </Pressable>
+          </>
+        ) : top ? (
+          <>
+            <View style={styles.words}>
+              <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{heading}</Text>
+              {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with: {top.title}</Text> : null}
+            </View>
+            <View style={styles.buttons}>
+              {ask('Start now', top.askQuestion, true)}
+              {attention.length > 1 ? ask('See all', SEE_ALL) : null}
+            </View>
+          </>
+        ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.prompts}>
+        {(prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => {
+          const icon = iconFor(prompt);
+          const tint = iconTint(theme, icon);
+          return (
+            <Pressable key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
+              onPress={() => onPrompt(prompt)} style={({ pressed }) => [styles.prompt, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
+              <Icon name={icon} size={26} color={tint.fg} />
+              <Text style={[styles.promptText, { color: tint.fg }]}>{prompt}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10, paddingBottom: 12 },
-  greeting: { fontSize: 26, fontWeight: '700' },
-  body: { fontSize: 16, lineHeight: 22 },
-  prompts: { gap: 8, marginTop: 6 },
-  prompt: { minHeight: TOUCH, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  hello: { paddingHorizontal: 22 },
+  greeting: { fontSize: 17, lineHeight: 23 },
+  home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH },
+  homeName: { ...HEADING, fontSize: 32, lineHeight: 42, letterSpacing: -0.5, flexShrink: 1 },
+  card: { marginHorizontal: 14, borderRadius: 32, padding: 20, gap: 16 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  words: { gap: 3 },
+  heading: { ...HEADING, fontSize: 21, lineHeight: 28 },
+  body: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: { flexGrow: 1, flexBasis: 120, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  alone: { flexGrow: 0, flexBasis: 'auto', alignSelf: 'flex-start' },
+  buttonText: { fontSize: 16, fontWeight: '600' },
+  prompts: { gap: 10, paddingHorizontal: 14, paddingVertical: 18 },
+  prompt: { width: 158, minHeight: 132, borderRadius: 28, padding: 16, gap: 14, justifyContent: 'space-between' },
+  promptText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
 });

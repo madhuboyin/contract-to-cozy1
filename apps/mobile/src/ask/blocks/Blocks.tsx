@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenIntake } from '../../intake/IntakeContext';
@@ -9,7 +9,10 @@ import {
 import { api } from '../../services';
 import { haptics } from '../../ui/haptics';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
-import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { Icon, IconTile, iconFor, type IconName } from '../../ui/Icon';
+import { RoomArt } from '../../ui/RoomArt';
+import { Sheet, useSheet } from '../../ui/Sheet';
+import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
   ChangeSummaryList, DecisionProgressBlock, DecisionTraceBlock, MonitorBlock, OutcomeSummaryBlock, PreferenceReferenceBlock, ProactiveInsightBlock,
@@ -42,7 +45,14 @@ const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
   INTAKE: 'Not available here',
 };
 
-export function ActionButton({ label, support, primary, busy, onAsk }: { label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'] }) {
+/** Actions that take something away are named in the warning color. */
+const REMOVES = /^(delete|remove|cancel|dismiss|discard)\b/i;
+
+export function ActionButton({ label, support, primary, busy, onAsk, before }: {
+  label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'];
+  /** Runs first and carries on with the action when it is ready (a sheet closes before a file screen opens). */
+  before?(run: () => void): void;
+}) {
   const theme = useTheme();
   const openIntake = useOpenIntake();
   // Without a mounted intake sheet (never on the Ask screen) a file action says so instead of doing nothing.
@@ -57,12 +67,15 @@ export function ActionButton({ label, support, primary, busy, onAsk }: { label: 
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
       onPress={() => {
-        if (resolved.kind === 'ask') onAsk(resolved.request);
-        else if (resolved.kind === 'intake') openIntake?.(resolved.intakeKind);
+        const run = () => {
+          if (resolved.kind === 'ask') onAsk(resolved.request);
+          else if (resolved.kind === 'intake') openIntake?.(resolved.intakeKind);
+        };
+        if (before) before(run); else run();
       }}
-      style={[styles.action, { borderColor: theme.control, backgroundColor: filled ? theme.brand : theme.surface, opacity: enabled ? 1 : 0.55 }]}
+      style={({ pressed }) => [styles.action, { backgroundColor: filled ? theme.brand : theme.tint, opacity: !enabled ? 0.55 : pressed ? 0.8 : 1 }]}
     >
-      <Text style={[styles.actionText, { color: filled ? theme.brandText : theme.text }]}>{label}</Text>
+      <Text style={[styles.actionText, { color: filled ? theme.brandText : REMOVES.test(label) ? theme.critical : theme.onTint }]}>{label}</Text>
       {resolved.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[resolved.reason]}</Text> : null}
     </Pressable>
   );
@@ -81,9 +94,18 @@ export function Actions({ actions, ...props }: { actions?: AskAction[] } & Block
   );
 }
 
+/** A tone is a shape as well as a color; an ordinary card has neither. */
+function markFor(theme: Theme, accent: string): IconName | null {
+  if (accent === theme.critical || accent === theme.caution) return 'alert';
+  if (accent === theme.positive) return 'check';
+  return accent === theme.info ? 'info' : null;
+}
+
 export function Card({ theme, accent, children, label }: { theme: Theme; accent?: string; children: React.ReactNode; label?: string }) {
+  const mark = accent ? markFor(theme, accent) : null;
   return (
-    <View accessible={false} accessibilityLabel={label} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderLeftColor: accent ?? theme.border }]}>
+    <View accessible={false} accessibilityLabel={label} style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
+      {mark ? <Icon name={mark} color={accent} size={26} /> : null}
       {children}
     </View>
   );
@@ -93,19 +115,23 @@ export function Heading({ children, theme }: { children: string; theme: Theme })
   return <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{children}</Text>;
 }
 
+/** The answer itself: a headline and plain text on the page, not another card. */
 export function SummaryBlock({ block, ...props }: { block: Block<'SUMMARY'> } & BlockProps) {
   const theme = useTheme();
+  const tone = toneColor(theme, block.tone);
+  const mark = markFor(theme, tone);
   return (
-    <Card theme={theme} accent={toneColor(theme, block.tone)}>
-      <Heading theme={theme}>{block.headline ?? block.title}</Heading>
+    <View style={styles.summary}>
+      {mark ? <Icon name={mark} color={tone} size={26} /> : null}
+      <Text accessibilityRole="header" style={[styles.headline, { color: theme.text }]}>{block.headline ?? block.title}</Text>
+      <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
       {block.chips?.length ? (
         <View style={styles.chips}>
           {block.chips.map(chip => (
-            <Text key={chip.label} style={[styles.chip, { color: toneColor(theme, chip.tone), borderColor: theme.border }]}>{chip.label}</Text>
+            <Text key={chip.label} style={[styles.chip, { color: toneColor(theme, chip.tone), backgroundColor: theme.surface }]}>{chip.label}</Text>
           ))}
         </View>
       ) : null}
-      <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
       {block.supportLine ? <Text style={[styles.small, { color: theme.muted }]}>{block.supportLine}</Text> : null}
       {block.bullets?.map((bullet, i) => (
         <Text key={i} style={[styles.body, { color: theme.text }]}>
@@ -113,7 +139,7 @@ export function SummaryBlock({ block, ...props }: { block: Block<'SUMMARY'> } & 
         </Text>
       ))}
       <Actions actions={block.actions} {...props} />
-    </Card>
+    </View>
   );
 }
 
@@ -126,33 +152,92 @@ function rowDetails(item: GroupedListItem): string[] {
   // Record states arrive as codes ("OVERDUE", "IN_PROGRESS"); anything else is already worded.
   const status = item.status && /^[A-Z]+(_[A-Z]+)*$/.test(item.status)
     ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
-  return [...new Set([status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)))].filter((v): v is string => Boolean(v)))];
+  // "Overdue" beside "Was due Aug 26" says it twice.
+  const said = status === 'Overdue' && item.timingLabel?.startsWith('Was due');
+  return [...new Set([said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)))].filter((v): v is string => Boolean(v)))];
 }
 
-function ListRow({ item, document, ...props }: { item: GroupedListItem; document?: { open: boolean; onToggle(): void; onClose(): void } } & BlockProps) {
+const KIND_ICON: Record<string, IconName> = {
+  MAINTENANCE_TASK: 'wrench', INVENTORY_ITEM: 'box', INVENTORY_ROOM: 'sofa', PROPERTY_RECORD: 'document', HOME_REPORT_EXPORT: 'document', WARRANTY: 'shield',
+  INSURANCE_POLICY: 'shield', GUIDANCE_JOURNEY: 'calendar', HOME_EVENT: 'calendar',
+};
+const itemIcon = (item: GroupedListItem) => iconFor(item.title, KIND_ICON[item.entityType ?? ''] ?? 'home');
+
+/** Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps. */
+const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
+
+/** Everything about one row and what can be done with it. */
+function ItemSheet({ item, sheet, ...props }: { item: GroupedListItem; sheet: ReturnType<typeof useSheet> } & BlockProps) {
   const theme = useTheme();
-  const doc = document ? documentRef(item) : null;
-  const details = rowDetails(item);
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
-  // Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps.
-  const actions = (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
+  const actions = offered(item);
+  const ordered = [...actions.filter(a => a.style === 'PRIMARY'), ...actions.filter(a => a.style !== 'PRIMARY')];
   return (
-    <View style={[styles.row, { borderColor: theme.border }]}>
-      <View accessible={!doc} accessibilityLabel={[item.title, item.description, ...details].filter(Boolean).join(', ')}>
-        {doc && document ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={item.title} accessibilityHint="Shows the current record and its file"
-            accessibilityState={{ expanded: document.open }} onPress={document.onToggle} style={styles.docTitle}>
-            <Text style={[styles.rowTitle, styles.link, { color: theme.brand }]}>{item.title}</Text>
-          </Pressable>
-        ) : (
-          <Text style={[styles.rowTitle, { color: toneColor(theme, item.tone) }]}>{item.title}</Text>
-        )}
-        {item.description ? <Text style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
-        {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
-        {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
+    <Sheet sheet={sheet} label={item.title}>
+      <View style={styles.sheetHead}>
+        <IconTile name={itemIcon(item)} size={54} />
+        <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>{item.title}</Text>
       </View>
-      {actions.length ? (
-        <View style={styles.rowActions}>
+      {item.description ? <Text style={[styles.body, { color: theme.text }]}>{item.description}</Text> : null}
+      <Details item={item} />
+      {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
+      <View style={styles.sheetActions}>
+        {ordered.map(action => (
+          <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} primary={action.style === 'PRIMARY'}
+            busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
+/** A row's facts, with the timing in its tone's color. */
+function Details({ item, lines }: { item: GroupedListItem; lines?: number }) {
+  const theme = useTheme();
+  const details = rowDetails(item);
+  if (!details.length) return null;
+  const toned = item.timingLabel && item.tone && item.tone !== 'DEFAULT' ? item.timingLabel : null;
+  return (
+    <Text numberOfLines={lines} style={[styles.small, { color: theme.muted }]}>
+      {details.map((detail, i) => (
+        <Text key={detail} style={detail === toned ? [styles.bold, { color: toneColor(theme, item.tone) }] : null}>{i ? ' · ' : ''}{detail}</Text>
+      ))}
+    </Text>
+  );
+}
+
+function ListRow({ item, document, first, ...props }: { item: GroupedListItem; first?: boolean; document?: { open: boolean; onToggle(): void; onClose(): void } } & BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const doc = document ? documentRef(item) : null;
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const actions = offered(item);
+  // Several things to do with a row live in its sheet; one stays on the row.
+  const opens = actions.length > 1 && !doc;
+  const words = (
+    <View style={styles.rowWords}>
+      <Text style={[styles.rowTitle, doc ? styles.link : null, { color: doc ? theme.brand : theme.text }]}>{item.title}</Text>
+      {item.description ? <Text numberOfLines={opens ? 2 : undefined} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+      <Details item={item} lines={opens ? 2 : undefined} />
+      {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
+    </View>
+  );
+  const spoken = [item.title, item.description, ...rowDetails(item), ...(item.warnings ?? [])].filter(Boolean).join(', ');
+  return (
+    <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
+      {opens ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Shows what you can do" onPress={sheet.open}
+          style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
+          <IconTile name={itemIcon(item)} />{words}<Icon name="next" size={18} color={theme.muted} />
+        </Pressable>
+      ) : doc && document ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={item.title} accessibilityHint="Shows the current record and its file"
+          accessibilityState={{ expanded: document.open }} onPress={document.onToggle} style={styles.rowMain}>
+          <IconTile name={itemIcon(item)} />{words}
+        </Pressable>
+      ) : <View accessible accessibilityLabel={spoken} style={styles.rowMain}><IconTile name={itemIcon(item)} />{words}</View>}
+      {opens ? <ItemSheet item={item} sheet={sheet} {...props} /> : actions.length ? (
+        <View style={[styles.rowActions, styles.underWords]}>
           {actions.map(action => (
             <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
               primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
@@ -161,6 +246,48 @@ function ListRow({ item, document, ...props }: { item: GroupedListItem; document
       ) : null}
       {doc && document?.open && props.propertyId ? <DocumentDetailCard propertyId={props.propertyId} doc={doc} onClose={document.onClose} /> : null}
     </View>
+  );
+}
+
+/** The first overdue task, in the order the server gave, with its own actions. */
+function FirstUp({ item, ...props }: { item: GroupedListItem } & BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  return (
+    <View style={[styles.hero, { backgroundColor: theme.hero }]}>
+      <View style={styles.heroArt}><Icon name={itemIcon(item)} size={92} color={theme.heroMuted} strokeWidth={1.2} /></View>
+      <View style={styles.heroWords}>
+        <Text style={[styles.small, styles.bold, { color: theme.heroMuted }]}>First up</Text>
+        <Text style={[styles.heroTitle, { color: theme.heroText }]}>{item.title}</Text>
+        {item.timingLabel ? <Text style={[styles.small, { color: theme.heroMuted }]}>{item.timingLabel}</Text> : null}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Open ' + item.title} accessibilityHint="Shows what you can do" onPress={sheet.open}
+        style={({ pressed }) => [styles.heroButton, { backgroundColor: theme.heroText, opacity: pressed ? 0.8 : 1 }]}>
+        <Text style={[styles.actionText, { color: theme.hero }]}>Open task</Text>
+      </Pressable>
+      <ItemSheet item={item} sheet={sheet} {...props} />
+    </View>
+  );
+}
+
+function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const count = item.countLabel ?? item.meta[item.meta.length - 1];
+  const { fontScale } = useWindowDimensions();
+  const opens = offered(item).length > 0;
+  return (
+    <>
+      <Pressable accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count].filter(Boolean).join(', ')} accessibilityHint={opens ? 'Shows what you can do' : undefined}
+        disabled={!opens} onPress={sheet.open} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
+        <View style={styles.tileArt}><RoomArt name={item.title} /></View>
+        <View style={styles.tileWords}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
+          {count ? <Text style={[styles.small, { color: theme.muted }]}>{count}</Text> : null}
+        </View>
+      </Pressable>
+      {opens ? <ItemSheet item={item} sheet={sheet} {...props} /> : null}
+    </>
   );
 }
 
@@ -175,38 +302,69 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   // Document lists (web DocumentResultList): one row's current record is open at a time, inline under it.
   const [openDoc, setOpenDoc] = useState<string | null>(null);
   const documents = DOCUMENT_LIST_BLOCK_IDS.has(block.id) && Boolean(props.propertyId);
+  const { fontScale } = useWindowDimensions();
+  const rooms = block.presentation?.pattern === 'ROOM_MAP';
+  const lead = block.id === 'maintenance-groups' ? block.sections.find(s => s.id === 'overdue')?.items[0] : undefined;
+  // A single section named like its list needs no second heading.
+  const repeats = block.sections.length === 1 && block.sections[0].title === block.title;
+  const firstUp = lead && offered(lead).length ? lead : undefined;
   return (
-    <Card theme={theme}>
-      <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+    <View style={styles.list}>
+      {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
+      {block.filters?.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
+          {block.filters.map(filter => {
+            const off = filter.active || !!props.busy || props.pendingUnsupported;
+            return (
+              <Pressable key={filter.id} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.active, disabled: off }} disabled={off}
+                onPress={() => props.onAsk({ message: filter.message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })}
+                style={[styles.filter, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
+                <Text style={[styles.filterText, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+      <View style={styles.listHead}>
+        <Heading theme={theme}>{block.title}</Heading>
+        {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      </View>
       {block.sections.map(section => {
-        const limit = section.initialVisibleCount ?? 5;
+        const rows = section.items.filter(item => item !== firstUp);
+        const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
         const open = expanded[section.id] ?? false;
-        const items = open ? section.items : section.items.slice(0, limit);
+        const items = open ? rows : rows.slice(0, limit);
         const missing = section.count - (section.offset ?? 0) - section.items.length;
         return (
           <View key={section.id} style={styles.section}>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-              {section.title} ({section.count})
-            </Text>
-            {section.caption ? <Text style={[styles.small, { color: theme.muted }]}>{section.caption}</Text> : null}
-            {items.map(item => (
-              <ListRow key={item.id} item={item} {...props}
-                document={documents ? { open: openDoc === item.id, onToggle: () => setOpenDoc(c => (c === item.id ? null : item.id)), onClose: () => setOpenDoc(null) } : undefined} />
-            ))}
-            {section.items.length > limit ? (
-              <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={styles.more}>
-                <Text style={[styles.actionText, { color: theme.brand }]}>
-                  {open ? 'Show fewer' : `Show ${missing > 0 ? 'the first' : 'all'} ${section.items.length}`}
-                </Text>
+            {repeats ? null : (
+              <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>
+                {section.title} ({section.count})
+              </Text>
+            )}
+            {section.caption ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
+            {rooms ? (
+              // One column once the text is large enough that two would cut names short.
+              <View style={[styles.tiles, fontScale > 1.4 && styles.tilesStacked]}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</View>
+            ) : items.length ? (
+              <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
+                {items.map((item, i) => (
+                  <ListRow key={item.id} item={item} first={i === 0} {...props}
+                    document={documents ? { open: openDoc === item.id, onToggle: () => setOpenDoc(c => (c === item.id ? null : item.id)), onClose: () => setOpenDoc(null) } : undefined} />
+                ))}
+              </View>
+            ) : null}
+            {rows.length > limit ? (
+              <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={[styles.more, styles.inset]}>
+                <Text style={[styles.actionText, { color: theme.brand }]}>{open ? 'Show fewer' : `Show ${rows.length - limit} more`}</Text>
               </Pressable>
             ) : null}
-            {missing > 0 && items.length === section.items.length ? <Text style={[styles.small, { color: theme.muted }]}>{missing} more not shown here</Text> : null}
+            {missing > 0 && items.length === rows.length ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{missing} more not shown here</Text> : null}
           </View>
         );
       })}
       <Actions actions={block.actions} {...props} />
-    </Card>
+    </View>
   );
 }
 
@@ -245,8 +403,8 @@ export function ErrorStateBlock({ block, ...props }: { block: Block<'ERROR_STATE
       <Heading theme={theme}>{block.title}</Heading>
       <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
       {block.retryable && props.onRetry ? (
-        <Pressable accessibilityRole="button" onPress={props.onRetry} style={[styles.action, { borderColor: theme.control }]}>
-          <Text style={[styles.actionText, { color: theme.text }]}>Try again</Text>
+        <Pressable accessibilityRole="button" onPress={props.onRetry} style={[styles.action, { backgroundColor: theme.tint }]}>
+          <Text style={[styles.actionText, { color: theme.onTint }]}>Try again</Text>
         </Pressable>
       ) : null}
       <Actions actions={block.actions} {...props} />
@@ -254,8 +412,23 @@ export function ErrorStateBlock({ block, ...props }: { block: Block<'ERROR_STATE
   );
 }
 
+/** An ordinary note about the answer sits quietly under it; only a caution, or something to act on, is a card. */
+function Note({ title, body }: { title: string; body: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.note}>
+      <Icon name="info" size={18} color={theme.muted} />
+      <View style={styles.rowWords}>
+        <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>{title}</Text>
+        <Text style={[styles.small, { color: theme.muted }]}>{body}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } & BlockProps) {
   const theme = useTheme();
+  if (block.severity === 'INFO' && !block.detail && !block.suggestions.length && !block.actions?.length) return <Note title={block.title} body={block.body} />;
   const accent = toneColor(theme, block.severity);
   return (
     <Card theme={theme} accent={accent}>
@@ -285,7 +458,7 @@ export function MetricRowBlock({ block }: { block: Block<'METRIC_ROW'> } & Block
       <View style={styles.metrics}>
         {block.metrics.map(metric => (
           <View key={metric.label} accessible accessibilityLabel={[metric.label, metric.value, metric.detail].filter(Boolean).join(', ')}
-            style={[styles.metric, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
+            style={[styles.metric, { backgroundColor: theme.subtle }]}>
             <Text style={[styles.small, { color: theme.muted }]}>{metric.label}</Text>
             <Text style={[styles.metricValue, { color: toneColor(theme, metric.tone) }]}>{metric.value}</Text>
             {metric.detail ? <Text style={[styles.small, { color: theme.muted }]}>{metric.detail}</Text> : null}
@@ -308,8 +481,9 @@ export function AssumptionsBlock({ block }: { block: Block<'ASSUMPTIONS'> } & Bl
 
 export function LimitationBlock({ block }: { block: Block<'LIMITATION'> } & BlockProps) {
   const theme = useTheme();
+  if (block.severity !== 'CAUTION') return <Note title={block.title} body={block.body} />;
   return (
-    <Card theme={theme} accent={block.severity === 'CAUTION' ? theme.caution : theme.info}>
+    <Card theme={theme} accent={theme.caution}>
       <Heading theme={theme}>{block.title}</Heading>
       <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
     </Card>
@@ -398,7 +572,7 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
     pendingKinds.length ? 'a step that needs your input' : null,
   ].filter(Boolean).join(' and ');
   return (
-    <View accessibilityRole="alert" style={[styles.card, { backgroundColor: theme.subtle, borderColor: theme.border, borderLeftColor: theme.info }]}>
+    <View accessibilityRole="alert" style={[styles.card, { backgroundColor: theme.subtle }]}>
       <Text style={[styles.body, { color: theme.text }]}>
         {parts} can’t be shown in this version of the app. Update the app to see everything.
       </Text>
@@ -564,14 +738,15 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
         </View>
         {quiet.length ? (
           <Pressable accessibilityRole="button" accessibilityLabel="More journey options" accessibilityState={{ expanded: more }}
-            onPress={() => setMore(m => !m)} style={[styles.moreButton, { borderColor: theme.control }]}>
-            <Text style={[styles.small, styles.bold, { color: theme.text }]}>More {more ? '▴' : '▾'}</Text>
+            onPress={() => setMore(m => !m)} style={[styles.moreButton, { backgroundColor: theme.tint }]}>
+            <Text style={[styles.small, styles.bold, { color: theme.onTint }]}>More</Text>
+            <Icon name={more ? 'up' : 'down'} size={16} color={theme.onTint} />
           </Pressable>
         ) : null}
       </View>
       {block.chips.length ? (
         <View style={styles.chips}>
-          {block.chips.map(chip => <Text key={chip.label} style={[styles.chip, { borderColor: theme.border, color: theme.text }]}>{chip.label}</Text>)}
+          {block.chips.map(chip => <Text key={chip.label} style={[styles.chip, { backgroundColor: theme.subtle, color: theme.text }]}>{chip.label}</Text>)}
         </View>
       ) : null}
       {more && quiet.length ? (
@@ -653,8 +828,9 @@ function JourneyListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } 
   if (opening) {
     return (
       <View style={styles.stack}>
-        <Pressable accessibilityRole="button" accessibilityLabel="All journeys" onPress={back} style={[styles.moreButton, { borderColor: theme.control, alignSelf: 'flex-start' }]}>
-          <Text style={[styles.small, styles.bold, { color: theme.text }]}>← All journeys</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="All journeys" onPress={back} style={[styles.moreButton, { backgroundColor: theme.tint, alignSelf: 'flex-start' }]}>
+          <Icon name="back" size={16} color={theme.onTint} />
+          <Text style={[styles.small, styles.bold, { color: theme.onTint }]}>All journeys</Text>
         </Pressable>
         {!opened ? <View style={styles.inline}><ActivityIndicator color={theme.brand} /><Text style={[styles.small, { color: theme.muted }]}>Opening this journey…</Text></View> : (
           <>
@@ -688,7 +864,7 @@ function TaskGuideCard({ block, ...props }: { block: Block<'TASK_GUIDE'> } & Blo
       {block.chips.length ? (
         <View style={styles.chips}>
           {block.chips.map(chip => (
-            <Text key={chip.label} style={[styles.chip, { borderColor: theme.border, color: chip.kind === 'PRIORITY_HIGH' ? theme.critical : theme.text }]}>{chip.label}</Text>
+            <Text key={chip.label} style={[styles.chip, { backgroundColor: theme.subtle, color: chip.kind === 'PRIORITY_HIGH' ? theme.critical : theme.text }]}>{chip.label}</Text>
           ))}
         </View>
       ) : null}
@@ -769,7 +945,7 @@ export function ProgressBlock({ block, ...props }: { block: Block<'PROGRESS'> } 
       {block.metrics.length ? (
         <View style={styles.metrics}>
           {block.metrics.map(m => (
-            <View key={m.label} accessible accessibilityLabel={`${m.label}: ${m.value}`} style={[styles.metric, { borderColor: theme.border }]}>
+            <View key={m.label} accessible accessibilityLabel={`${m.label}: ${m.value}`} style={[styles.metric, { backgroundColor: theme.subtle }]}>
               <Text style={[styles.small, { color: theme.muted }]}>{m.label}</Text>
               <Text style={[styles.metricValue, { color: toneColor(theme, m.tone) }]}>{m.value}</Text>
             </View>
@@ -817,8 +993,8 @@ function HomeActionControls({ propertyId, actionId, controls, windowEnd, busy }:
       {controls.filter(c => offersCommand(c.command, windowEnd)).map(control => (
         <Pressable key={control.command} accessibilityRole="button" accessibilityLabel={control.label} accessibilityState={{ disabled }}
           disabled={disabled} onPress={() => void run(control.command)}
-          style={[styles.action, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.55 : 1 }]}>
-          <Text style={[styles.actionText, { color: theme.text }]}>{control.label}</Text>
+          style={[styles.action, { backgroundColor: theme.tint, opacity: disabled ? 0.55 : 1 }]}>
+          <Text style={[styles.actionText, { color: theme.onTint }]}>{control.label}</Text>
         </Pressable>
       ))}
       {outcome ? (
@@ -852,7 +1028,7 @@ export function PriorityListBlock({ block, ...props }: { block: Block<'PRIORITY_
               <Pressable key={filter.id} accessibilityRole="button" accessibilityState={{ selected: filter.active, disabled: !enabled }}
                 accessibilityLabel={`${filter.label}, ${filter.count}`} disabled={!enabled}
                 onPress={() => support.kind === 'ask' && props.onAsk(support.request)}
-                style={[styles.filter, { borderColor: filter.active ? theme.brand : theme.control, backgroundColor: filter.active ? theme.brand : theme.surface }]}>
+                style={[styles.filter, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
                 <Text style={[styles.small, styles.bold, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label} · {filter.count}</Text>
               </Pressable>
             );
@@ -912,12 +1088,12 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
       <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
       {current ? (
         <View style={styles.metrics}>
-          <View accessible accessibilityLabel={`Now ${Math.round(current.temperatureF)} degrees, feels like ${Math.round(current.apparentTemperatureF)}`} style={[styles.metric, { borderColor: theme.border }]}>
+          <View accessible accessibilityLabel={`Now ${Math.round(current.temperatureF)} degrees, feels like ${Math.round(current.apparentTemperatureF)}`} style={[styles.metric, { backgroundColor: theme.subtle }]}>
             <Text style={[styles.small, { color: theme.muted }]}>Now</Text>
             <Text style={[styles.metricValue, { color: theme.text }]}>{Math.round(current.temperatureF)}°F</Text>
             <Text style={[styles.small, { color: theme.muted }]}>Feels like {Math.round(current.apparentTemperatureF)}°F</Text>
           </View>
-          <View accessible accessibilityLabel={`Humidity ${Math.round(current.humidityPercent)} percent, wind ${Math.round(current.windSpeedMph)} miles per hour`} style={[styles.metric, { borderColor: theme.border }]}>
+          <View accessible accessibilityLabel={`Humidity ${Math.round(current.humidityPercent)} percent, wind ${Math.round(current.windSpeedMph)} miles per hour`} style={[styles.metric, { backgroundColor: theme.subtle }]}>
             <Text style={[styles.small, { color: theme.muted }]}>Humidity · Wind</Text>
             <Text style={[styles.metricValue, { color: theme.text }]}>{Math.round(current.humidityPercent)}%</Text>
             <Text style={[styles.small, { color: theme.muted }]}>{Math.round(current.windSpeedMph)} mph</Text>
@@ -976,41 +1152,69 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
 }
 
 const styles = StyleSheet.create({
+  summary: { gap: 8, paddingHorizontal: 4 },
+  headline: { ...HEADING, fontSize: 25, lineHeight: 32 },
+  note: { flexDirection: 'row', gap: 8, paddingHorizontal: 6 },
+  list: { gap: 14 },
+  listHead: { gap: 3, paddingHorizontal: 4 },
+  inset: { paddingHorizontal: 6 },
+  bleed: { marginHorizontal: -16, flexGrow: 0 },
+  filters: { gap: 8, paddingHorizontal: 16 },
+  rows: { borderRadius: 26, paddingHorizontal: 16, paddingVertical: 2 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tilesStacked: { flexDirection: 'column', flexWrap: 'nowrap' },
+  tile: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', borderRadius: 28 },
+  tileWide: { maxWidth: '100%', flexBasis: 'auto' },
+  tileArt: { borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  tileWords: { paddingHorizontal: 15, paddingTop: 11, paddingBottom: 14, gap: 1 },
+  hero: { borderRadius: 30, padding: 20, gap: 16, overflow: 'hidden' },
+  heroArt: { position: 'absolute', right: -14, top: -10, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  heroWords: { gap: 4, paddingRight: 110 },
+  heroTitle: { ...HEADING, fontSize: 23, lineHeight: 30 },
+  heroButton: { alignSelf: 'flex-start', minHeight: 46, borderRadius: 23, paddingHorizontal: 22, justifyContent: 'center' },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  sheetTitle: { ...HEADING, flex: 1, fontSize: 21, lineHeight: 28 },
+  sheetActions: { gap: 8 },
   journeyHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   fillRow: { flex: 1, gap: 2 },
-  moreButton: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  moreButton: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: TOUCH / 2, paddingHorizontal: 14 },
   rail: { gap: 8, paddingVertical: 2 },
-  railStep: { minWidth: 160, maxWidth: 220, borderWidth: 1, borderRadius: 10, padding: 8, gap: 2 },
-  notice: { borderWidth: 1, borderRadius: 10, padding: 10 },
+  railStep: { minWidth: 160, maxWidth: 220, borderWidth: 1, borderRadius: 18, padding: 12, gap: 2 },
+  notice: { borderWidth: 1, borderRadius: 18, padding: 12 },
   stack: { gap: 10 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  docTitle: { minHeight: TOUCH, justifyContent: 'center' },
   link: { textDecorationLine: 'underline' },
-  card: { borderWidth: 1, borderLeftWidth: 4, borderRadius: 12, padding: 14, gap: 8 },
-  heading: { fontSize: 18, fontWeight: '700' },
-  body: { fontSize: 16, lineHeight: 22 },
+  card: { borderRadius: 26, padding: 18, gap: 10 },
+  heading: { ...HEADING, fontSize: 18, lineHeight: 25 },
+  body: { fontSize: 16, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 19 },
   bold: { fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 13, fontWeight: '600' },
+  chip: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5, fontSize: 13, fontWeight: '600', overflow: 'hidden' },
   actions: { gap: 8, marginTop: 4 },
-  action: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center' },
+  action: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontSize: 16, fontWeight: '600' },
-  section: { gap: 6, marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: '700' },
-  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 4 },
-  rowTitle: { fontSize: 16, fontWeight: '600' },
-  rowActions: { gap: 6, marginTop: 2 },
+  section: { gap: 8, marginTop: 2 },
+  sectionTitle: { fontSize: 15, fontWeight: '600' },
+  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 11, gap: 8 },
+  firstRow: { borderTopWidth: 0 },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH },
+  rowWords: { flex: 1, gap: 2 },
+  pressed: { opacity: 0.6 },
+  rowTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  underWords: { paddingLeft: 54 },
   more: { minHeight: TOUCH, justifyContent: 'center' },
   evidence: { gap: 2 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  metric: { flexGrow: 1, flexBasis: '45%', borderWidth: 1, borderRadius: 10, padding: 10, gap: 2 },
-  metricValue: { fontSize: 20, fontWeight: '700' },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  metric: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, padding: 14, gap: 2 },
+  metricValue: { ...HEADING, fontSize: 21, lineHeight: 29 },
   fact: { gap: 1 },
-  timelineItem: { borderLeftWidth: 2, paddingLeft: 10, paddingVertical: 6, gap: 4 },
-  callout: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
+  timelineItem: { borderLeftWidth: 2, paddingLeft: 14, paddingVertical: 6, gap: 6 },
+  callout: { borderWidth: 1, borderRadius: 20, padding: 14, gap: 6 },
   gapSmall: { gap: 6 },
   track: { height: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 999 },
-  filter: { minHeight: TOUCH, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, justifyContent: 'center' },
+  filter: { minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, justifyContent: 'center' },
+  filterText: { fontSize: 15, fontWeight: '600' },
 });

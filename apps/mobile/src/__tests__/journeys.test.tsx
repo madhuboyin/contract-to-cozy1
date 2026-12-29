@@ -9,7 +9,7 @@ const decode = (raw: unknown) => decodeExecution(raw, Date.parse('2026-12-29T15:
 const show = async (raw: unknown, readInPlace?: jest.Mock) => {
   const answer = decode(raw);
   const onAsk = jest.fn();
-  const thread = <Thread header={null} homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+  const thread = <Thread homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
     turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />;
   await render(readInPlace ? <ReadInPlaceContext.Provider value={readInPlace}>{thread}</ReadInPlaceContext.Provider> : thread);
   return { onAsk };

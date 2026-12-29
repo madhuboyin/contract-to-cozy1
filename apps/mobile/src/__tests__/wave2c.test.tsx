@@ -10,7 +10,7 @@ const show = async (raw: unknown) => {
   const answer = decode(raw);
   expect(answer.unsupported.blockTypes).toEqual([]);
   const onAsk = jest.fn();
-  await render(<Thread header={null} homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+  await render(<Thread homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
     turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />);
   return { onAsk, answer };
 };

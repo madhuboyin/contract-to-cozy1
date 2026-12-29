@@ -21,6 +21,13 @@ describe.each([['light', light], ['dark', dark]] as const)('%s theme', (_, theme
   test('button text on the brand color reaches 4.5:1', () => {
     expect(ratio(theme.brandText, theme.brand)).toBeGreaterThanOrEqual(4.5);
   });
+  test('text on tinted buttons, tiles and the first-up card reaches 4.5:1', () => {
+    const pairs = [[theme.onTint, theme.tint], [theme.critical, theme.tint], [theme.heroText, theme.hero], [theme.heroMuted, theme.hero], [theme.hero, theme.heroText], ...theme.tints.map(t => [t.fg, t.bg])];
+    expect(pairs.filter(([fg, bg]) => ratio(fg, bg) < 4.5)).toEqual([]);
+  });
+  test('the greeting and home name reach 4.5:1 on the drawn sky', () => {
+    for (const sky of [theme.scene.skyTop, theme.scene.skyBottom]) expect(ratio(theme.text, sky)).toBeGreaterThanOrEqual(4.5);
+  });
   test.each(SURFACES)('input and button outlines on %s reach 3:1', bg => {
     expect(ratio(theme.control, theme[bg])).toBeGreaterThanOrEqual(3);
   });

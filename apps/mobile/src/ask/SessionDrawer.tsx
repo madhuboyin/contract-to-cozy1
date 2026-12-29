@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../ui/motion';
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../services';
-import { TOUCH, useTheme } from '../ui/theme';
+import { RoundButton } from '../ui/controls';
+import { Icon, iconFor, IconTile } from '../ui/Icon';
+import { Row } from '../ui/List';
+import { Sheet, useSheet } from '../ui/Sheet';
+import { HEADING, TOUCH, useTheme } from '../ui/theme';
 import type { AskRecentSessionSummary } from './contracts';
 
 interface Props {
@@ -17,7 +21,21 @@ interface Props {
   onActiveRemoved(): void;
 }
 
-/** Conversation history for the selected home, with pin, rename, archive and delete. */
+/** Newest first, as the server sent them: pinned, today, yesterday, then the rest. */
+export function groupSessions(sessions: AskRecentSessionSummary[], now = new Date()) {
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const today = day(now);
+  const yesterday = day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const titles = ['Pinned', 'Today', 'Yesterday', 'Earlier'];
+  const place = (s: AskRecentSessionSummary) => {
+    if (s.pinned) return 0;
+    const at = day(new Date(s.lastActiveAt));
+    return at >= today ? 1 : at === yesterday ? 2 : 3;
+  };
+  return titles.map((title, i) => ({ title, data: sessions.filter(s => place(s) === i) })).filter(section => section.data.length);
+}
+
+/** Conversation history for the selected home, with search, pin, rename, archive and delete. */
 export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, onOpen, onNew, onActiveRemoved }: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
@@ -25,9 +43,13 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const [sessions, setSessions] = useState<AskRecentSessionSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<AskRecentSessionSummary | null>(null);
+  const menu = useSheet();
+  const [typed, setTyped] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => { const timer = setTimeout(() => setQuery(typed.trim()), typed.trim() ? 300 : 0); return () => clearTimeout(timer); }, [typed]);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
-  // Bumped whenever the home or the archive filter changes: a response for an earlier one is ignored.
+  // Bumped whenever the home, the search or the archive filter changes: a response for an earlier one is ignored.
   const generation = useRef(0);
   // The cursor whose page is being fetched; stops onEndReached from requesting the same page twice.
   const pageInFlight = useRef<string | null>(null);
@@ -45,10 +67,10 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
     setMenuFor(null);
     setRenaming(null);
     setStatus('loading');
-  }, [propertyId, archived]);
+  }, [propertyId, archived, query]);
 
-  // The archive filter belongs to the home it was chosen for.
-  useEffect(() => { setArchived(false); }, [propertyId]);
+  // The archive filter and the search belong to the home they were chosen for.
+  useEffect(() => { setArchived(false); setTyped(''); setQuery(''); }, [propertyId]);
 
   const load = useCallback(async (next?: string) => {
     const gen = generation.current;
@@ -59,9 +81,9 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
       setStatus('loading');
     }
     try {
-      const page = await api.ask.recentSessions(propertyId, { cursor: next, archived });
+      const page = query ? await api.ask.searchSessions(propertyId, query, next) : await api.ask.recentSessions(propertyId, { cursor: next, archived });
       if (gen !== generation.current) return;
-      const pinned = !next && !archived ? page.pinned ?? [] : [];
+      const pinned = !next && !archived && !query ? page.pinned ?? [] : [];
       setSessions(current => {
         const merged = [...(next ? current : []), ...pinned, ...page.items];
         return merged.filter((s, i) => merged.findIndex(o => o.sessionId === s.sessionId) === i);
@@ -73,7 +95,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
     } finally {
       if (next && pageInFlight.current === next) pageInFlight.current = null;
     }
-  }, [propertyId, archived]);
+  }, [propertyId, archived, query]);
 
   useEffect(() => { if (visible) void load(); }, [visible, load]);
 
@@ -100,36 +122,50 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
       { text: 'Delete', style: 'destructive', onPress: () => void act(session, 'delete') },
     ]);
 
+  const choose = (session: AskRecentSessionSummary) => { setMenuFor(session); menu.open(); };
+  const sections = groupSessions(sessions);
   return (
     <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose} presentationStyle="pageSheet">
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]}>
         <View style={styles.header}>
+          <RoundButton icon="close" label="Done" onPress={onClose} />
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Conversations</Text>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.headerButton}>
-            <Text style={[styles.link, { color: theme.brand }]}>Done</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="New conversation" onPress={() => { onNew(); onClose(); }} style={[styles.new, { backgroundColor: theme.brand }]}>
+            <Icon name="edit" color={theme.brandText} />
           </Pressable>
         </View>
-        <View style={styles.tabs}>
-          <Pressable accessibilityRole="button" onPress={() => { onNew(); onClose(); }} style={[styles.chip, { borderColor: theme.control }]}>
-            <Text style={[styles.chipText, { color: theme.text }]}>New conversation</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: archived }} onPress={() => setArchived(a => !a)}
-            style={[styles.chip, { borderColor: theme.control, backgroundColor: archived ? theme.subtle : 'transparent' }]}>
-            <Text style={[styles.chipText, { color: theme.text }]}>{archived ? 'Showing archived' : 'Show archived'}</Text>
-          </Pressable>
+        <View style={[styles.search, { backgroundColor: theme.subtle }]}>
+          <Icon name="search" size={20} color={theme.muted} />
+          <TextInput accessibilityLabel="Search conversations" placeholder="Search conversations" placeholderTextColor={theme.muted} value={typed} onChangeText={setTyped}
+            maxLength={120} returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" style={[styles.searchInput, { color: theme.text }]} />
         </View>
         {status === 'error' ? (
           <Pressable accessibilityRole="button" onPress={() => void load()} style={styles.empty}>
             <Text style={[styles.body, { color: theme.text }]}>Couldn’t load your conversations. Tap to try again.</Text>
           </Pressable>
         ) : null}
-        <FlatList
-          data={sessions}
+        {status === 'loading' && !sessions.length ? <ActivityIndicator accessibilityLabel="Loading conversations" color={theme.brand} style={styles.empty} /> : null}
+        <SectionList
+          sections={sections}
           keyExtractor={item => item.sessionId}
+          stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.list}
           onEndReached={() => { if (cursor) void load(cursor); }}
-          ListEmptyComponent={status === 'ready' ? <Text style={[styles.empty, styles.body, { color: theme.muted }]}>{archived ? 'No archived conversations.' : 'No conversations yet.'}</Text> : undefined}
-          renderItem={({ item }) => (
-            <View style={[styles.row, { borderColor: theme.border }]}>
+          ListEmptyComponent={status === 'ready' ? (
+            <Text style={[styles.empty, styles.body, { color: theme.muted }]}>{query ? 'No conversations match.' : archived ? 'No archived conversations.' : 'No conversations yet.'}</Text>
+          ) : undefined}
+          ListFooterComponent={query ? undefined : (
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: archived }} onPress={() => setArchived(a => !a)} style={styles.archived}>
+              <Text style={[styles.link, { color: theme.brand }]}>{archived ? 'Back to all conversations' : 'Show archived'}</Text>
+            </Pressable>
+          )}
+          renderSectionHeader={({ section }) => (
+            <Text accessibilityRole="header" style={[styles.section, { color: theme.muted }]}>{archived ? 'Archived · ' : ''}{section.title}</Text>
+          )}
+          renderItem={({ item, index, section }) => (
+            <View style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border },
+              index === 0 && styles.first, index === section.data.length - 1 && styles.last]}>
               {renaming?.id === item.sessionId ? (
                 <View style={styles.rename}>
                   <TextInput
@@ -141,66 +177,72 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
                     style={[styles.input, { color: theme.text, borderColor: theme.control }]}
                   />
                   <Pressable accessibilityRole="button" disabled={!renaming.title.trim()}
-                    onPress={() => { const title = renaming.title.trim(); setRenaming(null); void act(item, { title }); }} style={styles.headerButton}>
+                    onPress={() => { const title = renaming.title.trim(); setRenaming(null); void act(item, { title }); }} style={styles.save}>
                     <Text style={[styles.link, { color: theme.brand }]}>Save</Text>
                   </Pressable>
                 </View>
               ) : (
-                <Pressable accessibilityRole="button" accessibilityHint="Opens this conversation" onPress={() => { onOpen(item.sessionId); onClose(); }}
-                  onLongPress={() => setMenuFor(item.sessionId)} style={styles.rowMain}>
-                  <Text numberOfLines={2} style={[styles.body, styles.bold, { color: theme.text }]}>{item.pinned ? '📌 ' : ''}{item.title}</Text>
-                  <Text style={[styles.small, { color: theme.muted }]}>
-                    {new Date(item.lastActiveAt).toLocaleDateString()} · {item.executionCount} {item.executionCount === 1 ? 'question' : 'questions'}
-                  </Text>
-                </Pressable>
+                <>
+                  <Pressable accessibilityRole="button" accessibilityHint="Opens this conversation" onPress={() => { onOpen(item.sessionId); onClose(); }}
+                    onLongPress={() => choose(item)} style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
+                    <IconTile name={iconFor(item.title)} />
+                    <View style={styles.words}>
+                      <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>{item.title}</Text>
+                      <Text style={[styles.small, { color: theme.muted }]}>
+                        {section.title === 'Today' || section.title === 'Yesterday' ? '' : new Date(item.lastActiveAt).toLocaleDateString() + ' · '}{item.executionCount} {item.executionCount === 1 ? 'question' : 'questions'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={'More options for ' + item.title} onPress={() => choose(item)} style={styles.more}>
+                    <Icon name="more" color={theme.muted} />
+                  </Pressable>
+                </>
               )}
-              <Pressable accessibilityRole="button" accessibilityLabel={'More options for ' + item.title}
-                onPress={() => setMenuFor(m => (m === item.sessionId ? null : item.sessionId))} style={styles.more}>
-                <Text style={[styles.title, { color: theme.text }]}>⋯</Text>
-              </Pressable>
-              {menuFor === item.sessionId ? (
-                <View style={styles.menu}>
-                  {!archived ? <MenuItem label={item.pinned ? 'Unpin' : 'Pin'} onPress={() => void act(item, { pinned: !item.pinned })} /> : null}
-                  <MenuItem label="Rename" onPress={() => { setMenuFor(null); setRenaming({ id: item.sessionId, title: item.title }); }} />
-                  <MenuItem label={archived ? 'Unarchive' : 'Archive'} onPress={() => void act(item, { archived: !archived })} />
-                  <MenuItem label="Delete" destructive onPress={() => confirmDelete(item)} />
-                </View>
-              ) : null}
             </View>
           )}
         />
+        <Sheet sheet={menu} label="Conversation options">
+          {menuFor ? (
+            <>
+              <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, styles.menuTitle, { color: theme.text }]}>{menuFor.title}</Text>
+              <View>
+                {!archived ? <Row icon="pin" label={menuFor.pinned ? 'Unpin' : 'Pin'} onPress={() => { menu.close(); void act(menuFor, { pinned: !menuFor.pinned }); }} /> : null}
+                <Row icon="edit" label="Rename" onPress={() => menu.close(() => setRenaming({ id: menuFor.sessionId, title: menuFor.title }))} />
+                <Row icon="archive" label={archived ? 'Unarchive' : 'Archive'} onPress={() => { menu.close(); void act(menuFor, { archived: !archived }); }} />
+                <Row icon="trash" label="Delete" danger onPress={() => menu.close(() => confirmDelete(menuFor))} />
+              </View>
+            </>
+          ) : null}
+        </Sheet>
       </SafeAreaView>
     </Modal>
   );
 }
 
-function MenuItem({ label, onPress, destructive }: { label: string; onPress(): void; destructive?: boolean }) {
-  const theme = useTheme();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.menuItem, { borderColor: theme.control }]}>
-      <Text style={[styles.body, { color: destructive ? theme.critical : theme.text }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
-  headerButton: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center', alignItems: 'center' },
-  title: { fontSize: 22, fontWeight: '700' },
-  link: { fontSize: 17, fontWeight: '600' },
-  tabs: { flexDirection: 'row', gap: 8, padding: 16, flexWrap: 'wrap' },
-  chip: { minHeight: TOUCH, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, justifyContent: 'center' },
-  chipText: { fontSize: 15, fontWeight: '600' },
-  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 6, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  rowMain: { flex: 1, minHeight: TOUCH, justifyContent: 'center', gap: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14 },
+  title: { ...HEADING, flex: 1, textAlign: 'center', fontSize: 18, lineHeight: 25 },
+  menuTitle: { textAlign: 'left', fontSize: 20, lineHeight: 28 },
+  new: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 24, paddingHorizontal: 16, marginHorizontal: 16, marginTop: 14 },
+  searchInput: { flex: 1, minHeight: 48, fontSize: 16 },
+  list: { paddingHorizontal: 16, paddingBottom: 28 },
+  section: { fontSize: 15, fontWeight: '600', paddingHorizontal: 6, paddingTop: 20, paddingBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  first: { borderTopWidth: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  last: { borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  pressed: { opacity: 0.6 },
+  words: { flex: 1, gap: 1 },
+  name: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
   more: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  menu: { width: '100%', gap: 6, paddingBottom: 8 },
-  menuItem: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  archived: { minHeight: TOUCH, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
   rename: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  save: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center', alignItems: 'center', paddingRight: 10 },
+  input: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
+  link: { fontSize: 16, fontWeight: '600' },
   body: { fontSize: 16, lineHeight: 22 },
-  bold: { fontWeight: '600' },
   small: { fontSize: 14 },
-  empty: { padding: 16 },
+  empty: { padding: 20, textAlign: 'center' },
 });

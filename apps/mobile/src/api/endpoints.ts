@@ -134,6 +134,9 @@ export function createEndpoints(http: Http) {
         if (options.archived) q.set('view', 'archived');
         return get<AskRecentSessionPage>(`/api/ask/sessions/recent?${q.toString()}`);
       },
+      /** Conversations of this home whose title or questions match. */
+      searchSessions: async (propertyId: string, query: string, cursor?: string) =>
+        (await http.request<AskRecentSessionPage>('/api/ask/sessions/search', { method: 'POST', body: { propertyId, query, ...(cursor ? { cursor } : {}) } })).data,
       session: (sessionId: string) =>
         get<{ executions: AskExecutionResponse[] }>(`/api/ask/sessions/${enc(sessionId)}`),
       updateSession: async (sessionId: string, update: { title: string } | { pinned: boolean } | { archived: boolean }) =>

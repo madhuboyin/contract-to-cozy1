@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
-import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, approxParts, approxText, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
   needsSensitiveConsent, saveLabelOf,
@@ -446,7 +446,7 @@ function EditorCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
 
 const styles = StyleSheet.create({
   eyebrow: { fontSize: 13, fontWeight: '700' },
-  title: { fontSize: 17, fontWeight: '700' },
+  title: { ...HEADING, fontSize: 17, lineHeight: 23 },
   section: { fontSize: 16, fontWeight: '700' },
   sectionHeader: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   small: { fontSize: 15, lineHeight: 21 },
@@ -456,8 +456,8 @@ const styles = StyleSheet.create({
   field: { gap: 6, paddingVertical: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
-  input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center' },
+  input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

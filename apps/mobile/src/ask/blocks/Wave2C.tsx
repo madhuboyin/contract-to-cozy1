@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { Actions, Card, Fact, Heading, ItemActions, type Block, type BlockProps } from './Blocks';
 import {
   CHART, RATE_HISTORY_CHART_ID, RATE_VIEWS, SCENARIO_DIRECTION, chartFormat, chartGeometry, chartSummary, codeText, collectionNote,
@@ -183,7 +183,7 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
           {RATE_VIEWS.map(([value, label]) => (
             <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: view === value }} accessibilityLabel={label}
               onPress={() => { setView(value); setActive(null); }}
-              style={[styles.toggle, { borderColor: theme.control, backgroundColor: view === value ? theme.brand : theme.surface }]}>
+              style={[styles.toggle, { backgroundColor: view === value ? theme.brand : theme.subtle }]}>
               <Text style={[styles.small, styles.bold, { color: view === value ? theme.brandText : theme.text }]}>{label}</Text>
             </Pressable>
           ))}
@@ -346,14 +346,14 @@ export function InsightBoardBlock({ block, ...props }: { block: Block<'INSIGHT_B
             });
           })() : null}
           {section.layout === 'CARDS' ? section.items.map(item => (
-            <View key={item.id} style={[styles.insightCard, { borderColor: theme.border, borderLeftColor: toneOr(theme, item.badge?.tone, theme.border), backgroundColor: theme.subtle }]}>
+            <View key={item.id} style={[styles.insightCard, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
               <View style={styles.inline}><Text style={[styles.body, styles.bold, styles.grow, { color: theme.text }]}>{item.title}</Text><Badge item={item} theme={theme} /></View>
               {item.detail ? <Text style={[styles.small, { color: theme.muted }]}>{item.detail}</Text> : null}
               <ItemActions actions={item.actions} item={{ id: item.id, entityType: item.entityType }} {...props} />
             </View>
           )) : null}
           {section.layout === 'STEPS' ? section.items.map((item, index) => (
-            <View key={item.id} style={[styles.insightCard, styles.stepRow, { borderColor: theme.border, borderLeftColor: theme.border }]}>
+            <View key={item.id} style={[styles.insightCard, styles.stepRow, { borderColor: theme.border }]}>
               <Text style={[styles.stepNumber, { backgroundColor: theme.brand, color: theme.brandText }]} accessibilityLabel={`Step ${index + 1}`}>{index + 1}</Text>
               <View style={[styles.grow, styles.gapSmall]}>
                 <View style={styles.inline}><Text style={[styles.body, styles.bold, styles.grow, { color: theme.text }]}>{item.title}</Text><Badge item={item} theme={theme} /></View>
@@ -379,10 +379,10 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 13, fontWeight: '600', alignSelf: 'flex-start' },
   lead: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, fontSize: 11, fontWeight: '700' },
-  callout: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
+  callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
   strip: { gap: 10, paddingVertical: 2, paddingRight: 4 },
-  option: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
-  optionTitle: { fontSize: 17, fontWeight: '700' },
+  option: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 8 },
+  optionTitle: { ...HEADING, fontSize: 17, lineHeight: 23 },
   attribute: { gap: 1 },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 4 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   scale: { flexDirection: 'row', justifyContent: 'space-between' },
   gapSmall: { gap: 6 },
   chart: { width: '100%', borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  toggle: { minHeight: TOUCH, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, justifyContent: 'center' },
+  toggle: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   swatch: { width: 14, height: 3, borderRadius: 2 },
   more: { minHeight: TOUCH, justifyContent: 'center' },
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   barTrack: { height: 10, borderRadius: 999, overflow: 'hidden' },
   barHigh: { height: '100%', borderRadius: 999, borderWidth: 1, overflow: 'hidden' },
   barLow: { height: '100%', borderRadius: 999 },
-  insightCard: { borderWidth: 1, borderLeftWidth: 4, borderRadius: 10, padding: 10, gap: 4 },
+  insightCard: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
   stepRow: { flexDirection: 'row', gap: 10 },
   stepNumber: { width: 28, height: 28, borderRadius: 14, textAlign: 'center', lineHeight: 28, fontWeight: '700', overflow: 'hidden' },
 });
