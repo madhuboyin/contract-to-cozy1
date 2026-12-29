@@ -1,6 +1,6 @@
 import { ApiError } from '../api/errors';
 import type { Endpoints } from '../api/endpoints';
-import { checkUpload, runIntakeStep, uploadIntake, type StepInput, type UploadInput } from '../intake/intakeFlow';
+import { checkStep, checkUpload, resendStep, resendUpload, runIntakeStep, uploadIntake, type StepInput, type UploadInput } from '../intake/intakeFlow';
 import { review, reviewAccepted, uploaded } from './fixtures/intake';
 
 const REV = 'b'.repeat(64);
@@ -13,7 +13,7 @@ const deps = (over: Partial<Record<keyof Deps, unknown>>): Deps => ({
 
 const file = { uri: 'file:///w.pdf', mimeType: 'application/pdf' as const, name: 'w.pdf', size: 2000, temporary: false };
 const upload: UploadInput = { propertyId: 'p1', file, sensitivity: 'STANDARD', operationId: 'op-u' };
-const step: StepInput = { propertyId: 'p1', recordId: 'r1', step: { path: 'candidates/c1/review', method: 'POST' }, body: { action: 'CONFIRM' }, operationId: 'op-s' };
+const step: StepInput = { propertyId: 'p1', recordId: 'r1', step: { path: 'candidates/c1/review', method: 'POST' }, body: { action: 'CONFIRM' }, operationId: 'op-s', expectedRevision: REV };
 
 // React Native's FormData keeps each appended part (a file is a { uri, name, type } descriptor); jsdom's would stringify it.
 class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
@@ -40,19 +40,21 @@ test('a lost upload response is looked up and the kept file opened, never upload
   expect(d.view).toHaveBeenCalledWith('p1', 'r9');
 });
 
-test('an upload that never arrived is sent once more under the same operation', async () => {
+test('an upload with no record of it is unresolved; an explicit retry reuses the same operation', async () => {
   const d = deps({ operation: jest.fn(async () => { throw new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'); }) });
-  expect(await checkUpload(d, upload)).toMatchObject({ kind: 'view' });
+  expect(await checkUpload(d, upload)).toEqual({ kind: 'unresolved' });
+  expect(d.upload).not.toHaveBeenCalled();
+  expect(await resendUpload(d, upload)).toMatchObject({ kind: 'view' });
   expect(JSON.parse(formFields((d.upload as jest.Mock).mock.calls[0][1]).mobileRecovery as string).operationId).toBe('op-u');
 });
 
-test('an upload still unknown after one resend stays pending (no loop)', async () => {
+test('a lost upload is never sent again on its own', async () => {
   const d = deps({
     upload: jest.fn(async () => { throw new ApiError('Network', 'NETWORK'); }),
     operation: jest.fn(async () => { throw new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'); }),
   });
-  expect(await uploadIntake(d, upload)).toEqual({ kind: 'pending' });
-  expect(d.upload).toHaveBeenCalledTimes(2);
+  expect(await uploadIntake(d, upload)).toEqual({ kind: 'unresolved' });
+  expect(d.upload).toHaveBeenCalledTimes(1);
 });
 
 test('the same file again opens the kept record where it was left', async () => {
@@ -68,7 +70,7 @@ test('a refused upload shows our own sentence for its code', async () => {
   expect(await uploadIntake(d, upload)).toEqual({ kind: 'failed', message: 'This file was blocked because it may be harmful. It was not added.' });
 });
 
-test('a step names the file’s revision and the operation ID', async () => {
+test('a step names the reviewed revision and the operation ID', async () => {
   const d = deps({});
   expect(await runIntakeStep(d, step)).toMatchObject({ kind: 'view', view: { candidates: [{ reviewStatus: 'CONFIRMED' }, expect.anything()] } });
   expect(d.step).toHaveBeenCalledWith('p1', 'r1', step.step, { action: 'CONFIRM' }, { version: 1, operationId: 'op-s', expectedRevision: REV });
@@ -80,17 +82,20 @@ test('a step from a stale screen is refused and the fresh view shown', async () 
   expect(d.step).toHaveBeenCalledTimes(1);
 });
 
-test('a lost step is resent once with the same ID and revision when it never arrived', async () => {
+test('a lost step with no record of it is unresolved; only an explicit retry resends it, unchanged', async () => {
   let calls = 0;
   const d = deps({
     step: jest.fn(async () => { calls += 1; if (calls === 1) throw new ApiError('Network', 'NETWORK'); return { status: 200, data: reviewAccepted }; }),
     operation: jest.fn(async () => { throw new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'); }),
   });
-  expect(await runIntakeStep(d, step)).toMatchObject({ kind: 'view' });
+  expect(await runIntakeStep(d, step)).toEqual({ kind: 'unresolved' });
+  expect(await checkStep(d, step)).toEqual({ kind: 'unresolved' });
+  expect(d.step).toHaveBeenCalledTimes(1);
+  expect(await resendStep(d, step)).toMatchObject({ kind: 'view' });
   const calls_ = (d.step as jest.Mock).mock.calls;
   expect(calls_).toHaveLength(2);
   expect(calls_[0]).toEqual(calls_[1]);
-  expect(d.revision).toHaveBeenCalledTimes(1);
+  expect(d.revision).not.toHaveBeenCalled();
 });
 
 test('a duplicate step (202 ACCEPTED) reloads the view instead of acting again', async () => {
@@ -111,7 +116,6 @@ test('a 4xx refusal uses the known sentence and never raw server text for 5xx', 
 });
 
 test('a removed file is reported as gone', async () => {
-  const d = deps({ revision: jest.fn(async () => { throw new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'); }) });
+  const d = deps({ step: jest.fn(async () => { throw new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'); }) });
   expect(await runIntakeStep(d, step)).toEqual({ kind: 'gone' });
-  expect(d.step).not.toHaveBeenCalled();
 });

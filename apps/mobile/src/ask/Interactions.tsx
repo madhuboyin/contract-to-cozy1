@@ -9,14 +9,20 @@ import type { DecodedAnswer } from './decode';
 export type TurnWork =
   | { state: 'working' }
   | { state: 'pending' }
+  /** A lookup could not establish the outcome. Only the person can send the same request again. */
+  | { state: 'unresolved' }
   | { state: 'error'; message: string };
+
+/** While an action is in flight or its outcome is unknown, no other action on the answer is offered. */
+export const isBusy = (work?: TurnWork) => !!work && work.state !== 'error';
 
 export interface InteractionProps {
   answer: DecodedAnswer;
   work?: TurnWork;
   homes: Array<{ id: string; label: string }>;
   onAct(action: ExecutionAction, body: Record<string, unknown>): void;
-  onCheckAgain(): void;
+  /** Look the outcome up, or (`resend`) send the same request again after it could not be established. */
+  onCheckAgain(resend?: boolean): void;
 }
 
 type EditableField = AskConfirmation['editableFields'][number];
@@ -72,23 +78,29 @@ export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint 
   );
 }
 
-export function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onCheckAgain(): void; theme: Theme }) {
+export function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onCheckAgain(resend?: boolean): void; theme: Theme }) {
   if (!work) return null;
   if (work.state === 'working') return <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>Working…</Text>;
   if (work.state === 'error') return <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{work.message}</Text>;
+  const unresolved = work.state === 'unresolved';
   return (
     <View style={styles.gap}>
       <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
-        We lost the connection before hearing back. Checking picks up the result and won’t apply it twice.
+        {unresolved
+          ? 'We couldn’t confirm whether that went through. Check again, or try again: trying again reuses the same request, so it can’t be applied twice.'
+          : 'We lost the connection before hearing back. Checking picks up the result and won’t apply it twice.'}
       </Text>
-      <Btn theme={theme} label="Check again" onPress={onCheckAgain} />
+      <View style={styles.row}>
+        <Btn theme={theme} label="Check again" onPress={() => onCheckAgain()} />
+        {unresolved ? <Btn theme={theme} label="Try again" hint="Sends the same request again; it can’t be applied twice" onPress={() => onCheckAgain(true)} /> : null}
+      </View>
     </View>
   );
 }
 
 export function PropertySelectionCard({ homes, work, onAct, onCheckAgain }: InteractionProps) {
   const theme = useTheme();
-  const busy = work?.state === 'working' || work?.state === 'pending';
+  const busy = isBusy(work);
   if (!homes.length) return null;
   return (
     <Panel theme={theme} label="Select a home">
@@ -104,7 +116,7 @@ export function PropertySelectionCard({ homes, work, onAct, onCheckAgain }: Inte
 export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: InteractionProps & { clarification: NonNullable<DecodedAnswer['clarification']> }) {
   const theme = useTheme();
   const [answer, setAnswer] = useState('');
-  const busy = work?.state === 'working' || work?.state === 'pending';
+  const busy = isBusy(work);
   const isExpired = expired(clarification.expiresAt);
   const choose = (option?: { operationId: string; optionId?: string }) => {
     if (busy || isExpired || (!option && !answer.trim())) return;
@@ -186,7 +198,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
   // A required field with no value yet opens straight into editing, as on the web.
   const [editingKey, setEditingKey] = useState<string | null>(editable.find(f => !f.optional && !f.value)?.key ?? null);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(editable.map(f => [f.key, f.value])));
-  const busy = work?.state === 'working' || work?.state === 'pending';
+  const busy = isBusy(work);
   const isExpired = expired(confirmation.expiresAt);
   const needsConsent = EXPLICIT_CONSENT.test(`${confirmation.confirmLabel} ${confirmation.title}`);
   const destructive = /^delete\b/i.test(confirmation.confirmLabel);
@@ -254,7 +266,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
  */
 export function PendingOutcomeCard({ confirmation, work, onAct, onCheckAgain }: InteractionProps & { confirmation: AskConfirmation }) {
   const theme = useTheme();
-  const busy = work?.state === 'working' || work?.state === 'pending';
+  const busy = isBusy(work);
   return (
     <Panel theme={theme} label="Outcome not yet known">
       <Text style={[styles.eyebrow, { color: theme.caution }]}>Outcome not yet known</Text>

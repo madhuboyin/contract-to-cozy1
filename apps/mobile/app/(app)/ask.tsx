@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Composer } from '../../src/ask/Composer';
 import { FrontPorch } from '../../src/ask/FrontPorch';
+import { RecoveryNotices } from '../../src/ask/RecoveryNotices';
 import { SessionDrawer } from '../../src/ask/SessionDrawer';
 import { Thread } from '../../src/ask/Thread';
 import { UploadHomeContext } from '../../src/ask/UploadHome';
@@ -13,9 +14,11 @@ import { useConversation } from '../../src/ask/useConversation';
 import { useAuth } from '../../src/auth/AuthProvider';
 import { IntakeContext } from '../../src/intake/IntakeContext';
 import { IntakeSheet } from '../../src/intake/IntakeSheet';
+import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
 import type { IntakeKind } from '../../src/intake/useIntake';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { Body, Button, Screen } from '../../src/ui/controls';
+import { useRecoveryNotices } from '../../src/state/useRecoveryNotices';
 import { TOUCH, useTheme } from '../../src/ui/theme';
 
 /** The single Ask surface: no tabs, no WebView, no links out to desktop pages. */
@@ -23,10 +26,14 @@ export default function Ask() {
   const theme = useTheme();
   const { user } = useAuth();
   const homes = useHomes();
-  const conversation = useConversation(homes.selected?.id ?? null);
+  const accountId = user?.id ?? null;
+  const conversation = useConversation(homes.selected?.id ?? null, accountId);
+  const recovery = useRecoveryNotices(accountId, homes.selected?.id ?? null);
   const [drawer, setDrawer] = useState(false);
   // undefined: closed; null: open with no preset kind.
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
+  // The kept file a recovered step or upload reopens.
+  const [resumeRecordId, setResumeRecordId] = useState<string | null>(null);
 
   if (homes.status === 'loading') {
     return <View style={[styles.center, { backgroundColor: theme.background }]}><ActivityIndicator color={theme.brand} /></View>;
@@ -61,6 +68,17 @@ export default function Ask() {
           </Pressable>
         </View>
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
+        <RecoveryNotices notices={recovery.notices} onDismiss={id => void recovery.dismiss(id)}
+          onOpen={(target, operationId) => {
+            if (target.kind === 'conversation') {
+              // Kept until the conversation is on screen, so a failed load can be tried again.
+              void conversation.openSession(target.sessionId).then(() => recovery.dismiss(operationId)).catch(() => undefined);
+              return;
+            }
+            if (target.kind === 'file') { setResumeRecordId(target.recordId); setIntake(null); }
+            else void conversation.send(ORIGINAL_QUESTION);
+            void recovery.dismiss(operationId);
+          }} />
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home.id}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
@@ -75,7 +93,7 @@ export default function Ask() {
             onCheckAgain={turn => void conversation.checkAgain(turn)}
             onRetry={q => void conversation.send(q)}
             onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
-            onCheckAgainAction={turnId => void conversation.checkAgainAction(turnId)}
+            onCheckAgainAction={(turnId, resend) => void conversation.checkAgainAction(turnId, resend)}
           />
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
@@ -91,13 +109,18 @@ export default function Ask() {
           attached={conversation.attached}
           onDetach={id => void conversation.detach(id)}
           uploadError={conversation.uploadError}
+          uploadState={conversation.uploadState}
+          onCheckUpload={() => void conversation.checkUpload()}
+          onRetryUpload={() => void conversation.retryUpload()}
         />
       </KeyboardAvoidingView>
       <IntakeSheet
         open={intake !== undefined}
         propertyId={home.id}
         presetKind={intake ?? undefined}
-        onClose={() => setIntake(undefined)}
+        onClose={() => { setIntake(undefined); setResumeRecordId(null); }}
+        accountId={accountId}
+        resumeRecordId={resumeRecordId}
         onAsk={question => void conversation.send(question)}
       />
       <SessionDrawer

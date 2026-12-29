@@ -21,6 +21,10 @@ export interface IntakeSheetProps {
   onClose(): void;
   /** Asks about what was added, as the next turn of the conversation behind the sheet (the sheet closes first). */
   onAsk(question: string): void;
+  /** The signed-in account, so a step in flight is kept on the device until its outcome is known. */
+  accountId?: string | null;
+  /** Opens this kept file where it was left (a step recovered after the app was closed). */
+  resumeRecordId?: string | null;
 }
 
 function Btn({ label, onPress, disabled, primary, theme, hint }: { label: string; onPress(): void; disabled?: boolean; primary?: boolean; theme: Theme; hint?: string }) {
@@ -339,9 +343,18 @@ function Provenance({ view, onOriginal, theme }: { view: AskIntakeView; onOrigin
 }
 
 /** Add a file to the home (web AskIntakeDialog): kept first, read only with consent, reviewed detail by detail, then added. */
-export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk }: IntakeSheetProps) {
+export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, accountId = null, resumeRecordId = null }: IntakeSheetProps) {
   const theme = useTheme();
-  const intake = useIntake(propertyId, open);
+  const intake = useIntake(propertyId, open, accountId);
+  const { resume } = intake;
+  // Once per opening: a file removed or finished afterwards is not reopened.
+  const resumed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { resumed.current = null; return; }
+    if (!resumeRecordId || resumed.current === resumeRecordId) return;
+    resumed.current = resumeRecordId;
+    void resume(resumeRecordId);
+  }, [open, resumeRecordId, resume]);
   const { view, config, busy } = intake;
   const [kept, setKept] = useState(false);
   const labelScan = presetKind === 'APPLIANCE_LABEL';
@@ -438,6 +451,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk }: In
             {body}
             {intake.error ? <Text accessibilityRole="alert" style={[styles.small, { color: intake.pending ? theme.text : theme.critical }]}>{intake.error}</Text> : null}
             {intake.pending ? <Btn theme={theme} label="Check again" disabled={Boolean(busy)} onPress={() => void intake.checkAgain()} /> : null}
+            {intake.unresolved ? <Btn theme={theme} label="Try again" hint="Sends the same request again; it can’t happen twice" disabled={Boolean(busy)} onPress={() => void intake.tryAgain()} /> : null}
             {view && view.state !== 'DISCARDED' && !kept ? <Provenance theme={theme} view={view} onOriginal={() => askAbout(ORIGINAL_QUESTION)} /> : null}
           </View>
         </ScrollView>

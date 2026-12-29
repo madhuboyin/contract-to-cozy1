@@ -15,6 +15,13 @@ export type IntakeStep =
   | { path: `candidates/${string}/review`; method: 'POST' }
   | { path: 'label'; method: 'PATCH' };
 
+/** POST /api/properties/:propertyId/home-actions/:actionId/commands (HomeActionCommandSchema), as far as Ask uses it. */
+export interface HomeActionCommandInput {
+  command: 'ACKNOWLEDGE' | 'DEFER' | 'SNOOZE';
+  nextTriggerAt: string | null;
+  consequenceAcknowledged: boolean;
+}
+
 /** GET /api/ask/intake/config (askIntake.controller): what the file intake accepts and says about itself. */
 export interface IntakeConfig {
   contractVersion: string;
@@ -168,6 +175,12 @@ export function createEndpoints(http: Http) {
       get: (monitorId: string) => get<{ id: string; status: 'ACTIVE' | 'PAUSED' | 'STOPPED' }>(`/api/ask/monitors/${enc(monitorId)}`),
       update: async (monitorId: string, action: 'PAUSE' | 'RESUME' | 'STOP') =>
         (await http.request<{ id: string; status: 'ACTIVE' | 'PAUSED' | 'STOPPED' }>(`/api/ask/monitors/${enc(monitorId)}`, { method: 'PATCH', body: { action } })).data,
+    },
+    /** Ranked home actions (the PRIORITY_LIST block). Not an Ask route, so it has no recovery envelope. */
+    homeActions: {
+      command: async (propertyId: string, actionId: string, input: HomeActionCommandInput) =>
+        (await http.request<{ actionId: string; command: string; state: string; nextTriggerAt?: string | null }>(
+          `/api/properties/${enc(propertyId)}/home-actions/${enc(actionId)}/commands`, { method: 'POST', body: input })).data,
     },
     intake: {
       config: () => get<IntakeConfig>('/api/ask/intake/config'),

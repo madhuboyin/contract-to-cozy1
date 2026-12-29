@@ -300,7 +300,7 @@ contract-to-cozy/
   - *Differences from the web.* The web keeps the opened journey in the result's view state across a reload; mobile does not keep it, and a reopened conversation shows the list. The web layout leaves out the SECONDARY "add a missing detail" actions; mobile shows them with the current step.
   - *No backend change.* Fixtures `journeyList` and `journeyWorkspace` are validated by `mobileAskFixtures.test.js` (25/25).
   - *Evidence.* 193 Jest tests (`journeys.test.tsx` 5, two more in `conversation.test.tsx`), plus `tsc`, `expo install --check` and the iOS and Android bundles. Nothing has run against a real backend or a device.
-- *Wave 2B status.* The planned slices are all built. Dismiss/remind-later is still open.
+- *Wave 2B status.* The planned slices are all built. Acknowledge/remind-later shipped with the Phase 2 review fixes below.
 - *Wave 2C (2026-12-29): comparisons, charts and lifespan.* These five blocks follow their web renderers. The cards are in `src/ask/blocks/Wave2C.tsx`; the rules are in `src/ask/blocks/wave2cRules.ts`, each one a port of its web helper. 24 of 33 block types now render natively.
   - *COMPARISON* (refinance, coverage, upgrades, sell/hold/rent, quotes, permit readiness):
     - One card per option, in a horizontal snap-scroll strip.
@@ -369,8 +369,18 @@ contract-to-cozy/
     - The backend fixture test passes 36/36.
     - `tsc`, `expo install --check`, and the iOS and Android bundles pass.
     Nothing has run against a real backend or a device.
+- *Phase 2 review fixes (2026-12-29).* All five findings were confirmed in code and fixed in `apps/mobile` only (no backend or web change). Where earlier notes in this section say an action, intake step or intake upload is resent once after a "not found" lookup, or that its revision is fetched when it is sent, these fixes replace that behavior.
+  1. *Revision binding.* An action or intake step names the revision read together with what is on screen (`bindExecution`, `bindView`), not one fetched at the tap. The revision is read first, then the answer or file, so an edit between the two reads can only cause a conflict. If the revision could not be read, the next tap shows the latest version for review and sends nothing.
+  2. *Operations that outlive the app.* `src/state/pendingOperations.ts` saves each action, intake step, intake upload and attachment in the secure store before it is sent, and removes it once settled.
+     - It stores identifiers, account, home, route and revision only; never a message, form values or file contents. At most 20 entries, for 24 hours, all removed at sign-out.
+     - `src/state/reconcile.ts` and `useRecoveryNotices` look up what was left behind at launch, on return to the app, when a screen lets go of an operation, and every 30 seconds while one is still running. This is read-only. A notice on the Ask screen says what happened and opens the conversation, file or documents.
+     - An operation is not handed over while its request is still on the wire, because a lookup could find no record of a request that is about to arrive.
+  3. *No automatic resend of an action, step or upload.* A lookup that finds no record, or a recorded `UNKNOWN`, is shown as unresolved with "Check again" and "Try again". Only "Try again" resends, with the same operation ID, body and revision. After an app restart there is no body to resend, so the notice sends the person to the current state instead.
+  4. *Attachment recovery.* A 202 or lost response is settled from the ledger and the conversation's own attachment list (`src/ask/attachments.ts`). The converted photo is kept until then, and no second file can be attached meanwhile.
+  5. *Priority-list controls.* Acknowledge and remind-later run on `POST /api/properties/:id/home-actions/:actionId/commands` with the web's timing rules (`src/ask/homeActionCommand.ts`). The route has no recovery envelope, so a failure is shown and the next tap is the retry. `DEFER` sends `consequenceAcknowledged: true`, which `HomeActionCommandSchema` requires and `UnifiedHomeSurface` sends. The web Ask `PriorityListBlock` omits it, so its reminder button is refused wherever the server offers `DEFER`; that web defect is not fixed here.
+  - *Known limits.* The ledger never runs an operation ID twice, so "Try again" on a recorded `UNKNOWN` returns `UNKNOWN` again; reopening the conversation shows the current state and allows a new action. Plain Ask messages (`send.ts`) are unchanged: they still resend once under the same ID after a "not found" lookup and are not saved on the device.
+  - *Evidence.* 264 Jest tests (24 new), `tsc`, and the iOS and Android bundles pass. Reverting each fix in a scratch copy (17 single changes across the five) makes at least one test fail. Nothing has run against a real backend or a device.
 - *Phase 2 status.* All four waves' block renderers are built. Still open:
-  - Priority-list acknowledge/remind-later, which needs its separate Home Actions route.
   - Per-operation device verification, which is what the plan's milestones count.
 - *Earlier review fixes.* an action in flight on an answer blocks a second tap synchronously (a same-tick double tap could otherwise let the second intent's conflict overwrite the first's result), and a capability that is not ready shows its reason instead of a launch button. Optional editable confirmation fields cannot be cleared from either client: `EditAskConfirmationSchema` requires a non-empty value.
 

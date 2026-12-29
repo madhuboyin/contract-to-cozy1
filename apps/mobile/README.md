@@ -34,7 +34,8 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 
 **Phase 2, Wave 2A (first slice)** (`src/ask/act.ts`, `src/ask/Interactions.tsx`, `src/ask/decode.ts`, `src/ask/blocks`):
 - Workflow buttons, list-row actions, capability launches and typed suggested actions are sent as new Ask messages with their `launchContext` or `suggestedActionSelection`, as on the web.
-- Clarifications, home selection, entity selection, confirmations (with editable fields and the explicit-consent rule) and "outcome not yet known" are handled in the thread. Every one of these actions names the answer's current revision, uses one operation ID per intent, and is looked up rather than repeated when its response is lost (`actOnExecution` / `checkAction`).
+- Clarifications, home selection, entity selection, confirmations (with editable fields and the explicit-consent rule) and "outcome not yet known" are handled in the thread. Every one of these actions names the revision read with the answer on screen, uses one operation ID per intent, and is looked up rather than repeated when its response is lost (`actOnExecution` / `checkAction`). If the lookup cannot settle it, only the person's "Try again" resends it, unchanged.
+- **Unsettled operations:** actions, intake steps and uploads are saved on the device before they are sent (identifiers only, `src/state/pendingOperations.ts`) and looked up at launch and on return to the app (`src/state/reconcile.ts`).
 - New cards: `METRIC_ROW`, `ASSUMPTIONS`, `LIMITATION`, `CAPABILITY_LIST`, `RELATED_RECORDS`, `OUTPUT_ARTIFACTS`.
 - Capture forms (`src/ask/capture.ts`, `src/ask/CaptureForms.tsx`): the details Cozy asks for mid-answer, including the record editor, sent as the server validates them. After changing a capture definition in the backend catalog, regenerate `src/__tests__/fixtures/captureCatalog.json` (the backend test `tests/unit/mobileAskFixtures.test.js` fails until you do). From `apps/backend`:
 
@@ -49,7 +50,8 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - **Guided journeys (Wave 2B):** a journey shows where it stands, its steps, the current step and what has been recorded, with skip and dismiss under "More". "Open journey" reads it inside the list card, with no new turn (`src/ask/journeys.ts`).
 - **Comparisons, charts and lifespan (Wave 2C):** comparison options as a swipeable strip with the server's "Leads" marks, scenario what-ifs, lifespan bars, SVG trend charts (`react-native-svg`; tap to read a point, "Show the numbers" for every value) and insight boards (`src/ask/blocks/Wave2C.tsx`, rules in `wave2cRules.ts`).
 - **Decisions, monitors, changes and outcomes (Wave 2D):** rate monitors with Pause/Resume/Stop (one confirmed resend on a lost response, `src/ask/monitor.ts`), grouped home changes, decision progress and trace, why-now, recommendation changes, preferences, outcomes and proactive insights (`src/ask/blocks/Wave2D.tsx`). All 33 Ask block types now render.
-- Still to come: priority-list acknowledge/remind-later, and device verification of each operation.
+- The priority list's acknowledge and remind-later controls use the Home Actions route (`src/ask/homeActionCommand.ts`).
+- Still to come: device verification of each operation.
 
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 

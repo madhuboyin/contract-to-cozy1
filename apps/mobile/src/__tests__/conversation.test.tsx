@@ -1,8 +1,15 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 let mockId = 0;
+const mockRemove = jest.fn(async () => undefined);
+const mockStore = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: async (k: string) => mockStore.get(k) ?? null,
+  setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },
+  deleteItemAsync: async (k: string) => { mockStore.delete(k); },
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-' + ++mockId }));
-jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: async () => undefined } }));
+jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: mockRemove } }));
 jest.mock('../observability/telemetry', () => ({ record: () => undefined }));
 jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
 const mockApi = { ask: { session: jest.fn(), uploadAttachment: jest.fn(), attachments: jest.fn(), deleteAttachment: jest.fn(), createExecution: jest.fn(), revision: jest.fn(), act: jest.fn(), operation: jest.fn(), execution: jest.fn() } };
@@ -72,7 +79,16 @@ test('opening a conversation from history lists its files that are still in use'
 const pendingConfirm = { executionId: 'e1', sessionId: 's', question: 'Mark it done', status: 'NEEDS_CONFIRMATION', blocks: [],
   confirmation: { confirmationId: 'c', version: 1, title: 'Mark done', description: 'd', fields: [], confirmLabel: 'Mark done', consentText: 'ok', expiresAt: '2030-01-01T00:00:00.000Z' } };
 
+beforeEach(() => {
+  mockStore.clear();
+  mockRemove.mockClear();
+  for (const fn of Object.values(mockApi.ask)) fn.mockReset();
+  mockApi.ask.revision.mockResolvedValue('f'.repeat(64));
+});
+
 async function withAnswer() {
+  // The answer is read again together with its revision before it can be acted on.
+  mockApi.ask.execution.mockResolvedValueOnce(pendingConfirm);
   mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: pendingConfirm });
   const hook = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
   await act(async () => { await hook.result.current.send('Mark it done'); });
@@ -80,7 +96,6 @@ async function withAnswer() {
 }
 
 test('confirming sends its operation ID as the idempotency key and updates the same answer in place', async () => {
-  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
   mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } });
   const { result } = await withAnswer();
   const turn = result.current.turns[0];
@@ -94,7 +109,6 @@ test('confirming sends its operation ID as the idempotency key and updates the s
 });
 
 test('picking a home sends no idempotency key (its route takes only the home)', async () => {
-  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
   mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'ANSWERED', confirmation: null } });
   const { result } = await withAnswer();
   await act(async () => { await result.current.act(result.current.turns[0].id, 'e1', 'property', { propertyId: 'p2' }); });
@@ -103,7 +117,6 @@ test('picking a home sends no idempotency key (its route takes only the home)', 
 
 test('an action that finishes after a home switch never lands in the new home', async () => {
   let finish!: (value: unknown) => void;
-  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
   mockApi.ask.act.mockReturnValueOnce(new Promise(r => { finish = r; }));
   const { result, rerender } = await withAnswer();
   let acting!: Promise<void>;
@@ -114,7 +127,6 @@ test('an action that finishes after a home switch never lands in the new home', 
 });
 
 test('a lost response leaves the answer waiting to be checked under the same operation', async () => {
-  mockApi.ask.revision.mockResolvedValueOnce('f'.repeat(64));
   const { ApiError } = jest.requireActual('../api/errors');
   mockApi.ask.act.mockRejectedValueOnce(new ApiError('Gateway', 504));
   mockApi.ask.operation.mockResolvedValueOnce({ operationId: 'x', state: 'PENDING', httpStatus: null, target: 'execution', resourceId: 'e1', revision: null });
@@ -131,8 +143,6 @@ test('a lost response leaves the answer waiting to be checked under the same ope
 
 test('a second tap in the same tick sends nothing, so it cannot overwrite the first result with a conflict', async () => {
   let finish!: (value: unknown) => void;
-  mockApi.ask.revision.mockResolvedValue('f'.repeat(64));
-  mockApi.ask.act.mockReset();
   mockApi.ask.act.mockReturnValueOnce(new Promise(r => { finish = r; }));
   const { result } = await withAnswer();
   const id = result.current.turns[0].id;
@@ -148,8 +158,6 @@ test('a second tap in the same tick sends nothing, so it cannot overwrite the fi
 });
 
 test('a form answer is sent with its operation ID as the idempotency key', async () => {
-  mockApi.ask.revision.mockResolvedValue('f'.repeat(64));
-  mockApi.ask.act.mockReset();
   mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'ANSWERED', confirmation: null } });
   const { result } = await withAnswer();
   await act(async () => {
@@ -180,4 +188,126 @@ test('a read shown in place that settles after a home switch is dropped', async 
   let answer: unknown;
   await act(async () => { reply.resolve({ status: 201, data: { executionId: 'e', sessionId: 's', question: 'q', status: 'ANSWERED', blocks: [] } }); answer = await reading; });
   expect(answer).toBeNull();
+});
+
+const stored = () => [...mockStore.entries()].filter(([key]) => key.startsWith('ctc.op.')).map(([, value]) => JSON.parse(value));
+const { ApiError } = jest.requireActual('../api/errors');
+const notFound = () => new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND');
+const photo = { uri: 'file://a.jpg', mimeType: 'image/jpeg', name: 'a.jpg', size: 10 };
+const confirmBody = { confirmationVersion: 1, consentConfirmed: true };
+
+test('an action names the revision read with the answer on screen, not one read at the tap', async () => {
+  const { result } = await withAnswer();
+  // Another device edits the proposal after it was shown.
+  mockApi.ask.revision.mockResolvedValue('0'.repeat(64));
+  mockApi.ask.act.mockRejectedValueOnce(new ApiError('Reload', 409, 'ASK_MOBILE_CONFLICT'));
+  mockApi.ask.execution.mockResolvedValueOnce({ ...pendingConfirm, confirmation: { ...pendingConfirm.confirmation, version: 2, title: 'Edited elsewhere' } });
+  const id = result.current.turns[0].id;
+  await act(async () => { await result.current.act(id, 'e1', 'confirm', confirmBody); });
+  expect(mockApi.ask.act.mock.calls[0][3].expectedRevision).toBe('f'.repeat(64));
+  expect(result.current.turns[0]).toMatchObject({ revision: '0'.repeat(64), answer: { confirmation: { title: 'Edited elsewhere' } }, work: { state: 'error' } });
+});
+
+test('an answer whose revision could not be read is shown again for review before anything is sent', async () => {
+  mockApi.ask.revision.mockRejectedValueOnce(new ApiError('down', 503));
+  const { result } = await withAnswer();
+  const id = result.current.turns[0].id;
+  await act(async () => { await result.current.act(id, 'e1', 'confirm', confirmBody); });
+  expect(mockApi.ask.act).not.toHaveBeenCalled();
+  expect(result.current.turns[0]).toMatchObject({ revision: 'f'.repeat(64), work: { state: 'error', message: expect.stringContaining('Review it') } });
+});
+
+test('an action is kept on the device before it is sent, without its body, and forgotten once settled', async () => {
+  mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: pendingConfirm });
+  mockApi.ask.execution.mockResolvedValueOnce(pendingConfirm);
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  await act(async () => { await result.current.send('Mark it done'); });
+  let atSend: unknown[] = [];
+  mockApi.ask.act.mockImplementationOnce(async () => { atSend = stored(); return { status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } }; });
+  await act(async () => { await result.current.act(result.current.turns[0].id, 'e1', 'confirm', confirmBody); });
+  expect(atSend).toEqual([{
+    operationId: mockApi.ask.act.mock.calls[0][3].operationId, kind: 'action', accountId: 'user-1', propertyId: 'A', resourceId: 'e1',
+    sessionId: result.current.sessionId, operation: 'confirm', expectedRevision: 'f'.repeat(64), createdAt: expect.any(Number),
+  }]);
+  expect(stored()).toEqual([]);
+});
+
+test('an action with no record of it is never resent until the person tries again, then unchanged', async () => {
+  const { result } = await withAnswer();
+  const id = result.current.turns[0].id;
+  mockApi.ask.act.mockRejectedValueOnce(new ApiError('Network', 'NETWORK'));
+  mockApi.ask.operation.mockRejectedValue(notFound());
+  await act(async () => { await result.current.act(id, 'e1', 'confirm', confirmBody); });
+  await act(async () => { await result.current.checkAgainAction(id); });
+  expect(mockApi.ask.act).toHaveBeenCalledTimes(1);
+  expect(result.current.turns[0]).toMatchObject({ work: { state: 'unresolved' } });
+  // A new intent is refused while this one is open.
+  await act(async () => { await result.current.act(id, 'e1', 'cancel', {}); });
+  expect(mockApi.ask.act).toHaveBeenCalledTimes(1);
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } });
+  await act(async () => { await result.current.checkAgainAction(id, true); });
+  expect(mockApi.ask.act.mock.calls[1]).toEqual(mockApi.ask.act.mock.calls[0]);
+  expect(result.current.turns[0]).toMatchObject({ answer: { status: 'COMPLETED' }, work: undefined });
+});
+
+test('an upload answered 202 is settled from the ledger and the conversation’s own files', async () => {
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 202, data: { operationId: 'x', state: 'PENDING', httpStatus: null, target: 'attachment', resourceId: null, revision: null } });
+  await act(async () => { await result.current.attach(photo); });
+  expect(result.current.uploadState).toBe('pending');
+  expect(result.current.attached).toEqual([]);
+  expect(mockRemove).not.toHaveBeenCalled();
+  mockApi.ask.operation.mockResolvedValueOnce({ operationId: 'x', state: 'ACCEPTED', httpStatus: 201, target: 'attachment', resourceId: 'att-9', revision: null });
+  mockApi.ask.attachments.mockResolvedValueOnce({ attachments: [{ id: 'att-9', fileName: 'a.jpg', state: 'READY' }] });
+  await act(async () => { await result.current.checkUpload(); });
+  expect(result.current.attached).toEqual([{ id: 'att-9', name: 'a.jpg' }]);
+  expect(result.current.uploadState).toBeNull();
+  expect(mockRemove).toHaveBeenCalledWith('tmp.jpg');
+});
+
+test('a lost upload keeps its file, blocks another, and is retried only on request under the same operation', async () => {
+  class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
+  const original = globalThis.FormData;
+  (globalThis as { FormData: unknown }).FormData = NativeFormData;
+  try {
+    const { result } = await renderHook(() => useConversation('A', 'user-1'));
+    mockApi.ask.uploadAttachment.mockRejectedValueOnce(new ApiError('Network', 'NETWORK'));
+    mockApi.ask.operation.mockRejectedValue(notFound());
+    await act(async () => { await result.current.attach(photo); });
+    expect(result.current.uploadState).toBe('unresolved');
+    expect(stored()).toMatchObject([{ kind: 'attachment', sessionId: result.current.sessionId }]);
+    await act(async () => { await result.current.attach(photo); });
+    await act(async () => { await result.current.checkUpload(); });
+    expect(mockApi.ask.uploadAttachment).toHaveBeenCalledTimes(1);
+    expect(mockRemove).not.toHaveBeenCalled();
+    mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 201, data: { id: 'att-1' } });
+    await act(async () => { await result.current.retryUpload(); });
+    const [first, second] = mockApi.ask.uploadAttachment.mock.calls.map(([form]) => (form as unknown as NativeFormData)._parts);
+    expect(second).toEqual(first);
+    expect(result.current.attached).toEqual([{ id: 'att-1', name: 'a.jpg' }]);
+    expect(mockRemove).toHaveBeenCalledTimes(1);
+    expect(stored()).toEqual([]);
+  } finally {
+    globalThis.FormData = original;
+  }
+});
+
+test('leaving a conversation hands over an unsettled action, but not while its request is still on the wire', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { pendingOperations } = require('../state/pendingOperations');
+  mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: pendingConfirm });
+  mockApi.ask.execution.mockResolvedValueOnce(pendingConfirm);
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  await act(async () => { await result.current.send('Mark it done'); });
+  let fail!: (error: unknown) => void;
+  mockApi.ask.act.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  mockApi.ask.operation.mockRejectedValue(notFound());
+  let acting!: Promise<void>;
+  await act(async () => { acting = result.current.act(result.current.turns[0].id, 'e1', 'confirm', confirmBody); });
+  const { operationId } = mockApi.ask.act.mock.calls[0][3];
+  await act(async () => { result.current.newConversation(); });
+  expect(pendingOperations.isLive(operationId)).toBe(true);
+  await act(async () => { fail(new ApiError('Network', 'NETWORK')); await acting; });
+  expect(pendingOperations.isLive(operationId)).toBe(false);
+  expect(stored()).toHaveLength(1);
 });

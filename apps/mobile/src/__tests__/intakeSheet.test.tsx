@@ -2,6 +2,12 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import { completed, discarded, intakeConfig, labelDraft, labelPhoto, missingRequired, needsChoice, review, reviewAccepted, uploaded } from './fixtures/intake';
 
 let mockId = 0;
+const mockStore = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: async (k: string) => mockStore.get(k) ?? null,
+  setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },
+  deleteItemAsync: async (k: string) => { mockStore.delete(k); },
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'op-' + ++mockId }));
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
 jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
@@ -33,9 +39,19 @@ beforeEach(() => {
   jest.clearAllMocks();
   // Queued one-off results must not leak into the next test.
   for (const fn of [...Object.values(mockApi.intake), mockApi.ask.operation]) fn.mockReset();
+  mockStore.clear();
   mockApi.intake.config.mockResolvedValue(intakeConfig);
   mockApi.intake.revision.mockResolvedValue('r'.repeat(64));
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: uploaded });
+  // The server's view is what its last accepted request returned; the app reads it back with its revision.
+  mockApi.intake.view.mockImplementation(async () => {
+    const results = [...mockApi.intake.upload.mock.results, ...mockApi.intake.step.mock.results].reverse();
+    for (const { value } of results) {
+      const reply = await Promise.resolve(value).catch(() => null);
+      if (reply) return reply.data;
+    }
+    throw new Error('no file yet');
+  });
 });
 
 const sheet = async (props: Record<string, unknown> = {}) => {
@@ -181,4 +197,60 @@ test('a stale screen is replaced by the fresh view with an explanation', async (
   await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
   expect(screen.getByText(/changed since it was shown/)).toBeTruthy();
   expect(screen.getByText('Warranty added to your home.')).toBeTruthy();
+});
+
+const pdf = { uri: 'file:///w.pdf', mimeType: 'application/pdf', name: 'w.pdf', size: 2000 };
+
+test('a step names the revision read with the view on screen, not one read at the tap', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
+  mockApi.intake.view.mockResolvedValue(review);
+  const { result } = await renderHook(() => useIntake('p1', true, 'u1'));
+  await act(async () => { await result.current.upload(pdf, 'STANDARD'); });
+  // Another device edits the file after it was shown.
+  mockApi.intake.revision.mockResolvedValue('n'.repeat(64));
+  mockApi.intake.step.mockRejectedValueOnce(new ApiError('stale', 409, 'ASK_MOBILE_CONFLICT'));
+  await act(async () => { await result.current.review('c1', 'CONFIRM'); });
+  expect(stepCall(0)[4].expectedRevision).toBe('r'.repeat(64));
+  expect(result.current.error).toMatch(/changed since it was shown/);
+});
+
+test('a step with no record of it offers Try again, which sends the same request', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
+  mockApi.intake.view.mockResolvedValue(review);
+  await sheet({ accountId: 'u1' });
+  await press('Choose a PDF');
+  mockApi.intake.step.mockRejectedValueOnce(new ApiError('Network', 'NETWORK'));
+  mockApi.ask.operation.mockRejectedValue(new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'));
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
+  await press('Check again');
+  expect(mockApi.intake.step).toHaveBeenCalledTimes(1);
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: reviewAccepted });
+  mockApi.intake.view.mockResolvedValue(reviewAccepted);
+  await press('Try again');
+  expect(stepCall(1)).toEqual(stepCall(0));
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('closing the sheet mid-upload keeps the file until the request returns, then hands the outcome over', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { pendingOperations } = require('../state/pendingOperations');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { nativeMedia } = require('../media/nativeMedia');
+  let fail!: (error: unknown) => void;
+  mockApi.intake.upload.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  mockApi.ask.operation.mockRejectedValue(new ApiError('offline', 'NETWORK'));
+  const { result, rerender } = await renderHook(({ open }: { open: boolean }) => useIntake('p1', open, 'u1'), { initialProps: { open: true } });
+  let uploading!: Promise<void>;
+  await act(async () => { uploading = result.current.upload({ uri: 'file:///l.heic', mimeType: 'image/heic', name: 'l.heic', size: 10 }, 'STANDARD'); });
+  await rerender({ open: false });
+  const [entry] = await pendingOperations.list('u1', 'p1');
+  expect(entry).toMatchObject({ kind: 'upload', resourceId: null });
+  expect(pendingOperations.isLive(entry.operationId)).toBe(true);
+  expect(nativeMedia.remove).not.toHaveBeenCalled();
+  await act(async () => { fail(new ApiError('Network', 'NETWORK')); await uploading; });
+  expect(pendingOperations.isLive(entry.operationId)).toBe(false);
+  expect(nativeMedia.remove).toHaveBeenCalledWith('tmp.jpg');
 });

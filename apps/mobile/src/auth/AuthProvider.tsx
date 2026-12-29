@@ -6,6 +6,8 @@ import type { LoginResult, SessionUser } from '../api/types';
 import { record } from '../observability/telemetry';
 import { api, onSignedOut, session } from '../services';
 import { purgeAll } from '../state/purge';
+// Registers its sign-out purge even when no screen that uses it was opened.
+import '../state/pendingOperations';
 
 export type AuthPhase = 'loading' | 'locked' | 'offline' | 'unavailable' | 'signedOut' | 'signedIn';
 

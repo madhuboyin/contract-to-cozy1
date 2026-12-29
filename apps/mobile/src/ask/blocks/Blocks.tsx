@@ -6,6 +6,9 @@ import { useOpenIntake } from '../../intake/IntakeContext';
 import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
 } from '../journeys';
+import { api } from '../../services';
+import { haptics } from '../../ui/haptics';
+import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
@@ -773,10 +776,49 @@ export function ProgressBlock({ block, ...props }: { block: Block<'PROGRESS'> } 
 const PRIORITY_LABEL: Record<string, string> = { DO_NOW: 'Do now', PLAN_SOON: 'Plan soon', WATCH: 'Watch', OPTIONAL: 'Optional', NO_ACTION: 'No action needed' };
 const BUCKET_LABEL: Record<string, string> = { NOW: 'Now', SOON: 'Soon', PLAN: 'Plan', CONSIDER: 'Consider' };
 
+/** Acknowledge / remind later on one home action. A failure is shown and nothing is sent again on its own. */
+function HomeActionControls({ propertyId, actionId, controls, windowEnd, busy }: {
+  propertyId: string; actionId: string; controls: Array<{ command: HomeActionCommand; label: string }>; windowEnd: string | null; busy?: boolean;
+}) {
+  const theme = useTheme();
+  const [saving, setSaving] = useState(false);
+  const [outcome, setOutcome] = useState<CommandOutcome | null>(null);
+  // Checked synchronously: a second tap can land before the disabled state renders.
+  const inFlight = useRef(false);
+  const settled = outcome !== null && outcome.kind !== 'failed';
+  const run = async (command: HomeActionCommand) => {
+    if (inFlight.current || settled) return;
+    inFlight.current = true;
+    setSaving(true);
+    setOutcome(null);
+    const result = await runHomeActionCommand(api.homeActions, propertyId, actionId, command, windowEnd);
+    inFlight.current = false;
+    setSaving(false);
+    setOutcome(result);
+    if ('message' in result) haptics.failed(); else haptics.tap();
+  };
+  const disabled = saving || settled || !!busy;
+  return (
+    <View style={styles.rowActions}>
+      {controls.filter(c => offersCommand(c.command, windowEnd)).map(control => (
+        <Pressable key={control.command} accessibilityRole="button" accessibilityLabel={control.label} accessibilityState={{ disabled }}
+          disabled={disabled} onPress={() => void run(control.command)}
+          style={[styles.action, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.55 : 1 }]}>
+          <Text style={[styles.actionText, { color: theme.text }]}>{control.label}</Text>
+        </Pressable>
+      ))}
+      {outcome ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.small, { color: outcome.kind === 'failed' ? theme.critical : theme.text }]}>
+          {'message' in outcome ? outcome.message : outcome.kind === 'acknowledged' ? 'Acknowledged.' : 'Reminder updated.'}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * The ranked Home Actions feed (web PriorityListBlock). A row's "review" launch and the timing filters are new Ask
- * messages with the same context the web sends; acknowledge and remind-later use a separate Home Actions route and
- * are not offered here yet.
+ * messages with the same context the web sends; acknowledge and remind-later run on the Home Actions route.
  */
 export function PriorityListBlock({ block, ...props }: { block: Block<'PRIORITY_LIST'> } & BlockProps) {
   const theme = useTheme();
@@ -820,6 +862,10 @@ export function PriorityListBlock({ block, ...props }: { block: Block<'PRIORITY_
                 support={ask(item.inlineLaunch.message, { entityType: 'HOME_ACTION', entityId: item.homeActionId, operationId: item.inlineLaunch.operationId, actionId: item.homeActionId })} />
             ) : item.cta ? (
               <ActionButton label={item.cta.label} support={actionSupport(item.cta, context)} busy={props.busy} onAsk={props.onAsk} />
+            ) : null}
+            {item.presentation?.controls.length ? (
+              <HomeActionControls propertyId={block.propertyId} actionId={item.homeActionId} controls={item.presentation.controls}
+                windowEnd={item.presentation.timing.windowEnd} busy={props.busy} />
             ) : null}
           </View>
         );

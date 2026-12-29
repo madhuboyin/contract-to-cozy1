@@ -9,7 +9,7 @@ import {
   needsSensitiveConsent, saveLabelOf,
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
-import { Btn, Panel, WorkStatus, type TurnWork } from './Interactions';
+import { Btn, isBusy, Panel, WorkStatus, type TurnWork } from './Interactions';
 import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
 import { api } from '../services';
@@ -20,7 +20,7 @@ export interface CaptureCardProps {
   form: CaptureForm;
   work?: TurnWork;
   onAct(action: ExecutionAction, body: Record<string, unknown>): void;
-  onCheckAgain(): void;
+  onCheckAgain(resend?: boolean): void;
 }
 
 /** One inline form the answer is waiting on (web: InlineCaptureCard). The server re-validates every answer. */
@@ -284,7 +284,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
   const [consent, setConsent] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [uploading, setUploading] = useState(0);
-  const busy = work?.state === 'working' || work?.state === 'pending';
+  const busy = isBusy(work);
   const fields = activeFields(form.fields, values);
   const problems = formProblems(form.fields, values, request.allowNotSure);
   const missing = Object.keys(problems).length > 0;
@@ -385,7 +385,7 @@ function EditorCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
   const [open, setOpen] = useState<Set<string>>(() => new Set(editor.sections
     .filter(s => !s.collapsed || editor.fields.some(f => f.section === s.id && (editor.errors?.[f.key] || (!form.initial[f.key] && f.required))))
     .map(s => s.id)));
-  const busy = work?.state === 'working' || work?.state === 'pending';
+  const busy = isBusy(work);
   const consentNeeded = needsSensitiveConsent(request);
   const dirty = state.changed.size > 0;
   const blockers = Object.keys(state.problems).length;

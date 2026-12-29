@@ -7,7 +7,7 @@ import { ChangeSummaryList } from './blocks/Wave2D';
 import { groupChanges } from './blocks/wave2dRules';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
-import { Interaction } from './Interactions';
+import { Interaction, isBusy } from './Interactions';
 import type { Turn } from './useConversation';
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
   onCheckAgain(turn: Extract<Turn, { state: 'pending' }>): void;
   onRetry(question: string): void;
   onAct?(turnId: string, executionId: string, action: ExecutionAction, body: Record<string, unknown>): void;
-  onCheckAgainAction?(turnId: string): void;
+  onCheckAgainAction?(turnId: string, resend?: boolean): void;
 }
 
 export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined }: Props) {
@@ -61,7 +61,7 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
           ) : null}
           {turn.state === 'answer' ? (() => {
             const { answer } = turn;
-            const busy = turn.work?.state === 'working' || turn.work?.state === 'pending';
+            const busy = isBusy(turn.work);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             return (
               <View style={styles.gap} accessibilityLiveRegion="polite">
@@ -77,13 +77,13 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
                 <Interaction answer={answer} work={turn.work} homes={homes}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
-                  onCheckAgain={() => onCheckAgainAction(turn.id)} />
+                  onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 {answer.captures.map(form => (
                   // A refreshed record (new context version, or problems from the last save) starts the form from the server's values.
                   <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}`}
                     form={form} work={turn.work}
                     onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
-                    onCheckAgain={() => onCheckAgainAction(turn.id)} />
+                    onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 ))}
                 <UpdateNotice {...answer.unsupported} />
                 {turn.id === latestAnswerId && answer.followUps.length ? (

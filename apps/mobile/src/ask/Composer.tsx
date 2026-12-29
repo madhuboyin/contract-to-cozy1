@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PickedFile } from '../media/prepareUpload';
 import { TOUCH, useTheme } from '../ui/theme';
+import { Btn } from './Interactions';
+import type { UploadState } from './useConversation';
 
 interface Props {
   draft: string;
@@ -17,11 +19,17 @@ interface Props {
   attached: Array<{ id: string; name: string }>;
   onDetach(id: string): void;
   uploadError: string | null;
+  /** Set while the last upload's outcome is not known. No other file can be attached until it is settled. */
+  uploadState?: UploadState;
+  onCheckUpload?(): void;
+  /** Sends the same file again under the same operation (only offered once a lookup could not settle it). */
+  onRetryUpload?(): void;
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, onCheckUpload, onRetryUpload }: Props) {
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
+  const attachDisabled = uploading || !!uploadState || !!disabled;
   const canSend = !!draft.trim() && !disabled && !uploading;
 
   const pickPhoto = async (camera: boolean) => {
@@ -58,7 +66,20 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
         </View>
       ) : null}
       {uploadError ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{uploadError}</Text> : null}
-      {menu ? (
+      {uploadState && !uploading ? (
+        <View style={styles.menu}>
+          <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
+            {uploadState === 'unresolved'
+              ? 'We couldn’t confirm whether your file was shared. Check again, or try again: trying again reuses the same upload, so it can’t be added twice.'
+              : 'We lost the connection before hearing back about your file. Checking won’t upload it twice.'}
+          </Text>
+          <View style={styles.chips}>
+            <Btn theme={theme} label="Check again" onPress={() => onCheckUpload?.()} />
+            {uploadState === 'unresolved' ? <Btn theme={theme} label="Try again" hint="Sends the same file again; it can’t be added twice" onPress={() => onRetryUpload?.()} /> : null}
+          </View>
+        </View>
+      ) : null}
+      {menu && !uploadState ? (
         <View style={styles.menu}>
           {[
             ['Take a photo', () => pickPhoto(true)],
@@ -77,10 +98,10 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={menu ? 'Close attachment options' : 'Attach a photo or PDF'}
-          accessibilityState={{ expanded: menu, busy: uploading }}
-          disabled={uploading || disabled}
+          accessibilityState={{ expanded: menu && !uploadState, busy: uploading, disabled: attachDisabled }}
+          disabled={attachDisabled}
           onPress={() => setMenu(open => !open)}
-          style={[styles.icon, { borderColor: theme.control }]}
+          style={[styles.icon, { borderColor: theme.control, opacity: attachDisabled && !uploading ? 0.5 : 1 }]}
         >
           {uploading ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.iconText, { color: theme.text }]}>{menu ? '×' : '+'}</Text>}
         </Pressable>

@@ -8,9 +8,11 @@ import type { PreparedUpload } from '../media/prepareUpload';
  * step; this module only sends the steps through the Phase 0A recovery ledger (`recoverAsk('intake')`):
  *  - an upload reserves its record under the operation ID, so a lost response is looked up and the file is opened
  *    where it was saved, never uploaded twice;
- *  - every later step names the file's current revision, so a step from a stale screen is refused (409
- *    ASK_MOBILE_CONFLICT) and the fresh view is shown instead;
- *  - one operation ID per intent, reused for a lookup and a single resend.
+ *  - every later step names the revision of the view the person reviewed, read with it (`bindView`: the revision
+ *    first, then the view), so a step on a file changed since, on any device, is refused (409 ASK_MOBILE_CONFLICT)
+ *    and the fresh view is shown for a new review;
+ *  - one operation ID per intent, reused for every lookup. Nothing is sent again on its own: an outcome a lookup
+ *    cannot establish is shown as unresolved, and only the person's retry resends it, under the same ID and revision.
  * Nothing reaches the home except "Add to my home" (`promote`) and "Add to inventory" (`label/confirm`).
  */
 type IntakeApi = Endpoints['intake'];
@@ -22,8 +24,8 @@ export interface StepInput {
   step: IntakeStep;
   body: Record<string, unknown>;
   operationId: string;
-  /** Fetched once per intent and reused by every attempt, so a resend matches the original exactly. */
-  expectedRevision?: string;
+  /** The revision of the view as reviewed (bound when it was read), reused by every attempt at this intent. */
+  expectedRevision: string;
 }
 
 export interface UploadInput {
@@ -33,13 +35,16 @@ export interface UploadInput {
   operationId: string;
 }
 
+/** `revision` is set when the view was read with its revision; otherwise it is bound before the next step. */
 export type IntakeOutcome =
-  | { kind: 'view'; view: AskIntakeView; notice?: string }
+  | { kind: 'view'; view: AskIntakeView; notice?: string; revision?: string }
   /** The file changed since it was shown (another device). Nothing was done; show the fresh view. */
-  | { kind: 'changed'; view: AskIntakeView | null }
-  /** Not known whether it happened. Check again under the same operation; never resend under a new ID. */
+  | { kind: 'changed'; view: AskIntakeView | null; revision?: string }
+  /** Not known yet whether it happened. Check again under the same operation; never resend under a new ID. */
   | { kind: 'pending' }
-  | { kind: 'failed'; message: string; view?: AskIntakeView | null }
+  /** The outcome could not be established (no record of it, or reported unknown). Only the person may try again. */
+  | { kind: 'unresolved' }
+  | { kind: 'failed'; message: string; view?: AskIntakeView | null; revision?: string }
   /** The file or its home is no longer available to this person. */
   | { kind: 'gone' };
 
@@ -81,8 +86,29 @@ export const isView = (data: unknown): data is AskIntakeView =>
   typeof data === 'object' && data !== null && typeof (data as AskIntakeView).recordId === 'string' && typeof (data as AskIntakeView).state === 'string';
 const lost = (error: unknown) => error instanceof ApiError && (error.status === 404 || ACCESS_LOST.has(error.code ?? ''));
 
-async function reload(api: IntakeApi, propertyId: string, recordId: string): Promise<AskIntakeView | 'gone' | null> {
-  try { return await api.view(propertyId, recordId); } catch (error) { return lost(error) ? 'gone' : null; }
+export interface BoundView { view: AskIntakeView; revision: string }
+
+/**
+ * Read a kept file's view together with the revision the next step must name. The revision is read first, so an
+ * edit landing between the reads makes the next step conflict rather than pass on a view the person did not see.
+ */
+export async function bindView(api: IntakeApi, propertyId: string, recordId: string): Promise<BoundView> {
+  const revision = await api.revision(recordId);
+  const view = await api.view(propertyId, recordId);
+  if (!isView(view)) throw new ApiError('Unexpected response.', 500);
+  return { view, revision };
+}
+
+async function reload(api: IntakeApi, propertyId: string, recordId: string): Promise<BoundView | 'gone' | null> {
+  try { return await bindView(api, propertyId, recordId); } catch (error) { return lost(error) ? 'gone' : null; }
+}
+
+/** Give an outcome's view its revision. A failed read leaves it unbound; the next step binds it first. */
+export async function bindIntakeOutcome(api: IntakeApi, propertyId: string, outcome: IntakeOutcome): Promise<IntakeOutcome> {
+  if (outcome.kind !== 'view' && outcome.kind !== 'changed' && outcome.kind !== 'failed') return outcome;
+  if (!outcome.view || outcome.revision) return outcome;
+  const bound = await bindView(api, propertyId, outcome.view.recordId).catch(() => null);
+  return bound ? { ...outcome, view: bound.view, revision: bound.revision } : outcome;
 }
 
 // ---- Upload ----
@@ -100,7 +126,7 @@ function uploadForm(input: UploadInput): FormData {
  * Keep a file in Home Records. The same prepared bytes go out on every attempt (the ledger fingerprints the file),
  * so a resend after a lost response is recognised as the same upload.
  */
-export async function uploadIntake(api: IntakeApi & OperationApi, input: UploadInput, mayLookUp = true): Promise<IntakeOutcome> {
+export async function uploadIntake(api: IntakeApi & OperationApi, input: UploadInput): Promise<IntakeOutcome> {
   try {
     const { status, data } = await api.upload(input.propertyId, uploadForm(input));
     if (status === 202 && isStatus(data)) return resolveUpload(api, input, data);
@@ -112,21 +138,21 @@ export async function uploadIntake(api: IntakeApi & OperationApi, input: UploadI
     const recordId = (error.payload as { error?: { details?: { recordId?: unknown } } } | null)?.error?.details?.recordId;
     if (error.code === 'PROPERTY_RECORD_DUPLICATE_CONTENT' && typeof recordId === 'string') {
       const view = await reload(api, input.propertyId, recordId);
-      if (view && view !== 'gone') return { kind: 'view', view, notice: 'This file is already in your Home Records, so Cozy picked it up where you left off.' };
+      if (view && view !== 'gone') return { kind: 'view', view: view.view, revision: view.revision, notice: 'This file is already in your Home Records, so Cozy picked it up where you left off.' };
     }
-    if (uncertain(error)) return mayLookUp ? checkUpload(api, input) : { kind: 'pending' };
+    if (uncertain(error)) return checkUpload(api, input);
     if (lost(error)) return { kind: 'gone' };
     return { kind: 'failed', message: failureMessage(error, 'The file could not be added. Try again.') };
   }
 }
 
-/** Look up an upload whose response was lost. Uploads once more (same ID, same bytes) if it never arrived. */
+/** Look up an upload whose response was lost. Finding no record of it is unresolved, never a second upload. */
 export async function checkUpload(api: IntakeApi & OperationApi, input: UploadInput): Promise<IntakeOutcome> {
   let status: MobileOperationStatus;
   try {
     status = await api.operation(input.operationId);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return uploadIntake(api, input, false);
+    if (error instanceof ApiError && error.status === 404) return { kind: 'unresolved' };
     return { kind: 'pending' };
   }
   return resolveUpload(api, input, status);
@@ -136,10 +162,16 @@ async function resolveUpload(api: IntakeApi, input: UploadInput, status: MobileO
   if (status.state === 'ACCEPTED' && status.resourceId) {
     const view = await reload(api, input.propertyId, status.resourceId);
     if (view === 'gone') return { kind: 'gone' };
-    return view ? { kind: 'view', view } : { kind: 'pending' };
+    return view ? { kind: 'view', view: view.view, revision: view.revision } : { kind: 'pending' };
   }
   if (status.state === 'REJECTED') return { kind: 'failed', message: 'The file could not be added. Nothing was saved.' };
+  if (status.state === 'UNKNOWN') return { kind: 'unresolved' };
   return { kind: 'pending' };
+}
+
+/** The person chose to try again after an unresolved upload: the same operation ID and the same prepared bytes. */
+export function resendUpload(api: IntakeApi & OperationApi, input: UploadInput): Promise<IntakeOutcome> {
+  return uploadIntake(api, input);
 }
 
 // ---- Steps on a kept file ----
@@ -153,20 +185,16 @@ const STEP_FALLBACK: Record<string, string> = {
 };
 const fallbackFor = (step: IntakeStep) => STEP_FALLBACK[step.path] ?? 'That could not be saved. Try again.';
 
-export async function runIntakeStep(api: IntakeApi & OperationApi, input: StepInput): Promise<IntakeOutcome> {
-  let revision = input.expectedRevision;
-  if (!revision) {
-    try {
-      revision = await api.revision(input.recordId);
-    } catch (error) {
-      if (lost(error)) return { kind: 'gone' };
-      return { kind: 'failed', message: error instanceof ApiError && error.isNetwork ? 'No connection. Nothing was changed.' : fallbackFor(input.step) };
-    }
-  }
-  return attemptStep(api, { ...input, expectedRevision: revision }, true);
+export function runIntakeStep(api: IntakeApi & OperationApi, input: StepInput): Promise<IntakeOutcome> {
+  return attemptStep(api, input);
 }
 
-async function attemptStep(api: IntakeApi & OperationApi, input: StepInput, mayLookUp: boolean): Promise<IntakeOutcome> {
+/** The person chose to try again after an unresolved step: the same operation ID, body and reviewed revision. */
+export function resendStep(api: IntakeApi & OperationApi, input: StepInput): Promise<IntakeOutcome> {
+  return attemptStep(api, input);
+}
+
+async function attemptStep(api: IntakeApi & OperationApi, input: StepInput): Promise<IntakeOutcome> {
   try {
     const { status, data } = await api.step(input.propertyId, input.recordId, input.step, input.body, {
       version: 1, operationId: input.operationId, expectedRevision: input.expectedRevision,
@@ -177,21 +205,21 @@ async function attemptStep(api: IntakeApi & OperationApi, input: StepInput, mayL
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.code === 'ASK_MOBILE_CONFLICT') return reloadAs(api, input, 'changed');
-    if (uncertain(error)) return mayLookUp ? checkStep(api, input) : { kind: 'pending' };
+    if (uncertain(error)) return checkStep(api, input);
     if (lost(error)) return { kind: 'gone' };
     const fresh = await reload(api, input.propertyId, input.recordId);
     if (fresh === 'gone') return { kind: 'gone' };
-    return { kind: 'failed', message: failureMessage(error, fallbackFor(input.step)), view: fresh };
+    return { kind: 'failed', message: failureMessage(error, fallbackFor(input.step)), view: fresh?.view ?? null, revision: fresh?.revision };
   }
 }
 
-/** Look up a step whose response was lost. Sends it once more (same ID and revision) if it never arrived. */
+/** Look up a step whose response was lost. Finding no record of it is unresolved, never a resend. */
 export async function checkStep(api: IntakeApi & OperationApi, input: StepInput): Promise<IntakeOutcome> {
   let status: MobileOperationStatus;
   try {
     status = await api.operation(input.operationId);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return attemptStep(api, input, false);
+    if (error instanceof ApiError && error.status === 404) return { kind: 'unresolved' };
     return { kind: 'pending' };
   }
   return resolveStep(api, input, status);
@@ -202,16 +230,17 @@ async function resolveStep(api: IntakeApi, input: StepInput, status: MobileOpera
   if (status.state === 'REJECTED') {
     const fresh = await reload(api, input.propertyId, input.recordId);
     if (fresh === 'gone') return { kind: 'gone' };
-    return { kind: 'failed', message: fallbackFor(input.step), view: fresh };
+    return { kind: 'failed', message: fallbackFor(input.step), view: fresh?.view ?? null, revision: fresh?.revision };
   }
+  if (status.state === 'UNKNOWN') return { kind: 'unresolved' };
   return { kind: 'pending' };
 }
 
 async function reloadAs(api: IntakeApi, input: StepInput, kind: 'view' | 'changed'): Promise<IntakeOutcome> {
   const view = await reload(api, input.propertyId, input.recordId);
   if (view === 'gone') return { kind: 'gone' };
-  if (kind === 'changed') return { kind: 'changed', view };
-  return view ? { kind: 'view', view } : { kind: 'pending' };
+  if (kind === 'changed') return { kind: 'changed', view: view?.view ?? null, revision: view?.revision };
+  return view ? { kind: 'view', view: view.view, revision: view.revision } : { kind: 'pending' };
 }
 
 // ---- Presentation rules (web intakePresentation) ----
