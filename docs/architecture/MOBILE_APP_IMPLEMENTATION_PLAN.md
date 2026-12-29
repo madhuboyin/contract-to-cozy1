@@ -229,6 +229,11 @@ contract-to-cozy/
 - **Drawer actions are generation-checked.** Pin, rename, archive and delete capture the drawer generation. If the home or filter changed while the request ran, they don’t reload, report or close the open conversation.
 - **Evidence.** 236 Jest tests, `tsc` and an iOS bundle. Each new test was checked to fail with its fix removed.
 
+**Phase 1 third review fixes (2026-12-29).** Both findings confirmed and fixed in `apps/mobile` only.
+- **Route layout hooks.** `app/(app)/_layout.tsx` and `app/(auth)/_layout.tsx` now call `useStackAnimation()` before their auth redirect. A probe showed React 19 doesn't throw for this shape, since the redirect branch has no stateful hooks. It does log "change in the order of Hooks" and an internal "Expected static flag was missing" error whenever a mounted layout moves from redirecting to rendering. `layouts.test.tsx` keeps each layout mounted through every phase, using a real context like `useAuth`, and fails on any React error.
+- **Drawer archive and delete.** These compare the finished request against the conversation open now (a ref), not the one open when they started. Opening another conversation while an archive is in flight is never undone.
+- **Evidence.** 240 Jest tests and `tsc`. The layout and drawer tests were checked to fail against the previous code.
+
 1. **Workspace & Build Setup (`apps/mobile/`):**
    - Resolve Swift distribution status, bundle ID, signing ownership, APNs topic and credentials before configuring iOS builds (§6).
    - Initialize Expo using the **current stable Expo SDK at kickoff** with TypeScript, Expo Router, TanStack React Query v5, `expo-secure-store`, `expo-local-authentication`, `expo-haptics`, and `eas.json` (`development`, `preview`, `production` profiles).

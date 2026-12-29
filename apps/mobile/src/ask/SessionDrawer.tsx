@@ -31,6 +31,10 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const generation = useRef(0);
   // The cursor whose page is being fetched; stops onEndReached from requesting the same page twice.
   const pageInFlight = useRef<string | null>(null);
+  // The conversation open right now. An archive or delete compares against this when it finishes, not the one
+  // that was open when it started, so opening another conversation meanwhile is never undone.
+  const activeSession = useRef(activeSessionId);
+  activeSession.current = activeSessionId;
 
   // A different home starts from nothing: no rows, paging, menu or rename from the previous one.
   useEffect(() => {
@@ -83,7 +87,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
       else await api.ask.updateSession(session.sessionId, update);
       if (gen !== generation.current) return;
       const removed = update === 'delete' || 'archived' in update;
-      if (removed && session.sessionId === activeSessionId) onActiveRemoved();
+      if (removed && session.sessionId === activeSession.current) onActiveRemoved();
       await load();
     } catch {
       if (gen === generation.current) Alert.alert('That didn’t work', 'Check your connection and try again.');

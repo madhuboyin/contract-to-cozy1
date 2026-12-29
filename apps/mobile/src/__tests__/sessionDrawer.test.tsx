@@ -61,3 +61,29 @@ test('an archive that finishes after a home switch neither reloads the old home 
   expect(onActiveRemoved).not.toHaveBeenCalled();
   expect(screen.getByText('Home B roof')).toBeTruthy();
 });
+
+test('an archive that finishes after another conversation was opened leaves that conversation alone', async () => {
+  const archiving = deferred<unknown>();
+  mockUpdate.mockReturnValue(archiving.promise);
+  mockRecent.mockResolvedValue({ items: [row('s', 'Boiler'), row('b', 'Roof')], pinned: [], nextCursor: null });
+  const onActiveRemoved = jest.fn();
+  const view = await render(<SessionDrawer {...props} activeSessionId="s" onActiveRemoved={onActiveRemoved} propertyId="A" />);
+  await waitFor(() => expect(screen.getByText('Boiler')).toBeTruthy());
+  await fireEvent.press(screen.getByLabelText('More options for Boiler'));
+  await fireEvent.press(screen.getByText('Archive'));
+  await view.rerender(<SessionDrawer {...props} activeSessionId="b" onActiveRemoved={onActiveRemoved} propertyId="A" />);
+  archiving.resolve({});
+  await new Promise(resolve => setTimeout(resolve, 10));
+  expect(onActiveRemoved).not.toHaveBeenCalled();
+});
+
+test('archiving the conversation that is still open closes it', async () => {
+  mockUpdate.mockResolvedValue({});
+  mockRecent.mockResolvedValue({ items: [row('s', 'Boiler')], pinned: [], nextCursor: null });
+  const onActiveRemoved = jest.fn();
+  await render(<SessionDrawer {...props} activeSessionId="s" onActiveRemoved={onActiveRemoved} propertyId="A" />);
+  await waitFor(() => expect(screen.getByText('Boiler')).toBeTruthy());
+  await fireEvent.press(screen.getByLabelText('More options for Boiler'));
+  await fireEvent.press(screen.getByText('Archive'));
+  await waitFor(() => expect(onActiveRemoved).toHaveBeenCalledTimes(1));
+});
