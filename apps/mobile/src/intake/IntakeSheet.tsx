@@ -21,10 +21,14 @@ export interface IntakeSheetProps {
   onClose(): void;
   /** Asks about what was added, as the next turn of the conversation behind the sheet (the sheet closes first). */
   onAsk(question: string): void;
-  /** The signed-in account, so a step in flight is kept on the device until its outcome is known. */
-  accountId?: string | null;
+  /** The signed-in account. Every upload and step is kept on the device under it before it is sent. */
+  accountId: string | null;
   /** Opens this kept file where it was left (a step recovered after the app was closed). */
   resumeRecordId?: string | null;
+  /** That file is on screen (not merely asked for), so its recovery notice is no longer needed. */
+  onResumed?(recordId: string): void;
+  /** Uploads and files an earlier operation still holds (`scopeOf`): they offer nothing until it is settled. */
+  held?: ReadonlySet<string>;
 }
 
 function Btn({ label, onPress, disabled, primary, theme, hint }: { label: string; onPress(): void; disabled?: boolean; primary?: boolean; theme: Theme; hint?: string }) {
@@ -343,7 +347,7 @@ function Provenance({ view, onOriginal, theme }: { view: AskIntakeView; onOrigin
 }
 
 /** Add a file to the home (web AskIntakeDialog): kept first, read only with consent, reviewed detail by detail, then added. */
-export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, accountId = null, resumeRecordId = null }: IntakeSheetProps) {
+export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, accountId, resumeRecordId = null, onResumed, held }: IntakeSheetProps) {
   const theme = useTheme();
   const intake = useIntake(propertyId, open, accountId);
   const { resume } = intake;
@@ -353,20 +357,21 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
     if (!open) { resumed.current = null; return; }
     if (!resumeRecordId || resumed.current === resumeRecordId) return;
     resumed.current = resumeRecordId;
-    void resume(resumeRecordId);
-  }, [open, resumeRecordId, resume]);
+    void resume(resumeRecordId).then(shown => { if (shown) onResumed?.(resumeRecordId); });
+  }, [open, resumeRecordId, resume]); // eslint-disable-line react-hooks/exhaustive-deps
   const { view, config, busy } = intake;
+  const waiting = !!held?.has(view ? `step:${view.recordId}` : 'upload');
   const [kept, setKept] = useState(false);
   const labelScan = presetKind === 'APPLIANCE_LABEL';
   useEffect(() => { if (!open) setKept(false); }, [open]);
   // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
   const autoRead = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || autoRead.current === view.recordId) return;
+    if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || waiting || autoRead.current === view.recordId) return;
     if (!view.provenance.original.mimeType.startsWith('image/')) return;
     autoRead.current = view.recordId;
     void intake.read('APPLIANCE_LABEL', false);
-  }, [open, labelScan, view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, labelScan, view, busy, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   const askAbout = (question: string) => { onClose(); onAsk(question); };
   const startOver = () => { intake.reset(); setKept(false); };
   const saving = busy === 'SAVING';
@@ -377,6 +382,10 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (!config) body = intake.configFailed
     ? <View style={styles.gap}><Note theme={theme} tone="caution">This could not be loaded.</Note><Btn theme={theme} label="Try again" onPress={intake.reloadConfig} /></View>
     : <ActivityIndicator color={theme.brand} />;
+  else if (!view && busy === 'READING') body = <ActivityIndicator color={theme.brand} />;
+  else if (waiting) body = <Note theme={theme} tone="text">{view
+    ? 'A step you sent earlier on this file hasn’t been confirmed yet. You can go on with it once that’s settled.'
+    : 'A file you added earlier hasn’t been confirmed yet. You can add another once that’s settled. Close this to see where it stands.'}</Note>;
   else if (!view) body = <Picker theme={theme} config={config} busy={busy === 'UPLOADING'} labelScan={labelScan} onFile={(file, sensitivity) => void intake.upload(file, sensitivity)} />;
   else if (view.state === 'DISCARDED') body = (
     <View style={styles.gap}>

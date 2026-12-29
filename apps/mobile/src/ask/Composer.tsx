@@ -21,15 +21,19 @@ interface Props {
   uploadError: string | null;
   /** Set while the last upload's outcome is not known. No other file can be attached until it is settled. */
   uploadState?: UploadState;
+  /** An earlier file shared with this conversation has no known outcome yet. */
+  uploadHeld?: boolean;
   onCheckUpload?(): void;
   /** Sends the same file again under the same operation (only offered once a lookup could not settle it). */
   onRetryUpload?(): void;
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, onCheckUpload, onRetryUpload }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload }: Props) {
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
-  const attachDisabled = uploading || !!uploadState || !!disabled;
+  // Sharing another file waits; keeping one in the home's records is a separate upload and stays available.
+  const attachBlocked = !!uploadState || uploadHeld;
+  const attachDisabled = uploading || !!disabled || (attachBlocked && !onAddToHome);
   const canSend = !!draft.trim() && !disabled && !uploading;
 
   const pickPhoto = async (camera: boolean) => {
@@ -79,12 +83,19 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           </View>
         </View>
       ) : null}
-      {menu && !uploadState ? (
+      {uploadHeld && !uploadState ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
+          A file you shared earlier hasn’t been confirmed yet. You can share another once that’s settled.
+        </Text>
+      ) : null}
+      {menu && !attachDisabled ? (
         <View style={styles.menu}>
           {[
-            ['Take a photo', () => pickPhoto(true)],
-            ['Choose a photo', () => pickPhoto(false)],
-            ['Choose a PDF', pickPdf],
+            ...(attachBlocked ? [] : [
+              ['Take a photo', () => pickPhoto(true)],
+              ['Choose a photo', () => pickPhoto(false)],
+              ['Choose a PDF', pickPdf],
+            ]),
             ...(onAddToHome ? [['Add a file to my home records', () => { setMenu(false); onAddToHome(); }]] : []),
           ].map(([label, handler]) => (
             <Pressable key={label as string} accessibilityRole="button" onPress={handler as () => void}
@@ -98,7 +109,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={menu ? 'Close attachment options' : 'Attach a photo or PDF'}
-          accessibilityState={{ expanded: menu && !uploadState, busy: uploading, disabled: attachDisabled }}
+          accessibilityState={{ expanded: menu && !attachDisabled, busy: uploading, disabled: attachDisabled }}
           disabled={attachDisabled}
           onPress={() => setMenu(open => !open)}
           style={[styles.icon, { borderColor: theme.control, opacity: attachDisabled && !uploading ? 0.5 : 1 }]}

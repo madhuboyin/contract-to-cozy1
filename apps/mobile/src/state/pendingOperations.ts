@@ -23,11 +23,18 @@ export interface PendingOperation {
   operation: string;
   expectedRevision?: string;
   createdAt: number;
+  /** The outcome is known and only its notice is left. */
+  settled?: true;
 }
+
+export type SaveResult = 'saved' | 'outstanding' | 'failed';
+
+export const NOT_SAVED = 'We couldn’t save this securely on your device, so it wasn’t sent. Try again.';
+export const STILL_OUTSTANDING = 'Something you sent earlier for this hasn’t been confirmed yet, so this wasn’t sent. We’re checking on it now.';
 
 const INDEX = 'ctc.pendingOps';
 const entryKey = (operationId: string) => 'ctc.op.' + operationId;
-/** Small enough for the secure store's per-item limits; the oldest is dropped past it. */
+/** Small enough for the secure store's per-item limits. */
 export const MAX_PENDING = 20;
 /** Past this an outcome is no longer worth reporting; the canonical reads already show the result. */
 export const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
@@ -40,13 +47,29 @@ function serial<T>(step: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/**
+ * The saved IDs. A failed read throws: it must never look like an empty list, or the next save would replace the
+ * index and lose every operation already on it. (Text that is not a list cannot be recovered and starts afresh.)
+ */
 async function readIndex(): Promise<string[]> {
+  const raw = await SecureStore.getItemAsync(INDEX);
+  if (!raw) return [];
   try {
-    const raw = await SecureStore.getItemAsync(INDEX);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
+  }
+}
+
+/** One saved entry; null when it is missing or malformed. A failed read throws. */
+async function readEntry(operationId: string): Promise<PendingOperation | null> {
+  const raw = await SecureStore.getItemAsync(entryKey(operationId));
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return isEntry(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
@@ -58,21 +81,62 @@ const isEntry = (value: unknown): value is PendingOperation => {
     && typeof v.kind === 'string' && typeof v.createdAt === 'number';
 };
 
+const expired = (entry: PendingOperation) => Date.now() - entry.createdAt > PENDING_TTL_MS;
+/** Still without a known outcome, so nothing else may be sent for the same thing. */
+export const blocks = (entry: PendingOperation) => !entry.settled && !expired(entry);
+
+/** What an operation acts on, within its account and home. Two with the same scope never run side by side. */
+export function scopeOf(entry: Pick<PendingOperation, 'kind' | 'resourceId' | 'sessionId'>): string {
+  if (entry.kind === 'upload') return 'upload';
+  return `${entry.kind}:${(entry.kind === 'attachment' ? entry.sessionId : entry.resourceId) ?? ''}`;
+}
+
 /** Operations this run of the app is settling itself; reconciliation leaves them to it. */
 const live = new Set<string>();
 const releaseListeners = new Set<() => void>();
+const notify = () => { for (const listener of releaseListeners) listener(); };
 
 export const pendingOperations = {
-  /** Record an operation before it is sent. A storage failure never blocks the request. */
-  save(entry: PendingOperation): Promise<void> {
+  /**
+   * Record an operation before it is sent. Only 'saved' allows the request to go out:
+   *  - 'outstanding': an earlier operation on the same answer, file or upload has no known outcome yet;
+   *  - 'failed': the device could not store it (or could not show that nothing is outstanding), so its outcome
+   *    could not be recovered if the app closed. Entries already saved are left as they are.
+   */
+  async save(entry: PendingOperation): Promise<SaveResult> {
     live.add(entry.operationId);
-    return serial(async () => {
+    const result = await serial(async (): Promise<SaveResult> => {
       const ids = (await readIndex()).filter(id => id !== entry.operationId);
-      ids.push(entry.operationId);
-      const dropped = ids.splice(0, Math.max(0, ids.length - MAX_PENDING));
+      const entries = await Promise.all(ids.map(readEntry));
+      if (entries.some(e => e && blocks(e) && e.accountId === entry.accountId && e.propertyId === entry.propertyId && scopeOf(e) === scopeOf(entry))) {
+        return 'outstanding';
+      }
+      // Over the limit, only entries that no longer guard anything make room; an unsettled one is never dropped.
+      const spare = ids.filter((_, i) => { const e = entries[i]; return !e || !blocks(e); });
+      const dropped = spare.slice(0, Math.max(0, ids.length + 1 - MAX_PENDING));
+      const keep = ids.filter(id => !dropped.includes(id));
+      if (keep.length >= MAX_PENDING) return 'failed';
       await SecureStore.setItemAsync(entryKey(entry.operationId), JSON.stringify(entry));
-      await writeIndex(ids);
+      try {
+        await writeIndex([...keep, entry.operationId]);
+      } catch (error) {
+        await SecureStore.deleteItemAsync(entryKey(entry.operationId)).catch(() => undefined);
+        throw error;
+      }
       await Promise.all(dropped.map(id => SecureStore.deleteItemAsync(entryKey(id)).catch(() => undefined)));
+      return 'saved';
+    }).catch((): SaveResult => 'failed');
+    if (result !== 'saved') live.delete(entry.operationId);
+    // Whatever is outstanding should be looked up now that someone is waiting on it.
+    if (result === 'outstanding') notify();
+    return result;
+  },
+
+  /** Its outcome is known but the person has not seen it yet: it stays for its notice and no longer blocks anything. */
+  settle(operationId: string): Promise<void> {
+    return serial(async () => {
+      const entry = await readEntry(operationId);
+      if (entry && !entry.settled) await SecureStore.setItemAsync(entryKey(operationId), JSON.stringify({ ...entry, settled: true }));
     }).catch(() => undefined);
   },
 
@@ -89,10 +153,10 @@ export const pendingOperations = {
   /** No longer settled by this run (the screen that held it went away); reconciliation may pick it up. */
   release(operationId: string) {
     if (!live.delete(operationId)) return;
-    for (const listener of releaseListeners) listener();
+    notify();
   },
 
-  /** Runs when a screen lets go of an unsettled operation. */
+  /** Runs when a screen lets go of an unsettled operation, or a new one is refused because of it. */
   onRelease(listener: () => void): () => void {
     releaseListeners.add(listener);
     return () => { releaseListeners.delete(listener); };
@@ -100,40 +164,31 @@ export const pendingOperations = {
 
   isLive: (operationId: string) => live.has(operationId),
 
-  /** This account's entries for this home, oldest first. Expired and unreadable entries are removed. */
-  list(accountId: string, propertyId: string): Promise<PendingOperation[]> {
+  /**
+   * This account's entries for this home, oldest first; null when they could not all be read, which is not the same
+   * as none. Expired and malformed entries are removed.
+   */
+  list(accountId: string, propertyId: string): Promise<PendingOperation[] | null> {
     return serial(async () => {
       const ids = await readIndex();
-      const keep: string[] = [];
-      const found: PendingOperation[] = [];
-      for (const id of ids) {
-        let entry: PendingOperation | null = null;
-        try {
-          const raw = await SecureStore.getItemAsync(entryKey(id));
-          const parsed: unknown = raw ? JSON.parse(raw) : null;
-          entry = isEntry(parsed) ? parsed : null;
-        } catch {
-          // Unreadable right now (a locked keychain): keep it for a later pass.
-          keep.push(id);
-          continue;
-        }
-        if (!entry || Date.now() - entry.createdAt > PENDING_TTL_MS) {
-          await SecureStore.deleteItemAsync(entryKey(id)).catch(() => undefined);
-          continue;
-        }
-        keep.push(id);
-        if (entry.accountId === accountId && entry.propertyId === propertyId) found.push(entry);
+      const entries = await Promise.all(ids.map(readEntry));
+      const usable = entries.filter((e): e is PendingOperation => !!e && !expired(e));
+      const keep = new Set(usable.map(e => e.operationId));
+      const gone = ids.filter(id => !keep.has(id));
+      if (gone.length) {
+        await Promise.all(gone.map(id => SecureStore.deleteItemAsync(entryKey(id)).catch(() => undefined)));
+        await writeIndex(ids.filter(id => keep.has(id))).catch(() => undefined);
       }
-      if (keep.length !== ids.length) await writeIndex(keep).catch(() => undefined);
-      return found;
-    }).catch(() => []);
+      return usable.filter(e => e.accountId === accountId && e.propertyId === propertyId);
+    }).catch(() => null);
   },
 
   /** Sign-out and account changes remove every entry. */
   clear(): Promise<void> {
     live.clear();
     return serial(async () => {
-      const ids = await readIndex();
+      // An unreadable index is still removed here: signing out is the way to recover from a broken store.
+      const ids = await readIndex().catch(() => []);
       await Promise.all(ids.map(id => SecureStore.deleteItemAsync(entryKey(id)).catch(() => undefined)));
       await SecureStore.deleteItemAsync(INDEX);
     }).catch(() => undefined);

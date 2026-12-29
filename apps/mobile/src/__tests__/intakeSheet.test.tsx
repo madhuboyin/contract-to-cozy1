@@ -3,9 +3,10 @@ import { completed, discarded, intakeConfig, labelDraft, labelPhoto, missingRequ
 
 let mockId = 0;
 const mockStore = new Map<string, string>();
+const mockBroken = { read: false, write: false };
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: async (k: string) => mockStore.get(k) ?? null,
-  setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },
+  getItemAsync: async (k: string) => { if (mockBroken.read) throw new Error('locked'); return mockStore.get(k) ?? null; },
+  setItemAsync: async (k: string, v: string) => { if (mockBroken.write) throw new Error('full'); mockStore.set(k, v); },
   deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'op-' + ++mockId }));
@@ -40,6 +41,7 @@ beforeEach(() => {
   // Queued one-off results must not leak into the next test.
   for (const fn of [...Object.values(mockApi.intake), mockApi.ask.operation]) fn.mockReset();
   mockStore.clear();
+  Object.assign(mockBroken, { read: false, write: false });
   mockApi.intake.config.mockResolvedValue(intakeConfig);
   mockApi.intake.revision.mockResolvedValue('r'.repeat(64));
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: uploaded });
@@ -57,7 +59,7 @@ beforeEach(() => {
 const sheet = async (props: Record<string, unknown> = {}) => {
   const onAsk = jest.fn();
   const onClose = jest.fn();
-  await render(<IntakeSheet open propertyId="p1" onAsk={onAsk} onClose={onClose} {...props} />);
+  await render(<IntakeSheet open propertyId="p1" accountId="u1" onAsk={onAsk} onClose={onClose} {...props} />);
   return { onAsk, onClose };
 };
 const press = async (label: string) => { await fireEvent.press(screen.getByRole('button', { name: label })); };
@@ -99,7 +101,7 @@ test('a PDF is kept, read only after consent, reviewed, and added to the home', 
 
 test('a double tap in the same tick sends one step', async () => {
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
-  const { result } = await renderHook(() => useIntake('p1', true));
+  const { result } = await renderHook(() => useIntake('p1', true, 'u1'));
   await act(async () => { await result.current.upload({ uri: 'file:///w.pdf', mimeType: 'application/pdf', name: 'w.pdf', size: 2000 }, 'STANDARD'); });
   let release!: (value: unknown) => void;
   mockApi.intake.step.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
@@ -253,4 +255,30 @@ test('closing the sheet mid-upload keeps the file until the request returns, the
   await act(async () => { fail(new ApiError('Network', 'NETWORK')); await uploading; });
   expect(pendingOperations.isLive(entry.operationId)).toBe(false);
   expect(nativeMedia.remove).toHaveBeenCalledWith('tmp.jpg');
+});
+
+test('an upload or step whose recovery entry cannot be saved is not sent', async () => {
+  const { result } = await renderHook(() => useIntake('p1', true, 'u1'));
+  mockBroken.write = true;
+  await act(async () => { await result.current.upload(pdf, 'STANDARD'); });
+  expect(mockApi.intake.upload).not.toHaveBeenCalled();
+  expect(result.current.error).toMatch(/wasn’t sent/);
+  mockBroken.write = false;
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
+  await act(async () => { await result.current.upload(pdf, 'STANDARD'); });
+  mockBroken.write = true;
+  await act(async () => { await result.current.review('c1', 'CONFIRM'); });
+  expect(mockApi.intake.step).not.toHaveBeenCalled();
+  expect(result.current).toMatchObject({ busy: null, pending: false, error: expect.stringContaining('wasn’t sent') });
+});
+
+test('an earlier unsettled upload or step holds only what it was about', async () => {
+  await sheet({ held: new Set(['upload']) });
+  expect(await screen.findByText(/file you added earlier hasn’t been confirmed/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
+  await screen.unmount();
+  mockApi.intake.view.mockResolvedValue(review);
+  await sheet({ held: new Set(['step:r1']), resumeRecordId: 'r1' });
+  expect(await screen.findByText(/step you sent earlier on this file/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
 });

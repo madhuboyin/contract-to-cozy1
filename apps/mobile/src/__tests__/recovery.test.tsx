@@ -1,9 +1,10 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 
 const mockStore = new Map<string, string>();
+const mockBroken = { read: false, write: false };
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: async (k: string) => mockStore.get(k) ?? null,
-  setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },
+  getItemAsync: async (k: string) => { if (mockBroken.read) throw new Error('locked'); return mockStore.get(k) ?? null; },
+  setItemAsync: async (k: string, v: string) => { if (mockBroken.write) throw new Error('full'); mockStore.set(k, v); },
   deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
 const mockApi = { ask: { operation: jest.fn(), act: jest.fn() } };
@@ -33,6 +34,7 @@ const recover = () => renderHook(({ user, home }: { user: string; home: string }
 beforeEach(async () => {
   await pendingOperations.clear();
   mockStore.clear();
+  Object.assign(mockBroken, { read: false, write: false });
   mockApi.ask.operation.mockReset();
   mockApi.ask.act.mockReset();
 });
@@ -97,7 +99,7 @@ test('only this account and home are looked up, and an operation a screen is sti
   expect(mockApi.ask.operation.mock.calls).toEqual([['on-screen']]);
 });
 
-test('sign-out removes every entry and notice; old and excess entries are dropped', async () => {
+test('sign-out removes every entry and notice; old entries are dropped, unsettled ones never', async () => {
   await leftBehind();
   mockApi.ask.operation.mockResolvedValue(status('ACCEPTED'));
   const { result } = await recover();
@@ -108,10 +110,14 @@ test('sign-out removes every entry and notice; old and excess entries are droppe
 
   await leftBehind({ operationId: 'old', createdAt: Date.now() - PENDING_TTL_MS - 1 });
   expect(await pendingOperations.list('u1', 'A')).toEqual([]);
-  await Promise.all(Array.from({ length: MAX_PENDING + 2 }, (_, i) => pendingOperations.save(entry({ operationId: 'n' + i }))));
-  const kept = await pendingOperations.list('u1', 'A');
-  expect(kept).toHaveLength(MAX_PENDING);
-  expect(kept[0].operationId).toBe('n2');
+  await Promise.all(Array.from({ length: MAX_PENDING + 2 }, (_, i) => pendingOperations.save(entry({ operationId: 'n' + i, resourceId: 'x' + i }))));
+  // Full: a new one is refused rather than an unsettled one forgotten; a settled one makes room.
+  const kept = async () => (await pendingOperations.list('u1', 'A')).map((e: { operationId: string }) => e.operationId);
+  expect(await kept()).toEqual(Array.from({ length: MAX_PENDING }, (_, i) => 'n' + i));
+  await pendingOperations.settle('n3');
+  expect(await pendingOperations.save(entry({ operationId: 'new', resourceId: 'new' }))).toBe('saved');
+  expect(await kept()).toHaveLength(MAX_PENDING);
+  expect(await kept()).not.toContain('n3');
 });
 
 test('the notice opens where it stands, or is dismissed', async () => {
@@ -123,4 +129,50 @@ test('the notice opens where it stands, or is dismissed', async () => {
   expect(onOpen).toHaveBeenCalledWith({ kind: 'conversation', sessionId: 's1' }, 'op-1');
   await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
   expect(onDismiss).toHaveBeenCalledWith('op-1');
+});
+
+test('a store that cannot be read is not taken for an empty one, so earlier entries survive', async () => {
+  await leftBehind();
+  mockBroken.read = true;
+  expect(await pendingOperations.save(entry({ operationId: 'op-2', resourceId: 'e2' }))).toBe('failed');
+  expect(await pendingOperations.list('u1', 'A')).toBeNull();
+  mockBroken.read = false;
+  mockBroken.write = true;
+  expect(await pendingOperations.save(entry({ operationId: 'op-2', resourceId: 'e2' }))).toBe('failed');
+  mockBroken.write = false;
+  expect(await pendingOperations.save(entry({ operationId: 'op-3', resourceId: 'e3' }))).toBe('saved');
+  expect((await pendingOperations.list('u1', 'A')).map((e: { operationId: string }) => e.operationId)).toEqual(['op-1', 'op-3']);
+});
+
+test('an unsettled operation holds its answer from launch, before any lookup returns, until its outcome is known', async () => {
+  await leftBehind();
+  let reply!: (value: unknown) => void;
+  mockApi.ask.operation.mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+  const { result } = await recover();
+  await waitFor(() => expect([...result.current.held]).toEqual(['action:e1']));
+  const next = () => pendingOperations.save(entry({ operationId: 'again' }));
+  mockApi.ask.operation.mockResolvedValue(status('PENDING'));
+  await act(async () => { reply(status('PENDING')); });
+  await act(async () => { expect(await next()).toBe('outstanding'); });
+  // Another account, home or answer is not affected.
+  expect(await pendingOperations.save(entry({ operationId: 'x1', resourceId: 'e2' }))).toBe('saved');
+  expect(await pendingOperations.save(entry({ operationId: 'x2', propertyId: 'B' }))).toBe('saved');
+  expect([...result.current.held]).toEqual(['action:e1']);
+  // Being refused looked it up again; now it is known, so the answer is free even before the notice is dismissed.
+  mockApi.ask.operation.mockResolvedValue(status('ACCEPTED'));
+  await act(async () => { await next(); });
+  await waitFor(() => expect(result.current.notices).toHaveLength(1));
+  expect([...result.current.held]).toEqual([]);
+  await act(async () => { expect(await next()).toBe('saved'); });
+});
+
+test('an unconfirmed operation keeps holding until the person has dealt with its notice', async () => {
+  await leftBehind();
+  mockApi.ask.operation.mockRejectedValue(new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'));
+  const { result } = await recover();
+  await waitFor(() => expect(result.current.notices).toHaveLength(1));
+  expect([...result.current.held]).toEqual(['action:e1']);
+  await act(async () => { await result.current.dismiss('op-1'); });
+  expect([...result.current.held]).toEqual([]);
+  expect(await pendingOperations.save(entry({ operationId: 'again' }))).toBe('saved');
 });

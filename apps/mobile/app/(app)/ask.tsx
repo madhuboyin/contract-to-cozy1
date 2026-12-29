@@ -32,8 +32,8 @@ export default function Ask() {
   const [drawer, setDrawer] = useState(false);
   // undefined: closed; null: open with no preset kind.
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
-  // The kept file a recovered step or upload reopens.
-  const [resumeRecordId, setResumeRecordId] = useState<string | null>(null);
+  // The kept file a recovery notice reopens, and the operation that notice is about.
+  const [resume, setResume] = useState<{ recordId: string; operationId: string } | null>(null);
 
   if (homes.status === 'loading') {
     return <View style={[styles.center, { backgroundColor: theme.background }]}><ActivityIndicator color={theme.brand} /></View>;
@@ -70,14 +70,13 @@ export default function Ask() {
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
         <RecoveryNotices notices={recovery.notices} onDismiss={id => void recovery.dismiss(id)}
           onOpen={(target, operationId) => {
+            // The notice stays until what it points to is on screen, so a failed load can be tried again.
             if (target.kind === 'conversation') {
-              // Kept until the conversation is on screen, so a failed load can be tried again.
-              void conversation.openSession(target.sessionId).then(() => recovery.dismiss(operationId)).catch(() => undefined);
-              return;
-            }
-            if (target.kind === 'file') { setResumeRecordId(target.recordId); setIntake(null); }
-            else void conversation.send(ORIGINAL_QUESTION);
-            void recovery.dismiss(operationId);
+              void conversation.openSession(target.sessionId)
+                .then(({ opened, files }) => { if (opened && (files || !target.files)) return recovery.dismiss(operationId); })
+                .catch(() => undefined);
+            } else if (target.kind === 'file') { setResume({ recordId: target.recordId, operationId }); setIntake(null); }
+            else void conversation.send(ORIGINAL_QUESTION).then(answered => { if (answered) return recovery.dismiss(operationId); });
           }} />
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home.id}>
@@ -94,6 +93,7 @@ export default function Ask() {
             onRetry={q => void conversation.send(q)}
             onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
             onCheckAgainAction={(turnId, resend) => void conversation.checkAgainAction(turnId, resend)}
+            held={recovery.held}
           />
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
@@ -110,6 +110,7 @@ export default function Ask() {
           onDetach={id => void conversation.detach(id)}
           uploadError={conversation.uploadError}
           uploadState={conversation.uploadState}
+          uploadHeld={recovery.held.has('attachment:' + conversation.sessionId)}
           onCheckUpload={() => void conversation.checkUpload()}
           onRetryUpload={() => void conversation.retryUpload()}
         />
@@ -118,9 +119,11 @@ export default function Ask() {
         open={intake !== undefined}
         propertyId={home.id}
         presetKind={intake ?? undefined}
-        onClose={() => { setIntake(undefined); setResumeRecordId(null); }}
+        onClose={() => { setIntake(undefined); setResume(null); }}
         accountId={accountId}
-        resumeRecordId={resumeRecordId}
+        resumeRecordId={resume?.recordId ?? null}
+        onResumed={() => { if (resume) void recovery.dismiss(resume.operationId); }}
+        held={recovery.held}
         onAsk={question => void conversation.send(question)}
       />
       <SessionDrawer

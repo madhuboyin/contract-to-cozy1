@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/errors';
 import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
-import { pendingOperations } from '../state/pendingOperations';
+import { NOT_SAVED, pendingOperations, STILL_OUTSTANDING, type SaveResult } from '../state/pendingOperations';
 import { record } from '../observability/telemetry';
 import { api } from '../services';
 import { registerPurge } from '../state/purge';
@@ -35,9 +35,9 @@ const NOT_CHECKED = 'We couldn’t check the latest version. Try again.';
 
 /**
  * One Ask conversation for one home. Drafts, turns and attachments are purged on sign-out. `accountId` (the
- * signed-in person) lets an operation in flight be kept on the device until its outcome is known.
+ * signed-in person) scopes the operations kept on the device until their outcome is known; without it none is sent.
  */
-export function useConversation(propertyId: string | null, accountId: string | null = null) {
+export function useConversation(propertyId: string | null, accountId: string | null) {
   const [sessionId, setSessionId] = useState(() => randomUUID());
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -90,8 +90,8 @@ export function useConversation(propertyId: string | null, accountId: string | n
   }, [handOff]);
 
   const track = useCallback((entry: { operationId: string; kind: 'action' | 'attachment'; resourceId: string | null; sessionId: string; operation: string; expectedRevision?: string }) => {
+    if (!accountId || !propertyId) return Promise.resolve<SaveResult>('failed');
     tracked.current.add(entry.operationId);
-    if (!accountId || !propertyId) return Promise.resolve();
     return pendingOperations.save({ ...entry, accountId, propertyId, createdAt: Date.now() });
   }, [accountId, propertyId]);
 
@@ -153,7 +153,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
   const send = useCallback(async (request: string | AskRequest) => {
     const { message: raw, ...context } = typeof request === 'string' ? { message: request } : request;
     const message = raw.trim();
-    if (!message || !propertyId) return;
+    if (!message || !propertyId) return false;
     // One operation ID per intent, reused for every attempt at it.
     const id = randomUUID();
     const started = generation.current;
@@ -170,6 +170,8 @@ export function useConversation(propertyId: string | null, accountId: string | n
       ...(outcome.kind === 'rejected' ? { code: outcome.error.code ?? String(outcome.error.status), correlationId: outcome.error.correlationId } : {}),
     });
     settle(id, message, outcome, input, started);
+    // Whether its answer is on screen.
+    return outcome.kind === 'answer' && alive.current && started === generation.current;
   }, [propertyId, sessionId, settle]);
 
   /**
@@ -191,13 +193,14 @@ export function useConversation(propertyId: string | null, accountId: string | n
     settle(turn.id, turn.question, await checkOperation(api.ask, turn.input, true), turn.input, started);
   }, [settle]);
 
-  const openSession = useCallback(async (id: string) => {
+  /** `opened`: it is on screen (not when another one superseded it); `files`: its attached files were read too. */
+  const openSession = useCallback(async (id: string): Promise<{ opened: boolean; files: boolean }> => {
     const started = ++generation.current;
     setLoadingSession(true);
     try {
       const { executions } = await api.ask.session(id);
       // The person opened another conversation or switched homes while this one loaded.
-      if (started !== generation.current) return;
+      if (started !== generation.current) return { opened: false, files: false };
       const restored: Turn[] = [];
       for (const execution of executions) {
         const answer = decodeExecution(execution);
@@ -216,6 +219,8 @@ export function useConversation(propertyId: string | null, accountId: string | n
       if (files && started === generation.current) {
         setAttached(files.attachments.filter(f => LIVE_ATTACHMENT.has(f.state)).map(f => ({ id: f.id, name: f.fileName })));
       }
+      const current = started === generation.current;
+      return { opened: current, files: current && !!files };
     } finally {
       if (alive.current) setLoadingSession(false);
     }
@@ -282,9 +287,20 @@ export function useConversation(propertyId: string | null, accountId: string | n
     const input: AttachInput = { operationId: randomUUID(), sessionId, propertyId, file: prepared };
     pendingUpload.current = input;
     flying.current.add(input.operationId);
-    await track({ operationId: input.operationId, kind: 'attachment', resourceId: null, sessionId, operation: 'upload' });
+    const saved = await track({ operationId: input.operationId, kind: 'attachment', resourceId: null, sessionId, operation: 'upload' });
+    if (saved !== 'saved') {
+      flying.current.delete(input.operationId);
+      tracked.current.delete(input.operationId);
+      await dropUpload(input);
+      if (alive.current && started === generation.current) {
+        haptics.failed();
+        setUploadError(saved === 'outstanding' ? STILL_OUTSTANDING : NOT_SAVED);
+      }
+      if (alive.current) setUploading(false);
+      return;
+    }
     await runUpload(input, uploadAttachment, started);
-  }, [propertyId, sessionId, track, runUpload]);
+  }, [propertyId, sessionId, track, runUpload, dropUpload]);
 
   /** Look up the upload whose outcome is not known, under its original operation. */
   const checkUpload = useCallback(async () => {
@@ -372,7 +388,13 @@ export function useConversation(propertyId: string | null, accountId: string | n
         body: KEYED_ACTIONS.has(action) ? { ...body, idempotencyKey: operationId } : body,
       };
       flying.current.add(operationId);
-      await track({ operationId, kind: 'action', resourceId: executionId, sessionId, operation: action, expectedRevision: turn.revision });
+      const saved = await track({ operationId, kind: 'action', resourceId: executionId, sessionId, operation: action, expectedRevision: turn.revision });
+      if (saved !== 'saved') {
+        flying.current.delete(operationId);
+        tracked.current.delete(operationId);
+        applyOutcome(turnId, { kind: 'rejected', message: saved === 'outstanding' ? STILL_OUTSTANDING : NOT_SAVED }, started);
+        return;
+      }
       const outcome = await actOnExecution(api.ask, input).catch((): ActOutcome => ({ kind: 'unresolved', input }));
       await finish(turnId, input, outcome, started);
     } finally {

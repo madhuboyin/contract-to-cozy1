@@ -11,6 +11,8 @@ export type TurnWork =
   | { state: 'pending' }
   /** A lookup could not establish the outcome. Only the person can send the same request again. */
   | { state: 'unresolved' }
+  /** An operation from before the app or conversation was last closed is still unsettled for this answer. */
+  | { state: 'held' }
   | { state: 'error'; message: string };
 
 /** While an action is in flight or its outcome is unknown, no other action on the answer is offered. */
@@ -82,6 +84,13 @@ export function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onC
   if (!work) return null;
   if (work.state === 'working') return <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>Working…</Text>;
   if (work.state === 'error') return <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{work.message}</Text>;
+  if (work.state === 'held') {
+    return (
+      <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
+        Something you sent earlier for this hasn’t been confirmed yet. You can act on it once that’s settled.
+      </Text>
+    );
+  }
   const unresolved = work.state === 'unresolved';
   return (
     <View style={styles.gap}>

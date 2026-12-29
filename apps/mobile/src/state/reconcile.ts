@@ -13,7 +13,7 @@ export interface RecoveryNotice {
   tone: 'done' | 'failed' | 'unresolved';
   message: string;
   /** Where the current state can be seen. */
-  open: { kind: 'conversation'; sessionId: string } | { kind: 'file'; recordId: string } | { kind: 'documents' } | null;
+  open: { kind: 'conversation'; sessionId: string; files?: true } | { kind: 'file'; recordId: string } | { kind: 'documents' } | null;
 }
 
 type Api = { ask: Pick<Endpoints['ask'], 'operation'> };
@@ -42,7 +42,9 @@ const MESSAGES: Record<PendingOperation['kind'], Record<RecoveryNotice['tone'], 
 };
 
 function destination(entry: PendingOperation, tone: RecoveryNotice['tone'], resourceId: string | null): RecoveryNotice['open'] {
-  if (entry.kind === 'action' || entry.kind === 'attachment') return entry.sessionId ? { kind: 'conversation', sessionId: entry.sessionId } : null;
+  if (entry.kind === 'action') return entry.sessionId ? { kind: 'conversation', sessionId: entry.sessionId } : null;
+  // What matters here is the conversation's file list, so it has to load too.
+  if (entry.kind === 'attachment') return entry.sessionId ? { kind: 'conversation', sessionId: entry.sessionId, files: true } : null;
   if (entry.kind === 'step') return entry.resourceId ? { kind: 'file', recordId: entry.resourceId } : null;
   if (tone === 'done' && resourceId) return { kind: 'file', recordId: resourceId };
   return tone === 'unresolved' ? { kind: 'documents' } : null;

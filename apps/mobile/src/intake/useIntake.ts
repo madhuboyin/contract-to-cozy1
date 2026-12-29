@@ -6,7 +6,7 @@ import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile, type PreparedUpload } from '../media/prepareUpload';
 import { api } from '../services';
 import { haptics } from '../ui/haptics';
-import { pendingOperations } from '../state/pendingOperations';
+import { NOT_SAVED, pendingOperations, STILL_OUTSTANDING } from '../state/pendingOperations';
 import {
   bindIntakeOutcome, bindView, checkStep, checkUpload, resendStep, resendUpload, runIntakeStep, uploadIntake,
   type IntakeOutcome, type StepInput, type UploadInput,
@@ -29,7 +29,7 @@ const deps = () => ({ ...api.intake, operation: api.ask.operation });
  * tap sends nothing twice), one operation ID per intent, and a lost response is checked rather than resent under a
  * new ID. A home switch or closing the sheet drops late results.
  */
-export function useIntake(propertyId: string | null, open: boolean, accountId: string | null = null) {
+export function useIntake(propertyId: string | null, open: boolean, accountId: string | null) {
   const [config, setConfig] = useState<IntakeConfig | null>(null);
   const [configFailed, setConfigFailed] = useState(false);
   const [view, setView] = useState<AskIntakeView | null>(null);
@@ -69,17 +69,27 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
   }, [dropPrepared]);
 
   /** Persisted before the request goes out; only identifiers, scope and the reviewed revision. */
-  const track = useCallback((retry: Pending) => {
+  const track = useCallback(async (retry: Pending, started: number): Promise<boolean> => {
     tracked.current = retry.input.operationId;
     flying.current = retry.input.operationId;
-    if (!accountId || !propertyId) return Promise.resolve();
-    return pendingOperations.save({
+    const saved = !accountId || !propertyId ? 'failed' : await pendingOperations.save({
       operationId: retry.input.operationId, kind: retry.type, accountId, propertyId,
       resourceId: retry.type === 'step' ? retry.input.recordId : null,
       operation: retry.type === 'step' ? retry.input.step.path : 'upload',
       ...(retry.type === 'step' ? { expectedRevision: retry.input.expectedRevision } : {}),
       createdAt: Date.now(),
     });
+    if (saved === 'saved') return true;
+    // Nothing is sent without its recovery entry, or while an earlier one on the same thing is unsettled.
+    if (tracked.current === retry.input.operationId) tracked.current = null;
+    if (flying.current === retry.input.operationId) flying.current = null;
+    if (retry.type === 'upload' && retry.input.file.temporary) await nativeMedia.remove(retry.input.file.uri).catch(() => undefined);
+    if (started === generation.current) {
+      if (retry.type === 'upload') prepared.current = null;
+      setError(saved === 'outstanding' ? STILL_OUTSTANDING : NOT_SAVED);
+      haptics.failed();
+    }
+    return false;
   }, [accountId, propertyId]);
 
   const showView = useCallback((next: AskIntakeView | null, nextRevision?: string) => {
@@ -163,7 +173,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     if (started !== generation.current) { if (ready.temporary) await nativeMedia.remove(ready.uri).catch(() => undefined); return; }
     prepared.current = ready;
     const input: UploadInput = { propertyId, file: ready, sensitivity, operationId: randomUUID() };
-    await track({ type: 'upload', input });
+    if (!(await track({ type: 'upload', input }, started))) return;
     await apply(await uploadIntake(deps(), input).catch(unconfirmed), started, { type: 'upload', input });
   }), [propertyId, view, guarded, apply, track]);
 
@@ -183,7 +193,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
       return;
     }
     const input: StepInput = { propertyId, recordId: view.recordId, step: intakeStep, body, operationId: randomUUID(), expectedRevision: reviewed };
-    await track({ type: 'step', input });
+    if (!(await track({ type: 'step', input }, started))) return;
     await apply(await runIntakeStep(deps(), input).catch(unconfirmed), started, { type: 'step', input });
   }), [propertyId, view, pending, guarded, apply, track, showView]);
 
@@ -209,16 +219,22 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     });
   }, [pending, unresolved, guarded, apply]);
 
-  /** Open a kept file where it was left (a step recovered after the app was closed). */
-  const resume = useCallback((recordId: string) => guarded('READING', async started => {
-    if (!propertyId || view) return;
-    try {
-      const bound = await bindView(api.intake, propertyId, recordId);
-      if (started === generation.current) showView(bound.view, bound.revision);
-    } catch {
-      if (started === generation.current) setError('That file could not be opened. It may have been removed.');
-    }
-  }), [propertyId, view, guarded, showView]);
+  /** Open a kept file where it was left (a step recovered after the app was closed). True once it is on screen. */
+  const resume = useCallback(async (recordId: string) => {
+    let shown = false;
+    await guarded('READING', async started => {
+      if (!propertyId || view) return;
+      try {
+        const bound = await bindView(api.intake, propertyId, recordId);
+        if (started !== generation.current) return;
+        showView(bound.view, bound.revision);
+        shown = true;
+      } catch {
+        if (started === generation.current) setError('That file could not be opened. Close this and try again from the notice; the file may also have been removed.');
+      }
+    });
+    return shown;
+  }, [propertyId, view, guarded, showView]);
 
   return {
     config, configFailed, view, busy, error, notice, pending: pending !== null, unresolved,

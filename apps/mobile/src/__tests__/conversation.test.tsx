@@ -3,9 +3,10 @@ import { act, renderHook } from '@testing-library/react-native';
 let mockId = 0;
 const mockRemove = jest.fn(async () => undefined);
 const mockStore = new Map<string, string>();
+const mockBroken = { read: false, write: false };
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: async (k: string) => mockStore.get(k) ?? null,
-  setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },
+  getItemAsync: async (k: string) => { if (mockBroken.read) throw new Error('locked'); return mockStore.get(k) ?? null; },
+  setItemAsync: async (k: string, v: string) => { if (mockBroken.write) throw new Error('full'); mockStore.set(k, v); },
   deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-' + ++mockId }));
@@ -27,7 +28,7 @@ const deferred = <T,>() => {
 test('a conversation from the previous home never lands in the new home', async () => {
   const load = deferred<{ executions: unknown[] }>();
   mockApi.ask.session.mockReturnValueOnce(load.promise);
-  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
+  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home, 'user-1'), { initialProps: { home: 'A' } });
   let opening!: Promise<void>;
   await act(async () => { opening = result.current.openSession('session-of-A'); });
   await rerender({ home: 'B' });
@@ -43,7 +44,7 @@ test('a conversation from the previous home never lands in the new home', async 
 test('an upload that finishes after a home switch is not shown on the new home', async () => {
   const upload = deferred<{ status: number; data: { id: string } }>();
   mockApi.ask.uploadAttachment.mockReturnValueOnce(upload.promise);
-  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
+  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home, 'user-1'), { initialProps: { home: 'A' } });
   let attaching!: Promise<void>;
   await act(async () => { attaching = result.current.attach({ uri: 'file://a.jpg', mimeType: 'image/jpeg', name: 'a.jpg', size: 10 }); });
   await rerender({ home: 'B' });
@@ -55,7 +56,7 @@ test('an attached file stays listed after a send (the backend keeps using it), a
   mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 201, data: { id: 'att-1' } });
   mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: { executionId: 'e1', sessionId: 's', question: 'q', status: 'ANSWERED', blocks: [] } });
   mockApi.ask.deleteAttachment.mockResolvedValueOnce({ status: 200, data: { deleted: true } });
-  const { result } = await renderHook(() => useConversation('A'));
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
   await act(async () => { await result.current.attach({ uri: 'file://a.jpg', mimeType: 'image/jpeg', name: 'a.jpg', size: 10 }); });
   await act(async () => { await result.current.send('What does this show?'); });
   expect(result.current.attached).toEqual([{ id: 'att-1', name: expect.any(String) }]);
@@ -70,7 +71,7 @@ test('opening a conversation from history lists its files that are still in use'
     { id: 'f1', fileName: 'policy.pdf', state: 'ANALYZED' },
     { id: 'f2', fileName: 'old.jpg', state: 'EXPIRED' },
   ] });
-  const { result } = await renderHook(() => useConversation('A'));
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
   await act(async () => { await result.current.openSession('s-old'); });
   expect(mockApi.ask.attachments).toHaveBeenCalledWith('s-old');
   expect(result.current.attached).toEqual([{ id: 'f1', name: 'policy.pdf' }]);
@@ -81,6 +82,7 @@ const pendingConfirm = { executionId: 'e1', sessionId: 's', question: 'Mark it d
 
 beforeEach(() => {
   mockStore.clear();
+  Object.assign(mockBroken, { read: false, write: false });
   mockRemove.mockClear();
   for (const fn of Object.values(mockApi.ask)) fn.mockReset();
   mockApi.ask.revision.mockResolvedValue('f'.repeat(64));
@@ -90,7 +92,7 @@ async function withAnswer() {
   // The answer is read again together with its revision before it can be acted on.
   mockApi.ask.execution.mockResolvedValueOnce(pendingConfirm);
   mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: pendingConfirm });
-  const hook = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
+  const hook = await renderHook(({ home }: { home: string }) => useConversation(home, 'user-1'), { initialProps: { home: 'A' } });
   await act(async () => { await hook.result.current.send('Mark it done'); });
   return hook;
 }
@@ -170,7 +172,7 @@ test('a form answer is sent with its operation ID as the idempotency key', async
 
 test('a read shown in place is sent in this conversation but adds no turn', async () => {
   mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: { executionId: 'e-journey', sessionId: 's', question: 'Continue this guided journey.', status: 'ANSWERED', blocks: [] } });
-  const { result } = await renderHook(() => useConversation('A'));
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
   let answer: unknown;
   await act(async () => { answer = await result.current.readInPlace({ message: 'Continue this guided journey.' }); });
   expect(mockApi.ask.createExecution).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: result.current.sessionId, propertyId: 'A', message: 'Continue this guided journey.' }));
@@ -181,7 +183,7 @@ test('a read shown in place is sent in this conversation but adds no turn', asyn
 test('a read shown in place that settles after a home switch is dropped', async () => {
   const reply = deferred<{ status: number; data: unknown }>();
   mockApi.ask.createExecution.mockReturnValueOnce(reply.promise);
-  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home), { initialProps: { home: 'A' } });
+  const { result, rerender } = await renderHook(({ home }: { home: string }) => useConversation(home, 'user-1'), { initialProps: { home: 'A' } });
   let reading!: Promise<unknown>;
   await act(async () => { reading = result.current.readInPlace({ message: 'Continue this guided journey.' }); });
   await rerender({ home: 'B' });
@@ -310,4 +312,63 @@ test('leaving a conversation hands over an unsettled action, but not while its r
   await act(async () => { fail(new ApiError('Network', 'NETWORK')); await acting; });
   expect(pendingOperations.isLive(operationId)).toBe(false);
   expect(stored()).toHaveLength(1);
+});
+
+test('an action whose recovery entry cannot be saved is not sent, and can be tried again', async () => {
+  const { result } = await withAnswer();
+  const id = result.current.turns[0].id;
+  for (const fault of ['write', 'read'] as const) {
+    mockBroken[fault] = true;
+    await act(async () => { await result.current.act(id, 'e1', 'confirm', confirmBody); });
+    expect(mockApi.ask.act).not.toHaveBeenCalled();
+    expect(result.current.turns[0]).toMatchObject({ revision: 'f'.repeat(64), work: { state: 'error', message: expect.stringContaining('wasn’t sent') } });
+    mockBroken[fault] = false;
+  }
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } });
+  await act(async () => { await result.current.act(id, 'e1', 'confirm', confirmBody); });
+  expect(result.current.turns[0]).toMatchObject({ answer: { status: 'COMPLETED' } });
+});
+
+test('a file whose recovery entry cannot be saved is not uploaded', async () => {
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  mockBroken.write = true;
+  await act(async () => { await result.current.attach(photo); });
+  expect(mockApi.ask.uploadAttachment).not.toHaveBeenCalled();
+  expect(result.current).toMatchObject({ uploading: false, uploadState: null, uploadError: expect.stringContaining('wasn’t sent') });
+  mockBroken.write = false;
+  mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 201, data: { id: 'att-1' } });
+  await act(async () => { await result.current.attach(photo); });
+  expect(result.current.attached).toHaveLength(1);
+});
+
+test('after a restart, an answer with an unsettled action takes no second one; another answer still does', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { pendingOperations } = require('../state/pendingOperations');
+  await pendingOperations.save({ operationId: 'before', kind: 'action', accountId: 'user-1', propertyId: 'A', resourceId: 'e1', sessionId: 's', operation: 'confirm', createdAt: Date.now() });
+  pendingOperations.release('before');
+  const other = { ...pendingConfirm, executionId: 'e2' };
+  mockApi.ask.session.mockResolvedValueOnce({ executions: [pendingConfirm, other] });
+  mockApi.ask.attachments.mockResolvedValueOnce({ attachments: [] });
+  mockApi.ask.execution.mockImplementation(async (id: string) => (id === 'e1' ? pendingConfirm : other));
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  await act(async () => { await result.current.openSession('s'); });
+  await act(async () => { await result.current.act('e1', 'e1', 'confirm', confirmBody); });
+  expect(mockApi.ask.act).not.toHaveBeenCalled();
+  expect(result.current.turns[0]).toMatchObject({ work: { state: 'error', message: expect.stringContaining('hasn’t been confirmed yet') } });
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...other, status: 'COMPLETED', confirmation: null } });
+  await act(async () => { await result.current.act('e2', 'e2', 'confirm', confirmBody); });
+  expect(mockApi.ask.act).toHaveBeenCalledTimes(1);
+});
+
+test('a conversation load that another one overtakes does not count as opened', async () => {
+  const slow = deferred<{ executions: unknown[] }>();
+  mockApi.ask.session.mockReturnValueOnce(slow.promise).mockResolvedValueOnce({ executions: [] });
+  mockApi.ask.attachments.mockResolvedValueOnce({ attachments: [] }).mockRejectedValueOnce(new ApiError('down', 503));
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  let first!: Promise<unknown>;
+  await act(async () => { first = result.current.openSession('s1'); });
+  await act(async () => { expect(await result.current.openSession('s2')).toEqual({ opened: true, files: true }); });
+  await act(async () => { slow.resolve({ executions: [] }); expect(await first).toEqual({ opened: false, files: false }); });
+  mockApi.ask.session.mockResolvedValueOnce({ executions: [] });
+  await act(async () => { expect(await result.current.openSession('s3')).toEqual({ opened: true, files: false }); });
 });

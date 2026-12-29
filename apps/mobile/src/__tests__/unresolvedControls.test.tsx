@@ -54,3 +54,22 @@ test('the composer holds back another file until the last upload is settled', as
   await rerender(<Composer {...props} uploadState={null} />);
   expect(button('Attach a photo or PDF')!.props.accessibilityState.disabled).toBe(false);
 });
+
+test('a held answer disables its own step and says why; other answers keep theirs', async () => {
+  const other = { ...confirmation, executionId: 'other' };
+  await render(<Thread header={null} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} held={new Set(['action:' + confirmation.executionId])}
+    turns={[{ id: 't1', question: 'q', state: 'answer', answer: confirmation }, { id: 't2', question: 'q', state: 'answer', answer: other }]} />);
+  expect(screen.getAllByText(/hasn’t been confirmed yet/)).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Cancel' }).map(b => b.props.accessibilityState.disabled)).toEqual([true, false]);
+});
+
+test('a held upload stops sharing files here but not adding one to the home records', async () => {
+  const onAddToHome = jest.fn();
+  await render(<Composer draft="" onDraft={jest.fn()} onSend={jest.fn()} onAttach={jest.fn()} onDetach={jest.fn()} uploading={false} attached={[]} uploadError={null}
+    uploadHeld onAddToHome={onAddToHome} />);
+  expect(screen.getByText(/shared earlier hasn’t been confirmed yet/)).toBeTruthy();
+  await fireEvent.press(button('Attach a photo or PDF')!);
+  expect(button('Take a photo')).toBeNull();
+  await fireEvent.press(button('Add a file to my home records')!);
+  expect(onAddToHome).toHaveBeenCalled();
+});

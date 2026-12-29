@@ -7,7 +7,7 @@ import { ChangeSummaryList } from './blocks/Wave2D';
 import { groupChanges } from './blocks/wave2dRules';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
-import { Interaction, isBusy } from './Interactions';
+import { Interaction, isBusy, type TurnWork } from './Interactions';
 import type { Turn } from './useConversation';
 
 interface Props {
@@ -20,9 +20,11 @@ interface Props {
   onRetry(question: string): void;
   onAct?(turnId: string, executionId: string, action: ExecutionAction, body: Record<string, unknown>): void;
   onCheckAgainAction?(turnId: string, resend?: boolean): void;
+  /** Answers an earlier operation still holds (`scopeOf`): only their own step is disabled, not what else they offer. */
+  held?: ReadonlySet<string>;
 }
 
-export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined }: Props) {
+export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held }: Props) {
   const theme = useTheme();
   // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
   const latestAnswerId = [...turns].reverse().find(t => t.state === 'answer')?.id;
@@ -62,6 +64,7 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
           {turn.state === 'answer' ? (() => {
             const { answer } = turn;
             const busy = isBusy(turn.work);
+            const work: TurnWork | undefined = held?.has(`action:${answer.executionId}`) && !busy ? { state: 'held' } : turn.work;
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             return (
               <View style={styles.gap} accessibilityLiveRegion="polite">
@@ -75,13 +78,13 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
                 )))}
                 <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
-                <Interaction answer={answer} work={turn.work} homes={homes}
+                <Interaction answer={answer} work={work} homes={homes}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                   onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 {answer.captures.map(form => (
                   // A refreshed record (new context version, or problems from the last save) starts the form from the server's values.
                   <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}`}
-                    form={form} work={turn.work}
+                    form={form} work={work}
                     onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                     onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 ))}
