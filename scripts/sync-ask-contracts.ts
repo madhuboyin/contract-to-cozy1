@@ -11,7 +11,7 @@ const target = path.join(root, 'apps/mobile/src/ask/contracts');
 const sources = [
   'productFramework/ask/ask.contract', 'modules/propertyContext/domain/contracts',
   'services/ask/askIntake.contract', 'services/ask/recordEditor/recordEditor.contract',
-  'services/ask/buyer/candidateComparison', 'services/ask/attachments/attachment.service',
+  'services/ask/buyer/candidateComparison', 'services/ask/attachments/attachment.contract',
   'services/ask/askWork.contract', 'services/ask/askSaved.contract', 'services/ask/askSearch.contract',
   'services/ask/askNotification.contract', 'services/ask/mobileRecovery.contract',
   'productFramework/ask/askTargetSelection.contract', 'productFramework/conciergeHome.contract',
@@ -22,17 +22,6 @@ const options: ts.CompilerOptions = {
   module: ts.ModuleKind.CommonJS, esModuleInterop: true, paths: { '@/*': [web + '/*'] },
 };
 const host = ts.createCompilerHost(options);
-const read = host.readFile;
-host.readFile = file => {
-  const source = read(file);
-  // The service imports the storage/OCR runtime. Its public view is self-contained.
-  if (file === sources[5]) {
-    const view = source?.match(/export interface AttachmentView \{[^}]*\}/)?.[0];
-    if (!view) throw Error('AttachmentView moved');
-    return view;
-  }
-  return source;
-};
 const program = ts.createProgram([...sources, mirror], options, host);
 const checker = program.getTypeChecker();
 function exportsOf(file: string) {

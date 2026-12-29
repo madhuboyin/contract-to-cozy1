@@ -43,7 +43,7 @@ for (const kind of ['totp', 'recovery'] as const) {
     limit(kind + '-ip'), isCode ? validateBody(challenge) : validateBody(recovery),
     limit(kind + '-challenge', req => req.body.mfaToken), async (req, res, next) => {
       try {
-        auditLog(isCode ? 'MFA_CHALLENGE_ATTEMPT' : 'MFA_RECOVERY_CHALLENGE_ATTEMPT', null, { mobile: true });
+        auditLog(isCode ? 'MFA_CHALLENGE_ATTEMPT' : 'MFA_RECOVERY_CHALLENGE_ATTEMPT', null, { ip: req.ip, mobile: true });
         const { mfaToken, code, recoveryCode } = req.body;
         const pair = isCode ? await mfa.verifyChallenge(mfaToken, code, true)
           : await mfa.verifyRecoveryChallenge(mfaToken, recoveryCode, true);

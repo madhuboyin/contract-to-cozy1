@@ -12,6 +12,8 @@ const hash = (value: string | Buffer) => createHash('sha256').update(value).dige
 // A reservation still PENDING after this long is treated as abandoned (process died or the
 // connection closed before the response finished). Its outcome is reported as UNKNOWN.
 export const STALE_OPERATION_MS = 120_000;
+/** Routes on an existing execution that create a new execution rather than editing it. */
+const createsExecution = (route: string) => /\/(retry|regenerate)$/.test(route);
 
 // Order-independent JSON objects, ordered arrays, exact uploaded bytes. Store the digest only.
 export function fingerprint(value: unknown): string {
@@ -81,7 +83,7 @@ export async function operationStatus(userId: string, operationId: string): Prom
   await authorize(userId, row.propertyId, target === 'intake');
   let id = row.resultId ?? row.targetId;
   // A process can die after the canonical insert but before the HTTP receipt.
-  if (target === 'execution' && !row.resultId && (!row.targetId || /\/(retry|regenerate)$/.test(row.route))) {
+  if (target === 'execution' && !row.resultId && (!row.targetId || createsExecution(row.route))) {
     const execution = await prisma.askExecution.findUnique({
       where: { userId_clientRequestId: { userId, clientRequestId: operationId } }, select: { id: true },
     });
@@ -187,6 +189,7 @@ export async function recordOutcome(row: MobileAskOperation, httpStatus: number,
   await prisma.mobileAskOperation.update({
     where: { userId_operationId: { userId: row.userId, operationId: row.operationId } },
     data: { state, httpStatus, revisionClaim: null,
-      ...(row.route.startsWith('execution:') && !row.targetId && executionId ? { resultId: executionId } : {}) },
+      // Starting, retrying or regenerating creates a new execution; record that one, not the prior target.
+      ...(row.route.startsWith('execution:') && (!row.targetId || createsExecution(row.route)) && executionId ? { resultId: executionId } : {}) },
   });
 }

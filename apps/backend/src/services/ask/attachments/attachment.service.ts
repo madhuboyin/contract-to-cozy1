@@ -23,10 +23,8 @@ const RECORD_TYPES = new Set(['WARRANTY', 'RECEIPT', 'MANUAL', 'INSPECTION_REPOR
 const SENSITIVITIES = new Set(['STANDARD', 'PERSONAL', 'FINANCIAL', 'INSURANCE', 'CLAIM', 'SECURITY', 'LEGAL']);
 const VISIBILITIES = new Set(['HOUSEHOLD', 'OWNER_ONLY']);
 
-export interface AttachmentView {
-  id: string; fileName: string; type: string; sizeBytes: number; state: string; scopeKind: 'PROPERTY' | 'CANDIDATE'; scopeId: string; sessionId: string | null;
-  uploadedAt: string; deleteAfter: string; promotedRecordId?: string | null;
-}
+import type { AttachmentView } from './attachment.contract';
+export type { AttachmentView } from './attachment.contract';
 type Row = { id: string; userId: string; scopeKind: string; scopeId: string; sessionId: string | null; state: string; declaredMimeType: string; detectedMimeType: string | null; originalFileName: string; sizeBytes: number; uploadedAt: Date; deleteAfter: Date; promotedRecordId?: string | null };
 const toView = (row: Row): AttachmentView => ({
   id: row.id, fileName: row.originalFileName, type: row.detectedMimeType ?? row.declaredMimeType, sizeBytes: row.sizeBytes, state: row.state,

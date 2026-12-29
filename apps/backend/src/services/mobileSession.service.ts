@@ -105,7 +105,7 @@ export async function useMobileSession(payload: RefreshTokenPayload, raw: string
     if (row.revokedAt || row.expiresAt <= now) throw revoked();
     const previous = incoming === row.previousTokenHash && row.retryExpiresAt && row.retryExpiresAt > now;
     if (!previous && row.tokenHash !== incoming) {
-      securityTokenReuseTotal.inc({ surface: 'mobile_refresh' });
+      securityTokenReuseTotal.inc({ surface: action === 'logout' ? 'mobile_logout' : 'mobile_refresh' });
       throw new APIError('Sign in again.', 401, 'TOKEN_REPLAY_DETECTED');
     }
     if (action === 'logout') {

@@ -16,6 +16,7 @@ const sessions = new Map();
 const operations = new Map();
 let allowed = true;
 let replayCount = 0;
+const replaySurfaces = [];
 const prisma = {
   $transaction: work => work(prisma),
   $queryRaw: async () => [],
@@ -41,7 +42,11 @@ const prisma = {
       operations.set(data.operationId, row);
       return row;
     },
-    update: async ({ where, data }) => Object.assign(operations.get(where.userId_operationId.operationId), data),
+    // Yield like a real database round trip, so ordering against the response is observable.
+    update: async ({ where, data }) => {
+      await new Promise(resolve => setImmediate(resolve));
+      return Object.assign(operations.get(where.userId_operationId.operationId), data);
+    },
     updateMany: async ({ where, data }) => {
       let count = 0;
       for (const row of operations.values()) {
@@ -60,7 +65,7 @@ const prisma = {
   },
 };
 stub('lib/prisma', { prisma });
-stub('lib/metrics', { securityTokenReuseTotal: { inc: () => replayCount++ } });
+stub('lib/metrics', { securityTokenReuseTotal: { inc: labels => { replayCount++; replaySurfaces.push(labels.surface); } } });
 stub('services/propertyAccess.service', { resolvePropertyAccess: async () => allowed ? { role: 'OWNER' } : null });
 const jwt = require('../../src/utils/jwt.util');
 const { createMobileSession, useMobileSession } = require('../../src/services/mobileSession.service');
@@ -239,17 +244,21 @@ test('lost confirmation response reconciles against a completed domain receipt w
   assert.equal(await reserveOperation(binding), null);
 });
 
-// A response sent with res.status(204).send() (postAskCaptureEvent) never goes through res.json.
+// As in Express, json() and send() both finish through res.end; a 204 send() never touches json.
 function fakeResponse() {
   const res = new EventEmitter();
   Object.assign(res, {
     statusCode: 200, locals: {}, set() {},
     status(code) { res.statusCode = code; return res; },
-    json(data) { res.body = data; res.emit('finish'); return res; },
-    send() { res.emit('finish'); return res; },
+    json(data) { res.body = data; return res.send(); },
+    send() { return res.end(); },
+    end() { res.emit('finish'); return res; },
   });
   return res;
 }
+const run = (middleware, req, res) =>
+  new Promise((resolve, reject) => middleware(req, res, err => (err ? reject(err) : resolve())));
+const finished = res => new Promise(resolve => res.once('finish', resolve));
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 test('a 204 response records its outcome and releases the revision claim', async () => {
@@ -295,4 +304,53 @@ test('logout of an expired native session is an idempotent no-op', async () => {
   assert.ok(row.revokedAt);
   assert.deepEqual(await use(pair.refreshToken, 'logout'), { signedOut: true });
   await assert.rejects(use(pair.refreshToken), { code: 'TOKEN_REVOKED' });
+});
+
+test('retry and regenerate record the new execution, not the prior target', async () => {
+  for (const action of ['retry', 'regenerate']) {
+    const { revision } = await currentTarget('owner', 'execution', 'prior-' + action);
+    const operationId = randomUUID();
+    const req = { user: { userId: 'owner', mobileSessionId: 's' }, params: { executionId: 'prior-' + action }, method: 'POST',
+      path: '/ask/executions/prior-' + action + '/' + action,
+      body: { propertyId: 'home', mobileRecovery: { version: 1, operationId, expectedRevision: revision } } };
+    const res = fakeResponse();
+    await run(recoverAsk('execution'), req, res);
+    const done = finished(res);
+    res.status(201).json({ success: true, data: { executionId: 'new-' + action } });
+    await done;
+    const status = await operationStatus('owner', operationId);
+    assert.equal(status.resourceId, 'new-' + action);
+    assert.equal(status.state, 'ACCEPTED');
+  }
+});
+
+test('the claim is released before the response is flushed, so a back-to-back action never 409s', async () => {
+  const { revision } = await currentTarget('owner', 'execution', 'rapid');
+  const send = async operationId => {
+    const req = { user: { userId: 'owner', mobileSessionId: 's' }, params: { executionId: 'rapid' }, method: 'POST',
+      path: '/ask/executions/rapid/feedback',
+      body: { propertyId: 'home', useful: true, mobileRecovery: { version: 1, operationId, expectedRevision: revision } } };
+    const res = fakeResponse();
+    await run(recoverAsk('execution'), req, res);
+    const atFlush = finished(res).then(() => operations.get(operationId));
+    res.status(200).json({ success: true, data: {} });
+    return atFlush;
+  };
+  const first = await send(randomUUID());
+  // At the moment the client receives the reply, the outcome is already recorded.
+  assert.equal(first.state, 'ACCEPTED');
+  assert.equal(first.revisionClaim, null);
+  // The next action, sent immediately with the unchanged revision, reserves cleanly.
+  const second = await send(randomUUID());
+  assert.equal(second.state, 'ACCEPTED');
+});
+
+test('a stale-token logout is reported as a logout replay, not a refresh replay', async () => {
+  const pair = await createMobileSession(claims);
+  const second = await use(pair.refreshToken);
+  await use(second.refreshToken);
+  replaySurfaces.length = 0;
+  await assert.rejects(use(pair.refreshToken, 'logout'), { code: 'TOKEN_REPLAY_DETECTED' });
+  await assert.rejects(use(pair.refreshToken), { code: 'TOKEN_REPLAY_DETECTED' });
+  assert.deepEqual(replaySurfaces, ['mobile_logout', 'mobile_refresh']);
 });

@@ -64,7 +64,7 @@ export function recoverAsk(kind: MobileRecoveryTarget): RequestHandler {
       if (req.file) res.locals.mobileUploadId = row.resultId;
       // Preserve the controller's live response, including role-based redactions.
       // Only persist the receipt. A lost response is reconciled through a fresh domain read.
-      // Note the execution id if the controller returns one, but never hold or replace the response.
+      // Note the execution id if the controller returns one; the body itself is never changed.
       let executionId: string | undefined;
       const send = res.json;
       res.json = function noteExecution(data) {
@@ -72,13 +72,18 @@ export function recoverAsk(kind: MobileRecoveryTarget): RequestHandler {
         if (typeof data?.data?.executionId === 'string') executionId = data.data.executionId;
         return send.call(res, data);
       };
-      // Record once the response has been sent by any method (json, send, a 204 end), which
-      // also releases the revision claim. A connection that closes before finishing leaves the
-      // row PENDING; reserveOperation releases such claims once they are stale.
-      res.once('finish', () => {
+      // Every response method (json, send, a 204 send()) ends in res.end. Record the outcome,
+      // which also releases the revision claim, before the response is flushed, so the client
+      // never sees its reply while the claim is still held. The response is sent whether or not
+      // the write succeeds; a row left PENDING is released by reserveOperation once stale.
+      const end = res.end;
+      res.end = function recordThenEnd(this: typeof res, ...args: unknown[]) {
+        res.end = end;
         recordOutcome(row, res.statusCode, executionId)
-          .catch(() => logger.warn('Mobile Ask outcome could not be recorded'));
-      });
+          .catch(() => logger.warn('Mobile Ask outcome could not be recorded'))
+          .finally(() => { (end as (...a: unknown[]) => unknown).apply(res, args); });
+        return res;
+      } as typeof res.end;
       next();
     } catch (err) { next(err); }
   };
