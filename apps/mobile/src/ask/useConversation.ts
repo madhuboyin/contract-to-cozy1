@@ -1,0 +1,137 @@
+import { randomUUID } from 'expo-crypto';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from '../api/errors';
+import { nativeMedia } from '../media/nativeMedia';
+import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
+import { record } from '../observability/telemetry';
+import { api } from '../services';
+import { registerPurge } from '../state/purge';
+import { decodeExecution, type DecodedAnswer } from './decode';
+import { checkOperation, sendAskMessage, type SendInput } from './send';
+
+export type Turn =
+  | { id: string; question: string; state: 'sending' }
+  | { id: string; question: string; state: 'answer'; answer: DecodedAnswer }
+  | { id: string; question: string; state: 'pending'; input: SendInput }
+  | { id: string; question: string; state: 'rejected'; message: string };
+
+export interface AttachedFile { id: string; name: string }
+
+/** One Ask conversation for one home. Drafts, turns and attachments are purged on sign-out. */
+export function useConversation(propertyId: string | null) {
+  const [sessionId, setSessionId] = useState(() => randomUUID());
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState('');
+  const [attached, setAttached] = useState<AttachedFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [loadingSession, setLoadingSession] = useState(false);
+  const alive = useRef(true);
+
+  const reset = useCallback(() => {
+    setSessionId(randomUUID());
+    setTurns([]);
+    setDraft('');
+    setAttached([]);
+    setUploadError(null);
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    const unregister = registerPurge(reset);
+    return () => { alive.current = false; unregister(); };
+  }, [reset]);
+
+  // Switching homes starts a fresh conversation.
+  useEffect(() => { reset(); }, [propertyId, reset]);
+
+  const settle = useCallback((id: string, question: string, outcome: Awaited<ReturnType<typeof sendAskMessage>>, input: SendInput) => {
+    if (!alive.current) return;
+    setTurns(current => current.map(turn => {
+      if (turn.id !== id) return turn;
+      if (outcome.kind === 'answer') return { id, question, state: 'answer', answer: outcome.answer };
+      if (outcome.kind === 'pending') return { id, question, state: 'pending', input };
+      return { id, question, state: 'rejected', message: outcome.error.message };
+    }));
+    if (outcome.kind === 'answer') {
+      const { blockTypes, pendingKinds } = outcome.answer.unsupported;
+      if (blockTypes.length || pendingKinds.length) {
+        for (const blockType of blockTypes) record('ask_unsupported', { blockType });
+        for (const pendingKind of pendingKinds) record('ask_unsupported', { pendingKind });
+      }
+    }
+  }, []);
+
+  const send = useCallback(async (text: string) => {
+    const message = text.trim();
+    if (!message || !propertyId) return;
+    // One operation ID per intent, reused for every attempt at it.
+    const id = randomUUID();
+    const input: SendInput = { operationId: id, sessionId, message, propertyId };
+    setTurns(current => [...current, { id, question: message, state: 'sending' }]);
+    setDraft('');
+    setAttached([]);
+    const started = Date.now();
+    const outcome = await sendAskMessage(api.ask, input).catch(error => ({
+      kind: 'rejected' as const, error: error instanceof ApiError ? error : new ApiError('Something went wrong.', 500),
+    }));
+    record('ask_latency', { durationMs: Date.now() - started, outcome: outcome.kind });
+    settle(id, message, outcome, input);
+  }, [propertyId, sessionId, settle]);
+
+  const checkAgain = useCallback(async (turn: Extract<Turn, { state: 'pending' }>) => {
+    setTurns(current => current.map(t => (t.id === turn.id ? { id: t.id, question: t.question, state: 'sending' } : t)));
+    settle(turn.id, turn.question, await checkOperation(api.ask, turn.input, true), turn.input);
+  }, [settle]);
+
+  const openSession = useCallback(async (id: string) => {
+    setLoadingSession(true);
+    try {
+      const { executions } = await api.ask.session(id);
+      const restored: Turn[] = [];
+      for (const execution of executions) {
+        const answer = decodeExecution(execution);
+        if (answer) restored.push({ id: answer.executionId, question: answer.question, state: 'answer', answer });
+      }
+      setSessionId(id);
+      setTurns(restored);
+      setDraft('');
+      setAttached([]);
+    } finally {
+      if (alive.current) setLoadingSession(false);
+    }
+  }, []);
+
+  /** Convert (photos always to JPEG) and upload one file to this conversation. */
+  const attach = useCallback(async (file: PickedFile) => {
+    if (!propertyId) return;
+    setUploadError(null);
+    setUploading(true);
+    let prepared: Awaited<ReturnType<typeof prepareUpload>> | null = null;
+    try {
+      prepared = await prepareUpload(file, nativeMedia);
+      const operationId = randomUUID();
+      const form = new FormData();
+      form.append('scopeKind', 'PROPERTY');
+      form.append('scopeId', propertyId);
+      form.append('sessionId', sessionId);
+      form.append('mobileRecovery', JSON.stringify({ version: 1, operationId }));
+      // React Native's FormData accepts a { uri, name, type } file descriptor.
+      form.append('file', { uri: prepared.uri, name: prepared.name, type: prepared.mimeType } as unknown as Blob);
+      const { data } = await api.ask.uploadAttachment(form);
+      if (alive.current && data && 'id' in data) setAttached(current => [...current, { id: data.id, name: prepared!.name }]);
+    } catch (error) {
+      const message = error instanceof UploadRejected || error instanceof ApiError ? error.message : 'That file could not be shared.';
+      record('upload_failure', { reason: error instanceof UploadRejected ? error.reason : error instanceof ApiError ? error.code ?? String(error.status) : 'UNKNOWN' });
+      if (alive.current) setUploadError(message);
+    } finally {
+      if (prepared?.temporary) await nativeMedia.remove(prepared.uri);
+      if (alive.current) setUploading(false);
+    }
+  }, [propertyId, sessionId]);
+
+  return {
+    sessionId, turns, draft, setDraft, attached, uploading, uploadError, loadingSession,
+    send, checkAgain, openSession, newConversation: reset, attach,
+  };
+}

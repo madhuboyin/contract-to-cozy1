@@ -1,0 +1,47 @@
+import { ApiError } from '../api/errors';
+import { sendAskMessage } from '../ask/send';
+
+const execution = { executionId: 'e1', sessionId: 's1', question: 'q', status: 'ANSWERED', blocks: [] };
+const input = { operationId: 'op-1', sessionId: 's1', message: 'hello', propertyId: 'p1' };
+
+function api(overrides: Record<string, jest.Mock>) {
+  return { createExecution: jest.fn(), operation: jest.fn(), execution: jest.fn(), ...overrides } as never;
+}
+
+test('sends the recovery envelope fields and returns the answer', async () => {
+  const createExecution = jest.fn(async () => ({ status: 201, data: execution }));
+  const outcome = await sendAskMessage(api({ createExecution }), input);
+  expect(createExecution).toHaveBeenCalledWith({ clientRequestId: 'op-1', sessionId: 's1', message: 'hello', propertyId: 'p1' });
+  expect(outcome.kind).toBe('answer');
+});
+
+test('a duplicate (202) resolves to the recorded execution', async () => {
+  const outcome = await sendAskMessage(api({
+    createExecution: jest.fn(async () => ({ status: 202, data: { operationId: 'op-1', state: 'ACCEPTED', resourceId: 'e1', httpStatus: 201, target: 'execution', revision: null } })),
+    execution: jest.fn(async () => execution),
+  }), input);
+  expect(outcome.kind).toBe('answer');
+});
+
+test('a lost response is looked up; the same ID is resent only when the server never saw it', async () => {
+  const createExecution = jest.fn()
+    .mockRejectedValueOnce(new ApiError('net', 'NETWORK'))
+    .mockResolvedValueOnce({ status: 201, data: execution });
+  const operation = jest.fn().mockRejectedValueOnce(new ApiError('nf', 404));
+  const outcome = await sendAskMessage(api({ createExecution, operation }), input);
+  expect(outcome.kind).toBe('answer');
+  expect(createExecution).toHaveBeenCalledTimes(2);
+  expect(createExecution.mock.calls[1][0].clientRequestId).toBe('op-1');
+});
+
+test('an unresolved operation stays pending instead of resubmitting', async () => {
+  const createExecution = jest.fn().mockRejectedValue(new ApiError('net', 'NETWORK'));
+  const operation = jest.fn(async () => ({ operationId: 'op-1', state: 'UNKNOWN', resourceId: null, httpStatus: null, target: 'execution', revision: null }));
+  expect(await sendAskMessage(api({ createExecution, operation }), input)).toEqual({ kind: 'pending', operationId: 'op-1' });
+  expect(createExecution).toHaveBeenCalledTimes(1);
+});
+
+test('a refusal is reported', async () => {
+  const outcome = await sendAskMessage(api({ createExecution: jest.fn().mockRejectedValue(new ApiError('bad', 400, 'ASK_INVALID_REQUEST')) }), input);
+  expect(outcome).toMatchObject({ kind: 'rejected' });
+});

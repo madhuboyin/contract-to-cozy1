@@ -1,6 +1,37 @@
-# Expo client contracts · Phase 0A
+# Contract to Cozy · Expo app
 
-The client scaffold belongs to Phase 1. This folder currently contains generated Ask DTOs. The backend owns authentication and the operation ledger. Browser, installed PWA and Swift clients keep their existing endpoints.
+The homeowner app for iOS and Android: Ask Cozy as the only surface (no tabs, no WebView, no links to desktop pages). Phase 1 of `docs/architecture/MOBILE_APP_IMPLEMENTATION_PLAN.md` is built here; the generated Ask contracts in `src/ask/contracts/` come from Phase 0A. Browser, installed PWA and Swift clients keep their existing endpoints.
+
+## Run it
+
+Node 22.13+ (see `.nvmrc`). From `apps/mobile`:
+
+```bash
+npm ci
+npm run typecheck
+npm test
+EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run ios      # needs Xcode and CocoaPods
+EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android Studio
+```
+
+`npm run ios` / `android` generate the native projects (`ios/`, `android/`, gitignored) and build an Expo Dev Client. Builds for devices and the stores use EAS (`eas.json`: `development`, `development-simulator`, `preview`, `production`). Set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEB_URL` (used only to open the Terms and Privacy pages in the system browser) per profile.
+
+| Variant (`APP_VARIANT`) | iOS bundle ID / Android package |
+|---|---|
+| `production` | `com.contracttocozy.app` (the Swift app's ID; the unpublished Swift app is retired per plan §6 Decision 1) |
+| `preview`, `development` | `com.contracttocozy.app.preview`, `com.contracttocozy.app.development` |
+
+## What Phase 1 contains
+
+- **Sign-in and account lifecycle** (`app/(auth)`, `src/auth`): login, MFA code and recovery code, registration, forgot password (the reset link opens the existing web page), check-your-email with the public verification resend and a 60-second countdown, account status refreshed on resume, homeowner-only.
+- **Session** (`src/auth/session.ts`): access token in memory; refresh credential in SecureStore, gated by Face ID / Touch ID / fingerprint (`requireAuthentication`) when the person opts in. One rotation at a time; waiting requests are released only after the replacement is stored. A lost refresh response is retried once with the same credential (the server returns the identical pair within 45 s). Transient failures keep the session; a refused credential or a failed secure write requires sign-in. A dismissed biometric prompt leaves the app locked. Sign-out waits (bounded) for a rotation, revokes with the latest credential through `/api/auth/mobile/logout`, and always purges locally (`src/state/purge.ts`).
+- **Homes** (`app/(app)/homes.tsx`, `src/home`): load authorized homes, validate the saved choice, choose among several, or add one with an address confirmation step, correction and retry.
+- **Ask** (`app/(app)/ask.tsx`, `src/ask`): greeting and starter prompts, the conversation thread, history (pin, rename, archive, delete), and a composer that attaches photos (always converted to JPEG under 10 MB, including HEIC) or PDFs (original bytes). Messages use the Phase 0A recovery envelope with one operation ID per intent; a lost response is looked up, never resent under a new ID.
+- **Answer cards**: `SUMMARY`, `GROUPED_LIST`, `EVIDENCE`, `EMPTY_STATE`, `ERROR_STATE`, `BOUNDARY`. Responses are decoded at runtime; anything else (other blocks, clarifications, confirmations, captures) shows an update notice, and actions that depend on it, links and workflows are disabled with a reason.
+- **Settings** (from the Ask avatar): profile, home, biometric unlock, email notifications (email only; the web PUSH entry is ignored), sign-out, deactivate and delete with typed confirmation, the household-ownership refusal explained, and ambiguous results checked before claiming success.
+- **Telemetry** (`src/observability`): redacted records only (tokens, emails, URLs, IDs, money, addresses, prompts and file contents removed). No crash/analytics vendor is chosen yet; development builds log redacted records, and `setTelemetrySink` connects one later.
+
+Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 
 ## Backend prerequisites
 

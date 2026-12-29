@@ -1,0 +1,44 @@
+name: Mobile Quality Gates
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['apps/mobile/**', '.github/workflows/mobile-quality-gates.yml']
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', '.github/workflows/mobile-quality-gates.yml']
+  workflow_dispatch:
+
+jobs:
+  quality-gates:
+    name: Expo typecheck, tests and bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # React Native 0.88 and Expo 58 need Node 22.13+; the repo-wide .nvmrc (20) stays for web and backend.
+          node-version-file: apps/mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Install mobile deps
+        run: npm ci --ignore-scripts
+
+      - name: Expo dependency compatibility
+        run: npx expo install --check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and component tests
+        run: npx jest --ci
+
+      - name: Bundle iOS and Android JavaScript
+        run: npx expo export --platform ios --platform android --output-dir /tmp/mobile-export
+        env:
+          CI: 1

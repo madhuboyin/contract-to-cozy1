@@ -1,0 +1,111 @@
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { PickedFile } from '../media/prepareUpload';
+import { TOUCH, useTheme } from '../ui/theme';
+
+interface Props {
+  draft: string;
+  onDraft(text: string): void;
+  onSend(): void;
+  onAttach(file: PickedFile): void;
+  uploading: boolean;
+  disabled?: boolean;
+  attachedNames: string[];
+  uploadError: string | null;
+}
+
+export function Composer({ draft, onDraft, onSend, onAttach, uploading, disabled, attachedNames, uploadError }: Props) {
+  const theme = useTheme();
+  const [menu, setMenu] = useState(false);
+  const canSend = !!draft.trim() && !disabled && !uploading;
+
+  const pickPhoto = async (camera: boolean) => {
+    setMenu(false);
+    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return;
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
+    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset) onAttach({ uri: asset.uri, mimeType: asset.mimeType ?? null, name: asset.fileName ?? null, size: asset.fileSize ?? null });
+  };
+
+  const pickPdf = async () => {
+    setMenu(false);
+    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset) onAttach({ uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null });
+  };
+
+  return (
+    <View style={[styles.wrap, { borderColor: theme.border, backgroundColor: theme.background }]}>
+      {attachedNames.length ? (
+        <Text style={[styles.small, { color: theme.muted }]} accessibilityLiveRegion="polite">
+          Attached: {attachedNames.join(', ')}
+        </Text>
+      ) : null}
+      {uploadError ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{uploadError}</Text> : null}
+      {menu ? (
+        <View style={styles.menu}>
+          {[
+            ['Take a photo', () => pickPhoto(true)],
+            ['Choose a photo', () => pickPhoto(false)],
+            ['Choose a PDF', pickPdf],
+          ].map(([label, handler]) => (
+            <Pressable key={label as string} accessibilityRole="button" onPress={handler as () => void}
+              style={[styles.menuItem, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+              <Text style={[styles.menuText, { color: theme.text }]}>{label as string}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={menu ? 'Close attachment options' : 'Attach a photo or PDF'}
+          accessibilityState={{ expanded: menu, busy: uploading }}
+          disabled={uploading || disabled}
+          onPress={() => setMenu(open => !open)}
+          style={[styles.icon, { borderColor: theme.border }]}
+        >
+          {uploading ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.iconText, { color: theme.text }]}>{menu ? '×' : '+'}</Text>}
+        </Pressable>
+        <TextInput
+          accessibilityLabel="Ask Cozy a question"
+          placeholder="Ask about your home"
+          placeholderTextColor={theme.muted}
+          value={draft}
+          onChangeText={onDraft}
+          multiline
+          maxLength={4000}
+          style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send"
+          accessibilityState={{ disabled: !canSend }}
+          disabled={!canSend}
+          onPress={onSend}
+          style={[styles.send, { backgroundColor: theme.brand, opacity: canSend ? 1 : 0.5 }]}
+        >
+          <Text style={[styles.sendText, { color: theme.brandText }]}>Send</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { borderTopWidth: StyleSheet.hairlineWidth, padding: 10, gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  icon: { width: TOUCH, height: TOUCH, borderWidth: 1, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
+  iconText: { fontSize: 24, lineHeight: 26 },
+  input: { flex: 1, minHeight: TOUCH, maxHeight: 140, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 11, fontSize: 16 },
+  send: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  sendText: { fontSize: 16, fontWeight: '700' },
+  small: { fontSize: 14 },
+  menu: { gap: 6 },
+  menuItem: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  menuText: { fontSize: 16 },
+});
