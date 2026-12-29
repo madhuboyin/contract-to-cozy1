@@ -1,5 +1,7 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.631 — the priority list's reminder works where the server offers DEFER (2026-12-29):** The ranked list's "Remind me later" / "Remind tomorrow" button sent `DEFER` without `consequenceAcknowledged`, which `HomeActionCommandSchema` refuses, so it always ended in "Unable to update this action". The server offers `DEFER` ahead of `SNOOZE` (`priorityListPolicy.ts`), so this affected every action that supports it. `PriorityListBlock` now sends the acknowledgement for `DEFER`, as `UnifiedHomeSurface` and the mobile app do. Tests: one added to `homeActionShelves.test.tsx`; its weather test now fixes the clock inside the fixture's forecast window, which had passed (8/8 pass). The schema refuses the old request and accepts the new one. `next build` is clean. Not checked in the browser.
+
 **Revision 1.630 — prod check of 1.629, and a label whose item was deleted (2026-12-29):**
 - **Prod check of 1.629 (passed):**
   - "Scan the label instead" turns the form into "Switched to scanning the label".

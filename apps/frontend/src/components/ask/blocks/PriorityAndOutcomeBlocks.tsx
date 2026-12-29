@@ -133,7 +133,12 @@ export const PriorityListBlock: AskBlockRenderer<'PRIORITY_LIST'> = ({ block, ex
         const bounded = Number.isNaN(expiry) ? tomorrow : Math.min(tomorrow, expiry - 60 * 60 * 1000);
         nextTriggerAt = new Date(Math.max(Date.now() + 60 * 60 * 1000, bounded)).toISOString();
       }
-      const response = await api.executeHomeActionCommand(block.propertyId, item.homeActionId, { command, nextTriggerAt });
+      const response = await api.executeHomeActionCommand(block.propertyId, item.homeActionId, {
+        command,
+        nextTriggerAt,
+        // HomeActionCommandSchema refuses DEFER without it (UnifiedHomeSurface sends the same).
+        consequenceAcknowledged: command === 'DEFER',
+      });
       if (!response.success) throw new Error('The action could not be updated.');
       setCommandState((current) => ({
         ...current,

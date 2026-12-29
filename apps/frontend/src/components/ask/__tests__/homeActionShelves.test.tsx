@@ -121,6 +121,8 @@ describe('Home Action shelves', () => {
   });
 
   test('weather parity keeps impact, preparation, source, reversible controls, and progressive disclosure in Ask', async () => {
+    // Inside the fixture's forecast window: reminders are not offered once it is about to close.
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-04T12:00:00.000Z'));
     const onItemAction = jest.fn();
     const executeCommand = jest.spyOn(api, 'executeHomeActionCommand').mockResolvedValue({
       success: true,
@@ -174,6 +176,34 @@ describe('Home Action shelves', () => {
     expect(container.querySelectorAll('[data-home-action-row]')).toHaveLength(4);
     fireEvent.click(screen.getByRole('button', { name: 'Remind tomorrow' }));
     await waitFor(() => expect(executeCommand).toHaveBeenCalledWith('home', 'rain', expect.objectContaining({ command: 'SNOOZE', nextTriggerAt: expect.any(String) })));
+    expect(await screen.findByText('Reminder updated.')).toBeInTheDocument();
+    executeCommand.mockRestore();
+    now.mockRestore();
+  });
+
+  test('a DEFER reminder carries the acknowledgement the server requires', async () => {
+    const executeCommand = jest.spyOn(api, 'executeHomeActionCommand').mockResolvedValue({
+      success: true,
+      data: { actionId: 'roof', command: 'DEFER', state: 'SNOOZED', recordedAt: '2026-11-04T12:00:00.000Z' },
+    });
+    const priority: AskPresentationBlock = {
+      type: 'PRIORITY_LIST', id: 'home-actions-priority-list', title: 'What matters now', propertyId: 'home',
+      rankingPolicyVersion: 'v2', generatedAt: '2026-11-04T12:00:00.000Z', sourceFreshnessAt: null, truncated: false,
+      items: [{
+        homeActionId: 'roof', title: 'Plan the roof', rawPriority: 'PLAN', consumerPriority: 'PLAN_SOON', comparativeReasonCodes: [], confidenceLabel: 'HIGH',
+        deadlineAt: null, dependencyRefs: [], cta: null, inlineLaunch: null, watchState: null, suppressed: false, completed: false, unavailable: false, stale: false,
+        presentation: {
+          kind: 'GENERIC', variant: 'GENERIC_ACTION', eyebrow: null, summary: 's', whyItMatters: 'w', recommendedAction: 'r', expectedOutcome: 'o', detailLabel: 'Details',
+          timing: { windowStart: null, windowEnd: null, rationale: 't' }, keyFacts: [], source: null,
+          controls: [{ command: 'DEFER', label: 'Remind me later' }],
+        },
+      }],
+    };
+    render(<CalmChromeContext.Provider value><CalmAnswerContext.Provider value>
+      <BlockView block={priority} executionId="e" propertyId="home" onItemAction={() => undefined} itemActionsDisabled={false} onFilterClick={() => undefined} onCollectionPage={() => undefined} onAccessLost={() => undefined} />
+    </CalmAnswerContext.Provider></CalmChromeContext.Provider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Remind me later' }));
+    await waitFor(() => expect(executeCommand).toHaveBeenCalledWith('home', 'roof', { command: 'DEFER', nextTriggerAt: expect.any(String), consequenceAcknowledged: true }));
     expect(await screen.findByText('Reminder updated.')).toBeInTheDocument();
     executeCommand.mockRestore();
   });
