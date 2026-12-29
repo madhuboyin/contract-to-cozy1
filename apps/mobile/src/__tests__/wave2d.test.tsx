@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import fixtures from './fixtures/askResponses.json';
 
-const mockApi = { monitors: { get: jest.fn(), update: jest.fn() } };
+const mockApi = { monitors: { get: jest.fn(), update: jest.fn() }, push: { refinance: async () => ({ enabled: false }) } };
 jest.mock('../services', () => ({ api: mockApi }));
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -18,8 +19,8 @@ const show = async (raw: unknown) => {
   const answer = decode(raw);
   expect(answer.unsupported.blockTypes).toEqual([]);
   const onAsk = jest.fn();
-  await render(<Thread header={null} homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
-    turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />);
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}><Thread header={null} homes={[]} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+    turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} /></QueryClientProvider>);
   return { onAsk, answer };
 };
 

@@ -22,11 +22,13 @@ test('oversized output is retried smaller and intermediate files removed', async
   const out = await prepareUpload({ uri: 'f', mimeType: 'image/png', name: 'x.png', size: null }, d);
   expect(out.size).toBe(2_000_000);
   expect(d.calls.map(c => c[0])).toEqual([2560, 2048, 1600]);
-  expect(d.removed).toHaveLength(2);
+  // The two that were too large, then the picker's own copy of the original.
+  expect(d.removed).toEqual(['tmp0', 'tmp1', expect.any(String)]);
+  expect(d.removed).not.toContain(out.uri);
 });
 
 test('PDFs keep their bytes; oversized PDFs and other types are refused', async () => {
-  expect(await prepareUpload({ uri: 'doc', mimeType: 'application/pdf', name: 'a.pdf', size: 100 }, deps([]))).toMatchObject({ uri: 'doc', mimeType: 'application/pdf', temporary: false });
+  expect(await prepareUpload({ uri: 'doc', mimeType: 'application/pdf', name: 'a.pdf', size: 100 }, deps([]))).toMatchObject({ uri: 'doc', mimeType: 'application/pdf', temporary: true });
   await expect(prepareUpload({ uri: 'doc', mimeType: 'application/pdf', name: 'a.pdf', size: MAX_UPLOAD_BYTES + 1 }, deps([]))).rejects.toMatchObject({ reason: 'TOO_LARGE' });
   await expect(prepareUpload({ uri: 'z', mimeType: 'application/zip', name: 'a.zip', size: 1 }, deps([]))).rejects.toMatchObject({ reason: 'TYPE' });
 });

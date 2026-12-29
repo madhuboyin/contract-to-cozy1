@@ -9,6 +9,7 @@ jest.mock('../auth/AuthProvider', () => ({
   // A real context read, like the real useAuth, so React tracks the same hooks it would in the app.
   useAuth: () => ({ phase: jest.requireActual('react').useContext(mockPhase) }),
 }));
+jest.mock('../links/DestinationGuide', () => ({ DestinationGuide: () => null }));
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
   return { Redirect: () => <Text>redirect</Text>, Stack: () => <Text>stack</Text> };

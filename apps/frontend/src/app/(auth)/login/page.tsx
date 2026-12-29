@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { UserRole } from '@/types';
+import { askReturnUrl } from '@/lib/navigation/askLink';
 import AuthTemplate from '@/components/auth/AuthTemplate';
 import ResendVerificationEmail from '@/components/auth/ResendVerificationEmail';
 
@@ -17,6 +18,8 @@ export default function LoginPage() {
   const { login, user, completeMfaChallenge, completeMfaRecoveryChallenge } = useAuth();
   const [loading, setLoading] = useState(false);
   const sessionReason = searchParams.get('reason');
+  // An Ask link opened while signed out (homeowners only); anything else keeps the usual destination.
+  const homeownerDestination = askReturnUrl(searchParams.get('returnUrl')) ?? '/dashboard';
   const [error, setError] = useState<string | null>(
     sessionReason === 'session_expired'
       ? 'Your session expired. Please sign in again.'
@@ -45,10 +48,10 @@ export default function LoginPage() {
       } else if (user.role === 'ADMIN') {
         router.replace('/dashboard/admin');
       } else {
-        router.replace('/dashboard');
+        router.replace(homeownerDestination);
       }
     }
-  }, [user, router]);
+  }, [user, router, homeownerDestination]);
 
   if (user) return null;
 
@@ -76,7 +79,7 @@ export default function LoginPage() {
 
       if (result && 'success' in result && result.success) {
         const userRole = result.user.role as UserRole;
-        let destination = '/dashboard';
+        let destination = homeownerDestination;
 
         if (userRole === 'PROVIDER') {
           destination = '/providers/dashboard';
@@ -120,7 +123,7 @@ export default function LoginPage() {
       }
 
       const userRole = result.user.role as UserRole;
-      let destination = '/dashboard';
+      let destination = homeownerDestination;
 
       if (userRole === 'PROVIDER') {
         destination = '/providers/dashboard';

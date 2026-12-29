@@ -150,17 +150,18 @@ export function useConversation(propertyId: string | null, accountId: string | n
     }
   }, [bindTurn]);
 
-  const send = useCallback(async (request: string | AskRequest) => {
+  /** `fresh`: in a new conversation with this ID, leaving what is being typed alone. */
+  const send = useCallback(async (request: string | AskRequest, fresh?: string) => {
     const { message: raw, ...context } = typeof request === 'string' ? { message: request } : request;
     const message = raw.trim();
     if (!message || !propertyId) return false;
     // One operation ID per intent, reused for every attempt at it.
     const id = randomUUID();
     const started = generation.current;
-    const input: SendInput = { ...context, operationId: id, sessionId, message, propertyId };
+    const input: SendInput = { ...context, operationId: id, sessionId: fresh ?? sessionId, message, propertyId };
     haptics.tap();
     setTurns(current => [...current, { id, question: message, state: 'sending' }]);
-    setDraft('');
+    if (!fresh) setDraft('');
     const startedAt = Date.now();
     const outcome = await sendAskMessage(api.ask, input).catch(error => ({
       kind: 'rejected' as const, error: error instanceof ApiError ? error : new ApiError('Something went wrong.', 500),
@@ -173,6 +174,17 @@ export function useConversation(propertyId: string | null, accountId: string | n
     // Whether its answer is on screen.
     return outcome.kind === 'answer' && alive.current && started === generation.current;
   }, [propertyId, sessionId, settle]);
+
+  /** Ask in a new conversation (a tapped notification or link); the current one stays in history. */
+  const askFresh = useCallback((request: AskRequest) => {
+    const id = randomUUID();
+    generation.current += 1;
+    handOff();
+    setSessionId(id);
+    setTurns([]);
+    setAttached([]);
+    return send(request, id);
+  }, [handOff, send]);
 
   /**
    * A read shown in place (web `presentInConversation: false`): sent in this conversation's session, so the server
@@ -426,6 +438,6 @@ export function useConversation(propertyId: string | null, accountId: string | n
 
   return {
     sessionId, turns, draft, setDraft, attached, uploading, uploadError, uploadState, loadingSession,
-    send, readInPlace, checkAgain, openSession, newConversation: reset, attach, checkUpload, retryUpload, detach, act, checkAgainAction,
+    send, askFresh, readInPlace, checkAgain, openSession, newConversation: reset, attach, checkUpload, retryUpload, detach, act, checkAgainAction,
   };
 }

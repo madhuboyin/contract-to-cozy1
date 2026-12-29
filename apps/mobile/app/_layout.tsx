@@ -8,23 +8,31 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { HomeProvider } from '../src/home/HomeProvider';
 import { record } from '../src/observability/telemetry';
+import { nativeMedia } from '../src/media/nativeMedia';
+import { PushBridge } from '../src/push/PushBridge';
+import { ConnectionProvider } from '../src/state/ConnectionProvider';
 import { registerPurge } from '../src/state/purge';
 
 export default function RootLayout() {
   // Online-first: queries stay in memory only and are dropped on sign-out.
   const [queryClient] = useState(() => new QueryClient({
-    defaultOptions: { queries: { staleTime: 5 * 60_000, gcTime: 10 * 60_000, retry: 1 } },
+    defaultOptions: { queries: { staleTime: 5 * 60_000, gcTime: 10 * 60_000, retry: 1, refetchOnReconnect: false } },
   }));
   useEffect(() => registerPurge(() => queryClient.clear()), [queryClient]);
   useEffect(() => { record('app_start'); }, []);
+  // Files left by an upload the app was closed on, or by the last person signed in. Nothing can still be using them.
+  useEffect(() => { nativeMedia.sweep(); return registerPurge(nativeMedia.sweep); }, []);
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <HomeProvider>
-            <StatusBar style="auto" />
-            <RootStack />
-          </HomeProvider>
+          <PushBridge />
+          <ConnectionProvider>
+            <HomeProvider>
+              <StatusBar style="auto" />
+              <RootStack />
+            </HomeProvider>
+          </ConnectionProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

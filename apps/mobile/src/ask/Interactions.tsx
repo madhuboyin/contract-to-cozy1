@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
+import { useOnline } from '../state/connection';
 import { TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
 import type { DecodedAnswer } from './decode';
@@ -13,6 +14,8 @@ export type TurnWork =
   | { state: 'unresolved' }
   /** An operation from before the app or conversation was last closed is still unsettled for this answer. */
   | { state: 'held' }
+  /** No connection: nothing can be sent, and nothing is queued. */
+  | { state: 'offline' }
   | { state: 'error'; message: string };
 
 /** While an action is in flight or its outcome is unknown, no other action on the answer is offered. */
@@ -81,7 +84,9 @@ export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint 
 }
 
 export function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onCheckAgain(resend?: boolean): void; theme: Theme }) {
-  if (!work) return null;
+  const online = useOnline();
+  // The screen says it is offline once, not on every answer.
+  if (!work || work.state === 'offline') return null;
   if (work.state === 'working') return <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>Working…</Text>;
   if (work.state === 'error') return <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{work.message}</Text>;
   if (work.state === 'held') {
@@ -100,8 +105,8 @@ export function WorkStatus({ work, onCheckAgain, theme }: { work?: TurnWork; onC
           : 'We lost the connection before hearing back. Checking picks up the result and won’t apply it twice.'}
       </Text>
       <View style={styles.row}>
-        <Btn theme={theme} label="Check again" onPress={() => onCheckAgain()} />
-        {unresolved ? <Btn theme={theme} label="Try again" hint="Sends the same request again; it can’t be applied twice" onPress={() => onCheckAgain(true)} /> : null}
+        <Btn theme={theme} label="Check again" disabled={!online} onPress={() => onCheckAgain()} />
+        {unresolved ? <Btn theme={theme} label="Try again" disabled={!online} hint="Sends the same request again; it can’t be applied twice" onPress={() => onCheckAgain(true)} /> : null}
       </View>
     </View>
   );

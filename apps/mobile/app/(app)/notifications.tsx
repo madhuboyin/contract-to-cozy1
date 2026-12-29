@@ -3,17 +3,23 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import type { EmailCategorySetting } from '../../src/api/types';
+import { useAuth } from '../../src/auth/AuthProvider';
+import { homeLabel, useHomes } from '../../src/home/HomeProvider';
+import { PushSettings } from '../../src/push/PushSettings';
+import { RefinanceAlerts } from '../../src/push/RefinanceAlerts';
 import { api } from '../../src/services';
 import { Body, Button, Notice, Screen, Title } from '../../src/ui/controls';
 import { TOUCH, useTheme } from '../../src/ui/theme';
 
 /**
- * Email preferences only (plan Phase 1). The web response lists PUSH under unavailableChannels; that
- * entry is ignored here, and native push controls arrive with Phase 0B / Phase 3.
+ * App notifications (Phase 0B endpoints), refinance alerts for the selected home, and email preferences: three separate
+ * choices. The web response lists PUSH under unavailableChannels; that is about browsers and is ignored here.
  */
 export default function Notifications() {
   const theme = useTheme();
   const client = useQueryClient();
+  const { user } = useAuth();
+  const { selected } = useHomes();
   const settings = useQuery({ queryKey: ['email-settings'], queryFn: () => api.account.emailSettings() });
   const [error, setError] = useState<string | null>(null);
   const [consentFor, setConsentFor] = useState<EmailCategorySetting | null>(null);
@@ -55,7 +61,11 @@ export default function Notifications() {
   const email = settings.data?.channels.find(c => c.channel === 'EMAIL');
   return (
     <Screen>
-      <Title>Email notifications</Title>
+      <Title>Notifications</Title>
+      <Heading>On your phone</Heading>
+      {user ? <PushSettings accountId={user.id} /> : null}
+      {selected ? <RefinanceAlerts propertyId={selected.id} homeName={homeLabel(selected)} /> : null}
+      <Heading>Email</Heading>
       {email ? <Body muted>{email.disclosure}</Body> : null}
       {settings.isError ? <Notice tone="error">We couldn’t load your settings.</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -78,4 +88,9 @@ export default function Notifications() {
       <Button label="Back" kind="quiet" onPress={() => router.back()} />
     </Screen>
   );
+}
+
+function Heading({ children }: { children: string }) {
+  const theme = useTheme();
+  return <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 20, fontWeight: '700', marginTop: 8 }}>{children}</Text>;
 }

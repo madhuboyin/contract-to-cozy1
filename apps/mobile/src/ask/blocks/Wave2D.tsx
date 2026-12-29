@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../services';
+import { RefinanceAlerts } from '../../push/RefinanceAlerts';
+import { useOnline } from '../../state/connection';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { currentMonitorStatus, setMonitorStatus } from '../monitor';
 import { Actions, Card, Fact, Heading, type Block, type BlockProps } from './Blocks';
@@ -41,6 +43,7 @@ export function MonitorBlock({ block, ...props }: { block: Block<'MONITOR'> } & 
   const [status, setStatus] = useState<MonitorStatus>(block.status);
   const [gone, setGone] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const blocked = !useOnline() || saving;
   const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
@@ -66,8 +69,8 @@ export function MonitorBlock({ block, ...props }: { block: Block<'MONITOR'> } & 
   };
   const edit = block.actions.filter(a => a.id === 'edit-monitor');
   const button = (label: string, onPress: () => void, color = theme.text) => (
-    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: saving }} disabled={saving} onPress={onPress}
-      style={[styles.button, { borderColor: theme.control, opacity: saving ? 0.55 : 1 }]}>
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={onPress}
+      style={[styles.button, { borderColor: theme.control, opacity: blocked ? 0.55 : 1 }]}>
       <Text style={[styles.buttonText, { color }]}>{label}</Text>
     </Pressable>
   );
@@ -99,6 +102,7 @@ export function MonitorBlock({ block, ...props }: { block: Block<'MONITOR'> } & 
               </View>
             </View>
           ) : null}
+          {props.propertyId ? <RefinanceAlerts propertyId={props.propertyId} /> : null}
         </>
       )}
     </Card>

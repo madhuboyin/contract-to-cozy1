@@ -1,11 +1,11 @@
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { IntakeConfig } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
+import { pick, type Picked, type PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
+import { OFFLINE_NOTE, useOnline } from '../state/connection';
 import { TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
@@ -58,23 +58,14 @@ function Note({ children, theme, tone = 'muted' }: { children: React.ReactNode; 
 }
 
 /** Step 1: choose a file and who can see it. The camera is one way in, never the only one. */
-function Picker({ config, busy, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; labelScan: boolean; onFile(file: PickedFile, sensitivity: string): void; theme: Theme }) {
+function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; onFile(file: PickedFile, sensitivity: string): void; theme: Theme }) {
   const [sensitivity, setSensitivity] = useState('STANDARD');
-  const [problem, setProblem] = useState<string | null>(null);
-  const photo = async (camera: boolean) => {
+  const [problem, setProblem] = useState<Picked | null>(null);
+  const choose = async (source: PickSource) => {
     setProblem(null);
-    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) { setProblem(camera ? 'Allow camera access in Settings to take a photo.' : 'Allow photo access in Settings to choose a photo.'); return; }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
-    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) onFile({ uri: asset.uri, mimeType: asset.mimeType ?? null, name: asset.fileName ?? null, size: asset.fileSize ?? null }, sensitivity);
-  };
-  const pdf = async () => {
-    setProblem(null);
-    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) onFile({ uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null }, sensitivity);
+    const picked = await pick(source);
+    if (picked.file) onFile(picked.file, sensitivity);
+    else if (picked.problem) setProblem(picked);
   };
   return (
     <View style={styles.gap}>
@@ -84,11 +75,12 @@ function Picker({ config, busy, labelScan, onFile, theme }: { config: IntakeConf
         ? 'It is read on our own server, not by an AI service. You check the details before anything is added to your inventory.'
         : `Cozy won’t read it until you review the next step and approve. A warranty, receipt, insurance policy, inspection report or appliance label, up to ${formatBytes(config.maxBytes)}.`}</Note>
       <View style={styles.row}>
-        <Btn theme={theme} primary label={busy ? 'Saving…' : 'Take a photo'} disabled={busy} onPress={() => void photo(true)} />
-        <Btn theme={theme} label="Choose a photo" disabled={busy} onPress={() => void photo(false)} />
-        {!labelScan ? <Btn theme={theme} label="Choose a PDF" disabled={busy} onPress={() => void pdf()} /> : null}
+        <Btn theme={theme} primary label={saving ? 'Saving…' : 'Take a photo'} disabled={busy} onPress={() => void choose('camera')} />
+        <Btn theme={theme} label="Choose a photo" disabled={busy} onPress={() => void choose('library')} />
+        {!labelScan ? <Btn theme={theme} label="Choose a PDF" disabled={busy} onPress={() => void choose('pdf')} /> : null}
       </View>
-      {problem ? <Note theme={theme} tone="critical">{problem}</Note> : null}
+      {problem ? <Note theme={theme} tone="critical">{problem.problem}</Note> : null}
+      {problem?.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
       <Text accessibilityRole="header" style={[styles.label, { color: theme.text }]}>Who can see this file</Text>
       <View accessibilityRole="radiogroup" style={styles.gap}>
         {SENSITIVITY_CHOICES.filter(c => config.sensitivities.includes(c.value)).map(choice => (
@@ -360,6 +352,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
     void resume(resumeRecordId).then(shown => { if (shown) onResumed?.(resumeRecordId); });
   }, [open, resumeRecordId, resume]); // eslint-disable-line react-hooks/exhaustive-deps
   const { view, config, busy } = intake;
+  const online = useOnline();
   const waiting = !!held?.has(view ? `step:${view.recordId}` : 'upload');
   const [kept, setKept] = useState(false);
   const labelScan = presetKind === 'APPLIANCE_LABEL';
@@ -367,11 +360,11 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
   const autoRead = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || waiting || autoRead.current === view.recordId) return;
+    if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || waiting || !online || autoRead.current === view.recordId) return;
     if (!view.provenance.original.mimeType.startsWith('image/')) return;
     autoRead.current = view.recordId;
     void intake.read('APPLIANCE_LABEL', false);
-  }, [open, labelScan, view, busy, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, labelScan, view, busy, waiting, online]); // eslint-disable-line react-hooks/exhaustive-deps
   const askAbout = (question: string) => { onClose(); onAsk(question); };
   const startOver = () => { intake.reset(); setKept(false); };
   const saving = busy === 'SAVING';
@@ -386,7 +379,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (waiting) body = <Note theme={theme} tone="text">{view
     ? 'A step you sent earlier on this file hasn’t been confirmed yet. You can go on with it once that’s settled.'
     : 'A file you added earlier hasn’t been confirmed yet. You can add another once that’s settled. Close this to see where it stands.'}</Note>;
-  else if (!view) body = <Picker theme={theme} config={config} busy={busy === 'UPLOADING'} labelScan={labelScan} onFile={(file, sensitivity) => void intake.upload(file, sensitivity)} />;
+  else if (!view) body = <Picker theme={theme} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} onFile={(file, sensitivity) => void intake.upload(file, sensitivity)} />;
   else if (view.state === 'DISCARDED') body = (
     <View style={styles.gap}>
       <Note theme={theme} tone="text">The file was removed. It stays in the Home Records trash for 30 days in case you change your mind.</Note>
@@ -405,11 +398,11 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (busy === 'READING' && (labelScan || view.kind === 'APPLIANCE_LABEL')) body = <Note theme={theme} tone="text">Reading the label…</Note>;
   else if (view.state === 'UPLOADED') body = (
     <ReadStep key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} theme={theme} view={view} config={config}
-      busy={busy === 'READING' || saving} presetKind={presetKind}
+      busy={busy === 'READING' || saving || !online} presetKind={presetKind}
       onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => setKept(true)} onDiscard={() => void intake.discard()} />
   );
   else if (view.state === 'REVIEW' && view.labelDraft) body = (
-    <LabelReview key={view.generatedAt} theme={theme} view={view} busy={saving}
+    <LabelReview key={view.generatedAt} theme={theme} view={view} busy={saving || !online}
       onSave={patch => void intake.saveLabel(patch)} onConfirm={() => void intake.confirmLabel()} onReject={() => void intake.rejectLabel()} />
   );
   else if (view.state === 'REVIEW' && view.inspection) body = (
@@ -424,7 +417,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
     </View>
   );
   else if (view.state === 'REVIEW') body = (
-    <Candidates theme={theme} view={view} busy={saving}
+    <Candidates theme={theme} view={view} busy={saving || !online}
       onReview={(id, action, value) => void intake.review(id, action, value)} onSupply={(key, value) => void intake.supply(key, value)}
       onAdd={() => void intake.addToHome()} onDiscard={() => void intake.discard()} />
   );
@@ -436,7 +429,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
       <View style={styles.row}>
         {question && view.result ? <Btn theme={theme} primary label="Show it in my home record" onPress={() => askAbout(question)} /> : null}
         {!view.result && (view.labelDraft?.status === 'DISMISSED' || view.labelDraft?.status === 'CONFIRMED')
-          ? <Btn theme={theme} primary label="Read the label again" disabled={Boolean(busy)} onPress={() => void intake.readLabelAgain()} /> : null}
+          ? <Btn theme={theme} primary label="Read the label again" disabled={Boolean(busy) || !online} onPress={() => void intake.readLabelAgain()} /> : null}
         <Btn theme={theme} label="Add another file" onPress={startOver} />
       </View>
     </View>
@@ -459,8 +452,8 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
             {intake.notice ? <Note theme={theme} tone="text">{intake.notice}</Note> : null}
             {body}
             {intake.error ? <Text accessibilityRole="alert" style={[styles.small, { color: intake.pending ? theme.text : theme.critical }]}>{intake.error}</Text> : null}
-            {intake.pending ? <Btn theme={theme} label="Check again" disabled={Boolean(busy)} onPress={() => void intake.checkAgain()} /> : null}
-            {intake.unresolved ? <Btn theme={theme} label="Try again" hint="Sends the same request again; it can’t happen twice" disabled={Boolean(busy)} onPress={() => void intake.tryAgain()} /> : null}
+            {intake.pending ? <Btn theme={theme} label="Check again" disabled={Boolean(busy) || !online} onPress={() => void intake.checkAgain()} /> : null}
+            {intake.unresolved ? <Btn theme={theme} label="Try again" hint="Sends the same request again; it can’t happen twice" disabled={Boolean(busy) || !online} onPress={() => void intake.tryAgain()} /> : null}
             {view && view.state !== 'DISCARDED' && !kept ? <Provenance theme={theme} view={view} onOriginal={() => askAbout(ORIGINAL_QUESTION)} /> : null}
           </View>
         </ScrollView>

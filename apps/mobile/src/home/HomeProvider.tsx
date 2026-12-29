@@ -1,9 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Property } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { api } from '../services';
 import { registerPurge } from '../state/purge';
+import { onReconnect } from '../state/resume';
 
 const SELECTED_KEY = 'ctc.home';
 
@@ -15,6 +16,8 @@ interface HomeContextValue {
   needsChoice: boolean;
   select(home: Property): Promise<void>;
   reload(): Promise<void>;
+  /** Read the list again without leaving the screen; a home no longer shared is deselected. Null when it could not be read. */
+  refresh(): Promise<Property[] | null>;
   added(home: Property): Promise<void>;
 }
 
@@ -30,7 +33,11 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [homes, setHomes] = useState<Property[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  // Bumped at sign-out: a list requested before it belongs to the previous person.
+  const account = useRef(0);
+
   useEffect(() => registerPurge(async () => {
+    account.current += 1;
     setHomes([]);
     setSelectedId(null);
     setStatus('loading');
@@ -38,22 +45,37 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   }), []);
 
   const reload = useCallback(async () => {
+    const mine = account.current;
     setStatus('loading');
     try {
       const [list, saved] = await Promise.all([api.properties.list(), SecureStore.getItemAsync(SELECTED_KEY).catch(() => null)]);
+      if (mine !== account.current) return;
       setHomes(list);
       // Validate the saved selection against current access; one home is selected automatically.
       const valid = list.find(h => h.id === saved) ?? (list.length === 1 ? list[0] : null);
       setSelectedId(valid?.id ?? null);
       setStatus('ready');
     } catch {
-      setStatus('error');
+      if (mine === account.current) setStatus('error');
     }
   }, []);
 
   useEffect(() => {
     if (phase === 'signedIn') void reload();
   }, [phase, reload]);
+
+  const refresh = useCallback(async () => {
+    const mine = account.current;
+    try {
+      const list = await api.properties.list();
+      if (mine !== account.current) return null;
+      setHomes(list);
+      return list;
+    } catch {
+      return null;
+    }
+  }, []);
+  useEffect(() => onReconnect('homes', async () => { await refresh(); }), [refresh]);
 
   const select = useCallback(async (home: Property) => {
     setSelectedId(home.id);
@@ -65,13 +87,13 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     return {
       status, homes, selected,
       needsChoice: status === 'ready' && homes.length > 1 && !selected,
-      select, reload,
+      select, reload, refresh,
       async added(home) {
         setHomes(current => [...current.filter(h => h.id !== home.id), home]);
         await select(home);
       },
     };
-  }, [status, homes, selectedId, select, reload]);
+  }, [status, homes, selectedId, select, reload, refresh]);
 
   return <HomeContext.Provider value={value}>{children}</HomeContext.Provider>;
 }

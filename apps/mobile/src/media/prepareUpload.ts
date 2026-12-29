@@ -13,7 +13,7 @@ export interface PreparedUpload {
   mimeType: 'image/jpeg' | 'application/pdf';
   name: string;
   size: number;
-  /** True when the URI is a temporary file we created and must delete after upload. */
+  /** The URI is this app's own copy (a converted photo, or the picker's copy of a PDF), deleted after the upload. */
   temporary: boolean;
 }
 
@@ -47,7 +47,7 @@ export async function prepareUpload(file: PickedFile, deps: MediaDeps): Promise<
     const size = file.size ?? (await deps.sizeOf(file.uri));
     if (size === null) throw new UploadRejected('That file could not be read.', 'UNREADABLE');
     if (size > MAX_UPLOAD_BYTES) throw new UploadRejected('PDFs must be 10 MB or smaller.', 'TOO_LARGE');
-    return { uri: file.uri, mimeType: 'application/pdf', name: file.name ?? 'document.pdf', size, temporary: false };
+    return { uri: file.uri, mimeType: 'application/pdf', name: file.name ?? 'document.pdf', size, temporary: true };
   }
   const isImage = mime.startsWith('image/') || (!mime && /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name ?? ''));
   if (!isImage) throw new UploadRejected('Only photos and PDFs can be shared with Ask Cozy.', 'TYPE');
@@ -61,6 +61,7 @@ export async function prepareUpload(file: PickedFile, deps: MediaDeps): Promise<
     }
     const size = await deps.sizeOf(out);
     if (size !== null && size <= MAX_UPLOAD_BYTES) {
+      await deps.remove(file.uri).catch(() => undefined);
       return { uri: out, mimeType: 'image/jpeg', name: baseName(file.name) + '.jpg', size, temporary: true };
     }
     await deps.remove(out).catch(() => undefined);

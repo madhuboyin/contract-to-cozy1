@@ -251,7 +251,7 @@ test('closing the sheet mid-upload keeps the file until the request returns, the
   const [entry] = await pendingOperations.list('u1', 'p1');
   expect(entry).toMatchObject({ kind: 'upload', resourceId: null });
   expect(pendingOperations.isLive(entry.operationId)).toBe(true);
-  expect(nativeMedia.remove).not.toHaveBeenCalled();
+  expect(nativeMedia.remove).not.toHaveBeenCalledWith('tmp.jpg');
   await act(async () => { fail(new ApiError('Network', 'NETWORK')); await uploading; });
   expect(pendingOperations.isLive(entry.operationId)).toBe(false);
   expect(nativeMedia.remove).toHaveBeenCalledWith('tmp.jpg');

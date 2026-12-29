@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ExportDownloads } from '../documents/DocumentViews';
 import type { ExecutionAction } from '../api/endpoints';
+import { useOnline } from '../state/connection';
 import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
 import { ChangeSummaryList } from './blocks/Wave2D';
@@ -22,14 +24,28 @@ interface Props {
   onCheckAgainAction?(turnId: string, resend?: boolean): void;
   /** Answers an earlier operation still holds (`scopeOf`): only their own step is disabled, not what else they offer. */
   held?: ReadonlySet<string>;
+  /** The answer a link or notification was about: scrolled to once it is here. */
+  focusId?: string | null;
 }
 
-export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held }: Props) {
+export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
   const theme = useTheme();
+  const online = useOnline();
+  const list = useRef<FlatList<Turn>>(null);
+  const focusIndex = focusId ? turns.findIndex(t => t.id === focusId) : -1;
+  useEffect(() => {
+    if (focusIndex > 0) list.current?.scrollToIndex({ index: focusIndex, animated: false });
+  }, [focusId, focusIndex]);
   // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
   const latestAnswerId = [...turns].reverse().find(t => t.state === 'answer')?.id;
   return (
     <FlatList
+      ref={list}
+      // Answers above it were not measured yet: go near it, which measures them, then to it.
+      onScrollToIndexFailed={({ index, averageItemLength }) => {
+        list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
+        setTimeout(() => { if (index < turns.length) list.current?.scrollToIndex({ index, animated: false }); }, 100);
+      }}
       data={turns}
       keyExtractor={turn => turn.id}
       ListHeaderComponent={header ?? undefined}
@@ -48,7 +64,7 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
               <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.text }]}>
                 We lost the connection before the answer arrived. Your question wasn’t sent twice.
               </Text>
-              <Pressable accessibilityRole="button" onPress={() => onCheckAgain(turn)} style={[styles.button, { borderColor: theme.control }]}>
+              <Pressable accessibilityRole="button" disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onCheckAgain(turn)} style={[styles.button, { borderColor: theme.control, opacity: online ? 1 : 0.5 }]}>
                 <Text style={[styles.buttonText, { color: theme.text }]}>Check again</Text>
               </Pressable>
             </View>
@@ -56,15 +72,17 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
           {turn.state === 'rejected' ? (
             <View style={styles.gap}>
               <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.critical }]}>{turn.message}</Text>
-              <Pressable accessibilityRole="button" onPress={() => onRetry(turn.question)} style={[styles.button, { borderColor: theme.control }]}>
+              <Pressable accessibilityRole="button" disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onRetry(turn.question)} style={[styles.button, { borderColor: theme.control, opacity: online ? 1 : 0.5 }]}>
                 <Text style={[styles.buttonText, { color: theme.text }]}>Ask again</Text>
               </Pressable>
             </View>
           ) : null}
           {turn.state === 'answer' ? (() => {
             const { answer } = turn;
-            const busy = isBusy(turn.work);
-            const work: TurnWork | undefined = held?.has(`action:${answer.executionId}`) && !busy ? { state: 'held' } : turn.work;
+            const inFlight = isBusy(turn.work);
+            const busy = inFlight || !online;
+            const work: TurnWork | undefined = inFlight ? turn.work
+              : held?.has(`action:${answer.executionId}`) ? { state: 'held' } : online ? turn.work : { state: 'offline' };
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             return (
               <View style={styles.gap} accessibilityLiveRegion="polite">

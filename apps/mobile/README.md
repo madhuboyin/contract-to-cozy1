@@ -28,7 +28,7 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - **Homes** (`app/(app)/homes.tsx`, `src/home`): load authorized homes, validate the saved choice, choose among several, or add one with an address confirmation step, correction and retry.
 - **Ask** (`app/(app)/ask.tsx`, `src/ask`): greeting and starter prompts, the conversation thread, history (pin, rename, archive, delete), and a composer that attaches photos (always converted to JPEG under 10 MB, including HEIC) or PDFs (original bytes). Messages use the Phase 0A recovery envelope with one operation ID per intent; a lost response or a 5xx is looked up, never resent under a new ID. Attached files belong to the conversation (the backend reads every live file in the session for each later message), so they stay listed after a send, can be removed, and are listed again when a conversation is reopened from history.
 - **Answer cards**: `SUMMARY`, `GROUPED_LIST`, `EVIDENCE`, `EMPTY_STATE`, `ERROR_STATE`, `BOUNDARY`. Responses are decoded at runtime; anything else (other blocks, clarifications, confirmations, captures) shows an update notice, and actions that depend on it, links and workflows are disabled with a reason. The server sends every follow-up button as a `START_WORKFLOW` action (a bare message action fails its schema), so in Phase 1 those buttons are disabled and only plain-text suggestions send a new question. Server-shaped fixtures in `src/__tests__/fixtures/askResponses.json` exercise this; the backend test `tests/unit/mobileAskFixtures.test.js` keeps them valid against `AskExecutionResponseSchema`.
-- **Settings** (from the Ask avatar): profile, home, biometric unlock, email notifications (email only; the web PUSH entry is ignored), sign-out, deactivate and delete with typed confirmation, the household-ownership refusal explained, and ambiguous results checked before claiming success.
+- **Settings** (from the Ask avatar): profile, home, biometric unlock, notifications (the web PUSH entry is ignored), sign-out, deactivate and delete with typed confirmation, the household-ownership refusal explained, and ambiguous results checked before claiming success.
 - **Accessibility** (`src/ui`): 44-point touch targets, dynamic type, safe areas, keyboard avoidance. Screen transitions and the history sheet stop animating when Reduce Motion / Remove animations is on (`motion.ts`). Contrast is measured in `src/__tests__/contrast.test.ts`: text colors reach 4.5:1 on every surface in both themes, and the `control` color used for input and button outlines reaches 3:1. Light haptics confirm a send or an attachment and mark a failure (`haptics.ts`); each also has a visible, announced change.
 - **Telemetry** (`src/observability`): every record carries platform, OS version, build number and app version; failures carry the request's correlation ID (each request sends its own `X-Request-Id`, which the backend adopts and logs). Redacted records only (tokens, emails, URLs, IDs, money, addresses, prompts and file contents removed; a correlation ID is kept only as a random UUID). No crash/analytics vendor is chosen yet; development builds log redacted records, and `setTelemetrySink` connects one later.
 
@@ -53,7 +53,26 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
 - The priority list's acknowledge and remind-later controls use the Home Actions route (`src/ask/homeActionCommand.ts`).
 - Still to come: device verification of each operation.
 
-Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
+## What Phase 3 contains
+
+- **App notifications** (`src/push`, Settings → Notifications): off until the person turns them on. Turning on asks for the phone's permission, registers this device, then grants the account's consent. The screen shows the three separately, with "Turn off on this device" and "Turn off on all my devices". The device registers again at launch and when its token changes. Signing out ends it. Refinance alerts are a separate switch per home, there and on the rate monitor card.
+- **Links and notification taps** (`src/links`): `https://contracttocozy.com/app/ask` (and `contracttocozy://app/ask`) with optional `propertyId`, `sessionId` and `executionId`. Taps and links wait in `pendingDestination.ts` until the person is signed in, `openDestination.ts` reads what they point at now, and `useDestination.ts` shows it. `/dashboard` links keep opening in the browser. A target that is missing, not theirs or not understood gets one neutral message.
+- **Voice** (`src/voice`): speech fills the message box as it is heard. It never sends. Typing, sending or leaving the app stops it, and no audio is kept.
+- **Photos and PDFs** (`src/media/pick.ts`): one picker for the composer, home records and forms. A refused permission offers Settings; cancelling does nothing. The picker's copies are deleted after an upload, at launch and at sign-out.
+- **Offline** (`src/state/connection.ts`, `ConnectionProvider.tsx`, `resume.ts`): a banner, reading still works, and everything that sends is disabled. Nothing is queued. On reconnect: session, homes, unsettled operations, then data.
+
+Values the owner supplies (none are in the repository; without them the app runs, but the feature named stays off):
+
+| Value | Where | For |
+|---|---|---|
+| `APPLE_TEAM_ID` | Web server environment | iOS links |
+| `ANDROID_APP_LINK_SHA256` (signing certificate SHA-256; comma-separate several) | Web server environment | Android links |
+| `GOOGLE_SERVICES_JSON` (path to the file; an EAS file variable) | App build | Android push |
+| `APNS_*` with `APNS_DELIVERY_ENABLED`, `FCM_SERVICE_ACCOUNT_JSON` with `FCM_DELIVERY_ENABLED` | Workers and API | Sending push |
+
+New native modules (`expo-notifications`, `expo-network`, `expo-speech-recognition`) need a new development build. Jest mocks for them are in `jest.setup.js`.
+
+Still to come: store submission (Phase 4).
 
 ## Backend prerequisites
 

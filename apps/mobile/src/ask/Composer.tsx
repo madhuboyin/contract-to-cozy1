@@ -1,8 +1,8 @@
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { pick, type Picked, type PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { TOUCH, useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
 import type { UploadState } from './useConversation';
@@ -15,6 +15,7 @@ interface Props {
   /** Keeps a file in the home's records (the file intake), instead of using it only in this conversation. */
   onAddToHome?(): void;
   uploading: boolean;
+  /** No connection: writing is still possible, sending and sharing are not. */
   disabled?: boolean;
   attached: Array<{ id: string; name: string }>;
   onDetach(id: string): void;
@@ -26,32 +27,27 @@ interface Props {
   onCheckUpload?(): void;
   /** Sends the same file again under the same operation (only offered once a lookup could not settle it). */
   onRetryUpload?(): void;
+  /** Speech into the message box; the person still presses Send. */
+  voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
+  const [picked, setPicked] = useState<Picked | null>(null);
   // Sharing another file waits; keeping one in the home's records is a separate upload and stays available.
   const attachBlocked = !!uploadState || uploadHeld;
   const attachDisabled = uploading || !!disabled || (attachBlocked && !onAddToHome);
   const canSend = !!draft.trim() && !disabled && !uploading;
 
-  const pickPhoto = async (camera: boolean) => {
+  const choose = async (source: PickSource) => {
     setMenu(false);
-    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return;
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
-    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) onAttach({ uri: asset.uri, mimeType: asset.mimeType ?? null, name: asset.fileName ?? null, size: asset.fileSize ?? null });
+    setPicked(null);
+    const result = await pick(source);
+    if (result.file) onAttach(result.file);
+    else if (result.problem) setPicked(result);
   };
-
-  const pickPdf = async () => {
-    setMenu(false);
-    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) onAttach({ uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null });
-  };
+  const problem = picked?.problem ? { message: picked.problem, settings: picked.settings } : voice?.problem ?? null;
 
   return (
     <View style={[styles.wrap, { borderColor: theme.border, backgroundColor: theme.background }]}>
@@ -69,6 +65,12 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           ))}
         </View>
       ) : null}
+      {problem ? (
+        <View style={styles.menu}>
+          <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{problem.message}</Text>
+          {problem.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
+        </View>
+      ) : null}
       {uploadError ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{uploadError}</Text> : null}
       {uploadState && !uploading ? (
         <View style={styles.menu}>
@@ -78,8 +80,8 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
               : 'We lost the connection before hearing back about your file. Checking won’t upload it twice.'}
           </Text>
           <View style={styles.chips}>
-            <Btn theme={theme} label="Check again" onPress={() => onCheckUpload?.()} />
-            {uploadState === 'unresolved' ? <Btn theme={theme} label="Try again" hint="Sends the same file again; it can’t be added twice" onPress={() => onRetryUpload?.()} /> : null}
+            <Btn theme={theme} label="Check again" disabled={disabled} onPress={() => onCheckUpload?.()} />
+            {uploadState === 'unresolved' ? <Btn theme={theme} label="Try again" hint="Sends the same file again; it can’t be added twice" disabled={disabled} onPress={() => onRetryUpload?.()} /> : null}
           </View>
         </View>
       ) : null}
@@ -92,9 +94,9 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
         <View style={styles.menu}>
           {[
             ...(attachBlocked ? [] : [
-              ['Take a photo', () => pickPhoto(true)],
-              ['Choose a photo', () => pickPhoto(false)],
-              ['Choose a PDF', pickPdf],
+              ['Take a photo', () => choose('camera')],
+              ['Choose a photo', () => choose('library')],
+              ['Choose a PDF', () => choose('pdf')],
             ]),
             ...(onAddToHome ? [['Add a file to my home records', () => { setMenu(false); onAddToHome(); }]] : []),
           ].map(([label, handler]) => (
@@ -118,7 +120,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
         </Pressable>
         <TextInput
           accessibilityLabel="Ask Cozy a question"
-          placeholder="Ask about your home"
+          placeholder={voice?.listening ? 'Listening…' : 'Ask about your home'}
           placeholderTextColor={theme.muted}
           value={draft}
           onChangeText={onDraft}
@@ -126,6 +128,22 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           maxLength={4000}
           style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
         />
+        {voice ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={voice.listening ? 'Stop listening' : 'Ask by voice'}
+            accessibilityHint={voice.listening ? undefined : 'Writes what you say in the message box. Nothing is sent until you press Send.'}
+            accessibilityState={{ selected: voice.listening }}
+            onPress={() => { setPicked(null); if (voice.listening) voice.stop(); else void voice.start(); }}
+            style={[styles.icon, { borderColor: voice.listening ? theme.critical : theme.control }]}
+          >
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={voice.listening ? theme.critical : theme.text} strokeWidth={2} strokeLinecap="round">
+              {voice.listening ? <Rect x={7} y={7} width={10} height={10} rx={2} /> : (
+                <><Rect x={9} y={3} width={6} height={11} rx={3} /><Path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>
+              )}
+            </Svg>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"

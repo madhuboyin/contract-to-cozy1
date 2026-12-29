@@ -8,6 +8,7 @@ import { api, onSignedOut, session } from '../services';
 import { purgeAll } from '../state/purge';
 // Registers its sign-out purge even when no screen that uses it was opened.
 import '../state/pendingOperations';
+import { pendingDestination } from '../links/pendingDestination';
 
 export type AuthPhase = 'loading' | 'locked' | 'offline' | 'unavailable' | 'signedOut' | 'signedIn';
 
@@ -23,6 +24,8 @@ interface AuthContextValue {
   signIn(email: string, password: string, useBiometric: boolean): Promise<SignInOutcome>;
   completeMfa(mfaToken: string, code: string, kind: 'totp' | 'recovery', useBiometric: boolean): Promise<void>;
   unlock(): Promise<void>;
+  /** Confirm the session with the server (after a reconnect). 'retry': no answer; 'none': no usable session. */
+  recheck(): Promise<'ok' | 'retry' | 'none'>;
   signOut(): Promise<void>;
   /** After account deactivation or deletion succeeded server-side: purge locally without calling logout. */
   closeLocally(): Promise<void>;
@@ -112,25 +115,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restore();
   }, [restore]);
 
+  const check = useCallback(async (): Promise<'ok' | 'retry' | 'none'> => {
+    if (phaseRef.current === 'offline' || phaseRef.current === 'unavailable') { await restore(); return 'none'; }
+    if (phaseRef.current !== 'signedIn') return 'none';
+    try {
+      return (await loadUser()) ? 'ok' : 'none';
+    } catch (error) {
+      // Suspended, deactivated or revoked elsewhere: purge and return to sign-in. Transient failures and
+      // responses from an earlier session keep the current one.
+      if (!isTerminalAccountError(error)) return 'retry';
+      const cleared = await session.dropLocal();
+      await finishSignedOut(cleared
+        ? (error as ApiError).status === 401 ? 'Your session ended. Sign in again.' : 'This account is not active.'
+        : LEFT_ON_DEVICE);
+      return 'none';
+    }
+  }, [loadUser, restore, finishSignedOut]);
+  // Reopening the app and the connection returning often come together: one check, and one unlock prompt.
+  const checking = useRef<ReturnType<typeof check> | null>(null);
+  const recheck = useCallback(() => (checking.current ??= check().finally(() => { checking.current = null; })), [check]);
+
   // Refresh account status on resume (plan Phase 1: verification and closure take effect without relaunch).
   useEffect(() => {
-    const sub = AppState.addEventListener('change', state => {
-      if (state !== 'active') return;
-      if (phaseRef.current === 'signedIn') {
-        void loadUser().catch(async error => {
-          // Suspended, deactivated or revoked elsewhere: purge and return to sign-in. Transient failures and
-          // responses from an earlier session keep the current one.
-          if (!isTerminalAccountError(error)) return;
-          const cleared = await session.dropLocal();
-          await finishSignedOut(cleared
-            ? (error as ApiError).status === 401 ? 'Your session ended. Sign in again.' : 'This account is not active.'
-            : LEFT_ON_DEVICE);
-        });
-      }
-      if (phaseRef.current === 'offline' || phaseRef.current === 'unavailable') void restore();
-    });
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') void recheck(); });
     return () => sub.remove();
-  }, [loadUser, restore]);
+  }, [recheck]);
 
   const establish = useCallback(async (result: Extract<LoginResult, { user: SessionUser }>, useBiometric: boolean) => {
     if (!homeownerOnly(result.user)) {
@@ -172,13 +181,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     },
     unlock: restore,
+    recheck,
     async signOut() {
+      // Chosen, so whatever was waiting to open goes too (the next person may not be the same one).
+      pendingDestination.clear();
       const { remoteConfirmed, localCleared } = await session.signOut();
       record('sign_out', { outcome: remoteConfirmed ? 'confirmed' : 'unconfirmed' });
       await finishSignedOut(!localCleared ? LEFT_ON_DEVICE
         : remoteConfirmed ? null : 'You’re signed out on this device. We couldn’t confirm that with the server; it will expire on its own.');
     },
     async closeLocally() {
+      pendingDestination.clear();
       const cleared = await session.dropLocal();
       await finishSignedOut(cleared ? null : LEFT_ON_DEVICE);
     },
@@ -191,7 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBiometricEnabled(session.biometricEnabled);
     },
     clearNotice: () => setNotice(null),
-  }), [phase, user, notice, biometricAvailable, biometricEnabled, establish, restore, finishSignedOut]);
+  }), [phase, user, notice, biometricAvailable, biometricEnabled, establish, restore, recheck, finishSignedOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

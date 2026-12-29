@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
+import { useOnline } from '../state/connection';
 import { TOUCH, useTheme } from '../ui/theme';
 
 const FALLBACK_PROMPTS = [
@@ -14,6 +15,7 @@ export function FrontPorch({ firstName, propertyId, homeName, onPrompt }: {
   firstName: string; propertyId: string; homeName: string; onPrompt(message: string): void;
 }) {
   const theme = useTheme();
+  const online = useOnline();
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
   const featured = concierge.data?.featuredPrompts?.map(p => p.question) ?? [];
   const suggested = concierge.data?.suggestedQuestions ?? [];
@@ -26,8 +28,8 @@ export function FrontPorch({ firstName, propertyId, homeName, onPrompt }: {
       <Text style={[styles.body, { color: theme.muted }]}>Ask anything about {homeName}.</Text>
       <View style={styles.prompts}>
         {(prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => (
-          <Pressable key={prompt} accessibilityRole="button" accessibilityHint="Asks this" onPress={() => onPrompt(prompt)}
-            style={[styles.prompt, { borderColor: theme.control, backgroundColor: theme.surface }]}>
+          <Pressable key={prompt} accessibilityRole="button" accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(prompt)}
+            style={[styles.prompt, { borderColor: theme.control, backgroundColor: theme.surface, opacity: online ? 1 : 0.5 }]}>
             <Text style={[styles.body, { color: theme.text }]}>{prompt}</Text>
           </Pressable>
         ))}

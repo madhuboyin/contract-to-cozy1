@@ -2,7 +2,7 @@
 
 > **Document Class:** Target-Architecture & Implementation Plan (`docs/architecture/`)
 > **Audit Standard:** Verified against [`docs/architecture/AUDIT_METHODOLOGY.md`](./AUDIT_METHODOLOGY.md)
-> **Status:** v8.2 — Phase 0A implemented in source. See the [Phase 0A API and recovery reference](../../apps/mobile/README.md). Phases 1 and 2 and the Phase 0B server side (2026-12-29, see Phase 0B) are built in source. Database application, runtime integration checks, the Phase 3 push client and device verification remain.
+> **Status:** v8.2 — Phase 0A implemented in source. See the [Phase 0A API and recovery reference](../../apps/mobile/README.md). Phases 1, 2 and 3 and the Phase 0B server side (2026-12-29) are built in source. Database application, push and link credentials, runtime integration checks and device verification remain.
 > **Audience:** Homeowners only. Ask is the primary surface for every home, including the first one.
 
 ---
@@ -441,6 +441,15 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
 4. **Online-first Ask.** Keep TanStack Query data in memory only. Disable disk persistence and offline mutation queues. Show connection status, disable submission while offline and offer reconnect. A cold start offline offers retry without restoring home content. On reconnect validate the session and property access, reconcile outstanding operations, then refetch current data.
    - Limit durable app session data to the protected refresh credential and minimal opaque reconciliation IDs in SecureStore. Scope IDs to the account and property, remove them on resolution or sign-out and never persist prompts, query results, drafts, financial data, documents or artifacts for offline use. Clean up app-owned temporary upload files on completion, cancellation and restart.
    - Verify restart, reconnect, shared-device account changes, revoked membership, offline sign-out and delayed responses after cleanup. Defer offline reading and any persistent Ask cache until explicitly required.
+
+**Implementation status (2026-12-29).** Built in `apps/mobile` and `apps/frontend`; no backend change. Details are in the app's README.
+
+- *Differences from the plan above.* The two `/.well-known` files are route handlers, not files in `public/`, because the Apple team ID and Android signing fingerprint are deployment values that are not in the repository (`APPLE_TEAM_ID`, `ANDROID_APP_LINK_SHA256`). They answer with an empty, valid association until those are set. The routes set `application/json` themselves, so `next.config.js` is unchanged.
+- *Links and taps* share one resolver. A target waits in memory through unlock, sign-in and MFA. Choosing to sign out drops it; a session found ended at launch does not. A notification opens as its Ask question or conversation, never as a website page. Another home is opened only after the person agrees.
+- *Web login* returns only to `/dashboard/ask` with `propertyId`, `sessionId` and `executionId`, and only for homeowners. Every other login keeps its existing destination.
+- *Reconnect* runs in order: session, homes, unsettled operations, then data. Nothing is queued while offline.
+- *Checked:* 315 Jest tests, `tsc`, 20 deliberate breakages each caught by a test, iOS and Android bundles, `expo prebuild` for both platforms (entitlements and intent filters inspected), and the web production build served locally with both association files and the `/app/ask` redirects requested over HTTP.
+- *Not checked:* anything on a device or simulator, a real push, a verified universal or app link, speech recognition, a run against a real backend, and VoiceOver or TalkBack.
 
 ---
 

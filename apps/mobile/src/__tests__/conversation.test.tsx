@@ -258,7 +258,7 @@ test('an upload answered 202 is settled from the ledger and the conversation’s
   await act(async () => { await result.current.attach(photo); });
   expect(result.current.uploadState).toBe('pending');
   expect(result.current.attached).toEqual([]);
-  expect(mockRemove).not.toHaveBeenCalled();
+  expect(mockRemove).not.toHaveBeenCalledWith('tmp.jpg');
   mockApi.ask.operation.mockResolvedValueOnce({ operationId: 'x', state: 'ACCEPTED', httpStatus: 201, target: 'attachment', resourceId: 'att-9', revision: null });
   mockApi.ask.attachments.mockResolvedValueOnce({ attachments: [{ id: 'att-9', fileName: 'a.jpg', state: 'READY' }] });
   await act(async () => { await result.current.checkUpload(); });
@@ -281,13 +281,13 @@ test('a lost upload keeps its file, blocks another, and is retried only on reque
     await act(async () => { await result.current.attach(photo); });
     await act(async () => { await result.current.checkUpload(); });
     expect(mockApi.ask.uploadAttachment).toHaveBeenCalledTimes(1);
-    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockRemove).not.toHaveBeenCalledWith('tmp.jpg');
     mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 201, data: { id: 'att-1' } });
     await act(async () => { await result.current.retryUpload(); });
     const [first, second] = mockApi.ask.uploadAttachment.mock.calls.map(([form]) => (form as unknown as NativeFormData)._parts);
     expect(second).toEqual(first);
     expect(result.current.attached).toEqual([{ id: 'att-1', name: 'a.jpg' }]);
-    expect(mockRemove).toHaveBeenCalledTimes(1);
+    expect(mockRemove.mock.calls.filter(([uri]: unknown[]) => uri === 'tmp.jpg')).toHaveLength(1);
     expect(stored()).toEqual([]);
   } finally {
     globalThis.FormData = original;

@@ -1,7 +1,7 @@
 import type { Http } from './http';
 import type { EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
 import type {
-  AskExecutionResponse, AskIntakeView, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
+  AskExecutionResponse, AskIntakeView, AskNotificationOpenResult, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
 } from '../ask/contracts';
 import type { AskRequest, LaunchContext } from '../ask/decode';
 
@@ -106,7 +106,26 @@ export function createEndpoints(http: Http) {
       create: async (input: NewPropertyInput) =>
         (await http.request<Property>('/api/properties', { method: 'POST', body: input })).data,
     },
+    /** Phase 0B app push: this device, the account's consent and one home's refinance alerts. Web settings are separate. */
+    push: {
+      register: async (device: { token: string; platform: 'IOS' | 'ANDROID'; bundleId?: string; appVersion?: string }) => {
+        await http.request('/api/push/devices', { method: 'POST', body: device });
+      },
+      unregister: async (device: { token: string; platform: 'IOS' | 'ANDROID' }) => {
+        await http.request('/api/push/devices', { method: 'DELETE', body: device });
+      },
+      consent: () => get<{ granted: boolean }>('/api/push/consent'),
+      setConsent: async (granted: boolean) => { await http.request('/api/push/consent', { method: 'PUT', body: { granted } }); },
+      refinance: (propertyId: string) => get<{ enabled: boolean }>(`/api/push/properties/${enc(propertyId)}/refinance-preference`),
+      setRefinance: async (propertyId: string, enabled: boolean) =>
+        (await http.request<{ enabled: boolean }>(`/api/push/properties/${enc(propertyId)}/refinance-preference`, {
+          method: 'PUT', body: { enabled, ...(enabled ? { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}) },
+        })).data,
+    },
     ask: {
+      /** Marks it read and says what it is about now, after checking current access. */
+      openNotification: async (notificationId: string) =>
+        (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
       conciergeHome: (propertyId: string, signal?: AbortSignal) =>
         get<ConciergeHomeView>(`/api/ask/concierge-home?propertyId=${enc(propertyId)}`, signal),
       recentSessions: (propertyId: string, options: { cursor?: string; archived?: boolean } = {}) => {

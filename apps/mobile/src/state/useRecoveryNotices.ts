@@ -4,6 +4,7 @@ import { api } from '../services';
 import { blocks, pendingOperations, scopeOf } from './pendingOperations';
 import { registerPurge } from './purge';
 import { reconcileOperation, type RecoveryNotice } from './reconcile';
+import { onReconnect } from './resume';
 
 const RECHECK_MS = 30_000;
 const NONE: ReadonlySet<string> = new Set();
@@ -76,7 +77,8 @@ export function useRecoveryNotices(accountId: string | null, propertyId: string 
     const app = AppState.addEventListener('change', state => { if (state === 'active') void check(); });
     const unsubscribe = pendingOperations.onRelease(() => void check());
     const unregister = registerPurge(clear);
-    return () => { app.remove(); unsubscribe(); unregister(); clear(); active.current = null; };
+    const reconnect = onReconnect('operations', check);
+    return () => { reconnect(); app.remove(); unsubscribe(); unregister(); clear(); active.current = null; };
   }, [check]);
 
   /** The person dismissed it, or has where it stands on screen: forget the operation and free what it held. */

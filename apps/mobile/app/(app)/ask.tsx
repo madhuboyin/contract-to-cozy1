@@ -18,8 +18,13 @@ import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
 import type { IntakeKind } from '../../src/intake/useIntake';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { Body, Button, Screen } from '../../src/ui/controls';
+import { DestinationNotice } from '../../src/links/DestinationNotice';
+import { useDestination } from '../../src/links/useDestination';
+import { OFFLINE_NOTE, useOnline } from '../../src/state/connection';
 import { useRecoveryNotices } from '../../src/state/useRecoveryNotices';
 import { TOUCH, useTheme } from '../../src/ui/theme';
+import { useVoiceInput } from '../../src/voice/useVoiceInput';
+import type { AskRequest } from '../../src/ask/decode';
 
 /** The single Ask surface: no tabs, no WebView, no links out to desktop pages. */
 export default function Ask() {
@@ -29,6 +34,14 @@ export default function Ask() {
   const accountId = user?.id ?? null;
   const conversation = useConversation(homes.selected?.id ?? null, accountId);
   const recovery = useRecoveryNotices(accountId, homes.selected?.id ?? null);
+  const destination = useDestination({
+    ready: homes.status === 'ready', homes: homes.homes, selected: homes.selected, select: homes.select, refresh: homes.refresh,
+    openSession: conversation.openSession, askFresh: conversation.askFresh,
+  });
+  const online = useOnline();
+  const voice = useVoiceInput(conversation.draft, conversation.setDraft);
+  // Every question from this screen: none is sent, or kept to be sent later, without a connection.
+  const send = async (request: string | AskRequest) => { voice.cancel(); return online ? conversation.send(request) : false; };
   const [drawer, setDrawer] = useState(false);
   // undefined: closed; null: open with no preset kind.
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
@@ -68,6 +81,8 @@ export default function Ask() {
           </Pressable>
         </View>
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
+        {online ? null : <Text accessibilityLiveRegion="polite" style={[styles.offline, { color: theme.text, backgroundColor: theme.subtle }]}>{OFFLINE_NOTE}</Text>}
+        <DestinationNotice state={destination.state} onAgree={destination.agree} onRetry={destination.retry} onDismiss={destination.dismiss} />
         <RecoveryNotices notices={recovery.notices} onDismiss={id => void recovery.dismiss(id)}
           onOpen={(target, operationId) => {
             // The notice stays until what it points to is on screen, so a failed load can be tried again.
@@ -76,7 +91,7 @@ export default function Ask() {
                 .then(({ opened, files }) => { if (opened && (files || !target.files)) return recovery.dismiss(operationId); })
                 .catch(() => undefined);
             } else if (target.kind === 'file') { setResume({ recordId: target.recordId, operationId }); setIntake(null); }
-            else void conversation.send(ORIGINAL_QUESTION).then(answered => { if (answered) return recovery.dismiss(operationId); });
+            else void send(ORIGINAL_QUESTION).then(answered => { if (answered) return recovery.dismiss(operationId); });
           }} />
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home.id}>
@@ -85,15 +100,16 @@ export default function Ask() {
           <Thread
             turns={conversation.turns}
             header={conversation.turns.length ? null : (
-              <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} onPrompt={m => void conversation.send(m)} />
+              <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} onPrompt={m => void send(m)} />
             )}
             homes={homes.homes.map(h => ({ id: h.id, label: homeLabel(h) }))}
-            onAsk={request => void conversation.send(request)}
+            onAsk={request => void send(request)}
             onCheckAgain={turn => void conversation.checkAgain(turn)}
-            onRetry={q => void conversation.send(q)}
+            onRetry={q => void send(q)}
             onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
             onCheckAgainAction={(turnId, resend) => void conversation.checkAgainAction(turnId, resend)}
             held={recovery.held}
+            focusId={destination.focus}
           />
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
@@ -101,8 +117,10 @@ export default function Ask() {
         </View>
         <Composer
           draft={conversation.draft}
-          onDraft={conversation.setDraft}
-          onSend={() => void conversation.send(conversation.draft)}
+          onDraft={text => { voice.cancel(); conversation.setDraft(text); }}
+          voice={voice}
+          disabled={!online}
+          onSend={() => void send(conversation.draft)}
           onAttach={file => void conversation.attach(file)}
           onAddToHome={() => setIntake(null)}
           uploading={conversation.uploading}
@@ -124,7 +142,7 @@ export default function Ask() {
         resumeRecordId={resume?.recordId ?? null}
         onResumed={() => { if (resume) void recovery.dismiss(resume.operationId); }}
         held={recovery.held}
-        onAsk={question => void conversation.send(question)}
+        onAsk={question => void send(question)}
       />
       <SessionDrawer
         visible={drawer}
@@ -148,5 +166,6 @@ const styles = StyleSheet.create({
   homeButton: { flex: 1, minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 6 },
   homeText: { fontSize: 17, fontWeight: '700' },
   avatar: { width: 36, height: 36, borderRadius: 18, margin: 4, alignItems: 'center', justifyContent: 'center' },
+  offline: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 15 },
   avatarText: { fontSize: 14, fontWeight: '700' },
 });

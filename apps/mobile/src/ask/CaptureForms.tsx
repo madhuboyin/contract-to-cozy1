@@ -1,7 +1,5 @@
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
@@ -10,6 +8,7 @@ import {
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
 import { Btn, isBusy, Panel, WorkStatus, type TurnWork } from './Interactions';
+import { pick, type PickSource } from '../media/pick';
 import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
 import { api } from '../services';
@@ -100,6 +99,7 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   const propertyId = useUploadHome();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
   const [menu, setMenu] = useState(false);
   const alive = useRef(true);
   const running = useRef(false);
@@ -131,20 +131,13 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
       onBusy(false);
     }
   };
-  const photo = async (camera: boolean) => {
+  const choose = async (source: PickSource) => {
     setMenu(false);
-    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) { setError(camera ? 'Allow camera access in Settings to take a photo.' : 'Allow photo access in Settings to choose a photo.'); return; }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
-    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) await send({ uri: asset.uri, mimeType: asset.mimeType ?? null, name: asset.fileName ?? null, size: asset.fileSize ?? null });
-  };
-  const pdf = async () => {
-    setMenu(false);
-    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) await send({ uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null });
+    setError(null);
+    setSettings(false);
+    const picked = await pick(source);
+    if (picked.file) await send(picked.file);
+    else if (picked.problem) { setError(picked.problem); setSettings(!!picked.settings); }
   };
   const blocked = disabled || uploading || Boolean(plan.blockedReason);
   return (
@@ -154,12 +147,13 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
       <Btn theme={theme} label={uploading ? 'Uploading…' : plan.label} disabled={blocked} onPress={() => setMenu(m => !m)} />
       {menu && !blocked ? (
         <View style={styles.options}>
-          <Choice theme={theme} label="Take a photo" selected={false} onPress={() => void photo(true)} />
-          <Choice theme={theme} label="Choose a photo" selected={false} onPress={() => void photo(false)} />
-          <Choice theme={theme} label="Choose a PDF" selected={false} onPress={() => void pdf()} />
+          <Choice theme={theme} label="Take a photo" selected={false} onPress={() => void choose('camera')} />
+          <Choice theme={theme} label="Choose a photo" selected={false} onPress={() => void choose('library')} />
+          <Choice theme={theme} label="Choose a PDF" selected={false} onPress={() => void choose('pdf')} />
         </View>
       ) : null}
       {error ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{error}</Text> : null}
+      {error && settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
     </View>
   );
 }

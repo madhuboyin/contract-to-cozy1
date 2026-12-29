@@ -1,8 +1,19 @@
-import { File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { MediaDeps } from './prepareUpload';
 
-export const nativeMedia: MediaDeps = {
+/** Where the pickers and the converter put their copies, inside this app's cache. */
+const TEMPORARY = ['ImagePicker', 'ImageManipulator', 'DocumentPicker'];
+
+export const nativeMedia: MediaDeps & { sweep(): void } = {
+  sweep() {
+    for (const name of TEMPORARY) {
+      try {
+        const folder = new Directory(Paths.cache, name);
+        if (folder.exists) folder.delete();
+      } catch { /* The OS clears the cache eventually. */ }
+    }
+  },
   async toJpeg(uri, maxSide, quality) {
     const context = ImageManipulator.manipulate(uri);
     const probe = await context.renderAsync();
@@ -23,6 +34,8 @@ export const nativeMedia: MediaDeps = {
     }
   },
   async remove(uri) {
+    // Only our own copies: never a file that belongs to the person or another app.
+    if (!uri.startsWith(Paths.cache.uri)) return;
     try {
       const file = new File(uri);
       if (file.exists) file.delete();

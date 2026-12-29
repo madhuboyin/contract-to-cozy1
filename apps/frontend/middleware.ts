@@ -13,6 +13,7 @@ import {
   buildReportingEndpoints,
   shouldUseReportOnly,
 } from './security-headers';
+import { isAppAskPath, webAskDestination } from './src/lib/navigation/askLink';
 
 const PUBLIC_FILE_PATH_REGEX =
   /\/[^/?]+\.(?:avif|bmp|css|gif|ico|jpe?g|js|json|map|mp3|mp4|ogg|otf|pdf|png|svg|ttf|txt|wav|webm|webmanifest|webp|woff2?|xml)$/i;
@@ -202,6 +203,8 @@ export function middleware(request: NextRequest) {
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
+    // Fetched by Apple without cookies, and it has no file extension: it must never reach the login redirect.
+    pathname === '/.well-known/apple-app-site-association' ||
     PUBLIC_FILE_PATH_REGEX.test(pathname)
   ) {
     const response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -238,6 +241,15 @@ export function middleware(request: NextRequest) {
   const token =
     ACCESS_COOKIE_CANDIDATES.map((name) => request.cookies.get(name)?.value).find(Boolean) ?? undefined;
   const userRole = getUserRoleFromToken(token);
+
+  // Links the Ask Cozy app claims, opened in a browser: the web Ask page, through login when signed out.
+  if (isAppAskPath(pathname)) {
+    const destination = webAskDestination(pathname, request.nextUrl.searchParams);
+    if (token) return NextResponse.redirect(new URL(destination, request.url));
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('returnUrl', destination);
+    return NextResponse.redirect(loginUrl);
+  }
 
   // Unauthenticated user on a protected route — redirect to login.
   if (!isPublicRoute && !token) {

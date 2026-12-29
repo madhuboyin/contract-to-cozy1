@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { ApiError } from '../api/errors';
+import { pendingDestination } from '../links/pendingDestination';
 
-const mockSession = { restore: jest.fn(), dropLocal: jest.fn(async () => true), establish: jest.fn(), revoke: jest.fn(async () => undefined), biometricEnabled: false };
+const mockSession = { restore: jest.fn(), dropLocal: jest.fn(async () => true), establish: jest.fn(), revoke: jest.fn(async () => undefined), signOut: jest.fn(async () => ({ remoteConfirmed: true, localCleared: true })), biometricEnabled: false };
 const mockMe = jest.fn();
 const mockLogin = jest.fn();
 jest.mock('../services', () => ({ session: mockSession, api: { auth: { me: mockMe, login: mockLogin } }, onSignedOut: () => () => undefined }));
@@ -12,7 +13,7 @@ jest.mock('../observability/telemetry', () => ({ record: () => undefined }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { AuthProvider, useAuth } = require('../auth/AuthProvider');
 
-let auth: { signIn(e: string, p: string, b: boolean): Promise<unknown> };
+let auth: { signIn(e: string, p: string, b: boolean): Promise<unknown>; recheck(): Promise<unknown>; signOut(): Promise<void> };
 function Phase() {
   const value = useAuth();
   auth = value;
@@ -95,3 +96,30 @@ for (const [label, error] of [
     expect(mockSession.dropLocal).not.toHaveBeenCalled();
   });
 }
+
+// ---- Phase 3: reconnect, and what was waiting to open ----
+
+const listen = () => { jest.spyOn(AppState, 'addEventListener').mockImplementation((() => ({ remove: () => undefined })) as never); };
+
+test('reopening the app and the connection returning together check the session, and unlock, once', async () => {
+  listen();
+  mockSession.restore.mockResolvedValue('offline');
+  await render(<AuthProvider><Phase /></AuthProvider>);
+  await waitFor(() => expect(screen.getByText('offline')).toBeTruthy());
+  mockSession.restore.mockClear().mockResolvedValue('signed-in');
+  mockMe.mockResolvedValueOnce(ACTIVE_ME);
+  await act(async () => { await Promise.all([auth.recheck(), auth.recheck()]); });
+  expect(mockSession.restore).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('signedIn')).toBeTruthy();
+});
+
+test('a session found ended at launch keeps the link that was tapped; signing out by choice drops it', async () => {
+  listen();
+  pendingDestination.link({ kind: 'link', propertyId: 'A', sessionId: null, executionId: null });
+  mockMe.mockRejectedValueOnce(new ApiError('revoked', 401, 'TOKEN_REVOKED'));
+  await render(<AuthProvider><Phase /></AuthProvider>);
+  await waitFor(() => expect(screen.getByText('signedOut')).toBeTruthy());
+  expect(pendingDestination.current()).not.toBeNull();
+  await act(async () => { await auth.signOut(); });
+  expect(pendingDestination.current()).toBeNull();
+});

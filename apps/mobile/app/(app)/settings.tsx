@@ -85,7 +85,7 @@ export default function Settings() {
       </View>
       {homes.selected ? <Body>Home: {homeLabel(homes.selected)}</Body> : null}
       <Button label="Change home" kind="secondary" onPress={() => router.push('/homes')} />
-      <Button label="Email notifications" kind="secondary" onPress={() => router.push('/notifications')} />
+      <Button label="Notifications" kind="secondary" onPress={() => router.push('/notifications')} />
       {biometricAvailable ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TOUCH }}>
           <Text style={{ color: theme.text, fontSize: 16, flex: 1 }}>Unlock with Face ID or fingerprint</Text>
