@@ -12,12 +12,19 @@ const config: ExpoConfig = {
   slug: 'contract-to-cozy',
   scheme: 'contracttocozy',
   version: '0.1.0',
+  runtimeVersion: {
+    policy: 'appVersion',
+  },
+  updates: {
+    url: 'https://u.expo.dev/b4efd424-8286-484b-aecc-57e3ca565b92',
+  },
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: identifier,
     supportsTablet: true,
     infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
       NSFaceIDUsageDescription: 'Unlock Contract to Cozy with Face ID instead of your password.',
       NSCameraUsageDescription: 'Take a photo of a document, label or receipt to share with Ask Cozy.',
       NSPhotoLibraryUsageDescription: 'Choose a photo to share with Ask Cozy.',
