@@ -36,6 +36,7 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: false,
   },
   plugins: [
+    './plugins/withWorkletsStableApiTarget',
     'expo-router',
     'expo-secure-store',
     'expo-status-bar',
