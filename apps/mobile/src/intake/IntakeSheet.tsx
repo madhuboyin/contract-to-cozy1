@@ -1,0 +1,472 @@
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { IntakeConfig } from '../api/endpoints';
+import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
+import type { PickedFile } from '../media/prepareUpload';
+import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import {
+  canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
+  RESULT_DONE, resultQuestion, SENSITIVITY_CHOICES, statusLabel,
+} from './intakeFlow';
+import { useIntake, type IntakeKind } from './useIntake';
+
+export interface IntakeSheetProps {
+  open: boolean;
+  propertyId: string | null;
+  /** Set by an answer's "add a file" action; an appliance label is read straight away, on our own server. */
+  presetKind?: IntakeKind;
+  onClose(): void;
+  /** Asks about what was added, as the next turn of the conversation behind the sheet (the sheet closes first). */
+  onAsk(question: string): void;
+}
+
+function Btn({ label, onPress, disabled, primary, theme, hint }: { label: string; onPress(): void; disabled?: boolean; primary?: boolean; theme: Theme; hint?: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled} onPress={onPress}
+      style={[styles.button, { backgroundColor: primary ? theme.brand : theme.surface, borderColor: primary ? theme.brand : theme.control, opacity: disabled ? 0.5 : 1 }]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Radio({ label, detail, selected, onPress, theme, disabled }: { label: string; detail?: string; selected: boolean; onPress(): void; theme: Theme; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityLabel={detail ? `${label}. ${detail}` : label} accessibilityState={{ selected, disabled: !!disabled }}
+      disabled={disabled} onPress={onPress}
+      style={[styles.radio, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface }]}>
+      <Text style={[styles.body, styles.bold, { color: theme.text }]}>{label}</Text>
+      {detail ? <Text style={[styles.small, { color: theme.muted }]}>{detail}</Text> : null}
+    </Pressable>
+  );
+}
+
+function Note({ children, theme, tone = 'muted' }: { children: React.ReactNode; theme: Theme; tone?: 'muted' | 'caution' | 'critical' | 'text' }) {
+  const color = tone === 'muted' ? theme.muted : tone === 'caution' ? theme.caution : tone === 'critical' ? theme.critical : theme.text;
+  return <Text style={[styles.small, { color }]}>{children}</Text>;
+}
+
+/** Step 1: choose a file and who can see it. The camera is one way in, never the only one. */
+function Picker({ config, busy, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; labelScan: boolean; onFile(file: PickedFile, sensitivity: string): void; theme: Theme }) {
+  const [sensitivity, setSensitivity] = useState('STANDARD');
+  const [problem, setProblem] = useState<string | null>(null);
+  const photo = async (camera: boolean) => {
+    setProblem(null);
+    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) { setProblem(camera ? 'Allow camera access in Settings to take a photo.' : 'Allow photo access in Settings to choose a photo.'); return; }
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
+    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset) onFile({ uri: asset.uri, mimeType: asset.mimeType ?? null, name: asset.fileName ?? null, size: asset.fileSize ?? null }, sensitivity);
+  };
+  const pdf = async () => {
+    setProblem(null);
+    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset) onFile({ uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null }, sensitivity);
+  };
+  return (
+    <View style={styles.gap}>
+      <Text style={[styles.eyebrow, { color: theme.brand }]}>{labelScan ? 'Step 1 of 2 · Photo of the label' : 'Step 1 of 3 · Choose file'}</Text>
+      <Text style={[styles.body, styles.bold, { color: theme.text }]}>{labelScan ? 'Photograph the appliance’s rating plate or label.' : 'Your file is saved to Home Records first.'}</Text>
+      <Note theme={theme}>{labelScan
+        ? 'It is read on our own server, not by an AI service. You check the details before anything is added to your inventory.'
+        : `Cozy won’t read it until you review the next step and approve. A warranty, receipt, insurance policy, inspection report or appliance label, up to ${formatBytes(config.maxBytes)}.`}</Note>
+      <View style={styles.row}>
+        <Btn theme={theme} primary label={busy ? 'Saving…' : 'Take a photo'} disabled={busy} onPress={() => void photo(true)} />
+        <Btn theme={theme} label="Choose a photo" disabled={busy} onPress={() => void photo(false)} />
+        {!labelScan ? <Btn theme={theme} label="Choose a PDF" disabled={busy} onPress={() => void pdf()} /> : null}
+      </View>
+      {problem ? <Note theme={theme} tone="critical">{problem}</Note> : null}
+      <Text accessibilityRole="header" style={[styles.label, { color: theme.text }]}>Who can see this file</Text>
+      <View accessibilityRole="radiogroup" style={styles.gap}>
+        {SENSITIVITY_CHOICES.filter(c => config.sensitivities.includes(c.value)).map(choice => (
+          <Radio key={choice.value} theme={theme} label={choice.label} detail={choice.hint} selected={sensitivity === choice.value}
+            disabled={busy} onPress={() => setSensitivity(choice.value)} />
+        ))}
+      </View>
+      <Note theme={theme}>This setting controls which household members can open the saved file.</Note>
+      <Disclosure theme={theme} title="How storage and security work">
+        <Note theme={theme} tone="text">{config.disclosures.retention}</Note>
+        <Note theme={theme} tone="text">{config.disclosures.sharing}</Note>
+        <Note theme={theme} tone={config.safetyChecks.engine === 'NONE' ? 'caution' : 'text'}>{config.safetyChecks.statement}</Note>
+      </Disclosure>
+    </View>
+  );
+}
+
+function Disclosure({ title, children, theme }: { title: string; children: React.ReactNode; theme: Theme }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={[styles.disclosure, { borderColor: theme.border }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)} style={styles.disclosureHead}>
+        <Text style={[styles.body, styles.bold, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.body, { color: theme.muted }]}>{open ? '−' : '+'}</Text>
+      </Pressable>
+      {open ? <View style={styles.gap}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Step 2: say what the file is and agree to it being read. The one question asked is the one the server could not answer. */
+function ReadStep({ view, config, busy, presetKind, onRead, onKeep, onDiscard, theme }: {
+  view: AskIntakeView; config: IntakeConfig; busy: boolean; presetKind?: IntakeKind; theme: Theme;
+  onRead(kind: IntakeKind | 'AUTO', acknowledged: boolean, inspection?: { reportType: string; inspectionDate: string }): void; onKeep(): void; onDiscard(): void;
+}) {
+  const isPdf = view.provenance.original.mimeType === 'application/pdf';
+  const fixed = view.choice?.options.map(o => o.kind);
+  const options = config.kinds.filter(o => (fixed ? fixed.includes(o.kind) : isPdf ? o.kind !== 'APPLIANCE_LABEL' : o.acceptsImages));
+  const [kind, setKind] = useState<IntakeKind | 'AUTO'>(view.needsDetails ? 'INSPECTION_REPORT'
+    : fixed ? options[0]?.kind ?? 'AUTO' : presetKind && options.some(o => o.kind === presetKind) ? presetKind : 'AUTO');
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [reportType, setReportType] = useState('GENERAL');
+  const [inspectionDate, setInspectionDate] = useState('');
+  const readsLocally = kind === 'APPLIANCE_LABEL';
+  const needsDate = kind === 'INSPECTION_REPORT';
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(inspectionDate) && !Number.isNaN(Date.parse(inspectionDate));
+  const ready = (readsLocally || acknowledged) && (!needsDate || dateOk);
+  return (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">Kept in your Home Records as {view.provenance.original.fileName}. It has not been read yet.</Note>
+      {view.choice || view.needsDetails ? (
+        <Note theme={theme} tone="caution">{view.choice?.reason ?? 'An inspection report needs its type and the date the inspection happened.'}</Note>
+      ) : null}
+      <Text accessibilityRole="header" style={[styles.label, { color: theme.text }]}>What is this file?</Text>
+      <View accessibilityRole="radiogroup" style={styles.gap}>
+        {!fixed && !view.needsDetails ? (
+          <Radio theme={theme} label="Let Cozy decide" detail="It reads the file and tells you what it found. If it is not sure, it asks."
+            selected={kind === 'AUTO'} disabled={busy} onPress={() => setKind('AUTO')} />
+        ) : null}
+        {options.map(o => <Radio key={o.kind} theme={theme} label={o.label} detail={o.description} selected={kind === o.kind} disabled={busy} onPress={() => setKind(o.kind)} />)}
+      </View>
+      {needsDate ? (
+        <View style={styles.gap}>
+          <Text style={[styles.label, { color: theme.text }]}>Report type</Text>
+          <View style={styles.row}>
+            {(view.needsDetails?.reportTypes ?? config.reportTypes).map(type => (
+              <Radio key={type} theme={theme} label={REPORT_TYPE_LABELS[type] ?? type} selected={reportType === type} disabled={busy} onPress={() => setReportType(type)} />
+            ))}
+          </View>
+          <Text style={[styles.label, { color: theme.text }]}>Inspection date</Text>
+          <TextInput accessibilityLabel="Inspection date" value={inspectionDate} onChangeText={setInspectionDate} placeholder="YYYY-MM-DD"
+            placeholderTextColor={theme.muted} keyboardType="numbers-and-punctuation" maxLength={10} editable={!busy}
+            style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+        </View>
+      ) : null}
+      <View style={[styles.callout, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+        {readsLocally ? <Note theme={theme} tone="text">{config.disclosures.localProcessing}</Note> : (
+          <>
+            <Note theme={theme} tone="text">{config.disclosures.modelProcessing}</Note>
+            <View style={styles.consent}>
+              <Switch accessibilityLabel="I understand this file will be sent to an AI service to be read." value={acknowledged} onValueChange={setAcknowledged} disabled={busy} />
+              <Text style={[styles.small, styles.bold, { color: theme.text, flex: 1 }]}>I understand this file will be sent to an AI service to be read.</Text>
+            </View>
+          </>
+        )}
+        <Note theme={theme}>{config.disclosures.confirmation}</Note>
+      </View>
+      <View style={styles.row}>
+        <Btn theme={theme} primary label={busy ? 'Reading…' : 'Read this file'} disabled={busy || !ready}
+          onPress={() => onRead(kind, acknowledged, needsDate ? { reportType, inspectionDate } : undefined)} />
+        <Btn theme={theme} label="Keep without reading" disabled={busy} onPress={onKeep} />
+        <Btn theme={theme} label="Remove file" disabled={busy} onPress={onDiscard} />
+      </View>
+    </View>
+  );
+}
+
+function CandidateRow({ candidate, busy, editable, onReview, theme }: {
+  candidate: AskIntakeCandidate; busy: boolean; editable: boolean; theme: Theme; onReview(action: 'CONFIRM' | 'CORRECT' | 'REJECT', value?: string): void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(candidate.effectiveValue ?? candidate.proposedValue ?? '');
+  const confidence = confidenceLabel(candidate.confidence);
+  const rejected = candidate.reviewStatus === 'REJECTED';
+  const cost = candidate.finding ? formatCostRange(candidate.finding.costRangeCents) : null;
+  const evidence = candidate.evidence;
+  return (
+    <View style={[styles.candidate, { borderColor: theme.border }]}>
+      <Text style={[styles.label, { color: theme.muted }]}>{candidate.label}{candidate.required ? ' (needed)' : ''}</Text>
+      <Text style={[styles.small, { color: confidence.low ? theme.caution : theme.muted }]}>{statusLabel(candidate)} · {confidence.text}</Text>
+      {editing ? (
+        <View style={styles.gap}>
+          <TextInput accessibilityLabel={candidate.label} value={draft} onChangeText={setDraft} maxLength={2000} editable={!busy}
+            style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+          <View style={styles.row}>
+            <Btn theme={theme} primary label="Save" disabled={busy || !draft.trim()} onPress={() => { onReview('CORRECT', draft.trim()); setEditing(false); }} />
+            <Btn theme={theme} label="Cancel" onPress={() => setEditing(false)} />
+          </View>
+        </View>
+      ) : (
+        <>
+          <Text style={[styles.body, { color: rejected ? theme.muted : theme.text, textDecorationLine: rejected ? 'line-through' : 'none' }]}>
+            {candidate.proposedValue ?? 'Nothing found'}
+            {candidate.reviewStatus === 'CORRECTED' && candidate.effectiveValue ? ` → ${candidate.effectiveValue}` : ''}
+          </Text>
+          {candidate.finding ? (
+            <Note theme={theme} tone="text">
+              {[candidate.finding.location, RECOMMENDATION_LABELS[candidate.finding.recommendation] ?? candidate.finding.recommendation, cost ? `Estimated ${cost}` : null].filter(Boolean).join(' · ')}
+              {candidate.finding.interpretation ? `\n${candidate.finding.interpretation}` : ''}
+            </Note>
+          ) : null}
+          <Note theme={theme}>
+            {evidence.status === 'NOT_RECORDED' ? evidence.reason
+              : `${evidence.value.description || 'Location recorded'}${evidence.value.basis === 'MODEL_REPORTED' ? ' (reported by the reader, not checked)' : ' (found in the file’s text)'}${evidence.value.excerpt ? `: “…${evidence.value.excerpt}…”` : ''}`}
+          </Note>
+          <View style={styles.row}>
+            <Btn theme={theme} label="Accept" hint={`Accept ${candidate.label}`} disabled={busy || candidate.reviewStatus === 'CONFIRMED' || !candidate.proposedValue} onPress={() => onReview('CONFIRM')} />
+            {editable ? <Btn theme={theme} label="Edit" hint={`Edit ${candidate.label}`} disabled={busy} onPress={() => { setDraft(candidate.effectiveValue ?? candidate.proposedValue ?? ''); setEditing(true); }} /> : null}
+            <Btn theme={theme} label="Reject" hint={`Reject ${candidate.label}`} disabled={busy || rejected} onPress={() => onReview('REJECT')} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function MissingDetail({ label, busy, onSupply, theme }: { label: string; busy: boolean; onSupply(value: string): void; theme: Theme }) {
+  const [value, setValue] = useState('');
+  return (
+    <View style={[styles.candidate, { borderColor: theme.border }]}>
+      <Text style={[styles.label, { color: theme.muted }]}>{label} (needed)</Text>
+      <Note theme={theme} tone="text">Cozy could not find this in the file. Type it in from the document.</Note>
+      <TextInput accessibilityLabel={label} value={value} onChangeText={setValue} maxLength={2000} editable={!busy}
+        style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+      <Btn theme={theme} primary label={`Add ${label.toLowerCase()}`} disabled={busy || !value.trim()} onPress={() => onSupply(value.trim())} />
+    </View>
+  );
+}
+
+/** Step 3 (documents): accept, edit, reject or leave each detail. Nothing is added until "Add to my home". */
+function Candidates({ view, busy, onReview, onSupply, onAdd, onDiscard, theme }: {
+  view: AskIntakeView; busy: boolean; theme: Theme; onAdd(): void; onDiscard(): void;
+  onReview(id: string, action: 'CONFIRM' | 'CORRECT' | 'REJECT', value?: string): void; onSupply(fieldKey: string, value: string): void;
+}) {
+  const typedIn = (view.missingRequiredFields ?? []).filter(f => !f.hasRow);
+  const allowed = canAddToHome(view);
+  const inspection = view.kind === 'INSPECTION_REPORT';
+  const accepted = view.candidates.filter(c => c.reviewStatus === 'CONFIRMED').length;
+  const undecided = view.candidates.filter(c => c.reviewStatus === 'PENDING').length;
+  return (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">
+        Cozy read this as {kindLabel(view.kind)}{view.classification ? ` (${confidenceLabel(view.classification.confidence).text})` : ''}.{' '}
+        {inspection ? 'Accept the findings you want. Only those are added, as a new inspection report.' : 'Check each detail. Nothing is added to your home until you choose to.'}
+      </Note>
+      {!view.candidates.length ? <Note theme={theme} tone="caution">{inspection ? 'No findings could be read from this report, so there is nothing to add.' : 'Nothing could be read from this file.'}</Note> : null}
+      {view.candidates.map(c => (
+        <CandidateRow key={`${c.id}:${c.reviewStatus}:${c.effectiveValue}`} theme={theme} candidate={c} busy={busy} editable={!inspection}
+          onReview={(action, value) => onReview(c.id, action, value)} />
+      ))}
+      {typedIn.map(f => <MissingDetail key={f.fieldKey} theme={theme} label={f.label} busy={busy} onSupply={value => onSupply(f.fieldKey, value)} />)}
+      {view.missingRequired.length ? <Note theme={theme} tone="caution">Still needed before this can be added: {view.missingRequired.join(', ')}.</Note> : null}
+      {!inspection && !view.missingRequired.length && !allowed ? <Note theme={theme}>Accept or edit the details marked “needed” to continue. Others can stay undecided.</Note> : null}
+      {inspection && view.candidates.length ? <Note theme={theme}>{accepted} accepted · {undecided} undecided · {view.candidates.length - accepted - undecided} rejected</Note> : null}
+      <View style={styles.row}>
+        <Btn theme={theme} primary disabled={busy || !allowed} onPress={onAdd}
+          label={inspection ? `Create the report from ${accepted} accepted ${accepted === 1 ? 'finding' : 'findings'}` : 'Add to my home'} />
+        <Btn theme={theme} label="Remove file" disabled={busy} onPress={onDiscard} />
+      </View>
+    </View>
+  );
+}
+
+/** Step 3 (label): the draft inventory item. It is only an inventory item after "Add to inventory". */
+function LabelReview({ view, busy, onSave, onConfirm, onReject, theme }: {
+  view: AskIntakeView; busy: boolean; theme: Theme; onSave(patch: Record<string, string | null>): void; onConfirm(): void; onReject(): void;
+}) {
+  const draft = view.labelDraft!;
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(draft.fields.map(f => [f.key, f.value ?? ''])));
+  const [name, setName] = useState(draft.name ?? '');
+  const [roomId, setRoomId] = useState(draft.roomId ?? '');
+  const rooms = draft.rooms ?? [];
+  const nameChanged = name.trim() !== (draft.name ?? '').trim();
+  const roomChanged = roomId !== (draft.roomId ?? '');
+  const dirty = draft.fields.some(f => (values[f.key] ?? '') !== (f.value ?? '')) || roomChanged || nameChanged;
+  const empty = draft.fields.every(f => !(values[f.key] ?? '').trim());
+  const save = () => onSave({
+    ...Object.fromEntries(draft.fields.map(f => [f.key, values[f.key]?.trim() || null])),
+    ...(nameChanged ? { name: name.trim() || null } : {}), ...(roomChanged ? { roomId: roomId || null } : {}),
+  });
+  const field = (key: string, label: string, value: string, onChange: (v: string) => void, note?: string) => (
+    <View key={key} style={styles.gapSmall}>
+      <Text style={[styles.label, { color: theme.text }]}>{label}{note ? <Text style={[styles.small, { color: theme.muted }]}>  {note}</Text> : null}</Text>
+      <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} maxLength={160} editable={!busy}
+        style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+    </View>
+  );
+  return (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">Cozy read these details from the label. Check them against the photo. This is a draft; it is not in your inventory yet.</Note>
+      {empty ? <Note theme={theme} tone="caution">No details could be read from this photo. You can type them in, or reject it.</Note> : null}
+      {field('name', 'Name (optional)', name, setName)}
+      {draft.fields.map(f => field(f.key, f.label, values[f.key] ?? '', v => setValues(c => ({ ...c, [f.key]: v })),
+        f.confidence === null ? undefined : confidenceLabel(f.confidence).text))}
+      {rooms.length ? (
+        <View style={styles.gap}>
+          <Text style={[styles.label, { color: theme.text }]}>Room</Text>
+          <View accessibilityRole="radiogroup" style={styles.row}>
+            <Radio theme={theme} label="No room yet" selected={!roomId} disabled={busy} onPress={() => setRoomId('')} />
+            {rooms.map(r => <Radio key={r.id} theme={theme} label={r.name} selected={roomId === r.id} disabled={busy} onPress={() => setRoomId(r.id)} />)}
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.row}>
+        {dirty ? <Btn theme={theme} label="Save changes" disabled={busy} onPress={save} /> : null}
+        <Btn theme={theme} primary label="Add to inventory" disabled={busy || dirty || empty} onPress={onConfirm}
+          hint={dirty ? 'Save your changes first' : undefined} />
+        <Btn theme={theme} label="Reject" disabled={busy} onPress={onReject} />
+      </View>
+      {dirty ? <Note theme={theme}>Save your changes, then add it to your inventory.</Note> : null}
+    </View>
+  );
+}
+
+function Provenance({ view, onOriginal, theme }: { view: AskIntakeView; onOriginal(): void; theme: Theme }) {
+  const { original, reader, pageAndRegion } = view.provenance;
+  return (
+    <Disclosure theme={theme} title="Where this came from">
+      <Note theme={theme} tone="text">Original: {original.fileName} · {formatBytes(original.sizeBytes)} · added {new Date(original.uploadedAt).toLocaleDateString()}</Note>
+      <Note theme={theme} tone="text">Checks: {original.contentChecks}</Note>
+      <Note theme={theme} tone="text">Read by: {reader.status === 'AVAILABLE' ? reader.value.name : reader.reason}</Note>
+      <Note theme={theme} tone="text">Page and place: {pageAndRegion.status === 'NOT_RECORDED' ? pageAndRegion.reason : `Recorded for ${pageAndRegion.value.located} of ${pageAndRegion.value.total} details`}</Note>
+      <Btn theme={theme} label="Show the original in my documents" onPress={onOriginal} />
+    </Disclosure>
+  );
+}
+
+/** Add a file to the home (web AskIntakeDialog): kept first, read only with consent, reviewed detail by detail, then added. */
+export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk }: IntakeSheetProps) {
+  const theme = useTheme();
+  const intake = useIntake(propertyId, open);
+  const { view, config, busy } = intake;
+  const [kept, setKept] = useState(false);
+  const labelScan = presetKind === 'APPLIANCE_LABEL';
+  useEffect(() => { if (!open) setKept(false); }, [open]);
+  // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
+  const autoRead = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || !labelScan || !view || view.state !== 'UPLOADED' || busy || autoRead.current === view.recordId) return;
+    if (!view.provenance.original.mimeType.startsWith('image/')) return;
+    autoRead.current = view.recordId;
+    void intake.read('APPLIANCE_LABEL', false);
+  }, [open, labelScan, view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const askAbout = (question: string) => { onClose(); onAsk(question); };
+  const startOver = () => { intake.reset(); setKept(false); };
+  const saving = busy === 'SAVING';
+  const question = view ? resultQuestion(view) : null;
+
+  let body: React.ReactNode;
+  if (!propertyId) body = <Note theme={theme} tone="text">Select a home to add a file to it.</Note>;
+  else if (!config) body = intake.configFailed
+    ? <View style={styles.gap}><Note theme={theme} tone="caution">This could not be loaded.</Note><Btn theme={theme} label="Try again" onPress={intake.reloadConfig} /></View>
+    : <ActivityIndicator color={theme.brand} />;
+  else if (!view) body = <Picker theme={theme} config={config} busy={busy === 'UPLOADING'} labelScan={labelScan} onFile={(file, sensitivity) => void intake.upload(file, sensitivity)} />;
+  else if (view.state === 'DISCARDED') body = (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">The file was removed. It stays in the Home Records trash for 30 days in case you change your mind.</Note>
+      <Btn theme={theme} label="Add another file" onPress={startOver} />
+    </View>
+  );
+  else if (kept) body = (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">Kept in your Home Records without being read. Nothing was added to your home.</Note>
+      <View style={styles.row}>
+        <Btn theme={theme} primary label="Show it in my documents" onPress={() => askAbout(ORIGINAL_QUESTION)} />
+        <Btn theme={theme} label="Add another file" onPress={startOver} />
+      </View>
+    </View>
+  );
+  else if (busy === 'READING' && (labelScan || view.kind === 'APPLIANCE_LABEL')) body = <Note theme={theme} tone="text">Reading the label…</Note>;
+  else if (view.state === 'UPLOADED') body = (
+    <ReadStep key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} theme={theme} view={view} config={config}
+      busy={busy === 'READING' || saving} presetKind={presetKind}
+      onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => setKept(true)} onDiscard={() => void intake.discard()} />
+  );
+  else if (view.state === 'REVIEW' && view.labelDraft) body = (
+    <LabelReview key={view.generatedAt} theme={theme} view={view} busy={saving}
+      onSave={patch => void intake.saveLabel(patch)} onConfirm={() => void intake.confirmLabel()} onReject={() => void intake.rejectLabel()} />
+  );
+  else if (view.state === 'REVIEW' && view.inspection) body = (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">
+        An inspection report was created with the {view.inspection.findingCount} {view.inspection.findingCount === 1 ? 'finding' : 'findings'} you accepted. Go through them to decide what to do about each one.
+      </Note>
+      <View style={styles.row}>
+        {question ? <Btn theme={theme} primary label="Review the findings" onPress={() => askAbout(question)} /> : null}
+        <Btn theme={theme} label="Add another file" onPress={startOver} />
+      </View>
+    </View>
+  );
+  else if (view.state === 'REVIEW') body = (
+    <Candidates theme={theme} view={view} busy={saving}
+      onReview={(id, action, value) => void intake.review(id, action, value)} onSupply={(key, value) => void intake.supply(key, value)}
+      onAdd={() => void intake.addToHome()} onDiscard={() => void intake.discard()} />
+  );
+  else body = (
+    <View style={styles.gap}>
+      <Note theme={theme} tone="text">{view.result ? RESULT_DONE[view.result.entityType].done
+        : view.labelDraft?.status === 'CONFIRMED' ? 'This label was added to your inventory before, but that item has since been deleted. The original is still in your Home Records.'
+        : 'Rejected. Nothing was added to your home. The original is still in your Home Records.'}</Note>
+      <View style={styles.row}>
+        {question && view.result ? <Btn theme={theme} primary label="Show it in my home record" onPress={() => askAbout(question)} /> : null}
+        {!view.result && (view.labelDraft?.status === 'DISMISSED' || view.labelDraft?.status === 'CONFIRMED')
+          ? <Btn theme={theme} primary label="Read the label again" disabled={Boolean(busy)} onPress={() => void intake.readLabelAgain()} /> : null}
+        <Btn theme={theme} label="Add another file" onPress={startOver} />
+      </View>
+    </View>
+  );
+
+  return (
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'bottom', 'left', 'right']}>
+        <View style={[styles.header, { borderColor: theme.border }]}>
+          <View style={styles.fill}>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{labelScan ? 'Scan an appliance label' : 'Add a file to your home'}</Text>
+            <Note theme={theme}>{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : 'Add a document or photo. Cozy proposes the details; you decide what is added.'}</Note>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
+            <Text style={[styles.title, { color: theme.text }]}>×</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View accessibilityLiveRegion="polite" style={styles.gap}>
+            {intake.notice ? <Note theme={theme} tone="text">{intake.notice}</Note> : null}
+            {body}
+            {intake.error ? <Text accessibilityRole="alert" style={[styles.small, { color: intake.pending ? theme.text : theme.critical }]}>{intake.error}</Text> : null}
+            {intake.pending ? <Btn theme={theme} label="Check again" disabled={Boolean(busy)} onPress={() => void intake.checkAgain()} /> : null}
+            {view && view.state !== 'DISCARDED' && !kept ? <Provenance theme={theme} view={view} onOriginal={() => askAbout(ORIGINAL_QUESTION)} /> : null}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  close: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: 16, paddingBottom: 40 },
+  title: { fontSize: 18, fontWeight: '700' },
+  eyebrow: { fontSize: 13, fontWeight: '700' },
+  body: { fontSize: 16, lineHeight: 22 },
+  small: { fontSize: 14, lineHeight: 20 },
+  label: { fontSize: 14, fontWeight: '700' },
+  bold: { fontWeight: '700' },
+  gap: { gap: 10 },
+  gapSmall: { gap: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  buttonText: { fontSize: 16, fontWeight: '600' },
+  radio: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
+  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  callout: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  candidate: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
+  disclosure: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  disclosureHead: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});

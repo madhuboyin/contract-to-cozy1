@@ -43,7 +43,7 @@ test('a non-execution payload decodes to null', () => {
 test('links are never followed; workflows are asked with their declared operation; intake waits', () => {
   const action = { id: 'a', label: 'L', style: 'PRIMARY' as const };
   expect(actionSupport({ ...action, href: '/dashboard/x', message: 'm' }, ctx)).toEqual({ kind: 'unsupported', reason: 'LINK' });
-  expect(actionSupport({ ...action, interactionType: 'OPEN_FILE_INTAKE', intakeKind: 'WARRANTY' }, ctx)).toEqual({ kind: 'unsupported', reason: 'INTAKE' });
+  expect(actionSupport({ ...action, interactionType: 'OPEN_FILE_INTAKE', intakeKind: 'WARRANTY' }, ctx)).toEqual({ kind: 'intake', intakeKind: 'WARRANTY' });
   expect(actionSupport({ ...action, interactionType: 'START_WORKFLOW', message: ' Snooze ', operationId: 'SNOOZE', entityType: 'TASK', entityId: 't1' }, ctx)).toEqual({
     kind: 'ask',
     request: { message: 'Snooze', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'SNOOZE', entityType: 'TASK', entityId: 't1', actionId: undefined, guidanceStepId: undefined } },

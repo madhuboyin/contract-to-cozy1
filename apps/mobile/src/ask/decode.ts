@@ -184,17 +184,21 @@ export function decodeExecution(raw: unknown, now: number = Date.now()): Decoded
 }
 
 export type UnsupportedReason = 'LINK' | 'WORKFLOW' | 'PENDING' | 'INTAKE';
-export type ActionSupport = { kind: 'ask'; request: AskRequest } | { kind: 'unsupported'; reason: UnsupportedReason };
+export type ActionSupport =
+  | { kind: 'ask'; request: AskRequest }
+  /** Opens the file intake sheet (web ExecutionCard OPEN_FILE_INTAKE), preset to the declared kind when there is one. */
+  | { kind: 'intake'; intakeKind?: NonNullable<AskAction['intakeKind']> }
+  | { kind: 'unsupported'; reason: UnsupportedReason };
 
 /**
  * What an answer-level action does on this build. Ask never opens desktop pages, so a link is never
  * followed. A START_WORKFLOW action is sent as a new Ask message carrying its declared operation and
  * entity, exactly like the web (ExecutionCard.dispatchBlockAction); the server re-validates all of it.
- * File intake is Wave 2B.
+ * An OPEN_FILE_INTAKE action opens the file intake sheet; nothing is sent until the person picks a file.
  */
 export function actionSupport(action: AskAction, context: { executionId: string; hasUnsupportedPending: boolean }): ActionSupport {
   if (action.href) return { kind: 'unsupported', reason: 'LINK' };
-  if (action.interactionType === 'OPEN_FILE_INTAKE') return { kind: 'unsupported', reason: 'INTAKE' };
+  if (action.interactionType === 'OPEN_FILE_INTAKE') return action.intakeKind ? { kind: 'intake', intakeKind: action.intakeKind } : { kind: 'intake' };
   if (context.hasUnsupportedPending && action.operationId) return { kind: 'unsupported', reason: 'PENDING' };
   const message = action.message?.trim();
   if (action.interactionType === 'START_WORKFLOW' && message && action.operationId) {

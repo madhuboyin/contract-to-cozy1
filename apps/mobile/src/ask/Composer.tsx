@@ -10,6 +10,8 @@ interface Props {
   onDraft(text: string): void;
   onSend(): void;
   onAttach(file: PickedFile): void;
+  /** Keeps a file in the home's records (the file intake), instead of using it only in this conversation. */
+  onAddToHome?(): void;
   uploading: boolean;
   disabled?: boolean;
   attached: Array<{ id: string; name: string }>;
@@ -17,7 +19,7 @@ interface Props {
   uploadError: string | null;
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, onDetach, uploading, disabled, attached, uploadError }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError }: Props) {
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
   const canSend = !!draft.trim() && !disabled && !uploading;
@@ -62,6 +64,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onDetach, uploading
             ['Take a photo', () => pickPhoto(true)],
             ['Choose a photo', () => pickPhoto(false)],
             ['Choose a PDF', pickPdf],
+            ...(onAddToHome ? [['Add a file to my home records', () => { setMenu(false); onAddToHome(); }]] : []),
           ].map(([label, handler]) => (
             <Pressable key={label as string} accessibilityRole="button" onPress={handler as () => void}
               style={[styles.menuItem, { borderColor: theme.control, backgroundColor: theme.surface }]}>

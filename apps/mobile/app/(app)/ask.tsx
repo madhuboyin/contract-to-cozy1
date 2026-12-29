@@ -9,6 +9,9 @@ import { SessionDrawer } from '../../src/ask/SessionDrawer';
 import { Thread } from '../../src/ask/Thread';
 import { useConversation } from '../../src/ask/useConversation';
 import { useAuth } from '../../src/auth/AuthProvider';
+import { IntakeContext } from '../../src/intake/IntakeContext';
+import { IntakeSheet } from '../../src/intake/IntakeSheet';
+import type { IntakeKind } from '../../src/intake/useIntake';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { Body, Button, Screen } from '../../src/ui/controls';
 import { TOUCH, useTheme } from '../../src/ui/theme';
@@ -20,6 +23,8 @@ export default function Ask() {
   const homes = useHomes();
   const conversation = useConversation(homes.selected?.id ?? null);
   const [drawer, setDrawer] = useState(false);
+  // undefined: closed; null: open with no preset kind.
+  const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
 
   if (homes.status === 'loading') {
     return <View style={[styles.center, { backgroundColor: theme.background }]}><ActivityIndicator color={theme.brand} /></View>;
@@ -55,6 +60,7 @@ export default function Ask() {
         </View>
         {conversation.loadingSession ? <ActivityIndicator style={{ margin: 12 }} color={theme.brand} /> : null}
         <View style={styles.fill}>
+          <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
           <Thread
             turns={conversation.turns}
             header={conversation.turns.length ? null : (
@@ -67,18 +73,27 @@ export default function Ask() {
             onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}
             onCheckAgainAction={turnId => void conversation.checkAgainAction(turnId)}
           />
+          </IntakeContext.Provider>
         </View>
         <Composer
           draft={conversation.draft}
           onDraft={conversation.setDraft}
           onSend={() => void conversation.send(conversation.draft)}
           onAttach={file => void conversation.attach(file)}
+          onAddToHome={() => setIntake(null)}
           uploading={conversation.uploading}
           attached={conversation.attached}
           onDetach={id => void conversation.detach(id)}
           uploadError={conversation.uploadError}
         />
       </KeyboardAvoidingView>
+      <IntakeSheet
+        open={intake !== undefined}
+        propertyId={home.id}
+        presetKind={intake ?? undefined}
+        onClose={() => setIntake(undefined)}
+        onAsk={question => void conversation.send(question)}
+      />
       <SessionDrawer
         visible={drawer}
         propertyId={home.id}

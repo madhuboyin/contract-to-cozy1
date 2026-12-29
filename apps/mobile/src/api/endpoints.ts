@@ -1,13 +1,31 @@
 import type { Http } from './http';
 import type { EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
 import type {
-  AskExecutionResponse, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
+  AskExecutionResponse, AskIntakeView, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
 } from '../ask/contracts';
 import type { AskRequest, LaunchContext } from '../ask/decode';
 
 /** The Ask execution actions that run through the Phase 0A recovery ledger (`recoverAsk('execution')`). */
 export type ExecutionAction = 'confirm' | 'confirm/edit' | 'clarifications' | 'captures' | 'property' | 'cancel';
 export interface RecoveryEnvelope { version: 1; operationId: string; expectedRevision?: string }
+
+/** One step on a kept file (`recoverAsk('intake')`). The path follows `/intake/:recordId/`. */
+export type IntakeStep =
+  | { path: 'analyze' | 'details' | 'promote' | 'label/confirm' | 'label/dismiss' | 'discard'; method: 'POST' }
+  | { path: `candidates/${string}/review`; method: 'POST' }
+  | { path: 'label'; method: 'PATCH' };
+
+/** GET /api/ask/intake/config (askIntake.controller): what the file intake accepts and says about itself. */
+export interface IntakeConfig {
+  contractVersion: string;
+  acceptedTypes: string[];
+  maxBytes: number;
+  sensitivities: string[];
+  kinds: Array<{ kind: NonNullable<AskIntakeView['kind']>; label: string; description: string; acceptsImages: boolean; readsWith: 'MODEL' | 'LOCAL_OCR' }>;
+  reportTypes: string[];
+  disclosures: AskIntakeView['disclosures'];
+  safetyChecks: { engine: 'CLAMD' | 'NONE'; statement: string };
+}
 
 const enc = encodeURIComponent;
 
@@ -86,6 +104,21 @@ export function createEndpoints(http: Http) {
         http.request<{ deleted: boolean }>(`/api/ask/attachments/${enc(id)}`, { method: 'DELETE' }),
       uploadAttachment: (form: FormData) =>
         http.request<{ id: string; fileName: string }>('/api/ask/attachments', { method: 'POST', form }),
+    },
+    intake: {
+      config: () => get<IntakeConfig>('/api/ask/intake/config'),
+      view: (propertyId: string, recordId: string) =>
+        get<AskIntakeView>(`/api/ask/properties/${enc(propertyId)}/intake/${enc(recordId)}`),
+      /** Opaque revision of the kept file; every step names it, so a stale screen can never act on a changed file. */
+      revision: async (recordId: string) =>
+        (await get<{ revision: string }>(`/api/ask/mobile/revisions/intake/${enc(recordId)}`)).revision,
+      /** Multipart: `sensitivity`, `mobileRecovery` (JSON text) and `file`. */
+      upload: (propertyId: string, form: FormData) =>
+        http.request<AskIntakeView | MobileOperationStatus>(`/api/ask/properties/${enc(propertyId)}/intake/files`, { method: 'POST', form }),
+      step: (propertyId: string, recordId: string, step: IntakeStep, body: Record<string, unknown>, mobileRecovery: RecoveryEnvelope) =>
+        http.request<AskIntakeView | MobileOperationStatus>(`/api/ask/properties/${enc(propertyId)}/intake/${enc(recordId)}/${step.path}`, {
+          method: step.method, body: { ...body, mobileRecovery },
+        }),
     },
   };
 }

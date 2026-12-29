@@ -1,0 +1,184 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { completed, discarded, intakeConfig, labelDraft, labelPhoto, missingRequired, needsChoice, review, reviewAccepted, uploaded } from './fixtures/intake';
+
+let mockId = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'op-' + ++mockId }));
+jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
+jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///w.pdf', mimeType: 'application/pdf', name: 'w.pdf', size: 2000 }] })),
+}));
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///label.heic', mimeType: 'image/heic', fileName: 'label.heic', fileSize: 5000 }] })),
+  launchImageLibraryAsync: jest.fn(),
+}));
+const mockApi = {
+  intake: { config: jest.fn(), view: jest.fn(), revision: jest.fn(), upload: jest.fn(), step: jest.fn() },
+  ask: { operation: jest.fn() },
+};
+jest.mock('../services', () => ({ api: mockApi }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { IntakeSheet } = require('../intake/IntakeSheet');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { useIntake } = require('../intake/useIntake');
+
+class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
+beforeAll(() => { (globalThis as { FormData: unknown }).FormData = NativeFormData; });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Queued one-off results must not leak into the next test.
+  for (const fn of [...Object.values(mockApi.intake), mockApi.ask.operation]) fn.mockReset();
+  mockApi.intake.config.mockResolvedValue(intakeConfig);
+  mockApi.intake.revision.mockResolvedValue('r'.repeat(64));
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: uploaded });
+});
+
+const sheet = async (props: Record<string, unknown> = {}) => {
+  const onAsk = jest.fn();
+  const onClose = jest.fn();
+  await render(<IntakeSheet open propertyId="p1" onAsk={onAsk} onClose={onClose} {...props} />);
+  return { onAsk, onClose };
+};
+const press = async (label: string) => { await fireEvent.press(screen.getByRole('button', { name: label })); };
+const stepCall = (n: number) => mockApi.intake.step.mock.calls[n];
+
+test('a PDF is kept, read only after consent, reviewed, and added to the home', async () => {
+  const { onAsk, onClose } = await sheet();
+  await press('Choose a PDF');
+  expect(await screen.findByText(/It has not been read yet/)).toBeTruthy();
+  const file = Object.fromEntries(mockApi.intake.upload.mock.calls[0][1]._parts);
+  expect(file.sensitivity).toBe('STANDARD');
+
+  // Reading sends the file to an AI service: the button stays off until the person agrees.
+  const read = screen.getByRole('button', { name: 'Read this file' });
+  expect(read.props.accessibilityState.disabled).toBe(true);
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: review });
+  await fireEvent(screen.getByLabelText('I understand this file will be sent to an AI service to be read.'), 'valueChange', true);
+  await press('Read this file');
+  expect(stepCall(0).slice(2, 4)).toEqual([{ path: 'analyze', method: 'POST' }, { kind: 'AUTO', acknowledgedProcessing: true }]);
+  expect(stepCall(0)[4]).toMatchObject({ version: 1, expectedRevision: 'r'.repeat(64) });
+
+  // A required detail must be decided before the file can be added.
+  expect(screen.getByRole('button', { name: 'Add to my home' }).props.accessibilityState.disabled).toBe(true);
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: reviewAccepted });
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
+  expect(stepCall(1).slice(2, 4)).toEqual([{ path: 'candidates/c1/review', method: 'POST' }, { action: 'CONFIRM' }]);
+
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: completed });
+  await press('Add to my home');
+  expect(stepCall(2)[2]).toEqual({ path: 'promote', method: 'POST' });
+  expect(screen.getByText('Warranty added to your home.')).toBeTruthy();
+  await press('Show it in my home record');
+  expect(onClose).toHaveBeenCalled();
+  expect(onAsk).toHaveBeenCalledWith('Show my warranties');
+  // Each intent has its own operation ID.
+  const ids = mockApi.intake.step.mock.calls.map(call => call[4].operationId);
+  expect(new Set(ids).size).toBe(3);
+});
+
+test('a double tap in the same tick sends one step', async () => {
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
+  const { result } = await renderHook(() => useIntake('p1', true));
+  await act(async () => { await result.current.upload({ uri: 'file:///w.pdf', mimeType: 'application/pdf', name: 'w.pdf', size: 2000 }, 'STANDARD'); });
+  let release!: (value: unknown) => void;
+  mockApi.intake.step.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+  let first!: Promise<void>;
+  let second!: Promise<void>;
+  // Both taps land before a re-render could disable the button.
+  await act(async () => { first = result.current.review('c1', 'CONFIRM'); second = result.current.review('c1', 'CONFIRM'); });
+  await act(async () => { release({ status: 200, data: reviewAccepted }); await Promise.all([first, second]); });
+  expect(mockApi.intake.step).toHaveBeenCalledTimes(1);
+  expect(result.current.view?.candidates[0].reviewStatus).toBe('CONFIRMED');
+});
+
+test('a lost response offers Check again, which looks up the same operation', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
+  await sheet();
+  await press('Choose a PDF');
+  mockApi.intake.step.mockRejectedValue(new ApiError('Network', 'NETWORK'));
+  mockApi.ask.operation.mockRejectedValueOnce(new ApiError('offline', 'NETWORK'));
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
+  expect(screen.getByText(/won’t do it twice/)).toBeTruthy();
+  mockApi.ask.operation.mockResolvedValueOnce({ operationId: 'x', state: 'ACCEPTED', httpStatus: 200, target: 'intake', resourceId: 'r1', revision: null });
+  mockApi.intake.view.mockResolvedValueOnce(reviewAccepted);
+  await press('Check again');
+  const looked = mockApi.ask.operation.mock.calls.map(call => call[0]);
+  expect(looked[0]).toBe(looked[1]);
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+  expect(screen.getByText(/Accepted/)).toBeTruthy();
+});
+
+test('a required detail the reader missed is typed in', async () => {
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: missingRequired });
+  await sheet();
+  await press('Choose a PDF');
+  expect(screen.getByText(/Still needed before this can be added: Provider/)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Provider'), ' Acme ');
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: reviewAccepted });
+  await press('Add provider');
+  expect(stepCall(0).slice(2, 4)).toEqual([{ path: 'details', method: 'POST' }, { fieldKey: 'providerName', value: 'Acme' }]);
+});
+
+test('when Cozy is unsure, only the offered kinds are choices', async () => {
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: needsChoice });
+  await sheet();
+  await press('Choose a PDF');
+  expect(screen.getByText('Cozy is not sure what this file is. Choose one.')).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: /Let Cozy decide/ })).toBeNull();
+  expect(screen.getAllByRole('radio', { name: /Warranty|Receipt/ }).length).toBe(2);
+  expect(screen.queryByRole('radio', { name: /Insurance policy/ })).toBeNull();
+});
+
+test('keep without reading sends nothing; remove puts the file in the trash', async () => {
+  await sheet();
+  await press('Choose a PDF');
+  await press('Keep without reading');
+  expect(mockApi.intake.step).not.toHaveBeenCalled();
+  expect(screen.getByText(/Kept in your Home Records without being read/)).toBeTruthy();
+  await press('Add another file');
+  await press('Choose a PDF');
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: discarded });
+  await press('Remove file');
+  expect(stepCall(0)[2]).toEqual({ path: 'discard', method: 'POST' });
+  expect(screen.getByText(/trash for 30 days/)).toBeTruthy();
+});
+
+test('a label photo is read on our server straight away, then reviewed and added to inventory', async () => {
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: labelPhoto });
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: labelDraft });
+  await sheet({ presetKind: 'APPLIANCE_LABEL' });
+  expect(await screen.findByText('Scan an appliance label')).toBeTruthy();
+  await press('Take a photo');
+  await waitFor(() => expect(mockApi.intake.step).toHaveBeenCalledTimes(1));
+  expect(stepCall(0).slice(2, 4)).toEqual([{ path: 'analyze', method: 'POST' }, { kind: 'APPLIANCE_LABEL', acknowledgedProcessing: false }]);
+  expect(await screen.findByText(/it is not in your inventory yet/)).toBeTruthy();
+
+  // An unsaved change must be saved before the item can be added.
+  await fireEvent.changeText(screen.getByLabelText('Model'), 'XE50T');
+  expect(screen.getByRole('button', { name: 'Add to inventory' }).props.accessibilityState.disabled).toBe(true);
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: { ...labelDraft, generatedAt: 'later', labelDraft: { ...labelDraft.labelDraft!, fields: [labelDraft.labelDraft!.fields[0], { ...labelDraft.labelDraft!.fields[1], value: 'XE50T' }] } } });
+  await press('Save changes');
+  expect(stepCall(1).slice(2, 4)).toEqual([{ path: 'label', method: 'PATCH' }, { brand: 'Rheem', model: 'XE50T' }]);
+  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: { ...labelDraft, state: 'COMPLETED', result: { entityType: 'INVENTORY_ITEM', entityId: 'i1' } } });
+  await press('Add to inventory');
+  expect(stepCall(2)[2]).toEqual({ path: 'label/confirm', method: 'POST' });
+  expect(screen.getByText('Item added to your inventory.')).toBeTruthy();
+});
+
+test('a stale screen is replaced by the fresh view with an explanation', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
+  await sheet();
+  await press('Choose a PDF');
+  mockApi.intake.step.mockRejectedValueOnce(new ApiError('stale', 409, 'ASK_MOBILE_CONFLICT'));
+  mockApi.intake.view.mockResolvedValueOnce(completed);
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
+  expect(screen.getByText(/changed since it was shown/)).toBeTruthy();
+  expect(screen.getByText('Warranty added to your home.')).toBeTruthy();
+});

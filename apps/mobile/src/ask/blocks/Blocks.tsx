@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useOpenIntake } from '../../intake/IntakeContext';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
@@ -23,25 +24,31 @@ const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
   LINK: 'Available on the website',
   WORKFLOW: 'Needs an app update',
   PENDING: 'Needs an app update',
-  INTAKE: 'Coming soon to the app',
+  INTAKE: 'Not available here',
 };
 
 function ActionButton({ label, support, primary, busy, onAsk }: { label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'] }) {
   const theme = useTheme();
-  const enabled = support.kind === 'ask' && !busy;
-  const filled = primary && support.kind === 'ask';
+  const openIntake = useOpenIntake();
+  // Without a mounted intake sheet (never on the Ask screen) a file action says so instead of doing nothing.
+  const resolved: ActionSupport = support.kind === 'intake' && !openIntake ? { kind: 'unsupported', reason: 'INTAKE' } : support;
+  const enabled = resolved.kind !== 'unsupported' && !busy;
+  const filled = primary && enabled;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={support.kind === 'ask' ? undefined : UNSUPPORTED_ACTION[support.reason]}
+      accessibilityHint={resolved.kind === 'unsupported' ? UNSUPPORTED_ACTION[resolved.reason] : undefined}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      onPress={() => support.kind === 'ask' && onAsk(support.request)}
+      onPress={() => {
+        if (resolved.kind === 'ask') onAsk(resolved.request);
+        else if (resolved.kind === 'intake') openIntake?.(resolved.intakeKind);
+      }}
       style={[styles.action, { borderColor: theme.control, backgroundColor: filled ? theme.brand : theme.surface, opacity: enabled ? 1 : 0.55 }]}
     >
       <Text style={[styles.actionText, { color: filled ? theme.brandText : theme.text }]}>{label}</Text>
-      {support.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[support.reason]}</Text> : null}
+      {resolved.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[resolved.reason]}</Text> : null}
     </Pressable>
   );
 }

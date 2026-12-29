@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Thread } from '../ask/Thread';
+import { IntakeContext } from '../intake/IntakeContext';
 import { decodeExecution } from '../ask/decode';
 import fixtures from './fixtures/askResponses.json';
 
@@ -122,8 +123,18 @@ test('typed suggested actions replace text suggestions and carry their selection
   }));
 });
 
-test('empty and error states render; file intake waits for Wave 2B', async () => {
-  await show(fixtures.emptyAndError);
+test('empty and error states render; "Add a warranty" opens the file intake preset to a warranty', async () => {
+  const answer = decodeExecution(fixtures.emptyAndError, Date.parse('2026-12-29T15:00:00.000Z'))!;
+  const openIntake = jest.fn();
+  const onAsk = jest.fn();
+  await render(
+    <IntakeContext.Provider value={openIntake}>
+      <Thread header={null} homes={homes} onAsk={onAsk} onCheckAgain={jest.fn()} onRetry={jest.fn()}
+        turns={[{ id: 't1', question: answer.question, state: 'answer', answer }]} />
+    </IntakeContext.Provider>,
+  );
   expect(screen.getByText('No warranties yet')).toBeTruthy();
-  expect(screen.getByText('Coming soon to the app')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add a warranty' }));
+  expect(openIntake).toHaveBeenCalledWith('WARRANTY');
+  expect(onAsk).not.toHaveBeenCalled();
 });

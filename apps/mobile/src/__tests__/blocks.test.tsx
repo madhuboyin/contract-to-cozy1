@@ -5,7 +5,7 @@ import { decodeExecution } from '../ask/decode';
 
 const props = { onAsk: jest.fn(), executionId: 'e1', pendingUnsupported: false };
 
-test('summary renders text and a workflow action; links and file intake are disabled with a reason', async () => {
+test('summary renders text and a workflow action; links, and file intake outside the Ask screen, are disabled with a reason', async () => {
   const onAsk = jest.fn();
   await render(<BlockView onAsk={onAsk} executionId="e1" pendingUnsupported={false} block={{
     type: 'SUMMARY', id: 's', title: 'Roof', body: 'Your roof is 18 years old.', tone: 'CAUTION',
@@ -19,7 +19,7 @@ test('summary renders text and a workflow action; links and file intake are disa
   await fireEvent.press(screen.getByRole('button', { name: 'What does replacement cost?' }));
   expect(onAsk).toHaveBeenCalledWith({ message: 'What does a roof replacement cost?', launchContext: expect.objectContaining({ surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'ROOF_COST' }) });
   expect(screen.getByText('Available on the website')).toBeTruthy();
-  expect(screen.getByText('Coming soon to the app')).toBeTruthy();
+  expect(screen.getByText('Not available here')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Open roof page' }));
   expect(onAsk).toHaveBeenCalledTimes(1);
 });

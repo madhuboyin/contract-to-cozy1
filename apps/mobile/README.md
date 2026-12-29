@@ -43,7 +43,8 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
   ```
 - **Wave 2B (first slice):** `TABLE`, `TIMELINE`, `TASK_GUIDE`, `WORKFLOW_PROGRESS`, `PROGRESS`, `PRIORITY_LIST`, `ENVIRONMENT_REPORT` (19 of 33 cards).
 - **Coverage manifest:** `docs/mobile-op-coverage.json` lists every homeowner Ask operation, whether mobile renders every card it can return, and the dates it was verified on iOS and Android. Regenerate from `apps/backend` with `npx ts-node --transpile-only scripts/mobile-op-coverage.ts` after changing `SUPPORTED_BLOCK_TYPES` or the operation registry (`tests/unit/mobileAskFixtures.test.js` fails until you do). After checking an operation end to end on a device, set its `verified.ios` / `verified.android` date by hand; regeneration keeps it.
-- Still to come: file intake (including uploads inside forms), dismiss/remind-later, and the other 14 cards.
+- **File intake (Wave 2B):** `src/intake/` adds a file to the home's records. It is kept first, read only with consent, reviewed detail by detail, and then added. Every step runs through the recovery ledger with the file's revision. It opens from an answer's "add a file" action or the composer's "+" menu. Fixtures in `src/__tests__/fixtures/intake.ts` are typed against the generated `AskIntakeView`.
+- Still to come: uploads inside capture forms, dismiss/remind-later, and the other 14 cards.
 
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 
