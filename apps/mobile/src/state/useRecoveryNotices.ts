@@ -21,6 +21,8 @@ export function useRecoveryNotices(accountId: string | null, propertyId: string 
   const [held, setHeld] = useState<ReadonlySet<string>>(NONE);
   // Bumped by every pass, dismissal, scope change and sign-out: only the latest pass may change what is shown.
   const pass = useRef(0);
+  // The check of the account and home on screen; one captured under an earlier home no longer matches it.
+  const active = useRef<(() => Promise<void>) | null>(null);
   const known = useRef(new Map<string, RecoveryNotice>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -69,18 +71,25 @@ export function useRecoveryNotices(accountId: string | null, propertyId: string 
       setHeld(NONE);
     };
     clear();
+    active.current = check;
     void check();
     const app = AppState.addEventListener('change', state => { if (state === 'active') void check(); });
     const unsubscribe = pendingOperations.onRelease(() => void check());
     const unregister = registerPurge(clear);
-    return () => { app.remove(); unsubscribe(); unregister(); clear(); };
+    return () => { app.remove(); unsubscribe(); unregister(); clear(); active.current = null; };
   }, [check]);
 
   /** The person dismissed it, or has where it stands on screen: forget the operation and free what it held. */
   const dismiss = useCallback(async (operationId: string) => {
-    pass.current += 1;
-    setNotices(list => list.filter(n => n.operationId !== operationId));
+    // It may be called, or its removal may finish, after the home or account changed. The operation is still
+    // forgotten, but what is shown and looked up belongs to the new scope by then.
+    const current = () => active.current === check;
+    if (current()) {
+      pass.current += 1;
+      setNotices(list => list.filter(n => n.operationId !== operationId));
+    }
     await pendingOperations.remove(operationId);
+    if (!current()) return;
     known.current.delete(operationId);
     await check();
   }, [check]);

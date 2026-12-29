@@ -2,10 +2,11 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 
 const mockStore = new Map<string, string>();
 const mockBroken = { read: false, write: false };
+let mockDelete: Promise<void> | null = null;
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (k: string) => { if (mockBroken.read) throw new Error('locked'); return mockStore.get(k) ?? null; },
   setItemAsync: async (k: string, v: string) => { if (mockBroken.write) throw new Error('full'); mockStore.set(k, v); },
-  deleteItemAsync: async (k: string) => { mockStore.delete(k); },
+  deleteItemAsync: async (k: string) => { if (mockDelete) await mockDelete; mockStore.delete(k); },
 }));
 const mockApi = { ask: { operation: jest.fn(), act: jest.fn() } };
 jest.mock('../services', () => ({ api: mockApi }));
@@ -175,4 +176,55 @@ test('an unconfirmed operation keeps holding until the person has dealt with its
   await act(async () => { await result.current.dismiss('op-1'); });
   expect([...result.current.held]).toEqual([]);
   expect(await pendingOperations.save(entry({ operationId: 'again' }))).toBe('saved');
+});
+
+test.each([['malformed JSON', '["op-1"'], ['an object', '{"op-1":true}'], ['a list of something else', '["op-1",7]'], ['empty text', '']])(
+  'an index holding %s is a storage failure, never an empty list, until sign-out clears it', async (_name, broken) => {
+    await leftBehind();
+    const index = mockStore.get('ctc.pendingOps')!;
+    mockStore.set('ctc.pendingOps', broken);
+    expect(await pendingOperations.save(entry({ operationId: 'op-2' }))).toBe('failed');
+    expect(await pendingOperations.list('u1', 'A')).toBeNull();
+    expect(mockStore.get('ctc.pendingOps')).toBe(broken);
+    // The earlier operation is still there, and still blocks a second one, once the index is usable again.
+    mockStore.set('ctc.pendingOps', index);
+    expect(await pendingOperations.save(entry({ operationId: 'op-2' }))).toBe('outstanding');
+    mockStore.set('ctc.pendingOps', broken);
+    await pendingOperations.clear();
+    expect(await pendingOperations.save(entry({ operationId: 'op-3' }))).toBe('saved');
+  });
+
+test('a dismissal that finishes after a home switch leaves the new home’s notices and holds alone', async () => {
+  await leftBehind();
+  await leftBehind({ operationId: 'op-A2', resourceId: 'a2' });
+  await leftBehind({ operationId: 'op-B', propertyId: 'B', resourceId: 'b1' });
+  mockApi.ask.operation.mockImplementation(async (id: string) => ({ ...status('UNKNOWN'), operationId: id }));
+  const { result, rerender } = await recover();
+  await waitFor(() => expect(result.current.notices).toHaveLength(2));
+  let removed!: () => void;
+  mockDelete = new Promise(resolve => { removed = resolve; });
+  let dismissing!: Promise<void>;
+  await act(async () => { dismissing = result.current.dismiss('op-1'); });
+  await rerender({ user: 'u1', home: 'B' });
+  await act(async () => { mockDelete = null; removed(); await dismissing; });
+  await waitFor(() => expect(result.current.notices.map((n: { operationId: string }) => n.operationId)).toEqual(['op-B']));
+  expect([...result.current.held]).toEqual(['action:b1']);
+  expect((await pendingOperations.list('u1', 'A')).map((e: { operationId: string }) => e.operationId)).toEqual(['op-A2']);
+});
+
+test('a dismissal first called after a home switch does not cancel the new home’s lookup', async () => {
+  await leftBehind();
+  await leftBehind({ operationId: 'op-B', propertyId: 'B', resourceId: 'b1' });
+  let reply!: (value: unknown) => void;
+  mockApi.ask.operation.mockImplementation((id: string) => (id === 'op-B'
+    ? new Promise(resolve => { reply = resolve; }) : Promise.resolve(status('UNKNOWN'))));
+  const { result, rerender } = await recover();
+  await waitFor(() => expect(result.current.notices).toHaveLength(1));
+  const dismissOnA = result.current.dismiss;
+  await rerender({ user: 'u1', home: 'B' });
+  await waitFor(() => expect(reply).toBeDefined());
+  await act(async () => { await dismissOnA('op-1'); });
+  await act(async () => { reply({ ...status('UNKNOWN'), operationId: 'op-B' }); });
+  expect(result.current.notices.map((n: { operationId: string }) => n.operationId)).toEqual(['op-B']);
+  expect(await pendingOperations.list('u1', 'A')).toEqual([]);
 });

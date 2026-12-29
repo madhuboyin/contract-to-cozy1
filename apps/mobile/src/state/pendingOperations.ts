@@ -29,7 +29,7 @@ export interface PendingOperation {
 
 export type SaveResult = 'saved' | 'outstanding' | 'failed';
 
-export const NOT_SAVED = 'We couldn’t save this securely on your device, so it wasn’t sent. Try again.';
+export const NOT_SAVED = 'We couldn’t save this securely on your device, so it wasn’t sent. Try again. If this keeps happening, sign out and back in.';
 export const STILL_OUTSTANDING = 'Something you sent earlier for this hasn’t been confirmed yet, so this wasn’t sent. We’re checking on it now.';
 
 const INDEX = 'ctc.pendingOps';
@@ -48,18 +48,15 @@ function serial<T>(step: () => Promise<T>): Promise<T> {
 }
 
 /**
- * The saved IDs. A failed read throws: it must never look like an empty list, or the next save would replace the
- * index and lose every operation already on it. (Text that is not a list cannot be recovered and starts afresh.)
+ * The saved IDs. Only an absent index is empty. A failed read or a malformed index throws: taken for an empty list, the
+ * next save would replace it and lose every operation already on it. Signing out clears one that stays unusable.
  */
 async function readIndex(): Promise<string[]> {
   const raw = await SecureStore.getItemAsync(INDEX);
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
+  if (raw === null) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || !parsed.every((id): id is string => typeof id === 'string')) throw new Error('Malformed pending-operations index.');
+  return parsed;
 }
 
 /** One saved entry; null when it is missing or malformed. A failed read throws. */
