@@ -364,7 +364,360 @@ export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?
     case 'CAPABILITY_LIST': return <CapabilityListBlock block={block} {...props} />;
     case 'RELATED_RECORDS': return <RelatedRecordsBlock block={block} {...props} />;
     case 'OUTPUT_ARTIFACTS': return <OutputArtifactsBlock block={block} {...props} />;
+    case 'TABLE': return <TableBlock block={block} {...props} />;
+    case 'TIMELINE': return <TimelineBlock block={block} {...props} />;
+    case 'TASK_GUIDE': return <TaskGuideBlock block={block} {...props} />;
+    case 'WORKFLOW_PROGRESS': return <WorkflowProgressBlock block={block} {...props} />;
+    case 'PROGRESS': return <ProgressBlock block={block} {...props} />;
+    case 'PRIORITY_LIST': return <PriorityListBlock block={block} {...props} />;
+    case 'ENVIRONMENT_REPORT': return <EnvironmentReportBlock block={block} {...props} />;
   }
+}
+
+// ---- Wave 2B ----
+
+type AnyItemAction = Parameters<typeof itemActionSupport>[0];
+
+/** Row buttons for any record-shaped item (timeline entries, next steps, environment rows), as on the web. */
+function ItemActions({ actions, item, ...props }: { actions?: AnyItemAction[]; item: { id: string; entityType?: string | null } } & BlockProps) {
+  const shown = (actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
+  if (!shown.length) return null;
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  return (
+    <View style={styles.rowActions}>
+      {shown.map(action => (
+        <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
+          primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
+      ))}
+    </View>
+  );
+}
+
+function Fact({ label, value, theme }: { label: string; value: string; theme: Theme }) {
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.fact}>
+      <Text style={[styles.small, { color: theme.muted }]}>{label}</Text>
+      <Text style={[styles.body, { color: theme.text }]}>{value}</Text>
+    </View>
+  );
+}
+
+/** A table as stacked cards: one per row, the first column as its title (no sideways scrolling on a phone). */
+export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & BlockProps) {
+  const theme = useTheme();
+  const [lead, ...rest] = block.columns;
+  const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.rows.map(row => (
+        <View key={row.id} style={[styles.row, { borderColor: theme.border }]}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>{row.values[lead.key] || '—'}</Text>
+          {rest.map(column => row.values[column.key]
+            ? <Fact key={column.key} theme={theme} label={column.label} value={row.values[column.key]} /> : null)}
+        </View>
+      ))}
+      {hidden > 0 ? <Text style={[styles.small, { color: theme.muted }]}>Showing {block.rows.length} of {block.totalCount}.</Text> : null}
+      <Actions actions={block.actions} {...props} />
+    </Card>
+  );
+}
+
+const PRECISION: Record<string, Intl.DateTimeFormatOptions> = { DAY: { year: 'numeric', month: 'short', day: 'numeric' }, MONTH: { year: 'numeric', month: 'short' }, YEAR: { year: 'numeric' } };
+
+/** A recorded date at the precision it was recorded with; a date that does not parse is shown as sent. */
+export function formatRecordedDate(date: string, precision?: string | null): string {
+  const time = Date.parse(date);
+  if (!Number.isFinite(time)) return date;
+  return new Intl.DateTimeFormat('en-US', { ...(PRECISION[precision ?? 'DAY'] ?? PRECISION.DAY), timeZone: 'UTC' }).format(time);
+}
+
+export function TimelineBlock({ block, ...props }: { block: Block<'TIMELINE'> } & BlockProps) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.items.map(item => {
+        const details = [item.date ? formatRecordedDate(item.date, item.datePrecision) : null, item.category?.label, item.status].filter(Boolean);
+        return (
+          <View key={item.id} style={[styles.timelineItem, { borderColor: theme.border }]}>
+            <View accessible accessibilityLabel={[item.label, ...details, item.description].filter(Boolean).join(', ')}>
+              {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
+              <Text style={[styles.rowTitle, { color: theme.text }]}>{item.label}</Text>
+              {item.description ? <Text style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+              {item.meta?.length ? <Text style={[styles.small, { color: theme.muted }]}>{item.meta.join(' · ')}</Text> : null}
+            </View>
+            <ItemActions actions={item.actions} item={{ id: item.id, entityType: item.entityType }} {...props} />
+          </View>
+        );
+      })}
+      {!block.items.length ? <Text style={[styles.small, { color: theme.muted }]}>Nothing recorded yet.</Text> : null}
+      <Actions actions={block.actions} {...props} />
+    </Card>
+  );
+}
+
+const STEP_MARK: Record<string, string> = { DONE: '✓', SKIPPED: '–', CURRENT: '●', UPCOMING: '○' };
+const STEP_STATE: Record<string, string> = { DONE: 'done', SKIPPED: 'skipped', CURRENT: 'current step', UPCOMING: 'upcoming' };
+
+/** One task, habit or guide step (web TaskGuideBlock). Every string is the producer's; a note may hold one of the actions. */
+export function TaskGuideBlock({ block, ...props }: { block: Block<'TASK_GUIDE'> } & BlockProps) {
+  const theme = useTheme();
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const byId = new Map(block.actions.map(a => [a.id, a]));
+  const inNotes = new Set(block.notes.map(n => n.actionId).filter((id): id is string => !!id && byId.has(id)));
+  return (
+    <Card theme={theme}>
+      {block.eyebrow.length ? <Text style={[styles.small, { color: theme.muted }]}>{block.eyebrow.join(' · ')}</Text> : null}
+      <Heading theme={theme}>{block.title}</Heading>
+      <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
+      {block.chips.length ? (
+        <View style={styles.chips}>
+          {block.chips.map(chip => (
+            <Text key={chip.label} style={[styles.chip, { borderColor: theme.border, color: chip.kind === 'PRIORITY_HIGH' ? theme.critical : theme.text }]}>{chip.label}</Text>
+          ))}
+        </View>
+      ) : null}
+      {block.progress ? <Text style={[styles.small, { color: theme.muted }]}>{block.progress.label}</Text> : null}
+      {block.outline?.length ? (
+        <View style={styles.section}>
+          {block.outline.map(step => (
+            <Text key={step.stepId} accessibilityLabel={`${step.title}, ${STEP_STATE[step.state]}${step.optional ? ', optional' : ''}`}
+              style={[styles.small, { color: step.state === 'UPCOMING' ? theme.muted : theme.text, fontWeight: step.state === 'CURRENT' ? '700' : '400' }]}>
+              {STEP_MARK[step.state]} {step.title}{step.optional ? ' (optional)' : ''}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {block.tip ? (
+        <View style={[styles.callout, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
+          <Text style={[styles.bold, styles.small, { color: theme.text }]}>{block.tip.title}</Text>
+          <Text style={[styles.small, { color: theme.text }]}>{block.tip.body}</Text>
+        </View>
+      ) : null}
+      {block.main ? (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{block.main.title}</Text>
+          <Text style={[styles.body, { color: theme.text }]}>{block.main.body}</Text>
+          {block.main.facts.map(f => <Fact key={f.label} theme={theme} label={f.label} value={f.value} />)}
+        </View>
+      ) : null}
+      {block.history.length ? (
+        <View style={styles.section}>{block.history.map(h => <Fact key={h.label} theme={theme} label={h.label} value={h.value} />)}</View>
+      ) : null}
+      {block.notes.map(note => {
+        const action = note.actionId ? byId.get(note.actionId) : undefined;
+        return (
+          <View key={note.id} style={[styles.row, { borderColor: theme.border }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>{note.title}</Text>
+            <Text style={[styles.small, { color: theme.text }]}>{note.body}</Text>
+            {action ? <ActionButton label={action.label} support={actionSupport(action, context)} busy={props.busy} onAsk={props.onAsk} /> : null}
+          </View>
+        );
+      })}
+      <Actions actions={block.actions.filter(a => !inNotes.has(a.id))} {...props} />
+    </Card>
+  );
+}
+
+const WORKFLOW_STATUS: Record<string, string> = { PENDING: 'In progress', COMPLETED: 'Done', CANCELLED: 'Cancelled', EXPIRED: 'Expired' };
+
+export function WorkflowProgressBlock({ block, ...props }: { block: Block<'WORKFLOW_PROGRESS'> } & BlockProps) {
+  const theme = useTheme();
+  const tone = block.status === 'COMPLETED' ? theme.positive : block.status === 'PENDING' ? theme.brand : theme.muted;
+  return (
+    <Card theme={theme} accent={tone}>
+      <Text style={[styles.small, styles.bold, { color: tone }]}>{WORKFLOW_STATUS[block.status] ?? block.status}</Text>
+      <Heading theme={theme}>{block.title}</Heading>
+      <Text style={[styles.body, { color: theme.text }]}>{block.description}</Text>
+      {block.details.map(d => <Fact key={d.label} theme={theme} label={d.label} value={d.value} />)}
+      <Actions actions={block.actions} {...props} />
+    </Card>
+  );
+}
+
+/** Readiness as a bar. `percent` is the domain's own figure and `basis` says what it counts; nothing is recomputed. */
+export function ProgressBlock({ block, ...props }: { block: Block<'PROGRESS'> } & BlockProps) {
+  const theme = useTheme();
+  const percent = Math.max(0, Math.min(100, Math.round(block.percent)));
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={`${percent}%, ${block.basis}`}
+        accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.gapSmall}>
+        <Text style={[styles.metricValue, { color: theme.text }]}>{percent}%</Text>
+        <View style={[styles.track, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+          <View style={[styles.fill, { width: `${percent}%`, backgroundColor: theme.brand }]} />
+        </View>
+        <Text style={[styles.small, { color: theme.muted }]}>{block.basis}</Text>
+      </View>
+      {block.metrics.length ? (
+        <View style={styles.metrics}>
+          {block.metrics.map(m => (
+            <View key={m.label} accessible accessibilityLabel={`${m.label}: ${m.value}`} style={[styles.metric, { borderColor: theme.border }]}>
+              <Text style={[styles.small, { color: theme.muted }]}>{m.label}</Text>
+              <Text style={[styles.metricValue, { color: toneColor(theme, m.tone) }]}>{m.value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {block.nextSteps.length ? (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Next steps</Text>
+          {block.nextSteps.map(step => <ListRow key={step.id} item={step} {...props} />)}
+        </View>
+      ) : null}
+      <Actions actions={block.actions} {...props} />
+    </Card>
+  );
+}
+
+const PRIORITY_LABEL: Record<string, string> = { DO_NOW: 'Do now', PLAN_SOON: 'Plan soon', WATCH: 'Watch', OPTIONAL: 'Optional', NO_ACTION: 'No action needed' };
+const BUCKET_LABEL: Record<string, string> = { NOW: 'Now', SOON: 'Soon', PLAN: 'Plan', CONSIDER: 'Consider' };
+
+/**
+ * The ranked Home Actions feed (web PriorityListBlock). A row's "review" launch and the timing filters are new Ask
+ * messages with the same context the web sends; acknowledge and remind-later use a separate Home Actions route and
+ * are not offered here yet.
+ */
+export function PriorityListBlock({ block, ...props }: { block: Block<'PRIORITY_LIST'> } & BlockProps) {
+  const theme = useTheme();
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const ask = (message: string, launch: Partial<NonNullable<AskRequest['launchContext']>>): ActionSupport => props.pendingUnsupported
+    ? { kind: 'unsupported', reason: 'PENDING' }
+    : { kind: 'ask', request: { message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, ...launch } } };
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      {block.filters?.length ? (
+        <View style={styles.chips}>
+          {block.filters.map(filter => {
+            const support = ask(filter.message, { entityType: 'HOME_ACTION_FILTER', entityId: '', operationId: 'HOME_ACTIONS' });
+            const enabled = support.kind === 'ask' && !props.busy && !filter.active;
+            return (
+              <Pressable key={filter.id} accessibilityRole="button" accessibilityState={{ selected: filter.active, disabled: !enabled }}
+                accessibilityLabel={`${filter.label}, ${filter.count}`} disabled={!enabled}
+                onPress={() => support.kind === 'ask' && props.onAsk(support.request)}
+                style={[styles.filter, { borderColor: filter.active ? theme.brand : theme.control, backgroundColor: filter.active ? theme.brand : theme.surface }]}>
+                <Text style={[styles.small, styles.bold, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label} · {filter.count}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {block.items.map(item => {
+        const reason = item.presentation?.summary ?? item.whyThisAppeared;
+        const badge = item.rawPriority ? BUCKET_LABEL[item.rawPriority] : PRIORITY_LABEL[item.consumerPriority];
+        const due = item.deadlineAt ? `Due ${formatRecordedDate(item.deadlineAt)}` : null;
+        return (
+          <View key={item.homeActionId} style={[styles.row, { borderColor: theme.border }]}>
+            <View accessible accessibilityLabel={[badge, item.title, reason, due].filter(Boolean).join(', ')}>
+              <Text style={[styles.small, styles.bold, { color: item.consumerPriority === 'DO_NOW' ? theme.critical : theme.muted }]}>{badge}</Text>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
+              {reason ? <Text style={[styles.small, { color: theme.text }]}>{reason}</Text> : null}
+              {due ? <Text style={[styles.small, { color: theme.muted }]}>{due}</Text> : null}
+            </View>
+            {item.inlineLaunch ? (
+              <ActionButton label={item.inlineLaunch.label} busy={props.busy} onAsk={props.onAsk}
+                support={ask(item.inlineLaunch.message, { entityType: 'HOME_ACTION', entityId: item.homeActionId, operationId: item.inlineLaunch.operationId, actionId: item.homeActionId })} />
+            ) : item.cta ? (
+              <ActionButton label={item.cta.label} support={actionSupport(item.cta, context)} busy={props.busy} onAsk={props.onAsk} />
+            ) : null}
+          </View>
+        );
+      })}
+      {!block.items.length ? <Text style={[styles.small, { color: theme.muted }]}>Nothing needs attention right now.</Text> : null}
+      {block.truncated ? <Text style={[styles.small, { color: theme.muted }]}>Showing the top {block.items.length}.</Text> : null}
+    </Card>
+  );
+}
+
+const SEVERITY: Record<string, string> = { action: 'Act now', watch: 'Watch', info: 'For your information' };
+
+/**
+ * The home's environment report (web EnvironmentReportBlock), condensed for a phone: the summary, current conditions,
+ * what it means for the home, preparation checklists and open questions, each with its row actions. The charts,
+ * history and hazard maps of the web report are not drawn here.
+ */
+export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVIRONMENT_REPORT'> } & BlockProps) {
+  const theme = useTheme();
+  const current = block.sections?.weather?.status === 'ok' ? block.sections.weather.data?.current : undefined;
+  const unavailable = Object.entries(block.sections ?? {})
+    .filter(([, section]) => (section as { status?: string } | undefined)?.status === 'unavailable').length;
+  const insights = block.insights ?? [];
+  const preparations = block.preparations ?? [];
+  const questions = block.questions ?? [];
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>{block.title}</Heading>
+      <Text style={[styles.small, { color: theme.muted }]}>{[block.property.address, block.property.city, block.property.state].filter(Boolean).join(', ')}</Text>
+      <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
+      {current ? (
+        <View style={styles.metrics}>
+          <View accessible accessibilityLabel={`Now ${Math.round(current.temperatureF)} degrees, feels like ${Math.round(current.apparentTemperatureF)}`} style={[styles.metric, { borderColor: theme.border }]}>
+            <Text style={[styles.small, { color: theme.muted }]}>Now</Text>
+            <Text style={[styles.metricValue, { color: theme.text }]}>{Math.round(current.temperatureF)}°F</Text>
+            <Text style={[styles.small, { color: theme.muted }]}>Feels like {Math.round(current.apparentTemperatureF)}°F</Text>
+          </View>
+          <View accessible accessibilityLabel={`Humidity ${Math.round(current.humidityPercent)} percent, wind ${Math.round(current.windSpeedMph)} miles per hour`} style={[styles.metric, { borderColor: theme.border }]}>
+            <Text style={[styles.small, { color: theme.muted }]}>Humidity · Wind</Text>
+            <Text style={[styles.metricValue, { color: theme.text }]}>{Math.round(current.humidityPercent)}%</Text>
+            <Text style={[styles.small, { color: theme.muted }]}>{Math.round(current.windSpeedMph)} mph</Text>
+          </View>
+        </View>
+      ) : null}
+      {insights.length ? (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>What it means for your home</Text>
+          {insights.map(insight => (
+            <View key={insight.id} style={[styles.row, { borderColor: theme.border }]}>
+              <Text style={[styles.small, styles.bold, { color: insight.severity === 'action' ? theme.critical : insight.severity === 'watch' ? theme.caution : theme.muted }]}>
+                {insight.isOfficialAlert ? 'Official alert · ' : ''}{SEVERITY[insight.severity] ?? insight.severity} · {insight.timeframe}
+              </Text>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>{insight.title}</Text>
+              <Text style={[styles.small, { color: theme.text }]}>{insight.homeImplication || insight.summary}</Text>
+              {insight.recommendedActions.map(step => <Text key={step} style={[styles.small, { color: theme.text }]}>• {step}</Text>)}
+              <Text style={[styles.small, { color: theme.muted }]}>Source: {insight.source}</Text>
+              <ItemActions actions={insight.actions} item={{ id: insight.entityId ?? insight.id, entityType: insight.entityType }} {...props} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {preparations.map(prep => (
+        <View key={prep.id} style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{prep.title}</Text>
+          <Text style={[styles.small, { color: theme.muted }]}>{prep.progress.resolved} of {prep.progress.total} done · {prep.timeframe}</Text>
+          {prep.items.map(item => (
+            <View key={item.id} style={[styles.row, { borderColor: theme.border }]}>
+              <Text accessibilityLabel={`${item.label}, ${item.status === 'CREATED' ? 'to do' : item.status === 'COMPLETED' ? 'done' : 'cancelled'}`}
+                style={[styles.body, { color: item.status === 'CREATED' ? theme.text : theme.muted }]}>
+                {item.status === 'COMPLETED' ? '✓ ' : item.status === 'CANCELED' ? '– ' : '○ '}{item.label}
+              </Text>
+              <ItemActions actions={item.actions} item={{ id: item.entityId, entityType: item.entityType }} {...props} />
+            </View>
+          ))}
+        </View>
+      ))}
+      {questions.length ? (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>A few questions</Text>
+          {questions.map(q => (
+            <View key={q.id} style={[styles.row, { borderColor: theme.border }]}>
+              <Text style={[styles.body, { color: theme.text }]}>{q.prompt}</Text>
+              <Text style={[styles.small, { color: theme.muted }]}>{q.reason}</Text>
+              <ItemActions actions={q.actions} item={{ id: q.entityId ?? q.id, entityType: q.entityType }} {...props} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {!block.conditionSourcesComplete || unavailable > 0
+        ? <Text style={[styles.small, { color: theme.muted }]}>Some condition sources were unavailable, so this report may be incomplete.</Text> : null}
+      <Text style={[styles.small, { color: theme.muted }]}>Updated {formatRecordedDate(block.generatedAt)}.</Text>
+    </Card>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -388,4 +741,11 @@ const styles = StyleSheet.create({
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   metric: { flexGrow: 1, flexBasis: '45%', borderWidth: 1, borderRadius: 10, padding: 10, gap: 2 },
   metricValue: { fontSize: 20, fontWeight: '700' },
+  fact: { gap: 1 },
+  timelineItem: { borderLeftWidth: 2, paddingLeft: 10, paddingVertical: 6, gap: 4 },
+  callout: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
+  gapSmall: { gap: 6 },
+  track: { height: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 999 },
+  filter: { minHeight: TOUCH, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, justifyContent: 'center' },
 });

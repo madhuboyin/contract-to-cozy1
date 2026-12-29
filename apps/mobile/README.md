@@ -41,7 +41,9 @@ EXPO_PUBLIC_API_URL=http://<your-machine>:8080 npm run android  # needs Android 
   ```bash
   node -r ts-node/register/transpile-only -e "const {CONTEXT_CAPTURE_DEFINITIONS:d}=require('./src/modules/propertyContext/catalog/captureRegistry');require('fs').writeFileSync('../mobile/src/__tests__/fixtures/captureCatalog.json',JSON.stringify([...d].sort((a,b)=>a.captureKey<b.captureKey?-1:1).map(x=>({captureKey:x.captureKey,title:x.title,question:x.question,helpText:x.helpText??null,allowNotSure:x.allowNotSure,sensitivity:x.sensitivity,inputSchema:x.inputSchema})),null,1))"
   ```
-- Still to come: file intake (including uploads inside forms), dismiss/remind-later, and the other 21 cards.
+- **Wave 2B (first slice):** `TABLE`, `TIMELINE`, `TASK_GUIDE`, `WORKFLOW_PROGRESS`, `PROGRESS`, `PRIORITY_LIST`, `ENVIRONMENT_REPORT` (19 of 33 cards).
+- **Coverage manifest:** `docs/mobile-op-coverage.json` lists every homeowner Ask operation, whether mobile renders every card it can return, and the dates it was verified on iOS and Android. Regenerate from `apps/backend` with `npx ts-node --transpile-only scripts/mobile-op-coverage.ts` after changing `SUPPORTED_BLOCK_TYPES` or the operation registry (`tests/unit/mobileAskFixtures.test.js` fails until you do). After checking an operation end to end on a device, set its `verified.ios` / `verified.android` date by hand; regeneration keeps it.
+- Still to come: file intake (including uploads inside forms), dismiss/remind-later, and the other 14 cards.
 
 Not in Phase 1: the other answer cards and pending interactions (Phase 2), native push (Phase 0B / 3), deep links (Phase 3), and store submission (Phase 4).
 

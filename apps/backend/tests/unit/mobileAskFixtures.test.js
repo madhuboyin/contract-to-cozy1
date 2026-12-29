@@ -27,3 +27,15 @@ test('the mobile copy of the capture catalog matches the live catalog', () => {
     .map((d) => ({ captureKey: d.captureKey, title: d.title, question: d.question, helpText: d.helpText ?? null, allowNotSure: d.allowNotSure, sensitivity: d.sensitivity, inputSchema: d.inputSchema }));
   assert.deepEqual(JSON.parse(JSON.stringify(copy)), JSON.parse(JSON.stringify(live)));
 });
+
+// Phase 2 §C: the mobile coverage manifest must match the operation registry and the mobile build's renderers.
+// A new operation, a changed allowedBlockTypes or a newly rendered block fails here until the manifest is
+// regenerated (npx ts-node --transpile-only scripts/mobile-op-coverage.ts), which keeps hand-entered verification.
+test('the mobile Ask coverage manifest is current', () => {
+  const { buildMobileOpCoverage, readManifest } = require('../../scripts/mobile-op-coverage');
+  const current = readManifest();
+  assert.ok(current, 'apps/mobile/docs/mobile-op-coverage.json is missing');
+  assert.deepEqual(current, buildMobileOpCoverage(current));
+  const { operations, rendererReady, usable, usablePercent } = current.summary;
+  console.log(`mobile Ask coverage: ${operations} operations, ${rendererReady} renderer-ready, ${usable} verified on both platforms (${usablePercent}%)`);
+});

@@ -174,16 +174,32 @@
         ]
       },
       {
-        "type": "TIMELINE",
-        "id": "tl",
-        "title": "History",
-        "items": [
+        "type": "TREND_CHART",
+        "id": "cost-trend",
+        "title": "Cost over time",
+        "basis": "Recorded expenses",
+        "valueFormat": "CURRENCY",
+        "scale": "ZERO",
+        "categories": [
+          "2024",
+          "2025",
+          "2026"
+        ],
+        "series": [
           {
-            "id": "i",
-            "label": "Refinanced",
-            "date": "2024-03-01"
+            "id": "s",
+            "label": "Spend",
+            "style": "SOLID",
+            "tone": "DEFAULT",
+            "values": [
+              1200,
+              1800,
+              2400
+            ]
           }
-        ]
+        ],
+        "markers": [],
+        "actions": []
       },
       {
         "type": "LIMITATION",
@@ -1423,6 +1439,520 @@
         }
       }
     ],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "wave2BBlocks": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-wave2b",
+    "sessionId": "session-1",
+    "question": "How is my home doing?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "TABLE",
+        "id": "capital-timeline",
+        "title": "Upcoming replacements",
+        "columns": [
+          {
+            "key": "item",
+            "label": "Item"
+          },
+          {
+            "key": "year",
+            "label": "Expected"
+          },
+          {
+            "key": "cost",
+            "label": "Estimated cost"
+          }
+        ],
+        "rows": [
+          {
+            "id": "r1",
+            "values": {
+              "item": "Roof",
+              "year": "2031",
+              "cost": "$14,000"
+            }
+          },
+          {
+            "id": "r2",
+            "values": {
+              "item": "Water heater",
+              "year": "2027",
+              "cost": ""
+            }
+          }
+        ],
+        "totalCount": 5,
+        "actions": []
+      },
+      {
+        "type": "TIMELINE",
+        "id": "home-history",
+        "title": "Home history",
+        "items": [
+          {
+            "id": "ev-1",
+            "label": "Furnace serviced",
+            "date": "2026-10-04",
+            "datePrecision": "DAY",
+            "category": {
+              "id": "MAINTENANCE",
+              "label": "Maintenance"
+            },
+            "entityType": "HOME_EVENT",
+            "meta": [
+              "Pro"
+            ],
+            "actions": [
+              {
+                "id": "a1",
+                "label": "Ask about this",
+                "message": "Tell me about the furnace service",
+                "operationId": "HOME_EVENT_DETAIL",
+                "interactionType": "CONVERSATION_CONTINUE",
+                "style": "SECONDARY",
+                "entityType": "HOME_EVENT"
+              }
+            ]
+          },
+          {
+            "id": "ev-2",
+            "label": "Bought the house",
+            "date": "2019-06-01",
+            "datePrecision": "YEAR"
+          }
+        ],
+        "actions": []
+      },
+      {
+        "type": "TASK_GUIDE",
+        "id": "guide-1",
+        "title": "Replace the furnace filter",
+        "summary": "A fresh filter keeps air moving and the furnace efficient.",
+        "eyebrow": [
+          "Heating",
+          "Monthly"
+        ],
+        "icon": "HVAC",
+        "chips": [
+          {
+            "label": "15 min",
+            "kind": "TIME"
+          },
+          {
+            "label": "DIY",
+            "kind": "DIY"
+          }
+        ],
+        "tip": {
+          "title": "Tip",
+          "body": "Write the date on the filter frame."
+        },
+        "main": {
+          "title": "What to do",
+          "body": "Turn the system off, slide out the old filter and slide in the new one, arrow toward the furnace.",
+          "facts": [
+            {
+              "label": "Filter size",
+              "value": "16x25x1"
+            }
+          ]
+        },
+        "history": [
+          {
+            "label": "Last done",
+            "value": "Nov 2"
+          }
+        ],
+        "notes": [
+          {
+            "id": "n1",
+            "title": "Not sure of the size?",
+            "body": "Cozy can look it up from the furnace record.",
+            "actionId": "size"
+          }
+        ],
+        "actions": [
+          {
+            "id": "done",
+            "label": "Mark done",
+            "style": "SECONDARY",
+            "interactionType": "START_WORKFLOW",
+            "message": "Mark the furnace filter done",
+            "operationId": "MAINTENANCE_TASK_COMPLETE"
+          },
+          {
+            "id": "size",
+            "label": "Find the size",
+            "style": "SECONDARY",
+            "interactionType": "START_WORKFLOW",
+            "message": "What filter size does my furnace use?",
+            "operationId": "INVENTORY_ITEM_DETAIL"
+          }
+        ],
+        "progress": {
+          "current": 2,
+          "total": 3,
+          "completed": 1,
+          "skipped": 0,
+          "label": "Step 2 of 3",
+          "asOf": "2026-12-29"
+        },
+        "outline": [
+          {
+            "stepId": "s1",
+            "title": "Turn the system off",
+            "state": "DONE"
+          },
+          {
+            "stepId": "s2",
+            "title": "Swap the filter",
+            "state": "CURRENT"
+          },
+          {
+            "stepId": "s3",
+            "title": "Check airflow",
+            "state": "UPCOMING",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "type": "WORKFLOW_PROGRESS",
+        "id": "wf-1",
+        "title": "Gutter cleaning request",
+        "status": "PENDING",
+        "description": "Waiting for two quotes.",
+        "details": [
+          {
+            "label": "Requested",
+            "value": "Dec 20"
+          }
+        ],
+        "actions": []
+      },
+      {
+        "type": "PROGRESS",
+        "id": "winter-ready",
+        "title": "Winter readiness",
+        "percent": 62.4,
+        "basis": "5 of 8 checklist items done",
+        "metrics": [
+          {
+            "label": "Done",
+            "value": "5",
+            "tone": "POSITIVE"
+          }
+        ],
+        "nextSteps": [
+          {
+            "id": "t1",
+            "title": "Drain outdoor faucets",
+            "description": null,
+            "status": null,
+            "timingLabel": "This week",
+            "amountLabel": null,
+            "meta": [],
+            "tone": "DEFAULT",
+            "entityType": "MAINTENANCE_TASK",
+            "actions": [
+              {
+                "id": "a2",
+                "label": "Plan it",
+                "message": "Plan draining the outdoor faucets",
+                "operationId": "MAINTENANCE_TASK_DETAIL",
+                "interactionType": "CONVERSATION_CONTINUE",
+                "style": "SECONDARY",
+                "entityType": "MAINTENANCE_TASK"
+              }
+            ]
+          }
+        ],
+        "actions": []
+      },
+      {
+        "type": "PRIORITY_LIST",
+        "id": "home-actions",
+        "title": "What needs attention",
+        "propertyId": "home-1",
+        "rankingPolicyVersion": "v3",
+        "generatedAt": "2026-12-29T15:00:00.000Z",
+        "sourceFreshnessAt": null,
+        "truncated": true,
+        "filters": [
+          {
+            "id": "all",
+            "label": "All",
+            "count": 7,
+            "message": "Show all home actions",
+            "active": true
+          },
+          {
+            "id": "now",
+            "label": "Now",
+            "count": 2,
+            "message": "Show home actions due now",
+            "active": false
+          }
+        ],
+        "items": [
+          {
+            "homeActionId": "ha-1",
+            "title": "Test the sump pump",
+            "consumerPriority": "DO_NOW",
+            "rawPriority": "NOW",
+            "comparativeReasonCodes": [],
+            "whyThisAppeared": "Heavy rain is forecast this week.",
+            "confidenceLabel": "HIGH",
+            "deadlineAt": "2026-12-31T00:00:00.000Z",
+            "dependencyRefs": [],
+            "cta": null,
+            "inlineLaunch": {
+              "interactionType": "CONVERSATION_CONTINUE",
+              "operationId": "HOME_ACTIONS",
+              "message": "Review testing the sump pump",
+              "label": "Review details"
+            },
+            "presentation": null,
+            "watchState": null,
+            "suppressed": false,
+            "completed": false,
+            "unavailable": false,
+            "stale": false
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "environmentReport": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-env",
+    "sessionId": "session-1",
+    "question": "How is the weather affecting my home?",
+    "status": "ANSWERED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "ENVIRONMENT_REPORT",
+        "id": "env",
+        "title": "Your home’s environment",
+        "summary": "A hard freeze is coming Thursday night.",
+        "generatedAt": "2026-12-29T15:00:00.000Z",
+        "property": {
+          "name": null,
+          "address": "12 Elm Street",
+          "city": "Springfield",
+          "state": "IL",
+          "zipCode": "62701"
+        },
+        "location": {
+          "latitude": 39.8,
+          "longitude": -89.6,
+          "countyFips": "17167",
+          "zipCode": "62701"
+        },
+        "conditionSourcesComplete": false,
+        "insights": [
+          {
+            "id": "freeze-1",
+            "category": "freeze",
+            "severity": "action",
+            "title": "Hard freeze Thursday",
+            "summary": "Lows near 12°F.",
+            "homeImplication": "Exposed pipes and outdoor faucets can burst.",
+            "timeframe": "Thu night",
+            "effectiveFrom": "2026-12-31T00:00:00.000Z",
+            "effectiveTo": "2027-01-01T12:00:00.000Z",
+            "affectedSystems": [
+              "Plumbing"
+            ],
+            "recommendedActions": [
+              "Drain outdoor faucets",
+              "Open cabinet doors under sinks"
+            ],
+            "source": "National Weather Service",
+            "isOfficialAlert": true,
+            "entityType": "ENVIRONMENT_INSIGHT",
+            "entityId": null,
+            "actions": [
+              {
+                "id": "i1",
+                "label": "Plan for the freeze",
+                "message": "Help me prepare for the freeze",
+                "operationId": "ENVIRONMENT_PREPARATION",
+                "interactionType": "CONVERSATION_CONTINUE",
+                "style": "SECONDARY"
+              }
+            ]
+          }
+        ],
+        "preparations": [
+          {
+            "id": "prep-1",
+            "insightId": "freeze-1",
+            "title": "Freeze prep",
+            "summary": "Three steps before Thursday.",
+            "timeframe": "By Thursday",
+            "status": "ACTIVE",
+            "progress": {
+              "completed": 1,
+              "skipped": 0,
+              "resolved": 1,
+              "total": 3
+            },
+            "items": [
+              {
+                "id": "pi-1",
+                "entityId": "task-1",
+                "entityType": "MAINTENANCE_TASK",
+                "label": "Drain outdoor faucets",
+                "status": "COMPLETED",
+                "sortOrder": 1,
+                "actions": []
+              },
+              {
+                "id": "pi-2",
+                "entityId": "task-2",
+                "entityType": "MAINTENANCE_TASK",
+                "label": "Insulate the crawlspace pipes",
+                "status": "CREATED",
+                "sortOrder": 2,
+                "actions": [
+                  {
+                    "id": "p1",
+                    "label": "Mark done",
+                    "message": "Mark insulating the crawlspace pipes done",
+                    "operationId": "MAINTENANCE_TASK_COMPLETE",
+                    "interactionType": "CONVERSATION_CONTINUE",
+                    "style": "SECONDARY"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-1",
+            "insightId": "freeze-1",
+            "field": "crawlspace",
+            "prompt": "Does your home have a crawlspace?",
+            "reason": "Pipes there freeze first.",
+            "entityType": null,
+            "entityId": null,
+            "actions": []
+          }
+        ],
+        "sections": {
+          "weather": {
+            "status": "ok",
+            "fetchedAt": "2026-12-29T14:55:00.000Z",
+            "data": {
+              "current": {
+                "temperatureF": 28.4,
+                "apparentTemperatureF": 19.2,
+                "humidityPercent": 71,
+                "windSpeedMph": 12.3,
+                "precipitationIn": 0,
+                "weatherCode": 3,
+                "observedAt": "2026-12-29T14:50:00.000Z"
+              },
+              "hourly": [],
+              "tenDayForecast": [],
+              "thirtyDayHistory": []
+            }
+          },
+          "airQuality": {
+            "status": "unavailable",
+            "reason": "Source offline"
+          },
+          "drought": {
+            "status": "unavailable",
+            "reason": "Source offline"
+          },
+          "floodElevation": {
+            "status": "unavailable",
+            "reason": "Source offline"
+          },
+          "radon": {
+            "status": "unavailable",
+            "reason": "Source offline"
+          },
+          "hazards": {
+            "status": "unavailable",
+            "reason": "Source offline"
+          },
+          "climate": {
+            "status": "unavailable",
+            "reason": "Source offline"
+          }
+        }
+      }
+    ],
+    "captureRequests": [],
     "clarification": null,
     "confirmation": null,
     "correctionCapabilities": {

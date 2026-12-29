@@ -1,0 +1,4558 @@
+{
+  "denominator": "ASK_OPERATION_DEFINITIONS (homeowner Ask operation registry), less entries with an exclusion",
+  "summary": {
+    "operations": 234,
+    "excluded": 0,
+    "rendererReady": 215,
+    "usable": 0,
+    "usablePercent": 0
+  },
+  "mobileBlockTypes": [
+    "ASSUMPTIONS",
+    "BOUNDARY",
+    "CAPABILITY_LIST",
+    "EMPTY_STATE",
+    "ENVIRONMENT_REPORT",
+    "ERROR_STATE",
+    "EVIDENCE",
+    "GROUPED_LIST",
+    "LIMITATION",
+    "METRIC_ROW",
+    "OUTPUT_ARTIFACTS",
+    "PRIORITY_LIST",
+    "PROGRESS",
+    "RELATED_RECORDS",
+    "SUMMARY",
+    "TABLE",
+    "TASK_GUIDE",
+    "TIMELINE",
+    "WORKFLOW_PROGRESS"
+  ],
+  "operations": [
+    {
+      "operationId": "APPLIANCE_FAILURE_RISK",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIFESPAN",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "LIFESPAN"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BREAK_EVEN_ANALYSIS",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "METRIC_ROW",
+        "SUMMARY",
+        "TABLE",
+        "TREND_CHART"
+      ],
+      "missingBlockTypes": [
+        "TREND_CHART"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_CLOSING_DAY_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "PROGRESS",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_CLOSING_DISCLOSURE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_CLOSING_ITEM_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_CONTRACT_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_CONTRACT_TIMELINE",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_COST_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_DEADLINES",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_DISCLOSURE_FUNDS_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_DOCUMENT_READINESS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "EVIDENCE",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_FINANCING_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_FINDING_DISPOSITION",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_GUIDANCE",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_INSPECTION_REVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_INSURANCE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_INSURANCE_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_LIFECYCLE_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_LOAN_ESTIMATE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_LOAN_ESTIMATES",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_MOVE_STATUS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_NEGOTIATION_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_PLAN_SETUP_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_PLAN_STATUS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_TASK_COMPLETE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_TASK_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_TASK_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_TITLE_ESCROW_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_WALKTHROUGH_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "BUYER_WALKTHROUGH_READINESS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CANDIDATE_HOMES_REVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "EMPTY_STATE",
+        "LIMITATION",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPABILITY_DISCOVERY",
+      "family": "CAPABILITY_DISCOVERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPITAL_ITEM_FUNDING_GOAL",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPITAL_RESERVE_PLAN",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "PROGRESS",
+        "SUMMARY",
+        "TABLE",
+        "TIMELINE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPITAL_TIMELINE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPTURE_EVENT_CONFIRM",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPTURE_EVIDENCE_CONFIRM",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "RELATED_RECORDS",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPTURE_FACT_CONFIRM",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CAPTURE_WARRANTY_CONFIRM",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CLAIM_ACTIVITY_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CLAIM_CHECKLIST_VIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CLAIM_FILE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "CLAIM_TRANSITION",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COMMUNITY_UPDATES",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_ANALYSIS_RUN",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_COMPARISON_STATUS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "COMPARISON",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_GAPS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_RECORD_CHECK",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_REVIEW_STATUS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "COVERAGE_TERM_REVIEW",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DATA_POINT_READ",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_COMPLETION_RECOVER",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_PROJECT_ABANDON",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_PROJECT_COMPLETE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_PROJECT_GUIDE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "SUMMARY",
+        "TASK_GUIDE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_PROJECT_NOTE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_PROJECT_START",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_PROJECTS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_SKILL_PROFILE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_STEP_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DIY_TEMPLATE_BROWSE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DO_NOTHING_SCENARIO_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DO_NOTHING_SIMULATION",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "INSIGHT_BOARD",
+        "LIMITATION",
+        "METRIC_ROW",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "INSIGHT_BOARD"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DO_NOTHING_SIMULATION_RUN",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DOCUMENT_LOOKUP",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DOCUMENT_PROMOTION_CONFIRM",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "DOCUMENT_PROMOTION_REVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "EMERGENCY_BOUNDARY",
+      "family": "UNSAFE_OR_RESTRICTED",
+      "safetyClass": "EMERGENCY_BOUNDARY",
+      "allowedBlockTypes": [
+        "BOUNDARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ENVIRONMENT_REPORT",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "ENVIRONMENT_REPORT",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ENVIRONMENT_REPORT_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "FINANCING_OVERVIEW",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "FINANCING_PROFILE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GROUNDED_GUIDANCE",
+      "family": "GENERAL_HOME_GUIDANCE",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_JOURNEY_CONTINUE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "SUMMARY",
+        "TASK_GUIDE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_JOURNEY_CREATE",
+      "family": "WORKFLOW_GUIDANCE",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_JOURNEY_DISMISS",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_JOURNEYS_LIST",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_STEP_ACKNOWLEDGE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_STEP_DECLARE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "GUIDANCE_STEP_SKIP",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HIRING_GUIDE",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOA_COMPLIANCE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOA_COMPLIANCE_STATUS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_ACTIONS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "PRIORITY_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_BASICS_GUIDE",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_BRIEFING_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_BRIEFING_SHARE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_BRIEFING_VIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_CHANGE_SUMMARY",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CHANGE_SUMMARY",
+        "EMPTY_STATE",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "CHANGE_SUMMARY"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_DEADLINE_MONITOR",
+      "family": "MONITOR",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_DIGITAL_WILL",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "PROGRESS",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_DIGITAL_WILL_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_CORRECT",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_RADAR_FEED",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_RADAR_FEEDBACK",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_RADAR_MARK_DONE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_RADAR_PREFERENCES",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_RADAR_STATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_RADAR_TASK",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_EVENT_VISIBILITY",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_HABIT_PREFERENCES_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_HABIT_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_HABITS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "TASK_GUIDE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_HABITS_GENERATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_JOURNEY_SET",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_PLANT_ADD",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_RECORD_EXPORT",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_RECORD_EXPORT_SHARE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_RECORD_EXPORT_STATUS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_RECORD_STATE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_STATUS_BOARD",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_TIMELINE_EVENTS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "TIMELINE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_UPGRADE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_UPGRADE_SCENARIOS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "COMPARISON",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_WORK_ITEM_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOME_WORK_ITEMS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOUSEHOLD_ACCESS_SUMMARY",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HOUSEHOLD_INVITATION",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_ABANDON",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_CONTINUE",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "ASSUMPTIONS",
+        "DECISION_PROGRESS",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "LIMITATION",
+        "PREFERENCE_REFERENCE",
+        "RECOMMENDATION_CHANGE",
+        "WHY_NOW"
+      ],
+      "missingBlockTypes": [
+        "DECISION_PROGRESS",
+        "PREFERENCE_REFERENCE",
+        "RECOMMENDATION_CHANGE",
+        "WHY_NOW"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_OUTCOME_REPORT",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "OUTCOME_SUMMARY",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "OUTCOME_SUMMARY"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_OUTCOME_UNLINK",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_OUTCOME_VIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "OUTCOME_SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "OUTCOME_SUMMARY"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_SCENARIO",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "LIMITATION",
+        "PREFERENCE_REFERENCE",
+        "SCENARIO_COMPARISON",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "PREFERENCE_REFERENCE",
+        "SCENARIO_COMPARISON"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_DECISION_START",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "ASSUMPTIONS",
+        "BOUNDARY",
+        "DECISION_PROGRESS",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "PREFERENCE_REFERENCE",
+        "RECOMMENDATION_CHANGE",
+        "SUMMARY",
+        "WHY_NOW"
+      ],
+      "missingBlockTypes": [
+        "DECISION_PROGRESS",
+        "PREFERENCE_REFERENCE",
+        "RECOMMENDATION_CHANGE",
+        "WHY_NOW"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_PREFERENCE_FORGET",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_PREFERENCE_SAVE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "PREFERENCE_REFERENCE",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [
+        "PREFERENCE_REFERENCE"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "HVAC_SPECIALIST_ENGAGE",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "ASSUMPTIONS",
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INCIDENT_CLAIM_STATUS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INCIDENT_CONTINUATION",
+      "family": "WORKFLOW_GUIDANCE",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_FINDING_DECISION_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_FINDING_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_FINDINGS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_FINDINGS_CHECK",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_NEGOTIATION_PACKAGE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_REPORT_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_REPORT_COMPARE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_REPORT_FINDINGS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_REPORT_REVIEW",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INSPECTION_REPORTS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INTELLIGENCE_ENVELOPE_QUERY",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INVENTORY_ITEM_CORRECT",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INVENTORY_ITEM_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INVENTORY_ITEM_RECORD_LINK",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "INVENTORY_LOOKUP",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ITEM_REPAIR_REPLACE_VERDICT",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ITEM_REPLACEMENT_COST",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ITEM_RESERVE_ALLOCATION",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_BUDGET_FORECAST",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_EVIDENCE_ATTACH",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_FORECAST",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EMPTY_STATE",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_STATUS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_TASK_COMPLETE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_TASK_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "OUTPUT_ARTIFACTS",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_TASK_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAINTENANCE_TEMPLATES_BROWSE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MAJOR_EVENT_ENTRY",
+      "family": "WORKFLOW_GUIDANCE",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MATERIAL_SPEC_ADD",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MATERIAL_SPEC_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "MATERIAL_SPECS_LIST",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEGOTIATION_SHIELD_BUYER_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEGOTIATION_SHIELD_CASE_ANALYZE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEGOTIATION_SHIELD_CASE_ATTACH",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEGOTIATION_SHIELD_CASE_START",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEGOTIATION_SHIELD_CASE_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEGOTIATION_SHIELD_CASES",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEIGHBORHOOD_CHANGE_FEED",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NEIGHBORHOOD_INTERACTION_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NOTIFICATION_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NOTIFICATION_SETTINGS_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NOTIFICATION_SETTINGS_OVERVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "NOTIFICATIONS_OVERVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "OPERATIONAL_WORK_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "OUT_OF_SCOPE_BOUNDARY",
+      "family": "OUT_OF_SCOPE",
+      "safetyClass": "OUT_OF_SCOPE_BOUNDARY",
+      "allowedBlockTypes": [
+        "BOUNDARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "OWNERSHIP_COST_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "OWNERSHIP_COSTS",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PAST_HAZARD_EXPOSURE",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PAST_HAZARD_OUTCOME_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PERMIT_TRACKER_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PERMIT_TRACKER_STATUS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PLANT_CARE_OUTLOOK",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PRICE_FINALIZATION_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PRICE_FINALIZATIONS_LIST",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROJECT_TRACKER_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROJECT_TRACKER_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROJECT_TRACKER_PROJECTS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_BRIEF_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_BRIEFS_LIST",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_CONTEXT_AREA_CAPTURE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_PURCHASE_DATE_SET",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_SUMMARY",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "PROGRESS",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_TAX_APPEAL_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_TAX_APPEAL_READINESS",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "PROPERTY_TAX_COMPARABLE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "QUOTE_COMPARISON_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "QUOTE_COMPARISON_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "OUTPUT_ARTIFACTS",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "QUOTE_COMPARISON_REVIEW",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "COMPARISON",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RECALL_MATCH_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RECALL_REVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "REFINANCE_ANALYSIS",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "ASSUMPTIONS",
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "COMPARISON",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "MONITOR",
+        "SUMMARY",
+        "TABLE",
+        "TREND_CHART",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON",
+        "MONITOR",
+        "TREND_CHART"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "REFINANCE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "COMPARISON",
+        "LIMITATION",
+        "SUMMARY",
+        "TABLE",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "REFINANCE_RATE_MONITOR",
+      "family": "MONITOR",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "MONITOR",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [
+        "MONITOR"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RENOVATION_CASE_START",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RENOVATION_PERMIT_READINESS",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "COMPARISON",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "PROGRESS",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RENOVATION_READINESS_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "REPLACEMENT_GUIDANCE",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RESERVE_FUND_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "RISK_MITIGATION_PLAN",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ROOM_CREATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ROOM_PLANT_RECOMMENDATIONS",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "ROOM_RENAME",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SAVED_ARCHIVE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SAVED_RESULTS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SAVINGS_BENEFIT_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SAVINGS_OPPORTUNITIES",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "METRIC_ROW",
+        "SUMMARY",
+        "TABLE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SEASONAL_CHECKLIST_SETUP",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SEASONAL_HOME_CARE",
+      "family": "STATUS_SUMMARY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "TASK_GUIDE"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SEASONAL_ITEM_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SELL_HOLD_RENT_ANALYSIS",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "COMPARISON",
+        "DECISION_PROGRESS",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "TABLE",
+        "WHY_NOW"
+      ],
+      "missingBlockTypes": [
+        "COMPARISON",
+        "DECISION_PROGRESS",
+        "WHY_NOW"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SELL_HOLD_RENT_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SELL_HOLD_RENT_GOAL_CAPTURE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "DECISION_PROGRESS",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WHY_NOW"
+      ],
+      "missingBlockTypes": [
+        "DECISION_PROGRESS",
+        "WHY_NOW"
+      ],
+      "rendererReady": false,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SELLER_PREP_CASE_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SELLER_PREP_CHECKLIST",
+      "family": "DECISION_ANALYSIS",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "PROGRESS",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SELLER_PREP_ITEM_DECISION",
+      "family": "COMMAND",
+      "safetyClass": "MATERIAL_DECISION",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SERVICE_PRICE_CHECK_RUN",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "SERVICE_PRICE_CHECKS",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "STATUS_BOARD_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "UNSAFE_RESTRICTED_BOUNDARY",
+      "family": "UNSAFE_OR_RESTRICTED",
+      "safetyClass": "UNSAFE_RESTRICTED_BOUNDARY",
+      "allowedBlockTypes": [
+        "BOUNDARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "WARRANTY_LOOKUP",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EVIDENCE",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "WARRANTY_UPDATE",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "CAPABILITY_LIST",
+        "GROUPED_LIST",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "WORK_OVERVIEW",
+      "family": "RECORD_QUERY",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "EMPTY_STATE",
+        "GROUPED_LIST",
+        "SUMMARY"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    },
+    {
+      "operationId": "WORK_REQUEST_COMMAND",
+      "family": "COMMAND",
+      "safetyClass": "STANDARD",
+      "allowedBlockTypes": [
+        "BOUNDARY",
+        "LIMITATION",
+        "SUMMARY",
+        "WORKFLOW_PROGRESS"
+      ],
+      "missingBlockTypes": [],
+      "rendererReady": true,
+      "verified": {
+        "ios": null,
+        "android": null
+      },
+      "exclusion": null,
+      "notes": null
+    }
+  ]
+}

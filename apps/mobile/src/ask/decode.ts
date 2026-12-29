@@ -1,10 +1,11 @@
 import { decodeCaptureRequest, type CaptureForm } from './capture';
 import type { AskClarification, AskConfirmation, AskExecutionResponse, AskPresentationBlock, SuggestedNextAction } from './contracts';
 
-/** Blocks this build renders natively: the Phase 1 set plus Wave 2A. Everything else gets the update notice. */
+/** Blocks this build renders natively: the Phase 1 set plus Waves 2A and 2B. Everything else gets the update notice. */
 export const SUPPORTED_BLOCK_TYPES = [
   'SUMMARY', 'GROUPED_LIST', 'EVIDENCE', 'EMPTY_STATE', 'ERROR_STATE', 'BOUNDARY',
   'METRIC_ROW', 'ASSUMPTIONS', 'LIMITATION', 'CAPABILITY_LIST', 'RELATED_RECORDS', 'OUTPUT_ARTIFACTS',
+  'TABLE', 'TIMELINE', 'TASK_GUIDE', 'WORKFLOW_PROGRESS', 'PROGRESS', 'PRIORITY_LIST', 'ENVIRONMENT_REPORT',
 ] as const;
 export type SupportedBlockType = (typeof SUPPORTED_BLOCK_TYPES)[number];
 export type SupportedBlock = Extract<AskPresentationBlock, { type: SupportedBlockType }>;
@@ -73,6 +74,14 @@ const VALID: Record<SupportedBlockType, (b: Record<string, unknown>) => boolean>
   RELATED_RECORDS: b => str(b.title) && arr(b.relationships)
     && b.relationships.every(r => isObject(r) && isObject(r.source) && str(r.source.label) && isObject(r.target) && str(r.target.label)),
   OUTPUT_ARTIFACTS: b => str(b.title) && arr(b.items) && b.items.every(i => isObject(i) && str(i.label) && str(i.artifactType)),
+  TABLE: b => str(b.title) && arr(b.columns) && b.columns.length > 0 && b.columns.every(c => isObject(c) && str(c.key) && str(c.label))
+    && arr(b.rows) && b.rows.every(r => isObject(r) && str(r.id) && isObject(r.values)),
+  TIMELINE: b => str(b.title) && arr(b.items) && b.items.every(i => isObject(i) && str(i.id) && str(i.label)),
+  TASK_GUIDE: b => str(b.title) && str(b.summary),
+  WORKFLOW_PROGRESS: b => str(b.title) && str(b.status) && str(b.description) && arr(b.details) && arr(b.actions),
+  PROGRESS: b => str(b.title) && num(b.percent) && str(b.basis),
+  PRIORITY_LIST: b => str(b.title) && arr(b.items) && b.items.every(i => isObject(i) && str(i.homeActionId) && str(i.title) && str(i.consumerPriority)),
+  ENVIRONMENT_REPORT: b => str(b.title) && str(b.summary),
 };
 
 const validClarification = (c: unknown): c is AskClarification =>
@@ -212,7 +221,7 @@ export function actionSupport(action: AskAction, context: { executionId: string;
  * changes are sent with the row as their entity and the operation forced; a filter re-asks in context.
  * Confirm/edit happen in the confirmation card; dismiss, remind-later and navigation are not offered yet.
  */
-export function itemActionSupport(action: ItemAction, item: GroupedListItem, context: { executionId: string; hasUnsupportedPending: boolean }): ActionSupport {
+export function itemActionSupport(action: ItemAction, item: { id: string; entityType?: string | null }, context: { executionId: string; hasUnsupportedPending: boolean }): ActionSupport {
   if (context.hasUnsupportedPending) return { kind: 'unsupported', reason: 'PENDING' };
   switch (action.interactionType) {
     case 'CONVERSATION_CONTINUE':
