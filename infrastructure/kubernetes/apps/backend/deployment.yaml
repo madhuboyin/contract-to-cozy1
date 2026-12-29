@@ -288,6 +288,18 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: JWT_MFA_SECRET
+            - name: MOBILE_RETRY_ACTIVE_VERSION
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: MOBILE_RETRY_ACTIVE_VERSION
+                  optional: true
+            - name: MOBILE_RETRY_KEY_v1
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: MOBILE_RETRY_KEY_v1
+                  optional: true
             - name: LOKI_HOST
               valueFrom:
                 configMapKeyRef:
