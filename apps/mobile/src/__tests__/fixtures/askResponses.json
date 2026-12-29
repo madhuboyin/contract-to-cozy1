@@ -2076,5 +2076,178 @@
     "updatedAt": "2026-12-29T15:00:05.000Z",
     "feedback": null,
     "childExecutions": []
+  },
+  "documentLookup": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-docs",
+    "sessionId": "session-1",
+    "question": "Show my home documents",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "DOCUMENT_LOOKUP",
+      "version": "1",
+      "family": "RECORDS"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "GROUPED_LIST",
+        "id": "document-lookup-groups",
+        "title": "Documents by type",
+        "filters": [],
+        "actions": [],
+        "sections": [
+          {
+            "id": "document-lookup-insurance",
+            "title": "Insurance",
+            "count": 2,
+            "items": [
+              {
+                "id": "rec-1",
+                "title": "Homeowners_policy_2026.pdf",
+                "entityType": "PROPERTY_RECORD",
+                "meta": [
+                  "Added Jan 10, 2026"
+                ],
+                "status": "VERIFIED",
+                "href": null,
+                "actions": [
+                  {
+                    "id": "home-record-archive",
+                    "label": "Archive",
+                    "message": "Archive this home record.",
+                    "interactionType": "MUTATE_RECORD",
+                    "operationId": "HOME_RECORD_STATE_COMMAND",
+                    "style": "SECONDARY"
+                  }
+                ]
+              },
+              {
+                "id": "doc-1",
+                "title": "Flood policy declaration",
+                "entityType": "DOCUMENT",
+                "meta": [
+                  "Feb 2, 2024"
+                ],
+                "status": "UNVERIFIED"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
+  },
+  "exportStatus": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-exports",
+    "sessionId": "session-1",
+    "question": "Is my home report ready?",
+    "status": "COMPLETED",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": {
+      "id": "HOME_RECORD_EXPORT_STATUS",
+      "version": "1",
+      "family": "RECORDS"
+    },
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": null,
+    "blocks": [
+      {
+        "type": "GROUPED_LIST",
+        "id": "home-record-exports",
+        "title": "Home report exports",
+        "filters": [],
+        "actions": [],
+        "sections": [
+          {
+            "id": "exports",
+            "title": "Exports",
+            "count": 2,
+            "items": [
+              {
+                "id": "exp-1",
+                "title": "Full home report",
+                "entityType": "HOME_REPORT_EXPORT",
+                "status": "Ready",
+                "meta": [
+                  "Shared until Jan 30, 2027"
+                ]
+              },
+              {
+                "id": "exp-2",
+                "title": "Insurance packet",
+                "entityType": "HOME_REPORT_EXPORT",
+                "status": "Generating",
+                "meta": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "captureRequests": [],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": "HOME_RECORD",
+    "suggestions": [
+      "Which of these is most urgent?",
+      "What does gutter cleaning cost?"
+    ],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
   }
 }

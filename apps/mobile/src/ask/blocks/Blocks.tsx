@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { DocumentDetailCard } from '../../documents/DocumentViews';
+import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenIntake } from '../../intake/IntakeContext';
 import { TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import {
@@ -18,6 +20,8 @@ export interface BlockProps {
   pendingUnsupported: boolean;
   /** True while another action on this answer is in flight. */
   busy?: boolean;
+  /** The answer's home: document rows read their current record from it. */
+  propertyId?: string;
 }
 
 const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
@@ -102,16 +106,24 @@ export function SummaryBlock({ block, ...props }: { block: Block<'SUMMARY'> } & 
   );
 }
 
-function ListRow({ item, ...props }: { item: GroupedListItem } & BlockProps) {
+function ListRow({ item, document, ...props }: { item: GroupedListItem; document?: { open: boolean; onToggle(): void; onClose(): void } } & BlockProps) {
   const theme = useTheme();
+  const doc = document ? documentRef(item) : null;
   const details = [item.status, item.timingLabel, item.amountLabel, ...item.meta].filter(Boolean);
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   // Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps.
   const actions = (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
-      <View accessible accessibilityLabel={[item.title, item.description, ...details].filter(Boolean).join(', ')}>
-        <Text style={[styles.rowTitle, { color: toneColor(theme, item.tone) }]}>{item.title}</Text>
+      <View accessible={!doc} accessibilityLabel={[item.title, item.description, ...details].filter(Boolean).join(', ')}>
+        {doc && document ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={item.title} accessibilityHint="Shows the current record and its file"
+            accessibilityState={{ expanded: document.open }} onPress={document.onToggle} style={styles.docTitle}>
+            <Text style={[styles.rowTitle, styles.link, { color: theme.brand }]}>{item.title}</Text>
+          </Pressable>
+        ) : (
+          <Text style={[styles.rowTitle, { color: toneColor(theme, item.tone) }]}>{item.title}</Text>
+        )}
         {item.description ? <Text style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
         {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
         {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
@@ -124,6 +136,7 @@ function ListRow({ item, ...props }: { item: GroupedListItem } & BlockProps) {
           ))}
         </View>
       ) : null}
+      {doc && document?.open && props.propertyId ? <DocumentDetailCard propertyId={props.propertyId} doc={doc} onClose={document.onClose} /> : null}
     </View>
   );
 }
@@ -131,6 +144,9 @@ function ListRow({ item, ...props }: { item: GroupedListItem } & BlockProps) {
 export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Document lists (web DocumentResultList): one row's current record is open at a time, inline under it.
+  const [openDoc, setOpenDoc] = useState<string | null>(null);
+  const documents = DOCUMENT_LIST_BLOCK_IDS.has(block.id) && Boolean(props.propertyId);
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
@@ -145,7 +161,10 @@ export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LI
               {section.title} ({section.count})
             </Text>
             {section.caption ? <Text style={[styles.small, { color: theme.muted }]}>{section.caption}</Text> : null}
-            {items.map(item => <ListRow key={item.id} item={item} {...props} />)}
+            {items.map(item => (
+              <ListRow key={item.id} item={item} {...props}
+                document={documents ? { open: openDoc === item.id, onToggle: () => setOpenDoc(c => (c === item.id ? null : item.id)), onClose: () => setOpenDoc(null) } : undefined} />
+            ))}
             {section.items.length > limit ? (
               <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={styles.more}>
                 <Text style={[styles.actionText, { color: theme.brand }]}>
@@ -728,6 +747,8 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
 }
 
 const styles = StyleSheet.create({
+  docTitle: { minHeight: TOUCH, justifyContent: 'center' },
+  link: { textDecorationLine: 'underline' },
   card: { borderWidth: 1, borderLeftWidth: 4, borderRadius: 12, padding: 14, gap: 8 },
   heading: { fontSize: 18, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 22 },

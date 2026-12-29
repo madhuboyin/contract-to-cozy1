@@ -27,6 +27,38 @@ export interface IntakeConfig {
   safetyChecks: { engine: 'CLAMD' | 'NONE'; statement: string };
 }
 
+/** GET /api/properties/:propertyId/records/:recordId (homeRecords.service.get), as far as Ask shows it. */
+export interface HomeRecordDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  recordType: string;
+  sensitivity: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  expiryStatus?: string | null;
+  needsReview: boolean;
+  createdAt: string;
+  updatedAt: string;
+  currentVersion: { id: string; originalFileName: string; mimeType: string; fileSizeBytes: number; downloadUrl: string | null; availability: string } | null;
+  _count?: { versions: number; links: number };
+}
+
+/** GET /api/documents/property/:propertyId/:documentId (document.routes): a transitional legacy document. */
+export interface LegacyDocument {
+  id: string;
+  name: string;
+  type: string | null;
+  description: string | null;
+  mimeType: string | null;
+  fileSize: number | null;
+  verificationStatus: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  fileSignedUrl: string | null;
+}
+
 const enc = encodeURIComponent;
 
 export function createEndpoints(http: Http) {
@@ -107,8 +139,29 @@ export function createEndpoints(http: Http) {
     },
     /** Home Records (homeRecords.routes): a file kept as a household record. The server refuses an identical file and names the existing record. */
     homeRecords: {
+      /** Read through the record route, so record-level visibility applies; the current version carries a short-lived download link. */
+      get: async (propertyId: string, recordId: string) =>
+        (await get<{ record: HomeRecordDetail }>(`/api/properties/${enc(propertyId)}/records/${enc(recordId)}`)).record,
+      /** Presigned links go straight to storage, so the click that asked for one is logged here (fire-and-forget, as on the web). */
+      registerDownload: (propertyId: string, recordId: string, versionId: string) =>
+        http.request(`/api/properties/${enc(propertyId)}/records/${enc(recordId)}/versions/${enc(versionId)}/register-download`, { method: 'POST', body: {} }),
       create: (propertyId: string, form: FormData) =>
         http.request<{ record: { id: string; title: string } }>(`/api/properties/${enc(propertyId)}/records`, { method: 'POST', form }),
+    },
+    documents: {
+      legacy: async (propertyId: string, documentId: string) =>
+        (await get<{ document: LegacyDocument }>(`/api/documents/property/${enc(propertyId)}/${enc(documentId)}`)).document,
+      /** A ready home report export (HOME_RECORD_EXPORT_STATUS). */
+      reportDownload: async (exportId: string) => (await get<{ url: string }>(`/api/reports/exports/${enc(exportId)}/download`)).url,
+      reportExports: async (propertyId: string) =>
+        (await get<{ exports: Array<{ id: string; shareToken?: string | null; shareRevokedAt?: string | null; shareExpiresAt?: string | null }> }>(
+          `/api/properties/${enc(propertyId)}/reports/exports`)).exports,
+      /** A ready materials export (MATERIAL_SPECS_LIST). */
+      materialDownload: async (propertyId: string, exportId: string) =>
+        (await get<{ signedUrl?: string | null }>(`/api/properties/${enc(propertyId)}/materials/exports/${enc(exportId)}`)).signedUrl ?? null,
+      /** A ready permit disclosure report (PERMIT_TRACKER_STATUS). */
+      permitDownload: async (propertyId: string, exportId: string) =>
+        (await get<{ export: { fileUrl?: string | null } }>(`/api/properties/${enc(propertyId)}/permits/disclosure/${enc(exportId)}`)).export?.fileUrl ?? null,
     },
     intake: {
       config: () => get<IntakeConfig>('/api/ask/intake/config'),

@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { api } from '../services';
+import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import {
+  fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, readyExports, shareLink, shareLinkOf, sharedExports,
+  type DetailOutcome, type DocumentRef,
+} from './documents';
+import type { DecodedAnswer } from '../ask/decode';
+
+const documentApi = () => ({ get: api.homeRecords.get, registerDownload: api.homeRecords.registerDownload, legacy: api.documents.legacy });
+
+function Btn({ label, onPress, disabled, primary, hint, theme }: { label: string; onPress(): void; disabled?: boolean; primary?: boolean; hint?: string; theme: Theme }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled} onPress={onPress}
+      style={[styles.button, { backgroundColor: primary ? theme.brand : theme.surface, borderColor: primary ? theme.brand : theme.control, opacity: disabled ? 0.55 : 1 }]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Fact({ label, value, theme }: { label: string; value: string; theme: Theme }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={[styles.small, { color: theme.muted }]}>{label}</Text>
+      <Text style={[styles.small, styles.bold, { color: theme.text }]}>{value}</Text>
+    </View>
+  );
+}
+
+const cleanTitle = (raw: string) => {
+  const cleaned = raw.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : raw;
+};
+
+/**
+ * The read-only detail of one document row, read fresh through its canonical route (web PropertyRecordAskDetail /
+ * DocumentDetail), with "Open the file". Downloading opens the phone's viewer; versions and review stay with Home Records.
+ */
+export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: string; doc: DocumentRef; onClose(): void }) {
+  const theme = useTheme();
+  const [outcome, setOutcome] = useState<DetailOutcome | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const running = useRef(false);
+  useEffect(() => {
+    let active = true;
+    setOutcome(null);
+    void loadDocument(documentApi(), propertyId, doc).then(result => { if (active) setOutcome(result); });
+    return () => { active = false; };
+  }, [propertyId, doc.kind, doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = async () => {
+    if (running.current || outcome?.kind !== 'loaded') return;
+    running.current = true;
+    setOpening(true); setProblem(null);
+    try {
+      setProblem(await openDocumentFile(documentApi(), propertyId, outcome.detail));
+    } finally {
+      running.current = false;
+      setOpening(false);
+    }
+  };
+
+  const detail = outcome?.kind === 'loaded' ? outcome.detail : null;
+  const title = detail ? (detail.kind === 'record' ? detail.record.title : detail.document.name) : doc.title;
+  const file = detail ? fileOf(detail) : null;
+  return (
+    <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.subtle }]} accessibilityLiveRegion="polite">
+      <View style={styles.head}>
+        <View style={styles.fill}>
+          <Text style={[styles.eyebrow, { color: theme.brand }]}>{doc.kind === 'record' ? 'Home record' : 'Document'}</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{cleanTitle(title)}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Close details for ${doc.title}`} onPress={onClose} style={styles.close}>
+          <Text style={[styles.title, { color: theme.text }]}>×</Text>
+        </Pressable>
+      </View>
+      {!outcome ? <ActivityIndicator color={theme.brand} accessibilityLabel="Loading the current record" /> : null}
+      {outcome?.kind === 'gone' ? (
+        <Text accessibilityRole="alert" style={[styles.small, { color: theme.caution }]}>
+          {doc.kind === 'record' ? 'This record was removed, or is no longer visible to you, after this answer was made.' : 'This document was removed after this answer was made.'}
+        </Text>
+      ) : null}
+      {outcome?.kind === 'access-lost' ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.caution }]}>This home is no longer available to you.</Text> : null}
+      {outcome?.kind === 'failed' ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.caution }]}>The current record could not be loaded. Ask again to check.</Text> : null}
+      {detail?.kind === 'record' ? (
+        <>
+          {detail.record.description ? <Text style={[styles.small, { color: theme.text }]}>{detail.record.description}</Text> : null}
+          <View style={styles.facts}>
+            <Fact theme={theme} label="Type" value={fieldLabel(detail.record.recordType)} />
+            <Fact theme={theme} label="Review" value={detail.record.needsReview ? 'Extracted details await review' : 'Nothing awaiting review'} />
+            <Fact theme={theme} label="Expiry" value={detail.record.expiryStatus ? fieldLabel(detail.record.expiryStatus) : 'No end date recorded'} />
+            <Fact theme={theme} label="Effective" value={`${formatDay(detail.record.effectiveFrom)} to ${formatDay(detail.record.effectiveTo)}`} />
+            <Fact theme={theme} label="Added" value={formatDay(detail.record.createdAt)} />
+            <Fact theme={theme} label="Sensitivity" value={fieldLabel(detail.record.sensitivity)} />
+            <Fact theme={theme} label="Versions" value={String(detail.record._count?.versions ?? 1)} />
+            {detail.record.currentVersion ? <Fact theme={theme} label="File" value={`${detail.record.currentVersion.originalFileName} · ${formatBytes(detail.record.currentVersion.fileSizeBytes)}`} /> : null}
+          </View>
+        </>
+      ) : null}
+      {detail?.kind === 'legacy' ? (
+        <>
+          {detail.document.description ? <Text style={[styles.small, { color: theme.text }]}>{detail.document.description}</Text> : null}
+          <View style={styles.facts}>
+            <Fact theme={theme} label="Type" value={fieldLabel(detail.document.type)} />
+            <Fact theme={theme} label="Verification" value={fieldLabel(detail.document.verificationStatus)} />
+            <Fact theme={theme} label="Verified" value={formatDay(detail.document.verifiedAt)} />
+            <Fact theme={theme} label="File" value={`${detail.document.mimeType ?? 'Not recorded'} · ${formatBytes(detail.document.fileSize)}`} />
+            <Fact theme={theme} label="Uploaded" value={formatDay(detail.document.createdAt)} />
+          </View>
+        </>
+      ) : null}
+      {file && 'reason' in file ? <Text style={[styles.small, { color: theme.muted }]}>{file.reason}</Text> : null}
+      {file && 'url' in file ? <Btn theme={theme} primary label={opening ? 'Opening…' : 'Open the file'} disabled={opening} hint="Opens it in your phone’s viewer" onPress={() => void open()} /> : null}
+      {problem ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{problem}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * Ready exports the answer lists, downloaded with the person's own session when they choose it, and the share link of a
+ * shared home report, read fresh and handed to the share sheet. Neither link is kept in the answer.
+ */
+export function ExportDownloads({ answer }: { answer: DecodedAnswer }) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const running = useRef(false);
+  const ready = readyExports(answer);
+  const shared = sharedExports(answer);
+  const propertyId = answer.property?.id;
+  if (!propertyId || (!ready.length && !shared.length)) return null;
+
+  const run = async (key: string, work: () => Promise<string | null>) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(key); setProblem(null);
+    try {
+      setProblem(await work());
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  };
+  return (
+    <View style={styles.strip}>
+      {ready.map((entry, index) => (
+        <Btn key={`d-${entry.id}`} theme={theme} primary disabled={busy !== null} hint={`Downloads ${entry.title}`}
+          label={busy === `d-${entry.id}` ? 'Preparing the download…' : index === 0 ? (entry.kind === 'REPORT' ? 'Download the PDF' : 'Download') : `Download · ${entry.title}`}
+          onPress={() => void run(`d-${entry.id}`, () => openExport(api.documents, propertyId, entry))} />
+      ))}
+      {shared.map(entry => (
+        <Btn key={`s-${entry.id}`} theme={theme} disabled={busy !== null} label="Share the link" hint={`Anyone with the link can open the redacted copy of ${entry.title} until it expires`}
+          onPress={() => void run(`s-${entry.id}`, async () => {
+            const link = await shareLinkOf(api.documents, propertyId, entry.id);
+            if ('problem' in link) return link.problem;
+            await shareLink(link.url);
+            return null;
+          })} />
+      ))}
+      {problem ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{problem}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8, marginTop: 6 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  close: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontSize: 12, fontWeight: '700' },
+  title: { fontSize: 17, fontWeight: '700' },
+  small: { fontSize: 14, lineHeight: 20 },
+  bold: { fontWeight: '600' },
+  facts: { gap: 6 },
+  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: { minHeight: TOUCH, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  buttonText: { fontSize: 16, fontWeight: '600' },
+});

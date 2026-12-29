@@ -1,4 +1,5 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ExportDownloads } from '../documents/DocumentViews';
 import type { ExecutionAction } from '../api/endpoints';
 import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
@@ -63,10 +64,11 @@ export function Thread({ turns, header, homes = [], onAsk, onCheckAgain, onRetry
             return (
               <View style={styles.gap} accessibilityLiveRegion="polite">
                 {answer.blocks.map(block => (
-                  <BlockView key={block.id} block={block} onAsk={onAsk} executionId={answer.executionId} busy={busy}
+                  <BlockView key={block.id} block={block} onAsk={onAsk} executionId={answer.executionId} busy={busy} propertyId={answer.property?.id}
                     pendingUnsupported={answer.unsupported.pendingKinds.length > 0}
                     onRetry={() => onRetry(turn.question)} />
                 ))}
+                <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
                 <Interaction answer={answer} work={turn.work} homes={homes}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
