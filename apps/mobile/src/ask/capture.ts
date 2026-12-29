@@ -1,3 +1,5 @@
+import type { UploadRecordConfig } from './recordUpload';
+
 /**
  * Inline capture forms (`captureRequests`): the details Ask needs before it can answer or act. This module
  * decodes a request, holds the rules for each field, and builds the answer exactly as the server validates it
@@ -33,7 +35,8 @@ type Option = { label: string; value: string };
 export type FieldSchema =
   | { type: 'BOOLEAN'; trueLabel: string; falseLabel: string; unknownLabel?: string }
   | { type: 'SINGLE_SELECT'; options: Option[] }
-  | { type: 'MULTI_SELECT' | 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean }
+  | { type: 'MULTI_SELECT'; options: Option[]; maxItems?: number }
+  | { type: 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean; uploadLabel?: string; uploadTarget?: 'HOME_RECORDS'; uploadRecord?: UploadRecordConfig }
   | { type: 'INTEGER' | 'DECIMAL' | 'NUMBER' | 'MONEY'; min?: number; max?: number; unit?: string; currency?: string }
   | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number }
   | { type: 'TIME' }

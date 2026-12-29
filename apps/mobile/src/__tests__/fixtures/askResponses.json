@@ -1970,5 +1970,111 @@
     "updatedAt": "2026-12-29T15:00:05.000Z",
     "feedback": null,
     "childExecutions": []
+  },
+  "captureDocumentUpload": {
+    "schemaVersion": "1.0",
+    "executionId": "exec-upload",
+    "sessionId": "session-1",
+    "question": "Attach the contractor quote to my negotiation review",
+    "status": "NEEDS_CONTEXT",
+    "property": {
+      "id": "home-1",
+      "label": "12 Elm Street"
+    },
+    "skill": null,
+    "skillHandoff": null,
+    "operation": null,
+    "presentationFamily": null,
+    "declaredOperationId": null,
+    "continuesExecutionId": null,
+    "viewContinuation": null,
+    "originalResponse": null,
+    "viewState": null,
+    "contextVersion": "ctx-1",
+    "blocks": [],
+    "captureRequests": [
+      {
+        "requirementId": "negotiation-shield-attach-inputs",
+        "captureKey": "NEGOTIATION_SHIELD_ATTACH_INPUTS",
+        "classification": "WORKFLOW_INPUT",
+        "state": "UNKNOWN",
+        "title": "Attach a document: Roof replacement quote",
+        "question": "Which document, and what is it for this review?",
+        "helpText": "Only records already shared with your household are listed.",
+        "inputSchema": {
+          "type": "GROUP",
+          "fields": [
+            {
+              "key": "documentType",
+              "label": "What is it?",
+              "required": true,
+              "inputSchema": {
+                "type": "SINGLE_SELECT",
+                "options": [
+                  {
+                    "label": "Contractor quote",
+                    "value": "QUOTE"
+                  },
+                  {
+                    "label": "Invoice",
+                    "value": "INVOICE"
+                  }
+                ]
+              }
+            },
+            {
+              "key": "recordIds",
+              "label": "Document",
+              "required": true,
+              "inputSchema": {
+                "type": "DOCUMENT_MULTI_SELECT",
+                "maxItems": 1,
+                "allowUpload": true,
+                "uploadTarget": "HOME_RECORDS",
+                "options": [
+                  {
+                    "label": "Old roof quote (Other, added Nov 2)",
+                    "value": "rec-old"
+                  }
+                ],
+                "uploadRecord": {
+                  "description": "Workflow document: Roof replacement quote",
+                  "notice": "Uploading adds this file to this home’s shared Home Records immediately. You will review and confirm separately before it is attached to this negotiation review.",
+                  "recordTypeFrom": {
+                    "fieldKey": "documentType",
+                    "byValue": {
+                      "QUOTE": "QUOTE",
+                      "INVOICE": "INVOICE"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "allowNotSure": false,
+        "sensitivity": "STANDARD",
+        "destinationLabel": "Used to prepare this change; nothing is attached until you confirm",
+        "confirmationText": null,
+        "expectedContextVersion": "ctx-1"
+      }
+    ],
+    "clarification": null,
+    "confirmation": null,
+    "correctionCapabilities": {
+      "intent": false,
+      "entity": false,
+      "homeRecord": false,
+      "retryResponse": true,
+      "regenerate": true
+    },
+    "regeneratedFromExecutionId": null,
+    "answerMode": null,
+    "suggestions": [],
+    "suggestedNextActions": [],
+    "createdAt": "2026-12-29T15:00:00.000Z",
+    "updatedAt": "2026-12-29T15:00:05.000Z",
+    "feedback": null,
+    "childExecutions": []
   }
 }

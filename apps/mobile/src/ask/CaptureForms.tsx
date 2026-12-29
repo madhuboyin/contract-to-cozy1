@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { TOUCH, useTheme, type Theme } from '../ui/theme';
@@ -8,6 +10,11 @@ import {
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
 import { Btn, Panel, WorkStatus, type TurnWork } from './Interactions';
+import { nativeMedia } from '../media/nativeMedia';
+import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
+import { api } from '../services';
+import { uploadPlan, uploadRecord, withUploaded } from './recordUpload';
+import { useUploadHome } from './UploadHome';
 
 export interface CaptureCardProps {
   form: CaptureForm;
@@ -80,9 +87,92 @@ function ApproxDate({ label, value, precisions, onChange, theme, disabled }: {
   );
 }
 
-function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem }: {
-  field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
+type DocumentField = CaptureField & { inputSchema: Extract<CaptureField['inputSchema'], { type: 'DOCUMENT_MULTI_SELECT' }> };
+
+/**
+ * A document picker that can also keep a new file (web AttachEvidenceControl, store HOME_RECORDS). The file becomes a
+ * household Home Record as soon as it is uploaded and is selected in the field; the form is still sent as usual.
+ */
+function DocumentUpload({ field, values, current, onChange, onBusy, theme, disabled, onUploaded }: {
+  field: DocumentField; values: Values; current: string[]; onChange(v: string[]): void; onBusy(busy: boolean): void;
+  theme: Theme; disabled?: boolean; onUploaded(option: { value: string; label: string }): void;
 }) {
+  const propertyId = useUploadHome();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  const alive = useRef(true);
+  const running = useRef(false);
+  useEffect(() => () => { alive.current = false; }, []);
+  const plan = uploadPlan(field.inputSchema, field.label, values, current.length);
+  if (!plan) return null;
+  if (!propertyId) return <Text style={[styles.note, { color: theme.muted }]}>Uploading a new document is not available here.</Text>;
+
+  const send = async (file: PickedFile) => {
+    // One upload at a time, checked before any await, so a double tap keeps one file.
+    if (running.current) return;
+    running.current = true;
+    setUploading(true); setError(null); onBusy(true);
+    let prepared: Awaited<ReturnType<typeof prepareUpload>> | null = null;
+    try {
+      prepared = await prepareUpload(file, nativeMedia);
+      // The same prepared bytes go out on a resend, so Home Records recognises them and keeps the file once.
+      const outcome = await uploadRecord(api.homeRecords, propertyId, prepared, plan);
+      if (!alive.current) return;
+      if (outcome.kind === 'failed') { setError(outcome.message); return; }
+      onUploaded({ value: outcome.recordId, label: prepared.name });
+      onChange(withUploaded(current, outcome.recordId, field.inputSchema.maxItems));
+    } catch (caught) {
+      if (alive.current) setError(caught instanceof UploadRejected ? caught.message : 'The file could not be uploaded. Try again.');
+    } finally {
+      running.current = false;
+      if (prepared?.temporary) await nativeMedia.remove(prepared.uri).catch(() => undefined);
+      if (alive.current) setUploading(false);
+      onBusy(false);
+    }
+  };
+  const photo = async (camera: boolean) => {
+    setMenu(false);
+    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) { setError(camera ? 'Allow camera access in Settings to take a photo.' : 'Allow photo access in Settings to choose a photo.'); return; }
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
+    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset) await send({ uri: asset.uri, mimeType: asset.mimeType ?? null, name: asset.fileName ?? null, size: asset.fileSize ?? null });
+  };
+  const pdf = async () => {
+    setMenu(false);
+    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset) await send({ uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null });
+  };
+  const blocked = disabled || uploading || Boolean(plan.blockedReason);
+  return (
+    <View style={styles.gap}>
+      {plan.notice ? <Text style={[styles.note, { color: theme.muted }]}>{plan.notice}</Text> : null}
+      {plan.blockedReason ? <Text style={[styles.note, { color: theme.muted }]}>{plan.blockedReason}</Text> : null}
+      <Btn theme={theme} label={uploading ? 'Uploading…' : plan.label} disabled={blocked} onPress={() => setMenu(m => !m)} />
+      {menu && !blocked ? (
+        <View style={styles.options}>
+          <Choice theme={theme} label="Take a photo" selected={false} onPress={() => void photo(true)} />
+          <Choice theme={theme} label="Choose a photo" selected={false} onPress={() => void photo(false)} />
+          <Choice theme={theme} label="Choose a PDF" selected={false} onPress={() => void pdf()} />
+        </View>
+      ) : null}
+      {error ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
+function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined }: {
+  field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
+  /** The whole form's values (an upload's record type can depend on another answer). */
+  values?: Values;
+  /** True while a document is uploading, so the form is not sent without it. */
+  onBusy?(busy: boolean): void;
+}) {
+  // Files uploaded from this field, shown as choices beside the server's list until the next answer lists them.
+  const [uploaded, setUploaded] = useState<Array<{ value: string; label: string }>>([]);
   const s = field.inputSchema;
   const text = typeof value === 'string' ? value : '';
   let control: React.ReactNode = null;
@@ -106,17 +196,23 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'MULTI_SELECT':
     case 'DOCUMENT_MULTI_SELECT': {
       const current = Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+      const choices = [...s.options, ...uploaded.filter(u => !s.options.some(o => o.value === u.value))];
       control = (
         <View style={styles.gap}>
           <View accessibilityLabel={field.label} style={styles.options}>
-            {s.options.map(o => {
+            {choices.map(o => {
               const selected = current.includes(o.value);
               return <Choice key={o.value} multiple theme={theme} label={o.label} selected={selected} disabled={disabled}
                 onPress={() => onChange(selected ? current.filter(v => v !== o.value) : [...current, o.value].slice(0, s.maxItems))} />;
             })}
           </View>
-          {s.type === 'DOCUMENT_MULTI_SELECT' && s.allowUpload
-            ? <Text style={[styles.note, { color: theme.muted }]}>Uploading a new document here is coming soon to the app.</Text> : null}
+          {s.type === 'DOCUMENT_MULTI_SELECT' ? (
+            <DocumentUpload theme={theme} field={field as DocumentField} values={values} current={current} disabled={disabled}
+              onBusy={onBusy} onChange={onChange} onUploaded={option => setUploaded(list => [...list.filter(u => u.value !== option.value), option])} />
+          ) : null}
+          {s.type === 'DOCUMENT_MULTI_SELECT' && current.length ? (
+            <Text style={[styles.note, { color: theme.muted }]}>{current.length} document{current.length === 1 ? '' : 's'} selected</Text>
+          ) : null}
         </View>
       );
       break;
@@ -187,6 +283,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
   const [values, setValues] = useState<Values>(form.initial);
   const [consent, setConsent] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const [uploading, setUploading] = useState(0);
   const busy = work?.state === 'working' || work?.state === 'pending';
   const fields = activeFields(form.fields, values);
   const problems = formProblems(form.fields, values, request.allowNotSure);
@@ -195,14 +292,15 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
   const submit = (answer: Record<string, unknown>) => onAct('captures', captureBody(request, answer, consentNeeded ? consent : undefined));
   const save = () => {
     setAttempted(true);
-    if (busy || missing || (consentNeeded && !consent)) return;
+    if (busy || uploading > 0 || missing || (consentNeeded && !consent)) return;
     submit(buildAnswer(form, values));
   };
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
   const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
   const control = (field: CaptureField) => (
     <FieldControl key={field.key} field={field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
-      problem={shownProblem(field.key)} onChange={v => setValues(c => ({ ...c, [field.key]: v }))} />
+      problem={shownProblem(field.key)} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
+      values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />
   );
   const grouped = form.kind === 'fields' && form.groups.length > 0;
   const inGroups = new Set(grouped ? form.groups.flatMap(g => g.fieldKeys) : []);
@@ -242,7 +340,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
       {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
       <View style={styles.row}>
-        <Btn theme={theme} kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
+        <Btn theme={theme} kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
         {request.skippable ? (
           <Btn theme={theme} label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
             onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />

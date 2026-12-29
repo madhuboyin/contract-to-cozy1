@@ -105,6 +105,11 @@ export function createEndpoints(http: Http) {
       uploadAttachment: (form: FormData) =>
         http.request<{ id: string; fileName: string }>('/api/ask/attachments', { method: 'POST', form }),
     },
+    /** Home Records (homeRecords.routes): a file kept as a household record. The server refuses an identical file and names the existing record. */
+    homeRecords: {
+      create: (propertyId: string, form: FormData) =>
+        http.request<{ record: { id: string; title: string } }>(`/api/properties/${enc(propertyId)}/records`, { method: 'POST', form }),
+    },
     intake: {
       config: () => get<IntakeConfig>('/api/ask/intake/config'),
       view: (propertyId: string, recordId: string) =>
