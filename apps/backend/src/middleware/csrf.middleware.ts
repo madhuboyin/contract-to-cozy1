@@ -25,6 +25,9 @@ import { doubleCsrf } from 'csrf-csrf';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const csrfExemptAuthPaths = new Set([
+  '/auth/mobile/login',
+  '/auth/mobile/mfa/challenge',
+  '/auth/mobile/mfa/challenge/recovery',
   '/auth/login',
   '/auth/register',
   '/auth/forgot-password',

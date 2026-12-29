@@ -17,6 +17,7 @@ export enum UserStatus {
 
 // Authenticated user (attached to request after JWT verification)
 export interface AuthUser {
+  mobileSessionId?: string;
   userId: string;
   email: string;
   role: UserRole;

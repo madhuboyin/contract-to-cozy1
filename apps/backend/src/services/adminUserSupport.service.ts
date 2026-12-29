@@ -157,7 +157,7 @@ export async function revokeUserSessions(input: RevokeSessionsInput, ctx: Action
   const result = await prisma.$transaction(async (tx) => {
     const revoked = await tx.refreshTokenSession.updateMany({
       where: { userId: input.userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: new Date(), previousTokenHash: null, retryCiphertext: null, retryKeyVersion: null, retryExpiresAt: null },
     });
     await tx.user.update({
       where: { id: input.userId },
@@ -236,7 +236,7 @@ export async function changeUserStatus(input: ChangeUserStatusInput, ctx: Action
     if (leavingActive) {
       await tx.refreshTokenSession.updateMany({
         where: { userId: input.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: new Date(), previousTokenHash: null, retryCiphertext: null, retryKeyVersion: null, retryExpiresAt: null },
       });
       await deactivateProviderFootprint(tx, input.userId);
     }

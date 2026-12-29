@@ -482,3 +482,16 @@ export const ocrRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Distinct buckets preserve existing browser and Swift counters.
+export function mobileAuthLimiter(scope: string, identity?: (req: Request) => string): RequestHandler {
+  const { windowMs, maxRequests } = authConfig.rateLimit;
+  return rateLimit({
+    windowMs, max: maxRequests,
+    keyGenerator: identity
+      ? req => hashTokenForRateLimit(identity(req))
+      : req => ipKeyGenerator(req.ip ?? req.socket?.remoteAddress ?? 'unknown'),
+    store: new RedisRateLimitStore('mobile-auth-' + scope, windowMs),
+    message: apiRateLimitMessage, standardHeaders: true, legacyHeaders: false,
+  });
+}

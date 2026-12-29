@@ -7,6 +7,7 @@ import { jwtConfig } from '../config/jwt.config';
 type TokenType = 'access' | 'refresh';
 
 export interface JWTPayload {
+  sessionId?: string;
   userId: string;
   email: string;
   role: string;
@@ -32,7 +33,7 @@ export interface TokenPair {
 interface PurposeTokenPayload extends jwt.JwtPayload {
   userId: string;
   email: string;
-  purpose: 'email_verification' | 'password_reset' | 'mfa_challenge';
+  purpose: 'email_verification' | 'password_reset' | 'mfa_challenge' | 'mobile_mfa_challenge';
   role?: string;
 }
 
@@ -68,7 +69,10 @@ const parseAccessPayload = (decoded: string | jwt.JwtPayload): JWTPayload => {
     throw new Error('Invalid token type');
   }
 
-  return parseBaseAuthPayload(payload);
+  const base = parseBaseAuthPayload(payload);
+  if (payload.sessionId === undefined) return base;
+  if (typeof payload.sessionId !== 'string' || !payload.sessionId) throw new Error('Invalid session');
+  return { ...base, sessionId: payload.sessionId };
 };
 
 const parseRefreshPayload = (decoded: string | jwt.JwtPayload): RefreshTokenPayload => {
@@ -130,6 +134,10 @@ const verifyPurposeToken = (
 /**
  * Generate access token (FIXED to use ENV variable for signing)
  */
+export const generateMobileAccessToken = (payload: JWTPayload, sessionId: string): string =>
+  jwt.sign({ ...buildBaseClaims(payload), sessionId, tokenType: 'access' }, jwtConfig.accessToken.secret,
+    { expiresIn: jwtConfig.accessToken.expiresIn } as jwt.SignOptions);
+
 export const generateAccessToken = (payload: JWTPayload): string => {
   return jwt.sign(
     { ...buildBaseClaims(payload), tokenType: 'access' as TokenType },
@@ -143,12 +151,13 @@ export const generateAccessToken = (payload: JWTPayload): string => {
 /**
  * Generate refresh token (FIXED to use ENV variable for signing)
  */
-export const generateRefreshToken = (payload: JWTPayload, refreshSessionId: string): string => {
+export const generateRefreshToken = (payload: JWTPayload, refreshSessionId: string, mobile = false): string => {
   return jwt.sign(
     {
       ...buildBaseClaims(payload),
       tokenType: 'refresh' as TokenType,
       sessionId: refreshSessionId,
+      ...(mobile ? { mobile: true } : {}),
       jti: randomUUID(),
     },
     jwtConfig.refreshToken.secret,
@@ -183,9 +192,10 @@ export const verifyAccessToken = (token: string): JWTPayload => {
 /**
  * Verify refresh token (FIXED to use ENV variable for verification)
  */
-export const verifyRefreshToken = (token: string): RefreshTokenPayload => {
+export const verifyRefreshToken = (token: string, mobile = false): RefreshTokenPayload => {
   try {
     const decoded = jwt.verify(token, jwtConfig.refreshToken.secret);
+    if (typeof decoded === 'string' || (decoded.mobile === true) !== mobile) throw new Error('Wrong session family');
     return parseRefreshPayload(decoded);
   } catch (error) {
     throw new Error('Invalid or expired refresh token');
@@ -255,10 +265,12 @@ export const decodeToken = (token: string): jwt.JwtPayload | string | null => {
 export const generateMfaChallengeToken = (
   userId: string,
   email: string,
-  role: string
+  role: string,
+  mobileVersion?: number
 ): string => {
   return jwt.sign(
-    { userId, email, role, purpose: 'mfa_challenge' },
+    { userId, email, role, purpose: mobileVersion === undefined ? 'mfa_challenge' : 'mobile_mfa_challenge',
+      ...(mobileVersion === undefined ? {} : { tokenVersion: mobileVersion }) },
     jwtConfig.mfaChallengeToken.secret,
     { expiresIn: jwtConfig.mfaChallengeToken.expiresIn } as jwt.SignOptions
   );
@@ -268,22 +280,23 @@ export const generateMfaChallengeToken = (
  * Verify an MFA challenge token and return its payload.
  */
 export const verifyMfaChallengeToken = (
-  token: string
-): { userId: string; email: string; role: string } => {
+  token: string, mobile = false
+): { userId: string; email: string; role: string; tokenVersion?: number } => {
   try {
     const decoded = jwt.verify(token, jwtConfig.mfaChallengeToken.secret);
     if (typeof decoded === 'string') throw new Error('Invalid payload');
 
     const payload = decoded as PurposeTokenPayload;
     if (
-      payload.purpose !== 'mfa_challenge' ||
+      payload.purpose !== (mobile ? 'mobile_mfa_challenge' : 'mfa_challenge') ||
+      (mobile && typeof payload.tokenVersion !== 'number') ||
       typeof payload.userId !== 'string' ||
       typeof payload.email  !== 'string' ||
       typeof payload.role   !== 'string'
     ) {
       throw new Error('Invalid token purpose');
     }
-    return { userId: payload.userId, email: payload.email, role: payload.role };
+    return { userId: payload.userId, email: payload.email, role: payload.role, ...(mobile ? { tokenVersion: payload.tokenVersion } : {}) };
   } catch {
     throw new Error('Invalid or expired MFA challenge token');
   }

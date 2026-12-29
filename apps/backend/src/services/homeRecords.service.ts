@@ -519,7 +519,7 @@ export class HomeRecordsService {
     return { recordId: staged.recordId, versionId: staged.versionId };
   }
 
-  async create(input: CreateRecordInput) {
+  async create(input: CreateRecordInput, reservedId?: string) {
     assertVisibilitySelectable(input.visibility);
     const checksum = sha256(input.file.buffer);
     const duplicate = await prisma.propertyRecordVersion.findFirst({
@@ -542,7 +542,7 @@ export class HomeRecordsService {
 
     const possibleVersionOf = await this.findPossibleVersionMatch(input.propertyId, input.title, input.recordType, input.role);
 
-    const recordId = randomUUID();
+    const recordId = reservedId ?? randomUUID();
     const versionId = randomUUID();
     const key = storageKey({
       propertyId: input.propertyId,

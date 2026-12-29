@@ -61,7 +61,8 @@
     "report:service-price-benchmarks": "ts-node src/scripts/reportServicePriceBenchmarkHealth.ts",
     "backfill:property-activation": "ts-node scripts/backfill-property-activation.ts",
     "repair:duplicate-major-appliance-work": "ts-node scripts/repair-duplicate-major-appliance-work.ts",
-    "bootstrap:admin-capabilities": "ts-node scripts/adminCapabilityBootstrap.ts"
+    "bootstrap:admin-capabilities": "ts-node scripts/adminCapabilityBootstrap.ts",
+    "mobile:contracts": "ts-node --project tsconfig.json --transpile-only ../../scripts/sync-ask-contracts.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

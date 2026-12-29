@@ -35,6 +35,8 @@ import './productFramework/capabilities/canonicalCapabilityRegistry';
 import { swaggerSpec } from './config/swagger.config';
 
 // Import routes
+import mobileAuthRoutes from './routes/mobileAuth.routes';
+import { purgeExpiredRetries } from './services/mobileSession.service';
 import authRoutes from './routes/auth.routes';
 import providerRoutes from './routes/provider.routes';
 import bookingRoutes from './routes/booking.routes';
@@ -612,6 +614,12 @@ app.get('/', (req: Request, res: Response) => {
 // as x-csrf-token on all subsequent mutating (non-Bearer) requests.
 app.get('/api/csrf-token', getCsrfToken);
 
+app.use('/api/auth/mobile', mobileAuthRoutes);
+if (process.env.MOBILE_RETRY_ACTIVE_VERSION) {
+  setInterval(() => {
+    purgeExpiredRetries().catch(() => logger.warn('Mobile retry cleanup failed'));
+  }, 60_000).unref();
+}
 app.use('/api/auth', authRoutes);
 // Keep the router-wide MFA limiter scoped to MFA endpoints. Mounting this
 // router at /api would apply its 20-per-15-minute auth limiter to every API

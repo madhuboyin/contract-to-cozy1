@@ -9,6 +9,14 @@ import { securityAuthDenialsTotal } from '../lib/metrics';
 import { getAccessTokenFromRequest } from '../utils/authCookies.util';
 import { isEmailVerificationDisabled } from '../config/appConfig';
 
+async function verifyMobileSession(userId: string, role: string, id: string) {
+  const active = await prisma.refreshTokenSession.findFirst({
+    where: { id, userId, clientType: 'MOBILE_NATIVE', revokedAt: null, expiresAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  if (!active || role !== 'HOMEOWNER') throw new Error('Inactive native session');
+}
+
 // NOTE: AuthRequest type is defined in '../types/auth.types' and is assumed
 // to have been updated to include homeownerProfile and providerProfile on req.user.
 
@@ -133,7 +141,12 @@ async function _authenticate(
       return;
     }
 
+    if (decoded.sessionId) {
+      if (!req.headers.authorization?.startsWith('Bearer ')) throw new Error('Mobile Bearer required');
+      await verifyMobileSession(user.id, user.role, decoded.sessionId);
+    }
     req.user = {
+      ...(decoded.sessionId ? { mobileSessionId: decoded.sessionId } : {}),
       userId: user.id,
       email: user.email,
       role: user.role as UserRole,
@@ -372,7 +385,9 @@ export const optionalAuth = async (
     });
 
     if (user && user.status === 'ACTIVE' && (decoded.tokenVersion ?? 0) === user.tokenVersion) {
+      if (decoded.sessionId) await verifyMobileSession(user.id, user.role, decoded.sessionId);
       req.user = {
+        ...(decoded.sessionId ? { mobileSessionId: decoded.sessionId } : {}),
         userId: user.id,
         email: user.email,
         role: user.role as UserRole,

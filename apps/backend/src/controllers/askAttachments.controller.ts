@@ -12,7 +12,7 @@ export async function postAskAttachment(req: AuthRequest, res: Response, next: N
     const file = (req as AuthRequest & { file?: { originalname: string; mimetype: string; buffer: Buffer } }).file;
     if (!file) throw new APIError('Choose a file to add.', 400, 'ATTACHMENT_FILE_REQUIRED');
     const b = (req.body ?? {}) as Record<string, unknown>;
-    const view = await attachmentService.upload(userId, { scopeKind: String(b.scopeKind ?? ''), scopeId: String(b.scopeId ?? ''), sessionId: typeof b.sessionId === 'string' ? b.sessionId : null, file });
+    const view = await attachmentService.upload(userId, { reservedId: res.locals?.mobileUploadId, scopeKind: String(b.scopeKind ?? ''), scopeId: String(b.scopeId ?? ''), sessionId: typeof b.sessionId === 'string' ? b.sessionId : null, file });
     return res.status(201).json({ success: true, data: view });
   } catch (error) { return next(error); }
 }

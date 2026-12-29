@@ -133,7 +133,7 @@ test('the real recordSuggestedActionDismissal still refuses NOT_RELEVANT without
 
 test('route and controller: registered under the execution, 401 without a user, 400 for a bad body or action id, and the error mapping', async () => {
   const routes = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/routes/ask.routes.ts'), 'utf8');
-  assert.match(routes, /router\.post\('\/ask\/executions\/:executionId\/suggested-actions\/:actionId\/dismiss', postDismissSuggestedAction\)/);
+  assert.match(routes, /router\.post\('\/ask\/executions\/:executionId\/suggested-actions\/:actionId\/dismiss', recoverAsk\('execution'\), postDismissSuggestedAction\)/);
   const { postDismissSuggestedAction } = require('../../src/controllers/ask.controller.ts');
   const res = () => { const r = { statusCode: null, body: null, status(c) { r.statusCode = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
   let r = res(); await postDismissSuggestedAction({ body: { reason: 'NOT_NOW' }, params: { executionId: 'e1', actionId: 'v1.AAAAAAAAAAAAAAAAAAAA' } }, r, () => {});

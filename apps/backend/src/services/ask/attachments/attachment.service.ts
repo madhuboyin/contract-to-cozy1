@@ -66,7 +66,7 @@ async function authorizeScope(userId: string, scopeKind: string, scopeId: string
 }
 
 export const attachmentService = {
-  async upload(userId: string, input: { scopeKind: string; scopeId: string; sessionId?: string | null; file: { originalname: string; mimetype: string; buffer: Buffer } }, deps: AttachmentDeps = {}): Promise<AttachmentView> {
+  async upload(userId: string, input: { reservedId?: string; scopeKind: string; scopeId: string; sessionId?: string | null; file: { originalname: string; mimetype: string; buffer: Buffer } }, deps: AttachmentDeps = {}): Promise<AttachmentView> {
     const now = (deps.now ?? (() => new Date()))();
     const owner = await authorizeScope(userId, input.scopeKind, input.scopeId, deps);
     const checked = validateAttachment({ declaredMimeType: input.file.mimetype, bytes: input.file.buffer, canConvertHeic: deps.canConvertHeic === true });
@@ -125,6 +125,7 @@ export const attachmentService = {
     const sha256 = createHash('sha256').update(input.file.buffer).digest('hex');
     const created = await prisma.askChatAttachment.create({
       data: {
+        ...(input.reservedId ? { id: input.reservedId } : {}),
         userId, scopeKind: owner.scopeKind, scopeId: owner.scopeId, sessionId, state: 'UPLOADING', declaredMimeType: input.file.mimetype, detectedMimeType: checked.type,
         originalFileName: input.file.originalname.slice(0, 200), sizeBytes: input.file.buffer.length, sha256, uploadedAt: now,
         deleteAfter: deleteAfter({ state: 'UPLOADING', uploadedAt: now }),

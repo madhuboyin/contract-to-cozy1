@@ -2624,7 +2624,31 @@ model User {
   @@map("users")
 }
 
+// Immutable request binding. Never store prompts, uploaded bytes or response content.
+model MobileAskOperation {
+  userId String
+  operationId String
+  propertyId String?
+  route String
+  fingerprint String
+  revisionClaim String? @unique
+  targetId String?
+  resultId String?
+  state String @default("PENDING")
+  httpStatus Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@id([userId, operationId])
+  @@map("mobile_ask_operations")
+}
+
 model RefreshTokenSession {
+  clientType String?
+  previousTokenHash String?
+  retryCiphertext String?
+  retryKeyVersion String?
+  retryExpiresAt DateTime?
+  @@index([retryExpiresAt])
   id        String    @id @default(uuid())
   userId    String
   tokenHash String

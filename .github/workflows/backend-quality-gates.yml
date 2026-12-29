@@ -53,6 +53,9 @@ jobs:
       - name: Generate Prisma Client
         run: npm run prisma:generate
 
+      - name: Check mobile Ask contracts and web compatibility baseline
+        run: npm run mobile:contracts -- --check
+
       - name: Rehearse additive closure migrations
         run: |
           PGPASSWORD=postgres createdb -h 127.0.0.1 -U postgres contract_to_cozy_migration_rehearsal

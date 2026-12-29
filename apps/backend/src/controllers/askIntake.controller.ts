@@ -48,7 +48,7 @@ export function getAskIntakeConfigHandler(_req: CustomRequest, res: Response) {
 export async function postAskIntakeFile(req: CustomRequest, res: Response, next: NextFunction) {
   try {
     if (!req.file) return badRequest(res, 'Choose a file to add.');
-    return res.status(201).json({ success: true, data: await stageAskIntakeFile(context(req), req.file, { sensitivity: typeof req.body?.sensitivity === 'string' ? req.body.sensitivity : undefined }) });
+    return res.status(201).json({ success: true, data: await stageAskIntakeFile(context(req), req.file, { reservedId: res.locals?.mobileUploadId, sensitivity: typeof req.body?.sensitivity === 'string' ? req.body.sensitivity : undefined }) });
   } catch (error) { return next(error); }
 }
 

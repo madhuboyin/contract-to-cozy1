@@ -193,6 +193,10 @@ export const deactivateAccount = async (req: AuthRequest, res: Response) => {
         },
       });
 
+      await tx.refreshTokenSession.updateMany({
+        where: { userId, clientType: 'MOBILE_NATIVE', revokedAt: null },
+        data: { revokedAt: new Date(), previousTokenHash: null, retryCiphertext: null, retryKeyVersion: null, retryExpiresAt: null },
+      });
       await deactivateProviderFootprint(tx, userId);
     });
 
@@ -238,7 +242,12 @@ export const deleteAccount = async (req: AuthRequest, res: Response) => {
       // Phase 2 agent runtime (IPD-003): account deletion only anonymizes the
       // User row, so a User FK cascade never fires — erase these explicitly.
       await eraseAgentRuntimeForUser(tx, userId);
+      await tx.mobileAskOperation.deleteMany({ where: { userId } });
 
+      await tx.refreshTokenSession.updateMany({
+        where: { userId, clientType: 'MOBILE_NATIVE', revokedAt: null },
+        data: { revokedAt: new Date(), previousTokenHash: null, retryCiphertext: null, retryKeyVersion: null, retryExpiresAt: null },
+      });
       await deactivateProviderFootprint(tx, userId);
 
       await tx.address.deleteMany({

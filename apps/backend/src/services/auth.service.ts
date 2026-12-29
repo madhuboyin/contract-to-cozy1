@@ -308,7 +308,7 @@ export class AuthService {
   /**
    * Login user
    */
-  async login(data: LoginInput): Promise<({ accessToken: string; refreshToken: string; user: UserResponse }) | MfaChallengeResponse> {
+  async login(data: LoginInput, mobile = false): Promise<({ accessToken: string; refreshToken: string; user: UserResponse }) | MfaChallengeResponse> {
     // Find user by email and include MFA state.
     let user = await prisma.user.findUnique({
       where: { email: data.email },
@@ -356,16 +356,20 @@ export class AuthService {
       });
     }
 
+    if (mobile && (user.role !== 'HOMEOWNER' || user.status !== 'ACTIVE')) {
+      throw new APIError('Active homeowner required', 403, 'HOMEOWNER_REQUIRED');
+    }
     // MFA gate: if the user has TOTP configured, issue a short-lived challenge
     // token instead of full access/refresh tokens. The client must POST this
     // token + a TOTP code to /api/auth/mfa/challenge to obtain real tokens.
     if (user.mfaEnabled) {
-      const mfaToken = generateMfaChallengeToken(user.id, user.email, user.role);
+      const mfaToken = generateMfaChallengeToken(user.id, user.email, user.role, mobile ? user.tokenVersion : undefined);
       return { mfaRequired: true, mfaToken };
     }
 
     // Generate access and refresh tokens
-    const { accessToken, refreshToken } = await this.issueAuthTokens({
+    const issue = mobile ? (await import('./mobileSession.service')).createMobileSession : this.issueAuthTokens;
+    const { accessToken, refreshToken } = await issue({
       userId: user.id,
       email: user.email,
       role: user.role,
@@ -580,7 +584,7 @@ export class AuthService {
       });
       await tx.refreshTokenSession.updateMany({
         where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: new Date(), previousTokenHash: null, retryCiphertext: null, retryKeyVersion: null, retryExpiresAt: null },
       });
     });
 
@@ -612,7 +616,7 @@ export class AuthService {
       });
       await tx.refreshTokenSession.updateMany({
         where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: new Date(), previousTokenHash: null, retryCiphertext: null, retryKeyVersion: null, retryExpiresAt: null },
       });
     });
 

@@ -206,7 +206,7 @@ export async function getAskIntake(ctx: AskIntakeContext, recordId: string): Pro
 }
 
 /** FR-INPUT-002: keep the original as a Home Record before anything is read. The upload itself has already passed the route's content validation. */
-export async function stageAskIntakeFile(ctx: AskIntakeContext, file: { buffer: Buffer; originalname: string; mimetype: string; size: number }, options: { sensitivity?: string }): Promise<AskIntakeView> {
+export async function stageAskIntakeFile(ctx: AskIntakeContext, file: { buffer: Buffer; originalname: string; mimetype: string; size: number }, options: { reservedId?: string; sensitivity?: string }): Promise<AskIntakeView> {
   if (!(ASK_INTAKE_ACCEPTED_TYPES as readonly string[]).includes(file.mimetype)) throw invalid('Choose a PDF, JPEG, PNG or WEBP file.', 'ASK_INTAKE_TYPE_UNSUPPORTED');
   if (file.size > ASK_INTAKE_MAX_BYTES) throw invalid('That file is larger than 10MB.', 'ASK_INTAKE_TOO_LARGE');
   const sensitivity = (options.sensitivity ?? 'STANDARD') as AskIntakeSensitivity;
@@ -216,7 +216,7 @@ export async function stageAskIntakeFile(ctx: AskIntakeContext, file: { buffer: 
     propertyId: ctx.propertyId, role: ctx.role, userId: ctx.userId, file, title, recordType: 'OTHER', sensitivity, visibility: 'HOUSEHOLD',
     // The dialog says nothing is sent to an AI service until the person agrees; full text is extracted in analyzeAskIntake after that.
     deferTextExtraction: true,
-  });
+  }, options.reservedId);
   return getAskIntake(ctx, record.id);
 }
 

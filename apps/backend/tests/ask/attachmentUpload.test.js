@@ -84,7 +84,8 @@ test('deterministic content-threat checks run even without an antivirus engine a
   const f = fake(); let scans = 0;
   const eicar = Buffer.from('%PDF-1.4\nX5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*');
   const activePdf = Buffer.from('%PDF-1.4\n1 0 obj << /OpenAction 2 0 R /JavaScript (alert) >> endobj');
-  const embeddedExecutable = Buffer.concat([JPG, Buffer.from('ordinary image bytes'), Buffer.from([0x4d, 0x5a])]);
+  // Appended content begins after JPEG EOI. Compressed bytes before EOI may legitimately contain MZ.
+  const embeddedExecutable = Buffer.concat([JPG, Buffer.from('ordinary image bytes'), Buffer.from([0xff, 0xd9, 0x4d, 0x5a])]);
   const noAv = { scan: async () => { scans += 1; return { status: 'UNSCANNED' }; } };
   try {
     for (const unsafe of [
@@ -208,9 +209,9 @@ test('(STATIC) routes, session deletion and the worker job are wired to the real
   const fs = require('node:fs'); const path = require('node:path');
   const read = (p) => fs.readFileSync(path.join(__dirname, '../..', p), 'utf8');
   const routes = read('src/routes/ask.routes.ts');
-  assert.match(routes, /router\.post\('\/ask\/attachments', uploadRateLimiter, attachmentUpload\.single\('file'\), postAskAttachment\)/);
+  assert.match(routes, /router\.post\('\/ask\/attachments', uploadRateLimiter, attachmentUpload\.single\('file'\), recoverAsk\('attachment'\), postAskAttachment\)/);
   assert.match(routes, /router\.delete\('\/ask\/attachments\/:attachmentId'/);
-  assert.match(routes, /router\.post\('\/ask\/attachments\/:attachmentId\/promote', promoteAskAttachment\)/);
+  assert.match(routes, /router\.post\('\/ask\/attachments\/:attachmentId\/promote', recoverAsk\('attachment'\), promoteAskAttachment\)/);
   assert.match(read('src/services/ask/askRetention.service.ts'), /deleteSessionAttachments\(\{ store: prismaAttachmentSweepStore, storage: s3AttachmentObjectStore, userId, sessionId \}\)/);
   assert.match(read('../workers/src/jobs/cleanupAskAttachments.job.ts'), /storage: AttachmentDerivedStorage = s3AttachmentObjectStore/);
   const uploadController = read('src/controllers/askAttachments.controller.ts').split('export async function promoteAskAttachment')[0].split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');

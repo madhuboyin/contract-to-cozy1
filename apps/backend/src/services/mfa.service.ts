@@ -209,15 +209,15 @@ export class MfaService {
    */
   async verifyChallenge(
     mfaToken: string,
-    code: string
+    code: string, mobile = false
   ): Promise<TokenPair> {
     const MFA_MAX_FAILURES = 5;
     const MFA_LOCKOUT_TTL = 900; // 15 minutes in seconds
 
     // --- 1. Validate the short-lived MFA challenge token --------------------
-    let challengePayload: { userId: string; email: string; role: string };
+    let challengePayload: ReturnType<typeof verifyMfaChallengeToken>;
     try {
-      challengePayload = verifyMfaChallengeToken(mfaToken);
+      challengePayload = verifyMfaChallengeToken(mfaToken, mobile);
     } catch {
       this.recordMfaFailure('challenge_totp', 'invalid_or_expired_challenge_token');
       throw new APIError('Invalid or expired MFA challenge token', 401, 'INVALID_MFA_TOKEN');
@@ -241,6 +241,9 @@ export class MfaService {
 
     // --- 3. Load user and verify account status -----------------------------
     const user = await this.loadMfaUserForChallenge(userId);
+    if (mobile && user.tokenVersion !== challengePayload.tokenVersion) {
+      throw new APIError('Expired challenge', 401, 'INVALID_MFA_TOKEN');
+    }
 
     // --- 4. Verify TOTP code ------------------------------------------------
     if (!verifyTotpCode(user.mfaSecret, code)) {
@@ -275,6 +278,10 @@ export class MfaService {
     await redis.del(lockoutKey);
     auditLog('MFA_CHALLENGE_SUCCESS', userId, {});
 
+    if (mobile) {
+      const { createMobileSession } = await import('./mobileSession.service');
+      return createMobileSession({ userId, email, role, tokenVersion: user.tokenVersion, mfaEnabled: true, mfaVerified: true });
+    }
     return this.issueVerifiedSessionTokens({
       userId,
       email,
@@ -289,11 +296,11 @@ export class MfaService {
    */
   async verifyRecoveryChallenge(
     mfaToken: string,
-    recoveryCode: string
+    recoveryCode: string, mobile = false
   ): Promise<TokenPair> {
-    let challengePayload: { userId: string; email: string; role: string };
+    let challengePayload: ReturnType<typeof verifyMfaChallengeToken>;
     try {
-      challengePayload = verifyMfaChallengeToken(mfaToken);
+      challengePayload = verifyMfaChallengeToken(mfaToken, mobile);
     } catch {
       this.recordMfaFailure('challenge_recovery', 'invalid_or_expired_challenge_token');
       throw new APIError('Invalid or expired MFA challenge token', 401, 'INVALID_MFA_TOKEN');
@@ -301,7 +308,26 @@ export class MfaService {
 
     const { userId, email, role } = challengePayload;
     const user = await this.loadMfaUserForChallenge(userId);
+    if (mobile && user.tokenVersion !== challengePayload.tokenVersion) {
+      throw new APIError('Expired challenge', 401, 'INVALID_MFA_TOKEN');
+    }
     const hashedCode = hashRecoveryCode(recoveryCode);
+    if (mobile) {
+      const { createMobileSession } = await import('./mobileSession.service');
+      try {
+        const pair = await createMobileSession({
+          userId, email, role, tokenVersion: user.tokenVersion, mfaEnabled: true, mfaVerified: true,
+        }, hashedCode);
+        auditLog('MFA_RECOVERY_CHALLENGE_SUCCESS', userId, { mobile: true });
+        return pair;
+      } catch (error) {
+        if (error instanceof APIError && error.code === 'INVALID_RECOVERY_CODE') {
+          auditLog('MFA_RECOVERY_CHALLENGE_FAILED', userId, { reason: 'invalid_recovery_code' });
+          this.recordMfaFailure('challenge_recovery', 'invalid_recovery_code');
+        }
+        throw error;
+      }
+    }
 
     const consumeResult = await prisma.mfaRecoveryCode.updateMany({
       where: {
