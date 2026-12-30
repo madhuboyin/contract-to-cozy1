@@ -148,7 +148,7 @@ export function buildAllPropertyHomeActionSection(
         meta: [
           property.label,
           action.priority === 'NOW' ? 'Now' : action.priority === 'SOON' ? 'Soon' : action.priority === 'PLAN' ? 'Plan' : 'Consider',
-          action.timing.dueAt ? `Due ${humanDate(new Date(action.timing.dueAt))}` : action.timing.rationale,
+          action.timing.dueAt ? dueText(action.timing.dueAt, (value) => humanDate(value) ?? '') : action.timing.rationale,
           `${action.confidence.label.toLowerCase()} confidence`,
         ].filter((value): value is string => Boolean(value)),
         status: action.state,
@@ -220,6 +220,12 @@ const HOME_ACTION_PRODUCER_LABELS: Record<string, string> = {
   PERSONALIZATION: 'personalized recommendation',
 };
 
+/** A date already gone by is "Was due", never "Due": the day itself still counts as due. */
+export function dueText(dueAt: string | Date, formatDate: (value: Date) => string, now = new Date()): string {
+  const due = new Date(dueAt);
+  return `${due.toISOString().slice(0, 10) < now.toISOString().slice(0, 10) ? 'Was due' : 'Due'} ${formatDate(due)}`;
+}
+
 export function formatUnavailableHomeActionProducers(unavailableProducers: readonly string[]): string {
   return unavailableProducers.map((producer) => HOME_ACTION_PRODUCER_LABELS[producer] ?? producer.toLowerCase()).join(' and ');
 }
@@ -230,7 +236,7 @@ export function homeActionShelfFacts(action: {
   priority: string;
   timing: { dueAt?: string | Date | null; rationale?: string | null };
 }, formatDate: (value: Date) => string): { tone: 'DEFAULT' | 'CAUTION'; timingLabel: string | null } {
-  const raw = action.timing.dueAt ? `Due ${formatDate(new Date(action.timing.dueAt))}` : action.timing.rationale?.trim() || null;
+  const raw = action.timing.dueAt ? dueText(action.timing.dueAt, formatDate) : action.timing.rationale?.trim() || null;
   const timingLabel = raw && raw.length > 80 ? `${raw.slice(0, 79).trimEnd()}…` : raw;
   return { tone: action.priority === 'NOW' ? 'CAUTION' : 'DEFAULT', timingLabel };
 }
@@ -501,11 +507,14 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
   // Applying the dashboard's default cap here discarded valid lower-ranked
   // actions before the Ask renderer could disclose them, most visibly weather
   // preparation when three other actions ranked ahead of it.
-  const dashboardSections = dashboardSection
+  // "Now or soon" is the same actions the Now and Soon filters count, so every surface states one number.
+  const dashboardSections = dashboardSection === 'planAhead'
     ? projectHomeActionDashboardSections(visibleFeedActions, MAX_RESULT_ITEMS)
     : null;
-  const matchingActions = dashboardSection && dashboardSections
-    ? dashboardSectionRepresentativeActions(visibleFeedActions, dashboardSections[dashboardSection])
+  const matchingActions = dashboardSections
+    ? dashboardSectionRepresentativeActions(visibleFeedActions, dashboardSections.planAhead)
+    : dashboardSection === 'attention'
+    ? visibleFeedActions.filter((action) => action.priority === 'NOW' || action.priority === 'SOON')
     : (priorityFilter
       ? visibleFeedActions.filter((action) => priorityFilter.includes(action.priority))
       : visibleFeedActions);
@@ -536,7 +545,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
       ?? (filteredEmpty
         ? `You have ${feed.actions.length} active action${feed.actions.length === 1 ? '' : 's'}, but none match this timing filter.`
         : dashboardSection
-          ? `These are the same ${dashboardSection === 'attention' ? 'What needs attention' : 'Plan ahead'} items shown on your Home dashboard.`
+          ? dashboardSection === 'attention' ? 'Everything to handle now or soon, most urgent first.' : 'These are the same Plan ahead items shown on your Home dashboard.'
           : `Most urgent first. ${visibleBuckets.NOW.length} need attention now, ${visibleBuckets.SOON.length} are due soon, ${visibleBuckets.PLAN.length} are for planning, and ${visibleBuckets.CONSIDER.length} are optional considerations.`),
     tone: empty?.tone ?? (feed.diagnostics.unavailableProducers.length > 0 || selectedActions.some((action) => action.priority === 'NOW') ? 'CAUTION' : 'DEFAULT'),
     headline: empty?.title
@@ -545,7 +554,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
         : selectedActions.length === 1
           ? selectedActions[0].presentation?.headline ?? selectedActions[0].recommendedAction
           : dashboardSection === 'attention'
-            ? `${matchingActions.length} ${matchingActions.length === 1 ? 'action needs' : 'actions need'} attention now or soon.`
+            ? `${matchingActions.length} ${matchingActions.length === 1 ? 'action needs' : 'actions need'} attention now or soon${matchingActions.length > selectedActions.length ? `; the top ${selectedActions.length} are shown` : ''}.`
             : dashboardSection === 'planAhead'
               ? `${matchingActions.length} ${matchingActions.length === 1 ? 'action is' : 'actions are'} worth planning ahead for.`
               : matchingActions.length > selectedActions.length
@@ -634,7 +643,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
             description: action.presentation?.summary ?? action.whyItMatters,
             meta: [
               action.presentation?.eyebrow,
-              action.timing.dueAt ? `Due ${humanDate(new Date(action.timing.dueAt))}` : action.timing.rationale,
+              action.timing.dueAt ? dueText(action.timing.dueAt, (value) => humanDate(value) ?? '') : action.timing.rationale,
               `${action.confidence.label.toLowerCase()} confidence`,
               action.source.kind.toLowerCase().replace(/_/g, ' '),
               action.workItem ? `Work ${action.workItem.state.toLowerCase().replace(/_/g, ' ')}` : null,

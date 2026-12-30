@@ -16,6 +16,7 @@ import {
 import { amortizeYears, computeMonthlyPayment } from '../services/tools/mortgageMath';
 import { projectValueAtYear } from './tools/financialProjectionMath';
 import {
+  confidenceWithMissingCosts,
   ownershipCostConsumerProjectionService,
   type OwnershipCostConsumerProjection,
 } from './ownershipCosts/ownershipCostConsumerProjection.service';
@@ -144,6 +145,8 @@ export type SellHoldRentDTO = {
     winner: 'SELL' | 'HOLD' | 'RENT';
     rationale: string[];
     confidence: Confidence;
+    /** The figures the three were ranked by: what each changes against today. The scenario figures are not all this measure. */
+    comparableNet?: { sell: number; hold: number; rent: number };
   };
 
   drivers: Array<{
@@ -157,6 +160,8 @@ export type SellHoldRentDTO = {
     dataSources: string[];
     notes: string[];
     confidence: Confidence;
+    /** Yearly costs with no amount on file, so not counted in this comparison. */
+    missingCosts?: string[];
     /** Saved overrides that were not used (unsupported key, not a number, out of range), with the reason. Absent when every saved override was usable. */
     ignoredSavedOverrides?: ToolOverrideIssue[];
     /** Mortgage-rate candidates that were present but unusable (a percent entered as a decimal, an out-of-range profile rate), each with a reason. */
@@ -523,9 +528,11 @@ export class SellHoldRentService {
     // confidence heuristic
     let confidence: Confidence = 'LOW';
     const hasSize = !!(sqft && sqft > 200);
-    const hasOverrides = Object.keys(savedOv).length > 0 || Object.values(input).some((v) => v !== undefined);
+    const hasOverrides = Object.keys(savedOv).length > 0 || Object.entries(input).some(([key, v]) => key !== 'years' && key !== 'ephemeral' && v !== undefined);
+    const missingCosts = ownershipCostProjection.missingCosts ?? [];
     if (debtMode === 'ON' && hasOverrides) confidence = 'HIGH';
-    else if (hasOverrides || hasSize) confidence = 'MEDIUM';
+    else if (hasOverrides || hasSize || debtMode === 'ON') confidence = 'MEDIUM';
+    confidence = confidenceWithMissingCosts(confidence, missingCosts);
 
     // --- Notes ---
     const sellNotes: string[] = [
@@ -696,6 +703,7 @@ export class SellHoldRentService {
         winner,
         rationale,
         confidence,
+        comparableNet: { sell: roundMoney(sellIncrementalNet), hold: roundMoney(holdNet), rent: roundMoney(rentNet) },
       },
 
       drivers: buildDrivers({
@@ -712,6 +720,7 @@ export class SellHoldRentService {
 
       meta: {
         generatedAt: new Date().toISOString(),
+        ...(missingCosts.length ? { missingCosts: missingCosts.map(({ label }) => label) } : {}),
         ...(savedOverrides.ignored.length ? { ignoredSavedOverrides: savedOverrides.ignored } : {}),
         ...(mortgageRate.ignored.length ? { ignoredMortgageRates: mortgageRate.ignored } : {}),
         dataSources,

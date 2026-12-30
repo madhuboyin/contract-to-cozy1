@@ -1,6 +1,6 @@
 // apps/backend/src/services/applianceOracle.service.ts
 
-import { expectedLifeYears } from './itemLifecycle';
+import { completedYears, expectedLifeYears, lifecycleAgeYears } from './itemLifecycle';
 import { GoogleGenAI } from "@google/genai";
 import { executeGovernedAIRequest, resolveGovernedAIModel } from './ai/aiRequestGovernance.service';
 import { prisma } from '../lib/prisma';
@@ -229,7 +229,10 @@ export class ApplianceOracleService {
     const currentYear = new Date().getFullYear();
     // Only a missing date means "no age". An appliance bought this calendar year is age 0 and is analysed (FRD v1.78:
     // it used to be skipped as if no date were recorded). A future year is treated as no usable age.
-    const age: number | null = asset.installationYear != null
+    const purchasedOn: Date | null = asset.purchasedOn ? new Date(asset.purchasedOn) : null;
+    const exactAge = purchasedOn && purchasedOn.getTime() <= Date.now() ? lifecycleAgeYears(purchasedOn) : null;
+    // Counted from the recorded day, as the Status Board and the item card do: a year alone reads up to a year out.
+    const age: number | null = exactAge !== null ? completedYears(exactAge) : asset.installationYear != null
       ? currentYear - asset.installationYear
       : (typeof asset.age === 'number' ? asset.age : null);
 
@@ -243,7 +246,7 @@ export class ApplianceOracleService {
 
     // Calculate remaining life and failure risk
     const remainingLife = Math.max(0, expectedLife - age);
-    const ageRatio = age / expectedLife;
+    const ageRatio = (exactAge ?? age) / expectedLife;
     
     // Failure risk calculation (exponential curve)
     let failureRisk = 0;
@@ -273,8 +276,9 @@ export class ApplianceOracleService {
 
     // Estimate failure date
     const monthsRemaining = remainingLife * 12;
-    const estimatedFailureDate = new Date();
-    estimatedFailureDate.setMonth(estimatedFailureDate.getMonth() + Math.max(0, monthsRemaining));
+    const estimatedFailureDate = exactAge !== null && remainingLife > 0 ? new Date(purchasedOn!) : new Date();
+    if (exactAge !== null && remainingLife > 0) estimatedFailureDate.setFullYear(estimatedFailureDate.getFullYear() + expectedLife);
+    else estimatedFailureDate.setMonth(estimatedFailureDate.getMonth() + Math.max(0, monthsRemaining));
 
     // Get replacement cost
     const replacementCost = this.getReplacementCost(applianceName);
@@ -285,7 +289,7 @@ export class ApplianceOracleService {
       : [];
 
     // Maintenance impact
-    const maintenanceImpact = this.getMaintenanceImpact(failureRisk, urgency);
+    const maintenanceImpact = this.getMaintenanceImpact(urgency, remainingLife);
 
     return {
       applianceName,
@@ -559,15 +563,16 @@ export class ApplianceOracleService {
     }
   }
 
-  private getMaintenanceImpact(failureRisk: number, urgency: string): string {
+  // Said beside "About N years left", so it must agree with N.
+  private getMaintenanceImpact(urgency: string, remainingLife: number): string {
     if (urgency === 'CRITICAL') {
-      return 'Replace immediately to avoid emergency failure and higher costs';
+      return 'Plan the replacement now, before it fails';
     }
     if (urgency === 'HIGH') {
-      return 'Schedule replacement within 6 months. Budget accordingly';
+      return remainingLife <= 1 ? 'Plan to replace it within a year' : `Plan to replace it within about ${remainingLife} years`;
     }
     if (urgency === 'MEDIUM') {
-      return 'Plan replacement in 1-2 years. Start researching options';
+      return 'Start setting money aside for a replacement';
     }
     return 'Monitor condition. No immediate action needed';
   }

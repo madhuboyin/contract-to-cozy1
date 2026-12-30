@@ -24,12 +24,12 @@ const action = (id, priority, overrides = {}) => ({
 });
 const coverage = (id, subject) => action(id, 'SOON', { source: { kind: 'GUIDANCE' }, governance: { safetyTier: 'REGULATED_COVERAGE' }, recommendedAction: `Add coverage information for ${subject}` });
 
-test('Home care counts the attention section: NOW and SOON only, never plan-ahead', () => {
+test('Home care counts what the Home Actions list shows under Now and Soon, never plan-ahead', () => {
   const count = indicators.countAttentionActions([action('a', 'NOW'), action('b', 'SOON'), action('c', 'PLAN'), action('d', 'CONSIDER')]);
   assert.equal(count, 2);
 });
 
-test('Home care excludes suppressed, completed, unavailable, stale and watch-only items', () => {
+test('Home care excludes suppressed and completed items, and keeps the ones the list also shows', () => {
   const actions = [
     action('ok', 'NOW'),
     action('snoozed', 'NOW', { state: 'SNOOZED' }),
@@ -40,14 +40,14 @@ test('Home care excludes suppressed, completed, unavailable, stale and watch-onl
     action('unavailable', 'NOW', { recommendationResponse: { status: 'UNAVAILABLE', safeNextAction: null } }),
     action('stale', 'SOON', { evidence: [{ freshness: 'STALE' }] }),
   ];
-  assert.equal(indicators.countAttentionActions(actions, new Set(['fatigue'])), 1);
-  assert.equal(indicators.countAttentionActions(actions), 2, 'without the fatigue id the fatigue item counts');
+  assert.equal(indicators.countAttentionActions(actions, new Set(['fatigue'])), 3);
+  assert.equal(indicators.countAttentionActions(actions), 4, 'without the fatigue id the fatigue item counts');
 });
 
-test('Home care states the real number, not the dashboard\'s three-card cap, and counts a coverage group once', () => {
+test('Home care states the real number, not the dashboard\'s three-card cap, and counts each coverage correction as the list does', () => {
   const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => action(id, id < 'd' ? 'NOW' : 'SOON'));
   assert.equal(indicators.countAttentionActions(six), 6);
-  assert.equal(indicators.countAttentionActions([coverage('c1', 'roof'), coverage('c2', 'furnace'), coverage('c3', 'deck'), action('x', 'NOW')]), 2);
+  assert.equal(indicators.countAttentionActions([coverage('c1', 'roof'), coverage('c2', 'furnace'), coverage('c3', 'deck'), action('x', 'NOW')]), 4);
 });
 
 test('Home care is zero, not omitted, when nothing needs attention', () => {
@@ -72,7 +72,7 @@ test('each topic reads its owning domain: attention feed, open DIY projects, Pro
   const stub = stubSources({ diyCount: 3, snapshot });
   try {
     const result = await indicators.loadAskDiscoveryIndicators({ userId: 'u1', propertyId: 'p1', feed: feed([action('a', 'NOW'), action('b', 'PLAN')]) });
-    assert.deepEqual(result.HOME_CARE, { label: 'need attention', value: 1, sourceVersion: 'home-actions-attention-v1@2026-10-10T00:00:00.000Z', freshness: 'CURRENT' });
+    assert.deepEqual(result.HOME_CARE, { label: 'now or soon', value: 1, sourceVersion: 'home-actions-attention-v1@2026-10-10T00:00:00.000Z', freshness: 'CURRENT' });
     assert.deepEqual(result.DIY_PROJECTS, { label: 'active', value: 3, sourceVersion: 'diy-open-projects-v1', freshness: 'CURRENT' });
     assert.deepEqual(result.HOME_RECORD, { label: 'complete', value: `${getContextCompleteness(snapshot).completenessPercent}%`, sourceVersion: 'ctx-1', freshness: 'CURRENT' });
     assert.deepEqual(stub.calls.context[0].slice(0, 3), ['p1', { userId: 'u1' }, { scopes: PROPERTY_RECORD_CONTEXT_SCOPES }]);

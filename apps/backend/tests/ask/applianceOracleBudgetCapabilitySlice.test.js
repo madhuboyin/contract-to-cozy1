@@ -69,7 +69,7 @@ test('Appliance Oracle: lifespan bars labelled with the Oracle\'s risk level, no
   assert.equal(aiCalls, 0);
   assert.deepEqual(result.blocks.map((block) => `${block.type}:${block.id}`), ['SUMMARY:appliance-oracle-summary', 'LIFESPAN:appliance-oracle-items', 'BOUNDARY:appliance-oracle-boundary']);
   const [summary, lifespan] = result.blocks;
-  assert.equal(summary.title, '2 appliances analysed');
+  assert.equal(summary.title, '2 appliances analyzed');
   assert.equal(summary.body, '1 critical and 0 high risk. Replacing those would cost an estimated $800. This risk is estimated from each appliance’s age alone; the Status Board also weighs warranty and maintenance, so the two can differ. Replacement model suggestions are not currently available in Ask.');
   assert.equal(summary.tone, 'CAUTION');
   assert.deepEqual(summary.actions, [], 'Ask links to no Appliance Oracle page');
@@ -78,7 +78,7 @@ test('Appliance Oracle: lifespan bars labelled with the Oracle\'s risk level, no
     ['item-dishwasher', 'Dishwasher', 12, { min: 8, max: 12 }, 'PAST_RANGE', 'Critical · 64% failure risk', 'INVENTORY_ITEM'],
     ['item-fridge', 'Refrigerator', 4, { min: 11, max: 15 }, 'WITHIN_RANGE', 'Low · 3% failure risk', 'INVENTORY_ITEM'],
   ]);
-  assert.deepEqual(lifespan.items[0].meta, ['Past its expected life', 'Replacement about $800', 'Replace immediately to avoid emergency failure and higher costs']);
+  assert.deepEqual(lifespan.items[0].meta, ['Past its expected life', 'Replacement about $800', 'Plan the replacement now, before it fails']);
   assert.deepEqual(lifespan.items.map((item) => item.actions.map((action) => [action.id, action.operationId, action.entityType, action.entityId, action.style])), [
     [['review-replacement', 'REPLACEMENT_GUIDANCE', 'INVENTORY_ITEM', 'item-dishwasher', 'PRIMARY']],
     [['review-replacement', 'REPLACEMENT_GUIDANCE', 'INVENTORY_ITEM', 'item-fridge', 'SECONDARY']],

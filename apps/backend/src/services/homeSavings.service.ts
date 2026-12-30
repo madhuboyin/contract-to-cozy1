@@ -394,6 +394,37 @@ async function getLatestAccountByCategory(homeownerProfileId: string, propertyId
   });
 }
 
+/**
+ * The policy or warranty plan already on file, read as this category's account until a savings check links one (the category modules create that
+ * link). Read-only, so a recorded policy is never described as "not set up".
+ */
+async function recordedAccount(homeownerProfileId: string, propertyId: string, categoryKey: HomeSavingsCategoryKey, now = new Date()): Promise<HomeSavingsAccountWithCanonical | null> {
+  if (categoryKey !== 'HOME_INSURANCE' && categoryKey !== 'HOME_WARRANTY') return null;
+  const insurancePolicy = categoryKey === 'HOME_INSURANCE' ? await prisma.insurancePolicy.findFirst({
+    where: { homeownerProfileId, propertyId, OR: [{ expiryDate: null }, { expiryDate: { gte: now } }] },
+    orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
+  }) : null;
+  const warranty = categoryKey === 'HOME_WARRANTY' ? await prisma.warranty.findFirst({
+    where: { homeownerProfileId, propertyId, category: 'HOME_WARRANTY_PLAN', expiryDate: { gte: now } },
+    orderBy: [{ expiryDate: 'asc' }, { createdAt: 'desc' }],
+  }) : null;
+  const record = insurancePolicy ?? warranty;
+  if (!record) return null;
+  return {
+    id: `record:${record.id}`, homeownerProfileId, propertyId, categoryKey, status: 'ACTIVE',
+    providerName: null, planName: null, accountNumberMasked: null, billingCadence: HomeSavingsBillingCadence.ANNUAL, amount: null, currency: 'USD',
+    startDate: null, renewalDate: null, contractEndDate: null, usageJson: null, planDetailsJson: null,
+    insurancePolicyId: insurancePolicy?.id ?? null, warrantyId: warranty?.id ?? null, createdAt: record.createdAt, updatedAt: record.updatedAt,
+    insurancePolicy, warranty,
+  };
+}
+
+/** A saved plan with nothing in it says no more than none. */
+const isEmptyAccount = (account: HomeSavingsAccountWithCanonical) => {
+  const facts = effectiveAccountFacts(account);
+  return facts.amount === null && !facts.providerName && !facts.planName;
+};
+
 async function getPotentialOpportunitiesByCategory(homeownerProfileId: string, propertyId: string) {
   const opportunities = await prisma.homeSavingsOpportunity.findMany({
     where: {
@@ -518,7 +549,8 @@ export class HomeSavingsService {
 
     for (const category of categories) {
       const categoryKey = normalizeCategoryKey(category.key);
-      const account = await getLatestAccountByCategory(property.homeownerProfileId, property.id, categoryKey);
+      const saved = await getLatestAccountByCategory(property.homeownerProfileId, property.id, categoryKey);
+      const account = saved && !isEmptyAccount(saved) ? saved : await recordedAccount(property.homeownerProfileId, property.id, categoryKey) ?? saved;
       const categoryOpportunities = opportunitiesByCategory.get(categoryKey) ?? [];
       const topOpportunity = categoryOpportunities[0] ?? null;
 

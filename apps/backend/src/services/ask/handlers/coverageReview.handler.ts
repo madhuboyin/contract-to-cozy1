@@ -153,7 +153,12 @@ registerCapabilityHandler('coverage.review-status', async (envelope, deps) => {
   const result = coverageReviewFromView(await findCurrentCoverageReview(propertyId, envelope.userId), canWrite, propertyId, canAddPolicy, pendingFactCount);
   // The saved analysis is an addition to the review answer; if it cannot be read (for example a policy conflict the review already explains), the answer is given without it.
   const analysis = await new CoverageIntelligenceService().getLatest(propertyId, envelope.userId).catch(() => null) as AnalysisRead | null;
-  const extra = coverageAnalysisBlocks(analysis, canWrite, propertyId, canAddPolicy);
+  // A saved analysis keeps the advice of the day it ran. "Add your policy" is left out once a current policy is on file.
+  const hasPolicy = analysis?.exists && analysis.analysis.nextSteps?.some((step) => step.action?.targetTool === 'insurance')
+    ? await prisma.insurancePolicy.count({ where: { propertyId, OR: [{ expiryDate: null }, { expiryDate: { gte: new Date() } }] } }).then((count) => count > 0).catch(() => false) : false;
+  const extra = coverageAnalysisBlocks(hasPolicy && analysis?.exists
+    ? { ...analysis, analysis: { ...analysis.analysis, nextSteps: analysis.analysis.nextSteps?.filter((step) => !(step.action?.targetTool === 'insurance' && /^add your\b/i.test(step.title))) } }
+    : analysis, canWrite, propertyId, canAddPolicy);
   if (!extra.length) return result;
   const last = result.blocks[result.blocks.length - 1];
   return last?.type === 'BOUNDARY' ? { ...result, blocks: [...result.blocks.slice(0, -1), ...extra, last] } : { ...result, blocks: [...result.blocks, ...extra] };

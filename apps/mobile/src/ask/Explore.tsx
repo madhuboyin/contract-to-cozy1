@@ -14,7 +14,8 @@ import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
-import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, searchIdeas, SHORTCUTS, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
+import { CALL_911_HINT, call911 } from '../ui/call911';
+import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
 /** Where the Explore screen is: everything, one topic, one group of ideas, or choosing what a starter is about. */
 export type ExplorePage = { at: 'all' } | { at: 'topic'; id: Topic['id'] } | { at: 'group'; id: IdeaGroup['id'] } | { at: 'pick'; id: Topic['id']; starterId: string };
@@ -70,6 +71,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 60_000 });
   const topics = inOrder(home.data?.discoveryTopics);
   const groups = home.data?.capabilityGroups ?? [];
+  const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);
   const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; onClose(); onAsk(request); };
   // Offline a question can't be asked, so its row is not a button.
   const asks = (request: AskRequest) => (online ? () => ask(request) : undefined);
@@ -114,6 +116,10 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
           : <Text accessibilityLiveRegion="polite" style={[styles.body, styles.middle, { color: theme.muted }]}>Nothing matches that yet. Try different words, or clear the search to see everything.</Text> : unread)
           : page.at === 'all' ? (
             <>
+              <Group title="In an emergency">
+                <Row icon="phone" label="Call 911" detail="If anyone may be in danger" onPress={call911} danger hint={CALL_911_HINT} />
+                {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail="What to do once everyone is safe" onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
+              </Group>
               <Group>{SHORTCUTS.map(s => <Row key={s.message} icon={s.icon} label={s.label} onPress={asks({ message: s.message })} hint="Asks this" />)}</Group>
               {home.data ? (
                 <>

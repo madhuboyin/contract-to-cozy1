@@ -60,6 +60,9 @@ export function lifecycleAgeYears(start: Date, now: Date = new Date()): number {
   return Math.max(0, (now.getTime() - start.getTime()) / YEAR_MS);
 }
 
+/** The age as people say it: whole years completed. Every surface shows this one, so an item never has two ages. */
+export const completedYears = (ageYears: number): number => Math.floor(ageYears);
+
 export function lifecycleStage(ageYears: number, lifeYears: number): ItemLifecycleStage {
   const ratio = lifeYears > 0 ? ageYears / lifeYears : 0;
   if (ratio >= 1) return 'PAST_EXPECTED_LIFE';

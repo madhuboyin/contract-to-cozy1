@@ -890,7 +890,7 @@ export async function listBoard(propertyId: string, query: ListBoardQuery, userI
     }
 
     const ageYears = installDate
-      ? Math.round((Date.now() - installDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000) * 10) / 10
+      ? Math.floor((Date.now() - installDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000) * 10) / 10
       : null;
 
     // Warranty

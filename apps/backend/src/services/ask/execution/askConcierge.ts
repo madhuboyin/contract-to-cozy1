@@ -28,7 +28,7 @@ import { getSkillDefinition } from '../../skills/skillRegistry';
 import { focusedHomeActionCategory, focusedHomeActionQuestion } from '../askFocusedGuidance';
 import { buildAskDiscoveryTopics } from '../askDiscoveryTopics';
 import { buildAskExplorerGroups } from '../askExplorerRegistry';
-import { loadAskDiscoveryIndicators } from '../askDiscoveryIndicators';
+import { countActionsByTiming, loadAskDiscoveryIndicators } from '../askDiscoveryIndicators';
 import { lifecyclePromptsFor } from '../askLifecyclePromptPolicy';
 import {
   dashboardSectionRepresentativeActions,
@@ -70,13 +70,12 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
     try {
       const feed = await feedPromise;
       const sections = projectHomeActionDashboardSections(feed.actions);
+      const everySuppressed = await getSuppressedHomeActionIds({ userId, propertyId, homeActionIds: feed.actions.map((action) => action.id) }).catch(() => null);
       const projectedActions = dashboardSectionRepresentativeActions(feed.actions, [
         ...sections.attention,
         ...sections.planAhead,
       ]);
-      const suppressedHomeActionIds = await getSuppressedHomeActionIds({
-        userId, propertyId, homeActionIds: projectedActions.map((action) => action.id),
-      }).catch(() => new Set<string>());
+      const suppressedHomeActionIds = everySuppressed ?? new Set<string>();
       const view = buildPriorityListView({ ...feed, actions: projectedActions }, 'CONCIERGE_HOME', { suppressedHomeActionIds, excludeSuppressed: true });
       const sourceActions = new Map(feed.actions.map((action) => [action.id, action]));
       return {
@@ -107,6 +106,8 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
           };
         }),
         truncated: view.truncated,
+        // The items are the few shown; these are all of them. Left out when it can't be told which were set aside.
+        ...(everySuppressed ? { attentionCounts: countActionsByTiming(feed.actions, everySuppressed) } : {}),
         href: askHref,
       };
     } catch (error) {

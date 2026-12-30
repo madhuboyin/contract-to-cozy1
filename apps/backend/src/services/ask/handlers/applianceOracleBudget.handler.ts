@@ -54,7 +54,7 @@ export function oracleLifespanItem(prediction: OracleReportView['predictions'][n
       interactionType: 'CONVERSATION_CONTINUE' as const, operationId: 'REPLACEMENT_GUIDANCE', outcomeKey: 'REVIEW_REPLACEMENT', entityType: 'INVENTORY_ITEM', entityId: prediction.inventoryItemId,
     }] } : {}),
     meta: [
-      prediction.remainingLife > 0 ? `About ${prediction.remainingLife} year${prediction.remainingLife === 1 ? '' : 's'} left, around ${new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: getAskPropertyTimezone() }).format(new Date(prediction.estimatedFailureDate))}` : 'Past its expected life',
+      prediction.remainingLife > 0 ? `About ${prediction.remainingLife} year${prediction.remainingLife === 1 ? '' : 's'} left, around ${new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: getAskPropertyTimezone() }).format(new Date(prediction.estimatedFailureDate))}` : prediction.currentAge < range.max ? `Past the usual ${prediction.expectedLife} years, though some last to ${range.max}` : 'Past its expected life',
       `Replacement about ${wholeDollars(prediction.replacementCost)}`,
       prediction.maintenanceImpact,
     ].filter((value) => value.length <= 80),

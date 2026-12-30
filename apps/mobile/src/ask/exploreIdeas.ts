@@ -20,6 +20,9 @@ export const SHORTCUTS: ReadonlyArray<{ message: string; label: string; icon: Ic
   { message: 'Export my home record', label: 'Export my home record', icon: 'share' },
 ];
 
+/** Help after a home emergency. It is offered first in Explore, not at the bottom of a long list. */
+export const EMERGENCY_OPERATION_ID = 'INCIDENT_CONTINUATION';
+
 export const inOrder = (topics: Topic[] | undefined) => [...(topics ?? [])].sort((a, b) => a.order - b.order);
 
 /** "16 now or soon", "100% complete". Only what the server vouches for; a count of none is left out, and missing never means none. */

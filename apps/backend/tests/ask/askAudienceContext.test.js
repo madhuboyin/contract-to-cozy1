@@ -190,11 +190,11 @@ test('property completeness presents lifecycle framing as a key point instead of
   const presented = applyAskAudiencePresentation({
     result,
     householdRole: 'OWNER',
-    journeyContext: { propertyId: 'property-1', ownershipState: 'ESTABLISHED_OWNER', operatingMode: 'OWNING', entryPath: null, propertyOrigin: null, contextVersion: 'journey-v2', capturedAt: null },
+    journeyContext: { propertyId: 'property-1', ownershipState: 'RECENT_OWNER', operatingMode: 'OWNING', entryPath: null, propertyOrigin: null, contextVersion: 'journey-v2', capturedAt: null },
   });
 
   assert.deepEqual(presented.blocks[0].bullets.map((bullet) => bullet.label), ['Guidance focus', 'Property details', 'What the score covers', 'Broader home record']);
-  assert.match(presented.blocks[0].bullets[0].body, /established home/);
+  assert.match(presented.blocks[0].bullets[0].body, /recent/i);
   assert.equal(presented.blocks[0].body, 'Fallback summary.');
 });
 
@@ -224,11 +224,12 @@ test('RECALL_REVIEW has an explicit all-mode, viewer-floor, discoverable audienc
 test('the ownership-stage sentence frames guidance and decisions, not lookups or limitation answers', () => {
   const { applyAskAudiencePresentation } = require('../../src/services/ask/askAudiencePresentation.ts');
   const summary = () => ({ status: 'ANSWERED', blocks: [{ type: 'SUMMARY', id: 's', title: 'T', body: 'Body text.', tone: 'DEFAULT', actions: [] }], suggestions: [] });
-  const present = (operationId, result = summary()) => applyAskAudiencePresentation({
-    result, householdRole: 'OWNER', journeyContext: { ownershipState: 'ESTABLISHED_OWNER', operatingMode: 'MAINTAIN' }, propertyId: 'p1', lifecycleFramingEnabled: true, operationId,
+  const present = (operationId, result = summary(), ownershipState = 'RECENT_OWNER') => applyAskAudiencePresentation({
+    result, householdRole: 'OWNER', journeyContext: { ownershipState, operatingMode: 'MAINTAIN' }, propertyId: 'p1', lifecycleFramingEnabled: true, operationId,
   }).blocks[0].body;
-  assert.match(present('REPLACEMENT_GUIDANCE'), /established home/);
-  assert.match(present('GROUNDED_GUIDANCE'), /established home/);
+  assert.match(present('REPLACEMENT_GUIDANCE'), /recent/i);
+  assert.match(present('GROUNDED_GUIDANCE'), /recent/i);
+  assert.equal(present('REPLACEMENT_GUIDANCE', summary(), 'ESTABLISHED_OWNER'), 'Body text.', 'the usual case adds nothing');
   assert.equal(present('INVENTORY_LOOKUP'), 'Body text.');
   assert.equal(present('REPLACEMENT_GUIDANCE', { ...summary(), status: 'READY_WITH_LIMITATIONS', reasonCode: 'ASK_NO_SUPPORTED_CLAIM' }), 'Body text.');
 });

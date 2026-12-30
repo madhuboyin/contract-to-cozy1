@@ -77,25 +77,30 @@ export function communityFromSections(view: CommunityView, city: string, state: 
   ];
   const notes: AskPresentationBlock[] = [];
   const lists: AskPresentationBlock[] = [];
+  const reasons: string[] = [];
+  let checked = 0;
   let unavailable = 0;
   for (const [key, section, build] of sections) {
     if (!section) continue;
     const items = build();
     if (section.status === 'UNAVAILABLE') unavailable += 1;
+    if (section.status !== 'UNSUPPORTED' && section.status !== 'NO_FEED') checked += 1;
     if (items.length) {
       lists.push(listBlock(key, items, section.items.length, section.items.length <= items.length, key === 'EVENTS' ? windowLabel : null));
       parts.push(`${section.items.length} ${key === 'EVENTS' ? (section.items.length === 1 ? 'event' : 'events') : key === 'ALERTS' ? (section.items.length === 1 ? 'alert' : 'alerts') : (section.items.length === 1 ? 'recycling update' : 'recycling updates')}`);
       if (section.partial) notes.push({ type: 'LIMITATION', id: `community-${key.toLowerCase()}-partial`, title: `Some ${SECTION_TITLES[key].toLowerCase()} sources did not answer`, body: 'What is listed came from the sources that did. Try again to check the rest.', severity: 'CAUTION' });
     } else {
       const note = sectionNote(key, section, city, key === 'EVENTS' ? windowLabel : null);
+      if (note) reasons.push(note.title);
       if (note) notes.push({ type: 'LIMITATION', id: `community-${key.toLowerCase()}-note`, title: note.title, body: note.body, severity: note.severity });
     }
   }
   const otherViews = (['ALL', 'EVENTS', 'ALERTS', 'TRASH'] as CommunityView[]).filter((candidate) => candidate !== view).slice(0, 3);
   const summary: AskPresentationBlock = {
     type: 'SUMMARY', id: 'community-summary',
-    title: view === 'ALL' ? `Near ${city}, ${state}` : `${COMMUNITY_VIEW_LABELS[view]} near ${city}, ${state}${view === 'EVENTS' && windowLabel ? `, ${windowLabel}` : ''}`,
-    body: parts.length ? `${parts.join(', ')} found for ${city}.` : unavailable ? `Some sources did not answer for ${city}. Nothing here means nothing is happening.` : `Nothing to show for ${city} right now.`,
+    // Nothing could be looked up at all, so the title says that: "nothing to show" would read as "nothing is happening".
+    title: !checked && reasons.length ? reasons[0] : view === 'ALL' ? `Near ${city}, ${state}` : `${COMMUNITY_VIEW_LABELS[view]} near ${city}, ${state}${view === 'EVENTS' && windowLabel ? `, ${windowLabel}` : ''}`,
+    body: parts.length ? `${parts.join(', ')} found for ${city}.` : unavailable ? `Some sources did not answer for ${city}. Nothing here means nothing is happening.` : !checked ? 'So this can\'t say whether anything is happening. Your city\'s own website or notifications will have it.' : `${reasons.join('. ')}.`,
     tone: unavailable ? 'CAUTION' : 'DEFAULT',
     actions: otherViews.map((candidate) => ({ id: COMMUNITY_ACTION_IDS[candidate], label: COMMUNITY_VIEW_LABELS[candidate], interactionType: 'START_WORKFLOW' as const, message: COMMUNITY_MESSAGES[candidate], operationId: 'COMMUNITY_UPDATES' as const, style: 'SECONDARY' as const })),
   };

@@ -82,7 +82,7 @@ test('items are grouped by condition with their reasons, age, warranty, maintena
   const [urgent] = list.sections[0].items;
   assert.equal(urgent.description, 'Past expected life (10yr)');
   // Seven facts do not fit a card (six at most), so a fully recorded item drops the category and keeps the rest.
-  assert.deepEqual(urgent.meta, ['replace soon', '12.5 yr old', 'Warranty: expired', '1 open maintenance task', 'Kitchen', 'Pinned']);
+  assert.deepEqual(urgent.meta, ['replace soon', '12 yr old', 'Warranty: expired', '1 open maintenance task', 'Kitchen', 'Pinned']);
   assert.equal(urgent.href, null, 'a status row links to no desktop inventory page');
   assert.equal(list.sections[2].items[0].description, null, 'an all-clear reason is not repeated as a description');
 });
@@ -128,8 +128,8 @@ test('the operation is fully registered: its own skill, the bridge, and the card
 // ASK_COZY_INLINE_WORKSPACE_FRD §11.10: the Status Board accordion retains the shared display facts.
 test('status facts: only Needs action is a caution; timing is the recorded age, or says the install date is missing', () => {
   const { statusBoardShelfFacts } = require('../../src/services/ask/askOrchestrator.service.ts');
-  assert.deepEqual(statusBoardShelfFacts({ condition: 'ACTION_NEEDED', ageYears: 12.5 }), { tone: 'CAUTION', timingLabel: '12.5 yr old' });
-  assert.deepEqual(statusBoardShelfFacts({ condition: 'MONITOR', ageYears: 0 }), { tone: 'DEFAULT', timingLabel: '0 yr old' });
+  assert.deepEqual(statusBoardShelfFacts({ condition: 'ACTION_NEEDED', ageYears: 12.5 }), { tone: 'CAUTION', timingLabel: '12 yr old' });
+  assert.deepEqual(statusBoardShelfFacts({ condition: 'MONITOR', ageYears: 0 }), { tone: 'DEFAULT', timingLabel: 'Under a year old' });
   assert.deepEqual(statusBoardShelfFacts({ condition: 'GOOD', ageYears: null, needsInstallDateForPrediction: true }), { tone: 'DEFAULT', timingLabel: 'Install date needed' });
   assert.deepEqual(statusBoardShelfFacts({ condition: 'GOOD', ageYears: null }), { tone: 'DEFAULT', timingLabel: null });
 });
@@ -139,7 +139,7 @@ test('the condition list declares the status accordion with display facts and no
   const list = statusBoardFromView(view(), 'p1').blocks.find((block) => block.id === 'status-board-items');
   assert.deepEqual(list.presentation, { pattern: 'STATUS_ACCORDION' });
   assert.deepEqual(list.sections.map((section) => section.items[0].tone), ['CAUTION', 'DEFAULT', 'DEFAULT']);
-  assert.equal(list.sections[0].items[0].timingLabel, '12.5 yr old');
+  assert.equal(list.sections[0].items[0].timingLabel, '12 yr old');
   assert.deepEqual(list.actions, []);
   AskPresentationBlockSchema.parse(list);
 });

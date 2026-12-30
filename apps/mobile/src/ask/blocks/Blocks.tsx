@@ -1,5 +1,7 @@
 import { Children, useEffect, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { dueWord } from '../due';
+import { CALL_911_HINT, call911 } from '../../ui/call911';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
@@ -844,7 +846,7 @@ function EmergencyCard({ block, ...props }: { block: Block<'BOUNDARY'> } & Block
       </View>
       <View style={styles.emergencyBody}>
         {calls ? (
-          <Tap accessibilityRole="button" accessibilityHint="Opens your phone’s dialer" onPress={() => { void Linking.openURL('tel:911').catch(() => undefined); }}
+          <Tap accessibilityRole="button" accessibilityHint={CALL_911_HINT} onPress={call911}
             style={({ pressed }) => [styles.action, { backgroundColor: theme.critical, opacity: pressed ? 0.8 : 1 }]}>
             <Text style={[styles.actionText, { color: theme.surface }]}>{outside ? 'Once outside, call 911' : 'Call 911'}</Text>
           </Tap>
@@ -869,6 +871,11 @@ export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } 
     <Card theme={theme} accent={accent}>
       <Heading theme={theme}>{block.title}</Heading>
       <Prose text={block.body} color={theme.text} theme={theme} />
+      {/\bcall 911\b/i.test(block.body) ? (
+        <Tap accessibilityRole="button" accessibilityHint={CALL_911_HINT} onPress={call911} style={({ pressed }) => [styles.action, { backgroundColor: theme.critical, opacity: pressed ? 0.8 : 1 }]}>
+          <Text style={[styles.actionText, { color: theme.surface }]}>Call 911</Text>
+        </Tap>
+      ) : null}
       {advice.map(s => <Text key={s} style={[styles.small, { color: theme.muted }]}>{s}</Text>)}
       {block.detail ? <Text style={[styles.small, { color: theme.muted }]}>{block.detail}</Text> : null}
       {asks.length ? (
@@ -1518,7 +1525,7 @@ function PrioritySteps({ item, ask, commands, raised, before, ...props }: Priori
 
 const reasonOf = (item: PriorityItem) => item.presentation?.summary ?? item.whyThisAppeared;
 const badgeOf = (item: PriorityItem) => (item.rawPriority ? BUCKET_LABEL[item.rawPriority] : PRIORITY_LABEL[item.consumerPriority]);
-const dueOf = (item: PriorityItem) => (item.deadlineAt ? `Due ${formatRecordedDate(item.deadlineAt)}` : null);
+const dueOf = (item: PriorityItem) => (item.deadlineAt ? `${dueWord(item.deadlineAt)} ${formatRecordedDate(item.deadlineAt)}` : null);
 
 /** The top-ranked action, open: its reason and what to do are already here. */
 function PriorityLead({ home, ...props }: PriorityProps) {

@@ -755,3 +755,13 @@ The server already sent the app its topics and ideas (`discoveryTopics` and `cap
 - **When something is missing:** without the overview the shortcuts still work and there is Try again; offline the questions are not buttons; an idea needing more access says so.
 
 Not included: All homes and choosing several conversations at once. Not yet seen on a real phone.
+
+### All 62 Explore questions asked on the phone: first round of fixes (2026-12-30)
+
+The answers themselves were fixed on the server (FRD 1.636). In the app:
+
+- **Emergency first.** Explore opens with Call 911 (opens the dialer; the person still presses call) and Emergency Help. Any caution that says to call 911 has the button too.
+- **Real counts.** The home card says how many things need attention now, not how many the server sent (it sends three). An older server still gets the old wording.
+- **"Was due"** for a day that has gone by, on the home card and in lists.
+
+Not in this round: internal wording, the empty upgrade drafts, cut-off filters and dates, long introductions, plainer idea names and their grouping. Not yet seen on a phone; needs the server deployed and a new build.

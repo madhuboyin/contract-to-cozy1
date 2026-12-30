@@ -15,7 +15,7 @@ const { attachAskAuthoritativeSourceEvidence, completedAskAuthoritativeSourceEvi
 const fmt = (value) => value.toISOString().slice(0, 10);
 
 test('only a Now action is coloured; timing is the due date, else the feed rationale, capped at 80 characters', () => {
-  assert.deepEqual(homeActionShelfFacts({ priority: 'NOW', timing: { dueAt: '2026-10-03T12:00:00.000Z' } }, fmt), { tone: 'CAUTION', timingLabel: 'Due 2026-10-03' });
+  assert.deepEqual(homeActionShelfFacts({ priority: 'NOW', timing: { dueAt: '2126-10-03T12:00:00.000Z' } }, fmt), { tone: 'CAUTION', timingLabel: 'Due 2126-10-03' });
   assert.deepEqual(homeActionShelfFacts({ priority: 'SOON', timing: { dueAt: null, rationale: 'Before the first frost' } }, fmt), { tone: 'DEFAULT', timingLabel: 'Before the first frost' });
   assert.deepEqual(homeActionShelfFacts({ priority: 'PLAN', timing: {} }, fmt), { tone: 'DEFAULT', timingLabel: null });
   const long = homeActionShelfFacts({ priority: 'PLAN', timing: { rationale: 'x'.repeat(200) } }, fmt);

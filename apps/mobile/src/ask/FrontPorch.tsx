@@ -9,6 +9,7 @@ import { Tap } from '../ui/Tap';
 import { Icon, iconFor, iconTint, IconTile } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import { ApiError } from '../api/errors';
+import { dueWord } from './due';
 import { ExploreCards, ExploreScreen, type ExplorePage } from './Explore';
 import { inOrder } from './exploreIdeas';
 import { HomeWeekCard } from './HomeWeek';
@@ -77,7 +78,8 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   // The questions sit under the week, so they wait for it too.
   const settling = online && (pending || week.isPending);
   const going = pending ? null : pickUp(concierge.data, labels.items);
-  const now = attention.filter(i => i.consumerPriority === 'DO_NOW').length;
+  // The list holds only the few shown; the server says how many there are in all, the number the full list opens with.
+  const now = list?.attentionCounts?.now ?? attention.filter(i => i.consumerPriority === 'DO_NOW').length;
   // Each question goes with what the server said it is about (web AskWorkspace runPrompt); its words alone can be refused.
   const featured: AskRequest[] = (concierge.data?.featuredPrompts ?? []).map(p => ({
     message: p.question, launchContext: { surface: 'MOBILE_ASK', ...p.context, ...(p.operationId ? { operationId: p.operationId } : {}) },
@@ -101,7 +103,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const scene = insets.top + Math.max(SCENE[size], words + HOUSE[size]);
   const reason = attention.length > 1 && list?.items[0] === top && list.items[1] === attention[1] ? top?.comparativeReasonCodes?.map(code => reasons.get(code)).find(Boolean) : undefined;
   const deadline = top?.deadlineAt ? Date.parse(top.deadlineAt) : NaN;
-  const heading = now > 1 ? `${now}${list?.truncated ? '+' : ''} things need attention now` : top?.title;
+  const heading = now > 1 ? `${now}${list?.truncated && !list.attentionCounts ? '+' : ''} things need attention now` : top?.title;
   const ask = (label: string, request: AskRequest, primary?: boolean) => (
     <Tap accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
       style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
@@ -161,7 +163,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
               {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with {top.title}</Text> : null}
               {reason ? <Text style={[styles.body, { color: theme.muted }]}>{reason}</Text> : null}
               {Number.isFinite(deadline) ? (
-                <Text style={[styles.small, { color: theme.muted }]}>Due {new Date(deadline).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
+                <Text style={[styles.small, { color: theme.muted }]}>{dueWord(top.deadlineAt!)} {new Date(deadline).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
               ) : null}
             </View>
             <View style={styles.buttons}>

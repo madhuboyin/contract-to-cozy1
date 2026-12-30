@@ -46,6 +46,7 @@ const PATHS = {
   edit: 'M5 19l1-4L16 5l3 3L9 18z',
   archive: box(4, 4, 16, 5, 1) + 'M6 9v11h12V9M10 13h4',
   share: 'M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1',
+  phone: 'M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z',
   lock: box(5, 11, 14, 9, 2) + 'M8 11V8a4 4 0 0 1 8 0v3',
   signOut: 'M14 4H6v16h8M10 12h10M17 9l3 3-3 3',
   alert: 'M12 4l9 16H3zM12 10v4M12 17h.01',
@@ -91,7 +92,7 @@ export function IconTile({ name, size = 42 }: { name: IconName; size?: number })
 }
 
 const WORDS: Array<[RegExp, IconName]> = [
-  [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
+  [/\bemergenc/, 'alert'], [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
   [/\b(washer|dryer|dishwasher|laundry|appliances?|refrigerator|fridge|freezer|ovens?|ranges?|stoves?|cooktop|microwave|dehumidifier)\b/, 'washer'], [/\bwindows?\b/, 'window'],
   [/\b(water|gutters?|leaks?|plumbing|pipes?|sump|tanks?|humidity)\b/, 'drop'], [/\b(electric\w*|panel|energy|outlets?|solar|generator)\b/, 'bolt'],
   [/\b(lawn|yard|trees?|plants?|garden|season\w*|winter|spring|summer|fall)\b/, 'leaf'],

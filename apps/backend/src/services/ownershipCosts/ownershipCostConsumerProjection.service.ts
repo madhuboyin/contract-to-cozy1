@@ -45,6 +45,8 @@ export type OwnershipCostConsumerProjection = {
     OwnershipCostReadModel['categories'][number]['category'],
     number
   >>;
+  /** Yearly costs that apply to this home but have no amount on file, in plain words. The totals above leave them out. */
+  missingCosts?: Array<{ category: string; label: string }>;
   limitations: string[];
 };
 
@@ -166,6 +168,9 @@ export class OwnershipCostConsumerProjectionService {
         high: dollars(period.highCents),
       })),
       categoryAnnualDollars,
+      missingCosts: current.categories
+        .filter((category) => category.includedInSelectedLens && category.amountKind === 'MISSING')
+        .map(({ category, label }) => ({ category, label })),
       limitations: [
         ...current.limitations,
         ...forecast.limitations,
@@ -173,6 +178,15 @@ export class OwnershipCostConsumerProjectionService {
       ],
     };
   }
+}
+
+/**
+ * How far a conclusion can be trusted when some yearly costs are not on file. Property tax is usually the largest, and three or more gaps leave
+ * the total mostly unknown: LOW. One or two smaller gaps: at most MEDIUM.
+ */
+export function confidenceWithMissingCosts<T extends 'HIGH' | 'MEDIUM' | 'LOW'>(confidence: T, missing: ReadonlyArray<{ category: string }>): T | 'MEDIUM' | 'LOW' {
+  if (!missing.length || confidence === 'LOW') return confidence;
+  return missing.length >= 3 || missing.some(({ category }) => category === 'PROPERTY_TAX') ? 'LOW' : 'MEDIUM';
 }
 
 export const ownershipCostConsumerProjectionService =

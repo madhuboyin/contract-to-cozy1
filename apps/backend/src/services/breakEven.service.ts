@@ -13,6 +13,7 @@ import { computeMonthlyPayment } from './tools/mortgageMath';
 import { getCanonicalMortgage } from './canonicalFinanceAdapter.service';
 import { assertMortgageRateInput, resolveMortgageRate, type MortgageRateSource } from './mortgageRate';
 import {
+  confidenceWithMissingCosts,
   ownershipCostConsumerProjectionService,
   type OwnershipCostConsumerProjection,
 } from './ownershipCosts/ownershipCostConsumerProjection.service';
@@ -142,6 +143,8 @@ export type BreakEvenDTO = {
     dataSources: string[];
     notes: string[];
     confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+    /** Yearly costs with no amount on file, so not counted in this projection. */
+    missingCosts?: string[];
 
     // ✅ Phase-3 additive field (safe for existing clients)
     appreciation?: {
@@ -344,6 +347,7 @@ export class BreakEvenService {
     const homeValueNow = planningHomeValue.valueDollars;
     let appreciationRate = input.appreciationRate ?? 0.035;
     const annualExpensesNow = ownershipCosts.currentAnnualDollars;
+    const missingCosts = ownershipCosts.missingCosts ?? [];
     const canonicalForwardExpenses = ownershipCosts.forwardAnnualDollars
       .map((period) => period.base);
     dataSources.push(
@@ -767,7 +771,8 @@ export class BreakEvenService {
         generatedAt: new Date().toISOString(),
         dataSources,
         notes,
-        confidence,
+        confidence: confidenceWithMissingCosts(confidence, missingCosts),
+        ...(missingCosts.length ? { missingCosts: missingCosts.map(({ label }) => label) } : {}),
         appreciation: appreciationMeta,
       },
     };

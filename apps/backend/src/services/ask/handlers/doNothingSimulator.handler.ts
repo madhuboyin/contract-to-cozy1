@@ -116,11 +116,13 @@ export function doNothingSimulationFromView(
     type: 'SUMMARY', id: 'do-nothing-summary',
     title: `If upkeep is put off for ${run.horizonMonths} months`,
     body: [
-      displayText(run.summary) ?? (costRange ? `Estimated extra cost: ${costRange}.` : 'The simulation finished.'),
+      run.status === 'STALE' ? `Out of date: something recorded for the home has changed since this ran on ${ranAt}. Run it again for current figures; these are the old ones.` : null,
+      displayText(run.summary)?.replace(/\bFocus first on\s+/i, 'First step: ') ?? (costRange ? `Estimated extra cost: ${costRange}.` : 'The simulation finished.'),
       scenarioName ? `Run for \u201C${scenarioName}\u201D.` : null,
     ].filter(Boolean).join(' '),
-    tone: run.incidentLikelihood === 'HIGH' ? 'CAUTION' : 'DEFAULT',
+    tone: run.status === 'STALE' || run.incidentLikelihood === 'HIGH' ? 'CAUTION' : 'DEFAULT',
     chips: [
+      ...(run.status === 'STALE' ? [{ label: 'Out of date', tone: 'CAUTION' as const }] : []),
       { label: `${confidence} confidence`, tone: run.confidence === 'LOW' ? 'CAUTION' : 'DEFAULT' },
       ...(likelihood ? [{ label: `${likelihood} incident likelihood`, tone: run.incidentLikelihood === 'HIGH' ? 'CAUTION' as const : 'DEFAULT' as const }] : []),
       { label: `${run.horizonMonths}-month horizon`, tone: 'DEFAULT' as const },
@@ -128,7 +130,7 @@ export function doNothingSimulationFromView(
     ],
     actions: [runAction('Run it again'), ...addScenario],
   }, {
-    type: 'METRIC_ROW', id: 'do-nothing-metrics', title: 'Key figures',
+    type: 'METRIC_ROW', id: 'do-nothing-metrics', title: run.status === 'STALE' ? `Figures from ${ranAt}` : 'Key figures',
     metrics: [
       { label: 'Horizon', value: `${run.horizonMonths} months`, tone: 'DEFAULT' },
       { label: 'Extra cost if delayed', value: costRange ?? 'Not estimated', tone: costRange ? 'CAUTION' : 'DEFAULT' },
@@ -137,12 +139,11 @@ export function doNothingSimulationFromView(
       { label: 'Confidence', value: confidence, tone: run.confidence === 'LOW' ? 'CAUTION' : 'DEFAULT' },
     ],
   }];
-  if (run.status !== 'READY') {
+  // An out-of-date run says so in its opening line, before any figure.
+  if (run.status !== 'READY' && run.status !== 'STALE') {
     blocks.push({
-      type: 'LIMITATION', id: 'do-nothing-status', title: run.status === 'STALE' ? 'This run is out of date' : 'This run did not finish cleanly',
-      body: run.status === 'STALE'
-        ? 'Something recorded for the home has changed since it ran. Run it again for current figures.'
-        : 'The last simulation ended with an error, so these figures may be incomplete. Run it again.',
+      type: 'LIMITATION', id: 'do-nothing-status', title: 'This run did not finish cleanly',
+      body: 'The last simulation ended with an error, so these figures may be incomplete. Run it again.',
       severity: 'CAUTION',
     });
   } else if (run.confidence === 'LOW') {

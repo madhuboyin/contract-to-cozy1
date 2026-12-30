@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import { dueWord } from '../ask/due';
 
 const mockHome = jest.fn();
 const mockTargets = jest.fn();
@@ -140,4 +142,32 @@ test('from Conversations, a choice closes both screens and is asked', async () =
 test('a status is shown only when it is current and says something', () => {
   const say = (label: string, value: number, freshness = 'CURRENT') => indicatorText({ label, value, freshness, sourceVersion: null });
   expect([say('active', 0), say('active', 3, 'STALE'), say('need attention', 1), say('complete', 0), say('active', 2)]).toEqual([null, null, '1 needs attention', null, '2 active']);
+});
+
+test('help in an emergency comes first: a call that opens the dialer, and the question for afterwards', async () => {
+  const dial = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
+  mockHome.mockResolvedValue({ ...home, capabilityGroups: [...groups, { id: 'URGENT', label: 'Urgent', description: '', capabilityIds: ['z'], prompts: [
+    { id: 'emergency', categoryId: 'URGENT', categoryLabel: 'Urgent', question: 'Follow up on a home emergency', label: 'Emergency Help', operationId: 'INCIDENT_CONTINUATION' }] }] });
+  const { onAsk } = await open();
+  await screen.findByRole('button', { name: /^Emergency Help/ });
+  await press(/^Call 911/);
+  expect(dial).toHaveBeenCalledWith('tel:911');
+  expect(onAsk).not.toHaveBeenCalled();
+  await press(/^Emergency Help/);
+  expect(onAsk.mock.calls[0][0]).toMatchObject({ message: 'Follow up on a home emergency', launchContext: { operationId: 'INCIDENT_CONTINUATION' } });
+  dial.mockRestore();
+});
+
+test('a day gone by was due; today is still due', () => {
+  const now = new Date(2026, 11, 30, 18);
+  expect(dueWord('2026-12-29T00:00:00.000Z', now)).toBe('Was due');
+  expect(dueWord('2026-12-30T00:00:00.000Z', now)).toBe('Due');
+  expect(dueWord('not a date', now)).toBe('Due');
+});
+
+test('home says how many there are, not how many it was sent', async () => {
+  const item = (id: string) => ({ homeActionId: id, title: `Job ${id}`, askQuestion: `Ask ${id}`, consumerPriority: 'DO_NOW', whyThis: { text: 'Because.' }, subject: null, comparativeReasonCodes: [], cta: null, deadlineAt: null });
+  mockHome.mockResolvedValue({ ...home, priorityList: { state: 'AVAILABLE', truncated: true, items: [item('a'), item('b'), item('c')], attentionCounts: { now: 10, soon: 6 } } });
+  await render(inApp(<FrontPorch firstName="Sarah" propertyId="p1" homeName="Main Home" insets={{ top: 0, bottom: 0 }} onHome={jest.fn()} onPrompt={jest.fn()} />));
+  expect(await screen.findByText(/^10 things/)).toBeTruthy();
 });

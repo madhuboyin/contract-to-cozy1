@@ -48,6 +48,8 @@ export const ConciergeHomePriorityListSchema = z.object({
   generatedAt: z.string().nullable(),
   items: z.array(ConciergeHomePriorityItemSchema),
   truncated: z.boolean(),
+  /** Every action to handle now and soon, not only the items above. */
+  attentionCounts: z.object({ now: z.number().int().nonnegative(), soon: z.number().int().nonnegative() }).optional(),
   href: z.string(),
 });
 

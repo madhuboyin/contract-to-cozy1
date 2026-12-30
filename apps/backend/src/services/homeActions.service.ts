@@ -1,3 +1,4 @@
+import { withoutSettledRecalls } from './guidanceEngine/settledRecallJourneys';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -1724,7 +1725,7 @@ export async function getHomeContinuityProjection(
       take: 20,
       include: {
         inventoryItem: { select: { name: true, assetType: true, category: true } },
-        primarySignal: { select: { sourceEntityType: true, sourceEntityId: true, metadataJson: true } },
+        primarySignal: { select: { signalIntentFamily: true, sourceEntityType: true, sourceEntityId: true, metadataJson: true } },
         steps: {
           where: { status: { in: ['PENDING', 'IN_PROGRESS', 'BLOCKED'] } },
           orderBy: { stepOrder: 'asc' },
@@ -1744,7 +1745,7 @@ export async function getHomeContinuityProjection(
 
   const projectMilestone = activeProject?.milestones[0] ?? null;
   const projectIssue = activeProject?.issues[0] ?? null;
-  const activeJourney = selectEligibleActiveJourney(activeJourneyCandidates, feed.actions);
+  const activeJourney = selectEligibleActiveJourney(await withoutSettledRecalls(propertyId, activeJourneyCandidates), feed.actions);
   const journeyStep = activeJourney?.steps[0] ?? null;
   const activeJourneyMomentContext =
     !activeProject && activeJourney ? await buildJourneyMomentContext(activeJourney) : null;

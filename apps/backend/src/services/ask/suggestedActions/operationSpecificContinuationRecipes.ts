@@ -117,7 +117,9 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review inspection findings', 'Show my inspection findings', 'INSPECTION_FINDINGS', 'REVIEW_INSPECTION_FINDINGS', 'REPORT_UPDATED_REVIEW_FINDINGS'),
   ],
   INCIDENT_CLAIM_STATUS: [
-    recipe('Continue claim preparation', 'What should I do next for my active claim?', 'INCIDENT_CONTINUATION', 'CONTINUE_INCIDENT_WORK', 'CLAIMS_RELATED_CONTINUATION'),
+    // Only with an incident or claim under way: there is nothing to continue otherwise.
+    { ...recipe('Continue claim preparation', 'What should I do next for my active claim?', 'INCIDENT_CONTINUATION', 'CONTINUE_INCIDENT_WORK', 'CLAIMS_RELATED_CONTINUATION'),
+      omitWhenResultReason: ['INCIDENT_CLAIM_NONE_RECORDED', 'INCIDENT_CLAIM_HISTORICAL', 'INCIDENT_CLAIM_FILTER_NO_MATCH'] },
     recipe('Review supporting documents', 'Show my home documents', 'DOCUMENT_LOOKUP', 'REVIEW_DOCUMENTS', 'CLAIMS_RELATED_DOCUMENTS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'CLAIMS_RELATED_HOME_ACTIONS'),
   ],

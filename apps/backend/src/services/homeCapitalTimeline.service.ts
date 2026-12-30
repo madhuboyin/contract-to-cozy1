@@ -1,6 +1,7 @@
 // apps/backend/src/services/homeCapitalTimeline.service.ts
 import { CAPITAL_TIMELINE_MODEL_VERSION } from './capitalTimelineModelVersion';
 import { prisma } from '../lib/prisma';
+import { expectedLifeYears } from './itemLifecycle';
 import { APIError } from '../middleware/error.middleware';
 import {
   Prisma,
@@ -95,6 +96,8 @@ export function capitalCategoryDefault(category: HomeCapitalTimelineCategory): {
   const { lifespanYears, costMinCents, costMaxCents } = CATEGORY_DEFAULTS[category];
   return { lifespanYears, costMinCents, costMaxCents };
 }
+
+const SHARED_LIFE_CATEGORIES: ReadonlySet<HomeCapitalTimelineCategory> = new Set<HomeCapitalTimelineCategory>(['APPLIANCE', 'HVAC', 'WATER_HEATER', 'ROOF']);
 
 // ─── Helpers ────────────────────────────────────────────────────────
 /**
@@ -404,7 +407,9 @@ export class HomeCapitalTimelineService {
 
       // Adjusted lifespan (Phase-3: apply climate/seasonal wear factor)
       const climateFactor = getClimateWearFactor(propertyState, timelineCat);
-      let adjustedLifespan = defaults.lifespanYears * conditionMultiplier(item.condition) * climateFactor;
+      // One appliance, one life: the table the Status Board and failure risk read, not a single figure for every appliance.
+      const typicalLife = SHARED_LIFE_CATEGORIES.has(timelineCat) ? expectedLifeYears({ name: item.name, assetType: item.assetType, category: item.category }) : defaults.lifespanYears;
+      let adjustedLifespan = typicalLife * conditionMultiplier(item.condition) * climateFactor;
 
       // Repair frequency adjustment
       const repairEvents = eventsByItem.get(item.id) || [];
@@ -488,7 +493,7 @@ export class HomeCapitalTimelineService {
       const whyParts: string[] = [];
       const itemLabel = item.name || timelineCat;
       whyParts.push(`${itemLabel} is estimated at ~${age.toFixed(1)} years old.`);
-      whyParts.push(`Typical ${timelineCat.toLowerCase()} lifespan is ${defaults.lifespanYears} years.`);
+      whyParts.push(`Typical ${timelineCat.toLowerCase().replace(/_/g, ' ')} lifespan is ${typicalLife} years.`);
       if (item.condition !== 'UNKNOWN') {
         whyParts.push(`Condition is ${item.condition.toLowerCase()}, adjusting expected lifespan.`);
       }

@@ -172,3 +172,11 @@ describe('the latest question comes into view', () => {
     expect(scroll).toHaveBeenLastCalledWith({ index: 3, viewOffset: 0, animated: false });
   });
 });
+
+test('a note that says to call 911 has the button for it; another note does not', async () => {
+  const note = (body: string) => ({ type: 'BOUNDARY' as const, id: 'b', title: 'Safety first', body, severity: 'CAUTION' as const, suggestions: [] });
+  await render(<BlockView onAsk={jest.fn()} executionId="e1" pendingUnsupported={false} block={note('If anyone may be in danger, call 911 now.')} />);
+  expect(screen.getByRole('button', { name: 'Call 911' })).toBeTruthy();
+  await render(<BlockView onAsk={jest.fn()} executionId="e1" pendingUnsupported={false} block={note('A wiring fault needs a person.')} />);
+  expect(screen.queryByRole('button', { name: 'Call 911' })).toBeNull();
+});

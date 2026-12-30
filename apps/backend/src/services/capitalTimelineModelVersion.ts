@@ -4,4 +4,4 @@
  * fix (browser run 2026-12-13) never reached prod answers because the saved pre-fix analysis still matched the home's
  * context version. Bump this whenever runTimeline would produce different items from the same home record.
  */
-export const CAPITAL_TIMELINE_MODEL_VERSION = '2026-12-13.1';
+export const CAPITAL_TIMELINE_MODEL_VERSION = '2026-12-30.1';

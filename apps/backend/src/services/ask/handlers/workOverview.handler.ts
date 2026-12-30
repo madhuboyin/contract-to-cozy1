@@ -130,6 +130,8 @@ function requestActions(row: AskWorkRow) {
   ];
 }
 
+const pastDue = (row: AskWorkRow) => Boolean(row.dueAt) && row.dueAt!.slice(0, 10) < new Date().toISOString().slice(0, 10);
+
 function workRow(row: AskWorkRow) {
   const launch = row.resume.launch;
   const due = row.dueAt ? humanDate(new Date(row.dueAt)) : null;
@@ -145,7 +147,7 @@ function workRow(row: AskWorkRow) {
     status: row.status.label,
     entityType: canContinue ? launch.entityType as string : null,
     href: null,
-    meta: [KIND_LABELS[row.workType] ?? row.workType, due ? `Due ${due}` : null, row.nextAction ? `Next: ${row.nextAction.label}` : null, note].filter((value): value is string => Boolean(value)).slice(0, 6),
+    meta: [KIND_LABELS[row.workType] ?? row.workType, due ? `${pastDue(row) ? 'Was due' : 'Due'} ${due}` : null, row.nextAction ? `Next: ${row.nextAction.label}` : null, note].filter((value): value is string => Boolean(value)).slice(0, 6),
     actions: [
       ...(canContinue ? [{
         id: 'work-continue', label: row.nextAction?.label ?? 'Open', message: `Continue: ${row.title}`.slice(0, 300),
@@ -178,11 +180,13 @@ export function workOverviewFromPage(input: { page: AskWorkPage; state: WorkOver
   const others = ASK_WORK_LIFECYCLE_VIEWS.filter((view) => view !== state.view && (page.viewCounts[view] ?? 0) > 0)
     .map((view) => ({ label: `${page.viewCounts[view]} ${VIEW_PHRASES[view].label.toLowerCase()}`, tone: view === 'NEEDS_YOU' ? 'CAUTION' as const : 'DEFAULT' as const })).slice(0, 3);
 
+  // Not the count on Home: that one is what Cozy suggests, this one is what is already on the list.
+  const basis = state.view === 'NEEDS_YOU' && !state.kind ? 'Tasks, plans and decisions already on your list, including some that suggestions on Home also cover. ' : '';
   const headline = total != null ? countPhrase(state.view, total)
     : rows.length > 0 ? `${rows.length} shown so far; some kinds of work could not be read, so this may not be everything.`
       : 'Some kinds of work could not be read, so this is not a confirmed empty list.';
   const summary: AskPresentationBlock = {
-    type: 'SUMMARY', id: 'work-overview-summary', title: headline.replace(/\.$/, ''), body: [headline, shownLine].join(' '), headline, supportLine: shownLine,
+    type: 'SUMMARY', id: 'work-overview-summary', title: headline.replace(/\.$/, ''), body: [headline, basis + shownLine].join(' '), headline, supportLine: basis + shownLine,
     tone: partial ? 'CAUTION' : state.view === 'NEEDS_YOU' && (total ?? 0) > 0 ? 'CAUTION' : 'DEFAULT',
     ...(others.length ? { chips: others } : {}), actions: [],
   };

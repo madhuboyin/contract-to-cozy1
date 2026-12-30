@@ -165,6 +165,8 @@ export type PropertyApplianceDTO = {
   propertyId: string;
   assetType: string;
   installationYear: number | null;
+  /** The recorded purchase date itself, so an age is worked out from the day and not only the year. */
+  purchasedOn?: Date | null;
 };
 
 export async function listPropertyApplianceInventory(propertyId: string): Promise<PropertyApplianceDTO[]> {
@@ -245,6 +247,7 @@ export async function listPropertyApplianceInventory(propertyId: string): Promis
       propertyId: it.propertyId,
       assetType: t,
       installationYear,
+      purchasedOn: it.purchasedOn,
     };
 
     const existing = byType.get(t);

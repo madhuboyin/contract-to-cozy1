@@ -104,7 +104,8 @@ function lifecycleFraming(ownershipState: OnboardingOwnershipState | null): stri
     return 'For a recently acquired home, prioritize safety, warranties, and recurring maintenance during the first months of ownership.';
   }
   if (ownershipState === 'ESTABLISHED_OWNER') {
-    return 'For an established home, this guidance emphasizes current condition, upcoming work, and sustainable long-term costs.';
+    // The usual case. A sentence that would open every answer the same way says nothing, so there is none.
+    return '';
   }
   if (ownershipState === 'PREPARING_TRANSFER') {
     return 'For a home being prepared for transfer, prioritize record accuracy, unresolved work, and items that may affect sale readiness.';
@@ -112,7 +113,7 @@ function lifecycleFraming(ownershipState: OnboardingOwnershipState | null): stri
   return 'This is general home guidance because the ownership stage has not been confirmed.';
 }
 
-// The ownership-stage sentence ("For an established home, this guidance emphasizes…") frames advice. A lookup ("what is in my kitchen"), a status read or an
+// The ownership-stage sentence ("For a recently acquired home, prioritize…") frames advice. A lookup ("what is in my kitchen"), a status read or an
 // honest "not recorded" answer is not advice, so it carries no such sentence; nor the unknown-stage notice.
 const FRAMED_FAMILIES = new Set(['DECISION_ANALYSIS', 'GENERAL_HOME_GUIDANCE', 'WORKFLOW_GUIDANCE']);
 export function isLifecycleFramingAnswer(operationId: AskOperationId | null | undefined, result: AskOperationResult): boolean {

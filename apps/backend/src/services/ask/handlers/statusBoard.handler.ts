@@ -1,6 +1,7 @@
 import type { AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { prisma } from '../../../lib/prisma';
 import { listBoard } from '../../homeStatusBoard.service';
+import { completedYears } from '../../itemLifecycle';
 import { listBoardQuerySchema } from '../../../validators/homeStatusBoard.validators';
 import type { AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
@@ -37,10 +38,12 @@ const STATUS_BOARD_INITIAL_VISIBLE = 6;
 
 // IW-PRES-014 (FRD v1.84): the shelf-card facts for one Status Board item. Only "Needs action" is a caution; the
 // timing line is the recorded age, or says the install date is missing. No cost is recorded here.
+const ageLabel = (ageYears: number) => (completedYears(ageYears) < 1 ? 'Under a year old' : `${completedYears(ageYears)} yr old`);
+
 export function statusBoardShelfFacts(item: { condition?: unknown; ageYears?: number | null; needsInstallDateForPrediction?: boolean | null }): { tone: 'DEFAULT' | 'CAUTION'; timingLabel: string | null } {
   return {
     tone: item.condition === 'ACTION_NEEDED' ? 'CAUTION' : 'DEFAULT',
-    timingLabel: item.ageYears != null ? `${item.ageYears} yr old` : item.needsInstallDateForPrediction ? 'Install date needed' : null,
+    timingLabel: item.ageYears != null ? ageLabel(item.ageYears) : item.needsInstallDateForPrediction ? 'Install date needed' : null,
   };
 }
 
@@ -59,7 +62,7 @@ export function statusBoardMeta(item: any): string[] {
   const entries = [
     readableCode(item.recommendation),
     readableCode(item.category),
-    ...(item.ageYears != null ? [`${item.ageYears} yr old`] : []),
+    ...(item.ageYears != null ? [ageLabel(item.ageYears)] : []),
     ...(item.warrantyStatus ? [`Warranty: ${readableCode(item.warrantyStatus)}`] : []),
     ...(item.pendingMaintenance ? [`${item.pendingMaintenance} open maintenance task${item.pendingMaintenance === 1 ? '' : 's'}`] : []),
     ...(item.room?.name ? [item.room.name] : []),

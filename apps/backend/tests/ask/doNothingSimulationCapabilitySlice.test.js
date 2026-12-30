@@ -123,7 +123,9 @@ test('the latest run is summarized with cost range, risk change, likelihood, con
 
 test('a stale, failed or low-data run is disclosed; no run is not an all-clear', () => {
   const view = (overrides) => doNothingSimulationFromView({ run: { ...dto(), ...overrides }, scenarios: [] }, 'p1');
-  assert.equal(view({ status: 'STALE' }).blocks.find((block) => block.id === 'do-nothing-status').title, 'This run is out of date');
+  const stale = view({ status: 'STALE' }).blocks[0];
+  assert.match(stale.body, /^Out of date: /, 'said first, before any figure');
+  assert.equal(stale.chips[0].label, 'Out of date');
   assert.equal(view({ status: 'ERROR' }).blocks.find((block) => block.id === 'do-nothing-status').title, 'This run did not finish cleanly');
   assert.equal(view({ confidence: 'LOW' }).blocks.find((block) => block.id === 'do-nothing-status').title, 'Low-data run');
   const none = doNothingSimulationFromView({ run: null, scenarios: [scenario('s2')] }, 'p1');

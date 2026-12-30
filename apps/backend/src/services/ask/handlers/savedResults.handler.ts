@@ -187,11 +187,14 @@ function savedRow(artifact: AskSavedArtifact) {
   };
 }
 
-const BOUNDARY: AskPresentationBlock = {
+const BOUNDARY: Extract<AskPresentationBlock, { type: 'BOUNDARY' }> = {
   type: 'BOUNDARY', id: 'saved-results-boundary', title: 'Saved only finds and reopens',
   body: 'Each result stays where it is kept; this lists it and reopens it at its current version. Nothing is copied. Pinning a result in a conversation is separate and saves nothing.',
   severity: 'INFO', suggestions: [],
 };
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const nameList = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /**
  * The answer for one page of Saved. Pure: the handler reads the page, this decides what is said. It states the count and what is being
@@ -209,8 +212,15 @@ export function savedResultsFromPage(input: {
   const rows = page.rows.slice(0, state.limit);
   const chips = savedResultsChips(page, state);
   const gaps = page.types.filter((type) => type.state !== 'AVAILABLE' && type.state !== 'NOT_APPLICABLE' && type.state !== 'RESTRICTED');
-  const partial = page.partial && gaps.length > 0;
-  const total = page.totalScope === 'COMPLETE' ? page.total : null;
+  // A kind this list has never included is a fact about the list. Only one that should have been read, and wasn't, makes the answer incomplete.
+  const failed = gaps.filter((type) => type.state !== 'UNAVAILABLE');
+  const notListed = gaps.filter((type) => type.state === 'UNAVAILABLE');
+  const partial = page.partial && failed.length > 0;
+  const missingNames = nameList(failed.map((type) => type.label.toLowerCase()));
+  const complete = page.totalScope === 'COMPLETE' ? page.total : null;
+  // With nothing failed, the listed kinds' own totals are the whole of this list.
+  const listed = page.types.filter((type) => type.state === 'AVAILABLE');
+  const total = complete ?? (!partial && page.partial && listed.length > 0 && listed.every((type) => type.total != null) ? listed.reduce((sum, type) => sum + (type.total ?? 0), 0) : null);
   const typeLabel = state.type ? ASK_ARTIFACT_TYPE_REGISTRY.find((entry) => entry.id === state.type)?.label : null;
   const scope = [state.archived ? 'archived' : 'saved', typeLabel?.toLowerCase(), state.freshness ? FRESHNESS_PHRASES[state.freshness].label.toLowerCase() : null, state.search ? `matching “${state.search}”` : null].filter(Boolean).join(' · ');
   const shownLine = `Showing ${scope} · newest first.`;
@@ -219,14 +229,15 @@ export function savedResultsFromPage(input: {
   const noun = (count: number) => (count === 1 ? 'result' : 'results');
   const headline = total != null
     ? total === 0 ? (state.search ? `No saved results match “${state.search}”.` : state.archived ? 'Nothing is archived.' : state.type || state.freshness ? 'No saved results match.' : 'Nothing is saved for this home yet.') : `${total} ${state.archived ? 'archived' : 'saved'} ${noun(total)}${stale ? `, ${stale} no longer current` : ''}.`
-    : rows.length > 0 ? `${rows.length} shown so far; some kinds could not be read, so this may not be everything.` : 'Some kinds could not be read, so this is not a confirmed empty list.';
+    : rows.length > 0 ? `${rows.length} shown. ${missingNames ? `${capital(missingNames)} could not be read just now` : 'Some could not be read just now'}, so this may not be everything.` : `${missingNames ? capital(missingNames) : 'Some kinds'} could not be read just now, so this is not a confirmed empty list.`;
   const summary: AskPresentationBlock = {
     type: 'SUMMARY', id: 'saved-results-summary', title: headline.replace(/\.$/, ''), body: [headline, shownLine].join(' '), headline, supportLine: shownLine,
     tone: partial || stale > 0 ? 'CAUTION' : 'DEFAULT',
     ...(page.counts.archived && !state.archived ? { chips: [{ label: `${page.counts.archived} archived`, tone: 'DEFAULT' as const }] } : {}), actions: [],
   };
   const list: AskPresentationBlock = {
-    type: 'GROUPED_LIST', id: 'saved-results-list', title: state.archived ? 'Archived' : 'Saved', filters: chips,
+    type: 'GROUPED_LIST', id: 'saved-results-list', title: state.archived ? 'Archived' : 'Saved',
+    filters: partial ? [{ id: 'retry', label: 'Try again', message: CLEAR_MESSAGE, active: false }, ...chips.filter((chip) => chip.message !== CLEAR_MESSAGE)] : chips,
     sections: [{ id: 'saved', title: state.archived ? 'Archived results' : 'Saved results', count: total ?? rows.length, items: rows.map(savedRow) }],
     collection: collectionDescriptor({ sourceTotal: total, fetchedCount: rows.length, sections: [{ items: rows }], nextPageAvailable: Boolean(page.nextCursor) && state.limit < ASK_SAVED_MAX_LIMIT }),
     actions: [],
@@ -235,11 +246,13 @@ export function savedResultsFromPage(input: {
   if (partial) {
     blocks.push({
       type: 'BOUNDARY', id: 'saved-results-partial', title: 'Some saved results could not be shown',
-      body: `${gaps.map((gap) => `${gap.label}: ${gap.reason ?? 'not available right now'}`).join('; ')}. Nothing here is treated as zero or complete for those.`,
+      body: `${failed.map((gap) => `${gap.label}: ${gap.reason ?? 'not available right now'}`).join('; ')}. Nothing here is treated as zero or complete for those.`,
       severity: 'CAUTION', suggestions: [],
     });
   }
-  blocks.push(BOUNDARY);
+  blocks.push(notListed.length && !state.type
+    ? { ...BOUNDARY, body: `${BOUNDARY.body} ${capital(nameList(notListed.map((type) => type.label.toLowerCase())))} are kept with their own tools and are not in this list.` }
+    : BOUNDARY);
   const semanticExecutionReceipt = buildSemanticReadReceipt({
     facetId: input.facetId ?? 'saved-results-read',
     requestClass: 'CAPABILITY',
@@ -249,7 +262,7 @@ export function savedResultsFromPage(input: {
     predicateIds: ['predicate.saved_result.all'],
     resolvedRecordIds: rows.map((row) => row.artifactKey),
     confirmedCount: total ?? rows.length,
-    unknownCount: gaps.length,
+    unknownCount: failed.length,
     displayedCount: rows.length,
     propertyId: input.propertyId ?? 'property',
     role: input.role ?? 'VIEWER',

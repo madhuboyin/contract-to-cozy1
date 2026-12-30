@@ -22,6 +22,7 @@ import { prisma } from '../../../lib/prisma';
 import { BreakEvenService, type BreakEvenDTO } from '../../breakEven.service';
 import { humanDate, money } from '../askFormatting';
 import { BREAK_EVEN_WHAT_IF_LABELS, parseBreakEvenWhatIf, type BreakEvenWhatIf } from '../support/breakEvenWhatIf';
+import { missingCostNames } from '../support/missingCosts';
 import { askContextFingerprint, durableFreeTextClarification, ensurePropertyAccess } from '../askHandlerSupport';
 import { FINANCING_PROFILE_ACTION_ID, FINANCING_PROFILE_COMMAND_MESSAGE, FINANCING_PROFILE_ENTITY_TYPE } from '../support/financingProfileCommand';
 import { REFINANCE_BRIEF_ACKNOWLEDGEMENTS, REFINANCE_COMMAND_ACTIONS, REFINANCE_LENDER_BRIEF_ACTION_ID, REFINANCE_LENDER_BRIEF_CAPTURE_KEY, refinanceLenderBriefAnswerSchema } from '../support/refinanceCommand';
@@ -591,23 +592,30 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   const { breakEven, rollup, sensitivity, current } = dto;
   const yearLabel = (index: number | null) => index == null ? `Not within ${years} years` : `Year ${index}`;
   const reachedScenarios = (['conservative', 'base', 'optimistic'] as const).filter((key) => sensitivity[key].breakEvenYearIndex != null).length;
-  const title = breakEven.status === 'ALREADY_BREAKEVEN'
+  // Costs left out make a home look better than it is, so a break-even reached without them is not one. "Not reached" still holds: more costs only push it later.
+  const missing = breakEven.status === 'NOT_REACHED' ? '' : missingCostNames(dto.meta.missingCosts);
+  const title = missing
+    ? 'Too early to say when this home breaks even'
+    : breakEven.status === 'ALREADY_BREAKEVEN'
     ? 'This home has already broken even'
     : breakEven.status === 'PROJECTED'
       ? `Projected to break even in ${breakEven.breakEvenCalendarYear} (year ${breakEven.breakEvenYearIndex} of ${years})`
       : `Not projected to break even within ${years} years`;
-  const body = breakEven.status === 'NOT_REACHED'
+  const body = missing
+    ? `Only ${money(current.annualExpensesNow)} a year in costs is on file. Not counted yet: ${missing}. On what is recorded, appreciation is ahead of costs, but the missing ones could change that. Add them for an answer you can rely on.`
+    : breakEven.status === 'NOT_REACHED'
     ? `Over ${years} years, projected ownership costs of ${money(rollup.cumulativeExpensesAtHorizon)} stay ahead of projected appreciation of ${money(rollup.cumulativeAppreciationAtHorizon)}, a net of ${money(rollup.netAtHorizon)}.`
     : `${breakEven.status === 'ALREADY_BREAKEVEN' ? 'Appreciation has outpaced cumulative ownership costs.' : 'Appreciation catches up with cumulative ownership costs.'} Over ${years} years the net is ${money(rollup.netAtHorizon)}.`;
   // The service's own disclosures, e.g. the labeled $350,000 fallback it uses when no purchase price is recorded.
   const notes = dto.meta.notes.filter((note) => note.trim());
-  const limited = notes.length > 0 || dto.meta.confidence === 'LOW';
+  const limited = Boolean(missing) || notes.length > 0 || dto.meta.confidence === 'LOW';
   const debtOn = current.debtMode === 'ON';
   const otherYears = years === 10 ? 5 : 10;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'break-even-summary', title, body: `${body} To test other assumptions, ask \u201Cwhat if appreciation is 5%?\u201D; nothing you try is saved.`,
-    tone: breakEven.status === 'NOT_REACHED' ? 'CAUTION' : 'DEFAULT',
+    tone: missing || breakEven.status === 'NOT_REACHED' ? 'CAUTION' : 'DEFAULT',
     chips: [
+      ...(missing ? [{ label: 'Some costs missing', tone: 'CAUTION' as const }] : []),
       { label: `${dto.meta.confidence.toLowerCase()} confidence`, tone: dto.meta.confidence === 'LOW' ? 'CAUTION' : 'DEFAULT' },
       { label: debtOn ? 'Mortgage included' : 'Mortgage not modeled', tone: debtOn ? 'DEFAULT' : 'CAUTION' },
       { label: `${years}-year horizon`, tone: 'DEFAULT' },
@@ -616,10 +624,10 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   }, {
     type: 'METRIC_ROW', id: 'break-even-metrics', title: 'Key figures',
     metrics: [
-      { label: 'Break-even', value: breakEven.status === 'ALREADY_BREAKEVEN' ? 'Already' : breakEven.breakEvenYearIndex == null ? 'Not reached' : `Year ${breakEven.breakEvenYearIndex}`, detail: breakEven.breakEvenCalendarYear ? String(breakEven.breakEvenCalendarYear) : null, tone: breakEven.status === 'NOT_REACHED' ? 'CAUTION' : 'POSITIVE' },
+      { label: 'Break-even', value: missing ? 'Not known yet' : breakEven.status === 'ALREADY_BREAKEVEN' ? 'Already' : breakEven.breakEvenYearIndex == null ? 'Not reached' : `Year ${breakEven.breakEvenYearIndex}`, detail: missing ? 'Some costs are missing' : breakEven.breakEvenCalendarYear ? String(breakEven.breakEvenCalendarYear) : null, tone: missing || breakEven.status === 'NOT_REACHED' ? 'CAUTION' : 'POSITIVE' },
       { label: `Net at year ${years}`, value: money(rollup.netAtHorizon), tone: rollup.netAtHorizon >= 0 ? 'POSITIVE' : 'CAUTION' },
       { label: 'Home value', value: money(current.homeValueNow), tone: 'DEFAULT' },
-      { label: 'Annual expenses', value: money(current.annualExpensesNow), tone: 'DEFAULT' },
+      { label: 'Annual expenses', value: money(current.annualExpensesNow), detail: missing ? 'Recorded so far' : null, tone: 'DEFAULT' },
       { label: `Costs, ${years} years`, value: money(rollup.cumulativeExpensesAtHorizon), tone: 'DEFAULT' },
       { label: `Appreciation, ${years} years`, value: money(rollup.cumulativeAppreciationAtHorizon), tone: 'DEFAULT' },
     ],
@@ -644,7 +652,7 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   }
   blocks.push({
     type: 'TABLE', id: 'break-even-sensitivity', title: 'Break-even range',
-    description: reachedScenarios === 3 ? `All three scenarios reach break-even within ${years} years.` : reachedScenarios === 0 ? `No scenario reaches break-even within ${years} years.` : `${reachedScenarios} of 3 scenarios reach break-even within ${years} years.`,
+    description: missing ? 'Each scenario leaves out the missing costs, so the real break-even is later than shown.' : reachedScenarios === 3 ? `All three scenarios reach break-even within ${years} years.` : reachedScenarios === 0 ? `No scenario reaches break-even within ${years} years.` : `${reachedScenarios} of 3 scenarios reach break-even within ${years} years.`,
     columns: [{ key: 'scenario', label: 'Scenario' }, { key: 'breakEven', label: 'Breaks even' }, { key: 'net', label: `Net at year ${years}` }],
     rows: (['conservative', 'base', 'optimistic'] as const).map((key) => ({
       id: `break-even-${key}`,
@@ -673,7 +681,7 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
       { id: 'appreciation', values: { input: 'Appreciation', value: `${(current.appreciationRate * 100).toFixed(1)}% / year`, source: overridden('appreciationRate') ? 'Used from this request' : dto.meta.appreciation ? `${dto.meta.appreciation.source === 'FHFA' ? 'FHFA price history' : 'Planning assumption'}, ${dto.meta.appreciation.regionLabel}` : 'Planning assumption' } },
       { id: 'expenses', values: { input: 'Annual ownership costs', value: money(current.annualExpensesNow), source: 'Ownership cost snapshot and forecast' } },
       { id: 'mortgage', values: { input: 'Mortgage', value: debtOn ? `${money(current.mortgageBalanceNow ?? 0)} balance${rate != null ? ` at ${(rate * 100).toFixed(1)}%` : ''}` : 'Not modeled', source: current.mortgageRateDisclosure ?? (debtOn ? 'Recorded financing profile' : 'No complete financing profile was available') } },
-      { id: 'confidence', values: { input: 'Confidence', value: dto.meta.confidence.toLowerCase(), source: 'Completeness of the recorded inputs' } },
+      { id: 'confidence', values: { input: 'Confidence', value: dto.meta.confidence.toLowerCase(), source: missing ? `Some costs are missing: ${missing}`.slice(0, 200) : 'Completeness of the recorded inputs' } },
     ],
     actions: [],
   });
@@ -716,7 +724,8 @@ export function breakEvenWhatIfFromDtos(standard: BreakEvenDTO, scenario: BreakE
   // The horizon switch would re-run the standard projection and drop the hypothetical, so the what-if chart carries none.
   result.blocks = result.blocks.map((block) => block.type === 'TREND_CHART' ? { ...block, actions: [] } : block);
   const years = scenario.input.years;
-  const when = (dto: BreakEvenDTO) => (dto.breakEven.status === 'ALREADY_BREAKEVEN' ? 'Already broken even'
+  const when = (dto: BreakEvenDTO) => (dto.breakEven.status !== 'NOT_REACHED' && dto.meta.missingCosts?.length ? 'Not known yet, some costs are missing'
+    : dto.breakEven.status === 'ALREADY_BREAKEVEN' ? 'Already broken even'
     : dto.breakEven.breakEvenYearIndex == null ? `Not within ${years} years` : `Year ${dto.breakEven.breakEvenYearIndex} (${dto.breakEven.breakEvenCalendarYear})`);
   const percent = (value: number) => `${(value * 100).toFixed(value * 100 % 1 === 0 ? 0 : 1)}%`;
   const assumed = (Object.keys(overrides) as Array<keyof BreakEvenWhatIf>).map((key) => {

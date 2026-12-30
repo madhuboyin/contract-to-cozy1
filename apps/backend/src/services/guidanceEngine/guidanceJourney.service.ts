@@ -1,3 +1,4 @@
+import { withoutSettledRecalls } from './settledRecallJourneys';
 import { Prisma } from '@prisma/client';
 import { APIError } from '../../middleware/error.middleware';
 import { prisma } from '../../lib/prisma';
@@ -1831,7 +1832,7 @@ export class GuidanceJourneyService {
       journeys = await fetchJourneys();
     }
 
-    return journeys;
+    return withoutSettledRecalls(propertyId, journeys);
   }
 
   async listSignalsForProperty(propertyId: string) {

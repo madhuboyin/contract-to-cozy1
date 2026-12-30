@@ -3235,14 +3235,19 @@ type Shape404 = {
   "stale": false | true;
 };
 type Shape405 = {
+  "now": number;
+  "soon": number;
+};
+type Shape406 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "NO_ACTION";
   "rankingPolicyVersion": null | string;
   "generatedAt": null | string;
   "items": Array<Shape404>;
   "truncated": false | true;
   "href": string;
+  "attentionCounts"?: undefined | Shape405;
 };
-type Shape406 = {
+type Shape407 = {
   "id": string;
   "source": string;
   "summary": string;
@@ -3250,13 +3255,13 @@ type Shape406 = {
   "detectedAt": string;
   "effectiveAt": null | string;
 };
-type Shape407 = {
+type Shape408 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "NO_CHANGE";
   "windowDays": number;
-  "items": Array<Shape406>;
+  "items": Array<Shape407>;
   "href": string;
 };
-type Shape408 = {
+type Shape409 = {
   "decisionThreadId": string;
   "title": string;
   "lifecycleStatus": string;
@@ -3266,12 +3271,12 @@ type Shape408 = {
   "subject": null | Shape403;
   "updatedAt": string;
 };
-type Shape409 = {
+type Shape410 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "NO_DECISIONS";
-  "items": Array<Shape408>;
+  "items": Array<Shape409>;
   "href": string;
 };
-type Shape410 = {
+type Shape411 = {
   "id": string;
   "title": string;
   "summary": null | string;
@@ -3280,7 +3285,7 @@ type Shape410 = {
   "askCategoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR";
   "askCategoryLabel": "Maintain" | "Protect" | "Save" | "Plan";
 };
-type Shape411 = {
+type Shape412 = {
   "kind": "PROJECT" | "GUIDANCE_JOURNEY";
   "id": string;
   "title": string;
@@ -3290,26 +3295,26 @@ type Shape411 = {
   "nextMilestone": string;
   "href": string;
 };
-type Shape412 = {
-  "state": "UNAVAILABLE" | "AVAILABLE";
-  "decisions": Array<Shape410>;
-  "activeMajorMoment": null | Shape411;
-};
 type Shape413 = {
+  "state": "UNAVAILABLE" | "AVAILABLE";
+  "decisions": Array<Shape411>;
+  "activeMajorMoment": null | Shape412;
+};
+type Shape414 = {
   "kind": "ATTENTION";
   "entityId": string;
 };
-type Shape414 = {
+type Shape415 = {
   "kind": "DECISION";
   "entityId": string;
 };
-type Shape415 = {
+type Shape416 = {
   "entityType": "INVENTORY_ITEM" | "HOME_ACTION" | "DECISION_THREAD";
   "entityId": string;
   "actionId"?: undefined | string;
   "capabilityId"?: undefined | string;
 };
-type Shape416 = {
+type Shape417 = {
   "id": string;
   "categoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR" | "UNDERSTAND" | "DECIDE";
   "categoryLabel": string;
@@ -3319,16 +3324,16 @@ type Shape416 = {
   "aliases"?: undefined | Array<string>;
   "note"?: undefined | string;
   "subject"?: undefined | Shape403;
-  "context"?: undefined | Shape415;
+  "context"?: undefined | Shape416;
 };
-type Shape417 = {
+type Shape418 = {
   "id": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR" | "UNDERSTAND" | "DECIDE";
   "label": string;
   "description": string;
   "capabilityIds": Array<string>;
-  "prompts": Array<Shape416>;
+  "prompts": Array<Shape417>;
 };
-type Shape418 = {
+type Shape419 = {
   "id": string;
   "categoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR" | "UNDERSTAND" | "DECIDE";
   "categoryLabel": string;
@@ -3339,20 +3344,20 @@ type Shape418 = {
   "aliases"?: undefined | Array<string>;
   "note"?: undefined | string;
   "subject"?: undefined | Shape403;
-  "context"?: undefined | Shape415;
+  "context"?: undefined | Shape416;
 };
-type Shape419 = {
+type Shape420 = {
   "propertyId": string;
   "generatedAt": string;
   "journeyContext": Shape402;
-  "priorityList": Shape405;
-  "changes": Shape407;
-  "decisions": Shape409;
-  "homeContinuity": Shape412;
-  "landingSpotlight": null | Shape413 | Shape414;
-  "capabilityGroups": Array<Shape417>;
+  "priorityList": Shape406;
+  "changes": Shape408;
+  "decisions": Shape410;
+  "homeContinuity": Shape413;
+  "landingSpotlight": null | Shape414 | Shape415;
+  "capabilityGroups": Array<Shape418>;
   "discoveryTopics": Array<Shape401>;
-  "featuredPrompts": Array<Shape418>;
+  "featuredPrompts": Array<Shape419>;
   "suggestedQuestions": Array<string>;
 };
 export type AskExecutionStatus = "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
@@ -3480,7 +3485,7 @@ export type AskTargetSelection = Shape398;
 export type AskDiscoveryTopicId = "HOME_RECORD" | "HOME_CARE" | "DIY_PROJECTS";
 export type AskDiscoveryStarter = Shape399;
 export type AskDiscoveryTopic = Shape401;
-export type ConciergeHomeView = Shape419;
+export type ConciergeHomeView = Shape420;
 export type AskRecordEditor = RecordEditorDescriptor;
 export type AskRecordEditorField = RecordEditorField;
 export type AskRecordEditorFieldKind = RecordEditorFieldKind;
