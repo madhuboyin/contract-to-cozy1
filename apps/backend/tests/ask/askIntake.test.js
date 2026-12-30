@@ -439,3 +439,20 @@ test('a rejected label that added nothing can be read again into a new draft; a 
   await intake.analyzeAskIntake(ctx, 'r1', { kind: 'APPLIANCE_LABEL' });
   assert.ok(names().includes('ocr'), 'a label whose item was deleted can be read again');
 });
+
+test('labels read but not added are listed for the person who scanned them, by their newest draft, while the photo is kept', async () => {
+  const draft = (recordId, status) => ({ status, explanationJson: { intake: { recordId, versionId: 'v' } } });
+  const wheres = {};
+  // Newest first, as the query asks.
+  prisma.inventoryDraftItem = { findMany: async ({ where, orderBy }) => {
+    wheres.draft = where; assert.deepEqual(orderBy, { createdAt: 'desc' });
+    return [draft('new', 'DRAFT'), draft('reread', 'DRAFT'), draft('rejected', 'DISMISSED'), draft('trashed', 'DRAFT'), draft('reread', 'DISMISSED'), draft('rejected', 'DRAFT'), draft('old', 'DRAFT'), { status: 'DRAFT', explanationJson: null }];
+  } };
+  prisma.propertyRecord = { findMany: async ({ where }) => { wheres.record = where; return where.id.in.filter((id) => id !== 'trashed').map((id) => ({ id })); } };
+  assert.deepEqual(await intake.listAskIntakeLabelsWaiting(ctx), { recordIds: ['old', 'reread', 'new'] });
+  assert.deepEqual([wheres.draft.propertyId, wheres.draft.userId], ['p1', 'u1']);
+  assert.deepEqual([wheres.record.propertyId, wheres.record.visibility, wheres.record.lifecycleStatus], ['p1', 'HOUSEHOLD', { not: 'TRASHED' }]);
+  prisma.inventoryDraftItem = { findMany: async () => [] };
+  prisma.propertyRecord = { findMany: async () => { throw new Error('nothing to look up'); } };
+  assert.deepEqual(await intake.listAskIntakeLabelsWaiting(ctx), { recordIds: [] });
+});

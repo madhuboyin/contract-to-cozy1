@@ -6,10 +6,12 @@ import { useOnline } from '../state/connection';
 import { HomeScene, useSceneLook } from '../ui/HomeScene';
 import { Bone, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
-import { Icon, iconFor, iconTint } from '../ui/Icon';
+import { Icon, iconFor, iconTint, IconTile } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import type { ConciergeHomeView } from './contracts';
 import type { AskRequest, LaunchContext } from './decode';
+import { pickUp } from './pickUp';
+import type { WalkState } from '../intake/labelWalk';
 
 const FALLBACK_PROMPTS = [
   'What maintenance is coming up?',
@@ -18,18 +20,24 @@ const FALLBACK_PROMPTS = [
 ];
 const ATTENTION: LaunchContext = { surface: 'MOBILE_ASK', capabilityId: 'home-operations', operationId: 'HOME_ACTIONS' };
 const SEE_ALL: AskRequest = { message: 'What needs my attention around the home?', launchContext: ATTENTION };
-const SCENE = 276;
-/** From the end of the name to the card: what the drawn house needs. */
-const HOUSE = 200;
+/** How tall the picture is, and what the drawn house needs from the end of the name to the card. The more there is to show under it, the smaller. */
+const SCENE = { calm: 336, full: 276, small: 206 };
+const HOUSE = { calm: 200, full: 200, small: 142 };
+/** Before labels left from an earlier scan have been looked for. */
+const NO_LABELS: Pick<WalkState, 'items' | 'checked'> = { items: [], checked: true };
 
 /** What the server ranked as needing attention, without what it says is settled, hidden or out of date. */
 export function attentionItems(list: ConciergeHomeView['priorityList'] | undefined) {
   return (list?.items ?? []).filter(i => !i.suppressed && !i.completed && !i.unavailable && !i.stale && i.consumerPriority !== 'NO_ACTION');
 }
 
-/** The home, what needs attention, and things to ask: shown before the first question of a conversation. */
-export function FrontPorch({ firstName, propertyId, homeName, state, insets, onHome, onPrompt }: {
-  firstName: string; propertyId: string; homeName: string; /** Two-letter state, for the season in the picture. */ state?: string | null; insets: { top: number; bottom: number }; onHome(): void; onPrompt(request: AskRequest): void;
+/**
+ * The home, what needs attention, one thing to carry on with, and things to ask: shown before the first question of a
+ * conversation. What is urgent comes first; otherwise what the person already started does.
+ */
+export function FrontPorch({ firstName, propertyId, homeName, state, insets, labels = NO_LABELS, onHome, onPrompt, onLabels }: {
+  firstName: string; propertyId: string; homeName: string; /** Two-letter state, for the season in the picture. */ state?: string | null; insets: { top: number; bottom: number }; 
+  /** The label scan of this home. */ labels?: Pick<WalkState, 'items' | 'checked'>; onHome(): void; onPrompt(request: AskRequest): void; onLabels?(): void;
 }) {
   const theme = useTheme();
   const online = useOnline();
@@ -37,22 +45,26 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, onH
   const [pulled, setPulled] = useState(false);
   // A long name or large text makes the scene taller, so the words never run into the roof.
   const [words, setWords] = useState(0);
-  const scene = insets.top + Math.max(SCENE, words + HOUSE);
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
   const list = concierge.data?.priorityList;
   const attention = attentionItems(list);
   const top = attention[0];
+  // Both are waited for, so the card under a finger is never swapped for another.
+  const pending = concierge.isPending || (online && !labels.checked);
+  const going = pending ? null : pickUp(concierge.data, labels.items);
   const now = attention.filter(i => i.consumerPriority === 'DO_NOW').length;
   // Each question goes with what the server said it is about (web AskWorkspace runPrompt); its words alone can be refused.
   const featured: AskRequest[] = (concierge.data?.featuredPrompts ?? []).map(p => ({
     message: p.question, launchContext: { surface: 'MOBILE_ASK', ...p.context, ...(p.operationId ? { operationId: p.operationId } : {}) },
   }));
   const suggested: AskRequest[] = (concierge.data?.suggestedQuestions ?? []).map(message => ({ message }));
-  const prompts = [...featured, ...suggested].filter((p, i, all) => p.message !== top?.askQuestion && all.findIndex(q => q.message === p.message) === i).slice(0, 5);
+  const prompts = [...featured, ...suggested].filter((p, i, all) => p.message !== top?.askQuestion && !(going?.entityId && p.launchContext?.entityId === going.entityId) && all.findIndex(q => q.message === p.message) === i).slice(0, 5);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const failed = !concierge.data && concierge.errorUpdateCount > 0;
   const unavailable = failed || list?.state === 'UNAVAILABLE';
+  const size = going ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
+  const scene = insets.top + Math.max(SCENE[size], words + HOUSE[size]);
   const heading = now > 1 ? `${now}${list?.truncated ? '+' : ''} things need attention now` : top?.title;
   const ask = (label: string, request: AskRequest, primary?: boolean) => (
     <Tap accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
@@ -60,6 +72,22 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, onH
       <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
     </Tap>
   );
+  const carryOn = going ? (
+    <Tap key="continue" accessibilityRole="button" accessibilityLabel={['Continue: ' + going.title, going.detail].filter(Boolean).join('. ')}
+      disabled={!online && going.open !== 'labels'} accessibilityState={{ disabled: !online && going.open !== 'labels' }}
+      onPress={() => (going.open === 'labels' ? onLabels?.() : onPrompt(going.open))}
+      style={({ pressed }) => [styles.card, styles.going, { backgroundColor: theme.surface, opacity: !online && going.open !== 'labels' ? 0.5 : pressed ? 0.85 : 1 }, lift(theme)]}>
+      <IconTile name={going.icon} size={48} />
+      <View style={styles.fill}>
+        <Text style={[styles.small, { color: theme.brand }]}>Continue</Text>
+        <Text style={[styles.goingTitle, { color: theme.text }]}>{going.title}</Text>
+        {going.detail ? <Text numberOfLines={2} style={[styles.small, styles.plain, { color: theme.muted }]}>{going.detail}</Text> : null}
+      </View>
+      <Icon name="next" size={20} color={theme.muted} />
+    </Tap>
+  ) : null;
+  // Something started comes before something to plan for, never before something to do now or a check that failed.
+  const goingFirst = !!going && !unavailable && now === 0;
   return (
     <View style={styles.fill}>
     {/* More of the same sky shows when the page is pulled down. */}
@@ -67,7 +95,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, onH
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
         onRefresh={() => { setPulled(true); void concierge.refetch().finally(() => setPulled(false)); }} />}>
-      <HomeScene height={scene + 60} state={state} />
+      <HomeScene height={scene + 60} state={state} small={size === 'small'} />
       <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
         <Text style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>
@@ -77,8 +105,10 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, onH
         </Pressable>
         </View>
       </View>
+      <View style={styles.cards}>
+      {goingFirst ? carryOn : null}
       <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
-        {concierge.isPending ? (
+        {pending ? (
           <Skeleton label="Checking what needs attention"><Bone width="78%" height={24} /><Bone width="52%" /><View style={styles.buttons}><View style={styles.fill}><Bone width="100%" height={50} /></View><View style={styles.fill}><Bone width="100%" height={50} /></View></View></Skeleton>
         ) : unavailable ? (
           <>
@@ -101,9 +131,11 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, onH
           </>
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.prompts}>
+      {goingFirst ? null : carryOn}
+      </View>
+      <ScrollView horizontal style={styles.strip} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.prompts}>
         {/* Held open while loading, so a question never changes under a finger. */}
-        {concierge.isPending && online ? [0, 1, 2].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (prompts.length ? prompts : FALLBACK_PROMPTS.map((message): AskRequest => ({ message }))).map(request => {
+        {pending && online ? [0, 1, 2].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (prompts.length ? prompts : FALLBACK_PROMPTS.map((message): AskRequest => ({ message }))).map(request => {
           const prompt = request.message;
           const icon = iconFor(prompt);
           const tint = iconTint(theme, icon);
@@ -126,7 +158,12 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 17, lineHeight: 23 },
   home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH },
   homeName: { ...HEADING, fontSize: 32, lineHeight: 42, letterSpacing: -0.5, flexShrink: 1 },
-  card: { marginHorizontal: 14, borderRadius: 32, padding: 20, gap: 16 },
+  cards: { paddingHorizontal: 14, gap: 12 },
+  card: { borderRadius: 32, padding: 20, gap: 16 },
+  going: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
+  goingTitle: { ...HEADING, fontSize: 18, lineHeight: 25 },
+  small: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  plain: { fontWeight: '400' },
   fill: { flex: 1 },
   sky: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   words: { gap: 3 },
@@ -136,6 +173,8 @@ const styles = StyleSheet.create({
   button: { flexGrow: 1, flexBasis: 120, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   alone: { flexGrow: 0, flexBasis: 'auto', alignSelf: 'flex-start' },
   buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  // As tall as its longest question, never stretched to fill the screen.
+  strip: { flexGrow: 0 },
   prompts: { gap: 10, paddingHorizontal: 14, paddingVertical: 18 },
   prompt: { width: 158, minHeight: 132, borderRadius: 28, padding: 16, gap: 14, justifyContent: 'space-between' },
   promptText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },

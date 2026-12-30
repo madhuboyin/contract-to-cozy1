@@ -599,3 +599,21 @@ Section 2 retains the v6 audit snapshot and adds code traces for v7 through v8.2
 - Large text no longer touches the edge of the home buttons.
 
 Checked with tests and a browser preview in light, dark and large text. Not yet checked on a phone.
+
+### Home screen that follows what is going on (2026-12-29)
+
+The screen before the first question now changes with the home, and offers one thing to carry on with.
+
+- **One "Continue" card**, never more than one: labels already photographed, else the active project or guided journey, else an open decision
+  (`src/ask/pickUp.ts`). It opens inside Ask (or the scan sheet), never a desktop page, and the same subject is not also offered as a question. A
+  part the server could not check is left out.
+- **Order.** Something to do now, or a failed check, comes first. When nothing is urgent, what was already started leads.
+- **Picture.** Tallest when nothing needs attention, smaller when there is a Continue card, so both cards and the questions fit one screen.
+- **Labels survive closing the app.** `GET /api/ask/properties/:propertyId/intake-labels/waiting` (read-only, contributor and above) lists the
+  person's own labels that were read but neither added nor removed; `LabelWalk.reopen()` reads each one back. The photo is not kept on the phone, so
+  "See the photo" fetches it from Home Records when asked, and that is logged like any other download. A photo that was never uploaded is still lost
+  when the app closes.
+- The cards wait for both the home and the label lookup (4 seconds at most for the labels), so a card does not change under a finger.
+- An app on an older server gets no waiting labels and is otherwise unchanged.
+
+Not run: the new query against a real database, and the screens on a phone.

@@ -35,7 +35,13 @@ export interface WalkItem {
   final: boolean;
 }
 
-export interface WalkState { items: WalkItem[]; roomId: string | null; adding: boolean }
+export interface WalkState {
+  items: WalkItem[];
+  roomId: string | null;
+  adding: boolean;
+  /** Whether labels left from before have been looked for, found or not. */
+  checked: boolean;
+}
 
 export interface WalkDeps {
   api: Endpoints['intake'] & Pick<Endpoints['ask'], 'operation'>;
@@ -48,6 +54,9 @@ export interface WalkDeps {
 /** The server takes 10 uploads a minute. */
 export const WALK_LIMIT = 10;
 
+/** How long the home screen waits to hear about labels from before; they still appear after that. */
+const LOOK_MS = 4_000;
+
 const PENDING_MESSAGE = 'We lost the connection before hearing back. Checking picks up the result and won’t do it twice.';
 const UNRESOLVED_MESSAGE = 'We couldn’t confirm whether that went through. Check again, or try again: it reuses the same request, so it can’t happen twice.';
 const CHANGED_MESSAGE = 'This changed since it was shown. Check it, then add it again.';
@@ -55,7 +64,7 @@ const CHANGED_MESSAGE = 'This changed since it was shown. Check it, then add it 
 interface Work { retry: Pending | null; revision: string | null; file: PreparedUpload | null; picked: PickedFile | null }
 
 export class LabelWalk {
-  private state: WalkState = { items: [], roomId: null, adding: false };
+  private state: WalkState = { items: [], roomId: null, adding: false, checked: false };
   private listeners = new Set<() => void>();
   private work = new Map<string, Work>();
   private online = true;
@@ -77,7 +86,36 @@ export class LabelWalk {
   /** Where the person is standing: the photos taken from now on start in this room. */
   setRoom(roomId: string | null) { this.set({ roomId }); }
   spaces() { return Math.max(0, WALK_LIMIT - this.state.items.filter(i => i.stage !== 'added').length); }
-  setOnline(online: boolean) { this.online = online; void this.pump(); }
+  setOnline(online: boolean) { this.online = online; if (online && !this.state.checked) void this.reopen(); void this.pump(); }
+
+  /**
+   * Labels read before the app was closed (or added one at a time) and not dealt with since. The server keeps them; the photo stays in Home Records
+   * and only the reading comes back. Reads only, in turn with the steps, so a label being added or removed is never brought back by an older list.
+   */
+  reopen(): Promise<void> {
+    const enough = this.state.checked ? undefined : setTimeout(() => { if (!this.gone) this.set({ checked: true }); }, LOOK_MS);
+    return this.inTurn(async () => {
+      try {
+        const waiting = await this.deps.api.labelsWaiting(this.propertyId);
+        const here = new Set(this.state.items.map(i => i.view?.recordId));
+        const missing = waiting.filter(id => !here.has(id)).slice(0, this.spaces());
+        // Settled somewhere else since: no longer something to check here, unless the person has started changing it.
+        const settled = this.state.items.filter(i => i.stage === 'ready' && !i.photo && i.view && !waiting.includes(i.view.recordId) && !Object.keys(i.edits).length);
+        const views = await Promise.all([...missing, ...settled.map(i => i.view!.recordId)].map(id => this.deps.api.view(this.propertyId, id).catch(() => null)));
+        if (this.gone) return;
+        const over = new Set(settled.filter((_, n) => { const now = views[missing.length + n]; return now && (now.state !== 'REVIEW' || now.labelDraft?.status !== 'DRAFT'); }).map(i => i.id));
+        const back = views.slice(0, missing.length).flatMap((view): WalkItem[] => {
+          if (view?.state !== 'REVIEW' || view.labelDraft?.status !== 'DRAFT') return [];
+          const id = this.deps.newId();
+          this.work.set(id, { retry: null, revision: null, file: null, picked: null });
+          return [{ id, stage: 'ready', photo: null, roomId: view.labelDraft.roomId, view, edits: {}, message: null, canResend: false, final: false }];
+        });
+        over.forEach(id => this.work.delete(id));
+        if (back.length || over.size) this.set({ items: [...back, ...this.state.items.filter(i => !over.has(i.id))] });
+      } catch { /* Not being able to look is not worth a message: nothing is lost, and it is looked for again next time. */ }
+      if (!this.gone && !this.state.checked) this.set({ checked: true });
+    }).finally(() => clearTimeout(enough));
+  }
 
   add(files: PickedFile[]) {
     const items = files.slice(0, this.spaces()).map((file): WalkItem => {

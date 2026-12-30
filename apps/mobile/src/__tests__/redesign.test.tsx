@@ -121,6 +121,79 @@ describe('the home screen', () => {
   });
 });
 
+describe('the one thing to continue', () => {
+  const moment = { kind: 'PROJECT', id: 'pr1', title: 'Kitchen remodel', stage: 'IN_PROGRESS', context: null, blocker: null, nextMilestone: 'Cabinets delivered', href: '/dashboard/x' };
+  const decision = { decisionThreadId: 'd1', title: 'Repair or replace the furnace' };
+  const calm = { priorityList: { state: 'NO_ACTION', truncated: false, items: [] } };
+  const urgent = { priorityList: { state: 'AVAILABLE', truncated: false, items: [{ homeActionId: 'a1', title: 'Fix the leak', askQuestion: 'Help', consumerPriority: 'DO_NOW' }] } };
+  const label = (stage: string, name: string | null) => ({ id: stage + name, stage, photo: null, roomId: null, edits: {}, message: null, canResend: false, final: false, view: { recordId: 'r', labelDraft: { status: 'DRAFT', name, fields: [] } } });
+  const show = async (home: object, items: object[] = [], checked = true) => {
+    mockHome.mockResolvedValue(home);
+    const onPrompt = jest.fn(); const onLabels = jest.fn();
+    await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+      <FrontPorch firstName="Sarah" propertyId="p1" homeName="Main Home" insets={{ top: 0, bottom: 0 }} onHome={jest.fn()} onPrompt={onPrompt} labels={{ items, checked }} onLabels={onLabels} />
+    </QueryClientProvider>);
+    return { onPrompt, onLabels };
+  };
+  const cards = () => screen.getAllByRole('button').map(b => b.props.accessibilityLabel as string);
+  const continues = () => cards().filter(l => l.startsWith('Continue: '));
+
+  test('scanned labels come before a project, and open the scan', async () => {
+    const { onLabels, onPrompt } = await show({ ...calm, homeContinuity: { activeMajorMoment: moment } }, [label('added', 'Fridge'), label('ready', 'Rheem XE50'), label('ready', 'Bosch')]);
+    await waitFor(() => expect(continues()).toEqual(['Continue: 2 labels ready to check. Rheem XE50 and 1 more']));
+    await press('Continue: 2 labels ready to check. Rheem XE50 and 1 more');
+    expect(onLabels).toHaveBeenCalledTimes(1);
+    expect(onPrompt).not.toHaveBeenCalled();
+  });
+
+  test('a project is asked about by its id, never by its page', async () => {
+    const { onPrompt } = await show({ ...calm, homeContinuity: { activeMajorMoment: moment }, decisions: { state: 'AVAILABLE', items: [decision] } });
+    await waitFor(() => expect(continues()).toEqual(['Continue: Kitchen remodel. Next: Cabinets delivered']));
+    await press('Continue: Kitchen remodel. Next: Cabinets delivered');
+    expect(onPrompt).toHaveBeenCalledWith({ message: 'Review this tracked project.', launchContext: { surface: 'MOBILE_ASK', operationId: 'PROJECT_TRACKER_PROJECTS', entityType: 'PROJECT_RECORD', entityId: 'pr1' } });
+  });
+
+  test('a journey says what holds it up; one with no next step says nothing more', async () => {
+    await show({ ...calm, homeContinuity: { activeMajorMoment: { ...moment, kind: 'GUIDANCE_JOURNEY', blocker: 'Waiting for a quote' } } });
+    await waitFor(() => expect(continues()).toEqual(['Continue: Kitchen remodel. Held up: Waiting for a quote']));
+    await screen.unmount();
+    await show({ ...calm, homeContinuity: { activeMajorMoment: { ...moment, nextMilestone: 'Review project status' } } });
+    await waitFor(() => expect(continues()).toEqual(['Continue: Kitchen remodel']));
+  });
+
+  test('an open decision is offered once, not also as a question', async () => {
+    const question = 'Help me continue this decision: Repair or replace the furnace';
+    const { onPrompt } = await show({ ...calm, decisions: { state: 'AVAILABLE', items: [decision] }, suggestedQuestions: ['Show my rooms'],
+      featuredPrompts: [{ id: 'f', question, context: { entityType: 'DECISION_THREAD', entityId: 'd1' } }] });
+    await waitFor(() => expect(continues()).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: question })).toBeNull();
+    await press(continues()[0]);
+    expect(onPrompt).toHaveBeenCalledWith({ message: question, launchContext: { surface: 'MOBILE_ASK', entityType: 'DECISION_THREAD', entityId: 'd1' } });
+  });
+
+  test('it follows what is urgent and leads when nothing is', async () => {
+    const data = { homeContinuity: { activeMajorMoment: moment }, suggestedQuestions: ['Show my rooms'] };
+    await show({ ...urgent, ...data });
+    await waitFor(() => expect(continues()).toHaveLength(1));
+    expect(cards().indexOf('See what to do')).toBeLessThan(cards().indexOf(continues()[0]));
+    await screen.unmount();
+    await show({ priorityList: { ...urgent.priorityList, items: [{ ...urgent.priorityList.items[0], consumerPriority: 'PLAN_SOON' }] }, ...data });
+    await waitFor(() => expect(continues()).toHaveLength(1));
+    expect(cards().indexOf('See what to do')).toBeGreaterThan(cards().indexOf(continues()[0]));
+  });
+
+  test('nothing is offered when there is nothing to continue or it could not be checked, and the cards wait for both', async () => {
+    await show({ ...calm, homeContinuity: { state: 'UNAVAILABLE', activeMajorMoment: null }, decisions: { state: 'UNAVAILABLE', items: [decision] } });
+    await waitFor(() => expect(screen.getByText('Nothing needs attention right now.')).toBeTruthy());
+    expect(continues()).toEqual([]);
+    await screen.unmount();
+    await show({ ...calm, homeContinuity: { activeMajorMoment: moment } }, [], false);
+    await waitFor(() => expect(mockHome).toHaveBeenCalled());
+    expect(screen.queryByText('Nothing needs attention right now.')).toBeNull();
+    expect(continues()).toEqual([]);
+  });
+});
+
 describe('conversations', () => {
   const session = (id: string, lastActiveAt: Date, pinned = false) => ({ sessionId: id, title: id, pinned, lastActiveAt: lastActiveAt.toISOString(), executionCount: 1 });
 

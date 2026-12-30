@@ -93,7 +93,7 @@ export default function Ask() {
           <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
           {porch ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} state={home.state} insets={covered}
-              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} />
+              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} />
           ) : <Thread
             turns={conversation.turns}
             insets={covered}
@@ -172,7 +172,7 @@ export default function Ask() {
         open={intake !== undefined}
         propertyId={home.id}
         presetKind={intake ?? undefined}
-        onClose={() => { setIntake(undefined); setResume(null); }}
+        onClose={() => { setIntake(undefined); setResume(null); void labels.walk?.reopen(); }}
         accountId={accountId}
         resumeRecordId={resume?.recordId ?? null}
         onResumed={() => { if (resume) void recovery.dismiss(resume.operationId); }}

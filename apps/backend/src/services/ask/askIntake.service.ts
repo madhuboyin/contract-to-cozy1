@@ -393,6 +393,35 @@ export async function promoteAskIntake(ctx: AskIntakeContext, recordId: string):
   return getAskIntake(ctx, recordId);
 }
 
+/** The most labels offered to check at once; the rest follow as these are added or removed. */
+const WAITING_LABELS_MAX = 20;
+
+/**
+ * This person's appliance labels that were read but neither added nor rejected, oldest first. Read-only: it is how the app finds a scan again after it was
+ * closed. A label counts by its newest draft, and only while its photo is still kept and visible to this role.
+ */
+export async function listAskIntakeLabelsWaiting(ctx: AskIntakeContext): Promise<{ recordIds: string[] }> {
+  const drafts = await prisma.inventoryDraftItem.findMany({
+    where: { propertyId: ctx.propertyId, userId: ctx.userId, explanationJson: { path: ['intake', 'recordId'], string_contains: '' } },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    select: { status: true, explanationJson: true },
+  });
+  const newest = new Map<string, string>();
+  for (const draft of drafts) {
+    const recordId = (draft.explanationJson as { intake?: { recordId?: unknown } } | null)?.intake?.recordId;
+    if (typeof recordId === 'string' && !newest.has(recordId)) newest.set(recordId, draft.status);
+  }
+  const open = [...newest].filter(([, status]) => status === 'DRAFT').map(([recordId]) => recordId).reverse().slice(0, WAITING_LABELS_MAX);
+  if (!open.length) return { recordIds: [] };
+  const kept = await prisma.propertyRecord.findMany({
+    where: { id: { in: open }, propertyId: ctx.propertyId, lifecycleStatus: { not: 'TRASHED' }, ...visibleRecordWhere(ctx.role) },
+    select: { id: true },
+  });
+  const visible = new Set(kept.map((record) => record.id));
+  return { recordIds: open.filter((recordId) => visible.has(recordId)) };
+}
+
 const LABEL_PATCH_KEYS = ['manufacturer', 'modelNumber', 'serialNumber', 'upc', 'sku', 'name', 'roomId'] as const;
 
 export async function updateAskIntakeLabel(ctx: AskIntakeContext, recordId: string, patch: Partial<Record<(typeof LABEL_PATCH_KEYS)[number], string | null>>): Promise<AskIntakeView> {

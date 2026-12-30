@@ -6,7 +6,7 @@ import {
   ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_CONTRACT_VERSION, ASK_INTAKE_DISCLOSURES, ASK_INTAKE_INSPECTION_REPORT_TYPES, ASK_INTAKE_KIND_OPTIONS, ASK_INTAKE_MAX_BYTES, ASK_INTAKE_SENSITIVITIES,
 } from '../services/ask/askIntake.contract';
 import {
-  analyzeAskIntake, supplyAskIntakeDetail, confirmAskIntakeLabel, discardAskIntake, dismissAskIntakeLabel, getAskIntake, promoteAskIntake, reviewAskIntakeCandidate, stageAskIntakeFile, updateAskIntakeLabel,
+  analyzeAskIntake, supplyAskIntakeDetail, confirmAskIntakeLabel, discardAskIntake, dismissAskIntakeLabel, getAskIntake, listAskIntakeLabelsWaiting, promoteAskIntake, reviewAskIntakeCandidate, stageAskIntakeFile, updateAskIntakeLabel,
   type AskIntakeContext,
 } from '../services/ask/askIntake.service';
 
@@ -50,6 +50,10 @@ export async function postAskIntakeFile(req: CustomRequest, res: Response, next:
     if (!req.file) return badRequest(res, 'Choose a file to add.');
     return res.status(201).json({ success: true, data: await stageAskIntakeFile(context(req), req.file, { reservedId: res.locals?.mobileUploadId, sensitivity: typeof req.body?.sensitivity === 'string' ? req.body.sensitivity : undefined }) });
   } catch (error) { return next(error); }
+}
+
+export async function getAskIntakeLabelsWaitingHandler(req: CustomRequest, res: Response, next: NextFunction) {
+  try { return res.status(200).json({ success: true, data: await listAskIntakeLabelsWaiting(context(req)) }); } catch (error) { return next(error); }
 }
 
 export async function getAskIntakeHandler(req: CustomRequest, res: Response, next: NextFunction) {

@@ -12,7 +12,7 @@ import { uploadRateLimiter } from '../middleware/rateLimiter.middleware';
 import { validateDocumentUpload } from '../utils/documentValidator.util';
 import { scanIntakeUpload } from '../services/contentScan.service';
 import { ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_MAX_BYTES } from '../services/ask/askIntake.contract';
-import { getAskIntakeConfigHandler, getAskIntakeHandler, patchAskIntakeLabel, postAskIntakeAnalyze, postAskIntakeCandidateReview, postAskIntakeDetail, postAskIntakeDiscard, postAskIntakeFile, postAskIntakeLabelConfirm, postAskIntakeLabelDismiss, postAskIntakePromote } from '../controllers/askIntake.controller';
+import { getAskIntakeConfigHandler, getAskIntakeHandler, getAskIntakeLabelsWaitingHandler, patchAskIntakeLabel, postAskIntakeAnalyze, postAskIntakeCandidateReview, postAskIntakeDetail, postAskIntakeDiscard, postAskIntakeFile, postAskIntakeLabelConfirm, postAskIntakeLabelDismiss, postAskIntakePromote } from '../controllers/askIntake.controller';
 import { deleteAskPreference, deleteAskPreferences, getAskPreferences, patchAskPreference, postAskPreference, putAskPreferenceSetting } from '../controllers/askPreferences.controller';
 
 const router = Router();
@@ -83,6 +83,7 @@ router.get('/ask/executions/:executionId', getAskExecutionById);
 router.get('/ask/pending', getAskPendingExecutions);
 router.get('/ask/intake/config', getAskIntakeConfigHandler);
 router.post('/ask/properties/:propertyId/intake/files', ...intakeContributor, uploadRateLimiter, intakeUpload.single('file'), validateDocumentUpload, scanIntakeUpload, recoverAsk('intake'), postAskIntakeFile);
+router.get('/ask/properties/:propertyId/intake-labels/waiting', ...intakeContributor, getAskIntakeLabelsWaitingHandler);
 router.get('/ask/properties/:propertyId/intake/:recordId', ...intakeContributor, getAskIntakeHandler);
 router.post('/ask/properties/:propertyId/intake/:recordId/analyze', ...intakeContributor, recoverAsk('intake'), postAskIntakeAnalyze);
 router.post('/ask/properties/:propertyId/intake/:recordId/candidates/:candidateId/review', ...intakeContributor, recoverAsk('intake'), postAskIntakeCandidateReview);

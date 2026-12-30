@@ -73,6 +73,7 @@ function server(readings: Reading[]) {
     revision: async (id: string) => 'v' + files.get(id)!.revision,
     operation: async (id: string) => { const op = ops.get(id); if (!op) throw new ApiError('none', 404); return { operationId: id, ...(op as object) }; },
   };
+  Object.assign(api, { labelsWaiting: async () => [...files].filter(([, f]) => f.view.state === 'REVIEW' && f.view.labelDraft?.status === 'DRAFT').map(([id]) => id) });
   return { api, files, log, fail, most: () => most };
 }
 
@@ -258,4 +259,49 @@ describe('the sheet', () => {
     await press('Photograph labels');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Open Settings' })).toBeTruthy());
   });
+});
+
+test('labels read before the app was closed come back to be checked, and can be added', async () => {
+  const s = server([RHEEM, BOSCH]);
+  const before = walkOn(s).walk;
+  before.setRoom('basement'); before.add([photo('a'), photo('b')]);
+  await until(() => expect(stages(before)).toEqual(['ready', 'ready']));
+  before.dispose();
+  const { walk } = walkOn(s);
+  expect(walk.snapshot().checked).toBe(false);
+  walk.setOnline(true);
+  await until(() => expect(walk.snapshot().checked).toBe(true));
+  expect(walk.snapshot().items.map(i => [i.stage, i.view?.recordId, i.photo])).toEqual([['ready', 'rec1', null], ['ready', 'rec2', null]]);
+  const reads = s.log.length;
+  await walk.reopen();
+  expect(walk.snapshot().items).toHaveLength(2);
+  expect(s.log).toHaveLength(reads);
+  await walk.addAll();
+  expect(stages(walk)).toEqual(['added', 'added']);
+  walk.tidy(); await walk.reopen();
+  expect(walk.snapshot().items).toEqual([]);
+});
+
+test('a label settled somewhere else stops waiting here, unless it was being changed', async () => {
+  const s = server([RHEEM, BOSCH]);
+  const before = walkOn(s).walk;
+  before.add([photo('a'), photo('b')]);
+  await until(() => expect(stages(before)).toEqual(['ready', 'ready']));
+  before.dispose();
+  const { walk } = walkOn(s);
+  await walk.reopen();
+  walk.edit(walk.snapshot().items[1].id, 'name', 'Dishwasher');
+  for (const f of s.files.values()) f.view = { ...f.view, state: 'DISCARDED' } as AskIntakeView;
+  await walk.reopen();
+  expect(walk.snapshot().items.map(i => i.view?.recordId)).toEqual(['rec2']);
+});
+
+test('not being able to look for earlier labels is silent and holds nothing up', async () => {
+  const s = server([RHEEM]);
+  (s.api as unknown as { labelsWaiting: unknown }).labelsWaiting = async () => { throw new ApiError('none', 404); };
+  const { walk } = walkOn(s);
+  walk.setOnline(true);
+  walk.add([photo('a')]);
+  await until(() => expect(stages(walk)).toEqual(['ready']));
+  expect(walk.snapshot().checked).toBe(true);
 });

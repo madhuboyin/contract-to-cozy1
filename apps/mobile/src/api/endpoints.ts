@@ -229,6 +229,9 @@ export function createEndpoints(http: Http) {
       config: () => get<IntakeConfig>('/api/ask/intake/config'),
       view: (propertyId: string, recordId: string) =>
         get<AskIntakeView>(`/api/ask/properties/${enc(propertyId)}/intake/${enc(recordId)}`),
+      /** Labels this person scanned that were read but neither added nor removed, oldest first. */
+      labelsWaiting: async (propertyId: string) =>
+        (await get<{ recordIds: string[] }>(`/api/ask/properties/${enc(propertyId)}/intake-labels/waiting`)).recordIds,
       /** The home's rooms, to say which one a label is in before anything is read. */
       rooms: async (propertyId: string) =>
         (await get<{ rooms: Array<{ id: string; name: string }> }>(`/api/properties/${enc(propertyId)}/inventory/rooms`)).rooms,

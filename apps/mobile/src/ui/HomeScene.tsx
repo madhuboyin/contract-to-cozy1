@@ -10,8 +10,8 @@ export function useSceneLook(state?: string | null) {
 
 const STARS = [[38, 40], [92, 18], [150, 52], [214, 14], [262, 46], [360, 84], [24, 96], [300, 92]];
 
-/** The home, drawn under the sky of this hour and on the ground of this season. Decorative. */
-export function HomeScene({ height, state }: { height: number; state?: string | null }) {
+/** The home, drawn under the sky of this hour and on the ground of this season; `small` draws the house smaller on the same ground. Decorative. */
+export function HomeScene({ height, state, small }: { height: number; state?: string | null; small?: boolean }) {
   const c = useSceneLook(state);
   const { width } = useWindowDimensions();
   // The drawing keeps its shape at the bottom; plain sky fills what is above it.
@@ -24,10 +24,10 @@ export function HomeScene({ height, state }: { height: number; state?: string | 
         </Defs>
         <Rect width={390} height={320} fill="url(#sky)" />
         {c.stars ? STARS.map(([x, y]) => <Circle key={x} cx={x} cy={y} r={1.6} fill={c.sun} opacity={0.9} />) : null}
-        <Circle cx={330} cy={24} r={22} fill={c.sun} />
+        <Circle cx={330} cy={small ? 84 : 24} r={small ? 17 : 22} fill={c.sun} />
         <Path d="M0 172C70 116 150 136 220 162S340 126 390 152V320H0z" fill={c.farHill} />
         <Path d="M0 226C90 196 200 210 390 204V320H0z" fill={c.nearHill} />
-        <G transform="translate(158 46) scale(1.32)">
+        <G transform={small ? 'translate(191 108) scale(0.9)' : 'translate(158 46) scale(1.32)'}>
           <Rect x={112} y={22} width={16} height={42} fill={c.wallShade} />
           <Path d="M14 72h132v76H14z" fill={c.wall} />
           <Path d="M104 72h42v76h-42z" fill={c.wallShade} />
@@ -45,7 +45,7 @@ export function HomeScene({ height, state }: { height: number; state?: string | 
           <Path d="M123 92v28M110 106h26" stroke={c.roof} strokeWidth={2.5} />
           <Path d="M62 148h36l16 40H40z" fill={c.wallShade} />
         </G>
-        <G transform="translate(66 132) scale(1.35)">
+        <G transform={small ? 'translate(120 157) scale(0.95)' : 'translate(66 132) scale(1.35)'}>
           <Rect x={17} y={34} width={6} height={30} fill={c.door} />
           <Ellipse cx={20} cy={22} rx={20} ry={26} fill={c.tree} />
           <Path d="M20-4a20 26 0 0 1 0 52z" fill={c.treeShade} />

@@ -19,12 +19,12 @@ import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import { addable, LabelWalk, titleOf, valueOf, type WalkItem, type WalkState } from './labelWalk';
 
 type Room = { id: string; name: string };
-const EMPTY: WalkState = { items: [], roomId: null, adding: false };
+const EMPTY: WalkState = { items: [], roomId: null, adding: false, checked: false };
 const NOTHING = { subscribe: () => () => undefined, snapshot: () => EMPTY };
 /** iOS will not open the camera again until its last screen has finished leaving. */
 const CAMERA_REST_MS = 450;
 
-/** The walk of this home, kept while the app is open: closing the sheet loses nothing. */
+/** The walk of this home, kept while the app is open: closing the sheet loses nothing, and labels already read come back after the app was closed. */
 export function useLabelWalk(propertyId: string | null, accountId: string | null) {
   const [walk, setWalk] = useState<LabelWalk | null>(null);
   const online = useOnline();
@@ -70,11 +70,37 @@ function RoomPick({ label, rooms, value, onChange, disabled }: { label: string; 
   );
 }
 
+/** The kept photo of a label from before, fetched only when asked for: the link is short-lived and the server logs who opened it. */
+function KeptPhoto({ propertyId, recordId, number, online }: { propertyId: string; recordId: string; number: number; online: boolean }) {
+  const theme = useTheme();
+  const [uri, setUri] = useState<string | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const show = async () => {
+    setState('loading');
+    try {
+      const { currentVersion } = await api.homeRecords.get(propertyId, recordId);
+      if (!currentVersion?.downloadUrl) return setState('failed');
+      void api.homeRecords.registerDownload(propertyId, recordId, currentVersion.id).catch(() => undefined);
+      setUri(currentVersion.downloadUrl);
+      setState('idle');
+    } catch { setState('failed'); }
+  };
+  if (uri) {
+    return <Image accessible accessibilityLabel={`Photo of label ${number}`} source={{ uri }} onError={() => { setUri(null); setState('failed'); }} resizeMode="contain" style={[styles.photo, { backgroundColor: theme.subtle, height: 380 }]} />;
+  }
+  return (
+    <View style={styles.gapSmall}>
+      {state === 'failed' ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>We couldn’t show the photo.</Text> : null}
+      <Btn theme={theme} label={state === 'loading' ? 'Getting the photo…' : state === 'failed' ? 'Try the photo again' : 'See the photo'} disabled={!online || state === 'loading'} onPress={() => void show()} />
+    </View>
+  );
+}
+
 const DOING: Partial<Record<WalkItem['stage'], string>> = {
   waiting: 'Waiting its turn', saving: 'Saving the photo…', reading: 'Reading the label…', adding: 'Adding…', removing: 'Removing…',
 };
 
-function LabelCard({ item, number, rooms, walk, online, locked }: { item: WalkItem; number: number; rooms: Room[]; walk: LabelWalk; online: boolean; locked: boolean }) {
+function LabelCard({ item, propertyId, number, rooms, walk, online, locked }: { item: WalkItem; propertyId: string; number: number; rooms: Room[]; walk: LabelWalk; online: boolean; locked: boolean }) {
   const theme = useTheme();
   const [large, setLarge] = useState(false);
   const title = titleOf(item);
@@ -112,7 +138,7 @@ function LabelCard({ item, number, rooms, walk, online, locked }: { item: WalkIt
         <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo of label ${number}`} accessibilityHint={large ? 'Makes it smaller' : 'Shows all of it, larger'} onPress={() => setLarge(l => !l)}>
           <Image source={{ uri: item.photo }} resizeMode={large ? 'contain' : 'cover'} style={[styles.photo, { backgroundColor: theme.subtle, height: large ? 380 : 130 }]} />
         </Pressable>
-      ) : null}
+      ) : draft && item.stage === 'ready' ? <KeptPhoto propertyId={propertyId} recordId={item.view!.recordId} number={number} online={online} /> : null}
       {item.message ? <Text accessibilityRole="alert" style={[styles.small, { color: item.stage === 'unsure' ? theme.text : theme.critical }]}>{item.message}</Text> : null}
       {item.stage === 'unsure' ? (
         <View style={styles.chips}>
@@ -187,7 +213,7 @@ export function WalkSheet({ open, propertyId, startIn, walk, state, onClose, onA
       walk.add(picked.files);
     } finally { setChoosing(false); }
   };
-  const leave = (then?: () => void) => { walk?.tidy(); onClose(); then?.(); };
+  const leave = (then?: () => void) => { walk?.tidy(); void walk?.reopen(); onClose(); then?.(); };
 
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => leave()}>
@@ -214,7 +240,7 @@ export function WalkSheet({ open, propertyId, startIn, walk, state, onClose, onA
           <Text style={[styles.small, { color: theme.muted }]}>Photos are saved to your Home Records, where your household can see them. They’re read on our own server, not by an AI service. Nothing is added to your inventory until you choose to.</Text>
           {working ? <Text accessibilityLiveRegion="polite" style={[styles.small, styles.bold, { color: theme.text }]}>{working} still to read. You can keep going, or close this and come back.</Text> : null}
           <JustNowContext.Provider value={true}>
-            {walk ? items.map((item, i) => <LabelCard key={item.id} item={item} number={i + 1} rooms={rooms.length ? rooms : item.view?.labelDraft?.rooms ?? []} walk={walk} online={online} locked={adding} />) : null}
+            {walk ? items.map((item, i) => <LabelCard key={item.id} item={item} propertyId={propertyId} number={i + 1} rooms={rooms.length ? rooms : item.view?.labelDraft?.rooms ?? []} walk={walk} online={online} locked={adding} />) : null}
           </JustNowContext.Provider>
           {finished ? (
             <View style={styles.gapSmall}>
