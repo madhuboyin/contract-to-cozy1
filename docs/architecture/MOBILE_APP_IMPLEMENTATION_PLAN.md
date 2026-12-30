@@ -486,6 +486,14 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Found and fixed on the shared server, needs a server deploy:* see inline workspace FRD 1.633.
   - *Open:* a short cream flash from iOS's own launch snapshot in dark mode. The app's launch files are correct, so a cached snapshot is suspected but not proven.
   - *Not tested:* the same items as the third test.
+- *Conversation redesign (2026-12-29).* Answers on the phone read as long forms: every item had equal weight, buttons stacked full width, and counts were repeated. App only; no server or website change.
+  - *Answer:* a colored panel with the subject's picture when the summary is the answer, plain text when it introduces a list. The producer's supporting line stands in for the long body, as on the web.
+  - *Buttons:* one full-width button for the main thing to do; the rest are compact and side by side.
+  - *Home actions:* the first is open, the rest are rows, six at a time. Details, review, acknowledge and remind-later are in each row's sheet. Summary counts are dropped when the filters show them.
+  - *Tables:* one amount column sits at the right with a bar where values compare; a sorting column becomes a badge (`src/ask/answerLayout.ts`).
+  - *About this answer:* sources, assumptions and informational notes are behind one row that names them. Cautions, emergencies and notes with something to do stay in view.
+  - *Around it:* a placeholder while Cozy thinks, a short settle-in for new answers (off with Reduce Motion), "Ask next" cards, a weather panel, timeline points and side-by-side comparison values.
+  - *Checked:* mobile tests and the browser preview only (light, dark, large text). Not yet on a phone.
 
 ---
 

@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Children, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenIntake } from '../../intake/IntakeContext';
@@ -7,11 +7,12 @@ import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
 } from '../journeys';
 import { api } from '../../services';
+import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
 import { RoomContents } from '../RoomContents';
 import { useUploadHome } from '../UploadHome';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
-import { Icon, IconTile, iconFor, type IconName } from '../../ui/Icon';
+import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
 import { RoomArt } from '../../ui/RoomArt';
 import { Sheet, useSheet } from '../../ui/Sheet';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
@@ -20,6 +21,7 @@ import {
   ChangeSummaryList, DecisionProgressBlock, DecisionTraceBlock, MonitorBlock, OutcomeSummaryBlock, PreferenceReferenceBlock, ProactiveInsightBlock,
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
+import { tableShape } from '../answerLayout';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
@@ -50,8 +52,12 @@ const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
 /** Actions that take something away are named in the warning color. */
 const REMOVES = /^(delete|remove|cancel|dismiss|discard)\b/i;
 
-export function ActionButton({ label, support, primary, busy, onAsk, before }: {
+export function ActionButton({ label, support, primary, compact = !primary, raised, busy, onAsk, before }: {
   label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'];
+  /** As wide as its words, beside others. Everything but the main thing to do. */
+  compact?: boolean;
+  /** On a tinted panel. */
+  raised?: boolean;
   /** Runs first and carries on with the action when it is ready (a sheet closes before a file screen opens). */
   before?(run: () => void): void;
 }) {
@@ -75,23 +81,30 @@ export function ActionButton({ label, support, primary, busy, onAsk, before }: {
         };
         if (before) before(run); else run();
       }}
-      style={({ pressed }) => [styles.action, { backgroundColor: filled ? theme.brand : theme.tint, opacity: !enabled ? 0.55 : pressed ? 0.8 : 1 }]}
+      style={({ pressed }) => [styles.action, compact && styles.compact, { backgroundColor: filled ? theme.brand : raised ? theme.surface : theme.tint, opacity: !enabled ? 0.55 : pressed ? 0.8 : 1 }]}
     >
-      <Text style={[styles.actionText, { color: filled ? theme.brandText : REMOVES.test(label) ? theme.critical : theme.onTint }]}>{label}</Text>
+      <Text style={[compact ? styles.compactText : styles.actionText, { color: filled ? theme.brandText : REMOVES.test(label) ? theme.critical : theme.onTint }]}>{label}</Text>
       {resolved.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[resolved.reason]}</Text> : null}
     </Pressable>
   );
 }
 
-export function Actions({ actions, ...props }: { actions?: AskAction[] } & BlockProps) {
+/** The one main thing to do is a full button; the rest sit side by side under it. */
+export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; raised?: boolean } & BlockProps) {
   if (!actions?.length) return null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const main = actions.filter(a => a.style === 'PRIMARY');
+  const rest = actions.filter(a => a.style !== 'PRIMARY');
   return (
     <View style={styles.actions}>
-      {actions.map(action => (
-        <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)}
-          primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
+      {main.map(action => (
+        <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} primary busy={props.busy} onAsk={props.onAsk} />
       ))}
+      {rest.length ? (
+        <View style={styles.wrap}>
+          {rest.map(action => <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} compact raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -105,10 +118,13 @@ function markFor(theme: Theme, accent: string): IconName | null {
 
 export function Card({ theme, accent, children, label }: { theme: Theme; accent?: string; children: React.ReactNode; label?: string }) {
   const mark = accent ? markFor(theme, accent) : null;
+  // The mark stands beside the card's first line, whatever that is.
+  const [lead, ...rest] = Children.toArray(children);
+  const flat = useContext(FlatContext);
   return (
-    <View accessible={false} accessibilityLabel={label} style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
-      {mark ? <Icon name={mark} color={accent} size={26} /> : null}
-      {children}
+    <View accessible={false} accessibilityLabel={label} style={flat ? styles.flat : [styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
+      {mark ? <View style={styles.marked}><Icon name={mark} color={accent} size={24} /><View style={styles.grow}>{lead}</View></View> : lead}
+      {rest}
     </View>
   );
 }
@@ -117,30 +133,47 @@ export function Heading({ children, theme }: { children: string; theme: Theme })
   return <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{children}</Text>;
 }
 
-/** The answer itself: a headline and plain text on the page, not another card. */
-export function SummaryBlock({ block, ...props }: { block: Block<'SUMMARY'> } & BlockProps) {
+/**
+ * The answer itself. `panel`: it is the whole answer, so it gets the subject's color and picture; otherwise it introduces
+ * a list and is plain text on the page. As on the web, a producer's one supporting line stands in for its long body.
+ */
+export function SummaryBlock({ block, panel, counted, ...props }: { block: Block<'SUMMARY'>; panel?: boolean; counted?: boolean } & BlockProps) {
   const theme = useTheme();
   const tone = toneColor(theme, block.tone);
-  const mark = markFor(theme, tone);
+  // The list under it marks what is urgent, item by item.
+  const mark = counted ? null : markFor(theme, tone);
+  const full = block.headline?.trim() || block.title;
+  // "Washer Dryer — Plan to replace soon": the subject names the panel, the verdict is the headline.
+  const [, subject, verdict] = (panel && /^(.{2,40}?) — (.+)$/.exec(full)) || [null, null, full];
+  const headline = verdict;
+  const icon = iconFor(full, 'home');
+  const tint = iconTint(theme, icon);
+  const line = block.supportLine?.trim();
+  const chips = counted ? [] : (block.chips ?? []);
   return (
-    <View style={styles.summary}>
-      {mark ? <Icon name={mark} color={tone} size={26} /> : null}
-      <Text accessibilityRole="header" style={[styles.headline, { color: theme.text }]}>{block.headline ?? block.title}</Text>
-      <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
-      {block.chips?.length ? (
+    <View style={panel ? [styles.panel, { backgroundColor: tint.bg }] : styles.summary}>
+      {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}><Icon name={icon} size={76} color={tint.fg} strokeWidth={1.3} /></View> : null}
+      {mark || subject ? (
+        <View style={[styles.inline, panel && styles.besideArt]}>
+          {mark ? <Icon name={mark} color={tone} size={subject ? 20 : 26} /> : null}
+          {subject ? <Text style={[styles.small, styles.bold, styles.shrink, { color: tint.fg }]}>{subject}</Text> : null}
+        </View>
+      ) : null}
+      <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, panel && styles.besideArt, { color: theme.text }]}>{headline}</Text>
+      <Text style={[styles.body, { color: line && !panel ? theme.muted : theme.text }]}>{line || block.body}</Text>
+      {chips.length ? (
         <View style={styles.chips}>
-          {block.chips.map(chip => (
+          {chips.map(chip => (
             <Text key={chip.label} style={[styles.chip, { color: toneColor(theme, chip.tone), backgroundColor: theme.surface }]}>{chip.label}</Text>
           ))}
         </View>
       ) : null}
-      {block.supportLine ? <Text style={[styles.small, { color: theme.muted }]}>{block.supportLine}</Text> : null}
       {block.bullets?.map((bullet, i) => (
         <Text key={i} style={[styles.body, { color: theme.text }]}>
           {'• '}{bullet.label ? <Text style={styles.bold}>{bullet.label}: </Text> : null}{bullet.body}
         </Text>
       ))}
-      <Actions actions={block.actions} {...props} />
+      <Actions actions={block.actions} raised={panel} {...props} />
     </View>
   );
 }
@@ -243,7 +276,7 @@ function ListRow({ item, document, first, ...props }: { item: GroupedListItem; f
         <View style={[styles.rowActions, styles.underWords]}>
           {actions.map(action => (
             <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
-              primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
+              primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
           ))}
         </View>
       ) : null}
@@ -305,7 +338,15 @@ export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LI
   return <GenericGroupedList block={block} {...props} />;
 }
 
+/** A strip of filters opens at the one in use, which may be past the edge. */
+function useActiveInView() {
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const show = (event: LayoutChangeEvent) => strip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 80), animated: false });
+  return [strip, show] as const;
+}
+
 function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
+  const [strip, show] = useActiveInView();
   const theme = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   // Document lists (web DocumentResultList): one row's current record is open at a time, inline under it.
@@ -321,11 +362,11 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
     <View style={styles.list}>
       {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
       {block.filters?.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
+        <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {block.filters.map(filter => {
             const off = filter.active || !!props.busy || props.pendingUnsupported;
             return (
-              <Pressable key={filter.id} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.active, disabled: off }} disabled={off}
+              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.active, disabled: off }} disabled={off}
                 onPress={() => props.onAsk({ message: filter.message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })}
                 style={[styles.filter, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
                 <Text style={[styles.filterText, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label}</Text>
@@ -430,6 +471,7 @@ export function EmptyStateBlock({ block, ...props }: { block: Block<'EMPTY_STATE
   const theme = useTheme();
   return (
     <Card theme={theme}>
+      <IconTile name={iconFor(block.title, 'home')} size={54} />
       <Heading theme={theme}>{block.title}</Heading>
       <Text style={[styles.body, { color: theme.muted }]}>{block.body}</Text>
       <Actions actions={block.actions} {...props} />
@@ -497,11 +539,11 @@ export function MetricRowBlock({ block }: { block: Block<'METRIC_ROW'> } & Block
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
       <View style={styles.metrics}>
-        {block.metrics.map(metric => (
+        {block.metrics.map((metric, i) => (
           <View key={metric.label} accessible accessibilityLabel={[metric.label, metric.value, metric.detail].filter(Boolean).join(', ')}
-            style={[styles.metric, { backgroundColor: theme.subtle }]}>
+            style={[styles.metric, i === 0 && block.metrics.length % 2 === 1 && styles.metricWide, { backgroundColor: theme.subtle }]}>
             <Text style={[styles.small, { color: theme.muted }]}>{metric.label}</Text>
-            <Text style={[styles.metricValue, { color: toneColor(theme, metric.tone) }]}>{metric.value}</Text>
+            <Text style={[styles.metricValue, i === 0 && block.metrics.length % 2 === 1 && styles.metricLead, { color: toneColor(theme, metric.tone) }]}>{metric.value}</Text>
             {metric.detail ? <Text style={[styles.small, { color: theme.muted }]}>{metric.detail}</Text> : null}
           </View>
         ))}
@@ -621,9 +663,9 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
   );
 }
 
-export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?: () => void } & BlockProps) {
+export function BlockView({ block, panel, counted, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean } & BlockProps) {
   switch (block.type) {
-    case 'SUMMARY': return <SummaryBlock block={block} {...props} />;
+    case 'SUMMARY': return <SummaryBlock block={block} panel={panel} counted={counted} {...props} />;
     case 'GROUPED_LIST': return <GroupedListBlock block={block} {...props} />;
     case 'EVIDENCE': return <EvidenceBlock block={block} {...props} />;
     case 'EMPTY_STATE': return <EmptyStateBlock block={block} {...props} />;
@@ -640,7 +682,7 @@ export function BlockView({ block, ...props }: { block: SupportedBlock; onRetry?
     case 'TASK_GUIDE': return <TaskGuideBlock block={block} {...props} />;
     case 'WORKFLOW_PROGRESS': return <WorkflowProgressBlock block={block} {...props} />;
     case 'PROGRESS': return <ProgressBlock block={block} {...props} />;
-    case 'PRIORITY_LIST': return <PriorityListBlock block={block} {...props} />;
+    case 'PRIORITY_LIST': return <PriorityListBlock block={block} introduced={counted} {...props} />;
     case 'ENVIRONMENT_REPORT': return <EnvironmentReportBlock block={block} {...props} />;
     case 'COMPARISON': return <ComparisonBlock block={block} {...props} />;
     case 'SCENARIO_COMPARISON': return <ScenarioComparisonBlock block={block} {...props} />;
@@ -673,37 +715,75 @@ export function ItemActions({ actions, item, ...props }: { actions?: AnyItemActi
     <View style={styles.rowActions}>
       {shown.map(action => (
         <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
-          primary={action.style === 'PRIMARY'} busy={props.busy} onAsk={props.onAsk} />
+          primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
       ))}
     </View>
   );
 }
 
-export function Fact({ label, value, theme }: { label: string; value: string; theme: Theme }) {
+/** `row`: the label at the left and its value at the right, for figures read against each other. */
+export function Fact({ label, value, theme, row }: { label: string; value: string; theme: Theme; row?: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.fact}>
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={row ? styles.factRow : styles.fact}>
       <Text style={[styles.small, { color: theme.muted }]}>{label}</Text>
-      <Text style={[styles.body, { color: theme.text }]}>{value}</Text>
+      <Text style={[styles.body, row && styles.factValue, { color: theme.text }]}>{value}</Text>
     </View>
   );
 }
 
-/** A table as stacked cards: one per row, the first column as its title (no sideways scrolling on a phone). */
+const TABLE_SHOWN = 6;
+
+/**
+ * A table without sideways scrolling: one row each, the first column as its title. Amounts sit at the right with a bar
+ * where they compare, a sorting column is a badge, and short facts share a line.
+ */
 export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & BlockProps) {
   const theme = useTheme();
+  const [all, setAll] = useState(false);
   const [lead, ...rest] = block.columns;
+  const { money, share, badge, sentence } = tableShape(block);
+  const amount = block.columns.find(c => c.key === money);
+  const kind = block.columns.find(c => c.key === badge);
+  const facts = rest.filter(c => c !== amount && c !== kind);
+  const rows = all ? block.rows : block.rows.slice(0, TABLE_SHOWN);
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
-      {block.rows.map(row => (
-        <View key={row.id} style={[styles.row, { borderColor: theme.border }]}>
-          <Text style={[styles.rowTitle, { color: theme.text }]}>{row.values[lead.key] || '—'}</Text>
-          {rest.map(column => row.values[column.key]
-            ? <Fact key={column.key} theme={theme} label={column.label} value={row.values[column.key]} /> : null)}
-        </View>
-      ))}
+      <View>
+        {rows.map((row, i) => {
+          const value = amount && row.values[amount.key];
+          const sort = kind && row.values[kind.key];
+          const shown = facts.filter(c => row.values[c.key]);
+          return (
+            <View key={row.id} style={[styles.tableRow, i ? { borderColor: theme.border } : styles.firstRow]}>
+              <View style={styles.tableHead}>
+                <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{row.values[lead.key] || '—'}</Text>
+                {amount && value ? (
+                  <View accessible accessibilityLabel={`${amount.label}: ${value}`} style={styles.amount}>
+                    <Text style={[styles.amountText, { color: theme.text }]}>{value}</Text>
+                    {/^amount$/i.test(amount.label) ? null : <Text style={[styles.tiny, { color: theme.muted }]}>{amount.label}</Text>}
+                  </View>
+                ) : null}
+                {kind && sort ? <Text accessibilityLabel={`${kind.label}: ${sort}`} style={[styles.chip, { color: theme.onTint, backgroundColor: theme.tint }]}>{sort}</Text> : null}
+              </View>
+              {share[row.id] ? (
+                <View style={[styles.bar, { backgroundColor: theme.subtle }]}>
+                  <View style={[styles.fill, { width: `${Math.max(2, Math.round(share[row.id] * 100))}%`, backgroundColor: theme.brand }]} />
+                </View>
+              ) : null}
+              {sentence && row.values[sentence] ? <Text style={[styles.small, { color: theme.muted }]}>{row.values[sentence]}</Text> : null}
+              {!sentence && shown.length ? <View style={styles.facts}>{shown.map(c => <Fact key={c.key} theme={theme} label={c.label} value={row.values[c.key]} />)}</View> : null}
+            </View>
+          );
+        })}
+      </View>
+      {block.rows.length > TABLE_SHOWN ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)} style={styles.more}>
+          <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show ${block.rows.length - TABLE_SHOWN} more`}</Text>
+        </Pressable>
+      ) : null}
       {hidden > 0 ? <Text style={[styles.small, { color: theme.muted }]}>Showing {block.rows.length} of {block.totalCount}.</Text> : null}
       <Actions actions={block.actions} {...props} />
     </Card>
@@ -729,6 +809,7 @@ export function TimelineBlock({ block, ...props }: { block: Block<'TIMELINE'> } 
         const details = [item.date ? formatRecordedDate(item.date, item.datePrecision) : null, item.category?.label, item.status].filter(Boolean);
         return (
           <View key={item.id} style={[styles.timelineItem, { borderColor: theme.border }]}>
+            <View style={[styles.timelineDot, { backgroundColor: theme.brand, borderColor: theme.surface }]} />
             <View accessible accessibilityLabel={[item.label, ...details, item.description].filter(Boolean).join(', ')}>
               {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
               <Text style={[styles.rowTitle, { color: theme.text }]}>{item.label}</Text>
@@ -1007,11 +1088,12 @@ export function ProgressBlock({ block, ...props }: { block: Block<'PROGRESS'> } 
 const PRIORITY_LABEL: Record<string, string> = { DO_NOW: 'Do now', PLAN_SOON: 'Plan soon', WATCH: 'Watch', OPTIONAL: 'Optional', NO_ACTION: 'No action needed' };
 const BUCKET_LABEL: Record<string, string> = { NOW: 'Now', SOON: 'Soon', PLAN: 'Plan', CONSIDER: 'Consider' };
 
+type PriorityItem = Block<'PRIORITY_LIST'>['items'][number];
+interface PriorityProps extends BlockProps { item: PriorityItem; home: string; ask(message: string, launch: Partial<NonNullable<AskRequest['launchContext']>>): ActionSupport }
+
 /** Acknowledge / remind later on one home action. A failure is shown and nothing is sent again on its own. */
-function HomeActionControls({ propertyId, actionId, controls, windowEnd, busy }: {
-  propertyId: string; actionId: string; controls: Array<{ command: HomeActionCommand; label: string }>; windowEnd: string | null; busy?: boolean;
-}) {
-  const theme = useTheme();
+function useHomeActionCommands(propertyId: string, item: PriorityItem) {
+  const windowEnd = item.presentation?.timing.windowEnd ?? null;
   const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<CommandOutcome | null>(null);
   // Checked synchronously: a second tap can land before the disabled state renders.
@@ -1022,88 +1104,175 @@ function HomeActionControls({ propertyId, actionId, controls, windowEnd, busy }:
     inFlight.current = true;
     setSaving(true);
     setOutcome(null);
-    const result = await runHomeActionCommand(api.homeActions, propertyId, actionId, command, windowEnd);
+    const result = await runHomeActionCommand(api.homeActions, propertyId, item.homeActionId, command, windowEnd);
     inFlight.current = false;
     setSaving(false);
     setOutcome(result);
     if ('message' in result) haptics.failed(); else haptics.tap();
   };
-  const disabled = saving || settled || !!busy;
+  return {
+    controls: (item.presentation?.controls ?? []).filter(c => offersCommand(c.command, windowEnd)), run, disabled: saving || settled, failed: outcome?.kind === 'failed',
+    said: !outcome ? null : 'message' in outcome ? outcome.message : outcome.kind === 'acknowledged' ? 'Acknowledged.' : 'Reminder updated.',
+  };
+}
+type Commands = ReturnType<typeof useHomeActionCommands>;
+
+function CommandResult({ commands }: { commands: Commands }) {
+  const theme = useTheme();
+  return commands.said ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: commands.failed ? theme.critical : theme.text }]}>{commands.said}</Text> : null;
+}
+
+/** What can be done with one home action: its review first, then the quick answers. */
+function PrioritySteps({ item, ask, commands, raised, before, ...props }: PriorityProps & { commands: Commands; raised?: boolean; before?(run: () => void): void }) {
+  const theme = useTheme();
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const disabled = commands.disabled || !!props.busy;
   return (
-    <View style={styles.rowActions}>
-      {controls.filter(c => offersCommand(c.command, windowEnd)).map(control => (
-        <Pressable key={control.command} accessibilityRole="button" accessibilityLabel={control.label} accessibilityState={{ disabled }}
-          disabled={disabled} onPress={() => void run(control.command)}
-          style={[styles.action, { backgroundColor: theme.tint, opacity: disabled ? 0.55 : 1 }]}>
-          <Text style={[styles.actionText, { color: theme.onTint }]}>{control.label}</Text>
-        </Pressable>
-      ))}
-      {outcome ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.small, { color: outcome.kind === 'failed' ? theme.critical : theme.text }]}>
-          {'message' in outcome ? outcome.message : outcome.kind === 'acknowledged' ? 'Acknowledged.' : 'Reminder updated.'}
-        </Text>
+    <View style={styles.actions}>
+      {item.inlineLaunch ? (
+        <ActionButton primary label={item.inlineLaunch.label} busy={props.busy} onAsk={props.onAsk} before={before}
+          support={ask(item.inlineLaunch.message, { entityType: 'HOME_ACTION', entityId: item.homeActionId, operationId: item.inlineLaunch.operationId, actionId: item.homeActionId })} />
+      ) : item.cta ? (
+        <ActionButton primary label={item.cta.label} support={actionSupport(item.cta, context)} busy={props.busy} onAsk={props.onAsk} before={before} />
       ) : null}
+      {commands.controls.length ? (
+        <View style={styles.wrap}>
+          {commands.controls.map(control => (
+            <Pressable key={control.command} accessibilityRole="button" accessibilityLabel={control.label} accessibilityState={{ disabled }}
+              disabled={disabled} onPress={() => void commands.run(control.command)}
+              style={({ pressed }) => [styles.action, styles.compact, { backgroundColor: raised ? theme.surface : theme.tint, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+              <Text style={[styles.compactText, { color: theme.onTint }]}>{control.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <CommandResult commands={commands} />
     </View>
   );
 }
 
-/**
- * The ranked Home Actions feed (web PriorityListBlock). A row's "review" launch and the timing filters are new Ask
- * messages with the same context the web sends; acknowledge and remind-later run on the Home Actions route.
- */
-export function PriorityListBlock({ block, ...props }: { block: Block<'PRIORITY_LIST'> } & BlockProps) {
+const reasonOf = (item: PriorityItem) => item.presentation?.summary ?? item.whyThisAppeared;
+const badgeOf = (item: PriorityItem) => (item.rawPriority ? BUCKET_LABEL[item.rawPriority] : PRIORITY_LABEL[item.consumerPriority]);
+const dueOf = (item: PriorityItem) => (item.deadlineAt ? `Due ${formatRecordedDate(item.deadlineAt)}` : null);
+
+/** The top-ranked action, open: its reason and what to do are already here. */
+function PriorityLead({ home, ...props }: PriorityProps) {
+  const { item } = props;
   const theme = useTheme();
-  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  const commands = useHomeActionCommands(home, item);
+  const icon = iconFor(item.title, 'home');
+  const tint = iconTint(theme, icon);
+  const [badge, reason, due] = [badgeOf(item), reasonOf(item), dueOf(item)];
+  return (
+    <View style={[styles.panel, { backgroundColor: tint.bg }]}>
+      <View style={[styles.panelArt, { backgroundColor: theme.surface }]}><Icon name={icon} size={76} color={tint.fg} strokeWidth={1.3} /></View>
+      <View accessible accessibilityLabel={['First', badge, item.title, reason, due].filter(Boolean).join(', ')} style={styles.leadWords}>
+        <View style={styles.inline}>
+          {item.consumerPriority === 'DO_NOW' ? <View style={[styles.dot, { backgroundColor: theme.critical }]} /> : null}
+          <Text style={[styles.small, styles.bold, { color: item.consumerPriority === 'DO_NOW' ? theme.critical : tint.fg }]}>{badge}</Text>
+        </View>
+        <Text style={[styles.leadTitle, styles.besideArt, { color: theme.text }]}>{item.title}</Text>
+        {reason ? <Text style={[styles.body, { color: theme.text }]}>{reason}</Text> : null}
+        {due ? <Text style={[styles.small, styles.bold, { color: theme.text }]}>{due}</Text> : null}
+      </View>
+      <PrioritySteps {...props} home={home} commands={commands} raised />
+    </View>
+  );
+}
+
+function PriorityRow({ home, first, badged, ...props }: PriorityProps & { first: boolean; badged: boolean }) {
+  const { item } = props;
+  const theme = useTheme();
+  const sheet = useSheet();
+  // Held here, not in the sheet: closing it must not forget that this was already answered.
+  const commands = useHomeActionCommands(home, item);
+  const icon = iconFor(item.title, 'home');
+  const [badge, reason, due] = [badgeOf(item), reasonOf(item), dueOf(item)];
+  const why = item.presentation?.whyItMatters;
+  const facts = item.presentation?.keyFacts ?? [];
+  const small = [badged ? badge : null, due].filter(Boolean).join(' · ');
+  return (
+    <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={[badge, item.title, reason, due].filter(Boolean).join(', ')} accessibilityHint="Shows what you can do" onPress={sheet.open}
+        style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
+        <IconTile name={icon} />
+        <View style={styles.rowWords}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
+          {reason ? <Text numberOfLines={2} style={[styles.small, { color: theme.muted }]}>{reason}</Text> : null}
+          {small ? <Text style={[styles.small, styles.bold, { color: item.consumerPriority === 'DO_NOW' ? theme.critical : theme.muted }]}>{small}</Text> : null}
+        </View>
+        <Icon name="next" size={18} color={theme.muted} />
+      </Pressable>
+      {sheet.visible ? null : <CommandResult commands={commands} />}
+      <Sheet sheet={sheet} label={item.title}>
+        <View style={styles.sheetHead}>
+          <IconTile name={icon} size={54} />
+          <View style={styles.rowWords}>
+            <Text accessibilityRole="header" style={[styles.leadTitle, { color: theme.text }]}>{item.title}</Text>
+            <Text style={[styles.small, { color: theme.muted }]}>{[badge, due].filter(Boolean).join(' · ')}</Text>
+          </View>
+        </View>
+        {reason ? <Text style={[styles.body, { color: theme.text }]}>{reason}</Text> : null}
+        {why && why !== reason ? <Text style={[styles.body, { color: theme.muted }]}>{why}</Text> : null}
+        {facts.length ? <View style={styles.facts}>{facts.map(f => <Fact key={f.label} theme={theme} label={f.label} value={f.value} />)}</View> : null}
+        <PrioritySteps {...props} home={home} commands={commands} before={run => sheet.close(run)} />
+      </Sheet>
+    </View>
+  );
+}
+
+const PRIORITY_SHOWN = 6;
+
+/**
+ * The ranked Home Actions feed (web PriorityListBlock): the first one open, the rest as rows with their details in a
+ * sheet. A "review" launch and the timing filters are new Ask messages with the same context the web sends;
+ * acknowledge and remind-later run on the Home Actions route.
+ */
+export function PriorityListBlock({ block, introduced, ...props }: { block: Block<'PRIORITY_LIST'>; introduced?: boolean } & BlockProps) {
+  const [strip, show] = useActiveInView();
+  const theme = useTheme();
+  const [all, setAll] = useState(false);
   const ask = (message: string, launch: Partial<NonNullable<AskRequest['launchContext']>>): ActionSupport => props.pendingUnsupported
     ? { kind: 'unsupported', reason: 'PENDING' }
     : { kind: 'ask', request: { message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, ...launch } } };
+  const [lead, ...others] = block.items;
+  const rows = all ? others : others.slice(0, PRIORITY_SHOWN);
+  // A list of one kind needs no label saying so on every row.
+  const badged = new Set(block.items.map(badgeOf)).size > 1;
   return (
-    <Card theme={theme}>
-      <Heading theme={theme}>{block.title}</Heading>
+    <View style={styles.list}>
+      {introduced ? null : <View style={styles.listHead}><Heading theme={theme}>{block.title}</Heading></View>}
       {block.filters?.length ? (
-        <View style={styles.chips}>
+        <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {block.filters.map(filter => {
             const support = ask(filter.message, { entityType: 'HOME_ACTION_FILTER', entityId: '', operationId: 'HOME_ACTIONS' });
             const enabled = support.kind === 'ask' && !props.busy && !filter.active;
             return (
-              <Pressable key={filter.id} accessibilityRole="button" accessibilityState={{ selected: filter.active, disabled: !enabled }}
+              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityState={{ selected: filter.active, disabled: !enabled }}
                 accessibilityLabel={`${filter.label}, ${filter.count}`} disabled={!enabled}
                 onPress={() => support.kind === 'ask' && props.onAsk(support.request)}
-                style={[styles.filter, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
-                <Text style={[styles.small, styles.bold, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label} · {filter.count}</Text>
+                style={[styles.filter, styles.inline, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
+                <Text style={[styles.filterText, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label}</Text>
+                <Text style={[styles.filterText, styles.count, { color: filter.active ? theme.brandText : theme.muted }]}>{filter.count}</Text>
               </Pressable>
             );
           })}
+        </ScrollView>
+      ) : null}
+      {lead ? <PriorityLead key={lead.homeActionId} item={lead} home={block.propertyId} ask={ask} {...props} />
+        : <Text style={[styles.body, styles.inset, { color: theme.muted }]}>Nothing needs attention right now.</Text>}
+      {rows.length ? (
+        <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
+          {rows.map((item, i) => <PriorityRow key={item.homeActionId} item={item} first={i === 0} badged={badged} home={block.propertyId} ask={ask} {...props} />)}
         </View>
       ) : null}
-      {block.items.map(item => {
-        const reason = item.presentation?.summary ?? item.whyThisAppeared;
-        const badge = item.rawPriority ? BUCKET_LABEL[item.rawPriority] : PRIORITY_LABEL[item.consumerPriority];
-        const due = item.deadlineAt ? `Due ${formatRecordedDate(item.deadlineAt)}` : null;
-        return (
-          <View key={item.homeActionId} style={[styles.row, { borderColor: theme.border }]}>
-            <View accessible accessibilityLabel={[badge, item.title, reason, due].filter(Boolean).join(', ')}>
-              <Text style={[styles.small, styles.bold, { color: item.consumerPriority === 'DO_NOW' ? theme.critical : theme.muted }]}>{badge}</Text>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
-              {reason ? <Text style={[styles.small, { color: theme.text }]}>{reason}</Text> : null}
-              {due ? <Text style={[styles.small, { color: theme.muted }]}>{due}</Text> : null}
-            </View>
-            {item.inlineLaunch ? (
-              <ActionButton label={item.inlineLaunch.label} busy={props.busy} onAsk={props.onAsk}
-                support={ask(item.inlineLaunch.message, { entityType: 'HOME_ACTION', entityId: item.homeActionId, operationId: item.inlineLaunch.operationId, actionId: item.homeActionId })} />
-            ) : item.cta ? (
-              <ActionButton label={item.cta.label} support={actionSupport(item.cta, context)} busy={props.busy} onAsk={props.onAsk} />
-            ) : null}
-            {item.presentation?.controls.length ? (
-              <HomeActionControls propertyId={block.propertyId} actionId={item.homeActionId} controls={item.presentation.controls}
-                windowEnd={item.presentation.timing.windowEnd} busy={props.busy} />
-            ) : null}
-          </View>
-        );
-      })}
-      {!block.items.length ? <Text style={[styles.small, { color: theme.muted }]}>Nothing needs attention right now.</Text> : null}
-      {block.truncated ? <Text style={[styles.small, { color: theme.muted }]}>Showing the top {block.items.length}.</Text> : null}
-    </Card>
+      {others.length > PRIORITY_SHOWN ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)} style={[styles.more, styles.inset]}>
+          <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show ${others.length - PRIORITY_SHOWN} more`}</Text>
+        </Pressable>
+      ) : null}
+      {block.truncated ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>Showing the top {block.items.length}.</Text> : null}
+    </View>
   );
 }
 
@@ -1123,24 +1292,25 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
   const preparations = block.preparations ?? [];
   const questions = block.questions ?? [];
   return (
-    <Card theme={theme}>
-      <Heading theme={theme}>{block.title}</Heading>
-      <Text style={[styles.small, { color: theme.muted }]}>{[block.property.address, block.property.city, block.property.state].filter(Boolean).join(', ')}</Text>
-      <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
-      {current ? (
-        <View style={styles.metrics}>
-          <View accessible accessibilityLabel={`Now ${Math.round(current.temperatureF)} degrees, feels like ${Math.round(current.apparentTemperatureF)}`} style={[styles.metric, { backgroundColor: theme.subtle }]}>
-            <Text style={[styles.small, { color: theme.muted }]}>Now</Text>
-            <Text style={[styles.metricValue, { color: theme.text }]}>{Math.round(current.temperatureF)}°F</Text>
-            <Text style={[styles.small, { color: theme.muted }]}>Feels like {Math.round(current.apparentTemperatureF)}°F</Text>
-          </View>
-          <View accessible accessibilityLabel={`Humidity ${Math.round(current.humidityPercent)} percent, wind ${Math.round(current.windSpeedMph)} miles per hour`} style={[styles.metric, { backgroundColor: theme.subtle }]}>
-            <Text style={[styles.small, { color: theme.muted }]}>Humidity · Wind</Text>
-            <Text style={[styles.metricValue, { color: theme.text }]}>{Math.round(current.humidityPercent)}%</Text>
-            <Text style={[styles.small, { color: theme.muted }]}>{Math.round(current.windSpeedMph)} mph</Text>
-          </View>
+    <View style={styles.report}>
+      <View style={[styles.panel, { backgroundColor: theme.tints[0].bg }]}>
+        <View>
+          <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{block.title}</Text>
+          <Text style={[styles.small, { color: theme.tints[0].fg }]}>{[block.property.address, block.property.city, block.property.state].filter(Boolean).join(', ')}</Text>
         </View>
-      ) : null}
+        {current ? (
+          <View accessible style={styles.now}
+            accessibilityLabel={`Now ${Math.round(current.temperatureF)} degrees, feels like ${Math.round(current.apparentTemperatureF)}. Humidity ${Math.round(current.humidityPercent)} percent, wind ${Math.round(current.windSpeedMph)} miles per hour`}>
+            <Text style={[styles.temperature, { color: theme.text }]}>{Math.round(current.temperatureF)}°F</Text>
+            <View style={styles.nowDetails}>
+              <Text style={[styles.small, { color: theme.text }]}>Feels like {Math.round(current.apparentTemperatureF)}°F</Text>
+              <Text style={[styles.small, { color: theme.text }]}>Humidity {Math.round(current.humidityPercent)}% · Wind {Math.round(current.windSpeedMph)} mph</Text>
+            </View>
+          </View>
+        ) : null}
+        <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
+      </View>
+      <Card theme={theme}>
       {insights.length ? (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>What it means for your home</Text>
@@ -1188,7 +1358,8 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
       {!block.conditionSourcesComplete || unavailable > 0
         ? <Text style={[styles.small, { color: theme.muted }]}>Some condition sources were unavailable, so this report may be incomplete.</Text> : null}
       <Text style={[styles.small, { color: theme.muted }]}>Updated {formatRecordedDate(block.generatedAt)}.</Text>
-    </Card>
+      </Card>
+    </View>
   );
 }
 
@@ -1230,6 +1401,36 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 19 },
   bold: { fontWeight: '700' },
+  flat: { gap: 8 },
+  panel: { borderRadius: 30, padding: 20, gap: 12, overflow: 'hidden' },
+  panelArt: { position: 'absolute', right: -26, top: -26, width: 138, height: 138, borderRadius: 69, opacity: 0.62, alignItems: 'center', justifyContent: 'center', paddingRight: 8, paddingTop: 12 },
+  besideArt: { paddingRight: 92 },
+  leadWords: { gap: 6 },
+  leadTitle: { ...HEADING, fontSize: 20, lineHeight: 27 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  shrink: { flexShrink: 1 },
+  grow: { flex: 1 },
+  marked: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  factRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 14 },
+  factValue: { fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  report: { gap: 14 },
+  now: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6 },
+  temperature: { ...HEADING, fontSize: 56, lineHeight: 72, letterSpacing: -1.5 },
+  nowDetails: { paddingBottom: 14 },
+  count: { fontVariant: ['tabular-nums'] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  compact: { alignSelf: 'flex-start', minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, paddingVertical: 8 },
+  compactText: { fontSize: 15, fontWeight: '600' },
+  tableRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 13, gap: 8 },
+  tableHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },
+  tableName: { flexShrink: 1, flexGrow: 1, flexBasis: 130 },
+  amount: { alignItems: 'flex-end' },
+  amountText: { ...HEADING, fontSize: 19, lineHeight: 26 },
+  tiny: { fontSize: 12, lineHeight: 16 },
+  bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, rowGap: 8 },
+  metricWide: { flexBasis: '100%' },
+  metricLead: { fontSize: 30, lineHeight: 40 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5, fontSize: 13, fontWeight: '600', overflow: 'hidden' },
   actions: { gap: 8, marginTop: 4 },
@@ -1251,7 +1452,8 @@ const styles = StyleSheet.create({
   metric: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, padding: 14, gap: 2 },
   metricValue: { ...HEADING, fontSize: 21, lineHeight: 29 },
   fact: { gap: 1 },
-  timelineItem: { borderLeftWidth: 2, paddingLeft: 14, paddingVertical: 6, gap: 6 },
+  timelineItem: { borderLeftWidth: 2, marginLeft: 7, paddingLeft: 18, paddingBottom: 14, gap: 8 },
+  timelineDot: { position: 'absolute', left: -9, top: 1, width: 16, height: 16, borderRadius: 8, borderWidth: 3 },
   callout: { borderWidth: 1, borderRadius: 20, padding: 14, gap: 6 },
   gapSmall: { gap: 6 },
   track: { height: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },

@@ -3,13 +3,17 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ExportDownloads } from '../documents/DocumentViews';
 import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
+import { Reveal } from '../ui/Reveal';
 import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
 import { ChangeSummaryList } from './blocks/Wave2D';
 import { groupChanges } from './blocks/wave2dRules';
+import { AboutAnswer, AskNext } from './AnswerFooter';
+import { arrange } from './answerLayout';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
 import { Interaction, isBusy, type TurnWork } from './Interactions';
+import { Thinking } from './Thinking';
 import type { Turn } from './useConversation';
 
 interface Props {
@@ -68,6 +72,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
     follow.current = turns.length > 1 && (asked || focusIndex < 0) && !scrolledAway.current;
     seen.current = step;
   }
+  // Answers waited for on this screen settle in; a conversation opened from history is just there.
+  const live = useRef(new Set<string>());
+  for (const turn of turns) if (turn.state === 'sending') live.current.add(turn.id);
   const latest = useRef(0);
   latest.current = turns.length - 1;
   // The list reports its new size before its rows' new places (the last answer's follow-ups go when the next arrives),
@@ -107,7 +114,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
             <Text style={[styles.body, { color: theme.onTint }]}>{turn.question}</Text>
           </View>
           {turn.state === 'sending' ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.muted }]}>Cozy is thinking…</Text>
+            <Thinking />
           ) : null}
           {turn.state === 'pending' ? (
             <View style={styles.gap}>
@@ -133,17 +140,19 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
             const busy = inFlight || !online;
             const work: TurnWork | undefined = inFlight ? turn.work
               : held?.has(`action:${answer.executionId}`) ? { state: 'held' } : online ? turn.work : { state: 'offline' };
+            const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
+            const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0 };
+            const groups = groupChanges(main);
+            const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             return (
               <View style={styles.gap} accessibilityLiveRegion="polite">
-                {groupChanges(answer.blocks).map(group => (group.kind === 'changes' ? (
-                  <ChangeSummaryList key={group.id} blocks={group.blocks} onAsk={onAsk} executionId={answer.executionId} busy={busy}
-                    propertyId={answer.property?.id} pendingUnsupported={answer.unsupported.pendingKinds.length > 0} />
-                ) : (
-                  <BlockView key={group.block.id} block={group.block} onAsk={onAsk} executionId={answer.executionId} busy={busy} propertyId={answer.property?.id}
-                    pendingUnsupported={answer.unsupported.pendingKinds.length > 0}
-                    onRetry={() => onRetry(turn.question)} />
-                )))}
+                {groups.map((group, i) => (
+                  <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
+                    {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} {...shared} />
+                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} {...shared} onRetry={() => onRetry(turn.question)} />}
+                  </Reveal>
+                ))}
                 <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
                 <Interaction answer={answer} work={work} homes={homes}
@@ -157,16 +166,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
                     onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 ))}
                 <UpdateNotice {...answer.unsupported} />
+                {notes.length ? <Reveal live={arrived} order={groups.length}><AboutAnswer notes={notes} {...shared} /></Reveal> : null}
                 {turn.id === latestAnswerId && answer.followUps.length ? (
-                  <View style={styles.suggestions}>
-                    {answer.followUps.map(followUp => (
-                      <Pressable key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" disabled={busy}
-                        onPress={() => onAsk(followUp.request)}
-                        style={[styles.suggestion, { backgroundColor: theme.subtle, opacity: busy ? 0.5 : 1 }]}>
-                        <Text style={[styles.small, { color: theme.text }]}>{followUp.label}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
+                  <Reveal live={arrived} order={groups.length + 1}><AskNext followUps={answer.followUps} disabled={busy} onAsk={onAsk} /></Reveal>
                 ) : null}
               </View>
             );
@@ -182,10 +184,7 @@ const styles = StyleSheet.create({
   turn: { gap: 16 },
   question: { alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 22, borderBottomRightRadius: 7, paddingHorizontal: 16, paddingVertical: 11 },
   body: { fontSize: 16, lineHeight: 22 },
-  small: { fontSize: 15 },
   gap: { gap: 14 },
   button: { minHeight: TOUCH, alignSelf: 'flex-start', borderRadius: TOUCH / 2, paddingHorizontal: 18, justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  suggestion: { minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, paddingVertical: 8, justifyContent: 'center' },
 });

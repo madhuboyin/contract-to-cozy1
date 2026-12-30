@@ -42,11 +42,11 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
             ))}
             {option.summary ? <Text style={[styles.small, { color: theme.muted }]}>{option.summary}</Text> : null}
             {option.attributes.map(attribute => (
-              <View key={attribute.label} accessible style={styles.attribute}
+              <View key={attribute.label} accessible style={[styles.attribute, { borderColor: theme.border }]}
                 accessibilityLabel={`${attribute.label}: ${attribute.value}${attribute.leading ? ', leads' : ''}`}>
                 <Text style={[styles.small, { color: theme.muted }]}>{attribute.label}</Text>
                 <View style={styles.inline}>
-                  <Text style={[styles.body, attribute.leading ? styles.bold : null,
+                  <Text style={[styles.body, styles.bold,
                     { color: attribute.leading ? theme.positive : toneOr(theme, attribute.tone, theme.text) }]}>{attribute.value}</Text>
                   {attribute.leading ? <Text style={[styles.lead, { borderColor: theme.positive, color: theme.positive }]}>Leads</Text> : null}
                 </View>
@@ -81,7 +81,7 @@ export function ScenarioComparisonBlock({ block, ...props }: { block: Block<'SCE
       ))}
       {block.scenario.assumptions.length ? (
         <View style={[styles.callout, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
-          {block.scenario.assumptions.map(a => <Fact key={a.label} theme={theme} label={a.label} value={a.value} />)}
+          {block.scenario.assumptions.map(a => <Fact key={a.label} row theme={theme} label={a.label} value={a.value} />)}
         </View>
       ) : null}
       <Actions actions={block.actions} {...props} />
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   strip: { gap: 10, paddingVertical: 2, paddingRight: 4 },
   option: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 8 },
   optionTitle: { ...HEADING, fontSize: 17, lineHeight: 23 },
-  attribute: { gap: 1 },
+  attribute: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 9 },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 4 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   lifeBar: { height: 20, justifyContent: 'center' },

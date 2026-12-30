@@ -91,6 +91,7 @@ const WORDS: Array<[RegExp, IconName]> = [
   [/\b(lawn|yard|trees?|plants?|garden|season\w*|winter|spring|summer|fall)\b/, 'leaf'],
   [/\b(warrant\w+|insurance|coverage|covered|protect\w*|recalls?|safety)\b/, 'shield'],
   [/\b(sell\w*|costs?|sav(e|ings?)|refinanc\w+|mortgage|tax\w*|budget\w*|spend\w*|money|price\w*|quotes?|expenses?)\b/, 'money'],
+  [/\b(roof\w*|attic|insulation|siding|driveway|garage|deck|foundation|exterior)\b/, 'home'],
   [/\brooms?\b|\bkitchen\b|\bbedroom\b/, 'sofa'], [/\b(documents?|records?|files?|permits?|report)\b/, 'document'],
   [/\b(plan\w*|next|upcoming|schedule\w*|calendar|coming)\b/, 'calendar'], [/\b(items?|inventory)\b/, 'box'],
   [/\b(maintenance|repair\w*|replac\w+|tasks?|fix\w*|service|inspect\w*|tune-?up|clean\w*|care)\b/, 'wrench'], [/\b(home|house|rent)\b/, 'home'],

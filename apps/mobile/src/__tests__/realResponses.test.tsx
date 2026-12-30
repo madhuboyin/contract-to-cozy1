@@ -44,6 +44,9 @@ test('the Wave 2A cards render; a capability launches inline; created and relate
   const { answer, onAsk } = await show(fixtures.wave2ABlocks);
   expect(answer.unsupported.blockTypes).toEqual([]);
   expect(screen.getByText('$1,240')).toBeTruthy();
+  // Assumptions are about the answer, so they wait behind a row that names them; a caution stays in view.
+  expect(screen.queryByText(/6 kW system/)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /^About this answer/ }));
   expect(screen.getByText(/6 kW system/)).toBeTruthy();
   expect(screen.getByText('Roof shading was not measured.')).toBeTruthy();
   expect(screen.getByText('Roof inspection.pdf')).toBeTruthy();

@@ -68,7 +68,7 @@ test('a workflow in progress says so', async () => {
 
 test('the priority list sends its review launch and timing filters with the web’s context', async () => {
   const onAsk = await show(wave2B, 'PRIORITY_LIST');
-  expect(screen.getByText('Now')).toBeTruthy();
+  expect(screen.getByLabelText(/^First, Now, Test the sump pump, Heavy rain/)).toBeTruthy();
   expect(screen.getByText('Showing the top 1.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Review details' }));
   expect(onAsk).toHaveBeenLastCalledWith({

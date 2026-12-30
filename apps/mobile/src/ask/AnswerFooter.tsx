@@ -1,0 +1,68 @@
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatContext } from '../ui/flat';
+import { Icon, iconFor, iconTint } from '../ui/Icon';
+import { Sheet, useSheet } from '../ui/Sheet';
+import { HEADING, TOUCH, useTheme } from '../ui/theme';
+import { noteNames } from './answerLayout';
+import { BlockView, type BlockProps } from './blocks/Blocks';
+import type { FollowUp, SupportedBlock } from './decode';
+
+/** Sources, assumptions and notes behind one row that names them. */
+export function AboutAnswer({ notes, ...props }: { notes: SupportedBlock[] } & BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const names = noteNames(notes);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={['About this answer', names].filter(Boolean).join('. ')} accessibilityHint="Shows sources and notes" onPress={sheet.open}
+        style={({ pressed }) => [styles.about, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
+        <Icon name="info" size={20} color={theme.muted} />
+        <View style={styles.words}>
+          <Text style={[styles.label, { color: theme.text }]}>About this answer</Text>
+          {names ? <Text numberOfLines={2} style={[styles.names, { color: theme.muted }]}>{names}</Text> : null}
+        </View>
+        <Icon name="next" size={18} color={theme.muted} />
+      </Pressable>
+      <Sheet sheet={sheet} label="About this answer">
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>About this answer</Text>
+        <FlatContext.Provider value>{notes.map(note => <BlockView key={note.id} block={note} {...props} />)}</FlatContext.Provider>
+      </Sheet>
+    </>
+  );
+}
+
+/** What to ask next, as cards to swipe through. */
+export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[]; disabled: boolean; onAsk: BlockProps['onAsk'] }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.next}>
+      <Text accessibilityRole="header" style={[styles.label, { color: theme.muted }]}>Ask next</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.bleed} contentContainerStyle={styles.cards}>
+        {followUps.map(followUp => {
+          const icon = iconFor(followUp.label);
+          const tint = iconTint(theme, icon);
+          return (
+            <Pressable key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
+              style={({ pressed }) => [styles.card, { backgroundColor: tint.bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
+              <Icon name={icon} size={22} color={tint.fg} />
+              <Text style={[styles.cardText, { color: tint.fg }]}>{followUp.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  about: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH + 12, borderWidth: 1, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10 },
+  words: { flex: 1, gap: 1 },
+  label: { fontSize: 15, fontWeight: '600' },
+  names: { fontSize: 13, lineHeight: 18 },
+  title: { ...HEADING, fontSize: 21, lineHeight: 28 },
+  next: { gap: 10, paddingTop: 4 },
+  bleed: { marginHorizontal: -16, flexGrow: 0 },
+  cards: { gap: 10, paddingHorizontal: 16 },
+  card: { width: 172, minHeight: 104, borderRadius: 26, padding: 15, gap: 12, justifyContent: 'space-between' },
+  cardText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+});
