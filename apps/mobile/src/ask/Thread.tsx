@@ -8,8 +8,10 @@ import { TOUCH, useTheme } from '../ui/theme';
 import { BlockView, UpdateNotice } from './blocks/Blocks';
 import { ChangeSummaryList } from './blocks/Wave2D';
 import { groupChanges } from './blocks/wave2dRules';
-import { AboutAnswer, AskNext } from './AnswerFooter';
+import { AboutAnswer, AskNext, ShareAnswer, shareAnswer } from './AnswerFooter';
 import { arrange, isNews } from './answerLayout';
+import { shareText } from './shareText';
+import { JustNowContext } from '../ui/DoneMark';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
 import { Interaction, isBusy, type TurnWork } from './Interactions';
@@ -74,7 +76,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
   }
   // Answers waited for on this screen settle in; a conversation opened from history is just there.
   const live = useRef(new Set<string>());
-  for (const turn of turns) if (turn.state === 'sending') live.current.add(turn.id);
+  // So does one the person just acted on.
+  for (const turn of turns) if (turn.state === 'sending' || (turn.state === 'answer' && turn.work?.state === 'working')) live.current.add(turn.id);
   const latest = useRef(0);
   latest.current = turns.length - 1;
   // The list reports its new size before its rows' new places (the last answer's follow-ups go when the next arrives),
@@ -151,8 +154,11 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
             const said = summary?.type === 'SUMMARY' ? [summary.title, summary.body] : undefined;
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
+            const text = shareText(answer);
             return (
-              <View style={styles.gap} accessibilityLiveRegion="polite">
+              <JustNowContext.Provider value={arrived}>
+              {/* Holding any part of the answer that is not itself a button shares it. Never `disabled`: that would switch off everything inside. */}
+              <Pressable accessible={false} onLongPress={() => { if (text) shareAnswer(text); }} style={styles.gap} accessibilityLiveRegion="polite">
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
                     {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} {...shared} />
@@ -173,10 +179,12 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
                 ))}
                 <UpdateNotice {...answer.unsupported} />
                 {notes.length ? <Reveal live={arrived} order={groups.length}><AboutAnswer notes={notes} {...shared} /></Reveal> : null}
+                {text ? <ShareAnswer text={text} /> : null}
                 {turn.id === latestAnswerId && answer.followUps.length ? (
                   <Reveal live={arrived} order={groups.length + 1}><AskNext followUps={answer.followUps} disabled={busy} onAsk={onAsk} /></Reveal>
                 ) : null}
-              </View>
+              </Pressable>
+              </JustNowContext.Provider>
             );
           })() : null}
         </View>

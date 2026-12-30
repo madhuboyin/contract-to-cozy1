@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
-import { HomeScene } from '../ui/HomeScene';
+import { HomeScene, useSceneLook } from '../ui/HomeScene';
+import { Bone, Skeleton } from '../ui/Skeleton';
+import { Tap } from '../ui/Tap';
 import { Icon, iconFor, iconTint } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import type { ConciergeHomeView } from './contracts';
@@ -26,11 +28,13 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
 }
 
 /** The home, what needs attention, and things to ask: shown before the first question of a conversation. */
-export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, onPrompt }: {
-  firstName: string; propertyId: string; homeName: string; insets: { top: number; bottom: number }; onHome(): void; onPrompt(request: AskRequest): void;
+export function FrontPorch({ firstName, propertyId, homeName, state, insets, onHome, onPrompt }: {
+  firstName: string; propertyId: string; homeName: string; /** Two-letter state, for the season in the picture. */ state?: string | null; insets: { top: number; bottom: number }; onHome(): void; onPrompt(request: AskRequest): void;
 }) {
   const theme = useTheme();
   const online = useOnline();
+  const look = useSceneLook(state);
+  const [pulled, setPulled] = useState(false);
   // A long name or large text makes the scene taller, so the words never run into the roof.
   const [words, setWords] = useState(0);
   const scene = insets.top + Math.max(SCENE, words + HOUSE);
@@ -51,14 +55,19 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
   const unavailable = failed || list?.state === 'UNAVAILABLE';
   const heading = now > 1 ? `${now}${list?.truncated ? '+' : ''} things need attention now` : top?.title;
   const ask = (label: string, request: AskRequest, primary?: boolean) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
+    <Tap accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
       style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
       <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}>
-      <HomeScene height={scene + 60} />
+    <View style={styles.fill}>
+    {/* More of the same sky shows when the page is pulled down. */}
+    <View style={[styles.sky, { backgroundColor: look.skyTop }]} />
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
+      refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
+        onRefresh={() => { setPulled(true); void concierge.refetch().finally(() => setPulled(false)); }} />}>
+      <HomeScene height={scene + 60} state={state} />
       <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
         <Text style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>
@@ -70,7 +79,7 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
       </View>
       <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
         {concierge.isPending ? (
-          <View style={[styles.inline, styles.waiting]}><ActivityIndicator color={theme.brand} /><Text style={[styles.body, { color: theme.muted }]}>Checking what needs attention…</Text></View>
+          <Skeleton label="Checking what needs attention"><Bone width="78%" height={24} /><Bone width="52%" /><View style={styles.buttons}><View style={styles.fill}><Bone width="100%" height={50} /></View><View style={styles.fill}><Bone width="100%" height={50} /></View></View></Skeleton>
         ) : unavailable ? (
           <>
             <Text style={[styles.body, { color: theme.text }]}>We couldn’t check what needs attention.</Text>
@@ -99,15 +108,16 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
           const icon = iconFor(prompt);
           const tint = iconTint(theme, icon);
           return (
-            <Pressable key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
+            <Tap key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
               onPress={() => onPrompt(request)} style={({ pressed }) => [styles.prompt, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
               <Icon name={icon} size={26} color={tint.fg} />
               <Text style={[styles.promptText, { color: tint.fg }]}>{prompt}</Text>
-            </Pressable>
+            </Tap>
           );
         })}
       </ScrollView>
     </ScrollView>
+    </View>
   );
 }
 
@@ -117,8 +127,8 @@ const styles = StyleSheet.create({
   home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH },
   homeName: { ...HEADING, fontSize: 32, lineHeight: 42, letterSpacing: -0.5, flexShrink: 1 },
   card: { marginHorizontal: 14, borderRadius: 32, padding: 20, gap: 16 },
-  waiting: { minHeight: 118 },
-  inline: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fill: { flex: 1 },
+  sky: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   words: { gap: 3 },
   heading: { ...HEADING, fontSize: 21, lineHeight: 28 },
   body: { fontSize: 16, lineHeight: 22, flexShrink: 1 },

@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-nati
 import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
 import { Icon } from '../ui/Icon';
+import { haptics } from '../ui/haptics';
+import { Tap } from '../ui/Tap';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
 import { DateField } from '../ui/DateField';
@@ -77,25 +79,25 @@ export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint,
   const bg = kind === 'primary' ? theme.brand : kind === 'danger' ? theme.critical : kind === 'quiet' ? 'transparent' : theme.tint;
   const fg = kind === 'primary' || kind === 'danger' ? theme.brandText : kind === 'quiet' ? theme.brand : theme.onTint;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
+    <Tap accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
       style={[styles.button, wide && styles.wide, { backgroundColor: bg, opacity: disabled ? 0.5 : 1 }]}>
       <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
 /** One answer to choose from a list of them, as a row that holds as many lines as it needs. */
 export function PickRow({ label, detail, onPress, disabled, theme }: { label: string; detail?: string | null; onPress(): void; disabled?: boolean; theme: Theme }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${label} · ${detail}` : label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
+    <Tap accessibilityRole="button" accessibilityLabel={detail ? `${label} · ${detail}` : label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.pick, { backgroundColor: theme.tint, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
       <View style={styles.pickWords}>
         <Text style={[styles.pickLabel, { color: theme.onTint }]}>{label}</Text>
         {detail ? <Text style={[styles.small, { color: theme.text }]}>{detail}</Text> : null}
       </View>
       <Icon name="next" size={18} color={theme.onTint} />
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -189,7 +191,7 @@ function EditableValue({ field, value, onChange, theme }: { field: EditableField
         {(field.options ?? []).map(option => {
           const selected = option.value === value;
           return (
-            <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => onChange(option.value)}
+            <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { haptics.choose(); onChange(option.value); }}
               style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface }]}>
               <Text style={[styles.small, { color: theme.text, fontWeight: selected ? '700' : '400' }]}>{option.label}</Text>
             </Pressable>

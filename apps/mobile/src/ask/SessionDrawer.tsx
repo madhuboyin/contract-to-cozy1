@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../ui/motion';
-import { ActivityIndicator, Alert, Modal, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../services';
 import { RoundButton } from '../ui/controls';
@@ -8,6 +8,7 @@ import { Icon, iconFor, IconTile } from '../ui/Icon';
 import { useInsets } from '../ui/insets';
 import { Row } from '../ui/List';
 import { Sheet, useSheet } from '../ui/Sheet';
+import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
 import type { AskRecentSessionSummary } from './contracts';
 
@@ -47,6 +48,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [menuFor, setMenuFor] = useState<AskRecentSessionSummary | null>(null);
   const menu = useSheet();
+  const [pulled, setPulled] = useState(false);
   const [typed, setTyped] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => { const timer = setTimeout(() => setQuery(typed.trim()), typed.trim() ? 300 : 0); return () => clearTimeout(timer); }, [typed]);
@@ -149,11 +151,12 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
             <Text style={[styles.body, { color: theme.text }]}>Couldn’t load your conversations. Tap to try again.</Text>
           </Pressable>
         ) : null}
-        {status === 'loading' && !sessions.length ? <ActivityIndicator accessibilityLabel="Loading conversations" color={theme.brand} style={styles.empty} /> : null}
+        {status === 'loading' && !sessions.length ? <View style={styles.waiting}><Skeleton label="Loading conversations"><BoneRows rows={6} /></Skeleton></View> : null}
         <SectionList
           sections={sections}
           keyExtractor={item => item.sessionId}
           stickySectionHeadersEnabled={false}
+          refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.brand} colors={[theme.brand]} onRefresh={() => { setPulled(true); void load().finally(() => setPulled(false)); }} />}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 28 }]}
           onEndReached={() => { if (cursor) void load(cursor); }}
@@ -225,6 +228,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
 }
 
 const styles = StyleSheet.create({
+  waiting: { paddingHorizontal: 32, paddingTop: 22 },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14 },
   title: { ...HEADING, flex: 1, textAlign: 'center', fontSize: 18, lineHeight: 25 },

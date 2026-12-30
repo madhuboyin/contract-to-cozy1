@@ -12,7 +12,7 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaInsetsContext: jest
 jest.mock('expo-document-picker', () => ({}));
 jest.mock('expo-image-picker', () => ({}));
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { remove: async () => undefined } }));
-jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
+jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, choose: () => undefined, done: () => undefined, failed: () => undefined } }));
 jest.mock('../observability/telemetry', () => ({ record: () => undefined }));
 jest.mock('../ask/FrontPorch', () => ({ FrontPorch: () => null }));
 jest.mock('../ask/SessionDrawer', () => ({ SessionDrawer: () => null }));

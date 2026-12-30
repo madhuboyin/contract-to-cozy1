@@ -1,21 +1,12 @@
-import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../ui/Icon';
-import { useReducedMotion } from '../ui/motion';
+import { usePulse } from '../ui/Skeleton';
 import { useTheme } from '../ui/theme';
 
 /** The wait for an answer: the home mark breathing over the shape of what is coming. */
 export function Thinking() {
   const theme = useTheme();
-  const reduced = useReducedMotion();
-  const pulse = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (reduced) { pulse.setValue(1); return; }
-    const step = (toValue: number) => Animated.timing(pulse, { toValue, duration: 750, useNativeDriver: true });
-    const loop = Animated.loop(Animated.sequence([step(0.4), step(1)]));
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, pulse]);
+  const pulse = usePulse();
   return (
     <View style={styles.wait}>
       <View style={styles.head}>

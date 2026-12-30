@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { haptics } from './haptics';
 import { Icon } from './Icon';
 import { Sheet, useSheet } from './Sheet';
 import { HEADING, TOUCH, useTheme } from './theme';
@@ -46,7 +47,7 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled }: {
     setYear(y); setMonth(chosen?.[2] ? Number(chosen[2]) - 1 : now.getMonth()); setFrom(pageOf(y)); setLevel(grain);
     sheet.open();
   };
-  const choose = (next: string) => { onChange(next); sheet.close(); };
+  const choose = (next: string) => { haptics.choose(); onChange(next); sheet.close(); };
   const step = (by: number) => {
     if (level === 'YEAR') setFrom(f => f + by * 12);
     else if (level === 'MONTH') setYear(y => y + by);

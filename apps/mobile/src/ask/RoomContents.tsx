@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { RoomContents as Contents } from '../api/endpoints';
 import { api } from '../services';
 import { iconFor, IconTile } from '../ui/Icon';
+import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
 
@@ -30,7 +31,7 @@ export function RoomContents({ propertyId, roomId }: { propertyId: string; roomI
       </View>
     );
   }
-  if (!room) return <ActivityIndicator accessibilityLabel="Loading this room’s items" color={theme.brand} style={styles.loading} />;
+  if (!room) return <Skeleton label="Loading this room’s items"><BoneRows rows={3} size={36} /></Skeleton>;
   if (!room.items.length) return <Text style={[styles.small, { color: theme.muted }]}>No items are recorded in this room yet.</Text>;
   return (
     <View style={styles.list}>
@@ -50,7 +51,6 @@ export function RoomContents({ propertyId, roomId }: { propertyId: string; roomI
 
 const styles = StyleSheet.create({
   list: { gap: 12 },
-  loading: { alignSelf: 'flex-start', marginVertical: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1 },
   name: { fontSize: 16, lineHeight: 21, fontWeight: '600' },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
+import { haptics } from '../ui/haptics';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, approxParts, approxText, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
@@ -37,7 +38,7 @@ function Choice({ label, selected, onPress, disabled, theme, multiple }: {
   return (
     <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityLabel={label}
       accessibilityState={multiple ? { checked: selected, disabled: !!disabled } : { selected, disabled: !!disabled }}
-      disabled={disabled} onPress={onPress}
+      disabled={disabled} onPress={() => { haptics.choose(); onPress(); }}
       style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface, opacity: disabled ? 0.5 : 1 }]}>
       <Text style={[styles.small, { color: theme.text, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
     </Pressable>

@@ -1,7 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { FlatContext } from '../ui/flat';
 import { Icon, iconFor, iconTint } from '../ui/Icon';
+import { haptics } from '../ui/haptics';
 import { Sheet, useSheet } from '../ui/Sheet';
+import { Tap } from '../ui/Tap';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
 import { noteNames } from './answerLayout';
 import { BlockView, type BlockProps } from './blocks/Blocks';
@@ -31,6 +33,19 @@ export function AboutAnswer({ notes, ...props }: { notes: SupportedBlock[] } & B
   );
 }
 
+/** Hands the answer to the phone's share sheet, which also offers Copy. Also reached by holding the answer. */
+export const shareAnswer = (text: string) => { haptics.tap(); Share.share({ message: text }).catch(() => undefined); };
+
+export function ShareAnswer({ text }: { text: string }) {
+  const theme = useTheme();
+  return (
+    <Tap accessibilityRole="button" accessibilityLabel="Copy or share this answer" onPress={() => shareAnswer(text)} style={styles.share}>
+      <Icon name="share" size={18} color={theme.muted} />
+      <Text style={[styles.names, styles.shareText, { color: theme.muted }]}>Copy or share</Text>
+    </Tap>
+  );
+}
+
 /** What to ask next, as cards to swipe through. */
 export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[]; disabled: boolean; onAsk: BlockProps['onAsk'] }) {
   const theme = useTheme();
@@ -42,11 +57,11 @@ export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[];
           const icon = iconFor(followUp.label);
           const tint = iconTint(theme, icon);
           return (
-            <Pressable key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
+            <Tap key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
               style={({ pressed }) => [styles.card, { backgroundColor: tint.bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
               <Icon name={icon} size={22} color={tint.fg} />
               <Text style={[styles.cardText, { color: tint.fg }]}>{followUp.label}</Text>
-            </Pressable>
+            </Tap>
           );
         })}
       </ScrollView>
@@ -59,6 +74,8 @@ const styles = StyleSheet.create({
   words: { flex: 1, gap: 1 },
   label: { fontSize: 15, fontWeight: '600' },
   names: { fontSize: 13, lineHeight: 18 },
+  share: { alignSelf: 'flex-start', minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
+  shareText: { fontSize: 14, fontWeight: '600' },
   title: { ...HEADING, fontSize: 21, lineHeight: 28 },
   next: { gap: 10, paddingTop: 4 },
   bleed: { marginHorizontal: -16, flexGrow: 0 },

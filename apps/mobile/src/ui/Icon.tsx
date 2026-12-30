@@ -42,6 +42,7 @@ const PATHS = {
   pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   edit: 'M5 19l1-4L16 5l3 3L9 18z',
   archive: box(4, 4, 16, 5, 1) + 'M6 9v11h12V9M10 13h4',
+  share: 'M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1',
   lock: box(5, 11, 14, 9, 2) + 'M8 11V8a4 4 0 0 1 8 0v3',
   signOut: 'M14 4H6v16h8M10 12h10M17 9l3 3-3 3',
   alert: 'M12 4l9 16H3zM12 10v4M12 17h.01',

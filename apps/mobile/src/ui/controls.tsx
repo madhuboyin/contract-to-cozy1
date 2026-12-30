@@ -8,6 +8,7 @@ import { HomeScene } from './HomeScene';
 import { Glass } from './Glass';
 import { Icon } from './Icon';
 import { useInsets } from './insets';
+import { Tap } from './Tap';
 import { HEADING, TOUCH, useTheme } from './theme';
 
 /** `onBack` stays above the content, so it is in reach however long the screen is. `scene` opens with the drawn home. */
@@ -40,9 +41,9 @@ export function Screen({ children, scroll = true, onBack, title, scene }: { chil
 /** A floating icon button. */
 export function RoundButton({ icon, label, onPress }: { icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => (pressed ? styles.pressed : null)}>
+    <Tap accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => (pressed ? styles.pressed : null)}>
       <Glass style={styles.round}><Icon name={icon} /></Glass>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -77,7 +78,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, acces
   const color = filled ? theme.brandText : kind === 'quiet' ? theme.brand : theme.onTint;
   const inactive = disabled || busy;
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
@@ -90,7 +91,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, acces
       ]}
     >
       {busy ? <ActivityIndicator color={color} /> : <Text style={[styles.buttonText, { color }]}>{label}</Text>}
-    </Pressable>
+    </Tap>
   );
 }
 

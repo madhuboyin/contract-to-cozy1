@@ -15,6 +15,9 @@ import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActi
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
 import { RoomArt } from '../../ui/RoomArt';
 import { Sheet, useSheet } from '../../ui/Sheet';
+import { DoneMark } from '../../ui/DoneMark';
+import { Tap } from '../../ui/Tap';
+import { rowDetails } from '../rowDetails';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
@@ -71,7 +74,7 @@ export function ActionButton({ label, support, primary, compact = !primary, rais
   const enabled = resolved.kind !== 'unsupported' && !busy;
   const filled = primary && enabled && !quiet;
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={resolved.kind === 'unsupported' ? UNSUPPORTED_ACTION[resolved.reason] : undefined}
@@ -88,7 +91,7 @@ export function ActionButton({ label, support, primary, compact = !primary, rais
     >
       <Text style={[compact ? styles.compactText : styles.actionText, { color: filled ? theme.brandText : REMOVES.test(label) ? theme.critical : theme.onTint }]}>{label}</Text>
       {resolved.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[resolved.reason]}</Text> : null}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -222,27 +225,6 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       <Actions actions={block.actions} raised={panel} {...props} />
     </View>
   );
-}
-
-/** The short timing and cost labels some lists carry repeat facts in `meta` in other words: say each one once. */
-function rowDetails(item: GroupedListItem, near: string[] = []): string[] {
-  const short = (fact: string) => fact
-    .replace(/^Completed (?=[A-Z])/, 'Done ').replace(/^Cancelled · updated /, 'Cancelled ')
-    .replace(/^Estimated cost /, 'Est. ').replace(/^Actual cost /, 'Spent ').replace(/^Due date not recorded$/, 'No due date');
-  const labels = [item.timingLabel, item.amountLabel].filter((v): v is string => Boolean(v));
-  // Record states arrive as codes ("OVERDUE", "IN_PROGRESS"); anything else is already worded.
-  const status = item.status && /^[A-Z]+(_[A-Z]+)*$/.test(item.status)
-    ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
-  // "Overdue" beside "Was due Aug 26" says it twice.
-  const said = status === 'Overdue' && item.timingLabel?.startsWith('Was due');
-  const seen = new Set([item.title, item.description, ...near].map(t => (t ?? '').trim().toLowerCase()));
-  return [said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)))].filter((fact): fact is string => {
-    const key = fact?.trim().toLowerCase();
-    // "Unknown" says nothing a person can use, and the list around the row already says where it is.
-    if (!key || key === 'unknown' || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 const KIND_ICON: Record<string, IconName> = {
@@ -381,7 +363,7 @@ function OrderControl({ order, ask, off }: { order: NonNullable<Block<'GROUPED_L
         <View accessibilityRole="radiogroup">
           {order.map((o, i) => (
             <Pressable key={o.id} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected: o.active }}
-              onPress={() => (o.active ? sheet.close() : sheet.close(() => ask(o.message)))} style={[styles.choice, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+              onPress={() => { haptics.choose(); return o.active ? sheet.close() : sheet.close(() => ask(o.message)); }} style={[styles.choice, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
               <Text style={[styles.body, styles.grow, o.active && styles.bold, { color: theme.text }]}>{o.label}</Text>
               {o.active ? <Icon name="check" size={20} color={theme.brand} /> : null}
             </Pressable>
@@ -404,10 +386,10 @@ function FirstUp({ item, ...props }: { item: GroupedListItem } & BlockProps) {
         <Text style={[styles.heroTitle, { color: theme.heroText }]}>{item.title}</Text>
         {item.timingLabel ? <Text style={[styles.small, { color: theme.heroMuted }]}>{item.timingLabel}</Text> : null}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={'Open ' + item.title} accessibilityHint="Shows what you can do" onPress={sheet.open}
+      <Tap accessibilityRole="button" accessibilityLabel={'Open ' + item.title} accessibilityHint="Shows what you can do" onPress={sheet.open}
         style={({ pressed }) => [styles.heroButton, { backgroundColor: theme.heroText, opacity: pressed ? 0.8 : 1 }]}>
         <Text style={[styles.actionText, { color: theme.hero }]}>Open task</Text>
-      </Pressable>
+      </Tap>
       <ItemSheet item={item} sheet={sheet} {...props} />
     </View>
   );
@@ -423,14 +405,14 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const opens = isRoom || offered(item).length > 0;
   return (
     <>
-      <Pressable accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
+      <Tap accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
         disabled={!opens} onPress={sheet.open} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
         <View style={styles.tileArt}><RoomArt name={item.title} /></View>
         <View style={styles.tileWords}>
           <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
           {count ? <Text style={[styles.small, { color: theme.muted }]}>{count}</Text> : null}
         </View>
-      </Pressable>
+      </Tap>
       {opens ? (
         <ItemSheet item={item} sheet={sheet} {...props}>
           {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} /> : null}
@@ -694,10 +676,10 @@ function EmergencyCard({ block, ...props }: { block: Block<'BOUNDARY'> } & Block
       </View>
       <View style={styles.emergencyBody}>
         {calls ? (
-          <Pressable accessibilityRole="button" accessibilityHint="Opens your phone’s dialer" onPress={() => { void Linking.openURL('tel:911').catch(() => undefined); }}
+          <Tap accessibilityRole="button" accessibilityHint="Opens your phone’s dialer" onPress={() => { void Linking.openURL('tel:911').catch(() => undefined); }}
             style={({ pressed }) => [styles.action, { backgroundColor: theme.critical, opacity: pressed ? 0.8 : 1 }]}>
             <Text style={[styles.actionText, { color: theme.surface }]}>{outside ? 'Once outside, call 911' : 'Call 911'}</Text>
-          </Pressable>
+          </Tap>
         ) : null}
         <Points points={steps.map((s, i) => ({ mark: String(i + 1), text: s.text }))} theme={theme} color={theme.critical} />
         {[...block.suggestions, block.detail].filter((t): t is string => !!t).map(t => <Text key={t} style={[styles.small, { color: theme.muted }]}>{t}</Text>)}
@@ -1239,11 +1221,17 @@ const WORKFLOW_STATUS: Record<string, string> = { PENDING: 'In progress', COMPLE
 
 export function WorkflowProgressBlock({ block, ...props }: { block: Block<'WORKFLOW_PROGRESS'> } & BlockProps) {
   const theme = useTheme();
-  const tone = block.status === 'COMPLETED' ? theme.positive : block.status === 'PENDING' ? theme.brand : theme.muted;
+  const done = block.status === 'COMPLETED';
+  const tone = done ? theme.positive : block.status === 'PENDING' ? theme.brand : theme.muted;
   return (
-    <Card theme={theme} accent={tone}>
-      <Text style={[styles.small, styles.bold, { color: tone }]}>{WORKFLOW_STATUS[block.status] ?? block.status}</Text>
-      <Heading theme={theme}>{block.title}</Heading>
+    <Card theme={theme} accent={done ? undefined : tone}>
+      <View style={done ? styles.doneHead : styles.gapSmall}>
+        {done ? <DoneMark /> : null}
+        <View style={done ? styles.fillRow : styles.gapSmall}>
+          <Text style={[styles.small, styles.bold, { color: tone }]}>{WORKFLOW_STATUS[block.status] ?? block.status}</Text>
+          <Heading theme={theme}>{block.title}</Heading>
+        </View>
+      </View>
       <Text style={[styles.body, { color: theme.text }]}>{block.description}</Text>
       {block.details.map(d => <Fact key={d.label} theme={theme} label={d.label} value={d.value} />)}
       <Actions actions={block.actions} {...props} />
@@ -1585,6 +1573,7 @@ const styles = StyleSheet.create({
   emergency: { borderRadius: 28, borderWidth: 2, overflow: 'hidden' },
   emergencyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   emergencyBody: { padding: 18, gap: 16 },
+  doneHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   factLine: { paddingVertical: 12, gap: 2 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowMore: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', marginRight: -10 },

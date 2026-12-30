@@ -356,7 +356,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
         case 'gone': return [{ id: turn.id, question: turn.question, state: 'rejected', message: 'This answer is no longer available.' }];
       }
     }));
-    if (outcome.kind === 'updated') haptics.tap();
+    if (outcome.kind === 'updated') haptics[outcome.answer.blocks.some(b => b.type === 'WORKFLOW_PROGRESS' && b.status === 'COMPLETED') ? 'done' : 'tap']();
     else if (outcome.kind !== 'pending') haptics.failed();
   }, []);
 

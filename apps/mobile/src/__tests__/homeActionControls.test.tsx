@@ -3,7 +3,7 @@ import fixtures from './fixtures/askResponses.json';
 
 const mockApi = { homeActions: { command: jest.fn() } };
 jest.mock('../services', () => ({ api: mockApi }));
-jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
+jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, choose: () => undefined, done: () => undefined, failed: () => undefined } }));
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { ApiError } = require('../api/errors');

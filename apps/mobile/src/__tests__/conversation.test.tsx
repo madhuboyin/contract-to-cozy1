@@ -12,7 +12,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-' + ++mockId }));
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: mockRemove } }));
 jest.mock('../observability/telemetry', () => ({ record: () => undefined }));
-jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
+jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, choose: () => undefined, done: () => undefined, failed: () => undefined } }));
 const mockApi = { ask: { session: jest.fn(), uploadAttachment: jest.fn(), attachments: jest.fn(), deleteAttachment: jest.fn(), createExecution: jest.fn(), revision: jest.fn(), act: jest.fn(), operation: jest.fn(), execution: jest.fn() } };
 jest.mock('../services', () => ({ api: mockApi }));
 

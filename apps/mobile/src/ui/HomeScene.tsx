@@ -1,10 +1,18 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { sceneLook } from './sceneLook';
 import { useTheme } from './theme';
 
-/** The home, drawn: day in the light theme, evening in the dark one. Decorative. */
-export function HomeScene({ height }: { height: number }) {
-  const c = useTheme().scene;
+export function useSceneLook(state?: string | null) {
+  const theme = useTheme();
+  return sceneLook(useColorScheme() === 'dark' ? 'dark' : 'light', theme.scene, new Date(), state);
+}
+
+const STARS = [[38, 40], [92, 18], [150, 52], [214, 14], [262, 46], [360, 84], [24, 96], [300, 92]];
+
+/** The home, drawn under the sky of this hour and on the ground of this season. Decorative. */
+export function HomeScene({ height, state }: { height: number; state?: string | null }) {
+  const c = useSceneLook(state);
   const { width } = useWindowDimensions();
   // The drawing keeps its shape at the bottom; plain sky fills what is above it.
   const drawn = Math.min(height, Math.round(width * 320 / 390));
@@ -15,6 +23,7 @@ export function HomeScene({ height }: { height: number }) {
           <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={c.skyTop} /><Stop offset="1" stopColor={c.skyBottom} /></LinearGradient>
         </Defs>
         <Rect width={390} height={320} fill="url(#sky)" />
+        {c.stars ? STARS.map(([x, y]) => <Circle key={x} cx={x} cy={y} r={1.6} fill={c.sun} opacity={0.9} />) : null}
         <Circle cx={330} cy={24} r={22} fill={c.sun} />
         <Path d="M0 172C70 116 150 136 220 162S340 126 390 152V320H0z" fill={c.farHill} />
         <Path d="M0 226C90 196 200 210 390 204V320H0z" fill={c.nearHill} />
@@ -23,6 +32,7 @@ export function HomeScene({ height }: { height: number }) {
           <Path d="M14 72h132v76H14z" fill={c.wall} />
           <Path d="M104 72h42v76h-42z" fill={c.wallShade} />
           <Path d="M0 76L80 14l80 62-8 8L80 30 8 84z" fill={c.roof} />
+          {c.snow ? <Path d="M0 76L80 14l80 62-5 3L80 23 5 79z" fill={c.snow} /> : null}
           <Path d="M80 30l58 45H22z" fill={c.wall} />
           <Path d="M80 30l58 45h-34V49z" fill={c.wallShade} />
           <Rect x={70} y={48} width={20} height={18} rx={2} fill={c.window} />
@@ -37,8 +47,9 @@ export function HomeScene({ height }: { height: number }) {
         </G>
         <G transform="translate(66 132) scale(1.35)">
           <Rect x={17} y={34} width={6} height={30} fill={c.door} />
-          <Ellipse cx={20} cy={22} rx={20} ry={26} fill={c.roof} />
-          <Path d="M20-4a20 26 0 0 1 0 52z" fill={c.nearHill} />
+          <Ellipse cx={20} cy={22} rx={20} ry={26} fill={c.tree} />
+          <Path d="M20-4a20 26 0 0 1 0 52z" fill={c.treeShade} />
+          {c.snow ? <Path d="M3 8C8-8 32-8 37 8 31 3 27 11 20 6 13 11 9 3 3 8z" fill={c.snow} /> : null}
         </G>
       </Svg>
     </View>

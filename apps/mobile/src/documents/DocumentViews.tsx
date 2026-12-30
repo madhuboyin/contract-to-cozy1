@@ -1,3 +1,4 @@
+import { Bone, Skeleton } from '../ui/Skeleton';
 import { fileWords } from '../ask/rowText';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -74,7 +75,7 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
           <Icon name="close" color={theme.text} />
         </Pressable>
       </View>
-      {!outcome ? <ActivityIndicator color={theme.brand} accessibilityLabel="Loading the current record" /> : null}
+      {!outcome ? <Skeleton label="Loading the current record"><Bone width="58%" /><Bone width="82%" /><Bone width="46%" /></Skeleton> : null}
       {outcome?.kind === 'gone' ? (
         <Text accessibilityRole="alert" style={[styles.small, { color: theme.caution }]}>
           {doc.kind === 'record' ? 'This record was removed, or is no longer visible to you, after this answer was made.' : 'This document was removed after this answer was made.'}
