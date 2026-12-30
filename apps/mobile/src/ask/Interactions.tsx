@@ -231,6 +231,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
   // A required field with no value yet opens straight into editing, as on the web.
   const [editingKey, setEditingKey] = useState<string | null>(editable.find(f => !f.optional && !f.value)?.key ?? null);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(editable.map(f => [f.key, f.value])));
+  const editing = editable.find(f => f.key === editingKey);
   const busy = isBusy(work);
   const isExpired = expired(confirmation.expiresAt);
   const needsConsent = EXPLICIT_CONSENT.test(`${confirmation.confirmLabel} ${confirmation.title}`);
@@ -259,7 +260,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
                 <View style={styles.gap}>
                   <EditableValue field={field} theme={theme} value={values[field.key] ?? ''} onChange={v => setValues(c => ({ ...c, [field.key]: v }))} />
                   <View style={styles.row}>
-                    <Btn theme={theme} kind="primary" label="Save" disabled={busy || !(values[field.key] ?? '').trim()}
+                    <Btn theme={theme} kind="primary" label="Continue" hint="Shows the change to confirm. Nothing is saved yet." disabled={busy || !(values[field.key] ?? '').trim()}
                       onPress={() => onAct('confirm/edit', { confirmationVersion: confirmation.version, edits: { [field.key]: (values[field.key] ?? '').trim() } })} />
                     {field.value || field.optional ? (
                       <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy}
@@ -277,7 +278,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
           ))}
         </View>
       ) : null}
-      {needsConsent ? (
+      {needsConsent && !editing ? (
         <View style={styles.consent}>
           <Switch accessibilityLabel={confirmation.consentText} value={consent} onValueChange={setConsent} disabled={busy || isExpired} />
           <Text style={[styles.small, { color: theme.text, flex: 1 }]}>{confirmation.consentText}</Text>
@@ -285,10 +286,11 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
       ) : null}
       {isExpired ? <Text style={[styles.small, { color: theme.caution }]}>This review expired. Ask again to use current settings.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+      {/* While a value is being chosen, that is the one thing to do; agreeing and confirming come after it. */}
       <View style={styles.finish}>
-        <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
-          onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />
-        <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
+        {editing ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
+          onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />}
+        {editing?.value || editing?.optional ? null : <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />}
       </View>
     </Panel>
   );

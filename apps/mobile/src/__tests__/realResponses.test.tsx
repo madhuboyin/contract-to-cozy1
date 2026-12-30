@@ -98,15 +98,25 @@ test('a confirmation: shown for review, confirmed with its version; the workflow
 
 test('a destructive confirmation needs its required edit and an explicit tick before it can run', async () => {
   const { onAct } = await show(fixtures.editableConfirmation);
-  const confirm = screen.getByRole('button', { name: 'Delete task' });
-  expect(confirm.props.accessibilityState.disabled).toBe(true);
+  // One thing to do at a time: nothing to confirm or agree to until the reason has been chosen.
+  expect(screen.queryByRole('button', { name: 'Delete task' })).toBeNull();
+  expect(screen.queryByLabelText('I understand this cannot be undone.')).toBeNull();
   // The empty required field opens straight into editing; saving it is a server-validated edit, never a write.
   await fireEvent.press(screen.getByRole('radio', { name: 'Not needed' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   expect(onAct).toHaveBeenCalledWith('t1', 'exec-delete', 'confirm/edit', { confirmationVersion: 3, edits: { reason: 'NOT_NEEDED' } });
+  // The edit has not come back as a new version yet.
+  expect(screen.queryByRole('button', { name: 'Delete task' })).toBeNull();
+  await screen.unmount();
+  const chosen = JSON.parse(JSON.stringify(fixtures.editableConfirmation));
+  Object.assign(chosen.confirmation, { version: 4 });
+  chosen.confirmation.editableFields[0].value = 'NOT_NEEDED';
+  const next = await show(chosen);
+  const confirm = () => screen.getByRole('button', { name: 'Delete task' });
+  expect(confirm().props.accessibilityState.disabled).toBe(true);
   await fireEvent(screen.getByLabelText('I understand this cannot be undone.'), 'valueChange', true);
-  // Still disabled: the edit has not come back as a new version yet.
-  expect(screen.getByRole('button', { name: 'Delete task' }).props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(confirm());
+  expect(next.onAct).toHaveBeenCalledWith('t1', 'exec-delete', 'confirm', { confirmationVersion: 4, consentConfirmed: true });
 });
 
 test('an outcome not yet known is checked, never offered as a fresh confirmation', async () => {

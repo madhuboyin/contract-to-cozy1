@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
@@ -16,6 +16,7 @@ import type { IntakeKind } from '../intake/useIntake';
 import { ChoiceField, CHOICES_ON_PAGE } from './ChoiceField';
 import { DateField, dateWords, type DateGrain } from '../ui/DateField';
 import { isNews } from './answerLayout';
+import { choiceRuns, named, runs, saysNothingNew, tucked } from './formLayout';
 import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
 import { useFilePick } from '../media/PageReview';
 import type { PickSource } from '../media/pick';
@@ -157,8 +158,19 @@ const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MON
 /** Some server forms ask for a day as text and say how to type it; the calendar writes it that way. */
 const TYPED_DAY = /^Use YYYY-MM-DD\.?$/i;
 
-function ApproxDate({ label, value, precisions, onChange, theme, disabled, past }: {
-  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean;
+/** "Optional." is said once, by where the field is. */
+const withoutOptional = (help?: string | null) => help?.replace(/^Optional\b[.:]?\s*(\p{L})?/iu, (_, letter?: string) => (letter ?? '').toUpperCase()) || undefined;
+/** A field that is one calendar day, whichever way the server asks for it. */
+const isDay = (f: CaptureField) => (f.inputSchema.type === 'SHORT_TEXT' && TYPED_DAY.test(f.helpText?.trim() ?? ''))
+  || (f.inputSchema.type === 'APPROXIMATE_DATE' && f.inputSchema.allowedPrecisions?.length === 1 && f.inputSchema.allowedPrecisions[0] === 'EXACT_DATE' && !withoutOptional(f.helpText));
+/** Room for two dates on one line, at the size the person reads at. */
+function useTwoAcross() {
+  const { width, fontScale } = useWindowDimensions();
+  return width >= 360 && fontScale <= 1.2;
+}
+
+function ApproxDate({ label, value, precisions, onChange, theme, disabled, past, compact }: {
+  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean; compact?: boolean;
 }) {
   return (
     <View style={styles.gap}>
@@ -174,7 +186,7 @@ function ApproxDate({ label, value, precisions, onChange, theme, disabled, past 
         <Text style={[styles.small, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
       ) : (
         <View style={styles.gap}>
-          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} past={past} grain={GRAIN[value.precision]}
+          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} past={past} compact={compact} grain={GRAIN[value.precision]}
             onChange={v => onChange({ ...value, value: v })} />
           {value.precision === 'RANGE' ? (
             <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} past={past} onChange={v => onChange({ ...value, rangeEnd: v })} />
@@ -257,12 +269,14 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   );
 }
 
-function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, ref }: {
+function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, ref }: {
   ref?: Ref<FieldView>; field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
   /** The whole form's values (an upload's record type can depend on another answer). */
   values?: Values;
   /** True while a document is uploading, so the form is not sent without it. */
   onBusy?(busy: boolean): void;
+  /** It shares its line with another date. */
+  compact?: boolean;
 }) {
   // Files uploaded from this field, shown as choices beside the server's list until the next answer lists them.
   const [uploaded, setUploaded] = useState<Array<{ value: string; label: string }>>([]);
@@ -327,7 +341,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     }
     case 'SHORT_TEXT':
     case 'LONG_TEXT':
-      control = typedDay ? <DateField label={field.label} value={text} onChange={onChange} disabled={disabled} /> : <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
+      control = typedDay ? <DateField compact={compact} label={field.label} value={text} onChange={onChange} disabled={disabled} /> : <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
         multiline={s.type === 'LONG_TEXT'} maxLength={s.maxLength} />;
       break;
     case 'TIME':
@@ -337,7 +351,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'APPROXIMATE_DATE': {
       const allowed = (s.allowedPrecisions ?? DATE_PRECISIONS.map(p => p.value)).filter(p => allowNotSure || p !== 'UNKNOWN');
       const current = value && typeof value === 'object' && !Array.isArray(value) ? value as ApproximateDate : { precision: allowed[0] ?? 'EXACT_DATE' };
-      control = <ApproxDate theme={theme} label={field.label} value={current} precisions={allowed} onChange={onChange} disabled={disabled} past={s.allowFuture === false} />;
+      control = <ApproxDate theme={theme} label={field.label} value={current} precisions={allowed} onChange={onChange} disabled={disabled} past={s.allowFuture === false} compact={compact} />;
       break;
     }
   }
@@ -378,6 +392,9 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [attempted, setAttempted] = useState(false);
   const [uploading, setUploading] = useState(0);
   const { page, fieldRef, jumpTo } = useJump();
+  const twoAcross = useTwoAcross();
+  const [more, setMore] = useState(false);
+  const away = useMemo(() => (sheet && !(form.kind === 'fields' && form.groups.length) ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form]);
   const busy = isBusy(work);
   const fields = activeFields(form.fields, values);
   const problems = formProblems(form.fields, values, request.allowNotSure);
@@ -387,7 +404,11 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const save = () => {
     setAttempted(true);
     if (busy || uploading > 0) return;
-    if (missing) return jumpTo(ordered.find(f => problems[f.key])?.key);
+    if (missing) {
+      const first = ordered.find(f => problems[f.key])?.key;
+      if (first && away.has(first)) setMore(true);
+      return jumpTo(first);
+    }
     if (consentNeeded && !consent) return;
     submit(buildAnswer(form, values));
   };
@@ -395,13 +416,31 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const ordered = [...(form.kind === 'fields' ? form.groups : []).flatMap(g => fields.filter(f => g.fieldKeys.includes(f.key))), ...fields];
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
   const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
-  const control = (field: CaptureField) => (
-    <FieldControl key={field.key} ref={fieldRef(field.key)} field={field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
+  const control = (field: CaptureField, compact?: boolean) => (
+    <FieldControl key={field.key} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
       problem={shownProblem(field.key)} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
       values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />
   );
+  const lay = (list: CaptureField[]) => choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure).map(run => {
+    if (run.kind === 'one') return control(run.field);
+    if (run.kind === 'pair') return <View key={run.fields[0].key} style={styles.pair}>{run.fields.map(f => <View key={f.key} style={styles.half}>{control(f, true)}</View>)}</View>;
+    return (
+      <View key={run.fields[0].key} style={[styles.list, { borderColor: theme.control, backgroundColor: theme.surface }]}>
+        {run.fields.map((f, i) => (
+          <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }}>
+            <ChoiceField row label={f.required ? `${f.label} *` : f.label} options={f.inputSchema.type === 'SINGLE_SELECT' ? f.inputSchema.options : []} chosen={typeof values[f.key] === 'string' ? [values[f.key] as string] : []}
+              disabled={busy} onToggle={v => setValues(c => ({ ...c, [f.key]: v }))} />
+            {shownProblem(f.key) ? <Text style={[styles.note, styles.rowProblem, { color: theme.critical }]}>{shownProblem(f.key)}</Text> : null}
+          </View>
+        ))}
+      </View>
+    );
+  });
   const grouped = form.kind === 'fields' && form.groups.length > 0;
   const inGroups = new Set(grouped ? form.groups.flatMap(g => g.fieldKeys) : []);
+  const loose = fields.filter(f => !inGroups.has(f.key));
+  const extra = loose.filter(f => away.has(f.key));
+  const picks = form.kind === 'select-create' && form.options.length > 0;
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
@@ -417,10 +456,10 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
             onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />
         ) : null}
       </>}>
-      {isNews(request.question, request.title) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
+      {isNews(request.question, request.title) && !(sheet && saysNothingNew(request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
-      {consentNeeded && form.kind === 'select-create' ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
+      {consentNeeded && picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
       {form.kind === 'select-create' && form.options.length > 0 ? (
         <View style={styles.gap}>
           <Text style={[styles.label, { color: theme.muted }]}>{form.selectLabel}</Text>
@@ -438,18 +477,31 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
           <View key={group.id} style={styles.gap}>
             <Text accessibilityRole="header" style={[styles.section, { color: theme.text }]}>{group.title}</Text>
             {group.description ? <Text style={[styles.note, { color: theme.muted }]}>{group.description}</Text> : null}
-            {groupFields.map(control)}
+            {lay(groupFields)}
           </View>
         );
       }) : null}
-      {fields.filter(f => !inGroups.has(f.key)).map(control)}
-      {consentNeeded && form.kind !== 'select-create' ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
+      {lay(loose.filter(f => !away.has(f.key)))}
+      {extra.length ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Additional details" accessibilityHint={named(extra)} onPress={() => setMore(m => !m)}
+            style={({ pressed }) => [styles.more, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
+            <View style={styles.settledWords}>
+              <Text style={[styles.section, { color: theme.brand }]}>Additional details</Text>
+              {more ? null : <Text style={[styles.note, { color: theme.muted }]}>{named(extra)}</Text>}
+            </View>
+            <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />
+          </Pressable>
+          {more ? lay(extra) : null}
+        </>
+      ) : null}
+      {consentNeeded && !picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
     </Shell>
   );
 }
 
-function EditorFieldControl({ field, value, onChange, theme, disabled }: {
-  field: EditorField; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean;
+function EditorFieldControl({ field, value, onChange, theme, disabled, compact }: {
+  compact?: boolean; field: EditorField; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean;
 }) {
   if (field.kind === 'SELECT') {
     const choices = [...(field.emptyLabel ? [{ label: field.emptyLabel, value: '' }] : []), ...(field.options ?? [])];
@@ -464,7 +516,7 @@ function EditorFieldControl({ field, value, onChange, theme, disabled }: {
     return <ApproxDate theme={theme} label={field.label} value={approxParts(value || 'EXACT_DATE|')} disabled={disabled}
       precisions={['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE']} onChange={d => onChange(approxText(d))} />;
   }
-  if (field.kind === 'DATE') return <DateField label={field.label} value={value} onChange={onChange} disabled={disabled} />;
+  if (field.kind === 'DATE') return <DateField compact={compact} label={field.label} value={value} onChange={onChange} disabled={disabled} />;
   return (
     <Input theme={theme} label={field.label} value={value} onChange={onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
       maxLength={field.maxLength ?? (field.kind === 'MONEY' ? 11 : undefined)}
@@ -482,9 +534,13 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [attempted, setAttempted] = useState(false);
   const [consent, setConsent] = useState(false);
   const { page, fieldRef, jumpTo } = useJump();
+  const twoAcross = useTwoAcross();
   const state = useMemo(() => editorState(form, values), [form, values]);
+  // Adding something, the parts with nothing that has to be filled in wait until they are wanted.
+  const has = (id: string, test: (f: EditorField) => boolean) => editor.fields.some(f => f.section === id && test(f));
+  const waits = (id: string) => !!sheet && state.adding && editor.fields.some(f => f.required) && !has(id, f => f.required || !!form.initial[f.key]);
   const opened = () => new Set(editor.sections
-    .filter(s => !s.collapsed || editor.fields.some(f => f.section === s.id && (editor.errors?.[f.key] || (!form.initial[f.key] && f.required))))
+    .filter(s => !(s.collapsed || waits(s.id)) || editor.fields.some(f => f.section === s.id && (editor.errors?.[f.key] || (!form.initial[f.key] && f.required))))
     .map(s => s.id));
   const [open, setOpen] = useState<Set<string>>(opened);
   // The next step of the same form asks other things: it starts clean, not marked as if it had already been tried.
@@ -537,7 +593,8 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
               <Text style={[styles.section, { color: theme.text }]}>{section.title}</Text>
               <Text style={[styles.note, { color: theme.muted }]}>{expanded ? 'Hide' : 'Show'}</Text>
             </Pressable>
-            {expanded ? sectionFields.map(f => {
+            {expanded ? runs(sectionFields, f => !!sheet && twoAcross && f.kind === 'DATE' && !f.disabledReason && !f.helpText).map(run => {
+              const draw = (f: EditorField, compact?: boolean) => {
               const problem = problemOf(f);
               // Something settled already is said in a line, not as a page of choices nobody can press.
               if (f.disabledReason && f.kind === 'SELECT') return (
@@ -557,13 +614,15 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
                   <Text style={[styles.label, { color: theme.text }]}>
                     {f.label}{f.required ? ' *' : ' (optional)'}{!state.adding && state.changed.has(f.key) ? ' · Changed' : ''}
                   </Text>
-                  <EditorFieldControl field={f} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)}
+                  <EditorFieldControl compact={compact} field={f} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)}
                     onChange={v => setValues(c => ({ ...c, [f.key]: v }))} />
                   {f.disabledReason ? <Text style={[styles.note, { color: theme.muted }]}>{f.disabledReason}</Text> : null}
                   {f.helpText && !problem && !f.disabledReason ? <Text style={[styles.note, { color: theme.muted }]}>{f.helpText}</Text> : null}
                   {problem ? <Text style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}
                 </View>
               );
+              };
+              return run.kind === 'one' ? draw(run.field) : <View key={run.fields[0].key} style={styles.pair}>{run.fields.map(f => <View key={f.key} style={styles.half}>{draw(f, true)}</View>)}</View>;
             }) : null}
           </View>
         );
@@ -587,6 +646,11 @@ const styles = StyleSheet.create({
   gap: { gap: 8 },
   field: { gap: 6, paddingVertical: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  pair: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  half: { flex: 1 },
+  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  rowProblem: { paddingHorizontal: 14, paddingBottom: 10 },
+  more: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   settled: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settledWords: { flex: 1, gap: 2 },
   settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },

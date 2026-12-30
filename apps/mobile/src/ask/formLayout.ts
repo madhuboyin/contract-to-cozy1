@@ -1,0 +1,52 @@
+import type { CaptureField, Values } from './capture';
+
+/** How a longer form is laid out in its own sheet. What is asked, and what is sent, stay the server's. */
+
+/** With fewer optional fields than this, one more thing to press costs more than it saves. */
+const WORTH_TUCKING = 3;
+/** This many questions in a row with the same few answers read better as a list. */
+const WORTH_LISTING = 4;
+
+const isEmpty = (field: CaptureField, value: unknown) => {
+  if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return true;
+  // "None", already chosen for them, is nothing to look at.
+  return field.inputSchema.type === 'SINGLE_SELECT' && /^none$/i.test(field.inputSchema.options.find(o => o.value === value)?.label ?? '');
+};
+
+/** The optional fields that wait behind "Additional details": never one that already says something, and a follow-up stays with its question. */
+export function tucked(all: CaptureField[], initial: Values): Set<string> {
+  if (!all.some(f => f.required)) return new Set();
+  const away = new Set(all.filter(f => !f.required && !f.when && isEmpty(f, initial[f.key])).map(f => f.key));
+  for (const f of all) if (f.when && !f.required && away.has(f.when.fieldKey) && isEmpty(f, initial[f.key])) away.add(f.key);
+  // A question whose follow-up has to stay in view stays with it.
+  for (const f of all) if (f.when && !away.has(f.key)) away.delete(f.when.fieldKey);
+  return away.size >= WORTH_TUCKING ? away : new Set();
+}
+
+/** "Brand, Model, Condition and 6 more". */
+export function named(fields: CaptureField[]): string {
+  const rest = fields.length - 3;
+  return fields.slice(0, 3).map(f => f.label).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
+}
+
+/** A question the title and the fields already ask. One that names something, or gives an amount or an instruction, is kept. */
+export const saysNothingNew = (question: string) => /^(?:what|which)\b[^A-Z\d$"“]*\?$/.test(question.trim().replace(/^W/, 'w'));
+
+const answers = (f: CaptureField) => (f.inputSchema.type === 'SINGLE_SELECT' && f.inputSchema.options.length <= 5 && !f.helpText ? JSON.stringify(f.inputSchema.options) : null);
+
+export type Run<F> = { kind: 'one'; field: F } | { kind: 'pair'; fields: [F, F] } | { kind: 'list'; fields: F[] };
+
+/** Two dates next to each other share a line, and a long run of the same choice becomes a list. */
+export function runs<F>(fields: F[], isDay: (field: F) => boolean, sameChoice: (field: F) => string | null = () => null): Run<F>[] {
+  const out: Run<F>[] = [];
+  for (let i = 0; i < fields.length;) {
+    const choice = sameChoice(fields[i]);
+    let end = i + 1;
+    while (choice && end < fields.length && sameChoice(fields[end]) === choice) end++;
+    if (choice && end - i >= WORTH_LISTING) { out.push({ kind: 'list', fields: fields.slice(i, end) }); i = end; continue; }
+    if (i + 1 < fields.length && isDay(fields[i]) && isDay(fields[i + 1])) { out.push({ kind: 'pair', fields: [fields[i], fields[i + 1]] }); i += 2; continue; }
+    out.push({ kind: 'one', field: fields[i] }); i++;
+  }
+  return out;
+}
+export const choiceRuns = (fields: CaptureField[], isDay: (field: CaptureField) => boolean, notSure: boolean) => runs(fields, isDay, notSure ? undefined : answers);

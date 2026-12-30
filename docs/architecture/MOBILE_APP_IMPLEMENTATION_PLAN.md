@@ -832,3 +832,10 @@ Not yet seen on a phone.
 - Explore resumes where a question was asked from it (`forgetExplorePlace` clears it).
 - `EditorCard` resets when its fields change, so a second step never shows the first step's errors.
 - Not yet checked on a phone.
+
+### Shorter forms (2026-12-30, FRD 1.644)
+
+- `ask/formLayout.ts` decides what waits behind "Additional details", which dates share a line and which questions become a list; `CaptureForms.tsx` draws it. These rules apply only in a form's own sheet, except the list of same-answer questions.
+- `ConfirmationCard` shows one main action at a time.
+- Still open from the data-entry review: the item's name and the step count at the top of a form, opening the negotiation form directly, related records narrowed to the service, and an interactive repair scenario editor.
+- Not yet checked on a phone.

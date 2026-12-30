@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Dimensions } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
 import { buildAnswer, decodeCaptureRequest, editorState, needsSensitiveConsent, saveLabelOf, type CaptureForm } from '../ask/capture';
 import { decodeExecution } from '../ask/decode';
+import { saysNothingNew, tucked } from '../ask/formLayout';
 import { formatDay } from '../documents/documents';
 import catalog from './fixtures/captureCatalog.json';
 import fixtures from './fixtures/askResponses.json';
@@ -210,4 +211,95 @@ test('the next step of a form starts clean, and what is settled is one line with
   expect(screen.getByText('Paint')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Change' }));
   expect(onAct.mock.calls[1]).toEqual(['captures', expect.objectContaining({ answer: { category: '' } })]);
+});
+
+const sheetForm = (over: object) => decodeCaptureRequest({
+  requirementId: 'r', captureKey: 'K', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Add an item', question: 'Which item would you like to add?', helpText: null,
+  allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null, expectedContextVersion: 'v1', ...over,
+})!;
+const openSheet = async (form: CaptureForm) => {
+  const onAct = jest.fn();
+  await render(<CaptureCard form={form} sheet="closed" onAct={onAct} onCheckAgain={jest.fn()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Open the form' }));
+  return onAct;
+};
+const words = (key: string, label: string, over: object = {}) => ({ key, label, required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 }, ...over });
+
+test('a longer form asks for what it needs, and keeps the rest behind Additional details', async () => {
+  const onAct = await openSheet(sheetForm({
+    inputSchema: { type: 'GROUP', fields: [words('name', 'Item name', { required: true }), words('brand', 'Brand', { helpText: 'Optional.' }), words('model', 'Model'),
+      words('serial', 'Serial number', { helpText: 'Optional: on the back.' }), words('notes', 'Notes'), words('room', 'Room')] },
+    currentAnswer: { room: 'Kitchen' },
+  }));
+  // The title and the fields already ask it.
+  expect(screen.queryByText('Which item would you like to add?')).toBeNull();
+  expect(screen.getByLabelText('Item name')).toBeTruthy();
+  // What is filled in already is never tucked away.
+  expect(screen.getByLabelText('Room').props.value).toBe('Kitchen');
+  expect(screen.queryByLabelText('Brand')).toBeNull();
+  expect(screen.getByText('Brand, Model, Serial number and 1 more')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  expect(screen.queryByText('Optional.')).toBeNull();
+  expect(screen.getByText('On the back.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Brand'), 'Bosch');
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  await fireEvent.changeText(screen.getByLabelText('Item name'), 'Dishwasher');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+  // Closing it again loses nothing.
+  expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({ answer: { name: 'Dishwasher', brand: 'Bosch', room: 'Kitchen' } }));
+});
+
+test('a mistake in a tucked field opens it again when saving', async () => {
+  const onAct = await openSheet(sheetForm({ inputSchema: { type: 'GROUP', fields: [words('name', 'Item name', { required: true }), words('a', 'Brand'), words('b', 'Model'),
+    { key: 'cost', label: 'Cost', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100 } }] }, currentAnswer: { name: 'Dishwasher' } }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  await fireEvent.changeText(screen.getByLabelText('Cost'), '900');
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+  expect(onAct).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Cost')).toBeTruthy();
+});
+
+test('a new warranty: no question about choosing one, both dates on one line, the tick last', async () => {
+  const before = Dimensions.get('window');
+  const form = decodeCaptureRequest(asRequest(catalog.find(d => d.captureKey === 'WARRANTY_SELECT_OR_CREATE')!))!;
+  // Large text gets a line for each date.
+  Dimensions.set({ window: { ...before, width: 393, fontScale: 2 } });
+  await openSheet(form);
+  expect(screen.getAllByText('Choose a date')).toHaveLength(2);
+  await screen.unmount();
+  Dimensions.set({ window: { ...before, width: 393, fontScale: 1 } });
+  await openSheet(form);
+  expect(screen.queryByText('Which warranty should this claim use?')).toBeNull();
+  expect(screen.getAllByText('Choose')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Coverage start date' })).toBeTruthy();
+  const page = JSON.stringify(screen.toJSON());
+  expect(page.indexOf('Coverage expiry date')).toBeLessThan(page.indexOf('I confirm this information'));
+  expect(page).toContain('I confirm this information');
+  Dimensions.set({ window: before });
+});
+
+test('many questions with the same few answers are one list, a line each', async () => {
+  const levels = ['Beginner', 'Intermediate', 'Advanced'].map(label => ({ label, value: label.toUpperCase() }));
+  const onAct = await openSheet(sheetForm({
+    title: 'How comfortable are you?', inputSchema: { type: 'GROUP', fields: ['Plumbing', 'Electrical', 'Painting', 'Flooring'].map(label => ({ key: label.toLowerCase(), label, required: false, inputSchema: { type: 'SINGLE_SELECT', options: levels } })) },
+    currentAnswer: { painting: 'ADVANCED' },
+  }));
+  expect(screen.getAllByText('Not set')).toHaveLength(3);
+  expect(screen.queryByRole('radio', { name: 'Beginner' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Plumbing' }));
+  expect(screen.queryByLabelText('Search Plumbing')).toBeNull();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Beginner' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+  expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({ answer: { plumbing: 'BEGINNER', painting: 'ADVANCED' } }));
+});
+
+test('only a question the fields already ask is left out; a follow-up stays with its question', () => {
+  expect(saysNothingNew('What did the provider quote?')).toBe(true);
+  for (const q of ['What price did you accept from Bright Electric?', 'How much a month? The plan suggests $300.', 'Enter the figures exactly as shown.', 'What replaces "Tile"?']) expect(saysNothingNew(q)).toBe(false);
+  const f = (key: string, over: object = {}) => ({ key, label: key, required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 9 }, ...over }) as never;
+  const all = [f('a', { required: true }), f('b'), f('c'), f('d'), f('e', { when: { fieldKey: 'd', operator: 'EQUALS', value: 'x' } })];
+  expect([...tucked(all, {})]).toEqual(['b', 'c', 'd', 'e']);
+  expect([...tucked(all.slice(1), {})]).toEqual([]);
+  expect([...tucked([...all, f('g', { required: true, when: { fieldKey: 'b', operator: 'EQUALS', value: 'x' } })], {})]).toEqual(['c', 'd', 'e']);
 });

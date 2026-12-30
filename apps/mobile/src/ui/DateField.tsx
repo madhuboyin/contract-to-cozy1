@@ -31,10 +31,12 @@ export function monthWeeks(year: number, month: number): Array<Array<number | nu
 }
 
 /** A date chosen from a calendar and kept as YYYY-MM-DD (or YYYY-MM, YYYY), which is what the server reads. */
-export function DateField({ label, value, onChange, grain = 'DAY', disabled, past }: {
+export function DateField({ label, value, onChange, grain = 'DAY', disabled, past, compact }: {
   label: string; value: string; onChange(value: string): void; grain?: DateGrain; disabled?: boolean;
   /** The form takes no day later than today. */
   past?: boolean;
+  /** It shares its line with another date. */
+  compact?: boolean;
 }) {
   const theme = useTheme();
   const sheet = useSheet();
@@ -70,8 +72,8 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
         accessibilityHint="Opens a calendar" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={open}
         style={({ pressed }) => [styles.field, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
         <Icon name="calendar" size={20} color={theme.brand} />
-        <Text style={[styles.value, { color: value ? theme.text : theme.muted }]}>{value ? dateWords(value) : grain === 'YEAR' ? 'Choose a year' : grain === 'MONTH' ? 'Choose a month' : 'Choose a date'}</Text>
-        <Icon name="down" size={16} color={theme.muted} />
+        <Text style={[styles.value, { color: value ? theme.text : theme.muted }]}>{value ? (compact ? dateWords(value).replace(/^(\p{L}{3})\p{L}+/u, '$1') : dateWords(value)) : compact ? 'Choose' : grain === 'YEAR' ? 'Choose a year' : grain === 'MONTH' ? 'Choose a month' : 'Choose a date'}</Text>
+        {compact ? null : <Icon name="down" size={16} color={theme.muted} />}
       </Pressable>
       <Sheet sheet={sheet} label={label}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{label}</Text>
