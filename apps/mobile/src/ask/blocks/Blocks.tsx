@@ -21,7 +21,7 @@ import {
   ChangeSummaryList, DecisionProgressBlock, DecisionTraceBlock, MonitorBlock, OutcomeSummaryBlock, PreferenceReferenceBlock, ProactiveInsightBlock,
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
-import { tableShape } from '../answerLayout';
+import { FOCUSED_ACTION_ID, homeFacts, isNews, tableShape } from '../answerLayout';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
@@ -148,19 +148,25 @@ export function SummaryBlock({ block, panel, counted, ...props }: { block: Block
   const headline = verdict;
   const icon = iconFor(full, 'home');
   const tint = iconTint(theme, icon);
-  const line = block.supportLine?.trim();
+  // Bullets say the answer point by point; the body beside them says it again (as on the web).
+  const line = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
+  const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const chips = counted ? [] : (block.chips ?? []);
   return (
     <View style={panel ? [styles.panel, { backgroundColor: tint.bg }] : styles.summary}>
-      {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}><Icon name={icon} size={76} color={tint.fg} strokeWidth={1.3} /></View> : null}
-      {mark || subject ? (
-        <View style={[styles.inline, panel && styles.besideArt]}>
-          {mark ? <Icon name={mark} color={tone} size={subject ? 20 : 26} /> : null}
-          {subject ? <Text style={[styles.small, styles.bold, styles.shrink, { color: tint.fg }]}>{subject}</Text> : null}
+      {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}>{/* With no subject to name beside it, the mark is the picture. */}
+        <Icon name={mark && !subject ? mark : icon} size={76} color={mark && !subject ? tone : tint.fg} strokeWidth={1.3} /></View> : null}
+      {subject ? (
+        <View style={[styles.inline, styles.besideArt]}>
+          {mark ? <Icon name={mark} color={tone} size={20} /> : null}
+          <Text style={[styles.small, styles.bold, styles.shrink, { color: tint.fg }]}>{subject}</Text>
         </View>
       ) : null}
-      <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, panel && styles.besideArt, { color: theme.text }]}>{headline}</Text>
-      <Text style={[styles.body, { color: line && !panel ? theme.muted : theme.text }]}>{line || block.body}</Text>
+      <View style={styles.marked}>
+        {mark && !panel ? <View style={styles.headMark}><Icon name={mark} color={tone} size={26} /></View> : null}
+        <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, styles.shrink, panel && styles.besideArt, { color: theme.text }]}>{headline}</Text>
+      </View>
+      {line ? <Text style={[styles.body, { color: quiet ? theme.muted : theme.text }]}>{line}</Text> : null}
       {chips.length ? (
         <View style={styles.chips}>
           {chips.map(chip => (
@@ -169,9 +175,10 @@ export function SummaryBlock({ block, panel, counted, ...props }: { block: Block
         </View>
       ) : null}
       {block.bullets?.map((bullet, i) => (
-        <Text key={i} style={[styles.body, { color: theme.text }]}>
-          {'• '}{bullet.label ? <Text style={styles.bold}>{bullet.label}: </Text> : null}{bullet.body}
-        </Text>
+        <View key={i} accessible accessibilityLabel={[bullet.label, bullet.body].filter(Boolean).join(': ')} style={[styles.point, { borderColor: panel ? tint.fg : theme.brand }]}>
+          {bullet.label ? <Text style={[styles.body, styles.bold, { color: theme.text }]}>{bullet.label}</Text> : null}
+          <Text style={[styles.body, { color: theme.text }]}>{bullet.body}</Text>
+        </View>
       ))}
       <Actions actions={block.actions} raised={panel} {...props} />
     </View>
@@ -333,9 +340,52 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   );
 }
 
-export function GroupedListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
+export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
+  if (block.id === FOCUSED_ACTION_ID) return <FocusedActionBlock block={block} said={said} {...props} />;
   if (block.id === GUIDANCE_JOURNEY_LIST_ID) return <JourneyListBlock block={block} {...props} />;
   return <GenericGroupedList block={block} {...props} />;
+}
+
+/** What to do about one home action, why, and what is known, in one card: its server list repeats the action's name in every section. */
+function FocusedActionBlock({ block, said = [], ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
+  const theme = useTheme();
+  const only = (id: string) => { const s = block.sections.find(x => x.id === id); return s?.items.length === 1 ? s.items[0] : undefined; };
+  const step = only('next-step');
+  const why = only('why-it-matters');
+  const details = block.sections.find(s => s.id === 'known-details');
+  // "Advisory" and "Open" describe the record, not the job.
+  const state = step ? rowDetails(step).filter(d => d !== 'Open' && !/^Advisory\b/.test(d)) : [];
+  const facts = homeFacts((details?.items ?? []).map(i => ({ label: i.title, value: i.description ?? '' })), said[0] ?? '').filter(f => !state.some(d => d.endsWith(f.value)));
+  const reason = why && isNews(why.description, ...said, step?.description) ? why.description : null;
+  const doing = step ? [step.title, step.description].filter((t): t is string => isNews(t, ...said)) : [];
+  const rest = block.sections.filter(s => s !== details && !(step && s.id === 'next-step') && !(why && s.id === 'why-it-matters'));
+  const heading = (text: string) => <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.brand }]}>{text}</Text>;
+  return (
+    <View style={styles.list}>
+      {doing.length || reason || facts.length || state.length ? (
+        <Card theme={theme}>
+          {doing.length || state.length ? (
+            <View style={styles.part}>
+              {heading(block.title)}
+              {doing.map((text, i) => <Text key={text} style={[styles.body, i === 0 && styles.bold, { color: theme.text }]}>{text}</Text>)}
+              {state.length ? <Text style={[styles.small, { color: theme.muted }]}>{state.map(d => d[0].toUpperCase() + d.slice(1)).join(' · ')}</Text> : null}
+            </View>
+          ) : null}
+          {reason ? <View style={styles.part}>{heading('Why this matters')}<Text style={[styles.body, { color: theme.text }]}>{reason}</Text></View> : null}
+          {facts.length ? <View style={[styles.facts, styles.part]}>{facts.map(f => <Fact key={f.label + f.value} theme={theme} label={f.label} value={f.value} />)}</View> : null}
+        </Card>
+      ) : null}
+      {rest.map(section => (
+        <View key={section.id} style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>{section.title}{section.count > 1 ? ` (${section.count})` : ''}</Text>
+          <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
+            {section.items.map((item, i) => <ListRow key={item.id} item={item} first={i === 0} {...props} />)}
+          </View>
+        </View>
+      ))}
+      <Actions actions={block.actions} {...props} />
+    </View>
+  );
 }
 
 /** A strip of filters opens at the one in use, which may be past the edge. */
@@ -389,7 +439,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           <View key={section.id} style={styles.section}>
             {repeats ? null : (
               <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>
-                {section.title} ({section.count})
+                {section.title}{section.count > 1 ? ` (${section.count})` : ''}
               </Text>
             )}
             {section.caption ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
@@ -663,10 +713,10 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
   );
 }
 
-export function BlockView({ block, panel, counted, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean } & BlockProps) {
+export function BlockView({ block, panel, counted, said, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean; said?: string[] } & BlockProps) {
   switch (block.type) {
     case 'SUMMARY': return <SummaryBlock block={block} panel={panel} counted={counted} {...props} />;
-    case 'GROUPED_LIST': return <GroupedListBlock block={block} {...props} />;
+    case 'GROUPED_LIST': return <GroupedListBlock block={block} said={said} {...props} />;
     case 'EVIDENCE': return <EvidenceBlock block={block} {...props} />;
     case 'EMPTY_STATE': return <EmptyStateBlock block={block} {...props} />;
     case 'ERROR_STATE': return <ErrorStateBlock block={block} {...props} />;
@@ -1189,7 +1239,7 @@ function PriorityRow({ home, first, badged, ...props }: PriorityProps & { first:
   const icon = iconFor(item.title, 'home');
   const [badge, reason, due] = [badgeOf(item), reasonOf(item), dueOf(item)];
   const why = item.presentation?.whyItMatters;
-  const facts = item.presentation?.keyFacts ?? [];
+  const facts = homeFacts(item.presentation?.keyFacts ?? [], item.title);
   const small = [badged ? badge : null, due].filter(Boolean).join(' · ');
   return (
     <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
@@ -1411,6 +1461,9 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   grow: { flex: 1 },
   marked: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  headMark: { paddingTop: 4 },
+  point: { borderLeftWidth: 3, paddingLeft: 12, gap: 1 },
+  part: { gap: 4, paddingVertical: 6 },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 14 },
   factValue: { fontWeight: '600', flexShrink: 1, textAlign: 'right' },
   report: { gap: 14 },

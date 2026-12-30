@@ -42,6 +42,9 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
   // Sharing another file waits; keeping one in the home's records is a separate upload and stays available.
   const attachBlocked = !!uploadState || uploadHeld;
   const attachDisabled = uploading || !!disabled || (attachBlocked && !onAddToHome);
+  // iOS keeps a multi-line box at its old height after its text is cleared from outside; a sent question gets a new box.
+  const [box, setBox] = useState({ key: 0, sent: false });
+  if (box.sent && !draft) setBox({ key: box.key + 1, sent: false });
   const canSend = !!draft.trim() && !disabled && !uploading;
 
   const choose = async (source: PickSource) => {
@@ -120,11 +123,12 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           {uploading ? <ActivityIndicator color={theme.text} /> : <Icon name="plus" color={theme.muted} />}
         </Pressable>
         <TextInput
+          key={box.key}
           accessibilityLabel="Ask Cozy a question"
           placeholder={voice?.listening ? 'Listening…' : 'Ask about your home'}
           placeholderTextColor={theme.muted}
           value={draft}
-          onChangeText={onDraft}
+          onChangeText={text => { if (box.sent) setBox(b => ({ ...b, sent: false })); onDraft(text); }}
           multiline
           maxLength={4000}
           style={[styles.input, { color: theme.text }]}
@@ -146,7 +150,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           accessibilityLabel="Send"
           accessibilityState={{ disabled: !canSend }}
           disabled={!canSend}
-          onPress={onSend}
+          onPress={() => { setBox(b => ({ ...b, sent: true })); onSend(); }}
           style={[styles.send, { backgroundColor: theme.brand, opacity: canSend ? 1 : 0.4 }]}
         >
           <Icon name="send" color={theme.brandText} strokeWidth={2.4} />

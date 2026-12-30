@@ -17,15 +17,29 @@ const LISTS = new Set<SupportedBlock['type']>(['GROUPED_LIST', 'PRIORITY_LIST', 
 /**
  * How one answer is laid out: what it says first, and what it is based on behind one row. An answer made only of notes
  * shows them as they are. `panel` is the opening summary's look: a panel when it is the answer, plain text when it
- * introduces a list or, when `asking`, a form or confirmation. `counted`: the summary introduces a list whose filters carry the counts, so its chips, and the list's own title, would repeat it.
+ * introduces a list or, alone and `asking`, a form or confirmation. `counted`: the summary introduces a list whose filters carry the counts, so its chips, and the list's own title, would repeat it.
  */
+/** The ranked Home Actions feed also comes as a plain list of the same actions; the ranked one is the answer (web calmArtifactBlocks). */
+const withoutRepeat = (blocks: SupportedBlock[]) => (blocks.some(b => b.type === 'PRIORITY_LIST' && b.id === 'home-actions-priority-list')
+  ? blocks.filter(b => !(b.type === 'GROUPED_LIST' && b.id === 'home-actions-list')) : blocks);
+
+/** One home action's guidance: a list by type, but it reads as one card about the thing the summary names. */
+export const FOCUSED_ACTION_ID = 'focused-home-action-guidance';
+
+const plain = (text: string | null | undefined) => (text ?? '').trim().toLowerCase().replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
+/** Whether `text` adds something to what is already on screen. */
+export const isNews = (text: string | null | undefined, ...said: Array<string | null | undefined>) => !!plain(text) && !said.some(s => plain(s) === plain(text));
+
+/** Facts worth a person's reading: not the title again, and not how the record is kept (as the server's own guidance leaves out). */
+export const homeFacts = <F extends { label: string; value: string }>(facts: F[], title: string) => facts.filter(f => !/^(?:source|execution|task|work state)$/i.test(f.label.trim()) && isNews(f.value, title));
+
 export function arrange(blocks: SupportedBlock[], asking = false): { main: SupportedBlock[]; notes: SupportedBlock[]; panel: string | null; counted: boolean } {
-  const main = blocks.filter(b => !isNote(b));
+  const main = withoutRepeat(blocks).filter(b => !isNote(b));
   if (!main.length) return { main: blocks, notes: [], panel: null, counted: false };
   const first = main[0];
   return {
     main, notes: blocks.filter(isNote),
-    panel: first.type === 'SUMMARY' && !asking && !main.some(b => LISTS.has(b.type)) ? first.id : null,
+    panel: first.type === 'SUMMARY' && !(asking && main.length === 1) && !main.some(b => LISTS.has(b.type) && b.id !== FOCUSED_ACTION_ID) ? first.id : null,
     counted: first.type === 'SUMMARY' && main.some(b => b.type === 'PRIORITY_LIST' && !!b.filters?.length),
   };
 }

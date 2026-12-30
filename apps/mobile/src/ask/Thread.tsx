@@ -143,6 +143,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
             const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0 };
             const groups = groupChanges(main);
+            const summary = main.find(b => b.type === 'SUMMARY');
+            const said = summary?.type === 'SUMMARY' ? [summary.title, summary.body] : undefined;
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             return (
@@ -150,7 +152,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
                     {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} {...shared} />
-                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} {...shared} onRetry={() => onRetry(turn.question)} />}
+                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} said={said} {...shared} onRetry={() => onRetry(turn.question)} />}
                   </Reveal>
                 ))}
                 <ExportDownloads answer={answer} />

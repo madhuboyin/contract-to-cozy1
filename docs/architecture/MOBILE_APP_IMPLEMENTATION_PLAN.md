@@ -493,7 +493,12 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Tables:* one amount column sits at the right with a bar where values compare; a sorting column becomes a badge (`src/ask/answerLayout.ts`).
   - *About this answer:* sources, assumptions and informational notes are behind one row that names them. Cautions, emergencies and notes with something to do stay in view.
   - *Around it:* a placeholder while Cozy thinks, a short settle-in for new answers (off with Reduce Motion), "Ask next" cards, a weather panel, timeline points and side-by-side comparison values.
-  - *Checked:* mobile tests and the browser preview only (light, dark, large text). Not yet on a phone.
+  - *Checked:* mobile tests and the browser preview only (light, dark, large text). Then on a phone, below.
+- *Fifth phone test (2026-12-29).* iOS build 11 (0.2.0, `168b6f58`), dark mode.
+  - *Worked on the phone:* "Start now" and "See all" on Home, the thinking placeholder, answer panels, home action rows and their sheets, cost bars and badges, "About this answer", "Ask next", history and new conversation.
+  - *Found and fixed in the app, not yet on a device:* the ranked home actions were listed a second time (the website already hides the repeat); guidance for one action repeated its name in every section (now one card); internal facts ("Execution", "Work state"); summaries whose bullets repeated the body; the panel missing when an optional form followed the answer; warning marks alone on a line; the question box staying tall after sending; and the conversation showing under the question box with a hardware keyboard.
+  - *Open:* the cream launch flash in dark mode is still there on a new build; restarting the phone has not been tried. "How is the weather affecting my home?" is not understood by the server. The FRD 1.633 server changes were not live during this test.
+  - *Not tested:* saving anything (acknowledge, remind later, forms), light mode and large text on the phone, and the on-screen keyboard.
 
 ---
 

@@ -33,6 +33,8 @@ test('sources and plain notes are folded away; a caution, an emergency or a note
 test('the summary is a panel only when it is the answer, and its counts are dropped only where filters carry them', () => {
   expect(arrange([summary])).toMatchObject({ panel: 's', counted: false });
   expect(arrange([summary], true).panel).toBeNull();
+  // An optional form under a full answer does not take the panel away.
+  expect(arrange([summary, table(['A', 'B'], [['x', 'y']])], true).panel).toBe('s');
   expect(arrange([summary, list])).toMatchObject({ panel: null, counted: true });
   expect(arrange([list]).counted).toBe(false);
   expect(arrange([summary, { ...list, filters: [] } as SupportedBlock]).counted).toBe(false);
@@ -75,4 +77,38 @@ test('later home actions are rows; their review and quick answers are in a sheet
   await screen.findByText('Action 8');
   if (!onAsk.mock.calls.length) await new Promise(resolve => setTimeout(resolve, 500));
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'Review 8', launchContext: expect.objectContaining({ entityId: 'ha-8' }) }));
+});
+
+test('the ranked actions are not listed a second time', () => {
+  const ranked = { ...list, id: 'home-actions-priority-list' } as SupportedBlock;
+  const again = as<SupportedBlock>({ type: 'GROUPED_LIST', id: 'home-actions-list', title: 'Prioritized actions', sections: [], actions: [], filters: [] });
+  expect(arrange([summary, ranked, again]).main).toEqual([summary, ranked]);
+  expect(arrange([summary, again]).main).toEqual([summary, again]);
+});
+
+test('guidance for one action says its name once, keeps “Overdue”, and leaves out how the record is kept', async () => {
+  const item = (id: string, title: string, description: string | null, over = {}) => ({ id, title, description, meta: [], status: null, ...over });
+  const answer = decodeExecution({ executionId: 'e', sessionId: 's', question: 'Next?', status: 'ANSWERED', suggestions: [], blocks: [
+    { type: 'SUMMARY', id: 'focused-home-action-summary', title: 'Reverse ceiling fan direction', body: 'Switch fans for winter.', tone: 'DEFAULT', actions: [] },
+    { type: 'GROUPED_LIST', id: 'focused-home-action-guidance', title: 'What to do next', filters: [], actions: [], sections: [
+      { id: 'next-step', title: 'Recommended next step', count: 1, items: [item('a', 'Reverse ceiling fan direction', 'Complete the task.', { status: 'OPEN', meta: ['Overdue · Due Dec 21, 2026', 'low confidence'] })] },
+      { id: 'why-it-matters', title: 'Why this matters', count: 1, items: [item('b', 'Reverse ceiling fan direction', 'Switch fans for winter')] },
+      { id: 'known-details', title: 'Known details', count: 3, items: [item('c', 'Due', 'Dec 21, 2026'), item('d', 'Room', 'Living room'), item('f', 'Execution', 'Home Operations work record')] },
+      { id: 'evidence', title: 'Evidence', count: 0, items: [item('g', 'Add a photo or document', 'It is reviewed first.')] },
+    ] },
+  ] })!;
+  await render(<Thread turns={[{ id: '1', question: 'Q', state: 'answer', answer }]} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} />);
+  expect(screen.getAllByText('Reverse ceiling fan direction')).toHaveLength(1);
+  expect(screen.getAllByText(/Switch fans for winter/)).toHaveLength(1);
+  expect(screen.getByText('Overdue · Due Dec 21, 2026 · Low confidence')).toBeTruthy();
+  expect(screen.queryByLabelText('Due: Dec 21, 2026')).toBeNull();
+  expect(screen.getByLabelText('Room: Living room')).toBeTruthy();
+  expect(screen.queryByText('Home Operations work record')).toBeNull();
+  expect(screen.getByText('Evidence')).toBeTruthy();
+});
+
+test('bullets replace the body that repeats them', async () => {
+  await render(<BlockView {...props} block={as<SupportedBlock>({ ...summary, body: 'The long version.', bullets: [{ label: 'Missing', body: '60 details.' }] })} />);
+  expect(screen.queryByText('The long version.')).toBeNull();
+  expect(screen.getByLabelText('Missing: 60 details.')).toBeTruthy();
 });

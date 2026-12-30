@@ -81,7 +81,7 @@ export default function Ask() {
     <View style={[styles.fill, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* The bars float over the conversation, inside the part of the screen the keyboard leaves. */}
-        <View style={styles.fill}>
+        <View style={[styles.fill, styles.clip]}>
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home.id}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
@@ -187,6 +187,8 @@ const FADE = 28;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // With a hardware keyboard, iOS leaves a strip under the bar where the conversation would show through.
+  clip: { overflow: 'hidden' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   topFade: { position: 'absolute', top: 0, left: 0, right: 0 },
