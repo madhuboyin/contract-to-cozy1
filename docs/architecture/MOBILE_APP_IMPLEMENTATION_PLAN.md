@@ -665,3 +665,16 @@ Not run: the server route on real data, and the card on a phone.
 - **Labels left to check.** The limit of 20 is applied after leaving out ones the person can't see, and older scans are no longer cut off at 200.
 
 Not run: the server changes on real data, and the screens on a phone.
+
+### "This week" on Home (2026-12-30)
+
+- A card under what needs attention: tasks due in the next 7 days, warranties ending soon (the Warranties answer's own 60-day window), unread briefing
+  updates, and tasks done in the last 7 days. Only lines with something to report show; with none there is no card. Each line asks for its own list.
+- **Why not the Home Briefing alone.** The briefing reports each recorded change once. A task that has been due for days, or a warranty with weeks left,
+  is no new change, so it would be missing. The dates are read live (`GET /api/properties/:propertyId/home-week`, `homeWeek.service.ts`); the briefing is
+  one line, and is read without creating or marking anything.
+- **The number on a line is the number in its list.** Both use the same rule, held by a test. For that the maintenance answer now understands "next 7 days"
+  and "last 7 days"; before, it ignored them and listed everything. This also applies when they are typed on the web.
+- Overdue tasks are left out, because the card above is about those. A part that could not be read is named. An older server has no route: no card.
+
+Not run: on real data, and on a phone.

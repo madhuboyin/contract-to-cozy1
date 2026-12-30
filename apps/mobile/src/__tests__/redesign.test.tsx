@@ -6,8 +6,10 @@ const mockRecent = jest.fn();
 const mockSearch = jest.fn();
 const mockRoom = jest.fn();
 const mockStatus = jest.fn();
+const mockWeek = jest.fn(async (..._args: unknown[]): Promise<unknown> => ({ lines: [], unread: [] }));
 jest.mock('../services', () => ({ api: { ask: {
   roomTaskStatus: (...args: unknown[]) => mockStatus(...args),
+  homeWeek: (...args: unknown[]) => mockWeek(...args),
   roomContents: (...args: unknown[]) => mockRoom(...args),
   conciergeHome: (...args: unknown[]) => mockHome(...args), recentSessions: (...args: unknown[]) => mockRecent(...args), searchSessions: (...args: unknown[]) => mockSearch(...args),
 } } }));
@@ -16,6 +18,7 @@ jest.mock('../services', () => ({ api: { ask: {
 const { BlockView } = require('../ask/blocks/Blocks');
 const { UploadHomeContext } = require('../ask/UploadHome');
 const { FrontPorch } = require('../ask/FrontPorch');
+const { ApiError } = require('../api/errors');
 const { SessionDrawer, groupSessions } = require('../ask/SessionDrawer');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -99,6 +102,28 @@ describe('the home screen', () => {
       mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, items: [item('One', { cta: { label, href: '/x' } })] } });
       await porch();
       await waitFor(() => expect(screen.getByRole('button', { name: shown })).toBeTruthy());
+      await screen.unmount();
+    }
+  });
+
+  test('the week shows under what needs attention, and each line asks for its own list', async () => {
+    mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] } });
+    mockWeek.mockResolvedValueOnce({ lines: [{ kind: 'DUE', title: '2 tasks due in the next 7 days', detail: 'Filter, Smoke alarms', ask: { message: 'What maintenance is due in the next 7 days?', operationId: 'MAINTENANCE_STATUS' } }], unread: ['warranties'] });
+    const onPrompt = await porch();
+    await waitFor(() => expect(screen.getByText('This week')).toBeTruthy());
+    expect(screen.getByText('We couldn’t check warranties just now.')).toBeTruthy();
+    await press('2 tasks due in the next 7 days. Filter, Smoke alarms');
+    expect(onPrompt).toHaveBeenCalledWith({ message: 'What maintenance is due in the next 7 days?', launchContext: { surface: 'MOBILE_ASK', operationId: 'MAINTENANCE_STATUS' } });
+  });
+
+  test('no card when there is nothing to report or the server does not have it yet; a failure says so', async () => {
+    mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] } });
+    for (const [week, said] of [[async () => ({ lines: [], unread: [] }), false], [async () => { throw new ApiError('Not found', 404); }, false], [async () => { throw new Error('down'); }, true]] as const) {
+      mockWeek.mockImplementationOnce(week);
+      await porch();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'More questions' })).toBeTruthy());
+      expect(!!screen.queryByText('This week')).toBe(said);
+      expect(!!screen.queryByText(/couldn’t check what’s coming up/)).toBe(said);
       await screen.unmount();
     }
   });

@@ -113,7 +113,11 @@ export function resolveMaintenanceTimeframe(message: string, now: Date, timeZone
   if (/\bthis year\b/i.test(message)) return {
     timeframe: { label: 'this year', matches: (date) => dateParts(date, timeZone).year === current.year }, missingPurchaseDate: false,
   };
-  const rollingDays = message.match(/\blast\s+(30|90)\s+days?\b/i)?.[1];
+  if (/\bnext\s+(?:7|seven)\s+days\b/i.test(message)) {
+    const end = new Date(now.getTime() + 7 * 86_400_000);
+    return { timeframe: { label: 'next 7 days', matches: (date) => date >= now && date <= end }, missingPurchaseDate: false };
+  }
+  const rollingDays = message.match(/\blast\s+(7|30|90)\s+days?\b/i)?.[1];
   if (rollingDays) {
     const days = Number(rollingDays);
     const cutoff = new Date(now.getTime() - days * 86_400_000);

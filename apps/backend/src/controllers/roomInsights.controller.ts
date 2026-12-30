@@ -3,6 +3,7 @@ import { Response, NextFunction } from 'express';
 import { CustomRequest } from '../types';
 import { RoomInsightsService } from '../services/roomInsights.service';
 import { getRoomTaskStatus as readRoomTaskStatus } from '../services/roomTaskStatus.service';
+import { getHomeWeek as readHomeWeek } from '../services/homeWeek.service';
 import { getItemCard as readItemCard } from '../services/itemCard.service';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsModule, AnalyticsFeature } from '../services/analytics';
 
@@ -31,6 +32,14 @@ export async function getRoomInsights(req: CustomRequest, res: Response, next: N
 export async function getItemCard(req: CustomRequest, res: Response, next: NextFunction) {
   try {
     res.json({ success: true, data: await readItemCard(req.user!.userId, req.params.propertyId, req.params.itemId, req.householdRole!) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getHomeWeek(req: CustomRequest, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await readHomeWeek(req.user!.userId, req.params.propertyId) });
   } catch (err) {
     next(err);
   }

@@ -58,6 +58,10 @@ export interface ItemCardTask { id: string; title: string; state: 'OVERDUE' | 'D
 /** `documents` null: they could not be read. */
 export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: ItemCardDocument[] | null }
 
+/** GET /api/properties/:propertyId/home-week (homeWeek.service). `unread` names what could not be checked. */
+export interface HomeWeekLine { kind: 'DUE' | 'WARRANTY' | 'UPDATES' | 'DONE'; title: string; detail: string | null; ask: { message: string; operationId: string } }
+export interface HomeWeek { lines: HomeWeekLine[]; unread: string[] }
+
 /** GET /api/properties/:propertyId/inventory/items/:itemId/card (itemCard.service). A part that is null could not be read. */
 export interface ItemCard {
   id: string;
@@ -173,6 +177,7 @@ export function createEndpoints(http: Http) {
         (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
       roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
+      homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
       roomTaskStatus: (propertyId: string, signal?: AbortSignal) =>

@@ -8,6 +8,8 @@ import { Bone, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { Icon, iconFor, iconTint, IconTile } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
+import { ApiError } from '../api/errors';
+import { HomeWeekCard } from './HomeWeek';
 import type { ConciergeHomeView } from './contracts';
 import type { AskRequest, LaunchContext } from './decode';
 import { pickUp } from './pickUp';
@@ -51,11 +53,15 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   // A long name or large text makes the scene taller, so the words never run into the roof.
   const [words, setWords] = useState(0);
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
+  // Read again each time Home opens, so a task just finished is not still listed as due. A server without it answers 404: no card.
+  const week = useQuery({ queryKey: ['home-week', propertyId], queryFn: ({ signal }) => api.ask.homeWeek(propertyId, signal), staleTime: 0, retry: false });
   const list = concierge.data?.priorityList;
   const attention = attentionItems(list);
   const top = attention[0];
   // Both are waited for, so the card under a finger is never swapped for another.
   const pending = concierge.isPending || (online && !labels.checked);
+  // The questions sit under the week, so they wait for it too.
+  const settling = online && (pending || week.isPending);
   const going = pending ? null : pickUp(concierge.data, labels.items);
   const now = attention.filter(i => i.consumerPriority === 'DO_NOW').length;
   // Each question goes with what the server said it is about (web AskWorkspace runPrompt); its words alone can be refused.
@@ -102,7 +108,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
     <View style={[styles.sky, { backgroundColor: look.skyTop }]} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
-        onRefresh={() => { setPulled(true); void concierge.refetch().finally(() => setPulled(false)); }} />}>
+        onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), week.refetch()]).finally(() => setPulled(false)); }} />}>
       <HomeScene height={scene + 60} state={state} small={size === 'small'} />
       <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
@@ -140,10 +146,11 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
       </View>
       {goingFirst ? null : carryOn}
+      {pending ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
       </View>
       <View style={styles.prompts}>
         {/* Held open while loading, so a question never changes under a finger. */}
-        {pending && online ? [0, 1].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (more ? questions : questions.slice(0, PROMPTS_SHOWN)).map(request => {
+        {settling ? [0, 1].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (more ? questions : questions.slice(0, PROMPTS_SHOWN)).map(request => {
           const prompt = request.message;
           const icon = iconFor(prompt);
           const tint = iconTint(theme, icon);
@@ -156,7 +163,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           );
         })}
       </View>
-      {!(pending && online) && questions.length > PROMPTS_SHOWN ? (
+      {!settling && questions.length > PROMPTS_SHOWN ? (
         <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Fewer questions' : 'More questions'} accessibilityState={{ expanded: more }} onPress={() => setMore(v => !v)} style={styles.moreButton}>
           <Text style={[styles.buttonText, { color: theme.brand }]}>{more ? 'Fewer questions' : 'More questions'}</Text>
           <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />

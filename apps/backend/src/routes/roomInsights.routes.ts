@@ -6,6 +6,7 @@ import { validateBody } from '../middleware/validate.middleware';
 import {
   getRoomInsights,
   getRoomTaskStatus,
+  getHomeWeek,
   getItemCard,
   patchRoomMeta,
   listRoomChecklistItems,
@@ -38,6 +39,9 @@ router.get(
 
 // Open maintenance per room (mobile app room tiles)
 router.get('/properties/:propertyId/inventory/room-task-status', authenticate, propertyAuthMiddleware, getRoomTaskStatus);
+
+// What is coming up and what got done (mobile app home screen)
+router.get('/properties/:propertyId/home-week', authenticate, propertyAuthMiddleware, getHomeWeek);
 
 // One item with its warranty, tasks, history, documents and saved advice (mobile app)
 router.get('/properties/:propertyId/inventory/items/:itemId/card', authenticate, propertyAuthMiddleware, getItemCard);
