@@ -24,7 +24,7 @@ import { assertCoverageConflictFree } from '../../coverageConflict.service';
 import { queryIntelligenceEnvelope } from '../../intelligenceEnvelope';
 import { ReplaceRepairService } from '../../replaceRepairAnalysis.service';
 import { REPAIR_REPLACE_SAVE_ACTION_ID, REPAIR_REPLACE_SAVE_MESSAGE, REPAIR_REPLACE_START_HVAC_ACTION_ID } from '../support/repairReplaceSave';
-import { REPAIR_REPLACE_WHAT_IF_ACTION_ID, REPAIR_REPLACE_WHAT_IF_CAPTURE_KEY, REPAIR_REPLACE_WHAT_IF_MESSAGE, RepairReplaceWhatIfAnswerSchema, whatIfOverrides, whatIfSummary, type RepairReplaceOverrides } from '../support/repairReplaceWhatIf';
+import { REPAIR_REPLACE_WHAT_IF_ACTION_ID, REPAIR_REPLACE_WHAT_IF_CAPTURE_KEY, REPAIR_REPLACE_WHAT_IF_MESSAGE, RepairReplaceWhatIfAnswerSchema, changedAnswer, whatIfPrefill, whatIfOverrides, whatIfSummary, type RepairReplaceOverrides } from '../support/repairReplaceWhatIf';
 import { humanDate, money } from '../askFormatting';
 import { capitalCategoryDefault } from '../../homeCapitalTimeline.service';
 import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofSummary } from '../support/profileRoof';
@@ -482,22 +482,18 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
 }
 
 function whatIfCapture(contextVersion: string, item: { id: string; name: string; brand?: string | null; room?: { name: string } | null }, entered?: Record<string, unknown>, prior?: { estimatedNextRepairCostCents?: number | null; estimatedReplacementCostCents?: number | null; remainingYears?: number | null } | null): AskCaptureRequest {
-  const usd = (centsValue: number | null | undefined) => (centsValue == null ? undefined : Math.round(centsValue) / 100);
-  const prefill = Object.fromEntries(Object.entries({
-    estimatedNextRepairCostUsd: usd(prior?.estimatedNextRepairCostCents), estimatedReplacementCostUsd: usd(prior?.estimatedReplacementCostCents), expectedRemainingYears: prior?.remainingYears ?? undefined,
-  }).filter(([, value]) => value !== undefined));
   const money = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 10_000_000 } });
   const levels = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Low', value: 'LOW' }, { label: 'Medium', value: 'MEDIUM' }, { label: 'High', value: 'HIGH' }] } });
   return {
     requirementId: 'repair-replace-what-if-inputs', captureKey: REPAIR_REPLACE_WHAT_IF_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: `Try different numbers for ${item.name}`, about: captureAbout(item), question: 'Which numbers would you like to change?',
+    title: `Try different numbers for ${item.name}`, about: { ...captureAbout(item), itemId: item.id }, question: 'Which numbers would you like to change?',
     helpText: 'Change only what you know. A field left as it is keeps the model\u2019s own number. This is a what-if: nothing is saved and the recorded analysis stays as it is.',
     inputSchema: { type: 'GROUP', fields: [
       money('estimatedNextRepairCostUsd', 'Next repair cost ($)'), money('estimatedReplacementCostUsd', 'Replacement cost ($)'),
       { key: 'expectedRemainingYears', label: 'Years of life left', required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 40 } },
       money('cashBufferUsd', 'Cash you have set aside for this ($)'), levels('riskTolerance', 'How much repair risk you will accept'), levels('usageIntensity', 'How hard it is used'),
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: entered ?? prefill, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used for this what-if only; nothing is saved', confirmationText: null, expectedContextVersion: contextVersion,
+    currentAnswer: entered ?? whatIfPrefill(prior), allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used for this what-if only; nothing is saved', confirmationText: null, expectedContextVersion: contextVersion,
   };
 }
 
@@ -537,9 +533,9 @@ export async function repairReplaceWhatIfResult(
   if (!item) return notice('REPAIR_REPLACE_ITEM_NOT_FOUND', 'That item is no longer available', 'It may have been removed. Nothing has changed.');
   if (item.category === 'HVAC') return notice('REPAIR_REPLACE_WHAT_IF_HVAC', 'HVAC has its own what-if', 'A heating or cooling system is decided in its own repair or replace decision, where a scenario can be added. Nothing has changed.');
   const contextVersion = createHash('sha256').update(`repair-replace-what-if:${item.id}`).digest('hex');
+  const latest = await replaceRepairService.getLatestForItem(propertyId, item.id, userId).catch(() => null);
+  const prior = latest?.exists ? latest.analysis : null;
   if (!supplied) {
-    const latest = await replaceRepairService.getLatestForItem(propertyId, item.id, userId).catch(() => null);
-    const prior = latest?.exists ? latest.analysis : null;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'REPAIR_REPLACE_WHAT_IF_INPUT_REQUIRED', contextVersion, parameters: { inventoryItemId: item.id },
       blocks: [{ type: 'SUMMARY', id: 'repair-replace-what-if-input', title: `Try different numbers for ${item.name}`, body: 'The form shows the numbers behind the recorded analysis. Change what you know; nothing is saved.', tone: 'DEFAULT', actions: [] }],
@@ -547,7 +543,7 @@ export async function repairReplaceWhatIfResult(
     };
   }
   const parsed = RepairReplaceWhatIfAnswerSchema.safeParse(supplied);
-  const overrides = parsed.success ? whatIfOverrides(parsed.data) : {};
+  const overrides = parsed.success ? whatIfOverrides(changedAnswer(parsed.data, prior)) : {};
   if (!parsed.success || Object.keys(overrides).length === 0) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'REPAIR_REPLACE_WHAT_IF_INPUT_INVALID', contextVersion, parameters: { inventoryItemId: item.id },

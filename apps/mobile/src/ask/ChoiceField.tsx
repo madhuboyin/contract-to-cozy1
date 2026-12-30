@@ -12,10 +12,12 @@ type Option = { label: string; value: string };
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** A long list of choices as one field, and a sheet to find one in. */
-export function ChoiceField({ label, options, chosen, onToggle, multiple, max, disabled, row }: {
+export function ChoiceField({ label, options, chosen, onToggle, multiple, max, disabled, row, fitting }: {
   label: string; options: Option[]; chosen: string[]; onToggle(value: string): void; multiple?: boolean; max?: number; disabled?: boolean;
   /** One line of a list: what it is on the left, what was chosen on the right. */
   row?: boolean;
+  /** The choices that fit what was answered before: listed first, with the rest one press away. */
+  fitting?: Option[];
 }) {
   const theme = useTheme();
   const sheet = useSheet();
@@ -24,13 +26,17 @@ export function ChoiceField({ label, options, chosen, onToggle, multiple, max, d
   const names = options.filter(o => chosen.includes(o.value)).map(o => o.label);
   const said = names.length > 2 ? `${names.length} chosen` : names.join(', ');
   const words = plain(query).split(/\s+/).filter(Boolean);
-  const found = words.length ? options.filter(o => words.every(w => plain(o.label).includes(w))) : options;
+  const [everything, setEverything] = useState(false);
+  const none = options.filter(o => /^none$/i.test(o.label));
+  // What was already picked stays in view, whether or not it fits.
+  const likely = fitting?.length && !everything ? [...none, ...options.filter(o => !none.includes(o) && (fitting.includes(o) || chosen.includes(o.value)))] : null;
+  const found = words.length ? options.filter(o => words.every(w => plain(o.label).includes(w))) : likely ?? options;
   const short = options.length <= CHOICES_ON_PAGE;
   const full = !!multiple && max !== undefined && chosen.length >= max;
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: said || 'Nothing chosen' }} accessibilityHint={`Opens ${options.length} choices`}
-        accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => { setQuery(''); sheet.open(); }}
+        accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => { setQuery(''); setEverything(false); sheet.open(); }}
         style={({ pressed }) => row ? [styles.row, { opacity: disabled ? 0.6 : pressed ? 0.6 : 1 }] : [styles.field, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
         {row ? <Text style={[styles.value, { color: theme.text }]}>{label}</Text> : null}
         <Text style={[row ? styles.chosen : styles.value, { color: row && said ? theme.brand : said ? theme.text : theme.muted }]}>{said || (row ? 'Not set' : 'Choose')}</Text>
@@ -57,6 +63,7 @@ export function ChoiceField({ label, options, chosen, onToggle, multiple, max, d
                 </Pressable>
               );
             })}
+            {likely && !words.length && likely.length < options.length ? <Btn theme={theme} wide kind="quiet" label={`Show all ${options.length - none.length}`} onPress={() => setEverything(true)} /> : null}
             {found.length ? null : <Text accessibilityLiveRegion="polite" style={[styles.note, { color: theme.muted }]}>Nothing matches “{query.trim()}”.</Text>}
           </View>
         </View>

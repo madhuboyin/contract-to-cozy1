@@ -1934,6 +1934,7 @@ type Shape238 = {
 type Shape239 = {
   "name": string;
   "detail"?: undefined | string;
+  "itemId"?: undefined | string;
 };
 type Shape240 = {
   "id": string;

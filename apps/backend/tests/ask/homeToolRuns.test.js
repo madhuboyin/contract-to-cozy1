@@ -407,6 +407,8 @@ test('price check: a related record can be chosen from the home\'s own records, 
   const card = await servicePriceCheckResult('u1', 'p1', ServicePriceCheckInputSchema.parse({ serviceCategory: 'PLUMBING', quoteAmount: 1450 }), null);
   const field = card.captureRequests[0].inputSchema.fields.find((entry) => entry.key === 'linkedEntity');
   assert.deepEqual(field.inputSchema.options.map((option) => option.value), ['__NO_LINK__', 'SYSTEM:i1', 'ROOM:r1', 'DOCUMENT:d1', 'INCIDENT:n1']);
+  assert.deepEqual(field.inputSchema.narrowing, { by: 'serviceCategory', suits: { 'SYSTEM:i1': ['WATER_HEATER', 'PLUMBING'], 'INCIDENT:n1': ['PLUMBING'] }, older: [] });
+  assert.deepEqual(Object.keys(field.inputSchema.options[1]), ['label', 'value'], 'the list every client shows is unchanged');
   assert.equal(card.confirmation.fields.some((entry) => entry.label === 'Related record'), false);
   const linked = await servicePriceCheckResult('u1', 'p1', ServicePriceCheckInputSchema.parse({ serviceCategory: 'PLUMBING', quoteAmount: 1450, linkedEntity: 'SYSTEM:i1' }), null);
   assert.ok(linked.confirmation.fields.some((entry) => entry.label === 'Related record' && entry.value === 'Item: Water heater'));

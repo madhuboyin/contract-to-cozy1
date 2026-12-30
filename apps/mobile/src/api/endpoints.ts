@@ -72,6 +72,10 @@ export interface HomeWeek { lines: HomeWeekLine[]; unread: string[] }
 /** Newest first. `more` is how many are older than the ones sent; `next` asks for them. An older server does not send `next`. */
 export interface ItemCardHistory { items: ItemCardEvent[]; more: number; next?: string | null }
 
+/** POST /api/ask/properties/:propertyId/repair-or-replace/:itemId/what-if. Computed, never saved. */
+export interface WhatIfOutcome { verdict: string; annualRepairRiskCents: number | null; breakEvenMonths: number | null }
+export interface WhatIfPreview { from: WhatIfOutcome; /** False when nothing is recorded and `from` is the model's own. */ recorded: boolean; /** Null while nothing differs from it. */ result: WhatIfOutcome | null }
+
 /** GET /api/properties/:propertyId/inventory/items/:itemId/card (itemCard.service). A part that is null could not be read. */
 export interface ItemCard {
   id: string;
@@ -206,6 +210,8 @@ export function createEndpoints(http: Http) {
       homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
+      repairWhatIf: async (propertyId: string, itemId: string, answer: Record<string, unknown>, signal: AbortSignal) =>
+        (await http.request<WhatIfPreview>(`/api/ask/properties/${enc(propertyId)}/repair-or-replace/${enc(itemId)}/what-if`, { method: 'POST', body: answer, signal })).data,
       itemHistory: (propertyId: string, itemId: string, after: string) =>
         get<ItemCardHistory>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card/history?after=${enc(after)}`),
       roomTaskStatus: (propertyId: string, signal?: AbortSignal) =>

@@ -21,7 +21,7 @@ import {
   SERVICE_PRICE_CHECK_CAPTURE_KEY, SERVICE_PRICE_CHECK_MESSAGE, SERVICE_PRICE_MAX_QUOTE,
 } from '../support/homeToolRunConstants';
 import { CAPITAL_BUNDLE_ENTITY_TYPE, servicePriceCategoryForCapital } from '../support/capitalBundle';
-import { SERVICE_PRICE_NO_LINK_VALUE, loadServicePriceLinkOptions, parseServicePriceLink } from '../support/servicePriceLinkOptions';
+import { type ServicePriceLinkOption, SERVICE_PRICE_NO_LINK_VALUE, loadServicePriceLinkOptions, parseServicePriceLink } from '../support/servicePriceLinkOptions';
 import { receiptFollowUpAction } from '../support/receiptFollowUps';
 import { enumLabel, readableCode } from '../askFormatting';
 import { HomeHabitCoachService } from '../../homeHabitCoach/homeHabitCoachService';
@@ -308,7 +308,7 @@ const SERVICE_CATEGORY_LABELS: Record<string, string> = {
 const categoryLabel = (value: string) => SERVICE_CATEGORY_LABELS[value] ?? enumLabel(value);
 export const priceCheckVersion = (propertyId: string) => sha(`service-price-check:${propertyId}`);
 
-function priceCheckCaptureRequest(contextVersion: string, linkOptions: Array<{ label: string; value: string }>, entered?: Partial<PriceCheckInput>): AskCaptureRequest {
+function priceCheckCaptureRequest(contextVersion: string, linkOptions: ServicePriceLinkOption[], entered?: Partial<PriceCheckInput>): AskCaptureRequest {
   return {
     requirementId: 'service-price-check-inputs', captureKey: SERVICE_PRICE_CHECK_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: 'Check a contractor quote', question: 'Which service is the quote for, and what is the amount?',
@@ -317,7 +317,11 @@ function priceCheckCaptureRequest(contextVersion: string, linkOptions: Array<{ l
       { key: 'serviceCategory', label: 'Service', required: true, inputSchema: { type: 'SINGLE_SELECT', options: SERVICE_PRICE_CATEGORY_CHOICES.map((value) => ({ label: categoryLabel(value), value })) } },
       { key: 'quoteAmount', label: 'Quote amount', helpText: `In dollars, up to ${usd(SERVICE_PRICE_MAX_QUOTE)}.`, required: true, inputSchema: { type: 'DECIMAL', min: 1, max: SERVICE_PRICE_MAX_QUOTE, unit: 'USD' } },
       { key: 'serviceSubcategory', label: 'Service detail', helpText: 'Optional: repair, replacement, leak fix, panel upgrade. A closer match can give a closer range.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
-      ...(linkOptions.length ? [{ key: 'linkedEntity', label: 'Related home record', helpText: 'Optional: tie the check to an item, room, record or incident so it can be found from there and the range can use its details.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'None', value: SERVICE_PRICE_NO_LINK_VALUE }, ...linkOptions] } }] : []),
+      ...(linkOptions.length ? [{ key: 'linkedEntity', label: 'Related home record', helpText: 'Optional: tie the check to an item, room, record or incident so it can be found from there and the range can use its details.', required: false, inputSchema: {
+        type: 'SINGLE_SELECT' as const, options: [{ label: 'None', value: SERVICE_PRICE_NO_LINK_VALUE }, ...linkOptions.filter((option) => !option.older).map(({ label, value }) => ({ label, value }))],
+        // For a client that can put the records fitting the chosen service first; the others list `options`.
+        narrowing: { by: 'serviceCategory', suits: Object.fromEntries(linkOptions.filter((option) => option.suits.length).map((option) => [option.value, option.suits])), older: linkOptions.filter((option) => option.older).map(({ label, value }) => ({ label, value })) },
+      } }] : []),
       { key: 'quoteVendorName', label: 'Contractor', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
       { key: 'serviceLabelRaw', label: 'What the quote covers', helpText: 'Optional: for example, replace the water heater.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
     ] },

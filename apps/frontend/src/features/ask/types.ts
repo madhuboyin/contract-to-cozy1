@@ -631,7 +631,7 @@ export interface AskCaptureRequest {
   sensitivity: 'STANDARD' | 'FINANCIAL' | 'SECURITY';
   destinationLabel: string | null;
   /** The recorded thing the form is about; the web names it in the title. */
-  about?: { name: string; detail?: string };
+  about?: { name: string; detail?: string; itemId?: string };
   fallbackHref?: string | null;
   confirmationText: string | null;
   expectedContextVersion: string;

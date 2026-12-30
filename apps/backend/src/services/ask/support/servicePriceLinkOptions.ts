@@ -2,11 +2,16 @@
 // home record, incident). Bounded and property-scoped; the radar re-validates the choice against the property when the check is saved.
 import { HouseholdRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
+import { servicesSuiting } from './servicePriceSuits';
 import { visibleRecordWhere } from '../../homeRecordsAccess';
 import { SERVICE_RADAR_LINKED_ENTITY_TYPE_VALUES, type ServiceRadarLinkedEntityTypeValue } from '../../servicePriceRadar.types';
 
 export const SERVICE_PRICE_NO_LINK_VALUE = '__NO_LINK__';
 export const SERVICE_PRICE_LINK_TYPE_LABELS: Record<string, string> = { SYSTEM: 'Item', APPLIANCE: 'Appliance', ROOM: 'Room', DOCUMENT: 'Record', INCIDENT: 'Incident' };
+/** How many recent items every client lists; older ones are offered only where the form can narrow them to a service. */
+const RECENT_ITEMS = 10;
+const NARROWABLE_ITEMS = 100;
+export interface ServicePriceLinkOption { label: string; value: string; /** Services it could be about. */ suits: string[]; /** Beyond the recent items every client lists. */ older?: boolean }
 const LINK_OPTION_TYPES = ['SYSTEM', 'ROOM', 'DOCUMENT', 'INCIDENT'] as const;
 /** What the form may submit: only the kinds it offers, each backed by a record the radar validates against the property. OTHER and APPLIANCE are never accepted from intake. */
 const INTAKE_LINK_TYPES: readonly string[] = LINK_OPTION_TYPES;
@@ -23,20 +28,21 @@ export function parseServicePriceLink(value: string | null | undefined, allowed:
 }
 
 /** `ensureItemId`: an inventory item the form should offer even when it is not among the recent ones (the item a journey step is about); it must belong to this home. */
-export async function loadServicePriceLinkOptions(propertyId: string, role: HouseholdRole, ensureItemId: string | null = null): Promise<Array<{ label: string; value: string }>> {
+export async function loadServicePriceLinkOptions(propertyId: string, role: HouseholdRole, ensureItemId: string | null = null): Promise<ServicePriceLinkOption[]> {
   const [items, rooms, records, incidents] = await Promise.all([
-    prisma.inventoryItem.findMany({ where: { propertyId }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, name: true } }),
+    prisma.inventoryItem.findMany({ where: { propertyId }, orderBy: { createdAt: 'desc' }, take: NARROWABLE_ITEMS, select: { id: true, name: true, category: true } }),
     prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: { name: 'asc' }, take: 6, select: { id: true, name: true } }),
     prisma.propertyRecord.findMany({ where: { propertyId, lifecycleStatus: 'ACTIVE', ...visibleRecordWhere(role) }, orderBy: { updatedAt: 'desc' }, take: 6, select: { id: true, title: true } }),
     prisma.incident.findMany({ where: { propertyId }, orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, title: true } }),
   ]);
-  const option = (type: (typeof LINK_OPTION_TYPES)[number], id: string, name: string) => ({ label: `${SERVICE_PRICE_LINK_TYPE_LABELS[type]}: ${name}`.slice(0, 120), value: `${type}:${id}` });
-  const pinned = ensureItemId && !items.some((row) => row.id === ensureItemId)
-    ? await prisma.inventoryItem.findFirst({ where: { id: ensureItemId, propertyId }, select: { id: true, name: true } }) : null;
+  const option = (type: (typeof LINK_OPTION_TYPES)[number], id: string, name: string, category?: string | null): ServicePriceLinkOption => ({ suits: servicesSuiting(name, category), label: `${SERVICE_PRICE_LINK_TYPE_LABELS[type]}: ${name}`.slice(0, 120), value: `${type}:${id}` });
+  const pinned = ensureItemId && !items.slice(0, RECENT_ITEMS).some((row) => row.id === ensureItemId)
+    ? await prisma.inventoryItem.findFirst({ where: { id: ensureItemId, propertyId }, select: { id: true, name: true, category: true } }) : null;
   return [
-    ...(pinned ? [option('SYSTEM', pinned.id, pinned.name)] : []),
-    ...items.map((row) => option('SYSTEM', row.id, row.name)), ...rooms.map((row) => option('ROOM', row.id, row.name)),
+    ...(pinned ? [option('SYSTEM', pinned.id, pinned.name, pinned.category)] : []),
+    ...items.slice(0, RECENT_ITEMS).map((row) => option('SYSTEM', row.id, row.name, row.category)), ...rooms.map((row) => option('ROOM', row.id, row.name)),
     ...records.map((row) => option('DOCUMENT', row.id, row.title)), ...incidents.map((row) => option('INCIDENT', row.id, row.title)),
+    ...items.slice(RECENT_ITEMS).filter((row) => row.id !== pinned?.id).map((row) => ({ ...option('SYSTEM', row.id, row.name, row.category), older: true })).filter((row) => row.suits.length),
   ];
 }
 

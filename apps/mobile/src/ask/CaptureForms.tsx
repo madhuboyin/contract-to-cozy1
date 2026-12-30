@@ -1,3 +1,4 @@
+import { nudged, WhatIfResult } from './WhatIfResult';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
@@ -8,7 +9,7 @@ import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, approxParts, approxText, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
-  needsSensitiveConsent, saveLabelOf, stepOf, titleWithout,
+  narrowed, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
@@ -59,9 +60,9 @@ export const scanFor = (form: CaptureForm) => (form.kind === 'editor' || /^(?:ch
 const OPEN_AFTER = 400;
 
 /** A form on the page, or in its sheet with a card that says it is waiting. What was typed is kept while the sheet is away. */
-function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, children }: {
+function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, pinned, children }: {
   sheet?: CaptureCardProps['sheet']; form: CaptureForm; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
-  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>; page?: FormPage;
+  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>; page?: FormPage; pinned?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const openIntake = useOpenIntake();
@@ -116,7 +117,7 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
           </View>
         </Panel>
       )}
-      <FormSheet visible={open} title={about ? titleWithout(title, about.name) : title} step={stepOf(form)} onCancel={cancel} onAside={() => setOpen(false)} page={page} footer={<>{status}{footer}</>}>
+      <FormSheet visible={open} title={about ? titleWithout(title, about.name) : title} step={stepOf(form)} onCancel={cancel} onAside={() => setOpen(false)} page={page} pinned={open ? pinned : null} footer={<>{status}{footer}</>}>
         {about ? (
           <View accessible accessibilityLabel={[about.name, about.detail].filter(Boolean).join(', ')} style={[styles.about, { backgroundColor: theme.tint }]}>
             <Text style={[styles.settledValue, { color: theme.onTint }]}>{about.name}</Text>
@@ -278,12 +279,14 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   );
 }
 
-function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, ref }: {
+function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, stepper, ref }: {
   ref?: Ref<FieldView>; field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
   /** The whole form's values (an upload's record type can depend on another answer). */
   values?: Values;
   /** True while a document is uploading, so the form is not sent without it. */
   onBusy?(busy: boolean): void;
+  /** A number tried up and down, so it has buttons for that. */
+  stepper?: boolean;
   /** It shares its line with another date. */
   compact?: boolean;
 }) {
@@ -292,6 +295,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   const s = field.inputSchema;
   const text = typeof value === 'string' ? value : '';
   const typedDay = s.type === 'SHORT_TEXT' && TYPED_DAY.test(field.helpText?.trim() ?? '');
+  const narrow = narrowed(s, values);
   let control: React.ReactNode = null;
   switch (s.type) {
     case 'BOOLEAN':
@@ -304,7 +308,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       );
       break;
     case 'SINGLE_SELECT':
-      control = s.options.length > CHOICES_ON_PAGE ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
+      control = narrow ? <ChoiceField label={field.label} options={narrow.all} fitting={narrow.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : s.options.length > CHOICES_ON_PAGE ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
           {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => onChange(o.value)} />)}
         </View>
@@ -338,12 +342,20 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'NUMBER':
     case 'MONEY': {
       const dollars = s.type === 'MONEY' ? s.currency === 'USD' : s.unit === 'USD';
+      const nudge = (up: boolean) => (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${up ? 'More' : 'Less'}: ${field.label}`} disabled={disabled} onPress={() => { haptics.choose(); onChange(nudged(text, up, s)); }}
+          style={({ pressed }) => [styles.nudge, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.5 : pressed ? 0.6 : 1 }]}>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.nudgeText, { color: theme.brand }]}>{up ? '+' : '−'}</Text>
+        </Pressable>
+      );
       control = (
         <View style={styles.row}>
+          {stepper ? nudge(false) : null}
           {dollars ? <Text style={[styles.small, { color: theme.muted }]}>$</Text> : null}
           <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
             keyboard={s.type === 'INTEGER' ? 'number-pad' : 'decimal-pad'} maxLength={16} />
           {!dollars && s.unit ? <Text style={[styles.small, { color: theme.muted }]}>{s.unit}</Text> : null}
+          {stepper ? nudge(true) : null}
         </View>
       );
       break;
@@ -405,6 +417,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [more, setMore] = useState(false);
   const away = useMemo(() => (sheet && !(form.kind === 'fields' && form.groups.length) ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form]);
   const busy = isBusy(work);
+  const live = sheet ? request.about?.itemId : undefined;
   const fields = activeFields(form.fields, values);
   const problems = formProblems(form.fields, values, request.allowNotSure);
   const missing = Object.keys(problems).length > 0;
@@ -427,7 +440,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
   const control = (field: CaptureField, compact?: boolean) => (
     <FieldControl key={field.key} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
-      problem={shownProblem(field.key)} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
+      problem={shownProblem(field.key)} stepper={!!live} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
       values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />
   );
   const lay = (list: CaptureField[]) => choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure).map(run => {
@@ -453,7 +466,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Shell sheet={sheet} form={form} page={page} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
+    <Shell sheet={sheet} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
       status={<>
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
@@ -504,6 +517,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
           {more ? lay(extra) : null}
         </>
       ) : null}
+      {live && values !== form.initial ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
       {consentNeeded && !picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
     </Shell>
   );
@@ -660,6 +674,8 @@ const styles = StyleSheet.create({
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   rowProblem: { paddingHorizontal: 14, paddingBottom: 10 },
   more: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  nudge: { width: TOUCH, height: 48, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  nudgeText: { fontSize: 22, lineHeight: 26, fontWeight: '600' },
   about: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
   settled: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settledWords: { flex: 1, gap: 2 },

@@ -843,5 +843,11 @@ Not yet seen on a phone.
 
 - `capture.ts`: `stepOf` (the count in the form header) and `titleWithout` (the title once the item is named above it). `Shell` in `CaptureForms.tsx` draws `request.about`.
 - `ChoosingButton` in `Blocks.tsx` asks an action's `choices` in a bottom sheet. An answer from an older server carries neither field and works as before.
-- Still open from the data-entry review: related records narrowed to the service, and an interactive repair scenario editor. The review card itself does not say "2 of 2".
+- The review card itself does not say "2 of 2".
 - Not yet checked on a phone.
+
+### Records that fit the quote, and a live repair-or-replace what-if (2026-12-30, FRD 1.646)
+
+- `capture.ts` `narrowed` reads a list's `narrowing`; `ChoiceField` takes `fitting` and shows those first.
+- `ask/WhatIfResult.tsx` asks the server half a second after the last change and stays in view above the fields (`FormSheet` `pinned`). It shows only when the form names its item (`about.itemId`), so an older server gives the plain form.
+- Every form in the data-entry review is now built. Not yet checked on a phone.

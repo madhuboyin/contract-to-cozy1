@@ -1424,7 +1424,7 @@ export const AskCaptureRequestSchema = z.object({
   question: z.string(),
   helpText: z.string().nullable(),
   // The recorded thing this form is about, for a client that shows it above the fields. `title` still names it.
-  about: z.object({ name: z.string(), detail: z.string().optional() }).optional(),
+  about: z.object({ name: z.string(), detail: z.string().optional(), /** Set when the form has a live result for this item. */ itemId: z.string().optional() }).optional(),
   inputSchema: z.unknown(),
   currentAnswer: z.unknown().optional(),
   allowNotSure: z.boolean(),

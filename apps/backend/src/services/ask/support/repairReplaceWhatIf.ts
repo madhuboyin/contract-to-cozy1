@@ -35,6 +35,23 @@ export interface RepairReplaceOverrides {
 
 const cents = (value: number | undefined) => (value === undefined ? undefined : Math.round(value * 100));
 
+type PriorNumbers = { estimatedNextRepairCostCents?: number | null; estimatedReplacementCostCents?: number | null; remainingYears?: number | null };
+/** The recorded numbers the form opens with. */
+export function whatIfPrefill(prior?: PriorNumbers | null): Partial<RepairReplaceWhatIfAnswer> {
+  const usd = (value: number | null | undefined) => (value == null ? undefined : Math.round(value) / 100);
+  return Object.fromEntries(Object.entries({
+    estimatedNextRepairCostUsd: usd(prior?.estimatedNextRepairCostCents), estimatedReplacementCostUsd: usd(prior?.estimatedReplacementCostCents), expectedRemainingYears: prior?.remainingYears ?? undefined,
+  }).filter(([, value]) => value !== undefined));
+}
+/**
+ * Only what the homeowner changed. The recorded repair cost already includes the model's adjustment for condition and repair history, so sending it back
+ * untouched would adjust it a second time.
+ */
+export function changedAnswer(answer: RepairReplaceWhatIfAnswer, prior?: PriorNumbers | null): RepairReplaceWhatIfAnswer {
+  const prefill = whatIfPrefill(prior) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(answer).filter(([key, value]) => value !== undefined && value !== prefill[key])) as RepairReplaceWhatIfAnswer;
+}
+
 /** The overrides the canonical service takes, from a validated form. A field left blank is left out, so the model's own number stands. */
 export function whatIfOverrides(answer: RepairReplaceWhatIfAnswer): RepairReplaceOverrides {
   const overrides: RepairReplaceOverrides = {

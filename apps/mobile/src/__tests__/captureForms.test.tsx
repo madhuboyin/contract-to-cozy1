@@ -1,3 +1,5 @@
+import { nudged } from '../ask/WhatIfResult';
+import { UploadHomeContext } from '../ask/UploadHome';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Dimensions } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
@@ -327,4 +329,60 @@ test('a step is counted only when a review is known to follow; a title never los
   expect(titleWithout('Complete Dryer details', 'Dryer')).toBe('Complete details');
   expect(titleWithout('Dryer', 'Dryer')).toBe('Dryer');
   expect(titleWithout('Add a note', 'Dryer')).toBe('Add a note');
+});
+
+test('the related record list puts what fits the chosen service first, keeps a pick that does not, and still has the rest', async () => {
+  const o = (label: string, value: string) => ({ label, value });
+  await openSheet(sheetForm({ inputSchema: { type: 'GROUP', fields: [
+    { key: 'serviceCategory', label: 'Service', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [o('Plumbing', 'PLUMBING'), o('HVAC', 'HVAC'), o('Moving', 'MOVING')] } },
+    { key: 'linked', label: 'Related', required: false, inputSchema: { type: 'SINGLE_SELECT', options: [o('None', 'NO'), o('Item: Sofa', 's'), o('Item: Furnace', 'f')],
+      narrowing: { by: 'serviceCategory', suits: { w: ['PLUMBING'], f: ['HVAC'] }, older: [o('Item: Water heater', 'w')] } } },
+  ] } }));
+  const open = () => fireEvent.press(screen.getByRole('button', { name: 'Related' }));
+  const listed = () => screen.queryAllByRole('radio').map(r => r.props.accessibilityLabel).filter(l => /^(Item|None)/.test(l));
+  await open();
+  expect(listed()).toEqual(['None', 'Item: Sofa', 'Item: Furnace', 'Item: Water heater']);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Item: Sofa' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Plumbing' }));
+  await open();
+  expect(listed()).toEqual(['None', 'Item: Sofa', 'Item: Water heater']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show all 3' }));
+  expect(listed()).toHaveLength(4);
+});
+
+test('trying numbers up and down moves by round amounts and stays in range', () => {
+  expect([nudged('400', true, { max: 1e7 }), nudged('432', true, { max: 1e7 }), nudged('432', false, { max: 1e7 }), nudged('1800', true, { max: 1e7 }), nudged('1000', false, { max: 1e7 })]).toEqual(['450', '450', '400', '2000', '950']);
+  expect([nudged('6', false, { max: 40 }), nudged('40', true, { max: 40 }), nudged('0', false, { max: 40 }), nudged('', true, { max: 40 })]).toEqual(['5', '40', '0', '1']);
+});
+
+test('the repair or replace form shows what the numbers come to as they change, and can start over', async () => {
+  const { api } = jest.requireActual('../services') as typeof import('../services');
+  const from = { verdict: 'Repair and monitor', annualRepairRiskCents: 22000, breakEvenMonths: 90 };
+  const ask = jest.spyOn(api.ask, 'repairWhatIf').mockImplementation(async (_p, _i, answer) => ({ from, recorded: true, result: answer.repair === 400 ? null : { verdict: 'Replace soon', annualRepairRiskCents: 40000, breakEvenMonths: 12 } }));
+  const form = sheetForm({ captureKey: 'REPAIR_REPLACE_WHAT_IF_INPUTS', about: { name: 'Dryer', itemId: 'i1' }, currentAnswer: { repair: 400 },
+    inputSchema: { type: 'GROUP', fields: [{ key: 'repair', label: 'Next repair cost', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100000 } }, { key: 'cash', label: 'Cash', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100000 } }] } });
+  jest.useFakeTimers();
+  try {
+    await render(<UploadHomeContext.Provider value="p1"><CaptureCard form={form} sheet="open" onAct={jest.fn()} onCheckAgain={jest.fn()} /></UploadHomeContext.Provider>);
+    const settle = () => act(async () => { await jest.advanceTimersByTimeAsync(1500); });
+    await settle();
+    await settle();
+    expect(screen.getByText('Recorded now')).toBeTruthy();
+    expect(screen.getByText('Repair and monitor')).toBeTruthy();
+    const more = screen.getByRole('button', { name: 'More: Next repair cost' });
+    await fireEvent.press(more);
+    await fireEvent.press(more);
+    await settle();
+    expect(ask.mock.calls.map(c => c[2])).toEqual([{ repair: 400 }, { repair: 500 }]);
+    expect(screen.getByText('Replace soon')).toBeTruthy();
+    expect(screen.getByText('Changed from: Repair and monitor')).toBeTruthy();
+    expect(screen.getByText('Replacing pays back in: 12 months (was 7.5 years)')).toBeTruthy();
+    ask.mockRejectedValueOnce(new Error('offline'));
+    await fireEvent.press(more);
+    await settle();
+    expect(screen.getByText('This could not be updated just now. Your numbers are kept.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start over with the recorded numbers' }));
+    await settle();
+    expect(screen.getByText('Recorded now')).toBeTruthy();
+  } finally { jest.useRealTimers(); ask.mockRestore(); }
 });

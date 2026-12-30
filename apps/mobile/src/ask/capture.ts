@@ -32,9 +32,11 @@ export const DATE_PRECISIONS: Array<{ value: DatePrecision; label: string }> = [
 ];
 
 type Option = { label: string; value: string };
+/** Which choices fit which answer to another field. `older` are choices only a form that narrows can offer. */
+export interface Narrowing { by: string; suits: Record<string, string[]>; older: Option[] }
 export type FieldSchema =
   | { type: 'BOOLEAN'; trueLabel: string; falseLabel: string; unknownLabel?: string }
-  | { type: 'SINGLE_SELECT'; options: Option[] }
+  | { type: 'SINGLE_SELECT'; options: Option[]; narrowing?: Narrowing }
   | { type: 'MULTI_SELECT'; options: Option[]; maxItems?: number }
   | { type: 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean; uploadLabel?: string; uploadTarget?: 'HOME_RECORDS'; uploadRecord?: UploadRecordConfig }
   | { type: 'INTEGER' | 'DECIMAL' | 'NUMBER' | 'MONEY'; min?: number; max?: number; unit?: string; currency?: string }
@@ -92,7 +94,7 @@ export interface CaptureRequest {
   destinationLabel: string | null;
   expectedContextVersion: string;
   /** The recorded thing the form is about. */
-  about?: { name: string; detail?: string } | null;
+  about?: { name: string; detail?: string; /** The form has a live result for this item. */ itemId?: string } | null;
   skippable: boolean;
   currentAnswer: unknown;
 }
@@ -164,7 +166,7 @@ export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
     title: raw.title,
     question: raw.question,
     helpText: str(raw.helpText) ? raw.helpText : null,
-    about: isObject(raw.about) && str(raw.about.name) && raw.about.name.trim() ? { name: raw.about.name, ...(str(raw.about.detail) ? { detail: raw.about.detail } : {}) } : null,
+    about: isObject(raw.about) && str(raw.about.name) && raw.about.name.trim() ? { name: raw.about.name, ...(str(raw.about.detail) ? { detail: raw.about.detail } : {}), ...(str(raw.about.itemId) && raw.about.itemId ? { itemId: raw.about.itemId } : {}) } : null,
     allowNotSure: raw.allowNotSure,
     sensitivity,
     confirmationText: str(raw.confirmationText) ? raw.confirmationText : null,
@@ -343,6 +345,17 @@ export function saveLabelOf(request: CaptureRequest): string {
   if (request.captureKey === 'REPAIR_REPLACE_WHAT_IF_INPUTS') return 'See the difference';
   if (request.captureKey === 'WORK_ITEM_RESCHEDULE') return 'Review change';
   return request.classification === 'WORKFLOW_INPUT' ? 'Continue to review' : 'Save and update answer';
+}
+
+/** The choices of a narrowed list, with the ones that fit first; null when there is nothing to narrow by. */
+export function narrowed(schema: FieldSchema, values: Values): { all: Option[]; fitting: Option[] } | null {
+  if (schema.type !== 'SINGLE_SELECT') return null;
+  const n: unknown = schema.narrowing;
+  if (!isObject(n) || !str(n.by) || !isObject(n.suits)) return null;
+  const suits = n.suits;
+  const by = values[n.by];
+  const all = [...schema.options, ...(options(n.older) ? n.older : [])];
+  return { all, fitting: str(by) && by ? all.filter(o => { const list = suits[o.value]; return arr(list) && list.includes(by); }) : [] };
 }
 
 /** Which step of how many a longer form is, when it is known that a review follows it. */

@@ -164,3 +164,35 @@ test('the service computes a preview from the overrides without writing a row, s
     assert.deepEqual(touched, [], 'nothing was written and no outcome tracked');
   } finally { Object.assign(savedPrisma, originals); analyticsEmitter.outcomeGenerated = savedEmitter; }
 });
+
+// ───────────────────────────── only what changed, and the live result (FRD v1.646) ─────────────────────────────
+const { repairReplaceWhatIfPreview } = require('../../src/services/ask/repairReplaceWhatIf.service.ts');
+const RECORDED = { estimatedNextRepairCostUsd: 400, estimatedReplacementCostUsd: 1800, expectedRemainingYears: 6 };
+
+test('a number left as the form opened with it is not sent to the model, which already adjusted it', async () => {
+  await repairReplaceWhatIfResult('user-1', 'prop-1', launch(), 'exec-1', { ...RECORDED, estimatedReplacementCostUsd: 2500 });
+  assert.deepEqual(runs[0][3], { estimatedReplacementCostCents: 250000 });
+  runs.length = 0;
+  assert.equal((await repairReplaceWhatIfResult('user-1', 'prop-1', launch(), 'exec-1', RECORDED)).reasonCode, 'REPAIR_REPLACE_WHAT_IF_INPUT_INVALID');
+  assert.deepEqual(runs, []);
+});
+
+test('the live result compares the same preview with the recorded analysis, and saves nothing', async () => {
+  const still = await repairReplaceWhatIfPreview('user-1', 'prop-1', 'item-1', RECORDED);
+  assert.deepEqual(still.preview, { from: { verdict: 'Repair and monitor', annualRepairRiskCents: 22000, breakEvenMonths: 18 }, recorded: true, result: null });
+  assert.deepEqual(runs, []);
+  const moved = await repairReplaceWhatIfPreview('user-1', 'prop-1', 'item-1', { ...RECORDED, riskTolerance: 'LOW' });
+  assert.equal(moved.preview.result.verdict, 'Repair and monitor');
+  assert.deepEqual([runs.length, runs[0][3], runs[0][5]], [1, { riskTolerance: 'LOW' }, { preview: true }]);
+  install({ latest: { exists: false } });
+  assert.equal((await repairReplaceWhatIfPreview('user-1', 'prop-1', 'item-1', {})).preview.recorded, false);
+  assert.equal(runs.every((run) => run[5].preview), true);
+});
+
+test('the live result refuses a bad number, another home\'s item and a heating system', async () => {
+  assert.equal((await repairReplaceWhatIfPreview('user-1', 'prop-1', 'item-1', { cashBufferUsd: -1 })).kind, 'invalid');
+  assert.equal((await repairReplaceWhatIfPreview('user-1', 'prop-2', 'item-1', {})).kind, 'missing');
+  install({ item: { ...ITEM, category: 'HVAC' } });
+  assert.equal((await repairReplaceWhatIfPreview('user-1', 'prop-1', 'item-1', {})).kind, 'hvac');
+  assert.deepEqual(runs, []);
+});
