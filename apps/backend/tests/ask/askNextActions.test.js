@@ -291,7 +291,7 @@ test('External review, second round: the next-actions description also reflects 
 
 test('executeOperation threads its own launchContext into buildAskNextActionsBlock so next-action ranking can see the current turn\'s launch signal', () => {
   const idx = orchestratorSource.indexOf('async function executeOperation(');
-  const callIdx = orchestratorSource.indexOf('await buildAskNextActionsBlock(', idx);
+  const callIdx = orchestratorSource.indexOf('buildAskNextActionsBlock({', idx);
   const after = orchestratorSource.slice(callIdx, callIdx + 400);
   assert.match(after, /launchContext: input\.launchContext,/);
 });
@@ -308,17 +308,25 @@ test('executeOperation still gates the next-actions block on no outstanding capt
 
 test('executeOperation calls buildAskNextActionsBlock inside a try/catch so a next-actions failure never turns a successful answer into a failure', () => {
   const idx = orchestratorSource.indexOf('async function executeOperation(');
-  const callIdx = orchestratorSource.indexOf('await buildAskNextActionsBlock(', idx);
+  const callIdx = orchestratorSource.indexOf('buildAskNextActionsBlock({', idx);
   assert.ok(callIdx > idx);
   const before = orchestratorSource.slice(orchestratorSource.lastIndexOf('try {', callIdx), callIdx);
-  assert.ok(before.length < 200, 'expected the buildAskNextActionsBlock call to sit directly inside a nearby try block');
+  assert.ok(before.length < 300, 'expected the buildAskNextActionsBlock call to sit directly inside a nearby try block');
   // External review, 2026-09-13 (FRD §27's "tell me about X" requirement):
   // widened from 400 -- the call gained a 6th parameter (contextVersion)
   // and the block now also carries next-actions' own captureRequests, both
   // still inside this same try block.
-  const after = orchestratorSource.slice(callIdx, callIdx + 500);
+  const after = orchestratorSource.slice(callIdx, callIdx + 800);
   assert.match(after, /catch \{/);
   assert.match(after, /recentCompletedCapabilityIds,/);
+});
+
+test('a finished answer waits only a bounded time for its next-step cards, and one Home feed serves the whole turn', () => {
+  assert.match(orchestratorSource, /withinBudget\(ASK_NEXT_ACTIONS_BUDGET_MS, buildAskNextActionsBlock\(\{/);
+  assert.match(orchestratorSource, /return withTurnHomeFeed\(\(\) => executeOperationInTurn\(input, trace\)\)/);
+  for (const reader of ['capabilityRecommendation.service.ts', 'ask/suggestedActions/urgentWorkCandidates.ts', 'ask/handlers/homeActions.handler.ts', 'ask/handlers/miscHandlers.handler.ts']) {
+    assert.match(readFileSync(resolve(__dirname, '../../src/services', reader), 'utf8'), /sharedTurnHomeFeed\(/, reader);
+  }
 });
 
 test('executeOperation computes recentCompletedCapabilityIds from the same session-recency query as recentCompletedMessages, once, before finalize -- not a second DB round trip', () => {

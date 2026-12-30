@@ -4,7 +4,7 @@
 
 **Scope:** Findings Implementation Plan, Phase 3 (`docs/architecture/ASK_COZY_TECHNICAL_ARCHITECTURE_FINDINGS_IMPLEMENTATION_PLAN.md` §7). How to measure where one Ask turn's time goes, before any streaming, batching, query-reduction or async-tail change is chosen.
 
-**Status:** measurement contract and instrumentation are built. No measurement has been taken. This document sets no latency target, and no optimization may start until the owner's measurements below exist and FR-PERF-001 targets are approved.
+**Status:** measurement contract and instrumentation are built. No measurement has been taken, and this document sets no latency target. On 2026-12-29 the owner asked for work on slow answers to start before measurements existed; §8 lists that change. Any further optimization still waits for the measurements below and approved FR-PERF-001 targets.
 
 **Evidence labels:** metric definitions and nesting below are **code-traced** from `createAskExecution.ts`, `executeOperation.ts` and `conversationalCapture.ts` and locked by `tests/ask/askTurnStageContract.test.js` (executed, no database). Nothing here is a production measurement.
 
@@ -111,3 +111,32 @@ The histogram's finest bucket is 5 ms and its largest finite bucket is 30 s, so 
 ## 7. Decision note (written only after the measurements exist)
 
 After the owner returns the evidence, a short note chooses the smallest remedy the evidence supports: remove redundant reads or writes, batch independent event persistence, move optional work after the durable response boundary, or design a progressive transport. Streaming is not the default conclusion. The note records the evidence it rests on, the approved FR-PERF-001 targets, and the stage that motivated the choice. Until then this phase is measurement only, and optimization implementation does not begin.
+
+## 8. Change of 2026-12-29: the Home feed and outside services
+
+**Evidence:** code-traced, plus unit tests with no database. On the phone "Show my rooms" took between about 11 and 16 seconds; that single observation is not attributed to a stage. The production effect is **unmeasured**.
+
+What the code did:
+
+1. After every answered question, `buildAskNextActionsBlock` built the full Home feed (`getHomeActionFeed`) for the optional "what comes next" cards, with no time limit. This sits inside `ROUTE_AND_EXECUTE`.
+2. The finalizer's urgent-work producer then started a second build. The answer stopped waiting for it after 250 ms, but the build carried on. "What needs my attention" built a third.
+3. Each build makes an environment report from about nine outside services with 8 to 12 second timeouts. Successes were cached in each process; failures were not (except radon), so a service that was down cost every answer its full timeout.
+
+What changed:
+
+| Change | Where | Effect on results |
+|---|---|---|
+| A failed outside lookup is remembered for 5 minutes, and overlapping lookups share one request | `environment/readOnce.ts` | A section that failed stays unavailable for up to 5 minutes, as radon already did |
+| One feed per turn | `turnHomeFeed.ts` | The urgent-work chip can now appear when it used to run out of time. Nothing is remembered between turns |
+| A finished answer waits at most 1.5 s for the optional cards | `executeOperation.ts` | A slow turn shows its other suggestions without those cards or their optional "improve this answer" question. Counted as `ask_suggested_actions_producer_failures_total{producer="ask-next-actions",reason="BUDGET"}` |
+
+Not changed: a question answered from the Home feed itself still waits for the whole feed, including the first outside lookups after a restart.
+
+To see the effect, compare the same query before and after the release:
+
+```promql
+histogram_quantile(0.95, sum by (stage, le) (rate(ask_turn_stage_duration_seconds_bucket[1h])))
+sum(rate(ask_suggested_actions_producer_failures_total{producer="ask-next-actions",reason="BUDGET"}[1h])) / sum(rate(ask_executions_total[1h]))
+```
+
+If the second figure stays high, the feed itself is still too slow and is the next thing to work on.

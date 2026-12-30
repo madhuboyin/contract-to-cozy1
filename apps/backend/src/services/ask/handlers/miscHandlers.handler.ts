@@ -43,6 +43,7 @@ import * as decisionThreadService from '../../decisionPlatform/decisionThreadSer
 import { listPropertyChanges } from '../../../propertyChanges/propertyChange.service';
 import { buildChangeSummaryText, hasSpecificHomeChangeContent, homeActionStateChangeSummary, homeChangeCanonicalIdentity, homeChangeDateLabel, homeChangeDisplayTitle, homeChangeDueStatus, homeChangeInlineReviewAction, homeChangeLinkedAction, homeChangeWhyItMatters, liveHomeChangeCanonicalIdentity, resolveLiveHomeChangeAction, selectUniqueHomeChanges, shouldIncludeHomeChange, sourceTypeLabel } from '../../decisionPlatform/homeChangeSummaryMapping';
 import { getHomeActionFeed } from '../../homeActions.service';
+import { sharedTurnHomeFeed } from '../../turnHomeFeed';
 import { type SkillExecutionTimingTrace } from '../../skills/skillExecutionTelemetry';
 import { resolveAskEnvelopeQueryScope } from '../askEnvelopeQueryScope';
 import { listWorkItems } from '../../../modules/homeOperations/application/listWorkItems.usecase';
@@ -657,7 +658,7 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
   const since = new Date(Date.now() - HOME_CHANGE_SUMMARY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const [changes, homeActionFeed] = await Promise.all([
     listPropertyChanges({ propertyId, userId, since }),
-    getHomeActionFeed(propertyId, userId).catch((error) => {
+    sharedTurnHomeFeed(propertyId, userId, () => getHomeActionFeed(propertyId, userId)).catch((error) => {
       logger.warn({ err: error, propertyId, userId }, 'Home Change live-action reconciliation failed closed');
       return null;
     }),

@@ -7,7 +7,7 @@ import { AskExecution, AskExecutionStatus, HouseholdRole } from '@prisma/client'
 import { prisma } from '../../../lib/prisma';
 import { ASK_RESPONSE_SCHEMA_VERSION, MAX_ASK_CHILD_EXECUTIONS, AskPresentationBlockSchema, type AskExecutionResponse, type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import { readAskOperationalControls } from '../../../config/askOperationalControls';
-import { askInlineCapturesTotal, askTurnStageDurationSeconds, askRemoteGenerationTotal, askSkillAdapterExecutionDurationSeconds, askSkillAdapterExecutionsTotal, askSkillAdapterResolutionDurationSeconds, askSkillCanonicalOperationDurationSeconds, askSkillExecutionDurationSeconds, askSkillExecutionsTotal, askSkillHandoffsTotal } from '../../../lib/metrics';
+import { askInlineCapturesTotal, askSuggestedActionsProducerFailuresTotal, askTurnStageDurationSeconds, askRemoteGenerationTotal, askSkillAdapterExecutionDurationSeconds, askSkillAdapterExecutionsTotal, askSkillAdapterResolutionDurationSeconds, askSkillCanonicalOperationDurationSeconds, askSkillExecutionDurationSeconds, askSkillExecutionsTotal, askSkillHandoffsTotal } from '../../../lib/metrics';
 import { type PropertyAccess } from '../../propertyAccess.service';
 import { composeSkillContext } from '../../skills/context/skillContextComposer';
 import { skillContextProviderKey } from '../../skills/context/skillContextProviderRegistry';
@@ -18,6 +18,8 @@ import { ASK_OPERATION_DEFINITIONS, REMOTE_GENERATION_OPTIONAL_OPERATIONS, getAs
 import { capabilityInvoke, needsPropertyResult, operationalUnavailableResult, permissionRequiredResult, skillRuntimeUnavailableReason, type CapabilityInvocationDependencies } from '../capabilityHandlerRegistry';
 import type { CapabilityInvocationEnvelope } from '../capabilityInvocation.contract';
 import { buildAskNextActionsBlock } from '../askNextActions';
+import { withinBudget } from '../support/withinBudget';
+import { withTurnHomeFeed } from '../../turnHomeFeed';
 import { asInputJson, audienceApplicabilityResult, audienceTelemetryFor, ensurePropertyAccess, expireIfSkillBindingChanged, journeyContextFrom, mapPersistedExecution, preservedExecutionHistory, propertySummary, recordAskAnswerTrustMetrics, terminalStatus } from '../askHandlerSupport';
 import { getAskDomainCommandByOperation } from '../askDomainCommandRegistry';
 import { finalizeSuggestedNextActions } from '../suggestedActions/finalizeSuggestedNextActions';
@@ -364,7 +366,15 @@ export async function executeOperationCore(
 // Functional Completeness FRD Phase 0) — same computed values, single-sourced
 // and validated at startup instead of an untyped inline map.
 
+/** How long a finished answer waits for its optional "what comes next" cards. */
+const ASK_NEXT_ACTIONS_BUDGET_MS = 1_500;
+
 export async function executeOperation(input: { userId: string; sessionId: string; executionId: string; message: string; propertyId?: string | null; operation: AskOperationResolution; launchContext?: CreateAskExecutionRequest['launchContext']; continuationCursor?: string | null; suppliedInput?: Record<string, unknown> | null; deferSemanticValidation?: boolean }, trace?: SkillExecutionTimingTrace): Promise<AskOperationResult> {
+  // The answer, its next-step cards and its urgent-work chip read one Home feed between them.
+  return withTurnHomeFeed(() => executeOperationInTurn(input, trace));
+}
+
+async function executeOperationInTurn(input: Parameters<typeof executeOperation>[0], trace?: SkillExecutionTimingTrace): Promise<AskOperationResult> {
   const skill = getSkillForOperation(input.operation.operationId);
   const skillStartedAt = skill ? Date.now() : null;
   let coreResult: AskOperationResult;
@@ -473,7 +483,8 @@ export async function executeOperation(input: { userId: string; sessionId: strin
   ) return finalize();
 
   try {
-    const nextActions = await buildAskNextActionsBlock({
+    // The answer is ready by now; optional cards may add to it but must not hold it back. A late build is dropped, never awaited.
+    const nextActions = await withinBudget(ASK_NEXT_ACTIONS_BUDGET_MS, buildAskNextActionsBlock({
       propertyId: input.propertyId,
       userId: input.userId,
       operationId: input.operation.operationId,
@@ -481,7 +492,11 @@ export async function executeOperation(input: { userId: string; sessionId: strin
       recentCompletedCapabilityIds,
       launchContext: input.launchContext,
       contextVersion: result.contextVersion ?? null,
-    });
+    }));
+    if (!nextActions) {
+      askSuggestedActionsProducerFailuresTotal.inc({ producer: 'ask-next-actions', reason: 'BUDGET' });
+      return finalize();
+    }
     if (nextActions.block) result.blocks.push(nextActions.block);
     if (nextActions.captureRequests.length) result.captureRequests = nextActions.captureRequests;
   } catch {

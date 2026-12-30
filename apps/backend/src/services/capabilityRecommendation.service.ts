@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
+import { sharedTurnHomeFeed } from './turnHomeFeed';
 import {
   PROPERTY_CONTEXT_SCOPES,
   getPropertyContext,
@@ -666,7 +667,7 @@ function defaultDependencies(
           { userId },
           { scopes: [...EVALUATOR_SCOPES] },
         ),
-        getHomeActionFeed(propertyId, userId),
+        sharedTurnHomeFeed(propertyId, userId, () => getHomeActionFeed(propertyId, userId)),
       ]);
       return { propertyContext, actions: feed.actions };
     },

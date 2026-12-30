@@ -21,6 +21,7 @@ import { getHardinessZone, HardinessZoneData } from './environment/hardinessZone
 import { getClimateNormals, ClimateNormalsData } from './environment/climateNormals.service';
 import { getEnvironmentalHazards, EnvironmentalHazardsData } from './environment/environmentalHazards.service';
 import { SectionResult } from './environment/types';
+import { placeKey, readOnce } from './environment/readOnce';
 import {
   deriveEnvironmentInsights,
   deriveEnvironmentQuestions,
@@ -146,6 +147,7 @@ export async function getEnvironmentReportForProperty(
 }
 
 const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+const GEOCODING_TIMEOUT_MS = 8_000;
 
 /**
  * Resolves lat/lon for a property, preferring the value already cached on
@@ -172,7 +174,7 @@ async function resolvePropertyGeo(property: GeocodableProperty): Promise<{ lat: 
 
   try {
     const url = `${OPEN_METEO_GEOCODING_URL}?name=${encodeURIComponent(zip)}&count=1&language=en&format=json&country_code=US`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(GEOCODING_TIMEOUT_MS) });
     if (!res.ok) return null;
     const json: any = await res.json();
     const r = json?.results?.[0];
@@ -240,7 +242,7 @@ export async function getEnvironmentReport(
     sharedSystemsResponsibility: knownContextValue<string>(context, 'responsibility.sharedSystems') ?? null,
     hasIrrigation: knownContextValue<boolean>(context, 'exterior.hasIrrigation') ?? null,
   };
-  const geo = await resolvePropertyGeo(contextualProperty);
+  const geo = await readOnce(`geocode:${property.id}:${property.zipCode ?? ''}`, () => resolvePropertyGeo(contextualProperty), (value) => value === null && Boolean(property.zipCode));
   const zipCode = property.zipCode ?? null;
 
   if (!geo) {
@@ -275,18 +277,21 @@ export async function getEnvironmentReport(
   // Only Drought needs a resolved county FIPS (US Drought Monitor's API is
   // FIPS-keyed, not lat/lon) — Radon queries EPA's own service directly by
   // point, same as Flood & Elevation.
-  const fipsPromise = resolveCountyFips(lat, lon);
+  const fipsPromise = readOnce(placeKey('fips', lat, lon), () => resolveCountyFips(lat, lon), (value) => value === null);
+  // A source that has just failed is not asked again for a few minutes, so one service being down cannot hold up every reader of this report.
+  const section = <T>(source: string, load: () => Promise<SectionResult<T>>) =>
+    readOnce(placeKey(source, lat, lon), load, (value) => value.status === 'unavailable');
 
   const [weatherR, airQualityR, droughtR, floodElevationR, radonR, hazardsR, normalsR, hardinessZoneR, countyFipsR] =
     await Promise.allSettled([
-      getWeatherReport(lat, lon),
-      getAirQuality(lat, lon),
-      fipsPromise.then(fips => getDrought(fips)),
-      getFloodElevation(lat, lon),
-      getRadonZone(lat, lon),
-      getEnvironmentalHazards(lat, lon),
-      getClimateNormals(lat, lon),
-      getHardinessZone(zipCode),
+      section('weather', () => getWeatherReport(lat, lon)),
+      section('air', () => getAirQuality(lat, lon)),
+      section('drought', () => fipsPromise.then(fips => getDrought(fips))),
+      section('flood', () => getFloodElevation(lat, lon)),
+      section('radon', () => getRadonZone(lat, lon)),
+      section('hazards', () => getEnvironmentalHazards(lat, lon)),
+      section('normals', () => getClimateNormals(lat, lon)),
+      section(`hardiness:${zipCode ?? ''}`, () => getHardinessZone(zipCode)),
       fipsPromise,
     ]);
 

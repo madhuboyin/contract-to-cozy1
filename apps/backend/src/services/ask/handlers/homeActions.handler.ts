@@ -11,6 +11,7 @@ import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { evaluateFeatureContext } from '../../../modules/propertyContext/application/evaluateFeatureContext';
 import { getHomeActionFeed, type HomeActionEmptyStateReason } from '../../homeActions.service';
+import { sharedTurnHomeFeed } from '../../turnHomeFeed';
 import { buildBuyerPlanHomeActionsResult } from '../askBuyerPlanPresentation';
 import { resolveHomeActionsFollowUp } from '../homeActionsFollowUp';
 import { policyConflictTermIdFromLineage } from '../policyConflictPresentation';
@@ -323,7 +324,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
 
   const [evaluation, feedResult] = await Promise.all([
     evaluateFeatureContext(propertyId, userId, { featureKey: 'HOME_ACTIONS', operationKey: 'VIEW_FEED' }),
-    getHomeActionFeed(propertyId, userId)
+    sharedTurnHomeFeed(propertyId, userId, () => getHomeActionFeed(propertyId, userId))
       .then((feed) => ({ feed, failed: false as const }))
       .catch((error) => {
         logger.warn({ err: error, propertyId, userId }, '[ask-orchestrator] Home Action feed unavailable');

@@ -2,6 +2,7 @@
 // NOW bucket and routes back through HOME_ACTIONS; it does not reproduce ranking, infer an entity target, or turn a read
 // recommendation into a mutation.
 import { getHomeActionFeed } from '../../homeActions.service';
+import { sharedTurnHomeFeed } from '../../turnHomeFeed';
 import {
   DEFAULT_CANDIDATE_SIGNALS, DEFAULT_CANDIDATE_TRAITS, SuggestedNextActionCandidateSchema,
   type SuggestedNextActionCandidate,
@@ -10,7 +11,7 @@ import {
 export const URGENT_WORK_PRODUCER_ID = 'home-actions.urgent';
 
 export async function loadUrgentHomeActionState(input: { userId: string; propertyId: string }): Promise<{ nowCount: number }> {
-  const feed = await getHomeActionFeed(input.propertyId, input.userId);
+  const feed = await sharedTurnHomeFeed(input.propertyId, input.userId, () => getHomeActionFeed(input.propertyId, input.userId));
   return { nowCount: feed.buckets.NOW.length };
 }
 
