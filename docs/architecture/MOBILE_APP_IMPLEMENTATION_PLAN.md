@@ -824,4 +824,11 @@ Not yet seen on a phone.
 - Long forms scroll to, and focus for a screen reader, the first field that needs attention (`src/ui/jumpTo.ts`).
 - A form that says nothing is saved never asks for consent to save.
 - Document dates read a day with no time as that day, in the same words as the list.
-- Not yet checked on a phone. Still open from that review: PDF preview in the app, Explore position after asking, the paint form's finished choices, the 100% home record label.
+- Not yet checked on a phone.
+
+### Phone review follow-up, documents and places (2026-12-30, FRD 1.643)
+
+- `FilePreview.tsx` shows PDFs (iPhone) and photos in the app. It adds one native part, `react-native-webview`, so the app version is 0.3.0 and a new build is needed; updates sent for 0.3.0 do not reach 0.2.0 builds.
+- Explore resumes where a question was asked from it (`forgetExplorePlace` clears it).
+- `EditorCard` resets when its fields change, so a second step never shows the first step's errors.
+- Not yet checked on a phone.

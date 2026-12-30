@@ -4,12 +4,14 @@ import type { PageDeps } from './pages';
 
 /** Where scanned pages are put together. */
 const PAGES = 'ScannedPages';
+/** Where a document is kept while it is being looked at. */
+const PREVIEWS = 'Previews';
 /** Where the pickers and the converter put their copies, inside this app's cache. */
-const TEMPORARY = ['ImagePicker', 'ImageManipulator', 'DocumentPicker', PAGES];
+const TEMPORARY = ['ImagePicker', 'ImageManipulator', 'DocumentPicker', PAGES, PREVIEWS];
 /** Enough for the smallest print; the full size of the largest cameras would run an older phone out of memory. */
 const WORKING_SIDE = 4096;
 
-export const nativeMedia: PageDeps & { sweep(): void } = {
+export const nativeMedia: PageDeps & { sweep(): void; fetch(url: string, name: string): Promise<string> } = {
   sweep() {
     for (const name of TEMPORARY) {
       try {
@@ -57,6 +59,11 @@ export const nativeMedia: PageDeps & { sweep(): void } = {
     const file = new File(folder, name);
     await file.write(bytes);
     return file.uri;
+  },
+  async fetch(url, name) {
+    const folder = new Directory(Paths.cache, PREVIEWS, String(Date.now()));
+    folder.create({ intermediates: true, idempotent: true });
+    return (await File.downloadFileAsync(url, new File(folder, name))).uri;
   },
   async sizeOf(uri) {
     try {

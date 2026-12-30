@@ -62,24 +62,39 @@ export function ExploreScreen({ start, propertyId, onAsk, onClose, onGone }: { s
   );
 }
 
+/**
+ * Where Explore was when a question was asked from it, so opening it again carries on from there. Kept for this run of the app only, and
+ * dropped when Explore is closed without asking, or after a while.
+ */
+let left: { propertyId: string; page: ExplorePage; places: Record<string, number>; typed: string; at: number } | null = null;
+const LEFT_FOR_MS = 30 * 60_000;
+export const forgetExplorePlace = () => { left = null; };
+function resume(first: ExplorePage, propertyId: string) {
+  if (!left || left.propertyId !== propertyId || Date.now() - left.at > LEFT_FOR_MS) return null;
+  // A topic opened by name is that topic; only the way in to everything carries on from the last page.
+  return first.at === 'all' || placeOf(first) === placeOf(left.page) ? left : null;
+}
+
 const placeOf = (page: ExplorePage) => page.at + ('id' in page ? page.id : '');
 
 function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage; propertyId: string; onAsk(request: AskRequest): void; onClose(): void; back: { current: () => void } }) {
   const theme = useTheme();
   const insets = useInsets();
   const online = useOnline();
-  const [page, show] = useState(first);
+  const [from] = useState(() => resume(first, propertyId));
+  const [page, show] = useState(from?.page ?? first);
   // Going back returns to where the last page was left; going on starts at the top.
-  const places = useRef<Record<string, number>>({});
+  const places = useRef<Record<string, number>>({ ...from?.places });
   const place = placeOf(page);
   const setPage = (next: ExplorePage) => { places.current[placeOf(next)] = 0; show(next); };
-  const [typed, setTyped] = useState('');
+  const [typed, setTyped] = useState(from?.typed ?? '');
   const asked = useRef(false);
   const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 60_000 });
   const topics = inOrder(home.data?.discoveryTopics);
   const groups = plainGroups(home.data?.capabilityGroups ?? []);
   const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);
-  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; onClose(); onAsk(request); };
+  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; left = { propertyId, page, places: { ...places.current }, typed, at: Date.now() }; onClose(); onAsk(request); };
+  const done = () => { forgetExplorePlace(); onClose(); };
   // Offline a question can't be asked, so its row is not a button.
   const asks = (request: AskRequest) => (online ? () => ask(request) : undefined);
 
@@ -87,7 +102,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const group = page.at === 'group' ? groups.find(g => g.id === page.id) : undefined;
   const starter = page.at === 'pick' ? topic?.starters.find(s => s.id === page.starterId) : undefined;
   const goBack = page.at === 'pick' ? () => show({ at: 'topic', id: page.id }) : page.at !== 'all' ? () => show({ at: 'all' }) : null;
-  back.current = goBack ?? onClose;
+  back.current = goBack ?? done;
   const title = starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
   const status = topic && !starter ? indicatorText(topic.indicator) : group?.description;
   const found = page.at === 'all' && isSearch(typed) ? searchIdeas(groups, typed) : null;
@@ -106,7 +121,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
       <View style={styles.header}>
         {goBack ? <RoundButton icon="back" label="Back" onPress={goBack} /> : <View style={styles.side} />}
         <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, { color: theme.text }]}>{title}</Text>
-        <RoundButton icon="close" label="Done" onPress={onClose} />
+        <RoundButton icon="close" label="Done" onPress={done} />
       </View>
       {page.at === 'all' ? (
         <View style={[styles.search, { backgroundColor: theme.subtle }]}>

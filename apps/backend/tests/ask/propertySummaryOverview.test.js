@@ -68,7 +68,7 @@ test('an explicit browse-record request answers first and returns one calm, non-
   install({ 'core.dwellingType': { state: 'KNOWN' } });
   const result = await invoke('Browse my home record');
   assert.equal(summaryOf(result).title, 'Browse 94 Ashford Dr, Town’s home record');
-  assert.ok(summaryOf(result).headline.startsWith('Your home record is '));
+  assert.ok(summaryOf(result).headline.startsWith('Your home record holds '));
   assert.ok(!result.blocks.some((block) => block.id === 'property-summary-facts'));
   assert.ok(!result.blocks.some((block) => block.id === 'property-completeness-progress'));
   const index = result.blocks.find((block) => block.id === 'property-record-index');
@@ -211,7 +211,7 @@ test('the answer checker keeps the answer when the table description says what i
 
 test('browsing the record answers first: how much is recorded and how complete, what needs review, then where to start', async () => {
   assert.deepEqual(recordOverviewLines({ percent: 97, counts: [3, 18, 14, 6, 5, null], pendingDetails: 2, documentsNeedingReview: 0 }), {
-    headline: 'Your home record is 97% complete and holds 46 records across 5 areas.',
+    headline: 'Your home record holds 46 records across 5 areas, and 97% of your home’s details are filled in.',
     supportLine: '2 home details need review. Where would you like to start?',
   });
   assert.equal(recordOverviewLines({ percent: null, counts: [1, 0], pendingDetails: 0, documentsNeedingReview: 1 }).headline, 'Your home record holds 1 record across 1 area.');
@@ -221,7 +221,7 @@ test('browsing the record answers first: how much is recorded and how complete, 
   install({ 'core.dwellingType': { state: 'KNOWN' } });
   const result = await invoke('Browse my home record');
   const summary = summaryOf(result);
-  assert.match(summary.headline, /^Your home record (?:is \d+% complete and )?holds \d+ records? across \d+ areas?\.$/);
+  assert.match(summary.headline, /^Your home record holds \d+ records? across \d+ areas?(?:, and \d+% of your home’s details are filled in)?\.$/);
   const index = result.blocks.find((block) => block.id === 'property-record-index');
   assert.deepEqual(index.filters, [], 'area rows are the directions; a second chip toolbar would duplicate them');
   assert.equal(index.sections[0].items[0].id, 'profile', 'the area needing review is shown first');

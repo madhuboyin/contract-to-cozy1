@@ -189,3 +189,25 @@ test('a day with no time stays that day west of Greenwich', () => {
   expect(formatDay('2026-12-15T00:00:00.000Z')).toBe('Dec 15, 2026');
   expect(formatDay(null)).toBe('Not recorded');
 });
+
+test('the next step of a form starts clean, and what is settled is one line with a way to change it', async () => {
+  const type = (over: object) => ({ key: 'category', label: 'Type', kind: 'SELECT', section: 'm', required: true, options: ['Paint', 'Tile', 'Door'].map(label => ({ label, value: label.toUpperCase() })), ...over });
+  const step = (fields: object[], original: object) => decodeCaptureRequest({
+    requirementId: 'material-spec-inputs', captureKey: 'MATERIAL_SPEC_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Record a material', question: 'q', helpText: null,
+    inputSchema: { type: 'GROUP', fields: [{ key: 'category', label: 'Type', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } }] }, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null, expectedContextVersion: 'v1',
+    editor: { recordLabel: 'Record a material', mode: 'add', saveLabel: 'Continue', sections: [{ id: 'm', title: 'Material' }], fields, original },
+  })!;
+  const onAct = jest.fn();
+  const card = (form: CaptureForm) => <CaptureCard form={form} onAct={onAct} onCheckAgain={jest.fn()} />;
+  const { rerender } = await render(card(step([type({})], { category: '' })));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Paint' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(onAct).toHaveBeenCalledTimes(1);
+  await rerender(card(step([type({ disabledReason: 'Chosen in the previous step.' }), { key: 'label', label: 'Name', kind: 'TEXT', section: 'm', required: true, maxLength: 120 }], { category: 'PAINT', label: '' })));
+  expect(screen.queryByText(/is required/)).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Tile' })).toBeNull();
+  expect(screen.getByText('Paint')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Change' }));
+  expect(onAct.mock.calls[1]).toEqual(['captures', expect.objectContaining({ answer: { category: '' } })]);
+});

@@ -17,8 +17,8 @@ const config: ExpoConfig = {
   name: variant === 'production' ? 'Contract to Cozy' : 'Cozy (' + variant + ')',
   slug: 'contract-to-cozy',
   scheme: 'contracttocozy',
-  // The redesign adds native parts (fonts, glass, launch screen): 0.2.0 keeps its updates off 0.1.0 builds.
-  version: '0.2.0',
+  // Raised whenever a native part is added, so an update never reaches a build without it: 0.3.0 adds the in-app file viewer.
+  version: '0.3.0',
   runtimeVersion: {
     policy: 'appVersion',
   },

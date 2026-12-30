@@ -25,12 +25,12 @@ export const EMERGENCY_OPERATION_ID = 'INCIDENT_CONTINUATION';
 
 export const inOrder = (topics: Topic[] | undefined) => [...(topics ?? [])].sort((a, b) => a.order - b.order);
 
-/** "16 now or soon", "100% complete". Only what the server vouches for; a count of none is left out, and missing never means none. */
+/** "16 now or soon", "100% of home details". Only what the server vouches for; a count of none is left out, and missing never means none. */
 export function indicatorText(indicator: Topic['indicator']): string | null {
   if (!indicator || indicator.freshness !== 'CURRENT' || indicator.value === 0) return null;
   // The record's percentage is about the home itself: its items can still be missing dates and labels.
   if (indicator.label.trim().toLowerCase() === 'complete' && /^\d+%$/.test(String(indicator.value))) return `Home details ${indicator.value} filled in`;
-  if (typeof indicator.value === 'number' && indicator.label.trim().toLowerCase() === 'complete') return `${indicator.value}% complete`;
+  if (typeof indicator.value === 'number' && indicator.label.trim().toLowerCase() === 'complete') return `${indicator.value}% of home details`;
   return `${indicator.value} ${indicator.value === 1 && indicator.label === 'need attention' ? 'needs attention' : indicator.label}`.trim();
 }
 

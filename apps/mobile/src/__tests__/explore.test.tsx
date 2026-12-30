@@ -13,7 +13,7 @@ jest.mock('../services', () => ({ api: { ask: {
 jest.mock('../state/connection', () => ({ useOnline: () => mockOnline }));
 
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { ExploreScreen } = require('../ask/Explore');
+const { ExploreScreen, forgetExplorePlace } = require('../ask/Explore');
 const { FrontPorch } = require('../ask/FrontPorch');
 const { SessionDrawer } = require('../ask/SessionDrawer');
 const { indicatorText, searchIdeas } = require('../ask/exploreIdeas');
@@ -40,14 +40,14 @@ const open = async (start: object = { at: 'all' }) => {
   return { onAsk, onClose };
 };
 
-beforeEach(() => { mockOnline = true; mockHome.mockReset().mockResolvedValue(home); mockTargets.mockReset(); });
+beforeEach(() => { forgetExplorePlace(); mockOnline = true; mockHome.mockReset().mockResolvedValue(home); mockTargets.mockReset(); });
 
 test('home shows the topics in order with their status, and each opens its own questions', async () => {
   const onPrompt = jest.fn();
   await render(inApp(<FrontPorch firstName="Sarah" propertyId="p1" homeName="Main Home" insets={{ top: 0, bottom: 0 }} onHome={jest.fn()} onPrompt={onPrompt} />));
   await screen.findByRole('button', { name: 'Home care. 16 now or soon' });
   expect(screen.getAllByRole('button', { name: /^(Home care|DIY & Projects|My Home Record|More ideas)\. / }).map(b => b.props.accessibilityLabel)).toEqual(
-    ['Home care. 16 now or soon', 'DIY & Projects. See what you can ask', 'My Home Record. 100% complete', 'More ideas. See everything']);
+    ['Home care. 16 now or soon', 'DIY & Projects. See what you can ask', 'My Home Record. 100% of home details', 'More ideas. See everything']);
   await press('Home care. 16 now or soon');
   expect(onPrompt).not.toHaveBeenCalled();
   await press('Home care for this season');
@@ -183,4 +183,31 @@ test('going back returns to where the page was left', async () => {
   expect(page().props.contentOffset.y).toBe(0);
   await press('Back');
   expect(page().props.contentOffset.y).toBe(640);
+});
+
+test('asking from Explore keeps its place for the next visit; closing it without asking starts afresh', async () => {
+  const visit = async (start: object = { at: 'all' }, propertyId = 'p1') => {
+    await screen.unmount?.();
+    await render(inApp(<ExploreScreen start={start} propertyId={propertyId} onAsk={jest.fn()} onClose={jest.fn()} />));
+    await waitFor(() => expect(screen.queryByText('Topics') ?? screen.queryByRole('button', { name: 'Home Event Radar' }) ?? screen.queryByText('Needs more access to this home.')).toBeTruthy());
+  };
+  await open();
+  await screen.findByText('Topics');
+  await fireEvent.scroll(screen.getByTestId('explore-page'), { nativeEvent: { contentOffset: { x: 0, y: 640 } } });
+  await press(/^Protect your home/);
+  await fireEvent.scroll(screen.getByTestId('explore-page'), { nativeEvent: { contentOffset: { x: 0, y: 90 } } });
+  await press('Home Event Radar');
+  await visit();
+  expect(screen.getByRole('button', { name: 'Home Event Radar' })).toBeTruthy();
+  expect(screen.getByTestId('explore-page').props.contentOffset).toEqual({ x: 0, y: 90 });
+  await press('Back');
+  expect(screen.getByTestId('explore-page').props.contentOffset).toEqual({ x: 0, y: 640 });
+  // Another home, or a topic opened by name, is not taken there.
+  await visit({ at: 'all' }, 'p2');
+  expect(screen.getByText('Topics')).toBeTruthy();
+  await visit({ at: 'topic', id: 'HOME_CARE' });
+  expect(screen.getByText('Needs more access to this home.')).toBeTruthy();
+  await press('Done');
+  await visit();
+  expect(screen.getByText('Topics')).toBeTruthy();
 });

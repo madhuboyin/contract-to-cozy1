@@ -6,9 +6,11 @@ import { api } from '../services';
 import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
-  fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, readyExports, shareLink, shareLinkOf, sharedExports,
-  type DetailOutcome, type DocumentRef,
+  fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, readyExports, shareLink, shareLinkOf, sharedExports, viewDocumentFile,
+  type DetailOutcome, type DocumentRef, type Preview,
 } from './documents';
+import { FilePreview } from './FilePreview';
+import { nativeMedia } from '../media/nativeMedia';
 import type { DecodedAnswer } from '../ask/decode';
 
 const documentApi = () => ({ get: api.homeRecords.get, registerDownload: api.homeRecords.registerDownload, legacy: api.documents.legacy });
@@ -34,14 +36,16 @@ function Fact({ label, value, theme }: { label: string; value: string; theme: Th
 
 /**
  * The read-only detail of one document row, read fresh through its canonical route (web PropertyRecordAskDetail /
- * DocumentDetail), with "Open the file". Downloading opens the phone's viewer; versions and review stay with Home Records.
+ * DocumentDetail), with "Open the file", shown in the app when it can be; versions and review stay with Home Records.
  */
 export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: string; doc: DocumentRef; onClose(): void }) {
   const theme = useTheme();
   const [outcome, setOutcome] = useState<DetailOutcome | null>(null);
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const running = useRef(false);
+  const closePreview = () => { if (preview) void nativeMedia.remove(preview.uri); setPreview(null); };
   useEffect(() => {
     let active = true;
     setOutcome(null);
@@ -49,12 +53,13 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
     return () => { active = false; };
   }, [propertyId, doc.kind, doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = async () => {
+  const open = async (outside = false) => {
     if (running.current || outcome?.kind !== 'loaded') return;
     running.current = true;
     setOpening(true); setProblem(null);
     try {
-      setProblem(await openDocumentFile(documentApi(), propertyId, outcome.detail));
+      const opened = await (outside ? openDocumentFile : viewDocumentFile)(documentApi(), propertyId, outcome.detail);
+      if (opened && typeof opened !== 'string') setPreview(opened); else setProblem(opened);
     } finally {
       running.current = false;
       setOpening(false);
@@ -111,8 +116,9 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
         </>
       ) : null}
       {file && 'reason' in file ? <Text style={[styles.small, { color: theme.muted }]}>{file.reason}</Text> : null}
-      {file && 'url' in file ? <Btn theme={theme} primary label={opening ? 'Opening…' : 'Open the file'} disabled={opening} hint="Opens it in your phone’s viewer" onPress={() => void open()} /> : null}
+      {file && 'url' in file ? <Btn theme={theme} primary label={opening ? 'Opening…' : 'Open the file'} disabled={opening} hint="Shows the document" onPress={() => void open()} /> : null}
       {problem ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{problem}</Text> : null}
+      {preview ? <FilePreview file={preview} onClose={closePreview} onOutside={() => { closePreview(); void open(true); }} /> : null}
     </View>
   );
 }

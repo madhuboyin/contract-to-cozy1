@@ -1,8 +1,10 @@
-import { Linking, Share } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
 import { ApiError } from '../api/errors';
 import type { Endpoints, HomeRecordDetail, LegacyDocument } from '../api/endpoints';
 import type { DecodedAnswer } from '../ask/decode';
 import { WEB_URL } from '../config';
+import { nativeMedia } from '../media/nativeMedia';
+import { fileWords } from '../ask/rowText';
 
 /**
  * Documents in Ask (web DocumentResultList, PropertyRecordAskDetail and the three download strips). A conversation
@@ -10,7 +12,7 @@ import { WEB_URL } from '../config';
  * it, and the short-lived link is never kept. Nothing here changes a record.
  *
  * The web hands downloading and versions to its Home Records page; Ask on mobile never links to a desktop page, so
- * the app opens the file itself in the phone's viewer.
+ * the app shows the file itself, or hands a kind it can't show to the phone's viewer.
  */
 
 /** The GROUPED_LIST blocks whose rows are documents (DOCUMENT_LOOKUP and PROPERTY_SUMMARY), as on the web. */
@@ -78,7 +80,33 @@ export async function openFile(url: string): Promise<boolean> {
   }
 }
 
-/** Opens a Home Record's or a legacy document's file; the record download is logged without waiting on it. */
+/** A private copy of a document, on the phone while it is being looked at. */
+export interface Preview { uri: string; kind: 'pdf' | 'image'; title: string }
+
+/** What the app can show itself. Android has no PDF viewer inside an app, so it uses the phone's. */
+function previewKind(detail: DocumentDetail): { kind: Preview['kind']; name: string } | null {
+  const [mime, name] = detail.kind === 'record'
+    ? [detail.record.currentVersion?.mimeType, detail.record.currentVersion?.originalFileName] : [detail.document.mimeType, detail.document.name];
+  if (mime === 'application/pdf') return Platform.OS === 'ios' ? { kind: 'pdf', name: 'document.pdf' } : null;
+  const image = /^image\/(jpe?g|png|webp|heic|gif)$/.exec(mime ?? '');
+  return image && name ? { kind: 'image', name: `photo.${image[1]}` } : null;
+}
+
+/** Opens a Home Record's or a legacy document's file: in the app when it can be shown there, else in the phone's viewer. */
+export async function viewDocumentFile(api: DocumentApi, propertyId: string, detail: DocumentDetail): Promise<Preview | string | null> {
+  const file = fileOf(detail);
+  const shown = previewKind(detail);
+  if (!('reason' in file) && shown) {
+    const uri = await nativeMedia.fetch(file.url, shown.name).catch(() => null);
+    if (uri) {
+      if (detail.kind === 'record' && file.versionId) void api.registerDownload(propertyId, detail.record.id, file.versionId).catch(() => undefined);
+      return { uri, kind: shown.kind, title: fileWords(detail.kind === 'record' ? detail.record.title : detail.document.name) };
+    }
+  }
+  return openDocumentFile(api, propertyId, detail);
+}
+
+/** Hands the file to the phone's viewer; the record download is logged without waiting on it. */
 export async function openDocumentFile(api: DocumentApi, propertyId: string, detail: DocumentDetail): Promise<string | null> {
   const file = fileOf(detail);
   if ('reason' in file) return file.reason;

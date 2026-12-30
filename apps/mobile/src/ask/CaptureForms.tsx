@@ -483,9 +483,15 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [consent, setConsent] = useState(false);
   const { page, fieldRef, jumpTo } = useJump();
   const state = useMemo(() => editorState(form, values), [form, values]);
-  const [open, setOpen] = useState<Set<string>>(() => new Set(editor.sections
+  const opened = () => new Set(editor.sections
     .filter(s => !s.collapsed || editor.fields.some(f => f.section === s.id && (editor.errors?.[f.key] || (!form.initial[f.key] && f.required))))
-    .map(s => s.id)));
+    .map(s => s.id));
+  const [open, setOpen] = useState<Set<string>>(opened);
+  // The next step of the same form asks other things: it starts clean, not marked as if it had already been tried.
+  const step = editor.fields.map(f => f.key).join();
+  const [shownStep, setShownStep] = useState(step);
+  if (shownStep !== step) { setShownStep(step); setValues(form.initial); setAttempted(false); setConsent(false); setOpen(opened()); }
+  useEffect(() => { page.scroll.current?.scrollTo({ y: 0, animated: false }); }, [step, page]);
   const busy = isBusy(work);
   const consentNeeded = needsSensitiveConsent(request);
   const dirty = state.changed.size > 0;
@@ -500,6 +506,11 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       return;
     }
     onAct('captures', captureBody(request, editorAnswer(form, state.normalized), consentNeeded ? consent : undefined));
+  };
+  const changeType = () => {
+    const back = () => onAct('captures', captureBody(request, { category: '' }));
+    if (!dirty) return back();
+    Alert.alert('Choose another type?', 'What you entered here will be cleared.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Change type', style: 'destructive', onPress: back }]);
   };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   return (
@@ -528,6 +539,19 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
             </Pressable>
             {expanded ? sectionFields.map(f => {
               const problem = problemOf(f);
+              // Something settled already is said in a line, not as a page of choices nobody can press.
+              if (f.disabledReason && f.kind === 'SELECT') return (
+                <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={styles.field}>
+                  <View style={styles.settled}>
+                    <View style={styles.settledWords}>
+                      <Text style={[styles.label, { color: theme.muted }]}>{f.label}</Text>
+                      <Text style={[styles.settledValue, { color: theme.text }]}>{f.options?.find(o => o.value === values[f.key])?.label ?? f.emptyLabel ?? 'Not set'}</Text>
+                    </View>
+                    {state.adding && request.captureKey === 'MATERIAL_SPEC_INPUTS' && f.key === 'category' ? <Btn theme={theme} kind="quiet" label="Change" hint="Goes back to choosing the type" disabled={busy} onPress={changeType} /> : null}
+                  </View>
+                  {state.adding ? null : <Text style={[styles.note, { color: theme.muted }]}>{f.disabledReason}</Text>}
+                </View>
+              );
               return (
                 <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={styles.field}>
                   <Text style={[styles.label, { color: theme.text }]}>
@@ -563,6 +587,9 @@ const styles = StyleSheet.create({
   gap: { gap: 8 },
   field: { gap: 6, paddingVertical: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  settled: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  settledWords: { flex: 1, gap: 2 },
+  settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   optionText: { flexShrink: 1 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },

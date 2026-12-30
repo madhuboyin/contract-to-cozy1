@@ -97,13 +97,15 @@ export async function materialSpecAddResult(userId: string, propertyId: string, 
   const contextVersion = sha(`material-spec-add:${propertyId}:${roomList.map((room) => room.id).join(',')}`);
   const input = submitted && typeof submitted === 'object' && !Array.isArray(submitted) ? submitted as Record<string, unknown> : null;
   const category = input && isMaterialCategory(input.category) ? input.category : null;
+  // The type alone, left empty: the person went back to choose another, which is not a mistake to point out.
+  const reopened = input !== null && Object.keys(input).length === 1 && input.category === '';
   const intro = { type: 'SUMMARY' as const, id: 'material-spec-input', title: 'Record a material', body: 'Nothing has been recorded yet. Enter what you know, then review it before it is saved.', tone: 'DEFAULT' as const, actions: [] };
   const typeFields = materialEditorFields(null, roomList, { mode: 'type' });
   if (!input || !category) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'MATERIAL_SPEC_INPUT_REQUIRED', contextVersion, parameters: { sourceExecutionId },
       blocks: [intro],
-      captureRequests: [materialEditorRequest(contextVersion, typeFields, { category: '' }, { step: 'type', ...(input ? { errors: { category: 'Choose a type.' } } : {}) })], suggestions: [],
+      captureRequests: [materialEditorRequest(contextVersion, typeFields, { category: '' }, { step: 'type', ...(input && !reopened ? { errors: { category: 'Choose a type.' } } : {}) })], suggestions: [],
     };
   }
   const fields = materialEditorFields(category, roomList, { mode: 'add' });

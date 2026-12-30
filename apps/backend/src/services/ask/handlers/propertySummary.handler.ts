@@ -166,7 +166,7 @@ export function recordOverviewLines(input: { percent: number | null; counts: Rea
   const records = known.reduce((sum, value) => sum + value, 0);
   const areas = known.filter((value) => value > 0).length;
   const holds = `${records} ${records === 1 ? 'record' : 'records'} across ${areas} ${areas === 1 ? 'area' : 'areas'}`;
-  const headline = input.percent == null ? `Your home record holds ${holds}.` : `Your home record is ${input.percent}% complete and holds ${holds}.`;
+  const headline = input.percent == null ? `Your home record holds ${holds}.` : `Your home record holds ${holds}, and ${input.percent}% of your home’s details are filled in.`;
   const attention = [
     input.pendingDetails > 0 ? `${input.pendingDetails} home detail${input.pendingDetails === 1 ? '' : 's'} ${input.pendingDetails === 1 ? 'needs' : 'need'} review` : null,
     input.documentsNeedingReview > 0 ? `${input.documentsNeedingReview} document${input.documentsNeedingReview === 1 ? '' : 's'} ${input.documentsNeedingReview === 1 ? 'is' : 'are'} waiting for review` : null,
@@ -295,7 +295,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
 
   const completenessBody = context
     ? percent === 100 && pendingDetailCount === 0
-      ? 'No pending property details were identified. What is recorded is complete and current.'
+      ? `No pending property details were identified. What is recorded is complete and current.${documents?.needsReviewCount ? ` This counts property details only: ${documents.needsReviewCount} document${documents.needsReviewCount === 1 ? ' is' : 's are'} still waiting for review.` : ''}`
       : `${completenessCounts.missing} missing, ${completenessCounts.conflicted} conflicted, and ${completenessCounts.stale} stale detail${pendingDetailCount === 1 ? '' : 's'} were found across ${incompleteScopes.length} area${incompleteScopes.length === 1 ? '' : 's'}. ${captureRequests.length ? 'The highest-priority detail is ready to answer below.' : 'Open the property record to review the affected areas.'}`
     : 'Property Context details are temporarily unavailable, so Ask cannot reliably determine which details are pending.';
   const vagueOverview = !roomFocus && !completenessFocus && !completeRecordFocus;

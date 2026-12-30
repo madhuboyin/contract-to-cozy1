@@ -11,3 +11,4 @@ jest.mock('expo-notifications', () => ({
 jest.mock('expo-router', () => ({
   router: { push() {}, replace() {}, back() {}, navigate() {}, dismissTo() {} }, usePathname: () => '/ask', useFocusEffect: effect => require('react').useEffect(effect, [effect]), Redirect: () => null, Stack: () => null, Link: () => null,
 }));
+jest.mock('react-native-webview', () => ({ WebView: props => require('react').createElement(require('react-native').View, props) }));

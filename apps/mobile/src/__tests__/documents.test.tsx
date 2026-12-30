@@ -9,6 +9,9 @@ const mockApi = {
 jest.mock('../services', () => ({ api: mockApi }));
 jest.mock('../config', () => ({ ...jest.requireActual('../config'), WEB_URL: 'https://app.example.test' }));
 
+const mockMedia = { fetch: jest.fn(), remove: jest.fn(async () => undefined) };
+jest.mock('../media/nativeMedia', () => ({ nativeMedia: mockMedia }));
+
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { Thread } = require('../ask/Thread');
 const { decodeExecution } = require('../ask/decode');
@@ -28,6 +31,7 @@ let openURL: jest.SpyInstance;
 let share: jest.SpyInstance;
 beforeEach(() => {
   for (const group of Object.values(mockApi)) for (const fn of Object.values(group)) (fn as jest.Mock).mockClear();
+  mockMedia.fetch.mockReset().mockRejectedValue(new Error('offline')); mockMedia.remove.mockClear();
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never);
 });
@@ -41,7 +45,7 @@ const show = async (raw: unknown) => {
   return { answer, onAsk };
 };
 
-test('a Home Record row opens its current record inline and opens its file in the phone’s viewer', async () => {
+test('a Home Record row opens its current record inline, and a file the app could not fetch goes to the phone’s viewer', async () => {
   mockApi.homeRecords.get.mockResolvedValue(record());
   await show(fixtures.documentLookup);
   await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
@@ -126,4 +130,32 @@ test('a download that is not ready says so and opens nothing', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Download the PDF' }));
   expect(screen.getByText('The download is not ready. Ask again for the current state.')).toBeTruthy();
   expect(openURL).not.toHaveBeenCalled();
+});
+
+test('a PDF is read inside the app from a private copy that goes away afterwards', async () => {
+  mockApi.homeRecords.get.mockResolvedValue(record());
+  mockMedia.fetch.mockResolvedValue('file:///cache/Previews/1/document.pdf');
+  await show(fixtures.documentLookup);
+  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open the file' }));
+  const viewer = await screen.findByTestId('file-preview');
+  expect(mockMedia.fetch).toHaveBeenCalledWith('https://files.test/signed', 'document.pdf');
+  expect(viewer.props).toMatchObject({ source: { uri: 'file:///cache/Previews/1/document.pdf' }, javaScriptEnabled: false });
+  expect(viewer.props.onShouldStartLoadWithRequest({ url: 'https://elsewhere.test' })).toBe(false);
+  expect(openURL).not.toHaveBeenCalled();
+  expect(mockApi.homeRecords.registerDownload).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Share or save' }));
+  expect(share).toHaveBeenCalledWith({ url: 'file:///cache/Previews/1/document.pdf' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByTestId('file-preview')).toBeNull();
+  expect(mockMedia.remove).toHaveBeenCalledWith('file:///cache/Previews/1/document.pdf');
+});
+
+test('a kind the app cannot show goes to the phone’s viewer without being copied', async () => {
+  mockApi.homeRecords.get.mockResolvedValue(record({ currentVersion: { ...record().currentVersion, mimeType: 'text/csv', originalFileName: 'costs.csv' } }));
+  await show(fixtures.documentLookup);
+  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open the file' }));
+  expect(mockMedia.fetch).not.toHaveBeenCalled();
+  expect(openURL).toHaveBeenCalledWith('https://files.test/signed');
 });
