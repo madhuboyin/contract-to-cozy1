@@ -6,6 +6,10 @@ const NOTHING_NEW = new Set(['unknown', 'ok', 'home item', 'action center']);
 /** Some facts arrive as lower-case codes ("hvac", "urgent priority"). */
 const worded = (fact: string) => (fact === 'hvac' ? 'HVAC' : readable(fact));
 
+/** A day that has gone by and still matters. */
+export const isLate = (fact: string) => /^(?:was due|overdue|expired)\b/i.test(fact);
+const isDue = (fact: string) => isLate(fact) || /^(?:due|expires|renews)\b.*\d/i.test(fact);
+
 /** The short timing and cost labels some lists carry repeat facts in `meta` in other words: say each one once. */
 export function rowDetails(item: GroupedListItem, near: string[] = []): string[] {
   const short = (fact: string) => fact
@@ -18,7 +22,13 @@ export function rowDetails(item: GroupedListItem, near: string[] = []): string[]
   // "Overdue" beside "Was due Aug 26" says it twice.
   const said = status === 'Overdue' && item.timingLabel?.startsWith('Was due');
   const seen = new Set([item.title, item.description, ...near].map(t => (t ?? '').trim().toLowerCase()));
-  return [said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact))).map(worded)].filter((fact): fact is string => {
+  // "Next: Start or schedule this" is the row's own button.
+  const next = new Set((item.actions ?? []).map(a => `next: ${a.label.toLowerCase()}`));
+  const facts = item.meta.filter(fact => !labels.includes(short(fact)) && !next.has(fact.toLowerCase())).map(worded);
+  // When something is due comes before what kind of thing it is.
+  const due = labels.some(isDue) ? [] : facts.filter(isDue);
+  const late = status === 'Overdue' && due.some(isLate);
+  return [...due, said || late ? null : status, ...labels, ...facts.filter(fact => !due.includes(fact))].filter((fact): fact is string => {
     const key = fact?.trim().toLowerCase();
     // "Unknown" says nothing a person can use, and the list around the row already says where it is.
     if (!key || NOTHING_NEW.has(key) || seen.has(key)) return false;

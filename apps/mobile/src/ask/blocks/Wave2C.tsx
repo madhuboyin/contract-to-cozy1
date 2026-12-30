@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Icon } from '../../ui/Icon';
 import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { barsFor } from '../figures';
+import { FigureBar } from './Bars';
 import { Actions, Card, Fact, Heading, ItemActions, Points, type Block, type BlockProps } from './Blocks';
 import {
   CHART, RATE_HISTORY_CHART_ID, RATE_VIEWS, SCENARIO_DIRECTION, chartFormat, chartGeometry, chartSummary, codeText, collectionNote,
@@ -32,6 +34,8 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
   });
   const measures = block.options.length > 1 ? labels.filter(l => valuesOf(l).length > 1) : [];
   const shown = all ? measures : measures.slice(0, MEASURES_SHOWN);
+  // One measure is drawn: the first that every option has a plain amount for.
+  const drawn = measures.find(label => valuesOf(label).length === block.options.length && barsFor(valuesOf(label).map(v => v.attribute.value)));
   return (
     <View style={styles.comparison} accessibilityLabel={`${block.title}, ${block.options.length} options`}>
       <Card theme={theme}>
@@ -39,14 +43,16 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
         {block.description ? <Intro text={block.description} /> : null}
         {shown.map(label => {
           const values = valuesOf(label);
+          const chart = label === drawn ? barsFor(values.map(v => v.attribute.value)) : null;
           if (values.every(v => isBlank(v.attribute.value) && v.attribute.value === values[0].attribute.value)) {
             return <View key={label} style={[styles.measure, { borderColor: theme.border }]}><Fact row theme={theme} label={label} value={values[0].attribute.value} /></View>;
           }
           return (
             <View key={label} style={[styles.measure, { borderColor: theme.border }]}>
               <Text style={[styles.small, styles.bold, { color: theme.muted }]}>{label}</Text>
-              {values.map(({ option, attribute }) => (
-                <View key={option.id} accessible accessibilityLabel={`${option.label}, ${attribute.label}: ${attribute.value}${attribute.leading ? ', leads' : ''}`}
+              {values.map(({ option, attribute }, i) => (
+                <View key={option.id} style={styles.gapSmall}>
+                <View accessible accessibilityLabel={`${option.label}, ${attribute.label}: ${attribute.value}${attribute.leading ? ', leads' : ''}`}
                   style={[styles.against, attribute.leading && { backgroundColor: theme.subtle }]}>
                   <Text style={[styles.body, styles.againstName, attribute.leading && styles.bold, { color: theme.text }]}>{option.label}</Text>
                   <View style={styles.againstValue}>
@@ -54,6 +60,8 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
                     <Text style={[styles.body, !isBlank(attribute.value) && styles.bold, styles.shrink,
                       { color: attribute.leading ? theme.positive : isBlank(attribute.value) ? theme.muted : toneOr(theme, attribute.tone, theme.text) }]}>{attribute.value}</Text>
                   </View>
+                </View>
+                {chart ? <FigureBar bar={chart.bars[i]} zero={chart.zero} /> : null}
                 </View>
               ))}
             </View>

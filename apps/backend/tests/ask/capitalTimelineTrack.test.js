@@ -25,7 +25,7 @@ const win = (id, overrides = {}) => ({
 test('each window sits at its start month, with its whole window, cost range and confidence as facts, and its category for the legend', () => {
   const block = capitalTimelineBlock([win('a'), win('b', { category: 'WATER_HEATER', inventoryItem: null, estimatedCostMinCents: null, confidence: 'LOW', windowStart: '2026-11-02T12:00:00.000Z' })], 2);
   assert.equal(block.id, 'capital-timeline-table');
-  assert.equal(block.title, 'Upcoming capital windows');
+  assert.equal(block.title, 'Big replacements coming up in your capital plan');
   const [roof, heater] = block.items;
   assert.deepEqual([roof.label, roof.date, roof.datePrecision, roof.status, roof.category], ['Asphalt shingle roof', '2027-03', 'MONTH', 'Medium confidence', { id: 'ROOF', label: 'Roof' }]);
   assert.deepEqual(roof.meta, ['Window Mar 15, 2027–Mar 14, 2029', 'Estimated $12,000–$18,000']);

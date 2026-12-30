@@ -70,9 +70,11 @@ export function tableShape(table: Of<'TABLE'>): TableShape {
   const [, ...rest] = table.columns;
   const cells = (key: string) => table.rows.map(r => r.values[key]?.trim()).filter((v): v is string => Boolean(v));
   const amounts = rest.filter(c => { const v = cells(c.key); return v.length > 0 && v.filter(x => MONEY.test(x)).length * 2 >= v.length; });
-  const money = amounts.length === 1 ? amounts[0].key : null;
+  // Monthly beside yearly is one figure said twice: the year's is the one to read down.
+  const yearly = amounts.length === 2 && amounts.some(c => /\bmonth/i.test(c.label)) ? amounts.find(c => /\b(?:annual|year)/i.test(c.label)) : undefined;
+  const money = amounts.length === 1 ? amounts[0].key : yearly?.key ?? null;
   const share: Record<string, number> = {};
-  if (money && table.rows.length <= 6) {
+  if (money && table.rows.length <= 12) {
     const figures = table.rows.flatMap(r => { const v = r.values[money]?.trim() ?? ''; return /^\$[\d,]+(\.\d+)?$/.test(v) ? [[r.id, Number(v.replace(/[$,]/g, ''))] as const] : []; });
     const top = Math.max(0, ...figures.map(([, n]) => n));
     if (figures.length > 1 && top > 0) for (const [id, n] of figures) share[id] = n / top;

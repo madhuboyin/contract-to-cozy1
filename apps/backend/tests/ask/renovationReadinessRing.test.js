@@ -102,7 +102,7 @@ test('the renovation readiness answer, with a case and without one, links to no 
   assert.deepEqual(none.blocks[0].actions, []);
   assert.match(none.blocks[0].body, /A contributor or owner can start a renovation case/);
   assert.equal(none.blocks[0].supportLine, 'Readiness cannot be checked until the planned work is described.');
-  assert.deepEqual(none.blocks[0].bullets.map((bullet) => bullet.label), ['Why it is unavailable', 'Permit Tracker', 'Next step']);
+  assert.deepEqual(none.blocks[0].bullets.map((bullet) => bullet.label), ['Why it is unavailable', 'Permits on file', 'Next step']);
   assert.match(none.blocks[0].bullets[1].body, /2 permit records and 0 unresolved flags/);
   AskPresentationBlockSchema.parse(none.blocks[0]);
   assert.equal(JSON.stringify(none).includes('/dashboard/'), false);

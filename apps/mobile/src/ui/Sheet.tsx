@@ -86,7 +86,7 @@ export function Sheet({ sheet, label, page, children }: {
               <View style={[styles.grabber, { backgroundColor: theme.control }]} />
             </Pressable>
           </View>
-          <ScrollView key={page} bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
+          <ScrollView key={page} bounces={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
         </Animated.View>
       </View>
     </Modal>

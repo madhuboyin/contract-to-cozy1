@@ -791,3 +791,16 @@ Server fixes are in FRD 1.638. In the app only:
 - "100% complete" reads "Home details 100% filled in": items can still be missing dates.
 
 Not yet seen on a phone.
+
+### Charts, dates and long lists (2026-12-30)
+
+Server wording is in FRD 1.639. In the app only:
+
+- **Budget** (`ask/blocks/Bars.tsx`): what to set aside, the year as columns (tap a month, or show the numbers), and what it goes on as bars. A month whose amount can't be read leaves the plain numbers, never a chart with a gap.
+- **Running costs** compare by the yearly amount. **Sell, keep or rent** draws the first measure every option has a plain amount for; losses go left of zero and stay signed.
+- **Rows** start with when something is due; "Was due", "Overdue" and "Expired" are red and bold. "Next: ..." is dropped when it is the row's own button.
+- **More than 8 choices** (`ask/ChoiceField.tsx`) are one field that opens a searchable list.
+- **Dates** (`ui/dateShortcuts.ts`): Today and Yesterday, Tomorrow and In a week, or In a year, going by the question. Dates the form refuses are not offered.
+- **Scan instead** is the first thing in the forms that add an appliance, warranty, insurance policy or expense. What was typed is kept.
+
+Not yet seen on a phone.

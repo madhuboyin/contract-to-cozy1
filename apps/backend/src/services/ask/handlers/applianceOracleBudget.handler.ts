@@ -106,7 +106,7 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
   if (report === 'PRIMARY_OWNER_ONLY') {
     return {
       status: 'BLOCKED', reasonCode: 'APPLIANCE_ORACLE_PRIMARY_OWNER_ONLY',
-      blocks: [{ type: 'SUMMARY', id: 'appliance-oracle-summary', title: 'Only the home\'s primary owner can see the appliance oracle', body: 'Appliance Oracle is kept for the home\'s primary account holder, so it can\'t be shown here.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'appliance-oracle-summary', title: 'Only the home\'s primary owner can see appliance failure risk', body: 'Failure risk is kept for the home\'s primary account holder, so it can\'t be shown here.', tone: 'CAUTION', actions: [] }],
       suggestions: [],
     };
   }
@@ -152,7 +152,7 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
     const sections = [{ items: shownPredictions }, { items: shownMissing }];
     return ({
     type: 'LIFESPAN', id: 'appliance-oracle-items', title: 'Appliance lifespans',
-    description: 'Each bar shows the appliance\'s age against its typical life. The label is the Appliance Oracle\'s own failure-risk level.',
+    description: 'Each bar shows the appliance\'s age against its typical life. The label is the appliance\'s own failure-risk level.',
     basis: 'An estimate from each appliance\'s purchase date and a typical lifespan for its type, not an inspection.',
     items: shownPredictions.map((prediction, index) => oracleLifespanItem(prediction, index)),
     missingAge: shownMissing.map((item) => ({
@@ -176,8 +176,8 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
         body: filter
           ? (isLegacyCostRiskFilter(filter) ? `No high- or critical-risk appliance has an estimated replacement cost over ${wholeDollars((filter.replacementCostOverCents as number) / 100)}.` : `No appliance has ${applianceFilterParts(filter).join(' and ')}.`)
           : skipped
-          ? 'Appliance Oracle estimates failure risk from each appliance\'s age. Add a purchase date below to include an appliance.'
-          : 'Appliance Oracle estimates failure risk from each appliance\'s age. Add appliances with their purchase date to the inventory to see it.',
+          ? 'Failure risk is estimated from each appliance\'s age. Add a purchase date below to include an appliance.'
+          : 'Failure risk is estimated from each appliance\'s age. Add appliances with their purchase date to the inventory to see it.',
         tone: 'DEFAULT', actions: [],
       }, ...(missing.length ? [lifespan([])] : []), ...(skippedBlock ? [skippedBlock] : []), boundary],
       suggestions: [],

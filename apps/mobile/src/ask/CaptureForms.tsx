@@ -9,6 +9,9 @@ import {
   needsSensitiveConsent, saveLabelOf,
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
+import { useOpenIntake } from '../intake/IntakeContext';
+import type { IntakeKind } from '../intake/useIntake';
+import { ChoiceField, CHOICES_ON_PAGE } from './ChoiceField';
 import { DateField, dateWords, type DateGrain } from '../ui/DateField';
 import { isNews } from './answerLayout';
 import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
@@ -35,20 +38,43 @@ export interface CaptureCardProps {
 /** A question with a short answer stays in the conversation; anything longer gets the screen to itself. */
 export function wantsSheet(form: CaptureForm): boolean {
   if (form.kind !== 'fields') return true;
-  if (form.fields.length !== 1) return form.fields.length > 1;
-  const s = form.fields[0].inputSchema;
-  return 'options' in s && Array.isArray(s.options) && s.options.length > 8;
+  return form.fields.length > 1;
 }
+
+const SCANS: Record<string, { kind: IntakeKind; label: string; hint: string }> = {
+  INVENTORY_ITEM_CREATE_INPUTS: { kind: 'APPLIANCE_LABEL', label: 'Scan its label instead', hint: 'Reads the brand, model and serial number from a photo.' },
+  INVENTORY_ITEM_SELECT_OR_CREATE: { kind: 'APPLIANCE_LABEL', label: 'Scan its label instead', hint: 'Reads the brand, model and serial number from a photo.' },
+  WARRANTY_SELECT_OR_CREATE: { kind: 'WARRANTY', label: 'Scan the warranty instead', hint: 'Reads the provider and dates from a photo or PDF.' },
+  INSURANCE_POLICY_SELECT_OR_CREATE: { kind: 'INSURANCE_POLICY', label: 'Scan the policy instead', hint: 'Reads the company, number and dates from a photo or PDF.' },
+  INSURANCE_POLICY_INPUTS: { kind: 'INSURANCE_POLICY', label: 'Scan the policy instead', hint: 'Reads the company, number and dates from a photo or PDF.' },
+  OWNERSHIP_COST_EXPENSE_INPUTS: { kind: 'RECEIPT', label: 'Scan a receipt instead', hint: 'Reads what was paid, how much and when from a photo or PDF.' },
+};
+/** What could be photographed instead of typed. A scan always adds something new, so a form that changes a record offers none. */
+export const scanFor = (form: CaptureForm) => (form.kind === 'editor' || /^(?:change|edit|correct|update)\b/i.test(form.request.title) ? null : SCANS[form.request.captureKey] ?? null);
 
 /** iOS drops a sheet that opens while another screen is still leaving. */
 const OPEN_AFTER = 400;
 
 /** A form on the page, or in its sheet with a card that says it is waiting. What was typed is kept while the sheet is away. */
-function Shell({ sheet, title, eyebrow, touched, busy, onAct, footer, status, theme, children }: {
+function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, children }: {
   sheet?: CaptureCardProps['sheet']; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
-  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode;
+  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>;
 }) {
   const [open, setOpen] = useState(false);
+  const openIntake = useOpenIntake();
+  const leaving = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (leaving.current) clearTimeout(leaving.current); }, []);
+  const scanInstead = () => {
+    setOpen(false);
+    // The form has to be gone first; what was typed stays with its card.
+    leaving.current = setTimeout(() => openIntake?.(scan!.kind), open ? OPEN_AFTER : 0);
+  };
+  const scanner = scan && openIntake ? (
+    <View style={styles.gap}>
+      <Btn theme={theme} label={scan.label} hint={scan.hint} disabled={busy} onPress={scanInstead} />
+      <Text style={[styles.note, { color: theme.muted }]}>{scan.hint}</Text>
+    </View>
+  ) : null;
   const auto = useRef(sheet === 'open');
   useEffect(() => {
     if (!auto.current) return;
@@ -60,6 +86,7 @@ function Shell({ sheet, title, eyebrow, touched, busy, onAct, footer, status, th
       <Panel theme={theme} label={title}>
         {eyebrow ? <Text style={[styles.eyebrow, { color: theme.brand }]}>{eyebrow}</Text> : null}
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
+        {scanner}
         {children}
         {status}
         <View style={styles.finish}>{footer}</View>
@@ -85,7 +112,7 @@ function Shell({ sheet, title, eyebrow, touched, busy, onAct, footer, status, th
           </View>
         </Panel>
       )}
-      <FormSheet visible={open} title={title} onCancel={cancel} onAside={() => setOpen(false)} footer={<>{status}{footer}</>}>{children}</FormSheet>
+      <FormSheet visible={open} title={title} onCancel={cancel} onAside={() => setOpen(false)} footer={<>{status}{footer}</>}>{scanner}{children}</FormSheet>
     </>
   );
 }
@@ -127,8 +154,8 @@ const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MON
 /** Some server forms ask for a day as text and say how to type it; the calendar writes it that way. */
 const TYPED_DAY = /^Use YYYY-MM-DD\.?$/i;
 
-function ApproxDate({ label, value, precisions, onChange, theme, disabled }: {
-  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean;
+function ApproxDate({ label, value, precisions, onChange, theme, disabled, past }: {
+  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean;
 }) {
   return (
     <View style={styles.gap}>
@@ -141,13 +168,13 @@ function ApproxDate({ label, value, precisions, onChange, theme, disabled }: {
         </View>
       ) : null}
       {value.precision === 'UNKNOWN' ? (
-        <Text style={[styles.small, { color: theme.muted }]}>We’ll keep the date unknown and avoid inventing precision.</Text>
+        <Text style={[styles.small, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
       ) : (
         <View style={styles.gap}>
-          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} grain={GRAIN[value.precision]}
+          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} past={past} grain={GRAIN[value.precision]}
             onChange={v => onChange({ ...value, value: v })} />
           {value.precision === 'RANGE' ? (
-            <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} onChange={v => onChange({ ...value, rangeEnd: v })} />
+            <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} past={past} onChange={v => onChange({ ...value, rangeEnd: v })} />
           ) : null}
         </View>
       )}
@@ -251,7 +278,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       );
       break;
     case 'SINGLE_SELECT':
-      control = (
+      control = s.options.length > CHOICES_ON_PAGE ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
           {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => onChange(o.value)} />)}
         </View>
@@ -261,15 +288,14 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'DOCUMENT_MULTI_SELECT': {
       const current = Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
       const choices = [...s.options, ...uploaded.filter(u => !s.options.some(o => o.value === u.value))];
+      const toggle = (v: string) => onChange(current.includes(v) ? current.filter(c => c !== v) : [...current, v].slice(0, s.maxItems));
       control = (
         <View style={styles.gap}>
-          <View accessibilityLabel={field.label} style={styles.options}>
-            {choices.map(o => {
-              const selected = current.includes(o.value);
-              return <Choice key={o.value} multiple theme={theme} label={o.label} selected={selected} disabled={disabled}
-                onPress={() => onChange(selected ? current.filter(v => v !== o.value) : [...current, o.value].slice(0, s.maxItems))} />;
-            })}
-          </View>
+          {choices.length > CHOICES_ON_PAGE ? <ChoiceField multiple max={s.maxItems} label={field.label} options={choices} chosen={current} disabled={disabled} onToggle={toggle} /> : (
+            <View accessibilityLabel={field.label} style={styles.options}>
+              {choices.map(o => <Choice key={o.value} multiple theme={theme} label={o.label} selected={current.includes(o.value)} disabled={disabled} onPress={() => toggle(o.value)} />)}
+            </View>
+          )}
           {s.type === 'DOCUMENT_MULTI_SELECT' ? (
             <DocumentUpload theme={theme} field={field as DocumentField} values={values} current={current} disabled={disabled}
               onBusy={onBusy} onChange={onChange} onUploaded={option => setUploaded(list => [...list.filter(u => u.value !== option.value), option])} />
@@ -308,7 +334,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'APPROXIMATE_DATE': {
       const allowed = (s.allowedPrecisions ?? DATE_PRECISIONS.map(p => p.value)).filter(p => allowNotSure || p !== 'UNKNOWN');
       const current = value && typeof value === 'object' && !Array.isArray(value) ? value as ApproximateDate : { precision: allowed[0] ?? 'EXACT_DATE' };
-      control = <ApproxDate theme={theme} label={field.label} value={current} precisions={allowed} onChange={onChange} disabled={disabled} />;
+      control = <ApproxDate theme={theme} label={field.label} value={current} precisions={allowed} onChange={onChange} disabled={disabled} past={s.allowFuture === false} />;
       break;
     }
   }
@@ -371,7 +397,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Shell sheet={sheet} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
+    <Shell sheet={sheet} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
       status={<>
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
@@ -419,6 +445,7 @@ function EditorFieldControl({ field, value, onChange, theme, disabled }: {
 }) {
   if (field.kind === 'SELECT') {
     const choices = [...(field.emptyLabel ? [{ label: field.emptyLabel, value: '' }] : []), ...(field.options ?? [])];
+    if (choices.length > CHOICES_ON_PAGE) return <ChoiceField label={field.label} options={choices} chosen={[value]} disabled={disabled} onToggle={onChange} />;
     return (
       <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
         {choices.map(o => <Choice key={o.value || 'empty'} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => onChange(o.value)} />)}

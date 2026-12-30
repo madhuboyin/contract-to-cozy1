@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { dateShortcuts } from './dateShortcuts';
 import { haptics } from './haptics';
 import { Icon } from './Icon';
 import { Sheet, useSheet } from './Sheet';
@@ -30,8 +31,10 @@ export function monthWeeks(year: number, month: number): Array<Array<number | nu
 }
 
 /** A date chosen from a calendar and kept as YYYY-MM-DD (or YYYY-MM, YYYY), which is what the server reads. */
-export function DateField({ label, value, onChange, grain = 'DAY', disabled }: {
+export function DateField({ label, value, onChange, grain = 'DAY', disabled, past }: {
   label: string; value: string; onChange(value: string): void; grain?: DateGrain; disabled?: boolean;
+  /** The form takes no day later than today. */
+  past?: boolean;
 }) {
   const theme = useTheme();
   const sheet = useSheet();
@@ -72,6 +75,16 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled }: {
       </Pressable>
       <Sheet sheet={sheet} label={label}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{label}</Text>
+        {grain === 'DAY' ? (
+          <View style={styles.shortcuts}>
+            {dateShortcuts(label, past, now).map(s => (
+              <Pressable key={s.label} accessibilityRole="button" accessibilityLabel={`${s.label}, ${dateWords(s.value)}`} onPress={() => choose(s.value)}
+                style={({ pressed }) => [styles.shortcut, { backgroundColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}>
+                <Text style={[styles.shortcutText, { color: theme.onTint }]}>{s.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.head}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Earlier ${unit}`} onPress={() => step(-1)} style={[styles.arrow, { backgroundColor: theme.subtle }]}><Icon name="back" size={18} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={level === 'YEAR' ? title : `${title}, change ${level === 'DAY' ? 'month and year' : 'year'}`} disabled={level === 'YEAR'}
@@ -117,6 +130,9 @@ const styles = StyleSheet.create({
   field: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexGrow: 1 },
   value: { flex: 1, fontSize: 16, lineHeight: 22 },
   title: { ...HEADING, fontSize: 20, lineHeight: 27 },
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  shortcut: { minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, justifyContent: 'center' },
+  shortcutText: { fontSize: 15, fontWeight: '600' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   arrow: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
   period: { flex: 1, minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },

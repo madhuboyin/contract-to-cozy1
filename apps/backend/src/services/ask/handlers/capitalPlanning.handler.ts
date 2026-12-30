@@ -72,7 +72,7 @@ export function capitalTimelineBlock(
     return `${parts.year}-${parts.month}`;
   };
   return {
-    type: 'TIMELINE', id: 'capital-timeline-table', title: 'Upcoming capital windows', actions: [],
+    type: 'TIMELINE', id: 'capital-timeline-table', title: 'Big replacements coming up in your capital plan', actions: [],
     description: `Windows and ranges come from the Home Capital Timeline; they are not failure dates or vendor quotes. Each sits at the start of its window.${totalCount > upcoming.length ? ` Showing the ${upcoming.length} soonest of ${totalCount} windows.` : ''}`,
     items: upcoming.map((item) => ({
       id: item.id,
@@ -460,11 +460,11 @@ async function renovationPermitReadinessResult(propertyId: string, message: stri
     parameters: { answerTrustEvidence: { schemaVersion: '1.0', sources: [completedAskAuthoritativeSourceEvidence('RENOVATION_PERMIT_READINESS')] } },
     blocks: [{
       type: 'SUMMARY', id: 'renovation-readiness-empty', title: 'No active renovation case is recorded',
-      body: `No active renovation case is recorded, so readiness cannot be checked. The Permit Tracker currently shows ${permitSummary.totalPermits} permit record${permitSummary.totalPermits === 1 ? '' : 's'} and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'}, but those records cannot establish the scope of new work. ${canStart ? 'Start a renovation case to describe the work, then check its readiness.' : 'A contributor or owner can start a renovation case.'}`,
+      body: `No active renovation case is recorded, so readiness cannot be checked. Your home record has ${permitSummary.totalPermits} permit record${permitSummary.totalPermits === 1 ? '' : 's'} and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'}, but those do not describe the new work. ${canStart ? 'Start a renovation case to describe the work, then check its readiness.' : 'A contributor or owner can start a renovation case.'}`,
       headline: 'No active renovation case is recorded', supportLine: 'Readiness cannot be checked until the planned work is described.',
       bullets: [
         { label: 'Why it is unavailable', body: 'No renovation scope is recorded for this home.' },
-        { label: 'Permit Tracker', body: `${permitSummary.totalPermits} permit record${permitSummary.totalPermits === 1 ? '' : 's'} and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'} are on file, but they do not define the new work.` },
+        { label: 'Permits on file', body: `${permitSummary.totalPermits} permit record${permitSummary.totalPermits === 1 ? '' : 's'} and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'} are on file, but they do not define the new work.` },
         { label: 'Next step', body: canStart ? 'Start a renovation case to describe the work, then check its readiness.' : 'A contributor or owner can start a renovation case.' },
       ],
       tone: 'CAUTION', actions: canStart ? [{ id: RENOVATION_CASE_START_ACTION_ID, label: 'Start a renovation case', interactionType: 'START_WORKFLOW' as const, message: RENOVATION_CASE_START_MESSAGE, operationId: 'RENOVATION_CASE_START' as const, style: 'PRIMARY' as const }, reviewPastWorkAction()] : [],
@@ -496,7 +496,7 @@ async function renovationPermitReadinessResult(propertyId: string, message: stri
   const items: any[] = readiness.items ?? [];
   const blockers = items.filter((item) => item.isBlocking && item.status !== 'SATISFIED');
   const open = items.filter((item) => item.status !== 'SATISFIED');
-  const blocks: AskPresentationBlock[] = [{ type: 'SUMMARY', id: 'renovation-readiness-summary', title: summary.state === 'READY' ? `${selected.name} is recorded as ready to start` : summary.state === 'NOT_EVALUATED' ? `${selected.name} needs a current readiness evaluation` : `${blockers.length} blocking item${blockers.length === 1 ? '' : 's'} remain for ${selected.name}`, body: `Stage: ${renovationLifecycleLabel(selected.lifecycle)}. ${summary.disclaimer ?? 'This organizes project records and does not establish legal compliance.'} Permit Tracker: ${permitSummary.activePermits} active permit${permitSummary.activePermits === 1 ? '' : 's'}, ${permitSummary.finaledPermits} finaled, and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'}.`, tone: summary.state === 'READY' && permitSummary.openFlags === 0 ? 'DEFAULT' : 'CAUTION',
+  const blocks: AskPresentationBlock[] = [{ type: 'SUMMARY', id: 'renovation-readiness-summary', title: summary.state === 'READY' ? `${selected.name} is recorded as ready to start` : summary.state === 'NOT_EVALUATED' ? `${selected.name} needs a current readiness evaluation` : `${blockers.length} blocking item${blockers.length === 1 ? '' : 's'} remain for ${selected.name}`, body: `Stage: ${renovationLifecycleLabel(selected.lifecycle)}. ${summary.state === 'NOT_EVALUATED' && summary.disclaimer && !/legal compliance/.test(summary.disclaimer) ? summary.disclaimer : 'This renovation readiness check uses your project records and does not establish legal compliance.'} Permits: ${permitSummary.activePermits} active permit${permitSummary.activePermits === 1 ? '' : 's'}, ${permitSummary.finaledPermits} finaled, and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'}.`, tone: summary.state === 'READY' && permitSummary.openFlags === 0 ? 'DEFAULT' : 'CAUTION',
     // FRD v1.324: re-evaluating readiness is a contributor's step on the case.
     actions: canStart ? [{
       id: READINESS_COMMAND_ACTIONS.REFRESH, label: summary.state === 'NOT_EVALUATED' ? 'Run the readiness check' : 'Refresh readiness', interactionType: 'START_WORKFLOW' as const,

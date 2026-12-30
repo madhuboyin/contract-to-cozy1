@@ -85,7 +85,7 @@ export function pastHazardExposureFromView(view: PastHazardView, propertyId: str
     });
   }
   blocks.push({
-    type: 'BOUNDARY', id: 'past-hazard-boundary', title: 'Records of exposure, not proof of damage',
+    type: 'BOUNDARY', id: 'past-hazard-boundary', title: 'A hazard nearby is not proof of damage',
     body: "A hazard record matched to this home's geography is not evidence that the home was damaged, and a missing record is not proof that nothing happened. An inspection is how to know the home's condition.",
     severity: 'INFO', suggestions: [],
   });
@@ -102,7 +102,7 @@ async function pastHazardExposureResult(propertyId: string, canChange: boolean):
   if (!isReviewedIntelligenceCoverageAvailable('HOME_RISK_REPLAY')) {
     return {
       status: 'UNAVAILABLE', reasonCode: 'REVIEWED_SOURCE_COVERAGE_REQUIRED',
-      blocks: [{ type: 'SUMMARY', id: 'past-hazard-unavailable', title: 'Home Risk Replay is not available yet', body: 'This view is unavailable until reviewed live hazard source coverage is configured. Nothing here means this home has no hazard history.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'past-hazard-unavailable', title: 'Past hazards are not available yet', body: 'This view is unavailable until reviewed live hazard source coverage is configured. Nothing here means this home has no hazard history.', tone: 'CAUTION', actions: [] }],
       suggestions: [],
     };
   }

@@ -28,8 +28,9 @@ import { Sheet, useSheet } from '../../ui/Sheet';
 import { DoneMark } from '../../ui/DoneMark';
 import { Tap } from '../../ui/Tap';
 import { SNOOZE_TASK_MESSAGE, useQuickMark } from '../quickAction';
-import { rowDetails, sharedDetails } from '../rowDetails';
+import { isLate, rowDetails, sharedDetails } from '../rowDetails';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { BudgetBlock } from './Bars';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
   ChangeSummaryList, DecisionProgressBlock, DecisionTraceBlock, MonitorBlock, OutcomeSummaryBlock, PreferenceReferenceBlock, ProactiveInsightBlock,
@@ -347,7 +348,7 @@ function Details({ item, near, lines }: { item: GroupedListItem; near?: string[]
   return (
     <Text numberOfLines={lines} style={[styles.small, { color: theme.muted }]}>
       {details.map((detail, i) => (
-        <Text key={detail} style={detail === toned ? [styles.bold, { color: toneColor(theme, item.tone) }] : null}>{i ? ' · ' : ''}{detail}</Text>
+        <Text key={detail} style={detail === toned ? [styles.bold, { color: toneColor(theme, item.tone) }] : isLate(detail) ? [styles.bold, { color: theme.critical }] : null}>{i ? ' · ' : ''}{detail}</Text>
       ))}
     </Text>
   );
@@ -600,6 +601,7 @@ function RoomGrid({ stacked, lead, children }: { stacked: boolean; lead?: ReactN
 export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
   if (block.id === FOCUSED_ACTION_ID) return <FocusedActionBlock block={block} said={said} {...props} />;
   if (block.id === GUIDANCE_JOURNEY_LIST_ID) return <JourneyListBlock block={block} {...props} />;
+  if (block.presentation?.pattern === 'BUDGET_BREAKDOWN') return <BudgetBlock block={block} {...props} />;
   return <GenericGroupedList block={block} {...props} />;
 }
 
