@@ -14,8 +14,8 @@ export interface PageDeps extends MediaDeps {
   keep(name: string, bytes: Uint8Array): Promise<string>;
 }
 
-/** Every page is kept in Home Records. In a conversation the server reads the first five pages of a scan, so it takes no more. */
-export const MAX_PAGES = { save: 10, share: 5 } as const;
+/** `read`: one photo, read for a form and let go. Every page is kept in Home Records. In a conversation the server reads the first five pages of a scan, so it takes no more. */
+export const MAX_PAGES = { save: 10, share: 5, read: 1 } as const;
 
 const SMALLEST = 0.12;
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));

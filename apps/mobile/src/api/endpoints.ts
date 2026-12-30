@@ -76,6 +76,9 @@ export interface ItemCardHistory { items: ItemCardEvent[]; more: number; next?: 
 export interface WhatIfOutcome { verdict: string; annualRepairRiskCents: number | null; breakEvenMonths: number | null }
 export interface WhatIfPreview { from: WhatIfOutcome; /** False when nothing is recorded and `from` is the model's own. */ recorded: boolean; /** Null while nothing differs from it. */ result: WhatIfOutcome | null }
 
+/** POST /api/ask/properties/:propertyId/intake-labels/read. Read and let go, never saved. */
+export interface LabelReading { brand: string | null; model: string | null; serialNo: string | null }
+
 /** GET /api/properties/:propertyId/inventory/items/:itemId/card (itemCard.service). A part that is null could not be read. */
 export interface ItemCard {
   id: string;
@@ -304,6 +307,9 @@ export function createEndpoints(http: Http) {
       /** Labels this person scanned that were read but neither added nor removed, oldest first. */
       labelsWaiting: async (propertyId: string) =>
         (await get<{ recordIds: string[] }>(`/api/ask/properties/${enc(propertyId)}/intake-labels/waiting`)).recordIds,
+      /** What a label says, for an item that is already in the home. Nothing is kept, so it is safe to ask again. */
+      readLabel: async (propertyId: string, form: UploadForm) =>
+        (await http.request<LabelReading>(`/api/ask/properties/${enc(propertyId)}/intake-labels/read`, { method: 'POST', form })).data,
       /** The home's rooms, to say which one a label is in before anything is read. */
       rooms: async (propertyId: string) =>
         (await get<{ rooms: Array<{ id: string; name: string }> }>(`/api/properties/${enc(propertyId)}/inventory/rooms`)).rooms,

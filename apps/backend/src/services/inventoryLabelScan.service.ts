@@ -26,6 +26,19 @@ function dedupeFields(fields: OcrField[]): OcrField[] {
   return Array.from(best.values());
 }
 
+/** The details of a label that belong to an item already in the home. */
+export interface LabelReading { brand: string | null; model: string | null; serialNo: string | null }
+
+/**
+ * Reads a label photo on this server and answers with what it says. Nothing is stored: no photo, no session, no draft. It fills in a form for an
+ * item that exists already, whose changes the person still reviews and confirms.
+ */
+export async function readLabelOnly(buffer: Buffer, extract: typeof extractLabelFieldsFromImage = extractLabelFieldsFromImage): Promise<LabelReading> {
+  const { fields } = await extract(buffer);
+  const said = new Map(dedupeFields(fields as OcrField[]).map((field) => [field.key, field.value?.trim() || null]));
+  return { brand: said.get('manufacturer') ?? null, model: said.get('modelNumber') ?? null, serialNo: said.get('serialNumber') ?? null };
+}
+
 /**
  * Reads an appliance or product label photo on this server (local OCR, no external model) into an OCR session and ONE draft inventory item.
  * The draft is not an inventory item: nothing canonical exists until the draft is confirmed, and a dismissed draft writes nothing. No image is stored here.

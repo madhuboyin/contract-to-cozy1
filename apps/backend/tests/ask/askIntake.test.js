@@ -456,3 +456,20 @@ test('labels read but not added are listed for the person who scanned them, by t
   prisma.propertyRecord = { findMany: async () => { throw new Error('nothing to look up'); } };
   assert.deepEqual(await intake.listAskIntakeLabelsWaiting(ctx), { recordIds: [] });
 });
+
+test('a label read for an item that exists already answers with what it says and stores nothing', async () => {
+  install();
+  const extract = async () => ({ provider: 't', rawText: '', confidenceByField: {}, fields: [
+    { key: 'manufacturer', value: 'LG', confidence: 0.4 }, { key: 'manufacturer', value: ' BOSCH ', confidence: 0.9 }, { key: 'serialNumber', value: 'FD123', confidence: 0.8 }, { key: 'upc', value: '012345678905', confidence: 0.9 },
+  ] });
+  assert.deepEqual(await labelScan.readLabelOnly(Buffer.from('x'), extract), { brand: 'BOSCH', model: null, serialNo: 'FD123' });
+  assert.deepEqual(calls, []);
+  const controller = require('../../src/controllers/askIntake.controller.ts');
+  const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+  await controller.postAskLabelReading({ file: { mimetype: 'application/pdf', buffer: Buffer.from('%PDF') } }, res, (error) => { throw error; });
+  assert.equal(res.code, 400);
+  assert.match(res.body.error.message, /photo/);
+  // The same role, size, content and malware checks as a file that is kept.
+  const line = fs.readFileSync(path.join(__dirname, '../../src/routes/ask.routes.ts'), 'utf8').split('\n').find((row) => row.includes("intake-labels/read'"));
+  for (const guard of ['intakeContributor', 'uploadRateLimiter', 'validateDocumentUpload', 'scanIntakeUpload']) assert.ok(line.includes(guard), guard);
+});

@@ -12,7 +12,7 @@ import { uploadRateLimiter } from '../middleware/rateLimiter.middleware';
 import { validateDocumentUpload } from '../utils/documentValidator.util';
 import { scanIntakeUpload } from '../services/contentScan.service';
 import { ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_MAX_BYTES } from '../services/ask/askIntake.contract';
-import { getAskIntakeConfigHandler, getAskIntakeHandler, getAskIntakeLabelsWaitingHandler, patchAskIntakeLabel, postAskIntakeAnalyze, postAskIntakeCandidateReview, postAskIntakeDetail, postAskIntakeDiscard, postAskIntakeFile, postAskIntakeLabelConfirm, postAskIntakeLabelDismiss, postAskIntakePromote } from '../controllers/askIntake.controller';
+import { getAskIntakeConfigHandler, getAskIntakeHandler, getAskIntakeLabelsWaitingHandler, patchAskIntakeLabel, postAskIntakeAnalyze, postAskIntakeCandidateReview, postAskIntakeDetail, postAskIntakeDiscard, postAskIntakeFile, postAskIntakeLabelConfirm, postAskIntakeLabelDismiss, postAskIntakePromote, postAskLabelReading } from '../controllers/askIntake.controller';
 import { postRepairReplaceWhatIf } from '../controllers/askWhatIf.controller';
 import { deleteAskPreference, deleteAskPreferences, getAskPreferences, patchAskPreference, postAskPreference, putAskPreferenceSetting } from '../controllers/askPreferences.controller';
 
@@ -86,6 +86,8 @@ router.get('/ask/intake/config', getAskIntakeConfigHandler);
 router.post('/ask/properties/:propertyId/intake/files', ...intakeContributor, uploadRateLimiter, intakeUpload.single('file'), validateDocumentUpload, scanIntakeUpload, recoverAsk('intake'), postAskIntakeFile);
 // The live result under "Try different numbers": computed, never saved, so it needs no recovery envelope.
 router.post('/ask/properties/:propertyId/repair-or-replace/:itemId/what-if', ...intakeContributor, postRepairReplaceWhatIf);
+// Read and let go: nothing is stored, so it needs no recovery envelope either.
+router.post('/ask/properties/:propertyId/intake-labels/read', ...intakeContributor, uploadRateLimiter, intakeUpload.single('file'), validateDocumentUpload, scanIntakeUpload, postAskLabelReading);
 router.get('/ask/properties/:propertyId/intake-labels/waiting', ...intakeContributor, getAskIntakeLabelsWaitingHandler);
 router.get('/ask/properties/:propertyId/intake/:recordId', ...intakeContributor, getAskIntakeHandler);
 router.post('/ask/properties/:propertyId/intake/:recordId/analyze', ...intakeContributor, recoverAsk('intake'), postAskIntakeAnalyze);

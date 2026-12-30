@@ -879,5 +879,12 @@ Not yet seen on a phone.
 - `src/ask/FormRows.tsx` holds the shared rows (`FormCard`, `FormRow`, `TextRow`, `EditorRow`); add forms, record editors and the review's own form all use them.
 - `tucked` and `editorTucked` in `src/ask/formLayout.ts` decide what waits behind "Additional details".
 - `ConfirmationCard` corrects all its editable values in one `FormSheet`; `Thread.tsx` remembers a form's step count so its review can be numbered.
-- Not built: scanning a label into an item that already exists. A scan only adds a new item today.
 - Not checked on a phone.
+
+### Scanning a label into an existing item (2026-12-30, FRD 1.651)
+
+- `src/ask/LabelFill.tsx` sits at the top of the two item forms; `placeReading` decides what fills in, what is only offered and what is only mentioned.
+- `api.intake.readLabel` calls the read-only `intake-labels/read` route. It keeps nothing, so it has no recovery entry and is safe to repeat.
+- `useFilePick` has a third purpose, `read`: one photo, with wording that says it is not kept.
+- Needs the server deployed first; on an older server the scan says it could not read the label and the form still works.
+- Not checked on a phone, or with a real label.

@@ -17,6 +17,7 @@ import type { IntakeKind } from '../intake/useIntake';
 import { ChoiceField, CHOICES_IN_ROW, CHOICES_ON_PAGE } from './ChoiceField';
 import { ApproxDate, Choice, EditorRow, FormCard, FormRow, inDollars, Input, NAME_FITS, RowName, TextRow } from './FormRows';
 import { DateField, dateWords } from '../ui/DateField';
+import { fillsFromLabel, LabelFill } from './LabelFill';
 import { isNews } from './answerLayout';
 import { choiceRuns, editorTucked, named, runs, saysNothingNew, tucked } from './formLayout';
 import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
@@ -54,7 +55,7 @@ const SCANS: Record<string, { kind: IntakeKind; label: string; hint: string }> =
   INSURANCE_POLICY_INPUTS: { kind: 'INSURANCE_POLICY', label: 'Scan the policy instead', hint: 'Reads the company, number and dates from a photo or PDF.' },
   OWNERSHIP_COST_EXPENSE_INPUTS: { kind: 'RECEIPT', label: 'Scan a receipt instead', hint: 'Reads what was paid, how much and when from a photo or PDF.' },
 };
-/** What could be photographed instead of typed. A scan always adds something new, so a form that changes a record offers none. */
+/** What could be photographed instead of typed. This scan always adds something new, so a form that changes a record offers none; `LabelFill` fills in an item that exists. */
 export const scanFor = (form: CaptureForm) => (form.kind === 'editor' || /^(?:change|edit|correct|update)\b/i.test(form.request.title) ? null : SCANS[form.request.captureKey] ?? null);
 
 /** iOS drops a sheet that opens while another screen is still leaving. */
@@ -430,6 +431,8 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
     if (consentNeeded && !consent) return;
     submit(buildAnswer(form, values));
   };
+  /** What a label said goes into its fields, shown even when they were waiting out of sight. */
+  const fillIn = (read: Record<string, string>) => { setValues(c => ({ ...c, ...read })); if (Object.keys(read).some(key => away.has(key))) setMore(true); };
   // In the order they are on the page.
   const ordered = [...(form.kind === 'fields' ? form.groups : []).flatMap(g => fields.filter(f => g.fieldKeys.includes(f.key))), ...fields];
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
@@ -470,6 +473,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
             onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />
         ) : null}
       </>}>
+      {sheet && fillsFromLabel(request.captureKey, form.fields) ? <LabelFill theme={theme} fields={form.fields} values={values} disabled={busy} onFill={fillIn} /> : null}
       {isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
       {blankIsFine ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
@@ -542,6 +546,8 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
     if (!dirty) return back();
     Alert.alert('Choose another type?', 'What you entered here will be cleared.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Change type', style: 'destructive', onPress: back }]);
   };
+  /** What a label said goes into its fields, shown even when they were waiting out of sight. */
+  const fillIn = (read: Record<string, string>) => { setValues(c => ({ ...c, ...read })); if (Object.keys(read).some(key => away.has(key))) setMore(true); };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   const draw = (f: EditorField, first: boolean, half?: boolean) => {
     // Something settled already is said in a line, not as a page of choices nobody can press.
@@ -589,6 +595,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         <Btn theme={theme} wide kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
         {sheet ? null : <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} hint="Nothing is saved." onPress={() => onAct('cancel', {})} />}
       </>}>
+      {!state.adding && fillsFromLabel(request.captureKey, editor.fields) ? <LabelFill theme={theme} fields={editor.fields} values={values} disabled={busy} onFill={fillIn} /> : null}
       {parts(inOrder.filter(f => !away.has(f.key)))}
       <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{parts(extra)}</More>
       {consentNeeded ? (

@@ -1,6 +1,7 @@
 import type { NextFunction, Response } from 'express';
 import { z } from 'zod';
 import type { CustomRequest } from '../types';
+import { readLabelOnly } from '../services/inventoryLabelScan.service';
 import { contentScanEngine, contentScanStatement } from '../services/contentScan.service';
 import {
   ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_CONTRACT_VERSION, ASK_INTAKE_DISCLOSURES, ASK_INTAKE_INSPECTION_REPORT_TYPES, ASK_INTAKE_KIND_OPTIONS, ASK_INTAKE_MAX_BYTES, ASK_INTAKE_SENSITIVITIES,
@@ -54,6 +55,15 @@ export async function postAskIntakeFile(req: CustomRequest, res: Response, next:
 
 export async function getAskIntakeLabelsWaitingHandler(req: CustomRequest, res: Response, next: NextFunction) {
   try { return res.status(200).json({ success: true, data: await listAskIntakeLabelsWaiting(context(req)) }); } catch (error) { return next(error); }
+}
+
+/** What a label says, for the form of an item that exists already. The photo is read here and let go; nothing is saved. */
+export async function postAskLabelReading(req: CustomRequest, res: Response, next: NextFunction) {
+  try {
+    if (!req.file) return badRequest(res, 'Choose a photo of the label.');
+    if (!req.file.mimetype.startsWith('image/')) return badRequest(res, 'A label has to be a photo.');
+    return res.status(200).json({ success: true, data: await readLabelOnly(req.file.buffer) });
+  } catch (error) { return next(error); }
 }
 
 export async function getAskIntakeHandler(req: CustomRequest, res: Response, next: NextFunction) {

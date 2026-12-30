@@ -234,7 +234,7 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
             </>
           ) : leaving ? (
             <>
-              <Text accessibilityRole="alert" style={[styles.body, styles.middle, { color: theme.text }]}>{several ? `Leave without ${purpose === 'save' ? 'saving' : 'sharing'} these ${pages.length} pages?` : `Leave without ${purpose === 'save' ? 'saving' : 'sharing'} this photo?`}</Text>
+              <Text accessibilityRole="alert" style={[styles.body, styles.middle, { color: theme.text }]}>{several ? `Leave without ${{ save: 'saving', share: 'sharing', read: 'using' }[purpose]} these ${pages.length} pages?` : `Leave without ${{ save: 'saving', share: 'sharing', read: 'using' }[purpose]} this photo?`}</Text>
               <Btn theme={theme} wide kind="primary" label="Keep going" onPress={() => setLeaving(false)} />
               <Btn theme={theme} wide kind="quiet" label={several ? 'Discard the pages' : 'Discard the photo'} disabled={locked} onPress={onClose} />
             </>
@@ -268,7 +268,7 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
               <Btn theme={theme} wide kind="primary" disabled={locked} onPress={onUse}
                 label={purpose === 'save' ? (several ? `Save ${pages.length} pages` : 'Save this photo') : several ? `Use these ${pages.length} pages` : 'Use this photo'} />
               <Text style={[styles.small, styles.middle, { color: theme.muted }]}>
-                {purpose === 'save' ? (several ? 'They’ll be kept in your Home Records as one PDF.' : 'It’ll be kept in your Home Records.') : several ? 'They’ll be used in this conversation as one PDF.' : 'It’ll be used in this conversation.'}
+                {purpose === 'save' ? (several ? 'They’ll be kept in your Home Records as one PDF.' : 'It’ll be kept in your Home Records.') : purpose === 'read' ? 'It’ll be read for this form, not kept.' : several ? 'They’ll be used in this conversation as one PDF.' : 'It’ll be used in this conversation.'}
               </Text>
             </>
           )}
