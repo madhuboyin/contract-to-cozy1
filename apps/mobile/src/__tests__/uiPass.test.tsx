@@ -1,17 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { EvidenceBlock } from '../ask/blocks/Blocks';
-import { typeDate } from '../ask/dateText';
 import { formatBytes } from '../intake/intakeFlow';
-
-test('dashes appear in a typed date, and deleting or pasting is left alone', () => {
-  expect(typeDate('2026', '20261')).toBe('2026-1');
-  expect(typeDate('2026-12', '2026-122')).toBe('2026-12-2');
-  expect(typeDate('2026-12-29', '2026-12-2')).toBe('2026-12-2');
-  expect(typeDate('2026-1', '2026-')).toBe('2026-');
-  expect(typeDate('', '20261229')).toBe('2026-12-29');
-  expect(typeDate('2026-1', '2026-12', 6)).toBe('2026-12');
-  expect(typeDate('', 'Dec 29')).toBe('Dec 29');
-});
 
 test('a whole number of megabytes has no decimal', () => {
   expect(formatBytes(10 * 1024 * 1024)).toBe('10 MB');

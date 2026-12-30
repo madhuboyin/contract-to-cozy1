@@ -1,5 +1,5 @@
 import { Children, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenIntake } from '../../intake/IntakeContext';
@@ -22,6 +22,7 @@ import {
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
 import { FOCUSED_ACTION_ID, homeFacts, isNews, tableShape } from '../answerLayout';
+import { displayTitle, isFacts, listed, point, sentences, splitChips, withoutLead, type Point } from '../rowText';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
@@ -52,12 +53,14 @@ const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
 /** Actions that take something away are named in the warning color. */
 const REMOVES = /^(delete|remove|cancel|dismiss|discard)\b/i;
 
-export function ActionButton({ label, support, primary, compact = !primary, raised, busy, onAsk, before }: {
+export function ActionButton({ label, support, primary, compact = !primary, raised, quiet, busy, onAsk, before }: {
   label: string; support: ActionSupport; primary?: boolean; busy?: boolean; onAsk: BlockProps['onAsk'];
   /** As wide as its words, beside others. Everything but the main thing to do. */
   compact?: boolean;
   /** On a tinted panel. */
   raised?: boolean;
+  /** Words only: a button repeated on every row of a list would outweigh the list. */
+  quiet?: boolean;
   /** Runs first and carries on with the action when it is ready (a sheet closes before a file screen opens). */
   before?(run: () => void): void;
 }) {
@@ -66,7 +69,7 @@ export function ActionButton({ label, support, primary, compact = !primary, rais
   // Without a mounted intake sheet (never on the Ask screen) a file action says so instead of doing nothing.
   const resolved: ActionSupport = support.kind === 'intake' && !openIntake ? { kind: 'unsupported', reason: 'INTAKE' } : support;
   const enabled = resolved.kind !== 'unsupported' && !busy;
-  const filled = primary && enabled;
+  const filled = primary && enabled && !quiet;
   return (
     <Pressable
       accessibilityRole="button"
@@ -81,7 +84,7 @@ export function ActionButton({ label, support, primary, compact = !primary, rais
         };
         if (before) before(run); else run();
       }}
-      style={({ pressed }) => [styles.action, compact && styles.compact, { backgroundColor: filled ? theme.brand : raised ? theme.surface : theme.tint, opacity: !enabled ? 0.55 : pressed ? 0.8 : 1 }]}
+      style={({ pressed }) => [styles.action, compact && styles.compact, quiet && styles.quiet, { backgroundColor: quiet ? 'transparent' : filled ? theme.brand : raised ? theme.surface : theme.tint, opacity: !enabled ? 0.55 : pressed ? 0.8 : 1 }]}
     >
       <Text style={[compact ? styles.compactText : styles.actionText, { color: filled ? theme.brandText : REMOVES.test(label) ? theme.critical : theme.onTint }]}>{label}</Text>
       {resolved.kind === 'unsupported' ? <Text style={[styles.small, { color: theme.muted }]}>{UNSUPPORTED_ACTION[resolved.reason]}</Text> : null}
@@ -133,11 +136,41 @@ export function Heading({ children, theme }: { children: string; theme: Theme })
   return <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{children}</Text>;
 }
 
+/** Points and steps with their mark hanging beside them, a step's number in a badge. */
+export function Points({ points, theme, color, small }: { points: Point[]; theme: Theme; color?: string; small?: boolean }) {
+  return (
+    <View style={styles.points}>
+      {points.map((p, i) => (
+        <View key={i} accessible accessibilityLabel={p.mark ? `Step ${p.mark}: ${p.text}` : p.text} style={styles.pointRow}>
+          {p.mark ? (
+            <View style={[styles.stepBadge, { backgroundColor: color ?? theme.tint }]}>
+              <Text maxFontSizeMultiplier={1.4} style={[styles.stepNumber, { color: color ? theme.surface : theme.onTint }]}>{p.mark}</Text>
+            </View>
+          ) : <View style={[styles.bullet, small && styles.bulletSmall, { backgroundColor: color ?? theme.brand }]} />}
+          <Text style={[small ? styles.small : styles.body, styles.grow, { color: theme.text }]}>{p.text}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Text as written, except that a body written as a list is drawn as one. */
+function Prose({ text, color, theme }: { text: string; color: string; theme: Theme }) {
+  const list = listed(text);
+  if (!list) return <Text style={[styles.body, { color }]}>{text}</Text>;
+  return (
+    <View style={styles.gapSmall}>
+      {list.lead.map(l => <Text key={l} style={[styles.body, { color }]}>{l}</Text>)}
+      <Points points={list.points} theme={theme} />
+    </View>
+  );
+}
+
 /**
  * The answer itself. `panel`: it is the whole answer, so it gets the subject's color and picture; otherwise it introduces
  * a list and is plain text on the page. As on the web, a producer's one supporting line stands in for its long body.
  */
-export function SummaryBlock({ block, panel, counted, ...props }: { block: Block<'SUMMARY'>; panel?: boolean; counted?: boolean } & BlockProps) {
+export function SummaryBlock({ block, panel, counted, later, ...props }: { block: Block<'SUMMARY'>; panel?: boolean; counted?: boolean; /** Not the first in its answer. */ later?: boolean } & BlockProps) {
   const theme = useTheme();
   const tone = toneColor(theme, block.tone);
   // The list under it marks what is urgent, item by item.
@@ -145,17 +178,22 @@ export function SummaryBlock({ block, panel, counted, ...props }: { block: Block
   const full = block.headline?.trim() || block.title;
   // "Washer Dryer — Plan to replace soon": the subject names the panel, the verdict is the headline.
   const [, subject, verdict] = (panel && /^(.{2,40}?) — (.+)$/.exec(full)) || [null, null, full];
-  const headline = verdict;
+  // A headline carries no full stop; one that is really a paragraph keeps its own.
+  const headline = sentences(verdict).length === 1 ? verdict.replace(/([^.])\.$/, '$1') : verdict;
+  const size = later || headline.length > 90 ? styles.headlineSmall : headline.length > 52 ? styles.headlineMedium : null;
   const icon = iconFor(full, 'home');
   const tint = iconTint(theme, icon);
   // Bullets say the answer point by point; the body beside them says it again (as on the web).
-  const line = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
+  const said = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
+  const rest = withoutLead(said, full);
+  const line = isNews(rest, full, headline) ? rest : null;
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
-  const chips = counted ? [] : (block.chips ?? []);
+  const chips = counted ? [] : (block.chips ?? []).filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
   return (
     <View style={panel ? [styles.panel, { backgroundColor: tint.bg }] : styles.summary}>
       {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}>{/* With no subject to name beside it, the mark is the picture. */}
         <Icon name={mark && !subject ? mark : icon} size={76} color={mark && !subject ? tone : tint.fg} strokeWidth={1.3} /></View> : null}
+      <View style={panel ? styles.panelHead : null}>
       {subject ? (
         <View style={[styles.inline, styles.besideArt]}>
           {mark ? <Icon name={mark} color={tone} size={20} /> : null}
@@ -164,9 +202,10 @@ export function SummaryBlock({ block, panel, counted, ...props }: { block: Block
       ) : null}
       <View style={styles.marked}>
         {mark && !panel ? <View style={styles.headMark}><Icon name={mark} color={tone} size={26} /></View> : null}
-        <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, styles.shrink, panel && styles.besideArt, { color: theme.text }]}>{headline}</Text>
+        <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, size, styles.shrink, panel && styles.besideArt, { color: theme.text }]}>{headline}</Text>
       </View>
-      {line ? <Text style={[styles.body, { color: quiet ? theme.muted : theme.text }]}>{line}</Text> : null}
+      </View>
+      {line ? <Prose text={line} color={quiet ? theme.muted : theme.text} theme={theme} /> : null}
       {chips.length ? (
         <View style={styles.chips}>
           {chips.map(chip => (
@@ -186,7 +225,7 @@ export function SummaryBlock({ block, panel, counted, ...props }: { block: Block
 }
 
 /** The short timing and cost labels some lists carry repeat facts in `meta` in other words: say each one once. */
-function rowDetails(item: GroupedListItem): string[] {
+function rowDetails(item: GroupedListItem, near: string[] = []): string[] {
   const short = (fact: string) => fact
     .replace(/^Completed (?=[A-Z])/, 'Done ').replace(/^Cancelled · updated /, 'Cancelled ')
     .replace(/^Estimated cost /, 'Est. ').replace(/^Actual cost /, 'Spent ').replace(/^Due date not recorded$/, 'No due date');
@@ -196,37 +235,44 @@ function rowDetails(item: GroupedListItem): string[] {
     ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
   // "Overdue" beside "Was due Aug 26" says it twice.
   const said = status === 'Overdue' && item.timingLabel?.startsWith('Was due');
-  return [...new Set([said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)) && fact.toLowerCase() !== item.title.toLowerCase())].filter((v): v is string => Boolean(v)))];
+  const seen = new Set([item.title, item.description, ...near].map(t => (t ?? '').trim().toLowerCase()));
+  return [said ? null : status, ...labels, ...item.meta.filter(fact => !labels.includes(short(fact)))].filter((fact): fact is string => {
+    const key = fact?.trim().toLowerCase();
+    // "Unknown" says nothing a person can use, and the list around the row already says where it is.
+    if (!key || key === 'unknown' || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 const KIND_ICON: Record<string, IconName> = {
   MAINTENANCE_TASK: 'wrench', INVENTORY_ITEM: 'box', INVENTORY_ROOM: 'sofa', PROPERTY_RECORD: 'document', HOME_REPORT_EXPORT: 'document', WARRANTY: 'shield',
   INSURANCE_POLICY: 'shield', GUIDANCE_JOURNEY: 'calendar', HOME_EVENT: 'calendar',
 };
-const itemIcon = (item: GroupedListItem) => iconFor(item.title, KIND_ICON[item.entityType ?? ''] ?? 'home');
+const itemIcon = (item: GroupedListItem): IconName => (item.entityType === 'PROPERTY_RECORD' || item.entityType === 'DOCUMENT') ? 'document' : iconFor(item.title, KIND_ICON[item.entityType ?? ''] ?? 'home');
 
 /** Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps. */
 const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
 
 /** Everything about one row and what can be done with it. */
-function ItemSheet({ item, sheet, children, ...props }: { item: GroupedListItem; sheet: ReturnType<typeof useSheet>; children?: ReactNode } & BlockProps) {
+function ItemSheet({ item, sheet, near, children, ...props }: { item: GroupedListItem; near?: string[]; sheet: ReturnType<typeof useSheet>; children?: ReactNode } & BlockProps) {
   const theme = useTheme();
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
   const ordered = [...actions.filter(a => a.style === 'PRIMARY'), ...actions.filter(a => a.style !== 'PRIMARY')];
   return (
-    <Sheet sheet={sheet} label={item.title}>
+    <Sheet sheet={sheet} label={displayTitle(item.title)}>
       <View style={styles.sheetHead}>
         <IconTile name={itemIcon(item)} size={54} />
-        <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>{item.title}</Text>
+        <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
-      {item.description ? <Text style={[styles.body, { color: theme.text }]}>{item.description}</Text> : null}
-      <Details item={item} />
+      {item.description ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
+      <Details item={item} near={near} />
       {children}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       <View style={styles.sheetActions}>
         {ordered.map(action => (
-          <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} primary={action.style === 'PRIMARY'}
+          <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} primary={action.style === 'PRIMARY'} compact={false}
             busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
         ))}
       </View>
@@ -235,9 +281,9 @@ function ItemSheet({ item, sheet, children, ...props }: { item: GroupedListItem;
 }
 
 /** A row's facts, with the timing in its tone's color. */
-function Details({ item, lines }: { item: GroupedListItem; lines?: number }) {
+function Details({ item, near, lines }: { item: GroupedListItem; near?: string[]; lines?: number }) {
   const theme = useTheme();
-  const details = rowDetails(item);
+  const details = rowDetails(item, near);
   if (!details.length) return null;
   const toned = item.timingLabel && item.tone && item.tone !== 'DEFAULT' ? item.timingLabel : null;
   return (
@@ -249,46 +295,100 @@ function Details({ item, lines }: { item: GroupedListItem; lines?: number }) {
   );
 }
 
-function ListRow({ item, document, first, ...props }: { item: GroupedListItem; first?: boolean; document?: { open: boolean; onToggle(): void; onClose(): void } } & BlockProps) {
+/** Longer than a row shows: the rest is in the row's sheet. */
+const LONG = 110;
+/** A row whose only action is to choose or open it does that when pressed; a sheet in between would only ask again. */
+const OPENS = /^(?:choose|select|open|view|see|show|continue)\b/i;
+
+function ListRow({ item, document, first, lone, near, ...props }: {
+  item: GroupedListItem; first?: boolean; document?: { open: boolean; onToggle(): void; onClose(): void };
+  /** The only row of its list: its one button stays with it. */
+  lone?: boolean;
+  /** Headings around the row, which it need not say again. */
+  near?: string[];
+} & BlockProps) {
   const theme = useTheme();
   const sheet = useSheet();
   const doc = document ? documentRef(item) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
-  // Several things to do with a row live in its sheet; one stays on the row.
-  const opens = actions.length > 1 && !doc;
+  const details = rowDetails(item, near);
+  const title = displayTitle(item.title);
+  // A row is read; what can be done with it is in its sheet. The same buttons on every row would bury the list.
+  const inline = lone && actions.length === 1 && !doc;
+  const long = Math.max(item.title.length, item.description?.length ?? 0, details.join(' · ').length) > LONG;
+  const only = actions.length === 1 && !inline && !doc && OPENS.test(actions[0].label) ? itemActionSupport(actions[0], item, context) : null;
+  const direct = only?.kind === 'ask' ? only.request : null;
+  const opens = !doc && !inline && (actions.length > 0 || long);
+  const tall = !!item.description || details.length > 2 || title.length > 48;
   const words = (
     <View style={styles.rowWords}>
-      <Text style={[styles.rowTitle, doc ? styles.link : null, { color: doc ? theme.brand : theme.text }]}>{item.title}</Text>
-      {item.description ? <Text numberOfLines={opens ? 2 : undefined} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
-      <Details item={item} lines={opens ? 2 : undefined} />
+      <Text numberOfLines={opens || doc ? 3 : undefined} style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+      {item.description ? <Text numberOfLines={opens || doc ? 2 : undefined} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+      <Details item={item} near={near} lines={opens || doc ? 2 : undefined} />
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
     </View>
   );
-  const spoken = [item.title, item.description, ...rowDetails(item), ...(item.warnings ?? [])].filter(Boolean).join(', ');
+  const spoken = [title, item.description, ...details, ...(item.warnings ?? [])].filter(Boolean).join(', ');
+  const main = [styles.rowMain, tall && styles.rowTall];
   return (
     <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
       {opens ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Shows what you can do" onPress={sheet.open}
-          style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
-          <IconTile name={itemIcon(item)} />{words}<Icon name="next" size={18} color={theme.muted} />
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : actions.length ? 'Shows what you can do' : 'Shows all of it'}
+          accessibilityState={{ disabled: !!direct && !!props.busy }} disabled={!!direct && !!props.busy} onPress={direct ? () => props.onAsk(direct) : sheet.open}
+          style={({ pressed }) => [main, pressed && styles.pressed]}>
+          <IconTile name={itemIcon(item)} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
         </Pressable>
       ) : doc && document ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={item.title} accessibilityHint="Shows the current record and its file"
-          accessibilityState={{ expanded: document.open }} onPress={document.onToggle} style={styles.rowMain}>
-          <IconTile name={itemIcon(item)} />{words}
-        </Pressable>
-      ) : <View accessible accessibilityLabel={spoken} style={styles.rowMain}><IconTile name={itemIcon(item)} />{words}</View>}
-      {opens ? <ItemSheet item={item} sheet={sheet} {...props} /> : actions.length ? (
+        <View style={styles.docRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint="Shows the current record and its file"
+            accessibilityState={{ expanded: document.open }} onPress={document.onToggle} style={({ pressed }) => [main, styles.grow, pressed && styles.pressed]}>
+            <IconTile name={itemIcon(item)} />{words}
+          </Pressable>
+          {actions.length ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={'More for ' + title} accessibilityHint="Shows what you can do" onPress={sheet.open} style={({ pressed }) => [styles.rowMore, pressed && styles.pressed]}>
+              <Icon name="more" size={20} color={theme.muted} />
+            </Pressable>
+          ) : <Icon name={document.open ? 'up' : 'down'} size={18} color={theme.muted} />}
+        </View>
+      ) : <View accessible accessibilityLabel={spoken} style={main}><IconTile name={itemIcon(item)} />{words}</View>}
+      {inline ? (
         <View style={[styles.rowActions, styles.underWords]}>
           {actions.map(action => (
             <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
               primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
           ))}
         </View>
-      ) : null}
+      ) : (opens && !direct) || (doc && actions.length) ? <ItemSheet item={item} sheet={sheet} near={near} {...props} /> : null}
       {doc && document?.open && props.propertyId ? <DocumentDetailCard propertyId={props.propertyId} doc={doc} onClose={document.onClose} /> : null}
     </View>
+  );
+}
+
+/** One way of ordering a list at a time, chosen from a sheet. */
+function OrderControl({ order, ask, off }: { order: NonNullable<Block<'GROUPED_LIST'>['filters']>; ask(message: string): void; off: boolean }) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const current = order.find(o => o.active);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Order: ' + (current?.label ?? 'not chosen')} accessibilityHint="Shows other ways to order this list" accessibilityState={{ disabled: off }} disabled={off}
+        onPress={sheet.open} style={[styles.inline, styles.order]}>
+        <Text style={[styles.small, styles.bold, { color: theme.brand }]}>{current?.label ?? 'Order'}</Text><Icon name="down" size={14} color={theme.brand} />
+      </Pressable>
+      <Sheet sheet={sheet} label="Order this list">
+        <Text accessibilityRole="header" style={[styles.sheetTitle, styles.sheetAlone, { color: theme.text }]}>Order this list</Text>
+        <View accessibilityRole="radiogroup">
+          {order.map((o, i) => (
+            <Pressable key={o.id} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected: o.active }}
+              onPress={() => (o.active ? sheet.close() : sheet.close(() => ask(o.message)))} style={[styles.choice, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+              <Text style={[styles.body, styles.grow, o.active && styles.bold, { color: theme.text }]}>{o.label}</Text>
+              {o.active ? <Icon name="check" size={20} color={theme.brand} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
+    </>
   );
 }
 
@@ -379,7 +479,7 @@ function FocusedActionBlock({ block, said = [], ...props }: { block: Block<'GROU
         <View key={section.id} style={styles.section}>
           <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>{section.title}{section.count > 1 ? ` (${section.count})` : ''}</Text>
           <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
-            {section.items.map((item, i) => <ListRow key={item.id} item={item} first={i === 0} {...props} />)}
+            {section.items.map((item, i) => <ListRow key={item.id} item={item} first={i === 0} lone={section.items.length === 1} near={[section.title]} {...props} />)}
           </View>
         </View>
       ))}
@@ -406,18 +506,22 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const rooms = block.presentation?.pattern === 'ROOM_MAP';
   const lead = block.id === 'maintenance-groups' ? block.sections.find(s => s.id === 'overdue')?.items[0] : undefined;
   // A single section named like its list needs no second heading.
-  const repeats = block.sections.length === 1 && block.sections[0].title === block.title;
+  const single = block.sections.length === 1 ? block.sections[0] : null;
+  const repeats = !!single && !isNews(single.title, block.title);
+  const { narrow, order } = splitChips(block.filters ?? []);
+  const off = !!props.busy || props.pendingUnsupported;
+  const refine = (message: string) => props.onAsk({ message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } });
   const firstUp = lead && offered(lead).length ? lead : undefined;
   return (
     <View style={styles.list}>
       {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
-      {block.filters?.length ? (
+      {narrow.length ? (
         <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
-          {block.filters.map(filter => {
-            const off = filter.active || !!props.busy || props.pendingUnsupported;
+          {narrow.map(filter => {
+            const still = filter.active || off;
             return (
-              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.active, disabled: off }} disabled={off}
-                onPress={() => props.onAsk({ message: filter.message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })}
+              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.active, disabled: still }} disabled={still}
+                onPress={() => refine(filter.message)}
                 style={[styles.filter, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
                 <Text style={[styles.filterText, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label}</Text>
               </Pressable>
@@ -426,7 +530,12 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         </ScrollView>
       ) : null}
       <View style={styles.listHead}>
-        <Heading theme={theme}>{block.title}</Heading>
+        <View style={styles.headRow}>
+          <View style={styles.shrink}><Heading theme={theme}>{block.title}</Heading></View>
+          {order.length ? <OrderControl order={order} ask={refine} off={off} /> : null}
+        </View>
+        {/* One section is the list: its name reads as the heading's own second line. */}
+        {single && !repeats && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
         {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
       </View>
       {block.sections.map(section => {
@@ -437,7 +546,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         const missing = section.count - (section.offset ?? 0) - section.items.length;
         return (
           <View key={section.id} style={styles.section}>
-            {repeats ? null : (
+            {single ? null : (
               <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>
                 {section.title}{section.count > 1 ? ` (${section.count})` : ''}
               </Text>
@@ -446,10 +555,19 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
             {rooms ? (
               // One column once the text is large enough that two would cut names short.
               <View style={[styles.tiles, fontScale > 1.4 && styles.tilesStacked]}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</View>
+            ) : isFacts(rows) ? (
+              <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
+                {items.map((item, i) => (
+                  <View key={item.id} style={[styles.factLine, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+                    <Fact row theme={theme} label={item.title} value={item.description!} />
+                    <Details item={item} />
+                  </View>
+                ))}
+              </View>
             ) : items.length ? (
               <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
                 {items.map((item, i) => (
-                  <ListRow key={item.id} item={item} first={i === 0} {...props}
+                  <ListRow key={item.id} item={item} first={i === 0} lone={rows.length === 1 && block.sections.length === 1} near={[section.title, block.title]} {...props}
                     document={documents ? { open: openDoc === item.id, onToggle: () => setOpenDoc(c => (c === item.id ? null : item.id)), onClose: () => setOpenDoc(null) } : undefined} />
                 ))}
               </View>
@@ -559,18 +677,53 @@ function Note({ title, body }: { title: string; body: string }) {
   );
 }
 
+/**
+ * Immediate danger. It is read under stress, so each instruction stands alone, in the producer's words and order, and the
+ * one thing to press calls for help and is on screen without scrolling. A phone is itself a risk near gas, so the button says to be outside first.
+ */
+function EmergencyCard({ block, ...props }: { block: Block<'BOUNDARY'> } & BlockProps) {
+  const theme = useTheme();
+  const steps = listed(block.body)?.points ?? sentences(block.body).map(text => ({ mark: null, text }));
+  const calls = /\b911\b/.test(block.body + block.suggestions.join(' '));
+  const outside = /\boutside\b/i.test(block.body);
+  return (
+    <View accessibilityRole="alert" style={[styles.emergency, { backgroundColor: theme.surface, borderColor: theme.critical }]}>
+      <View style={[styles.emergencyHead, { backgroundColor: theme.critical }]}>
+        <Icon name="alert" size={26} color={theme.surface} />
+        <Text accessibilityRole="header" style={[styles.leadTitle, styles.grow, { color: theme.surface }]}>{block.title}</Text>
+      </View>
+      <View style={styles.emergencyBody}>
+        {calls ? (
+          <Pressable accessibilityRole="button" accessibilityHint="Opens your phone’s dialer" onPress={() => { void Linking.openURL('tel:911').catch(() => undefined); }}
+            style={({ pressed }) => [styles.action, { backgroundColor: theme.critical, opacity: pressed ? 0.8 : 1 }]}>
+            <Text style={[styles.actionText, { color: theme.surface }]}>{outside ? 'Once outside, call 911' : 'Call 911'}</Text>
+          </Pressable>
+        ) : null}
+        <Points points={steps.map((s, i) => ({ mark: String(i + 1), text: s.text }))} theme={theme} color={theme.critical} />
+        {[...block.suggestions, block.detail].filter((t): t is string => !!t).map(t => <Text key={t} style={[styles.small, { color: theme.muted }]}>{t}</Text>)}
+        <Actions actions={block.actions} {...props} />
+      </View>
+    </View>
+  );
+}
+
 export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } & BlockProps) {
   const theme = useTheme();
   if (block.severity === 'INFO' && !block.detail && !block.suggestions.length && !block.actions?.length) return <Note title={block.title} body={block.body} />;
+  if (block.severity === 'EMERGENCY') return <EmergencyCard block={block} {...props} />;
   const accent = toneColor(theme, block.severity);
+  // Advice ("Ask about…") is read; only something to ask is a button.
+  const advice = block.suggestions.filter(s => /^ask\b/i.test(s));
+  const asks = block.suggestions.filter(s => !advice.includes(s));
   return (
     <Card theme={theme} accent={accent}>
       <Heading theme={theme}>{block.title}</Heading>
-      <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
+      <Prose text={block.body} color={theme.text} theme={theme} />
+      {advice.map(s => <Text key={s} style={[styles.small, { color: theme.muted }]}>{s}</Text>)}
       {block.detail ? <Text style={[styles.small, { color: theme.muted }]}>{block.detail}</Text> : null}
-      {block.suggestions.length ? (
+      {asks.length ? (
         <View style={styles.actions}>
-          {block.suggestions.map(s => (
+          {asks.map(s => (
             <ActionButton key={s} label={s} busy={props.busy} onAsk={props.onAsk}
               support={{ kind: 'ask', request: { message: s, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } } }} />
           ))}
@@ -607,7 +760,7 @@ export function AssumptionsBlock({ block }: { block: Block<'ASSUMPTIONS'> } & Bl
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.items.map((item, i) => <Text key={i} style={[styles.small, { color: theme.text }]}>{'• '}{item}</Text>)}
+      <Points points={block.items.map(point)} theme={theme} small />
     </Card>
   );
 }
@@ -713,9 +866,9 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
   );
 }
 
-export function BlockView({ block, panel, counted, said, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean; said?: string[] } & BlockProps) {
+export function BlockView({ block, panel, counted, later, said, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean; later?: boolean; said?: string[] } & BlockProps) {
   switch (block.type) {
-    case 'SUMMARY': return <SummaryBlock block={block} panel={panel} counted={counted} {...props} />;
+    case 'SUMMARY': return <SummaryBlock block={block} panel={panel} counted={counted} later={later} {...props} />;
     case 'GROUPED_LIST': return <GroupedListBlock block={block} said={said} {...props} />;
     case 'EVIDENCE': return <EvidenceBlock block={block} {...props} />;
     case 'EMPTY_STATE': return <EmptyStateBlock block={block} {...props} />;
@@ -765,7 +918,7 @@ export function ItemActions({ actions, item, ...props }: { actions?: AnyItemActi
     <View style={styles.rowActions}>
       {shown.map(action => (
         <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
-          primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
+          compact quiet busy={props.busy} onAsk={props.onAsk} />
       ))}
     </View>
   );
@@ -1127,7 +1280,7 @@ export function ProgressBlock({ block, ...props }: { block: Block<'PROGRESS'> } 
       {block.nextSteps.length ? (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Next steps</Text>
-          {block.nextSteps.map(step => <ListRow key={step.id} item={step} {...props} />)}
+          {block.nextSteps.map((step, i) => <ListRow key={step.id} item={step} first={i === 0} lone={block.nextSteps.length === 1} {...props} />)}
         </View>
       ) : null}
       <Actions actions={block.actions} {...props} />
@@ -1358,7 +1511,8 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
             </View>
           </View>
         ) : null}
-        <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
+        {/* With the figures above and each insight below, the paragraph would only say them again. */}
+        {current && insights.length ? null : <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>}
       </View>
       <Card theme={theme}>
       {insights.length ? (
@@ -1371,7 +1525,7 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
               </Text>
               <Text style={[styles.rowTitle, { color: theme.text }]}>{insight.title}</Text>
               <Text style={[styles.small, { color: theme.text }]}>{insight.homeImplication || insight.summary}</Text>
-              {insight.recommendedActions.map(step => <Text key={step} style={[styles.small, { color: theme.text }]}>• {step}</Text>)}
+              {insight.recommendedActions.length ? <Points points={insight.recommendedActions.map(point)} theme={theme} small /> : null}
               <Text style={[styles.small, { color: theme.muted }]}>Source: {insight.source}</Text>
               <ItemActions actions={insight.actions} item={{ id: insight.entityId ?? insight.id, entityType: insight.entityType }} {...props} />
             </View>
@@ -1416,6 +1570,29 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
 const styles = StyleSheet.create({
   summary: { gap: 8, paddingHorizontal: 4 },
   headline: { ...HEADING, fontSize: 25, lineHeight: 32 },
+  headlineMedium: { fontSize: 21, lineHeight: 28 },
+  headlineSmall: { fontSize: 18, lineHeight: 25 },
+  panelHead: { minHeight: 84, justifyContent: 'center', gap: 8 },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  order: { minHeight: TOUCH, gap: 4, flexShrink: 0 },
+  choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  points: { gap: 10 },
+  pointRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 9, marginLeft: 2 },
+  bulletSmall: { marginTop: 7 },
+  stepBadge: { minWidth: 26, minHeight: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, marginTop: -1 },
+  stepNumber: { fontSize: 14, fontWeight: '700' },
+  emergency: { borderRadius: 28, borderWidth: 2, overflow: 'hidden' },
+  emergencyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
+  emergencyBody: { padding: 18, gap: 16 },
+  factLine: { paddingVertical: 12, gap: 2 },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rowMore: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  rowTall: { alignItems: 'flex-start' },
+  rowEnd: { alignSelf: 'center' },
+  sheetTitleLong: { fontSize: 18, lineHeight: 25 },
+  sheetAlone: { flex: 0 },
+  quiet: { paddingHorizontal: 0, marginRight: 14, alignItems: 'flex-start' },
   note: { flexDirection: 'row', gap: 8, paddingHorizontal: 6 },
   list: { gap: 14 },
   listHead: { gap: 3, paddingHorizontal: 4 },
@@ -1445,7 +1622,6 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1, borderRadius: 18, padding: 12 },
   stack: { gap: 10 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  link: { textDecorationLine: 'underline' },
   card: { borderRadius: 26, padding: 18, gap: 10 },
   heading: { ...HEADING, fontSize: 18, lineHeight: 25 },
   body: { fontSize: 16, lineHeight: 23 },
@@ -1465,7 +1641,7 @@ const styles = StyleSheet.create({
   point: { borderLeftWidth: 3, paddingLeft: 12, gap: 1 },
   part: { gap: 4, paddingVertical: 6 },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 14 },
-  factValue: { fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  factValue: { fontWeight: '600', flexShrink: 1, textAlign: 'right', maxWidth: '100%' },
   report: { gap: 14 },
   now: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6 },
   temperature: { ...HEADING, fontSize: 56, lineHeight: 72, letterSpacing: -1.5 },

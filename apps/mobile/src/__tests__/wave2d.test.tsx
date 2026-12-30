@@ -129,13 +129,13 @@ test('a stale decision says so, and its limitations, trace and preference are th
   expect(screen.getByText('Needs refresh')).toBeTruthy();
   expect(screen.getByText(/A recorded fact changed since this recommendation was generated/)).toBeTruthy();
   expect(screen.getByText('Repair for now')).toBeTruthy();
-  expect(screen.getByText('• unit within typical life')).toBeTruthy();
-  expect(screen.queryByText('• no efficiency data')).toBeNull();
+  expect(screen.getByText('unit within typical life')).toBeTruthy();
+  expect(screen.queryByText('no efficiency data')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Limitations (2)' }));
-  expect(screen.getByText('• no efficiency data')).toBeTruthy();
+  expect(screen.getByText('no efficiency data')).toBeTruthy();
 
   expect(screen.getByText('Heating season is under way.')).toBeTruthy();
-  expect(screen.getByText('• repair quote received')).toBeTruthy();
+  expect(screen.getByText('repair quote received')).toBeTruthy();
   expect(screen.getByText('This changes the recommendation')).toBeTruthy();
   expect(screen.getByLabelText('Was Replace, now Repair for now')).toBeTruthy();
 

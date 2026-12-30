@@ -7,8 +7,9 @@ import {
   needsSensitiveConsent, saveLabelOf,
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
-import { typeDate } from './dateText';
-import { Btn, isBusy, Panel, WorkStatus, type TurnWork } from './Interactions';
+import { DateField, dateWords, type DateGrain } from '../ui/DateField';
+import { isNews } from './answerLayout';
+import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
 import { pick, type PickSource } from '../media/pick';
 import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
@@ -55,7 +56,9 @@ function Input({ label, value, onChange, theme, disabled, multiline, keyboard, p
   );
 }
 
-const DATE_HINT: Record<DatePrecision, string> = { EXACT_DATE: 'YYYY-MM-DD', MONTH: 'YYYY-MM', YEAR: 'YYYY', RANGE: 'YYYY-MM-DD', UNKNOWN: '' };
+const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MONTH', YEAR: 'YEAR', RANGE: 'DAY', UNKNOWN: 'DAY' };
+/** Some server forms ask for a day as text and say how to type it; the calendar writes it that way. */
+const TYPED_DAY = /^Use YYYY-MM-DD\.?$/i;
 
 function ApproxDate({ label, value, precisions, onChange, theme, disabled }: {
   label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean;
@@ -73,13 +76,11 @@ function ApproxDate({ label, value, precisions, onChange, theme, disabled }: {
       {value.precision === 'UNKNOWN' ? (
         <Text style={[styles.small, { color: theme.muted }]}>We’ll keep the date unknown and avoid inventing precision.</Text>
       ) : (
-        <View style={styles.row}>
-          <Input theme={theme} label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled}
-            keyboard="number-pad" placeholder={DATE_HINT[value.precision]} maxLength={10}
-            onChange={v => onChange({ ...value, value: typeDate(value.value ?? '', v, value.precision === 'YEAR' ? 4 : value.precision === 'MONTH' ? 6 : 8) })} />
+        <View style={styles.gap}>
+          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} grain={GRAIN[value.precision]}
+            onChange={v => onChange({ ...value, value: v })} />
           {value.precision === 'RANGE' ? (
-            <Input theme={theme} label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} keyboard="number-pad"
-              placeholder="YYYY-MM-DD" maxLength={10} onChange={v => onChange({ ...value, rangeEnd: typeDate(value.rangeEnd ?? '', v) })} />
+            <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} onChange={v => onChange({ ...value, rangeEnd: v })} />
           ) : null}
         </View>
       )}
@@ -170,6 +171,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   const [uploaded, setUploaded] = useState<Array<{ value: string; label: string }>>([]);
   const s = field.inputSchema;
   const text = typeof value === 'string' ? value : '';
+  const typedDay = s.type === 'SHORT_TEXT' && TYPED_DAY.test(field.helpText?.trim() ?? '');
   let control: React.ReactNode = null;
   switch (s.type) {
     case 'BOOLEAN':
@@ -229,7 +231,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     }
     case 'SHORT_TEXT':
     case 'LONG_TEXT':
-      control = <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
+      control = typedDay ? <DateField label={field.label} value={text} onChange={onChange} disabled={disabled} /> : <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
         multiline={s.type === 'LONG_TEXT'} maxLength={s.maxLength} />;
       break;
     case 'TIME':
@@ -248,7 +250,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>
-      {field.helpText ? <Text style={[styles.note, { color: theme.muted }]}>{field.helpText}</Text> : null}
+      {field.helpText && !typedDay ? <Text style={[styles.note, { color: theme.muted }]}>{field.helpText}</Text> : null}
       {control}
       {offersNotSure ? (
         value === null
@@ -303,17 +305,16 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
 
   return (
     <Panel theme={theme} label={request.title}>
-      <Text style={[styles.eyebrow, { color: theme.brand }]}>More information needed</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{request.title}</Text>
-      <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text>
-      {request.helpText ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
+      {isNews(request.question, request.title) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
+      {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
       {consentNeeded && form.kind === 'select-create' ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
       {form.kind === 'select-create' && form.options.length > 0 ? (
         <View style={styles.gap}>
           <Text style={[styles.label, { color: theme.muted }]}>{form.selectLabel}</Text>
           {form.options.map(o => (
-            <Btn key={o.id} theme={theme} label={o.description ? `${o.label} · ${o.description}` : o.label} disabled={busy || (consentNeeded && !consent)}
+            <PickRow key={o.id} theme={theme} label={o.label} detail={o.description?.replace(/\b\d{4}-\d{2}-\d{2}\b/g, dateWords)} disabled={busy || (consentNeeded && !consent)}
               onPress={() => submit({ mode: 'SELECT', entityId: o.id })} />
           ))}
           <Text style={[styles.label, { color: theme.muted }]}>{form.createLabel}</Text>
@@ -334,10 +335,10 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
       {consentNeeded && form.kind !== 'select-create' ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
       {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
-      <View style={styles.row}>
-        <Btn theme={theme} kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
+      <View style={styles.finish}>
+        <Btn theme={theme} wide kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
         {request.skippable ? (
-          <Btn theme={theme} label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
+          <Btn theme={theme} wide kind="quiet" label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
             onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />
         ) : null}
       </View>
@@ -360,11 +361,12 @@ function EditorFieldControl({ field, value, onChange, theme, disabled }: {
     return <ApproxDate theme={theme} label={field.label} value={approxParts(value || 'EXACT_DATE|')} disabled={disabled}
       precisions={['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE']} onChange={d => onChange(approxText(d))} />;
   }
+  if (field.kind === 'DATE') return <DateField label={field.label} value={value} onChange={onChange} disabled={disabled} />;
   return (
-    <Input theme={theme} label={field.label} value={value} onChange={field.kind === 'DATE' ? v => onChange(typeDate(value, v)) : onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
-      maxLength={field.maxLength ?? (field.kind === 'DATE' ? 10 : field.kind === 'MONEY' ? 11 : undefined)}
-      placeholder={field.placeholder ?? (field.kind === 'DATE' ? 'YYYY-MM-DD' : field.kind === 'MONEY' ? '0.00' : undefined)}
-      keyboard={field.kind === 'MONEY' ? 'decimal-pad' : field.kind === 'DATE' ? 'number-pad'
+    <Input theme={theme} label={field.label} value={value} onChange={onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
+      maxLength={field.maxLength ?? (field.kind === 'MONEY' ? 11 : undefined)}
+      placeholder={field.placeholder ?? (field.kind === 'MONEY' ? '0.00' : undefined)}
+      keyboard={field.kind === 'MONEY' ? 'decimal-pad'
         : field.inputType === 'email' ? 'email-address' : field.inputType === 'tel' ? 'phone-pad' : 'default'} />
   );
 }
@@ -437,9 +439,9 @@ function EditorCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
       {attempted && !dirty ? <Text style={[styles.note, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}
       {attempted && blockers > 0 ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fix the marked details to continue.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
-      <View style={styles.row}>
-        <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy} hint="Nothing is saved." onPress={() => onAct('cancel', {})} />
-        <Btn theme={theme} kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
+      <View style={styles.finish}>
+        <Btn theme={theme} wide kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
+        <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} hint="Nothing is saved." onPress={() => onAct('cancel', {})} />
       </View>
     </Panel>
   );
@@ -457,7 +459,8 @@ const styles = StyleSheet.create({
   field: { gap: 6, paddingVertical: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center' },
+  option: { minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  finish: { gap: 2, marginTop: 4 },
   input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },

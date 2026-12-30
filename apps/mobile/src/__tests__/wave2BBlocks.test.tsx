@@ -56,6 +56,7 @@ test('progress shows the domain’s own figure and basis, with next steps as act
   const onAsk = await show(wave2B, 'PROGRESS');
   expect(screen.getByText('62%')).toBeTruthy();
   expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ min: 0, max: 100, now: 62 });
+  if (!screen.queryByRole('button', { name: 'Plan it' })) await fireEvent.press(screen.getAllByHintText('Shows what you can do')[0]);
   await fireEvent.press(screen.getByRole('button', { name: 'Plan it' }));
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ entityType: 'MAINTENANCE_TASK', entityId: 't1' }) }));
 });

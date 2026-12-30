@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
+import { Icon } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
-import { typeDate } from './dateText';
+import { DateField } from '../ui/DateField';
 import type { DecodedAnswer } from './decode';
 
 /** What the conversation knows about the action in flight on one answer. */
@@ -70,16 +71,30 @@ export function Panel({ theme, label, children }: { theme: Theme; label: string;
   );
 }
 
-export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint }: {
-  label: string; onPress(): void; disabled?: boolean; kind?: 'primary' | 'secondary' | 'quiet' | 'danger'; theme: Theme; hint?: string;
+export function Btn({ label, onPress, disabled, kind = 'secondary', theme, hint, wide }: {
+  label: string; onPress(): void; disabled?: boolean; kind?: 'primary' | 'secondary' | 'quiet' | 'danger'; theme: Theme; hint?: string; /** The full width of the card: the step that moves it on, and the way out under it. */ wide?: boolean;
 }) {
   const bg = kind === 'primary' ? theme.brand : kind === 'danger' ? theme.critical : kind === 'quiet' ? 'transparent' : theme.tint;
   const fg = kind === 'primary' || kind === 'danger' ? theme.brandText : kind === 'quiet' ? theme.brand : theme.onTint;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.button, { backgroundColor: bg, opacity: disabled ? 0.5 : 1 }]}>
+      style={[styles.button, wide && styles.wide, { backgroundColor: bg, opacity: disabled ? 0.5 : 1 }]}>
       <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One answer to choose from a list of them, as a row that holds as many lines as it needs. */
+export function PickRow({ label, detail, onPress, disabled, theme }: { label: string; detail?: string | null; onPress(): void; disabled?: boolean; theme: Theme }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${label} · ${detail}` : label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [styles.pick, { backgroundColor: theme.tint, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
+      <View style={styles.pickWords}>
+        <Text style={[styles.pickLabel, { color: theme.onTint }]}>{label}</Text>
+        {detail ? <Text style={[styles.small, { color: theme.text }]}>{detail}</Text> : null}
+      </View>
+      <Icon name="next" size={18} color={theme.onTint} />
     </Pressable>
   );
 }
@@ -121,7 +136,7 @@ export function PropertySelectionCard({ homes, work, onAct, onCheckAgain }: Inte
     <Panel theme={theme} label="Select a home">
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Which home is this about?</Text>
       {homes.map(home => (
-        <Btn key={home.id} theme={theme} label={home.label} disabled={busy} onPress={() => onAct('property', { propertyId: home.id })} />
+        <PickRow key={home.id} theme={theme} label={home.label} disabled={busy} onPress={() => onAct('property', { propertyId: home.id })} />
       ))}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
     </Panel>
@@ -142,10 +157,9 @@ export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: 
   };
   return (
     <Panel theme={theme} label="One detail needed">
-      <Text style={[styles.eyebrow, { color: theme.brand }]}>One detail needed</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{clarification.question}</Text>
       {clarification.options.map(option => (
-        <Btn key={option.optionId ?? option.operationId} theme={theme} label={option.label} disabled={busy || isExpired} onPress={() => choose(option)} />
+        <PickRow key={option.optionId ?? option.operationId} theme={theme} label={option.label} disabled={busy || isExpired} onPress={() => choose(option)} />
       ))}
       {clarification.allowFreeText ? (
         <View style={styles.gap}>
@@ -157,12 +171,12 @@ export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: 
             onSubmitEditing={() => choose()} returnKeyType="send"
             style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
           />
-          <Btn theme={theme} kind="primary" label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
+          <Btn theme={theme} kind="primary" wide label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
         </View>
       ) : null}
       {isExpired
         ? <Text style={[styles.small, { color: theme.caution }]}>This question expired. Ask again to use current records.</Text>
-        : <Btn theme={theme} kind="quiet" label="Never mind" disabled={busy} onPress={() => onAct('cancel', {})} hint="Cancels this request. Nothing has changed yet." />}
+        : <Btn theme={theme} kind="quiet" wide label="Never mind" disabled={busy} onPress={() => onAct('cancel', {})} hint="Cancels this request. Nothing has changed yet." />}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
     </Panel>
   );
@@ -184,15 +198,16 @@ function EditableValue({ field, value, onChange, theme }: { field: EditableField
       </View>
     );
   }
+  if (field.type === 'DATE') return <DateField label={field.label} value={value} onChange={onChange} />;
   return (
     <TextInput
       accessibilityLabel={field.label}
       value={value}
-      onChangeText={field.type === 'DATE' ? v => onChange(typeDate(value, v)) : onChange}
+      onChangeText={onChange}
       multiline={field.type === 'TEXTAREA'}
-      maxLength={field.type === 'TEXTAREA' ? 2000 : field.type === 'MONEY' ? 11 : field.type === 'DATE' ? 10 : 160}
-      keyboardType={field.type === 'MONEY' ? 'decimal-pad' : field.type === 'DATE' ? 'number-pad' : 'default'}
-      placeholder={field.type === 'DATE' ? 'YYYY-MM-DD' : field.type === 'MONEY' ? '0.00' : undefined}
+      maxLength={field.type === 'TEXTAREA' ? 2000 : field.type === 'MONEY' ? 11 : 160}
+      keyboardType={field.type === 'MONEY' ? 'decimal-pad' : 'default'}
+      placeholder={field.type === 'MONEY' ? '0.00' : undefined}
       placeholderTextColor={theme.muted}
       style={[styles.input, field.type === 'TEXTAREA' && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
     />
@@ -267,10 +282,10 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
       ) : null}
       {isExpired ? <Text style={[styles.small, { color: theme.caution }]}>This review expired. Ask again to use current settings.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
-      <View style={styles.row}>
-        <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
-        <Btn theme={theme} kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
+      <View style={styles.finish}>
+        <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
           onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />
+        <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
       </View>
     </Panel>
   );
@@ -290,7 +305,7 @@ export function PendingOutcomeCard({ confirmation, work, onAct, onCheckAgain }: 
       <Text style={[styles.small, { color: theme.text }]}>
         This may still be running, or it may have finished. Checking picks up the result and won’t apply it twice.
       </Text>
-      <Btn theme={theme} kind="primary" label="Check status" disabled={busy}
+      <Btn theme={theme} kind="primary" wide label="Check status" disabled={busy}
         onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
     </Panel>
@@ -305,6 +320,11 @@ const styles = StyleSheet.create({
   gap: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center', alignSelf: 'flex-start' },
+  wide: { alignSelf: 'stretch', alignItems: 'center' },
+  finish: { gap: 2, marginTop: 4 },
+  pick: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12 },
+  pickWords: { flex: 1, gap: 2 },
+  pickLabel: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
   buttonText: { fontSize: 16, fontWeight: '600' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
@@ -313,6 +333,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600' },
   value: { fontSize: 16, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center' },
+  option: { minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

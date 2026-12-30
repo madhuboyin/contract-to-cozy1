@@ -560,3 +560,13 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
 Follow the [sole homeowner interface FRD](../product/ASK_COZY_SOLE_HOMEOWNER_INTERFACE_FRD.md), [inline workspace FRD](../product/ASK_COZY_INLINE_WORKSPACE_FRD.md) and [guided journey continuation design](../product/ASK_COZY_GUIDED_JOURNEY_CONTINUATION_FRD.md). Preserve canonical domain ownership, authorization, confirmation and current-state recovery.
 
 Section 2 retains the v6 audit snapshot and adds code traces for v7 through v8.2. Historical command counts describe that snapshot. Refresh the inventory when generating contracts. The roadmap and matrix describe proposed work and planned verification. No runtime, device or store verification is claimed for v8.2.
+
+- *Live prompt run (2026-12-29).* 63 prompts typed into iOS build 11 (0.2.0, `168b6f58`), mostly in the fuller home, covering every answer layout. Not run: the rest of the prompt library (variations, buyer, attachment, export, voice and viewer cases, delete and monitor prompts). No form was submitted.
+  - *Changed in the app, not yet on a device:*
+    - Rows: buttons moved into each row's sheet; a row whose only action is to choose or open it does that when pressed; long rows are cut short with the full text in the sheet; repeated and "Unknown" facts dropped; file names shown as words.
+    - Summaries: smaller type for long headlines and for later summaries; a body or chip that repeats the headline dropped; text no longer runs under the picture. One heading over a list with one section; label and value lists drawn as figures; numbered steps drawn as steps.
+    - Emergencies: a red card with numbered steps in the server's own words and a button that opens the dialer at 911; the advice lines are no longer buttons.
+    - Comparisons: every option under each measure, without swiping, then each option's own notes. Ways to order a list moved out of the filter strip into their own control. The environment paragraph is left out when the figures and insights under it say the same.
+    - Forms: dates chosen from a calendar (`src/ui/DateField.tsx`) instead of typed; options hold several lines; main button full width with the way out under it; the question asked once.
+  - *Server wording, not changed here:* the "For an established home, this guidance emphasizes…" opening on many answers; the technical limitation text on saved results; the weather question that matched nothing; "What's changing around my home?" and its clarification.
+  - *Checked:* mobile tests, type check, iOS and Android bundles, and a browser preview (light, dark, large text).

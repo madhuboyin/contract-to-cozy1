@@ -11,7 +11,7 @@ import { SOURCES } from '../media/sources';
 import { RoundButton } from '../ui/controls';
 import { Icon, IconTile } from '../ui/Icon';
 import { useInsets } from '../ui/insets';
-import { typeDate } from '../ask/dateText';
+import { DateField } from '../ui/DateField';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
@@ -168,9 +168,7 @@ function ReadStep({ view, config, busy, presetKind, onRead, onKeep, onDiscard, t
             ))}
           </View>
           <Text style={[styles.label, { color: theme.text }]}>Inspection date</Text>
-          <TextInput accessibilityLabel="Inspection date" value={inspectionDate} onChangeText={v => setInspectionDate(d => typeDate(d, v))} placeholder="YYYY-MM-DD"
-            placeholderTextColor={theme.muted} keyboardType="number-pad" maxLength={10} editable={!busy}
-            style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+          <DateField label="Inspection date" value={inspectionDate} onChange={setInspectionDate} disabled={busy} />
         </View>
       ) : null}
       <View style={[styles.callout, { backgroundColor: theme.subtle, borderColor: theme.border }]}>

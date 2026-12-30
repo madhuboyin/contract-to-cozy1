@@ -44,7 +44,7 @@ const show = async (raw: unknown) => {
 test('a Home Record row opens its current record inline and opens its file in the phone’s viewer', async () => {
   mockApi.homeRecords.get.mockResolvedValue(record());
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners_policy_2026.pdf' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
   expect(mockApi.homeRecords.get).toHaveBeenCalledWith('home-1', 'rec-1');
   expect(await screen.findByText('Insurance policy')).toBeTruthy();
   expect(screen.getByText('policy.pdf · 240.0 KB')).toBeTruthy();
@@ -52,6 +52,7 @@ test('a Home Record row opens its current record inline and opens its file in th
   expect(openURL).toHaveBeenCalledWith('https://files.test/signed');
   expect(mockApi.homeRecords.registerDownload).toHaveBeenCalledWith('home-1', 'rec-1', 'ver-2');
   // The row's own state control still dispatches as before.
+  await fireEvent.press(screen.getByRole('button', { name: 'More for Homeowners policy 2026' }));
   expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Close details for Homeowners_policy_2026.pdf' }));
   expect(screen.queryByRole('button', { name: 'Open the file' })).toBeNull();
@@ -81,7 +82,7 @@ test('a removed record and a lost home are told apart by the 404’s code', asyn
 
   mockApi.homeRecords.get.mockRejectedValueOnce(new ApiError('nf', 404, 'PROPERTY_RECORD_NOT_FOUND'));
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners_policy_2026.pdf' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
   expect(await screen.findByText(/removed, or is no longer visible to you/)).toBeTruthy();
 });
 

@@ -81,7 +81,7 @@ test('a home question lists the person’s homes', async () => {
 test('an entity question answered by a list is answered from its row buttons, not a second card', async () => {
   const { onAsk } = await show(fixtures.entitySelection);
   expect(screen.queryByText('Which item?')).toBeNull();
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Choose' })[1]);
+  await fireEvent.press(screen.getAllByHintText('Choose')[1]);
   expect(onAsk).toHaveBeenCalledWith({ message: 'Is the tankless unit under warranty?', launchContext: expect.objectContaining({
     operationId: 'WARRANTY_COVERAGE', entityType: 'INVENTORY_ITEM', entityId: 'inv-2', sourceExecutionId: 'exec-entity',
   }) });

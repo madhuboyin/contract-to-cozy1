@@ -1,3 +1,4 @@
+import { fileWords } from '../ask/rowText';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
@@ -29,11 +30,6 @@ function Fact({ label, value, theme }: { label: string; value: string; theme: Th
     </View>
   );
 }
-
-const cleanTitle = (raw: string) => {
-  const cleaned = raw.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
-  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : raw;
-};
 
 /**
  * The read-only detail of one document row, read fresh through its canonical route (web PropertyRecordAskDetail /
@@ -72,7 +68,7 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
       <View style={styles.head}>
         <View style={styles.fill}>
           <Text style={[styles.eyebrow, { color: theme.brand }]}>{doc.kind === 'record' ? 'Home record' : 'Document'}</Text>
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{cleanTitle(title)}</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{fileWords(title)}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Close details for ${doc.title}`} onPress={onClose} style={styles.close}>
           <Icon name="close" color={theme.text} />

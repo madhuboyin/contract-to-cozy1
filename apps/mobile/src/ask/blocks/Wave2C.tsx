@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import { Icon } from '../../ui/Icon';
 import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
-import { Actions, Card, Fact, Heading, ItemActions, type Block, type BlockProps } from './Blocks';
+import { Actions, Card, Fact, Heading, ItemActions, Points, type Block, type BlockProps } from './Blocks';
 import {
   CHART, RATE_HISTORY_CHART_ID, RATE_VIEWS, SCENARIO_DIRECTION, chartFormat, chartGeometry, chartSummary, codeText, collectionNote,
-  comparisonBadges, comparisonLeaders, insightBars, lifespanOrder, lifespanScaleMax, reasonText, visibleSeries, years, type RateView,
+  comparisonBadges, insightBars, lifespanOrder, lifespanScaleMax, reasonText, visibleSeries, years, type RateView,
 } from './wave2cRules';
 
 // Wave 2C: comparisons, charts and lifespan. Each card follows its web renderer (ComparisonStripBlock, ScenarioComparisonBlock,
@@ -13,51 +14,79 @@ import {
 
 const toneOr = (theme: Theme, tone: string | undefined | null, fallback: string) => (tone && tone !== 'DEFAULT' ? toneColor(theme, tone) : fallback);
 
-/** Options side by side as a horizontal snap strip, one card per option; leading values are the server's marks. */
+const MEASURES_SHOWN = 5;
+const isBlank = (value: string) => /^(?:not |no |unknown|n\/a|—|-$)/i.test(value.trim());
+
+/**
+ * Every option under each measure, so they are read against each other without swiping; then each option with what is
+ * only true of it and what can be done with it. Leading values are the server's marks: the phone never ranks options.
+ */
 export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'> } & BlockProps) {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
-  const cardWidth = Math.min(320, Math.max(240, width * 0.78));
-  const leaders = comparisonLeaders(block);
+  const [all, setAll] = useState(false);
+  const labels = [...new Set(block.options.flatMap(o => o.attributes.map(a => a.label)))];
+  const valuesOf = (label: string) => block.options.flatMap(option => {
+    const attribute = option.attributes.find(a => a.label === label);
+    return attribute ? [{ option, attribute }] : [];
+  });
+  const measures = block.options.length > 1 ? labels.filter(l => valuesOf(l).length > 1) : [];
+  const shown = all ? measures : measures.slice(0, MEASURES_SHOWN);
   return (
-    <Card theme={theme}>
-      <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
-      {leaders.length ? (
-        <View style={[styles.callout, { borderColor: theme.border, backgroundColor: theme.subtle }]} accessibilityLabel="At a glance">
-          <Text style={[styles.small, styles.bold, { color: theme.text }]}>At a glance</Text>
-          {leaders.map(l => <Fact key={l.label} theme={theme} label={l.label} value={`${l.options.join(', ')} leads`} />)}
-        </View>
-      ) : null}
-      {block.options.length > 1 ? <Text style={[styles.small, { color: theme.muted }]}>{block.options.length} options · swipe to compare</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={cardWidth + 10} decelerationRate="fast"
-        contentContainerStyle={styles.strip} accessibilityLabel={`${block.title}, ${block.options.length} options`}>
-        {block.options.map((option, index) => (
-          <View key={option.id} style={[styles.option, { width: cardWidth, borderColor: theme.border, backgroundColor: theme.surface }]}
-            accessibilityLabel={`Option ${index + 1} of ${block.options.length}, ${option.label}`}>
-            <Text accessibilityRole="header" style={[styles.optionTitle, { color: theme.text }]}>{option.label}</Text>
-            {comparisonBadges(option).map(badge => (
-              <Text key={badge.policyCode} accessibilityHint={badge.basis}
-                style={[styles.chip, { borderColor: theme.positive, color: theme.positive }]}>{badge.label}</Text>
-            ))}
-            {option.summary ? <Text style={[styles.small, { color: theme.muted }]}>{option.summary}</Text> : null}
-            {option.attributes.map(attribute => (
-              <View key={attribute.label} accessible style={[styles.attribute, { borderColor: theme.border }]}
-                accessibilityLabel={`${attribute.label}: ${attribute.value}${attribute.leading ? ', leads' : ''}`}>
-                <Text style={[styles.small, { color: theme.muted }]}>{attribute.label}</Text>
-                <View style={styles.inline}>
-                  <Text style={[styles.body, styles.bold,
-                    { color: attribute.leading ? theme.positive : toneOr(theme, attribute.tone, theme.text) }]}>{attribute.value}</Text>
-                  {attribute.leading ? <Text style={[styles.lead, { borderColor: theme.positive, color: theme.positive }]}>Leads</Text> : null}
+    <View style={styles.comparison} accessibilityLabel={`${block.title}, ${block.options.length} options`}>
+      <Card theme={theme}>
+        <Heading theme={theme}>{block.title}</Heading>
+        {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+        {shown.map(label => {
+          const values = valuesOf(label);
+          if (values.every(v => isBlank(v.attribute.value) && v.attribute.value === values[0].attribute.value)) {
+            return <View key={label} style={[styles.measure, { borderColor: theme.border }]}><Fact row theme={theme} label={label} value={values[0].attribute.value} /></View>;
+          }
+          return (
+            <View key={label} style={[styles.measure, { borderColor: theme.border }]}>
+              <Text style={[styles.small, styles.bold, { color: theme.muted }]}>{label}</Text>
+              {values.map(({ option, attribute }) => (
+                <View key={option.id} accessible accessibilityLabel={`${option.label}, ${attribute.label}: ${attribute.value}${attribute.leading ? ', leads' : ''}`}
+                  style={[styles.against, attribute.leading && { backgroundColor: theme.subtle }]}>
+                  <Text style={[styles.body, styles.againstName, attribute.leading && styles.bold, { color: theme.text }]}>{option.label}</Text>
+                  <View style={styles.againstValue}>
+                    {attribute.leading ? <Icon name="check" size={16} color={theme.positive} /> : null}
+                    <Text style={[styles.body, !isBlank(attribute.value) && styles.bold, styles.shrink,
+                      { color: attribute.leading ? theme.positive : isBlank(attribute.value) ? theme.muted : toneOr(theme, attribute.tone, theme.text) }]}>{attribute.value}</Text>
+                  </View>
                 </View>
-              </View>
-            ))}
-            <Actions actions={option.actions} {...props} />
+              ))}
+            </View>
+          );
+        })}
+        {measures.length > MEASURES_SHOWN ? (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(v => !v)} style={styles.more}>
+            <Text style={[styles.body, styles.bold, { color: theme.brand }]}>{all ? 'Show fewer' : `Compare ${measures.length - MEASURES_SHOWN} more`}</Text>
+          </Pressable>
+        ) : null}
+      </Card>
+      {block.options.map((option, index) => {
+        const badges = comparisonBadges(option);
+        const own = option.attributes.filter(a => !measures.includes(a.label));
+        // An option with nothing beyond its figures is already in the comparison above.
+        if (measures.length && !badges.length && !option.summary && !own.length && !option.actions?.length) return null;
+        return (
+          <View key={option.id} accessibilityLabel={`Option ${index + 1} of ${block.options.length}, ${option.label}`}>
+            <Card theme={theme}>
+              <Text accessibilityRole="header" style={[styles.optionTitle, { color: theme.text }]}>{option.label}</Text>
+              {badges.length ? (
+                <View style={styles.chips}>
+                  {badges.map(badge => <Text key={badge.policyCode} accessibilityHint={badge.basis} style={[styles.chip, { borderColor: theme.positive, color: theme.positive }]}>{badge.label}</Text>)}
+                </View>
+              ) : null}
+              {option.summary ? <Text style={[styles.body, { color: theme.text }]}>{option.summary}</Text> : null}
+              {own.map(a => <Fact key={a.label} row theme={theme} label={a.label} value={a.value} />)}
+              <Actions actions={option.actions} {...props} />
+            </Card>
           </View>
-        ))}
-      </ScrollView>
+        );
+      })}
       <Actions actions={block.actions} {...props} />
-    </Card>
+    </View>
   );
 }
 
@@ -76,7 +105,7 @@ export function ScenarioComparisonBlock({ block, ...props }: { block: Block<'SCE
         <View key={column.key} style={[styles.callout, { borderColor: theme.border }]}>
           <Text style={[styles.small, styles.bold, { color: theme.muted }]}>{column.label}</Text>
           <Text style={[styles.body, styles.bold, { color: theme.text }]}>{codeText(column.data.verdict)}</Text>
-          {column.data.reasonCodes.slice(0, 4).map(code => <Text key={code} style={[styles.small, { color: theme.text }]}>• {reasonText(code)}</Text>)}
+          {column.data.reasonCodes.length ? <Points theme={theme} small points={column.data.reasonCodes.slice(0, 4).map(code => ({ mark: null, text: reasonText(code) }))} /> : null}
         </View>
       ))}
       {block.scenario.assumptions.length ? (
@@ -380,12 +409,14 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 13, fontWeight: '600', alignSelf: 'flex-start' },
-  lead: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, fontSize: 11, fontWeight: '700' },
   callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
-  strip: { gap: 10, paddingVertical: 2, paddingRight: 4 },
-  option: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 8 },
   optionTitle: { ...HEADING, fontSize: 17, lineHeight: 23 },
-  attribute: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 9 },
+  comparison: { gap: 12 },
+  measure: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, paddingBottom: 4, gap: 4 },
+  against: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, borderRadius: 12, marginHorizontal: -10, paddingHorizontal: 10, paddingVertical: 6 },
+  againstName: { flexShrink: 1 },
+  againstValue: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, marginLeft: 'auto' },
+  shrink: { flexShrink: 1 },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 4 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   lifeBar: { height: 20, justifyContent: 'center' },

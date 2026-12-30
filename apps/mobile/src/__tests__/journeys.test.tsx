@@ -41,7 +41,7 @@ test('the journey workspace shows where it stands, the steps, the current step a
 test('"Open journey" reads the journey in place and shows it in the list card, with a way back', async () => {
   const readInPlace = jest.fn(async () => decode(fixtures.journeyWorkspace));
   const { onAsk } = await show(fixtures.journeyList, readInPlace);
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Open journey' })[0]);
+  await fireEvent.press(screen.getAllByHintText('Open journey')[0]);
   expect(readInPlace).toHaveBeenCalledWith({ message: 'Continue this guided journey.', launchContext: expect.objectContaining({
     operationId: 'GUIDANCE_JOURNEY_CONTINUE', entityType: 'GUIDANCE_JOURNEY', entityId: 'journey-1', sourceExecutionId: 'exec-journeys',
   }) });
@@ -52,16 +52,16 @@ test('"Open journey" reads the journey in place and shows it in the list card, w
   await fireEvent.press(screen.getByRole('button', { name: 'Add a quote' }));
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ sourceExecutionId: 'exec-journey-1' }) }));
   await fireEvent.press(screen.getByRole('button', { name: 'All journeys' }));
-  expect(screen.getAllByRole('button', { name: 'Open journey' })).toHaveLength(2);
+  expect(screen.getAllByHintText('Open journey')).toHaveLength(2);
 });
 
 test('a journey no longer available returns to the list with what the server said', async () => {
   const dismissed = { ...fixtures.journeyWorkspace, executionId: 'exec-gone', blocks: [{ type: 'SUMMARY', id: 's', title: 'This journey was dismissed', body: 'It is no longer active.', tone: 'DEFAULT', actions: [] }] };
   const readInPlace = jest.fn(async () => decode(dismissed));
   await show(fixtures.journeyList, readInPlace);
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Open journey' })[1]);
+  await fireEvent.press(screen.getAllByHintText('Open journey')[1]);
   expect(await screen.findByText('This journey was dismissed. Your journeys are listed below.')).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: 'Open journey' })).toHaveLength(2);
+  expect(screen.getAllByHintText('Open journey')).toHaveLength(2);
   expect(readJourney(null)).toEqual({ unavailable: OPEN_FAILED });
 });
 
@@ -69,16 +69,16 @@ test('going back while a journey is opening ignores the late result', async () =
   let finish!: (value: unknown) => void;
   const readInPlace = jest.fn(() => new Promise(resolve => { finish = resolve; }));
   await show(fixtures.journeyList, readInPlace);
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Open journey' })[0]);
+  await fireEvent.press(screen.getAllByHintText('Open journey')[0]);
   expect(screen.getByText('Opening this journey…')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'All journeys' }));
   await act(async () => { finish(decode(fixtures.journeyWorkspace)); });
   expect(screen.queryByText('Water heater replacement')).toBeNull();
-  expect(screen.getAllByRole('button', { name: 'Open journey' })).toHaveLength(2);
+  expect(screen.getAllByHintText('Open journey')).toHaveLength(2);
 });
 
 test('without an in-place read, "Open journey" is asked as its own turn', async () => {
   const { onAsk } = await show(fixtures.journeyList);
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Open journey' })[0]);
+  await fireEvent.press(screen.getAllByHintText('Open journey')[0]);
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ operationId: 'GUIDANCE_JOURNEY_CONTINUE', entityId: 'journey-1' }) }));
 });

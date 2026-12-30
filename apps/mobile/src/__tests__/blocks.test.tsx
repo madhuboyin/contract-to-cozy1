@@ -40,7 +40,7 @@ test('grouped list shows the first items and expands', async () => {
 test('boundary suggestions are asked; the update notice explains unsupported parts', async () => {
   const onAsk = jest.fn();
   await render(<BlockView onAsk={onAsk} executionId="e1" pendingUnsupported={false} block={{
-    type: 'BOUNDARY', id: 'b', title: 'Call a pro', body: 'Gas smell is an emergency.', severity: 'EMERGENCY', suggestions: ['Who do I call?'],
+    type: 'BOUNDARY', id: 'b', title: 'Call a pro', body: 'A wiring fault needs a person.', severity: 'CAUTION', suggestions: ['Who do I call?'],
   }} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Who do I call?' }));
   expect(onAsk).toHaveBeenCalledWith({ message: 'Who do I call?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1' } });

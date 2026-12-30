@@ -6,7 +6,7 @@ import { useOnline } from '../../state/connection';
 import { Icon } from '../../ui/Icon';
 import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { currentMonitorStatus, setMonitorStatus } from '../monitor';
-import { Actions, Card, Fact, Heading, type Block, type BlockProps } from './Blocks';
+import { Actions, Card, Fact, Heading, type Block, type BlockProps, Points } from './Blocks';
 import {
   MONITOR_STATUS_LABEL, RECOMMENDATION_CHANGE_CATEGORY, VERIFICATION_LABEL, VERIFICATION_TONE, cadenceText, changeBadge, changeDateFull,
   changeDateHeading, changeListHeader, codeText, decisionContext, dispositionNote, lowerCode, observedText, type MonitorAction, type MonitorStatus,
@@ -192,7 +192,7 @@ export function DecisionProgressBlock({ block, ...props }: { block: Block<'DECIS
       {block.reasonCodes.length ? (
         <View style={styles.section}>
           <Text style={[styles.small, styles.bold, { color: theme.muted }]}>Why</Text>
-          {block.reasonCodes.map(code => <Text key={code} style={[styles.small, { color: theme.text }]}>• {lowerCode(code)}</Text>)}
+          <Points theme={theme} small points={block.reasonCodes.map(code => ({ mark: null, text: lowerCode(code) }))} />
         </View>
       ) : null}
       {block.limitationCodes.length ? (
@@ -201,7 +201,7 @@ export function DecisionProgressBlock({ block, ...props }: { block: Block<'DECIS
             <Text style={[styles.small, styles.bold, { color: theme.brand }]}>Limitations ({block.limitationCodes.length})</Text>
             <Icon name={limits ? 'up' : 'down'} size={14} color={theme.brand} />
           </Pressable>
-          {limits ? block.limitationCodes.map(code => <Text key={code} style={[styles.small, { color: theme.muted }]}>• {lowerCode(code)}</Text>) : null}
+          {limits ? <Points theme={theme} small points={block.limitationCodes.map(code => ({ mark: null, text: lowerCode(code) }))} /> : null}
         </View>
       ) : null}
       <Actions actions={block.actions} {...props} />
@@ -262,7 +262,7 @@ export function WhyNowBlock({ block }: { block: Block<'WHY_NOW'> } & BlockProps)
         {block.confidenceLabel ? <Pill label={`${block.confidenceLabel.toLowerCase()} confidence`} color={theme.muted} /> : null}
       </View>
       {block.timingNote ? <Text style={[styles.small, { color: theme.muted }]}>{block.timingNote}</Text> : null}
-      {block.triggerCodes.map(code => <Text key={code} style={[styles.small, { color: theme.text }]}>• {lowerCode(code)}</Text>)}
+      {block.triggerCodes.length ? <Points theme={theme} small points={block.triggerCodes.map(code => ({ mark: null, text: lowerCode(code) }))} /> : null}
     </Card>
   );
 }

@@ -22,12 +22,10 @@ const block = (raw: { blocks: unknown[] }, i = 0): any => raw.blocks[i];
 test('a comparison shows every option side by side, with only the server’s leading marks', async () => {
   const { onAsk } = await show(fixtures.refinanceComparison);
   expect(screen.getByLabelText('Option 1 of 2, Keep current loan')).toBeTruthy();
-  expect(screen.getByLabelText('Monthly payment: $1,890, leads')).toBeTruthy();
-  expect(screen.getByLabelText('Monthly payment: $2,140')).toBeTruthy();
+  expect(screen.getByLabelText('Refinance, 30-year, Monthly payment: $1,890, leads')).toBeTruthy();
+  expect(screen.getByLabelText('Keep current loan, Monthly payment: $2,140')).toBeTruthy();
   expect(screen.getByText('Lowest payment')).toBeTruthy();
-  const glance = screen.getByLabelText('At a glance');
-  expect(within(glance).getByLabelText('Closing costs: Keep current loan leads')).toBeTruthy();
-  expect(within(glance).getByLabelText('Monthly payment: Refinance, 30-year leads')).toBeTruthy();
+  expect(screen.getByLabelText(/^Keep current loan, Closing costs: .*, leads$/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Save this scenario' }));
   expect(onAsk).toHaveBeenCalledWith({ message: 'Save this refinance scenario.', launchContext: expect.objectContaining({ operationId: 'REFINANCE_COMMAND', sourceExecutionId: 'exec-refi-compare' }) });
   const comparison = block(fixtures.refinanceComparison);
@@ -39,7 +37,7 @@ test('a scenario comparison says which way it moves the recommendation', async (
   expect(screen.getByText('This scenario shifts the recommendation toward replacing.')).toBeTruthy();
   expect(screen.getByText('Repair')).toBeTruthy();
   expect(screen.getByText('Replace')).toBeTruthy();
-  expect(screen.getByText('• repair cost high share of replacement')).toBeTruthy();
+  expect(screen.getByText('repair cost high share of replacement')).toBeTruthy();
   expect(screen.getByLabelText('Repair cost: $3,000')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Try different numbers' }));
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ operationId: 'HVAC_DECISION_SCENARIO' }) }));

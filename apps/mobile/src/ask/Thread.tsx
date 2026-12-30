@@ -9,7 +9,7 @@ import { BlockView, UpdateNotice } from './blocks/Blocks';
 import { ChangeSummaryList } from './blocks/Wave2D';
 import { groupChanges } from './blocks/wave2dRules';
 import { AboutAnswer, AskNext } from './AnswerFooter';
-import { arrange } from './answerLayout';
+import { arrange, isNews } from './answerLayout';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
 import { Interaction, isBusy, type TurnWork } from './Interactions';
@@ -142,7 +142,11 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
               : held?.has(`action:${answer.executionId}`) ? { state: 'held' } : online ? turn.work : { state: 'offline' };
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
             const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0 };
-            const groups = groupChanges(main);
+            // The question itself is asked in the card below; a summary that only announces it would ask twice.
+            const wanted = [answer.clarification?.question, ...answer.captures.flatMap(c => [c.request.title, c.request.question])];
+            const announces = (b: (typeof main)[number]) => b.type === 'SUMMARY' && !b.actions?.length && !b.bullets?.length && wanted.some(Boolean)
+              && [b.headline?.trim() || b.title, b.supportLine?.trim() || b.body].every(t => !isNews(t, ...wanted) || /^(?:one|a) (?:more )?(?:quick )?(?:detail|question)s?(?: needed)?$/i.test(t.trim()));
+            const groups = groupChanges(main.filter(b => !announces(b)));
             const summary = main.find(b => b.type === 'SUMMARY');
             const said = summary?.type === 'SUMMARY' ? [summary.title, summary.body] : undefined;
             const arrived = live.current.has(turn.id);
@@ -152,7 +156,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
                     {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} {...shared} />
-                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} said={said} {...shared} onRetry={() => onRetry(turn.question)} />}
+                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} {...shared} onRetry={() => onRetry(turn.question)} />}
                   </Reveal>
                 ))}
                 <ExportDownloads answer={answer} />

@@ -67,10 +67,10 @@ test('a group form shows its follow-up questions only when they apply, and saves
 test('financial details need the tick before an existing record is picked or a new one is saved', async () => {
   const onAct = jest.fn();
   await render(<CaptureCard form={formOf('captureSelectCreate')} onAct={onAct} onCheckAgain={jest.fn()} />);
-  const existing = screen.getByRole('button', { name: 'AHS home plan · Ends 2027-03-01' });
+  const existing = screen.getByRole('button', { name: 'AHS home plan · Ends March 1, 2027' });
   expect(existing.props.accessibilityState.disabled).toBe(true);
   await fireEvent(screen.getByLabelText('I confirm this warranty can be saved to the home record.'), 'valueChange', true);
-  await fireEvent.press(screen.getByRole('button', { name: 'AHS home plan · Ends 2027-03-01' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'AHS home plan · Ends March 1, 2027' }));
   expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({
     captureKey: 'WARRANTY_SELECT_OR_CREATE', answer: { mode: 'SELECT', entityId: 'war-1' }, sensitiveDataConfirmed: true,
   }));
@@ -94,7 +94,13 @@ test('the record editor sends the whole record, blanks hidden fields, and waits 
   await fireEvent.press(screen.getByRole('button', { name: 'Review changes' }));
   expect(onAct).not.toHaveBeenCalled();
   expect(screen.getByText('Nothing has changed yet.')).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('Expiry date'), '2028-03-01');
+  // The date comes from a calendar: up to the year, then the month and the day.
+  await fireEvent.press(screen.getByRole('button', { name: 'Expiry date' }));
+  await fireEvent.press(screen.getByRole('button', { name: /, change month and year$/ }));
+  await fireEvent.press(screen.getByRole('button', { name: /, change year$/ }));
+  await fireEvent.press(screen.getByRole('button', { name: '2028' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'March 2028' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'March 1, 2028' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Review changes' }));
   expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({
     captureKey: 'WARRANTY_UPDATE_INPUTS',
