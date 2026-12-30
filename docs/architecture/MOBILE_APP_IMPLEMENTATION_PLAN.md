@@ -586,3 +586,16 @@ Section 2 retains the v6 audit snapshot and adds code traces for v7 through v8.2
 - *Sixth phone test (2026-12-29).* iOS build 14 (`52500827`), Main Home, questions only. The label scan was not in that build. Seen working: seasonal home, placeholders, copy or share, maintenance, insurance, sale readiness, household, risk plan and frozen-pipes answers. Room tiles showed no status, and the open tasks looked at were seasonal or coverage tasks with no room shown, so this home could not show whether the new route is deployed.
   - *Changed in the app, not yet on a device:* what every row of a list says ("Accepted · Home tasks") is left to each row's sheet (`sharedDetails`); lower-case codes are worded and "ok", "Home Item" and "action center" dropped; a room's sheet shows its drawing, and more than three buttons share lines under the main one; the rooms answer says how to use it once; the message box shrinks when a long draft is cleared by a new conversation; household members have a person icon.
   - *Tests:* one test depended on today's date, which failed the Mobile Quality Gates on GitHub; its clock is now fixed.
+
+### Slow answers and small app fixes (2026-12-29)
+
+**Slow answers (server).** Code-traced, not measured in production; see `docs/operations/ASK_TURN_PERFORMANCE_MEASUREMENT.md` §8. An answer waited for a full Home feed build, used only for its optional next-step cards, and that build waited for outside services that were down. A finished answer now waits at most 1.5 seconds for those cards.
+
+**App.**
+- Choosing a photo no longer asks for access to the photo library. The system picker does not need it; only the camera asks.
+- A refused camera or microphone, a file that could not be shared and an unconfirmed upload each show on a solid card (`src/ui/Notice.tsx`). A refused camera also offers a photo or a PDF. Messages that need no decision can be closed.
+- The home buttons say where they lead: "See what to do" and "View full list".
+- The "+" sheet says what becomes of each file: used in this conversation, kept with the named home, or kept and checked before an item is added.
+- Large text no longer touches the edge of the home buttons.
+
+Checked with tests and a browser preview in light, dark and large text. Not yet checked on a phone.

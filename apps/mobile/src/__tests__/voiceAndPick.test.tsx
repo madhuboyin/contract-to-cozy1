@@ -11,7 +11,7 @@ jest.mock('expo-image-picker', () => mockImage);
 jest.mock('expo-document-picker', () => mockDocument);
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { useVoiceInput } = require('../voice/useVoiceInput');
-const { pick } = require('../media/pick');
+const { pick, pickPhotos } = require('../media/pick');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const emit = (name: string, event: unknown = null) => act(async () => { mockListeners.get(name)!(event); });
@@ -102,4 +102,12 @@ test('picking a file: refused, cancelled, failed and chosen', async () => {
   mockDocument.getDocumentAsync.mockResolvedValueOnce({ canceled: true }).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'f', name: 'a.pdf', size: 5 }] });
   expect(await pick('pdf')).toEqual({});
   expect(await pick('pdf')).toEqual({ file: { uri: 'f', mimeType: 'application/pdf', name: 'a.pdf', size: 5 } });
+});
+
+test('choosing photos never asks for the whole library', async () => {
+  mockImage.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: false });
+  mockImage.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'a' }, { uri: 'b' }] });
+  expect(await pick('library')).toEqual({ file: { uri: 'a', mimeType: null, name: null, size: null } });
+  expect((await pickPhotos(5)).files).toHaveLength(2);
+  expect(mockImage.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
 });

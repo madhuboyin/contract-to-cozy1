@@ -95,8 +95,8 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, onH
               {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with: {top.title}</Text> : null}
             </View>
             <View style={styles.buttons}>
-              {ask('Start now', { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
-              {attention.length > 1 ? ask('See all', SEE_ALL) : null}
+              {ask('See what to do', { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
+              {attention.length > 1 ? ask('View full list', SEE_ALL) : null}
             </View>
           </>
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
@@ -133,9 +133,9 @@ const styles = StyleSheet.create({
   heading: { ...HEADING, fontSize: 21, lineHeight: 28 },
   body: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { flexGrow: 1, flexBasis: 120, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  button: { flexGrow: 1, flexBasis: 120, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   alone: { flexGrow: 0, flexBasis: 'auto', alignSelf: 'flex-start' },
-  buttonText: { fontSize: 16, fontWeight: '600' },
+  buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   prompts: { gap: 10, paddingHorizontal: 14, paddingVertical: 18 },
   prompt: { width: 158, minHeight: 132, borderRadius: 28, padding: 16, gap: 14, justifyContent: 'space-between' },
   promptText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },

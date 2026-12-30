@@ -5,6 +5,7 @@ import { SOURCES } from '../media/sources';
 import type { PickedFile } from '../media/prepareUpload';
 import { Glass } from '../ui/Glass';
 import { Icon, IconTile } from '../ui/Icon';
+import { Notice } from '../ui/Notice';
 import { Row } from '../ui/List';
 import { Sheet, useSheet } from '../ui/Sheet';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
@@ -16,6 +17,8 @@ interface Props {
   onDraft(text: string): void;
   onSend(): void;
   onAttach(file: PickedFile): void;
+  /** The home a kept file goes to. */
+  homeName?: string;
   /** Keeps a file in the home's records (the file intake), instead of using it only in this conversation. */
   onAddToHome?(): void;
   /** Scans several appliance labels in a row; `labelsWaiting` are photographed and not yet added. */
@@ -27,6 +30,7 @@ interface Props {
   attached: Array<{ id: string; name: string }>;
   onDetach(id: string): void;
   uploadError: string | null;
+  onCloseUploadError?(): void;
   /** Set while the last upload's outcome is not known. No other file can be attached until it is settled. */
   uploadState?: UploadState;
   /** An earlier file shared with this conversation has no known outcome yet. */
@@ -38,10 +42,11 @@ interface Props {
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHome, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
   const sheet = useSheet();
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<(Picked & { source: PickSource }) | null>(null);
+  const [closedVoice, setClosedVoice] = useState<object | null>(null);
   // Sharing another file waits; keeping one in the home's records is a separate upload and stays available.
   const attachBlocked = !!uploadState || uploadHeld;
   const attachDisabled = uploading || !!disabled || (attachBlocked && !onAddToHome);
@@ -55,9 +60,12 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
     setPicked(null);
     const result = await pick(source);
     if (result.file) onAttach(result.file);
-    else if (result.problem) setPicked(result);
+    else if (result.problem) setPicked({ ...result, source });
   };
-  const problem = picked?.problem ? { message: picked.problem, settings: picked.settings } : voice?.problem ?? null;
+  const spoken = voice?.problem && voice.problem !== closedVoice ? voice.problem : null;
+  const problem = picked?.problem ? { message: picked.problem, settings: picked.settings } : spoken;
+  // The other ways to share a file, when the one that was tried did not open.
+  const instead = picked && !attachBlocked && !attachDisabled ? SOURCES.filter(s => s.source !== picked.source && s.source !== 'camera') : [];
 
   return (
     <View style={styles.wrap}>
@@ -76,32 +84,28 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
         </View>
       ) : null}
       {problem ? (
-        <View style={styles.menu}>
-          <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{problem.message}</Text>
+        <Notice text={problem.message} onClose={() => { if (picked) setPicked(null); else setClosedVoice(spoken); }}>
           {problem.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
-        </View>
+          {instead.map(({ source, label }) => <Btn key={source} theme={theme} label={label} onPress={() => void choose(source)} />)}
+        </Notice>
       ) : null}
-      {uploadError ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.critical }]}>{uploadError}</Text> : null}
+      {uploadError ? <Notice text={uploadError} onClose={onCloseUploadError} /> : null}
       {uploadState && !uploading ? (
-        <View style={styles.menu}>
-          <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
-            {uploadState === 'unresolved'
-              ? 'We couldn’t confirm whether your file was shared. Check again, or try again: trying again reuses the same upload, so it can’t be added twice.'
-              : 'We lost the connection before hearing back about your file. Checking won’t upload it twice.'}
-          </Text>
-          <View style={styles.chips}>
-            <Btn theme={theme} label="Check again" disabled={disabled} onPress={() => onCheckUpload?.()} />
-            {uploadState === 'unresolved' ? <Btn theme={theme} label="Try again" hint="Sends the same file again; it can’t be added twice" disabled={disabled} onPress={() => onRetryUpload?.()} /> : null}
-          </View>
-        </View>
+        <Notice text={uploadState === 'unresolved'
+          ? 'We couldn’t confirm whether your file was shared. Check again, or try again: trying again reuses the same upload, so it can’t be added twice.'
+          : 'We lost the connection before hearing back about your file. Checking won’t upload it twice.'}>
+          <Btn theme={theme} label="Check again" disabled={disabled} onPress={() => onCheckUpload?.()} />
+          {uploadState === 'unresolved' ? <Btn theme={theme} label="Try again" hint="Sends the same file again; it can’t be added twice" disabled={disabled} onPress={() => onRetryUpload?.()} /> : null}
+        </Notice>
       ) : null}
       {uploadHeld && !uploadState ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.text }]}>
-          A file you shared earlier hasn’t been confirmed yet. You can share another once that’s settled.
-        </Text>
+        <Notice text="A file you shared earlier hasn’t been confirmed yet. You can share another once that’s settled." />
       ) : null}
       <Sheet sheet={sheet} label="Add a photo or file">
-        <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>Add to your question</Text>
+        <View>
+          <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>Ask about a file</Text>
+          {attachBlocked ? null : <Text style={[styles.small, { color: theme.muted }]}>For this conversation. It isn’t kept in your home records unless you save it.</Text>}
+        </View>
         {attachBlocked ? null : (
           <View style={styles.sources}>
             {SOURCES.map(({ source, icon, name, label }) => (
@@ -113,8 +117,8 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
             ))}
           </View>
         )}
-        {onAddToHome ? <Row icon="box" label="Add a file to my home records" detail="Save a warranty, receipt or label" onPress={() => sheet.close(onAddToHome)} /> : null}
-        {onScanLabels ? <Row icon="camera" label="Scan appliance labels" detail={labelsWaiting ? `${labelsWaiting} waiting for you to check` : 'Walk around and photograph several'} onPress={() => sheet.close(onScanLabels)} /> : null}
+        {onAddToHome ? <Row icon="box" label="Add a file to my home records" detail={`Keeps a warranty, receipt or label with ${homeName ?? 'your home'}`} onPress={() => sheet.close(onAddToHome)} /> : null}
+        {onScanLabels ? <Row icon="camera" label="Scan appliance labels" detail={labelsWaiting ? `${labelsWaiting} waiting for you to check` : 'Keeps each photo in your home records. You check the details before an item is added.'} onPress={() => sheet.close(onScanLabels)} /> : null}
       </Sheet>
       <Glass style={styles.row}>
         <Pressable
@@ -144,7 +148,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
             accessibilityLabel={voice.listening ? 'Stop listening' : 'Ask by voice'}
             accessibilityHint={voice.listening ? undefined : 'Writes what you say in the message box. Nothing is sent until you press Send.'}
             accessibilityState={{ selected: voice.listening }}
-            onPress={() => { setPicked(null); if (voice.listening) voice.stop(); else void voice.start(); }}
+            onPress={() => { setPicked(null); setClosedVoice(null); if (voice.listening) voice.stop(); else void voice.start(); }}
             style={styles.icon}
           >
             <Icon name={voice.listening ? 'stop' : 'mic'} color={voice.listening ? theme.critical : theme.muted} />
@@ -176,7 +180,6 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, paddingLeft: 12, maxWidth: '100%' },
   chipText: { fontSize: 14, flexShrink: 1 },
   chipRemove: { width: TOUCH, height: 36, alignItems: 'center', justifyContent: 'center' },
-  menu: { gap: 6 },
   sheetTitle: { ...HEADING, fontSize: 20, lineHeight: 27 },
   sources: { flexDirection: 'row', gap: 10 },
   source: { flex: 1, alignItems: 'center', gap: 8, borderRadius: 20, paddingVertical: 18, paddingHorizontal: 6 },

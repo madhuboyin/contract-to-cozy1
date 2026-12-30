@@ -437,7 +437,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
   }, [finish]);
 
   return {
-    sessionId, turns, draft, setDraft, attached, uploading, uploadError, uploadState, loadingSession,
+    sessionId, turns, draft, setDraft, attached, uploading, uploadError, closeUploadError: () => setUploadError(null), uploadState, loadingSession,
     send, askFresh, readInPlace, checkAgain, openSession, newConversation: reset, attach, checkUpload, retryUpload, detach, act, checkAgainAction,
   };
 }

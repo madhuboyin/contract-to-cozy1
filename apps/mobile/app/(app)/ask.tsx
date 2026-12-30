@@ -158,6 +158,8 @@ export default function Ask() {
           attached={conversation.attached}
           onDetach={id => void conversation.detach(id)}
           uploadError={conversation.uploadError}
+          onCloseUploadError={conversation.closeUploadError}
+          homeName={homeLabel(home)}
           uploadState={conversation.uploadState}
           uploadHeld={recovery.held.has('attachment:' + conversation.sessionId)}
           onCheckUpload={() => void conversation.checkUpload()}

@@ -87,10 +87,10 @@ describe('the home screen', () => {
     mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, items: [item('Old one', { completed: true }), item('Replace filter'), item('Service furnace'), item('Paint', { consumerPriority: 'OPTIONAL' })] } });
     const onPrompt = await porch();
     await waitFor(() => expect(screen.getByText('2 things need attention now')).toBeTruthy());
-    await press('Start now');
+    await press('See what to do');
     // The words alone were refused on the phone (2026-12-29): the server needs to know which action they are about.
     expect(onPrompt).toHaveBeenCalledWith({ message: 'Help with Replace filter', launchContext: expect.objectContaining({ entityType: 'HOME_ACTION', entityId: 'Replace filter', actionId: 'Replace filter', operationId: 'HOME_ACTIONS' }) });
-    await press('See all');
+    await press('View full list');
     expect(onPrompt).toHaveBeenLastCalledWith({ message: 'What needs my attention around the home?', launchContext: expect.objectContaining({ operationId: 'HOME_ACTIONS' }) });
   });
 

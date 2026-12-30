@@ -6,17 +6,17 @@ import type { PickedFile } from './prepareUpload';
 export interface Picked { file?: PickedFile; problem?: string; /** Only the Settings app can change it now. */ settings?: boolean }
 export type PickSource = 'camera' | 'library' | 'pdf';
 
-const DENIED = {
-  camera: 'Allow camera access in Settings to take a photo.',
-  library: 'Allow photo access in Settings to choose a photo.',
-};
+const CAMERA_DENIED = 'Allow camera access in Settings to take a photo.';
 const FAILED = {
   camera: 'The camera couldn’t be opened. You can choose a photo instead.',
   library: 'Your photos couldn’t be opened. Try again.',
   pdf: 'Your files couldn’t be opened. Try again.',
 };
 
-/** The one way a file is chosen anywhere in the app: permission, cancellation and a picker that fails all end in an answer. */
+/**
+ * The one way a file is chosen anywhere in the app: permission, cancellation and a picker that fails all end in an answer.
+ * Only the camera asks for access. The system's own photo picker hands over just the photos chosen, so asking for the library would only get in the way.
+ */
 export async function pick(source: PickSource): Promise<Picked> {
   try {
     if (source === 'pdf') {
@@ -25,8 +25,7 @@ export async function pick(source: PickSource): Promise<Picked> {
       return asset ? { file: { uri: asset.uri, mimeType: asset.mimeType ?? 'application/pdf', name: asset.name, size: asset.size ?? null } } : {};
     }
     const camera = source === 'camera';
-    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return { problem: DENIED[source], settings: true };
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return { problem: CAMERA_DENIED, settings: true };
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
     const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     const asset = result.canceled ? null : result.assets[0];
@@ -37,9 +36,8 @@ export async function pick(source: PickSource): Promise<Picked> {
 }
 
 /** Up to `limit` photos at once from the library. */
-export async function pickPhotos(limit: number): Promise<{ files: PickedFile[] } & Pick<Picked, 'problem' | 'settings'>> {
+export async function pickPhotos(limit: number): Promise<{ files: PickedFile[]; problem?: string }> {
   try {
-    if (!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) return { files: [], problem: DENIED.library, settings: true };
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, selectionLimit: limit });
     return { files: result.canceled ? [] : result.assets.slice(0, limit).map(a => ({ uri: a.uri, mimeType: a.mimeType ?? null, name: a.fileName ?? null, size: a.fileSize ?? null })) };
   } catch {
