@@ -91,6 +91,8 @@ export interface CaptureRequest {
   /** Where the answer goes, in the server's words. */
   destinationLabel: string | null;
   expectedContextVersion: string;
+  /** The recorded thing the form is about. */
+  about?: { name: string; detail?: string } | null;
   skippable: boolean;
   currentAnswer: unknown;
 }
@@ -162,6 +164,7 @@ export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
     title: raw.title,
     question: raw.question,
     helpText: str(raw.helpText) ? raw.helpText : null,
+    about: isObject(raw.about) && str(raw.about.name) && raw.about.name.trim() ? { name: raw.about.name, ...(str(raw.about.detail) ? { detail: raw.about.detail } : {}) } : null,
     allowNotSure: raw.allowNotSure,
     sensitivity,
     confirmationText: str(raw.confirmationText) ? raw.confirmationText : null,
@@ -340,6 +343,28 @@ export function saveLabelOf(request: CaptureRequest): string {
   if (request.captureKey === 'REPAIR_REPLACE_WHAT_IF_INPUTS') return 'See the difference';
   if (request.captureKey === 'WORK_ITEM_RESCHEDULE') return 'Review change';
   return request.classification === 'WORKFLOW_INPUT' ? 'Continue to review' : 'Save and update answer';
+}
+
+/** Which step of how many a longer form is, when it is known that a review follows it. */
+export function stepOf(form: CaptureForm): { at: number; of: number } | null {
+  const { request } = form;
+  if (form.kind === 'editor') {
+    const label = form.editor.saveLabel ?? 'Continue to review';
+    // A material's type is asked before the rest of it.
+    if (request.captureKey === 'MATERIAL_SPEC_INPUTS') return { at: label === 'Continue' ? 1 : 2, of: 3 };
+    return /\breview\b/i.test(label) ? { at: 1, of: 2 } : null;
+  }
+  return /\breview\b/i.test(form.kind === 'select-create' ? '' : saveLabelOf(request)) ? { at: 1, of: 2 } : null;
+}
+
+/** "Record warranty for Dishwasher" under a line that already says Dishwasher is "Record warranty". */
+export function titleWithout(title: string, name: string): string {
+  const at = title.indexOf(name);
+  if (at < 0) return title;
+  const before = title.slice(0, at).replace(/\s+(?:for|of|to|on)\s+$/i, ' ').trimEnd();
+  const rest = `${before}${title.slice(at + name.length)}`.replace(/\s+/g, ' ').trim();
+  if (!/\p{L}/u.test(rest)) return title;
+  return /^\p{L}+$/u.test(rest) ? `${rest} details` : rest;
 }
 
 // ---- Record editor (web RecordEditor) ----

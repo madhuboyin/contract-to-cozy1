@@ -837,5 +837,11 @@ Not yet seen on a phone.
 
 - `ask/formLayout.ts` decides what waits behind "Additional details", which dates share a line and which questions become a list; `CaptureForms.tsx` draws it. These rules apply only in a form's own sheet, except the list of same-answer questions.
 - `ConfirmationCard` shows one main action at a time.
-- Still open from the data-entry review: the item's name and the step count at the top of a form, opening the negotiation form directly, related records narrowed to the service, and an interactive repair scenario editor.
+- Not yet checked on a phone.
+
+### What a form is about, and starting a review in one pick (2026-12-30, FRD 1.645)
+
+- `capture.ts`: `stepOf` (the count in the form header) and `titleWithout` (the title once the item is named above it). `Shell` in `CaptureForms.tsx` draws `request.about`.
+- `ChoosingButton` in `Blocks.tsx` asks an action's `choices` in a bottom sheet. An answer from an older server carries neither field and works as before.
+- Still open from the data-entry review: related records narrowed to the service, and an interactive repair scenario editor. The review card itself does not say "2 of 2".
 - Not yet checked on a phone.

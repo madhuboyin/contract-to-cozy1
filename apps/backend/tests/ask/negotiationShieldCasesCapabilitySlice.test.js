@@ -110,6 +110,13 @@ test('every block and the boundary survive the answer-trust validator, and nothi
   assert.deepEqual(result.blocks[0].actions, []);
 });
 
+test('Start a review keeps its four choices through the answer-trust validator', () => {
+  const raw = negotiationShieldCasesFromView(cases(), 'p1', true);
+  const result = { ...raw, parameters: { householdRole: 'OWNER', answerTrustEvidence: { schemaVersion: '1.0', sources: [{ sourceId: 'negotiation-shield.cases', operationId: 'NEGOTIATION_SHIELD_CASES', status: 'COMPLETE', scope: 'FULL', freshness: 'CURRENT', observedAt: '2026-09-20T00:00:00.000Z' }] } } };
+  const { result: validated } = validateAskAnswerTrust({ question: 'Show my negotiation shield cases', operationId: 'NEGOTIATION_SHIELD_CASES', result, propertyId: 'p1' });
+  assert.equal(validated.blocks[0].actions[0]?.choices?.length, 4);
+});
+
 test('naming the tool routes here even about a quote; purchase negotiation and new comparisons do not', () => {
   const route = (message) => resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation?.operationId;
   for (const message of ['Show my negotiation shield cases', 'Open negotiation shield', 'Where do our negotiation reviews stand?', 'Show my negotiation shield case for the roof quote']) {

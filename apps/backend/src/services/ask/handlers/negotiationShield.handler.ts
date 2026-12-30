@@ -6,7 +6,7 @@ import { type AskOperationResult } from '../askOperationRegistry';
 import { HouseholdRole } from '@prisma/client';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { NEGOTIATION_SHIELD_START_ACTION_ID, NEGOTIATION_SHIELD_START_MESSAGE } from '../support/negotiationShieldStart';
+import { NEGOTIATION_SHIELD_START_ACTION_ID, NEGOTIATION_SHIELD_START_MESSAGE, negotiationStartChoices } from '../support/negotiationShieldStart';
 import { NEGOTIATION_SHIELD_ANALYZE_ACTION_ID, NEGOTIATION_SHIELD_ANALYZE_MESSAGE } from '../support/negotiationShieldAnalyze';
 import { NEGOTIATION_SHIELD_EDIT_ACTION_ID, NEGOTIATION_SHIELD_EDIT_MESSAGE } from '../support/negotiationShieldEdit';
 import { isNegotiationEditScenario, isNegotiationStartScenario } from '../support/negotiationShieldStart';
@@ -55,7 +55,7 @@ const NEGOTIATION_LEVEL_LABELS: Record<string, string> = { HIGH: 'High', MEDIUM:
 // A contributor or owner can start a review from here, inside Ask (slice 2a); a viewer reads the list only.
 const startReviewAction = {
   id: NEGOTIATION_SHIELD_START_ACTION_ID, label: 'Start a review', interactionType: 'START_WORKFLOW' as const,
-  message: NEGOTIATION_SHIELD_START_MESSAGE, operationId: 'NEGOTIATION_SHIELD_CASE_START' as const, style: 'PRIMARY' as const,
+  message: NEGOTIATION_SHIELD_START_MESSAGE, operationId: 'NEGOTIATION_SHIELD_CASE_START' as const, choices: negotiationStartChoices(), style: 'PRIMARY' as const,
 };
 
 export function negotiationShieldCasesFromView(cases: readonly NegotiationShieldCaseView[], propertyId: string, canStart = false): AskOperationResult {

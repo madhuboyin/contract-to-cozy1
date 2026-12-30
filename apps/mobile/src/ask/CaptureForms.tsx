@@ -8,7 +8,7 @@ import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, approxParts, approxText, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
-  needsSensitiveConsent, saveLabelOf,
+  needsSensitiveConsent, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
@@ -59,8 +59,8 @@ export const scanFor = (form: CaptureForm) => (form.kind === 'editor' || /^(?:ch
 const OPEN_AFTER = 400;
 
 /** A form on the page, or in its sheet with a card that says it is waiting. What was typed is kept while the sheet is away. */
-function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, children }: {
-  sheet?: CaptureCardProps['sheet']; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
+function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, children }: {
+  sheet?: CaptureCardProps['sheet']; form: CaptureForm; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
   footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>; page?: FormPage;
 }) {
   const [open, setOpen] = useState(false);
@@ -97,6 +97,7 @@ function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, stat
     );
   }
   const beside = sheet === 'beside';
+  const { about } = form.request;
   const drop = () => { setOpen(false); if (!beside && !busy) onAct('cancel', {}); };
   const cancel = () => {
     if (!touched || beside) return drop();
@@ -115,7 +116,15 @@ function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, stat
           </View>
         </Panel>
       )}
-      <FormSheet visible={open} title={title} onCancel={cancel} onAside={() => setOpen(false)} page={page} footer={<>{status}{footer}</>}>{scanner}{children}</FormSheet>
+      <FormSheet visible={open} title={about ? titleWithout(title, about.name) : title} step={stepOf(form)} onCancel={cancel} onAside={() => setOpen(false)} page={page} footer={<>{status}{footer}</>}>
+        {about ? (
+          <View accessible accessibilityLabel={[about.name, about.detail].filter(Boolean).join(', ')} style={[styles.about, { backgroundColor: theme.tint }]}>
+            <Text style={[styles.settledValue, { color: theme.onTint }]}>{about.name}</Text>
+            {about.detail ? <Text style={[styles.small, { color: theme.text }]}>{about.detail}</Text> : null}
+          </View>
+        ) : null}
+        {scanner}{children}
+      </FormSheet>
     </>
   );
 }
@@ -444,7 +453,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Shell sheet={sheet} page={page} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
+    <Shell sheet={sheet} form={form} page={page} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
       status={<>
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
@@ -456,7 +465,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
             onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />
         ) : null}
       </>}>
-      {isNews(request.question, request.title) && !(sheet && saysNothingNew(request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
+      {isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
       {consentNeeded && picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
@@ -570,7 +579,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   return (
-    <Shell sheet={sheet} page={page} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
+    <Shell sheet={sheet} form={form} page={page} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
       touched={dirty} busy={busy} onAct={onAct}
       status={<>
         {attempted && !dirty ? <Text style={[styles.note, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}
@@ -651,6 +660,7 @@ const styles = StyleSheet.create({
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   rowProblem: { paddingHorizontal: 14, paddingBottom: 10 },
   more: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  about: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
   settled: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settledWords: { flex: 1, gap: 2 },
   settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },

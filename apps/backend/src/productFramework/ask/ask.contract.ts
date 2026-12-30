@@ -56,8 +56,15 @@ const AskActionSchema = z.object({
   // The guided-journey step this action carries through its flow (an action on its own entity, such as a coverage comparison, still completes the exact step it
   // was offered from). Only a hint: the server re-reads the step, its journey, its tool and its status before it reports anything.
   guidanceStepId: z.string().trim().min(1).max(160).optional(),
+  // START_WORKFLOW only: what this action would ask first, so a client can ask it on the spot and send the chosen one's own message and target. A client
+  // that does not know them sends the action itself and is asked the same question in the answer.
+  choices: z.array(z.object({
+    label: z.string().trim().min(1).max(160), description: z.string().trim().min(1).max(300).optional(), message: z.string().trim().min(1).max(300),
+    entityType: z.string().trim().min(1).max(120), entityId: z.string().trim().min(1).max(160),
+  })).min(2).max(8).optional(),
   style: z.enum(['PRIMARY', 'SECONDARY', 'QUIET']).default('SECONDARY'),
 }).superRefine((action, ctx) => {
+  if (action.choices && action.interactionType !== 'START_WORKFLOW') ctx.addIssue({ code: 'custom', path: ['choices'], message: 'choices require interactionType START_WORKFLOW.' });
   if (action.interactionType === 'START_WORKFLOW') {
     if (!action.message) ctx.addIssue({ code: 'custom', path: ['message'], message: 'START_WORKFLOW actions require a message.' });
     if (!action.operationId) ctx.addIssue({ code: 'custom', path: ['operationId'], message: 'START_WORKFLOW actions require an operationId.' });
@@ -1416,6 +1423,8 @@ export const AskCaptureRequestSchema = z.object({
   title: z.string(),
   question: z.string(),
   helpText: z.string().nullable(),
+  // The recorded thing this form is about, for a client that shows it above the fields. `title` still names it.
+  about: z.object({ name: z.string(), detail: z.string().optional() }).optional(),
   inputSchema: z.unknown(),
   currentAnswer: z.unknown().optional(),
   allowNotSure: z.boolean(),

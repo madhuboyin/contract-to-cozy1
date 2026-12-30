@@ -55,7 +55,7 @@ const invoke = (message) => capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', { userI
 // when either is missing.
 const trusted = (message, result) => validateAskAnswerTrust({ question: message, operationId: 'CAPTURE_WARRANTY_CONFIRM', propertyId: 'p1',
   result: applyAskAudiencePresentation({ result: attachAskAuthoritativeSourceEvidence(result, [completedAskAuthoritativeSourceEvidence('CAPTURE_WARRANTY_CONFIRM')]), operationId: 'CAPTURE_WARRANTY_CONFIRM', householdRole: 'OWNER', journeyContext: null, propertyId: 'p1', lifecycleFramingEnabled: false }) }).result;
-const items = [{ id: 'f1', name: 'Basement furnace' }, { id: 'f2', name: 'Attic furnace' }, { id: 'd1', name: 'Dishwasher' }];
+const items = [{ id: 'f1', name: 'Basement furnace' }, { id: 'f2', name: 'Attic furnace' }, { id: 'd1', name: 'Dishwasher', brand: 'BOSCH', room: { name: 'Kitchen' } }];
 
 test('no item named: the whole-home plan form, pre-filled with what was stated', () => withHome(items, 'OWNER', async () => {
   const message = 'Add my Acme home warranty plan expiring December 31, 2027';
@@ -73,6 +73,7 @@ test('no item named: the whole-home plan form, pre-filled with what was stated',
 test('one matching item: that item\'s form; several: asks which; none: says so and offers the home plan', () => withHome(items, 'OWNER', async () => {
   const one = await invoke('Add a warranty for my dishwasher');
   assert.equal(one.status, 'NEEDS_CONTEXT');
+  assert.deepEqual(one.captureRequests[0].about, { name: 'Dishwasher', detail: 'BOSCH · Kitchen' });
   assert.equal(one.parameters.inventoryItemId, 'd1');
   assert.equal(one.captureRequests[0].title, 'Record warranty for Dishwasher');
 

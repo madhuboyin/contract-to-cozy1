@@ -50,6 +50,7 @@ import { listWorkItems } from '../../../modules/homeOperations/application/listW
 import { assertUserWorkItemTransition } from '../../../modules/homeOperations/domain/userGovernance';
 import { operationalWorkSnoozeDays } from '../operationalWorkSnooze';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { captureAbout } from '../support/captureAbout';
 import { containsWholeWord } from '../support/wholeWord';
 import { findSpecificInventoryAlias } from '../support/inventoryItemAliases';
 
@@ -480,7 +481,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
   };
 }
 
-function whatIfCapture(contextVersion: string, item: { id: string; name: string }, entered?: Record<string, unknown>, prior?: { estimatedNextRepairCostCents?: number | null; estimatedReplacementCostCents?: number | null; remainingYears?: number | null } | null): AskCaptureRequest {
+function whatIfCapture(contextVersion: string, item: { id: string; name: string; brand?: string | null; room?: { name: string } | null }, entered?: Record<string, unknown>, prior?: { estimatedNextRepairCostCents?: number | null; estimatedReplacementCostCents?: number | null; remainingYears?: number | null } | null): AskCaptureRequest {
   const usd = (centsValue: number | null | undefined) => (centsValue == null ? undefined : Math.round(centsValue) / 100);
   const prefill = Object.fromEntries(Object.entries({
     estimatedNextRepairCostUsd: usd(prior?.estimatedNextRepairCostCents), estimatedReplacementCostUsd: usd(prior?.estimatedReplacementCostCents), expectedRemainingYears: prior?.remainingYears ?? undefined,
@@ -489,7 +490,7 @@ function whatIfCapture(contextVersion: string, item: { id: string; name: string 
   const levels = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Low', value: 'LOW' }, { label: 'Medium', value: 'MEDIUM' }, { label: 'High', value: 'HIGH' }] } });
   return {
     requirementId: 'repair-replace-what-if-inputs', captureKey: REPAIR_REPLACE_WHAT_IF_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: `Try different numbers for ${item.name}`, question: 'Which numbers would you like to change?',
+    title: `Try different numbers for ${item.name}`, about: captureAbout(item), question: 'Which numbers would you like to change?',
     helpText: 'Change only what you know. A field left as it is keeps the model\u2019s own number. This is a what-if: nothing is saved and the recorded analysis stays as it is.',
     inputSchema: { type: 'GROUP', fields: [
       money('estimatedNextRepairCostUsd', 'Next repair cost ($)'), money('estimatedReplacementCostUsd', 'Replacement cost ($)'),
@@ -532,7 +533,7 @@ export async function repairReplaceWhatIfResult(
   }
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return notice('ASK_PERMISSION_REQUIRED', 'A contributor or owner can try different numbers', 'Your role can view this analysis but not re-run it. Nothing has changed.', 'BLOCKED');
-  const item = await prisma.inventoryItem.findFirst({ where: { id: launch.entityId, propertyId }, select: { id: true, name: true, category: true } });
+  const item = await prisma.inventoryItem.findFirst({ where: { id: launch.entityId, propertyId }, select: { id: true, name: true, category: true, brand: true, room: { select: { name: true } } } });
   if (!item) return notice('REPAIR_REPLACE_ITEM_NOT_FOUND', 'That item is no longer available', 'It may have been removed. Nothing has changed.');
   if (item.category === 'HVAC') return notice('REPAIR_REPLACE_WHAT_IF_HVAC', 'HVAC has its own what-if', 'A heating or cooling system is decided in its own repair or replace decision, where a scenario can be added. Nothing has changed.');
   const contextVersion = createHash('sha256').update(`repair-replace-what-if:${item.id}`).digest('hex');

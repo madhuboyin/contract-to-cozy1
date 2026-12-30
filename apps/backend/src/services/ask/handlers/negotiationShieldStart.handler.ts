@@ -22,7 +22,7 @@ import { NEGOTIATION_SHIELD_ANALYZE_ACTION_ID, NEGOTIATION_SHIELD_ANALYZE_MESSAG
 import { assertProjectComplianceApplicable } from '../../projectCompliance/context';
 import {
   inferNegotiationStartScenario, isNegotiationShieldStartRequest, isNegotiationStartScenario, NEGOTIATION_SHIELD_CASE_ENTITY_TYPE,
-  NEGOTIATION_SHIELD_SCENARIO_ACTION_ID, NEGOTIATION_SHIELD_SCENARIO_ENTITY, NEGOTIATION_SHIELD_START_CAPTURE_KEY, NEGOTIATION_SHIELD_START_MESSAGE,
+  scenarioStartMessage, NEGOTIATION_SHIELD_SCENARIO_ACTION_ID, NEGOTIATION_SHIELD_SCENARIO_ENTITY, NEGOTIATION_SHIELD_START_CAPTURE_KEY, NEGOTIATION_SHIELD_START_MESSAGE,
   NEGOTIATION_QUOTE_WORKSPACE_MESSAGE, NEGOTIATION_START_SCENARIOS, NEGOTIATION_START_SCENARIO_SPECS, parseNegotiationStartAnswer,
   type NegotiationFieldSpec, type NegotiationStartInput, type NegotiationStartScenario,
 } from '../support/negotiationShieldStart';
@@ -87,12 +87,6 @@ const existingReviewOffer = (existing: { id: string; title: string }, guidanceSt
 });
 
 // ── Scenario choice ───────────────────────────────────────────────────────────────────────────────────────────
-
-const scenarioStartMessage = (scenario: NegotiationStartScenario) => {
-  const label = NEGOTIATION_START_SCENARIO_SPECS[scenario].label.toLowerCase();
-  const subject = label.endsWith(' review') ? label : `${label} review`;
-  return `Start ${/^[aeiou]/.test(subject) ? 'an' : 'a'} ${subject}.`;
-};
 
 function scenarioChoice(): AskOperationResult {
   const items = NEGOTIATION_START_SCENARIOS.map((scenario) => ({

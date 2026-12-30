@@ -10,8 +10,8 @@ import { HEADING, TOUCH, useTheme } from './theme';
  * A form that fills the screen: Cancel and its one title at the top, the step that saves it always in view at the bottom,
  * above the keyboard. Swiping it down puts it aside; whoever renders it keeps what was typed.
  */
-export function FormSheet({ visible, title, cancelLabel = 'Cancel', onCancel, onAside, footer, page, children }: {
-  visible: boolean; title: string; cancelLabel?: string; onCancel(): void; onAside(): void; footer: ReactNode; children: ReactNode;
+export function FormSheet({ visible, title, step, cancelLabel = 'Cancel', onCancel, onAside, footer, page, children }: {
+  visible: boolean; title: string; step?: { at: number; of: number } | null; cancelLabel?: string; onCancel(): void; onAside(): void; footer: ReactNode; children: ReactNode;
   /** Lets whoever renders it scroll to one of its fields. */
   page?: FormPage;
 }) {
@@ -33,7 +33,7 @@ export function FormSheet({ visible, title, cancelLabel = 'Cancel', onCancel, on
                 <Text maxFontSizeMultiplier={1.4} style={[styles.cancelText, { color: theme.brand }]}>{cancelLabel}</Text>
               </Pressable>
               <Text accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.6} style={[styles.title, { color: theme.text }]}>{title}</Text>
-              <View style={styles.side} />
+              <View style={styles.side}>{step ? <Text accessibilityLabel={`Step ${step.at} of ${step.of}`} maxFontSizeMultiplier={1.4} style={[styles.step, { color: theme.muted }]}>{step.at} of {step.of}</Text> : null}</View>
             </View>
             <ScrollView ref={page?.scroll} testID="form-sheet" style={styles.fill} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"><View ref={page?.content} collapsable={false} style={styles.content}>{children}</View></ScrollView>
             <View style={[styles.footer, { borderColor: theme.border, backgroundColor: theme.surface, paddingBottom: typing ? 10 : Math.max(insets.bottom, 14) }]}>{footer}</View>
@@ -49,7 +49,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   cancel: { minHeight: TOUCH, minWidth: 64, justifyContent: 'center' },
   cancelText: { fontSize: 17 },
-  side: { width: 64 },
+  side: { minWidth: 64 },
+  step: { fontSize: 14, textAlign: 'right' },
   title: { ...HEADING, flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 23 },
   content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28, gap: 14 },
   footer: { gap: 6, paddingHorizontal: 20, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },

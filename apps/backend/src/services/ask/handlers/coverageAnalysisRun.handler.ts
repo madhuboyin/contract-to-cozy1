@@ -1,6 +1,7 @@
 // Run the canonical coverage analysis for a journey's coverage check step, in Ask (continuation FRD section 34). The same persisted analysis the page runs, through the same shared service
 // (coverageAnalysisOperations): the property's, or one item's, as the JOURNEY'S subject decides (the scope is derived from the step, never taken from the caller). Reached only by the check step's
 // own declared action (non-routable); confirmation-gated, CONTRIBUTOR floor. The analysis is saved even if the journey cannot be updated; the step completes only with this fresh, scoped evaluation.
+import { captureAbout } from '../support/captureAbout';
 import { createHash } from 'node:crypto';
 import { HouseholdRole } from '@prisma/client';
 import { type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
@@ -53,7 +54,7 @@ async function propertyRunVersion(propertyId: string): Promise<string> {
 const PLANNING_LABELS: Record<string, string> = {
   ACTIVE_PROTECTION_RECORDED: 'Protection is already recorded for this item', REPLACEMENT_HORIZON_SHORT: 'It may be replaced soon, so coverage has little time to pay off', COMPARE_COST_INPUTS: 'Compare the plan\'s cost with the numbers below',
 };
-interface ItemRow { id: string; name: string; coverageState: string; updatedAt: Date }
+interface ItemRow { id: string; name: string; brand?: string | null; room?: { name?: string | null } | null; coverageState: string; updatedAt: Date }
 // coverageState is derived from the item, its coverage records and responsibilities; it is not a column.
 async function loadItem(propertyId: string, itemId: string): Promise<ItemRow | null> {
   try {
@@ -67,11 +68,11 @@ async function itemRunVersion(propertyId: string, item: ItemRow): Promise<string
   const latest = await (prisma as any).coverageAnalysis.findFirst({ where: { propertyId, inventoryItemId: item.id }, orderBy: { computedAt: 'desc' }, select: { id: true } });
   return createHash('sha256').update(`coverage-item-run:${item.id}:${item.coverageState}:${new Date(item.updatedAt).toISOString()}:${latest?.id ?? 'none'}`).digest('hex');
 }
-function itemFormCapture(contextVersion: string, name: string, entered?: Record<string, unknown>): AskCaptureRequest {
+function itemFormCapture(contextVersion: string, item: ItemRow, entered?: Record<string, unknown>): AskCaptureRequest {
   const number = (key: string, label: string, max: number, helpText?: string) => ({ key, label, required: false, ...(helpText ? { helpText } : {}), inputSchema: { type: 'NUMBER' as const, min: 0, max } });
   return {
     requirementId: 'coverage-item-analysis-inputs', captureKey: COVERAGE_ITEM_ANALYSIS_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
-    title: `Is coverage worth it for ${name}?`, question: 'What would the coverage cost, and how do you feel about surprise repairs?',
+    title: `Is coverage worth it for ${item.name}?`, about: captureAbout(item), question: 'What would the coverage cost, and how do you feel about surprise repairs?',
     helpText: 'Enter what you know; anything left blank comes from your home records. This compares costs and does not buy or change anything. You will review it before it runs.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'coverageType', label: 'Kind of coverage', required: true, inputSchema: { type: 'SINGLE_SELECT', options: COVERAGE_ITEM_TYPES.map((value) => ({ label: COVERAGE_ITEM_TYPE_LABELS[value], value })) } },
@@ -96,13 +97,13 @@ export async function itemAnalysisResult(userId: string, propertyId: string, lau
   if (supplied === undefined) {
     return { status: 'NEEDS_CONTEXT', reasonCode: 'COVERAGE_ITEM_ANALYSIS_INPUT_REQUIRED', contextVersion, parameters: launchParameters,
       blocks: [{ type: 'SUMMARY', id: 'coverage-item-analysis-input', title: `Is coverage worth it for ${item.name}?`, body: 'Nothing has run yet. Enter what you know, then review it before it runs.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [itemFormCapture(contextVersion, item.name)], suggestions: [] };
+      captureRequests: [itemFormCapture(contextVersion, item)], suggestions: [] };
   }
   const parsed = parseCoverageItemAnalysisForm(supplied);
   if (!parsed.success) {
     return { status: 'NEEDS_CONTEXT', reasonCode: 'COVERAGE_ITEM_ANALYSIS_INPUT_INVALID', contextVersion, parameters: launchParameters,
       blocks: [{ type: 'SUMMARY', id: 'coverage-item-analysis-input', title: 'Check the numbers', body: 'Choose the kind of coverage and how you feel about surprise repairs, and use amounts of zero or more.', tone: 'CAUTION', actions: [] }],
-      captureRequests: [itemFormCapture(contextVersion, item.name, supplied as Record<string, unknown>)], suggestions: [] };
+      captureRequests: [itemFormCapture(contextVersion, item, supplied as Record<string, unknown>)], suggestions: [] };
   }
   const f: CoverageItemAnalysisForm = parsed.data;
   const dollars = (value: number | undefined, suffix = '') => (value === undefined ? 'From your home records' : `$${value.toLocaleString('en-US')}${suffix}`);
@@ -119,7 +120,7 @@ export async function itemAnalysisResult(userId: string, propertyId: string, lau
         { label: 'Cash for a repair', value: dollars(f.cashBufferUsd) }, { label: 'Comfort with surprises', value: COVERAGE_RISK_LABELS[f.riskTolerance] }],
       editableFields: [], confirmLabel: 'Run the comparison', consentText: 'I authorize running this coverage analysis and saving its result.', expiresAt: expiresAt.toISOString(),
     },
-    captureRequests: [itemFormCapture(contextVersion, item.name, supplied as Record<string, unknown>)], suggestions: [],
+    captureRequests: [itemFormCapture(contextVersion, item, supplied as Record<string, unknown>)], suggestions: [],
   };
 }
 

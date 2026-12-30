@@ -27,6 +27,7 @@ import { normalizeCaptureValue } from '../../../modules/propertyContext/applicat
 import { FINANCING_CAPTURE_FACT_KEY } from '../../../modules/propertyContext/application/capturePropertyFinancingFact';
 import type { AskCaptureRequest, AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import type { AskOperationResult } from '../askOperationRegistry';
+import { captureAbout } from '../support/captureAbout';
 import { WARRANTY_CATEGORY_OPTIONS } from '../support/warrantyEditor';
 import { editorToGroupSchema, readEditorAnswer } from '../recordEditor/recordEditor.contract';
 import { applyEventPrefill, eventPrefillFromCandidate, reconcilableEventCandidate, routedEventAddCapture } from './captureReconciliation';
@@ -393,7 +394,7 @@ export function warrantyCategoryForInventoryCategory(category: string | null | u
   }
 }
 
-export function warrantyAddCaptureRequest(contextVersion: string, target?: { itemId: string; itemName: string; itemCategory?: string | null }, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): AskCaptureRequest {
+export function warrantyAddCaptureRequest(contextVersion: string, target?: { itemId: string; itemName: string; itemCategory?: string | null; brand?: string | null; room?: { name: string } | null }, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): AskCaptureRequest {
   // The coverage-type list is constrained by scope inside warrantyEditCaptureRequest (item: no whole-home plan; property: whole-home plan only).
   const base = warrantyEditCaptureRequest({ captureOrigin: USER_ADD_ORIGIN, ...(target ? { inventoryItemId: target.itemId } : {}) }, contextVersion);
   return {
@@ -403,6 +404,7 @@ export function warrantyAddCaptureRequest(contextVersion: string, target?: { ite
     state: 'UNKNOWN',
     // Prod re-run 2026-12-15: the form shows its title, not its question, so the item is named in the title.
     title: target ? `Record warranty for ${target.itemName}` : 'Record home warranty plan',
+    ...(target ? { about: captureAbout({ name: target.itemName, brand: target.brand, room: target.room }) } : {}),
     question: target ? `Which warranty covers your ${target.itemName}?` : 'Which home warranty plan would you like to record?',
     helpText: target
       ? `This warranty is recorded for ${target.itemName}. Only the provider, coverage type and dates are required. You will review everything before it is saved.`

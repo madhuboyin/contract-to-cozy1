@@ -555,7 +555,7 @@ export async function warrantyAddResult(userId: string, propertyId: string, sour
     };
   }
   // Item-targeted launch: the item is re-read here (never trusted from the client) and its id is kept only in the server-stored parameters.
-  const item = itemId ? await prisma.inventoryItem.findFirst({ where: { id: itemId, propertyId }, select: { id: true, name: true, category: true } }) : null;
+  const item = itemId ? await prisma.inventoryItem.findFirst({ where: { id: itemId, propertyId }, select: { id: true, name: true, category: true, brand: true, room: { select: { name: true } } } }) : null;
   if (itemId && !item) {
     return {
       status: 'BLOCKED', reasonCode: 'WARRANTY_ITEM_NOT_FOUND',
@@ -568,7 +568,7 @@ export async function warrantyAddResult(userId: string, propertyId: string, sour
     status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_ADD_INPUT_REQUIRED', contextVersion,
     parameters: { captureOrigin: USER_ADD_ORIGIN, sourceExecutionId, ...(item ? { inventoryItemId: item.id, inventoryItemName: item.name } : {}) },
     blocks: [{ type: 'SUMMARY', id: 'warranty-add-input', title: item ? `Record warranty for ${item.name}` : 'Record home warranty plan', body: 'Nothing has been saved yet. Enter the details, then review them before the warranty is added.', tone: 'DEFAULT', actions: [] }],
-    captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name, itemCategory: item.category } : undefined, seed)],
+    captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name, itemCategory: item.category, brand: item.brand, room: item.room } : undefined, seed)],
     suggestions: [],
   };
 }

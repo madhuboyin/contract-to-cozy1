@@ -99,6 +99,17 @@ export const NEGOTIATION_START_SCENARIO_SPECS: Record<NegotiationStartScenario, 
   },
 };
 
+/** The declared message each scenario starts with, from the choice list or from a choice made on the action itself. */
+export const scenarioStartMessage = (scenario: NegotiationStartScenario) => {
+  const label = NEGOTIATION_START_SCENARIO_SPECS[scenario].label.toLowerCase();
+  const subject = label.endsWith(' review') ? label : `${label} review`;
+  return `Start ${/^[aeiou]/.test(subject) ? 'an' : 'a'} ${subject}.`;
+};
+export const negotiationStartChoices = () => NEGOTIATION_START_SCENARIOS.map((scenario) => ({
+  label: NEGOTIATION_START_SCENARIO_SPECS[scenario].label, description: NEGOTIATION_START_SCENARIO_SPECS[scenario].summary,
+  message: scenarioStartMessage(scenario), entityType: NEGOTIATION_SHIELD_SCENARIO_ENTITY, entityId: scenario,
+}));
+
 /**
  * Editing only: a buyer inspection review is started from selected findings (never from this form), but its saved analysis details are edited with the
  * same form machinery. The fields are the page's own buyer inspection form (BuyerInspectionFormValues) minus raw text, which Ask never loads or sends.

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Dimensions } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
-import { buildAnswer, decodeCaptureRequest, editorState, needsSensitiveConsent, saveLabelOf, type CaptureForm } from '../ask/capture';
+import { buildAnswer, decodeCaptureRequest, editorState, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout, type CaptureForm } from '../ask/capture';
 import { decodeExecution } from '../ask/decode';
 import { saysNothingNew, tucked } from '../ask/formLayout';
 import { formatDay } from '../documents/documents';
@@ -302,4 +302,29 @@ test('only a question the fields already ask is left out; a follow-up stays with
   expect([...tucked(all, {})]).toEqual(['b', 'c', 'd', 'e']);
   expect([...tucked(all.slice(1), {})]).toEqual([]);
   expect([...tucked([...all, f('g', { required: true, when: { fieldKey: 'b', operator: 'EQUALS', value: 'x' } })], {})]).toEqual(['c', 'd', 'e']);
+});
+
+test('a form about a recorded item names it once, above the fields, and says which step this is', async () => {
+  await openSheet(sheetForm({ title: 'Record warranty for Kitchen Dishwasher', question: 'Which warranty covers your Kitchen Dishwasher?', about: { name: 'Kitchen Dishwasher', detail: 'BOSCH · Kitchen' },
+    inputSchema: { type: 'GROUP', fields: [words('p', 'Provider', { required: true }), words('n', 'Number')] } }));
+  expect(screen.getByLabelText('Kitchen Dishwasher, BOSCH · Kitchen')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Record warranty' })).toBeTruthy();
+  expect(screen.queryByText('Which warranty covers your Kitchen Dishwasher?')).toBeNull();
+  expect(screen.getByLabelText('Step 1 of 2')).toBeTruthy();
+});
+
+test('a step is counted only when a review is known to follow; a title never loses its meaning with the name', () => {
+  const fields = [words('a', 'A', { required: true }), words('b', 'B')];
+  const group = (over: object) => stepOf(sheetForm({ inputSchema: { type: 'GROUP', fields }, ...over }));
+  expect(group({})).toEqual({ at: 1, of: 2 });
+  expect(group({ captureKey: 'REPAIR_REPLACE_WHAT_IF_INPUTS' })).toBeNull();
+  expect(group({ classification: 'ENHANCEMENT_ACCURACY' })).toBeNull();
+  const material = (saveLabel: string) => stepOf(sheetForm({ captureKey: 'MATERIAL_SPEC_INPUTS', inputSchema: { type: 'GROUP', fields }, editor: { recordLabel: 'm', mode: 'add', saveLabel, sections: [], fields: [], original: {} } }));
+  expect([material('Continue'), material('Continue to review')]).toEqual([{ at: 1, of: 3 }, { at: 2, of: 3 }]);
+  expect(titleWithout('Try different numbers for Dryer', 'Dryer')).toBe('Try different numbers');
+  expect(titleWithout('Is coverage worth it for Dryer?', 'Dryer')).toBe('Is coverage worth it?');
+  expect(titleWithout('Edit Dryer', 'Dryer')).toBe('Edit details');
+  expect(titleWithout('Complete Dryer details', 'Dryer')).toBe('Complete details');
+  expect(titleWithout('Dryer', 'Dryer')).toBe('Dryer');
+  expect(titleWithout('Add a note', 'Dryer')).toBe('Add a note');
 });

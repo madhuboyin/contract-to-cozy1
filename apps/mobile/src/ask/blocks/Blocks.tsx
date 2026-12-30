@@ -14,7 +14,7 @@ import { api } from '../../services';
 import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
 import { Bone, Skeleton } from '../../ui/Skeleton';
-import { Btn } from '../Interactions';
+import { Btn, PickRow } from '../Interactions';
 import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
 import { RoomContents, ScanSuggestions } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
@@ -107,6 +107,26 @@ export function ActionButton({ label, support, primary, compact = !primary, rais
   );
 }
 
+/** An action that would only ask one thing first asks it here, so the next screen is the form itself. */
+function ChoosingButton({ action, support, ...props }: { action: AskAction; support: ActionSupport } & Pick<Parameters<typeof ActionButton>[0], 'primary' | 'compact' | 'raised' | 'busy' | 'onAsk'>) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  if (!action.choices?.length || support.kind !== 'ask') return <ActionButton label={action.label} support={support} {...props} />;
+  const { request } = support;
+  return (
+    <>
+      <ActionButton label={action.label} support={support} {...props} before={() => sheet.open()} />
+      <Sheet sheet={sheet} label={action.label}>
+        <Heading theme={theme}>{action.label}</Heading>
+        {action.choices.map(c => (
+          <PickRow key={c.entityId} theme={theme} label={c.label} detail={c.description} disabled={props.busy}
+            onPress={() => sheet.close(() => props.onAsk({ message: c.message, launchContext: { surface: 'MOBILE_ASK', ...request.launchContext, entityType: c.entityType, entityId: c.entityId } }))} />
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
 /** The one main thing to do is a full button; the rest sit side by side under it. */
 export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; raised?: boolean } & BlockProps) {
   if (!actions?.length) return null;
@@ -116,11 +136,11 @@ export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; 
   return (
     <View style={styles.actions}>
       {main.map(action => (
-        <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} primary busy={props.busy} onAsk={props.onAsk} />
+        <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} primary busy={props.busy} onAsk={props.onAsk} />
       ))}
       {rest.length ? (
         <View style={styles.wrap}>
-          {rest.map(action => <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} compact raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
+          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
         </View>
       ) : null}
     </View>

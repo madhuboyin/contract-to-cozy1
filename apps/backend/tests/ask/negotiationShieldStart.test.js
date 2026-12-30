@@ -147,6 +147,20 @@ test('a chosen scenario opens its form with the scenario recorded for the captur
   } finally { restore(); }
 });
 
+test('the choices carried by Start a review are the four rows, and each one opens its own form', async () => {
+  const restore = withRole('CONTRIBUTOR');
+  try {
+    const choices = start.negotiationStartChoices();
+    const rows = (await invoke(start.NEGOTIATION_SHIELD_START_MESSAGE, DECLARED)).blocks[0].sections[0].items;
+    assert.deepEqual(choices.map((c) => [c.label, c.description, c.message, c.entityType, c.entityId]), rows.map((r) => [r.title, r.description, r.actions[0].message, r.entityType, r.id]));
+    for (const choice of choices) {
+      const opened = await invoke(choice.message, { ...DECLARED, entityType: choice.entityType, entityId: choice.entityId });
+      assert.equal(opened.reasonCode, 'NEGOTIATION_SHIELD_START_INPUT_REQUIRED');
+      assert.equal(opened.parameters.negotiationStartLaunch.scenarioType, choice.entityId);
+    }
+  } finally { restore(); }
+});
+
 test('a typed start that names its scenario goes straight to that form; one that does not asks which', async () => {
   const restore = withRole('CONTRIBUTOR');
   try {

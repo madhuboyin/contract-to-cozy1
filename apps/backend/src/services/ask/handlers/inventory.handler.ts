@@ -32,6 +32,7 @@ import { capitalCategoryDefault } from '../../homeCapitalTimeline.service';
 import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofSummary } from '../support/profileRoof';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, homeEventEditItemActions, INVENTORY_CATEGORY_VALUES, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, isValidDateEditInput, MAX_RESULT_ITEMS } from '../askHandlerSupport';
+import { captureAbout } from '../support/captureAbout';
 import { INVENTORY_ADD_MESSAGE, INVENTORY_ADD_ROLE_NOTE, inventoryAddItemAction, inventoryAddItemToRoomRowAction, inventoryShowAllAction } from './inventoryAskActions';
 import { rowsNamedBy } from '../support/domainHelpers';
 import { INVENTORY_VALUE_QUESTION, isIncompleteInventoryRequest, isLifecycleInventoryRequest } from '../askInventoryIntent';
@@ -1013,7 +1014,7 @@ function inventoryCompletionCaptureRequest(item: Record<string, unknown> & { id:
     requirementId: `inventory-complete-${item.id}`,
     captureKey: INVENTORY_COMPLETE_DETAILS_CAPTURE_KEY,
     classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM',
-    title: `Complete ${item.name} details`,
+    title: `Complete ${item.name} details`, about: captureAbout(item),
     question: 'Add the missing details you know. Leave optional fields blank when you are not sure.',
     helpText: 'Age is calculated from the install date. Warranty and insurance coverage are reviewed separately so linked records and evidence keep their existing safeguards.',
     inputSchema: { type: 'GROUP', fields: fields.map((field) => {
@@ -1082,7 +1083,7 @@ async function inventoryEditCaptureRequest(item: InventoryEditorItem, entered?: 
   const descriptor = await inventoryEditorDescriptor(item);
   return {
     requirementId: `inventory-edit-${item.id}`, captureKey: INVENTORY_COMPLETE_DETAILS_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'KNOWN',
-    title: `Edit ${item.name}`, question: 'Change any details that need updating.',
+    title: `Edit ${item.name}`, about: captureAbout(item), question: 'Change any details that need updating.',
     helpText: 'Update several fields together. You will review only what changed before anything is saved.',
     inputSchema: editorToGroupSchema(descriptor), currentAnswer: entered ?? descriptor.original,
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: `Used to prepare updates to ${item.name}; nothing changes until you confirm`, confirmationText: null,

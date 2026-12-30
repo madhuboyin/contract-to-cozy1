@@ -25,6 +25,23 @@ test('summary renders text and a workflow action; links, and file intake outside
   expect(onAsk).toHaveBeenCalledTimes(1);
 });
 
+test('an action that would only ask one thing first asks it in a sheet, and the pick opens the form', async () => {
+  jest.useFakeTimers();
+  const onAsk = jest.fn();
+  const choice = (label: string, entityId: string) => ({ label, description: 'About ' + label, message: `Start a ${label}.`, entityType: 'KIND', entityId });
+  await render(<BlockView onAsk={onAsk} executionId="e1" pendingUnsupported={false} block={{
+    type: 'SUMMARY', id: 's', title: 'Reviews', body: 'None yet.', tone: 'DEFAULT',
+    actions: [{ id: 'start', label: 'Start a review', style: 'PRIMARY', interactionType: 'START_WORKFLOW', operationId: 'START', message: 'Start a review.', choices: [choice('quote', 'Q'), choice('claim', 'C')] }],
+  }} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Start a review' }));
+  expect(onAsk).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'claim · About claim' }));
+  await act(async () => { jest.advanceTimersByTime(2000); });
+  expect(onAsk).toHaveBeenCalledTimes(1);
+  expect(onAsk).toHaveBeenCalledWith({ message: 'Start a claim.', launchContext: expect.objectContaining({ surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'START', entityType: 'KIND', entityId: 'C' }) });
+  jest.useRealTimers();
+});
+
 test('grouped list shows the first items and expands', async () => {
   const items = Array.from({ length: 7 }, (_, i) => ({ id: 'i' + i, title: 'Task ' + i, meta: ['Due soon'] }));
   await render(<BlockView {...props} block={{

@@ -22,6 +22,8 @@ export interface AskAction {
   actionId?: string;
   /** The guided-journey step this action completes through its flow; the server re-reads and validates it. */
   guidanceStepId?: string;
+  /** What the action would ask first; the web asks it in the answer instead. */
+  choices?: Array<{ label: string; description?: string; message: string; entityType: string; entityId: string }>;
   style: 'PRIMARY' | 'SECONDARY' | 'QUIET';
 }
 
@@ -628,6 +630,8 @@ export interface AskCaptureRequest {
   allowNotSure: boolean;
   sensitivity: 'STANDARD' | 'FINANCIAL' | 'SECURITY';
   destinationLabel: string | null;
+  /** The recorded thing the form is about; the web names it in the title. */
+  about?: { name: string; detail?: string };
   fallbackHref?: string | null;
   confirmationText: string | null;
   expectedContextVersion: string;
