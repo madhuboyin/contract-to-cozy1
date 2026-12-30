@@ -859,3 +859,10 @@ Not yet seen on a phone.
 - Home's top card says "Review <item>" or "See what to do" instead of "View priority".
 - Internal terms removed from answers and confirmations (server wording, shared with the website).
 - Not checked on a phone or a live server.
+
+### Filters work in place (2026-12-30, FRD 1.648)
+
+- `useConversation.refine` sends the filter as an Ask message and replaces the turn's answer; `sameList` in `src/ask/refine.ts` decides whether the reply is the same list. The turn keeps its ID, so the scroll position does not move.
+- `foldFilters` does the same for a conversation read back.
+- `Blocks.tsx` lights the chosen chip through `refining`, and keeps chips of another group ("All items" beside "HVAC") lit.
+- Not checked on a phone.

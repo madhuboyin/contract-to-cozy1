@@ -1,6 +1,7 @@
 import { haptics } from '../ui/haptics';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { ApiError } from '../api/errors';
 import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
@@ -17,6 +18,7 @@ import { decodeExecution, type AskRequest, type DecodedAnswer } from './decode';
 import { captureBody } from './capture';
 import type { TurnWork } from './Interactions';
 import { confirmsQuick, PRESET, type QuickKind, type QuickResult } from './quickAction';
+import { foldFilters, sameList } from './refine';
 import { checkOperation, sendAskMessage, type SendInput } from './send';
 
 // Routes whose body carries an idempotency key; the recovery ledger requires it to equal the operation ID.
@@ -25,7 +27,9 @@ const KEYED_ACTIONS = new Set<ExecutionAction>(['confirm', 'clarifications', 'ca
 export type Turn =
   | { id: string; question: string; state: 'sending' }
   /** `revision` is the one read with `answer`; an action names it, and none is sent while it is missing. */
-  | { id: string; question: string; state: 'answer'; answer: DecodedAnswer; revision?: string; work?: TurnWork; retry?: ActInput }
+  | { id: string; question: string; state: 'answer'; answer: DecodedAnswer; revision?: string; work?: TurnWork; retry?: ActInput;
+    /** The filter being applied to this answer's list, and whether the last one could not be. */
+    refining?: string; refineFailed?: boolean }
   | { id: string; question: string; state: 'pending'; input: SendInput }
   | { id: string; question: string; state: 'rejected'; message: string };
 
@@ -201,6 +205,40 @@ export function useConversation(propertyId: string | null, accountId: string | n
     return outcome.answer;
   }, [propertyId, sessionId]);
 
+  /**
+   * A filter or order chosen on a list: the answer it is on is replaced when the new one arrives, and stays as it was when
+   * none does. An answer that is not the same list becomes an ordinary turn.
+   */
+  const refine = useCallback(async (turnId: string, request: AskRequest) => {
+    const turn = turnsRef.current.find(t => t.id === turnId);
+    if (!propertyId || !turn || turn.state !== 'answer' || turn.retry || busyTurns.current.has(turnId)) return;
+    busyTurns.current.add(turnId);
+    const started = generation.current;
+    const update = (change: Partial<Extract<Turn, { state: 'answer' }>>) => setTurns(list => list.map(t => (t.id === turnId && t.state === 'answer' ? { ...t, ...change } : t)));
+    const input: SendInput = { ...request, operationId: randomUUID(), sessionId, propertyId };
+    haptics.choose();
+    update({ refining: request.message, refineFailed: false });
+    const outcome = await sendAskMessage(api.ask, input).catch(() => null);
+    busyTurns.current.delete(turnId);
+    if (!alive.current || started !== generation.current) return;
+    if (outcome?.kind !== 'answer') {
+      haptics.failed();
+      update({ refining: undefined, refineFailed: true });
+      return;
+    }
+    const { answer } = outcome;
+    if (!sameList(turn.answer, answer)) {
+      update({ refining: undefined });
+      setTurns(list => [...list, { id: input.operationId, question: request.message, state: 'sending' }]);
+      settle(input.operationId, request.message, outcome, input, started);
+      return;
+    }
+    update({ answer, revision: undefined, work: undefined, refining: undefined });
+    const summary = answer.blocks.find(b => b.type === 'SUMMARY');
+    if (summary?.type === 'SUMMARY') AccessibilityInfo.announceForAccessibility(summary.headline?.trim() || summary.title);
+    if (needsReview(answer)) void bindTurn(turnId, answer.executionId, started);
+  }, [propertyId, sessionId, settle, bindTurn]);
+
   const checkAgain = useCallback(async (turn: Extract<Turn, { state: 'pending' }>) => {
     const started = generation.current;
     setTurns(current => current.map(t => (t.id === turn.id ? { id: t.id, question: t.question, state: 'sending' } : t)));
@@ -215,11 +253,12 @@ export function useConversation(propertyId: string | null, accountId: string | n
       const { executions } = await api.ask.session(id);
       // The person opened another conversation or switched homes while this one loaded.
       if (started !== generation.current) return { opened: false, files: false };
-      const restored: Turn[] = [];
+      const read: Turn[] = [];
       for (const execution of executions) {
         const answer = decodeExecution(execution);
-        if (answer) restored.push({ id: answer.executionId, question: answer.question, state: 'answer', answer });
+        if (answer) read.push({ id: answer.executionId, question: answer.question, state: 'answer', answer });
       }
+      const restored = foldFilters(read);
       handOff();
       setSessionId(id);
       setTurns(restored);
@@ -502,6 +541,6 @@ export function useConversation(propertyId: string | null, accountId: string | n
   return {
     runQuick,
     sessionId, turns, draft, setDraft, attached, uploading, uploadError, closeUploadError: () => setUploadError(null), uploadState, loadingSession,
-    send, askFresh, readInPlace, checkAgain, openSession, newConversation: reset, attach, checkUpload, retryUpload, detach, act, checkAgainAction,
+    send, refine, askFresh, readInPlace, checkAgain, openSession, newConversation: reset, attach, checkUpload, retryUpload, detach, act, checkAgainAction,
   };
 }

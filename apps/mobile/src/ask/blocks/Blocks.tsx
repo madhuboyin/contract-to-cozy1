@@ -56,6 +56,11 @@ export interface BlockProps {
   busy?: boolean;
   /** The answer's home: document rows read their current record from it. */
   propertyId?: string;
+  /** Applies a filter or an order to the list it is on, in place. */
+  onRefine?(request: AskRequest): void;
+  /** What the filter being applied asks: it shows as chosen at once. */
+  refining?: string;
+  refineFailed?: boolean;
 }
 
 const UNSUPPORTED_ACTION: Record<UnsupportedReason, string> = {
@@ -683,6 +688,21 @@ function useActiveInView() {
   return [strip, show] as const;
 }
 
+/** The filter in use, counting one just chosen; only one lights up in the group it belongs to. */
+const chosen = (filter: { id: string; message: string; active: boolean }, all: Array<{ id: string; message: string }>, refining?: string) => {
+  if (!refining) return filter.active;
+  if (filter.message === refining) return true;
+  // "category-hvac" and "status-all" are separate choices; plain ids ("overdue", "urgent") are all one.
+  const group = (id: string) => { const kind = id.split('-')[0]; return kind === 'order' || all.some(f => f.id === kind + '-all') ? kind : ''; };
+  const next = all.find(f => f.message === refining);
+  return filter.active && !!next && next.id !== 'clear-all' && group(next.id) !== group(filter.id);
+};
+
+function RefineFailed() {
+  const theme = useTheme();
+  return <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.small, styles.inset, { color: theme.critical }]}>The list couldn’t be updated. Choose the filter again.</Text>;
+}
+
 /** A list with this many rows here can be searched. */
 const FIND_FROM = 10;
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -706,7 +726,10 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const about = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
   const { narrow, order } = splitChips(block.filters ?? []);
   const off = !!props.busy || props.pendingUnsupported;
-  const refine = (message: string) => props.onAsk({ message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } });
+  const refine = (message: string) => {
+    setPicked('all');
+    (props.onRefine ?? props.onAsk)({ message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } });
+  };
   // Overdue and Due soon only hide sections already here, so they answer at once; the other filters need the server.
   const instant = filtersHere(block);
   const [picked, setPicked] = useState<InstantFilter>('all');
@@ -729,7 +752,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {narrow.map(filter => {
             const here = instant && isInstant(filter.id) ? filter.id : null;
-            const active = here ? here === view : filter.active;
+            const active = here && !props.refining ? here === view : chosen(filter, block.filters ?? [], props.refining);
             const still = active || (!here && off);
             const count = here ? instant![here] : null;
             return (
@@ -743,7 +766,9 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           })}
         </ScrollView>
       ) : null}
+      {props.refineFailed ? <RefineFailed /> : null}
       {/* Under the filters, so choosing one never moves them from under the finger. */}
+      <View style={[styles.list, props.refining ? styles.updating : null]}>
       {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
       <View style={styles.listHead}>
         <View style={styles.headRow}>
@@ -820,6 +845,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         );
       })}
       <Actions actions={block.actions} {...props} />
+      </View>
     </View>
   );
 }
@@ -1771,19 +1797,22 @@ export function PriorityListBlock({ block, introduced, ...props }: { block: Bloc
         <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {block.filters.map(filter => {
             const support = ask(filter.message, { entityType: 'HOME_ACTION_FILTER', entityId: '', operationId: 'HOME_ACTIONS' });
-            const enabled = support.kind === 'ask' && !props.busy && !filter.active;
+            const active = props.refining ? filter.message === props.refining : filter.active;
+            const enabled = support.kind === 'ask' && !props.busy && !active;
             return (
-              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityState={{ selected: filter.active, disabled: !enabled }}
+              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityState={{ selected: active, disabled: !enabled }}
                 accessibilityLabel={`${filter.label}, ${filter.count}`} disabled={!enabled}
-                onPress={() => support.kind === 'ask' && props.onAsk(support.request)}
-                style={[styles.filter, styles.inline, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
-                <Text style={[styles.filterText, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label}</Text>
-                <Text style={[styles.filterText, styles.count, { color: filter.active ? theme.brandText : theme.muted }]}>{filter.count}</Text>
+                onPress={() => support.kind === 'ask' && (props.onRefine ?? props.onAsk)(support.request)}
+                style={[styles.filter, styles.inline, { backgroundColor: active ? theme.brand : theme.subtle }]}>
+                <Text style={[styles.filterText, { color: active ? theme.brandText : theme.text }]}>{filter.label}</Text>
+                <Text style={[styles.filterText, styles.count, { color: active ? theme.brandText : theme.muted }]}>{filter.count}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
       ) : null}
+      {props.refineFailed ? <RefineFailed /> : null}
+      <View style={[styles.list, props.refining ? styles.updating : null]}>
       {lead ? <PriorityLead key={lead.homeActionId} item={lead} home={block.propertyId} ask={ask} {...props} />
         : <Text style={[styles.body, styles.inset, { color: theme.muted }]}>Nothing needs attention right now.</Text>}
       {rows.length ? (
@@ -1797,6 +1826,7 @@ export function PriorityListBlock({ block, introduced, ...props }: { block: Bloc
         </Pressable>
       ) : null}
       {block.truncated ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>Showing the top {block.items.length}.</Text> : null}
+      </View>
     </View>
   );
 }
@@ -1922,6 +1952,7 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: 6 },
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   filters: { gap: 8, paddingHorizontal: 16 },
+  updating: { opacity: 0.45 },
   find: { gap: 6 },
   findInput: { minHeight: 48, borderWidth: 1, borderRadius: 24, paddingHorizontal: 18, fontSize: 16 },
   rows: { borderRadius: 26, paddingHorizontal: 16, paddingVertical: 2 },

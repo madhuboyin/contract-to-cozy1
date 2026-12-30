@@ -109,6 +109,7 @@ export default function Ask() {
             insets={covered}
             homes={homes.homes.map(h => ({ id: h.id, label: homeLabel(h) }))}
             onAsk={request => void send(request)}
+            onRefine={(turnId, request) => void conversation.refine(turnId, request)}
             onCheckAgain={turn => void conversation.checkAgain(turn)}
             onRetry={q => void send(q)}
             onAct={(turnId, executionId, action, body) => void conversation.act(turnId, executionId, action, body)}

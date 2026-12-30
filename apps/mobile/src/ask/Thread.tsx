@@ -27,6 +27,8 @@ interface Props {
   /** The person's homes, for an answer that asks which home it is about. */
   homes?: Array<{ id: string; label: string }>;
   onAsk(request: AskRequest): void;
+  /** A filter chosen on one answer's list. Without it, a filter is asked like any other question. */
+  onRefine?(turnId: string, request: AskRequest): void;
   onCheckAgain(turn: Extract<Turn, { state: 'pending' }>): void;
   onRetry(question: string): void;
   onAct?(turnId: string, executionId: string, action: ExecutionAction, body: Record<string, unknown>): void;
@@ -41,7 +43,7 @@ const SETTLE_MS = 60;
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
-export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
+export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
   const theme = useTheme();
   const activeHome = useUploadHome();
   const online = useOnline();
@@ -49,7 +51,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
   const top = useRef(insets.top);
   top.current = insets.top;
   const goTo = (index: number) => list.current?.scrollToIndex({ index, viewOffset: top.current, animated: false });
-  const focusIndex = focusId ? turns.findIndex(t => t.id === focusId) : -1;
+  const focusIndex = focusId ? turns.findIndex(t => t.id === focusId || (t.state === 'answer' && t.answer.executionId === focusId)) : -1;
   const follow = useRef(false);
   const scrolledAway = useRef(false);
   const seen = useRef<string | null>(null);
@@ -143,11 +145,12 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
           {turn.state === 'answer' ? (() => {
             const { answer } = turn;
             const inFlight = isBusy(turn.work);
-            const busy = inFlight || !online;
+            const busy = inFlight || !!turn.refining || !online;
             const work: TurnWork | undefined = inFlight ? turn.work
               : held?.has(`action:${answer.executionId}`) ? { state: 'held' } : online ? turn.work : { state: 'offline' };
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
-            const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0 };
+            const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
+              onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
             // The question itself is asked in the card below; a summary that only announces it would ask twice.
             const wanted = [answer.clarification?.question, ...answer.captures.flatMap(c => [c.request.title, c.request.question])];
             const announces = (b: (typeof main)[number]) => b.type === 'SUMMARY' && !b.actions?.length && !b.bullets?.length && wanted.some(Boolean)
