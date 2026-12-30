@@ -804,3 +804,16 @@ Server wording is in FRD 1.639. In the app only:
 - **Scan instead** is the first thing in the forms that add an appliance, warranty, insurance policy or expense. What was typed is kept.
 
 Not yet seen on a phone.
+
+### Leftovers from the phone test (2026-12-30)
+
+Server side is in FRD 1.640. In the app:
+
+- **Search this list** appears on lists with ten or more rows, documents included. It searches titles, descriptions and facts of the rows already here, and says how many are not here yet. It does not read what is inside a document.
+- **Home** fades behind the round buttons once the page has moved up under them, so "This week" no longer runs into the clock.
+- **Rows** never cut a title short, and cut other text only where pressing the row shows the rest. A row whose one step is "Start" or "Review" does it at once, unless it changes a record.
+- **Chosen options** in forms have a tick and a tint.
+- **Money forms** followed by a review ask for agreement there only (`reviewedNext` in `capture.ts`). Forms that save directly keep the switch.
+- **Photo location, checked in code:** every photo is redrawn from its pixels before upload on both systems, so location data is not carried over. PDFs are sent as they are.
+
+Not yet seen on a phone.

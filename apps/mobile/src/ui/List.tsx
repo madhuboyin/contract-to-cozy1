@@ -31,7 +31,7 @@ export function Row({ icon, label, detail, value, onPress, right, danger, select
         <Text style={[styles.label, { color: danger ? theme.critical : theme.text }]}>{label}</Text>
         {detail ? <Text style={[styles.detail, { color: theme.muted }]}>{detail}</Text> : null}
       </View>
-      {value ? <Text numberOfLines={1} style={[styles.value, { color: theme.muted }]}>{value}</Text> : null}
+      {value ? <Text numberOfLines={2} style={[styles.value, { color: theme.muted }]}>{value}</Text> : null}
       {right ?? (selected ? <Icon name="check" color={theme.brand} strokeWidth={2.4} /> : onPress && !danger && !plain ? <Icon name="next" size={18} color={theme.muted} /> : null)}
     </>
   );

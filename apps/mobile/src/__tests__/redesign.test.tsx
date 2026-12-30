@@ -86,6 +86,20 @@ describe('the home screen', () => {
     return onPrompt;
   };
 
+  test('says when its cards have moved up under the round buttons, and starts over each time it opens', async () => {
+    mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] } });
+    const onUnder = jest.fn();
+    await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+      <FrontPorch firstName="Sarah" propertyId="p1" homeName="Main Home" insets={{ top: 60, bottom: 0 }} onHome={jest.fn()} onPrompt={jest.fn()} onUnder={onUnder} />
+    </QueryClientProvider>);
+    expect(onUnder.mock.calls).toEqual([[false]]);
+    const scroll = (y: number) => fireEvent.scroll(screen.getByTestId('home-page'), { nativeEvent: { contentOffset: { y } } });
+    await scroll(40);
+    expect(onUnder).toHaveBeenLastCalledWith(false);
+    await scroll(400);
+    expect(onUnder).toHaveBeenLastCalledWith(true);
+  });
+
   test('counts and starts with what needs attention now, leaving out what is settled', async () => {
     mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, items: [item('Old one', { completed: true }), item('Replace filter'), item('Service furnace'), item('Paint', { consumerPriority: 'OPTIONAL' })] } });
     const onPrompt = await porch();

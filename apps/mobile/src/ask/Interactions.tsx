@@ -192,8 +192,9 @@ function EditableValue({ field, value, onChange, theme }: { field: EditableField
           const selected = option.value === value;
           return (
             <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { haptics.choose(); onChange(option.value); }}
-              style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface }]}>
-              <Text style={[styles.small, { color: theme.text, fontWeight: selected ? '700' : '400' }]}>{option.label}</Text>
+              style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.tint : theme.surface }]}>
+              {selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : null}
+              <Text style={[styles.small, styles.optionText, { color: selected ? theme.onTint : theme.text, fontWeight: selected ? '700' : '400' }]}>{option.label}</Text>
             </Pressable>
           );
         })}
@@ -335,6 +336,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600' },
   value: { fontSize: 16, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  optionText: { flexShrink: 1 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

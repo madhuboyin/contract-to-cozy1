@@ -629,11 +629,12 @@ async function sellerPrepChecklistResult(userId: string, propertyId: string, mes
       }));
     blocks.push({
       type: 'PROGRESS', id: 'seller-prep-progress', title: 'Sale readiness',
-      description: 'Counts the must-address items: material blockers, items that need verifying, and professional decisions. Optional improvements and presentation work are listed below but not counted.',
+      // The summary counts every open item; the ring only the ones that matter most. Both numbers are said together, so they never look like two answers.
+      description: `${figure.open && figure.open < openItems.length ? `${figure.open} of the ${openItems.length} open items are must-address items` : 'Counts the must-address items'}: material blockers, items that need verifying, and professional decisions. Optional improvements and presentation work are listed below but not counted.`,
       percent: figure.percent,
       basis: `${figure.settled} of ${figure.total} must-address item${figure.total === 1 ? '' : 's'} resolved or disclosed`,
       metrics: [
-        { label: 'Open', value: String(figure.open), tone: figure.open ? 'CAUTION' : 'DEFAULT' },
+        { label: 'Must address', value: String(figure.open), tone: figure.open ? 'CAUTION' : 'DEFAULT' },
         { label: 'Pursuing', value: String(figure.pursuing), tone: 'DEFAULT' },
         { label: 'Waived', value: String(figure.waived), tone: 'DEFAULT' },
       ],

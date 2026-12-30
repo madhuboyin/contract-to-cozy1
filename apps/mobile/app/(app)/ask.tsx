@@ -61,6 +61,8 @@ export default function Ask() {
   const typing = useKeyboardOpen();
   // How much of the conversation the floating header and message bar cover.
   const [covered, setCovered] = useState({ top: insets.top + 60, bottom: insets.bottom + 72 });
+  // Home's own picture reaches the top of the screen; the fade is only for words that would run under the buttons.
+  const [under, setUnder] = useState(false);
   const cover = (edge: 'top' | 'bottom', size: number) => setCovered(c => (Math.abs(c[edge] - size) < 1 ? c : { ...c, [edge]: size }));
   // undefined: closed; null: open with no preset kind.
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
@@ -101,7 +103,7 @@ export default function Ask() {
           <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
           {porch ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} state={home.state} insets={covered}
-              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} />
+              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} onUnder={setUnder} />
           ) : <Thread
             turns={conversation.turns}
             insets={covered}
@@ -121,7 +123,7 @@ export default function Ask() {
           </UploadHomeContext.Provider>
         </View>
         <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 4 }]} onLayout={e => cover('top', e.nativeEvent.layout.height)}>
-          {porch ? null : <View pointerEvents="none" style={[styles.topFade, { height: insets.top + 72 }]}><Fade from="top" /></View>}
+          {porch && !under ? null : <View pointerEvents="none" style={[styles.topFade, { height: insets.top + 72 }]}><Fade from="top" /></View>}
           <View pointerEvents="box-none" style={styles.header}>
             <View style={styles.leading}>
               <RoundButton icon="history" label="Conversation history" onPress={() => setDrawer(true)} />

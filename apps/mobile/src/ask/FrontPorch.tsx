@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
@@ -57,14 +57,17 @@ const PROMPTS_SHOWN = 2;
  * The home, what needs attention, one thing to carry on with, and things to ask: shown before the first question of a
  * conversation. What is urgent comes first; otherwise what the person already started does.
  */
-export function FrontPorch({ firstName, propertyId, homeName, state, insets, labels = NO_LABELS, onHome, onPrompt, onLabels }: {
+export function FrontPorch({ firstName, propertyId, homeName, state, insets, labels = NO_LABELS, onHome, onPrompt, onLabels, onUnder }: {
   firstName: string; propertyId: string; homeName: string; /** Two-letter state, for the season in the picture. */ state?: string | null; insets: { top: number; bottom: number }; 
   /** The label scan of this home. */ labels?: Pick<WalkState, 'items' | 'checked'>; onHome(): void; onPrompt(request: AskRequest): void; onLabels?(): void;
+  /** Whether the page has moved up under the buttons that float over it. */ onUnder?(under: boolean): void;
 }) {
   const theme = useTheme();
   const online = useOnline();
   const look = useSceneLook(state);
   const [pulled, setPulled] = useState(false);
+  // Opens at the top, whatever was left behind the last time.
+  useEffect(() => { onUnder?.(false); }, [onUnder]);
   // A long name or large text makes the scene taller, so the words never run into the roof.
   const [words, setWords] = useState(0);
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
@@ -119,7 +122,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       <View style={styles.fill}>
         <Text style={[styles.small, { color: theme.brand }]}>Continue</Text>
         <Text style={[styles.goingTitle, { color: theme.text }]}>{going.title}</Text>
-        {going.detail ? <Text numberOfLines={2} style={[styles.small, styles.plain, { color: theme.muted }]}>{going.detail}</Text> : null}
+        {going.detail ? <Text style={[styles.small, styles.plain, { color: theme.muted }]}>{going.detail}</Text> : null}
       </View>
       <Icon name="next" size={20} color={theme.muted} />
     </Tap>
@@ -130,7 +133,8 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
     <View style={styles.fill}>
     {/* More of the same sky shows when the page is pulled down. */}
     <View style={[styles.sky, { backgroundColor: look.skyTop }]} />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
+    <ScrollView testID="home-page" keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={e => onUnder?.(e.nativeEvent.contentOffset.y > scene - insets.top - 24)}
+      contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
         onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), week.refetch()]).finally(() => setPulled(false)); }} />}>
       <HomeScene height={scene + 60} state={state} small={size === 'small'} />

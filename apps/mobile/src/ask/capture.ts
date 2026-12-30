@@ -88,6 +88,8 @@ export interface CaptureRequest {
   allowNotSure: boolean;
   sensitivity: 'STANDARD' | 'FINANCIAL' | 'SECURITY';
   confirmationText: string | null;
+  /** Where the answer goes, in the server's words. */
+  destinationLabel: string | null;
   expectedContextVersion: string;
   skippable: boolean;
   currentAnswer: unknown;
@@ -163,6 +165,7 @@ export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
     allowNotSure: raw.allowNotSure,
     sensitivity,
     confirmationText: str(raw.confirmationText) ? raw.confirmationText : null,
+    destinationLabel: str(raw.destinationLabel) ? raw.destinationLabel : null,
     expectedContextVersion: raw.expectedContextVersion,
     skippable: raw.skippable === true,
     currentAnswer: raw.currentAnswer,
@@ -320,7 +323,12 @@ export function buildAnswer(form: Extract<CaptureForm, { kind: 'fields' | 'selec
 }
 
 /** Financial and security details need an explicit tick before they are saved (web), except a refinance what-if. */
+/** The form saves nothing: a review with its own agreement and Confirm comes next, and the server asks for no tick here. Agreeing twice protects nothing. */
+const reviewedNext = (r: CaptureRequest) => r.sensitivity === 'FINANCIAL' && r.classification === 'WORKFLOW_INPUT' && !r.confirmationText
+  && /\b(?:until you confirm|after confirmation)\b/i.test(`${r.helpText ?? ''} ${r.destinationLabel ?? ''}`);
+
 export function needsSensitiveConsent(request: CaptureRequest): boolean {
+  if (reviewedNext(request)) return false;
   return (request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY') && request.captureKey !== 'REFINANCE_SCENARIO_INPUTS';
 }
 

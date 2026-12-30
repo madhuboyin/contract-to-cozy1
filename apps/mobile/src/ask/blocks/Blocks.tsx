@@ -1,7 +1,7 @@
 import { Intro } from './Intro';
 import { readable } from '../readable';
 import { Children, useEffect, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { dueWord } from '../due';
 import { CALL_911_HINT, call911 } from '../../ui/call911';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
@@ -358,6 +358,9 @@ function Details({ item, near, lines }: { item: GroupedListItem; near?: string[]
 const LONG = 110;
 /** A row whose only action is to choose or open it does that when pressed; a sheet in between would only ask again. */
 const OPENS = /^(?:choose|select|open|view|see|show|continue)\b/i;
+/** These start or read something and change nothing yet. The same words on an action that changes a record keep their sheet. */
+const BEGINS = /^(?:start|review)\b/i;
+const goesStraight = (action: { label: string; interactionType?: string | null }) => OPENS.test(action.label) || (BEGINS.test(action.label) && !!action.interactionType && action.interactionType !== 'MUTATE_RECORD');
 
 function ListRow({ item, document, first, lone, near = [], shared = [], ...props }: {
   item: GroupedListItem; first?: boolean; document?: { open: boolean; onToggle(): void; onClose(): void };
@@ -379,7 +382,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const inline = lone && actions.length === 1 && !doc;
   const all = rowDetails(item, near);
   const long = Math.max(item.title.length, item.description?.length ?? 0, all.join(' · ').length) > LONG;
-  const only = actions.length === 1 && !inline && !doc && OPENS.test(actions[0].label) ? itemActionSupport(actions[0], item, context) : null;
+  const only = actions.length === 1 && !inline && !doc && goesStraight(actions[0]) ? itemActionSupport(actions[0], item, context) : null;
   const direct = only?.kind === 'ask' ? only.request : null;
   // An item of the home always opens: its card is there even for someone who can change nothing.
   const card = !!useUploadHome() && (item.entityType === 'INVENTORY_ITEM' || item.entityType === 'MAINTENANCE_TASK');
@@ -387,11 +390,13 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const around = opens && !direct ? [...near, ...shared] : near;
   const details = rowDetails(item, around);
   const tall = !!item.description || details.length > 2 || title.length > 48;
+  // Cut short only where pressing the row shows the rest.
+  const cut = (opens && !direct) || doc ? 2 : undefined;
   const words = (
     <View style={styles.rowWords}>
-      <Text numberOfLines={opens || doc ? 3 : undefined} style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
-      {item.description ? <Text numberOfLines={opens || doc ? 2 : undefined} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
-      <Details item={item} near={around} lines={opens || doc ? 2 : undefined} />
+      <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+      {item.description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+      <Details item={item} near={around} lines={cut} />
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
     </View>
   );
@@ -658,6 +663,10 @@ function useActiveInView() {
   return [strip, show] as const;
 }
 
+/** A list with this many rows here can be searched. */
+const FIND_FROM = 10;
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
   const [strip, show] = useActiveInView();
   const theme = useTheme();
@@ -685,7 +694,15 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   // A heading with nothing under it is left out, unless there is nothing at all.
   const filled = block.sections.filter(s => s.count > 0 || s.items.length || s.caption);
   const visible = later.length ? later : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
-  const firstUp = lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
+  const held = visible.reduce((n, s) => n + s.items.length, 0);
+  const findable = !rooms && !later.length && held >= FIND_FROM;
+  const [query, setQuery] = useState('');
+  const words = findable ? plain(query).split(/\s+/).filter(Boolean) : [];
+  const finding = words.length > 0;
+  const matches = (item: GroupedListItem) => { const text = plain([displayTitle(item.title), item.description, ...item.meta].filter(Boolean).join(' ')); return words.every(w => text.includes(w)); };
+  const total = finding ? visible.reduce((n, s) => n + s.items.filter(matches).length, 0) : 0;
+  const unseen = visible.reduce((n, s) => n + Math.max(0, s.count - s.items.length), 0);
+  const firstUp = !finding && lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
   return (
     <View style={styles.list}>
       {narrow.length ? (
@@ -722,18 +739,30 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           </Text>
         )}
       </View>
+      {findable ? (
+        <View style={styles.find}>
+          <TextInput accessibilityLabel={`Search ${block.title}`} value={query} onChangeText={setQuery} placeholder="Search this list" placeholderTextColor={theme.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
+            style={[styles.findInput, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+          {finding ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.small, styles.inset, { color: theme.muted }]}>
+              {total ? `${total} found` : `Nothing here matches “${query.trim()}”`}{unseen ? `. ${unseen} more ${unseen === 1 ? 'is' : 'are'} not in this list yet, so ${unseen === 1 ? 'it wasn’t' : 'they weren’t'} searched.` : '.'}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       {visible.map(section => {
-        const rows = section.items.filter(item => item !== firstUp);
+        const rows = section.items.filter(item => item !== firstUp && (!finding || matches(item)));
+        if (finding && !rows.length) return null;
         const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
         const open = expanded[section.id] ?? false;
-        const items = open ? rows : rows.slice(0, limit);
+        const items = open || finding ? rows : rows.slice(0, limit);
         const missing = section.count - (section.offset ?? 0) - section.items.length;
         const shared = sharedDetails(section.items);
         return (
           <View key={section.id} style={styles.section}>
             {single ? null : (
               <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>
-                {section.title}{section.count > 1 ? ` (${section.count})` : ''}
+                {section.title}{finding ? ` (${rows.length})` : section.count > 1 ? ` (${section.count})` : ''}
               </Text>
             )}
             {section.caption ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
@@ -757,13 +786,13 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
                 ))}
               </View>
             ) : null}
-            {rows.length > limit ? (
+            {rows.length > limit && !finding ? (
               <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={[styles.more, styles.inset]}>
                 <Text style={[styles.actionText, { color: theme.brand }]}>{open ? 'Show fewer' : `Show ${rows.length - limit} more`}</Text>
               </Pressable>
             ) : null}
             {(section.offset ?? 0) > 0 ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.offset! + 1} to {section.offset! + section.items.length} of {section.count}</Text> : null}
-            {missing > 0 && items.length === rows.length ? (hasNext(block, section) ? (
+            {missing > 0 && !finding && items.length === rows.length ? (hasNext(block, section) ? (
               <View style={styles.inset}><Btn theme={theme} label={`Show the next ${Math.min(missing, section.items.length)}`} hint={section.title} disabled={off}
                 onPress={() => props.onAsk({ message: 'Show next results', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: NEXT_FROM[block.id], entityType: 'ASK_COLLECTION_SECTION', entityId: section.id, actionId: 'NEXT_PAGE' } })} /></View>
             ) : <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{missing} more not shown here</Text>) : null}
@@ -1833,6 +1862,8 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: 6 },
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   filters: { gap: 8, paddingHorizontal: 16 },
+  find: { gap: 6 },
+  findInput: { minHeight: 48, borderWidth: 1, borderRadius: 24, paddingHorizontal: 18, fontSize: 16 },
   rows: { borderRadius: 26, paddingHorizontal: 16, paddingVertical: 2 },
   roomTasks: { gap: 12, marginBottom: 6 },
   roomSet: { gap: 12 },

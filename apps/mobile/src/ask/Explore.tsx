@@ -31,7 +31,7 @@ export function ExploreCards({ topics, loading, onOpen }: { topics: Topic[]; loa
       <IconTile name={icon} size={40} />
       <View>
         <Text style={[styles.cardLabel, { color: theme.text }]}>{label}</Text>
-        <Text numberOfLines={2} style={[styles.small, { color: theme.muted }]}>{detail}</Text>
+        <Text style={[styles.small, { color: theme.muted }]}>{detail}</Text>
       </View>
     </Tap>
   );

@@ -1,0 +1,58 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { needsSensitiveConsent, type CaptureRequest } from '../ask/capture';
+
+jest.mock('../services', () => ({ api: {} }));
+jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, choose: () => undefined, done: () => undefined, failed: () => undefined } }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { BlockView } = require('../ask/blocks/Blocks');
+const row = (id: string, title: string, more: object = {}) => ({ id, title, description: null, meta: [], status: null, actions: [], ...more });
+const list = (sections: object[], id = 'things') => ({ type: 'GROUPED_LIST', id, title: 'Documents by type', filters: [], actions: [], sections });
+const show = (block: object, onAsk = jest.fn()) => render(<BlockView block={block} onAsk={onAsk} executionId="e" pendingUnsupported={false} />).then(() => onAsk);
+const manuals = Array.from({ length: 9 }, (_, i) => row('m' + i, 'Manual ' + i));
+
+test('a long list is searched across its sections, past what it shows first, and says what it could not search', async () => {
+  await show(list([
+    { id: 'manuals', title: 'Manuals', count: 14, items: manuals },
+    { id: 'policies', title: 'Policies', count: 2, items: [row('p1', 'Café insurance_policy'), row('p2', 'Flood', { meta: ['Added Mar 3, 2026'] })] },
+  ]));
+  expect(screen.queryByText('Manual 8')).toBeNull();
+  const box = screen.getByLabelText('Search Documents by type');
+  await fireEvent.changeText(box, 'manual 8');
+  screen.getByText('Manual 8');
+  expect(screen.queryByText('Flood')).toBeNull();
+  screen.getByText('1 found. 5 more are not in this list yet, so they weren’t searched.');
+  await fireEvent.changeText(box, 'cafe policy');
+  expect(screen.queryByText('Manual 8')).toBeNull();
+  await fireEvent.changeText(box, 'mar 2026');
+  screen.getByText('Flood');
+  await fireEvent.changeText(box, 'zzz');
+  screen.getByText(/Nothing here matches “zzz”/);
+  await fireEvent.changeText(box, '');
+  screen.getByText('Manual 0');
+  expect(screen.queryByText('Manual 8')).toBeNull();
+});
+
+test('a short list has no search', async () => {
+  await show(list([{ id: 'manuals', title: 'Manuals', count: 9, items: manuals }]));
+  expect(screen.queryByLabelText('Search Documents by type')).toBeNull();
+});
+
+const start = (interactionType: string) => ({ id: 's', label: 'Start', message: 'Start this review', operationId: 'NEGOTIATION_SHIELD_CASE_START', interactionType, style: 'PRIMARY' });
+test('a row that only starts or reviews something does so when pressed; one that changes a record still opens its sheet', async () => {
+  const rows = (type: string) => list([{ id: 's', title: 'Start one', count: 2, items: [row('a', 'Contractor quote', { actions: [start(type)] }), row('b', 'Premium increase', { actions: [start(type)] })] }]);
+  const asked = await show(rows('CONVERSATION_CONTINUE'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Contractor quote' }));
+  expect(asked).toHaveBeenCalledTimes(1);
+  await screen.unmount();
+  const kept = await show(rows('MUTATE_RECORD'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Contractor quote' }));
+  expect(kept).not.toHaveBeenCalled();
+});
+
+test('a money form asks for agreement once: at the review when there is one, otherwise on the form', () => {
+  const form = (over: object) => ({ sensitivity: 'FINANCIAL', classification: 'WORKFLOW_INPUT', captureKey: 'RESERVE', confirmationText: null, helpText: 'Nothing is saved until you confirm.', destinationLabel: null, ...over }) as unknown as CaptureRequest;
+  expect(needsSensitiveConsent(form({}))).toBe(false);
+  expect(needsSensitiveConsent(form({ helpText: null, destinationLabel: 'Adds a ledger entry after confirmation' }))).toBe(false);
+  for (const over of [{ helpText: 'Stored in the Financing Profile.' }, { classification: 'REQUIRED_CALCULATION' }, { sensitivity: 'SECURITY' }, { confirmationText: 'I agree to share this.' }]) expect(needsSensitiveConsent(form(over))).toBe(true);
+});

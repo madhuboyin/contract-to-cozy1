@@ -71,7 +71,7 @@ test('the checklist answer leads with the ring: its basis, the must-address coun
   const ring = progress(result);
   assert.equal(ring.percent, 43);
   assert.equal(ring.basis, '3 of 7 must-address items resolved or disclosed');
-  assert.deepEqual(ring.metrics, [{ label: 'Open', value: '3', tone: 'CAUTION' }, { label: 'Pursuing', value: '1', tone: 'DEFAULT' }, { label: 'Waived', value: '1', tone: 'DEFAULT' }]);
+  assert.deepEqual(ring.metrics, [{ label: 'Must address', value: '3', tone: 'CAUTION' }, { label: 'Pursuing', value: '1', tone: 'DEFAULT' }, { label: 'Waived', value: '1', tone: 'DEFAULT' }]);
   assert.deepEqual(ring.nextSteps.map((step) => [step.id, step.description, step.amountLabel]), [
     ['blocker-open', 'Safety & structural · Blocks a sale', '$5,000–$9,000 estimated'],
     ['verify-first', 'Safety & structural · Needs verifying', null],

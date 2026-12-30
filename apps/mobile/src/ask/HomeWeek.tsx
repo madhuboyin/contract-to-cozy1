@@ -23,7 +23,7 @@ export function HomeWeekCard({ week, failed, disabled, onPrompt }: { week?: Home
           <IconTile name={ICONS[line.kind] ?? 'calendar'} size={40} />
           <View style={styles.fill}>
             <Text style={[styles.title, { color: theme.text }]}>{line.title}</Text>
-            {line.detail ? <Text numberOfLines={2} style={[styles.small, { color: theme.muted }]}>{line.detail}</Text> : null}
+            {line.detail ? <Text style={[styles.small, { color: theme.muted }]}>{line.detail}</Text> : null}
           </View>
           <Icon name="next" size={20} color={theme.muted} />
         </Tap>

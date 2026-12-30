@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } 
 import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
+import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, approxParts, approxText, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
@@ -132,8 +133,9 @@ function Choice({ label, selected, onPress, disabled, theme, multiple }: {
     <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityLabel={label}
       accessibilityState={multiple ? { checked: selected, disabled: !!disabled } : { selected, disabled: !!disabled }}
       disabled={disabled} onPress={() => { haptics.choose(); onPress(); }}
-      style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface, opacity: disabled ? 0.5 : 1 }]}>
-      <Text style={[styles.small, { color: theme.text, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
+      style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.tint : theme.surface, opacity: disabled ? 0.5 : 1 }]}>
+      {selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : null}
+      <Text style={[styles.small, styles.optionText, { color: selected ? theme.onTint : theme.text, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -555,7 +557,8 @@ const styles = StyleSheet.create({
   field: { gap: 6, paddingVertical: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  optionText: { flexShrink: 1 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
   finish: { gap: 2, marginTop: 4 },
   input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
