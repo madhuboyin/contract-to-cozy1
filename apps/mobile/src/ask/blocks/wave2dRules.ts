@@ -12,7 +12,8 @@ type Outcome = Extract<AskPresentationBlock, { type: 'OUTCOME_SUMMARY' }>['entri
 type DecisionProgress = Extract<AskPresentationBlock, { type: 'DECISION_PROGRESS' }>;
 type RecommendationChange = Extract<AskPresentationBlock, { type: 'RECOMMENDATION_CHANGE' }>;
 
-export const codeText = (code: string) => code.replace(/_/g, ' ');
+/** A server code as words: "Repair for now". */
+export const codeText = (code: string) => { const words = code.replace(/_/g, ' ').toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1); };
 export const lowerCode = (code: string) => codeText(code).toLowerCase();
 
 // ---- Proactive insight ----

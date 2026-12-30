@@ -19,6 +19,7 @@ test('landing section prompts preserve the dashboard priority partitions', () =>
   assert.deepEqual(homeActionPriorityFilter('What home actions are worth a look to consider?'), ['CONSIDER']);
   assert.deepEqual(homeActionPriorityFilter('What needs my attention right now?'), ['NOW']);
   assert.deepEqual(homeActionPriorityFilter('What home actions are due soon?'), ['SOON']);
+  assert.deepEqual(homeActionPriorityFilter('What home actions should I handle soon?'), ['SOON']);
   assert.deepEqual(homeActionPriorityFilter('What should I plan for around the home?'), ['PLAN']);
   assert.equal(homeActionPriorityFilter('What needs my attention around the home?'), null);
   assert.deepEqual(homeActionPriorityFilter('What is urgent?'), ['NOW']);
@@ -740,4 +741,16 @@ test('incident-detail and project-detail primary CTAs route to their Ask operati
   const renovation = primaryFor('/dashboard/properties/property-1/renovations/case-1');
   assert.equal(renovation.href, '/dashboard/properties/property-1/renovations/case-1');
   assert.equal(renovation.style, 'SECONDARY');
+});
+
+// Build 9 phone test: the "Soon" chip sent "What home actions are due soon?", which the router reads as maintenance, so tapping it never opened the list.
+test('each timing chip sends a question that opens Home Actions with that timing', async () => {
+  const { homeActionTimingFilters } = require('../../src/services/ask/handlers/homeActions.handler.ts');
+  const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
+  const expected = { all: null, now: ['NOW'], soon: ['SOON'], plan: ['PLAN'], consider: ['CONSIDER'] };
+  for (const chip of homeActionTimingFilters({ NOW: [1], SOON: [1], PLAN: [1], CONSIDER: [1] }, null)) {
+    const decision = await resolveAskRoutingCascade(chip.message, { localRoutingEnabled: true, classifierEnabled: false, embeddingRetrievalEnabled: false, propertyId: 'p' });
+    assert.equal(decision.operation?.operationId, 'HOME_ACTIONS', chip.message);
+    assert.deepEqual(homeActionPriorityFilter(chip.message), expected[chip.id], chip.message);
+  }
 });

@@ -17,7 +17,7 @@ import {
 const toneOr = (theme: Theme, tone: string | undefined | null, fallback: string) => (tone && tone !== 'DEFAULT' ? toneColor(theme, tone) : fallback);
 
 function Pill({ label, color }: { label: string; color: string }) {
-  return <Text style={[styles.pill, { borderColor: color, color }]}>{label}</Text>;
+  return <Text style={[styles.pill, { borderColor: color, color }]}>{label.charAt(0).toUpperCase() + label.slice(1)}</Text>;
 }
 
 /** Something Cozy noticed on its own: where it came from, what it affects, why now. */
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   verdict: { ...HEADING, fontSize: 18, lineHeight: 25 },
   grow: { flex: 1 },
   inline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700', textTransform: 'capitalize' },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700' },
   callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },

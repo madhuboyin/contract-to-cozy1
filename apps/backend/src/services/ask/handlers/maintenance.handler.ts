@@ -155,25 +155,28 @@ export function maintenanceCalmCopy(counts: {
   unappliedDocumentFilter?: boolean;
   /** The homeowner narrowed to overdue or due-soon tasks ("what about the overdue ones?"): the headline counts only those (browser re-run 2026-12-13). */
   focus?: 'OVERDUE' | 'DUE_SOON';
+  /** The homeowner narrowed to urgent and high-priority tasks: the counts passed in cover only those, and the headline says so. */
+  priorityOnly?: boolean;
 }): { headline: string; supportLine?: string } {
   const { overdueCount, dueSoonCount, openCount, unscheduledCount, hiddenCompletedCount } = counts;
   let headline: string;
-  if (counts.focus === 'OVERDUE') return { headline: overdueCount > 0 ? `${plural(overdueCount, 'task is', 'tasks are')} overdue.` : 'No maintenance tasks are overdue.' };
-  if (counts.focus === 'DUE_SOON') return { headline: dueSoonCount > 0 ? `${plural(dueSoonCount, 'task is', 'tasks are')} due in the next 30 days.` : 'No maintenance tasks are due in the next 30 days.' };
+  const kind = counts.priorityOnly ? 'urgent or high-priority ' : '';
+  if (counts.focus === 'OVERDUE') return { headline: overdueCount > 0 ? `${plural(overdueCount, `${kind}task is`, `${kind}tasks are`)} overdue.` : `No ${kind || 'maintenance '}tasks are overdue.` };
+  if (counts.focus === 'DUE_SOON') return { headline: dueSoonCount > 0 ? `${plural(dueSoonCount, `${kind}task is`, `${kind}tasks are`)} due in the next 30 days.` : `No ${kind || 'maintenance '}tasks are due in the next 30 days.` };
   if (counts.completedOnlyCount !== undefined) {
-    headline = counts.completedOnlyCount > 0 ? `${plural(counts.completedOnlyCount, 'completed task', 'completed tasks')} recorded.` : 'No completed maintenance tasks match.';
+    headline = counts.completedOnlyCount > 0 ? `${plural(counts.completedOnlyCount, `completed ${kind}task`, `completed ${kind}tasks`)} recorded.` : `No completed ${kind || 'maintenance '}tasks match.`;
     return counts.unappliedDocumentFilter
       ? { headline, supportLine: 'I can’t check which tasks have attached invoices or documents, so this list is not filtered by that.' }
       : { headline };
   }
   if (overdueCount > 0 && dueSoonCount > 0) {
-    headline = `${plural(overdueCount, 'task is', 'tasks are')} overdue, and ${dueSoonCount} more ${dueSoonCount === 1 ? 'is' : 'are'} due in the next 30 days.`;
+    headline = `${plural(overdueCount, `${kind}task is`, `${kind}tasks are`)} overdue, and ${dueSoonCount} more ${dueSoonCount === 1 ? 'is' : 'are'} due in the next 30 days.`;
   } else if (overdueCount > 0) {
-    headline = `${plural(overdueCount, 'task is', 'tasks are')} overdue.`;
+    headline = `${plural(overdueCount, `${kind}task is`, `${kind}tasks are`)} overdue.`;
   } else if (dueSoonCount > 0) {
-    headline = `${plural(dueSoonCount, 'task is', 'tasks are')} due in the next 30 days.`;
+    headline = `${plural(dueSoonCount, `${kind}task is`, `${kind}tasks are`)} due in the next 30 days.`;
   } else {
-    headline = openCount > 0 ? `${plural(openCount, 'open task', 'open tasks')}, none overdue or due soon.` : 'No open maintenance tasks.';
+    headline = openCount > 0 ? `${plural(openCount, `open ${kind}task`, `open ${kind}tasks`)}, none overdue or due soon.` : `No open ${kind || 'maintenance '}tasks.`;
   }
   const notes = [
     unscheduledCount > 0 ? `${plural(unscheduledCount, 'open task has', 'open tasks have')} no due date.` : null,
@@ -1152,9 +1155,13 @@ export function buildMaintenanceStatusResult(input: {
     };
   });
   const displayed = sections.reduce((sum, section) => sum + section.count, 0);
-  const overdueCount = active.filter((task) => task.nextDueDate && task.nextDueDate < now).length;
-  const unscheduledCount = active.filter((task) => !task.nextDueDate).length;
-  const dueSoonCount = active.filter((task) => task.nextDueDate && task.nextDueDate >= now && task.nextDueDate <= dueSoonBoundary).length;
+  // The headline and chips count what the priority filter shows, so they never disagree with the list below them.
+  const matchesPriority = (task: typeof scoped[number]) => !highPriorityOnly || ['URGENT', 'HIGH'].includes(task.priority);
+  const countedActive = active.filter(matchesPriority);
+  const countedCompleted = completed.filter(matchesPriority);
+  const overdueCount = countedActive.filter((task) => task.nextDueDate && task.nextDueDate < now).length;
+  const unscheduledCount = countedActive.filter((task) => !task.nextDueDate).length;
+  const dueSoonCount = countedActive.filter((task) => task.nextDueDate && task.nextDueDate >= now && task.nextDueDate <= dueSoonBoundary).length;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'maintenance-summary',
     // External review [P2]: "No recorded maintenance tasks" and "tasks
@@ -1183,13 +1190,13 @@ export function buildMaintenanceStatusResult(input: {
       // counts are always the true canonical totals for the selected
       // scope -- no truncation caveat is needed or honest to add here
       // anymore.
-      : `${active.length} open, ${completed.length} completed, and ${overdueCount} overdue task${overdueCount === 1 ? '' : 's'} are recorded in the selected scope. ${unscheduledCount ? `${unscheduledCount} open task${unscheduledCount === 1 ? ' has' : 's have'} no due date. ` : ''}${includeCancelled ? 'Cancelled records are included.' : 'Cancelled records are excluded by default.'}`,
+      : `${countedActive.length} open, ${countedCompleted.length} completed, and ${overdueCount} overdue task${overdueCount === 1 ? '' : 's'} are recorded in the selected scope. ${unscheduledCount ? `${unscheduledCount} open task${unscheduledCount === 1 ? ' has' : 's have'} no due date. ` : ''}${includeCancelled ? 'Cancelled records are included.' : 'Cancelled records are excluded by default.'}`,
     tone: overdueCount ? 'CAUTION' : 'DEFAULT',
     // IW-CALM-001/011 (FRD v1.111): the answer as one sentence and one supporting line, from the same counts as the chips.
     // Completed work is described once, as hidden, and is not mixed into the headline.
     ...(!creationFocus && displayed ? maintenanceCalmCopy({
-      overdueCount, dueSoonCount, openCount: active.length, unscheduledCount,
-      hiddenCompletedCount: showCompleted ? 0 : completed.length,
+      overdueCount, dueSoonCount, openCount: countedActive.length, unscheduledCount, priorityOnly: highPriorityOnly,
+      hiddenCompletedCount: showCompleted ? 0 : countedCompleted.length,
       ...(showCompleted && !showOpen ? { completedOnlyCount: filteredCompleted.length, unappliedDocumentFilter: asksForAttachedDocuments } : {}),
       ...(!(showCompleted && !showOpen) && overdueOnly && !dueSoonOnly ? { focus: 'OVERDUE' as const } : !(showCompleted && !showOpen) && dueSoonOnly && !overdueOnly ? { focus: 'DUE_SOON' as const } : {}),
     }) : {}),
@@ -1200,7 +1207,7 @@ export function buildMaintenanceStatusResult(input: {
     ...(!creationFocus && displayed && !(showCompleted && !showOpen) ? { chips: [
       { label: `${overdueCount} overdue`, tone: overdueCount ? 'CRITICAL' as const : 'DEFAULT' as const },
       { label: `${dueSoonCount} due in 30 days`, tone: dueSoonCount ? 'CAUTION' as const : 'DEFAULT' as const },
-      { label: `${active.length} open`, tone: 'DEFAULT' as const },
+      { label: `${countedActive.length} open`, tone: 'DEFAULT' as const },
     ] } : {}),
     actions: creationFocus && canManage
       ? [

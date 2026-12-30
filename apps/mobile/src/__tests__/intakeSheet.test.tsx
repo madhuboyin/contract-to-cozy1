@@ -12,7 +12,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'op-' + ++mockId }));
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
 jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, failed: () => undefined } }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaInsetsContext: jest.requireActual('react').createContext(null), SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('expo-document-picker', () => ({
   getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///w.pdf', mimeType: 'application/pdf', name: 'w.pdf', size: 2000 }] })),
 }));

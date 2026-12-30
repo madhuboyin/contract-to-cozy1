@@ -86,7 +86,19 @@ describe('the home screen', () => {
     const onPrompt = await porch();
     await waitFor(() => expect(screen.getByText('2 things need attention now')).toBeTruthy());
     await press('Start now');
-    expect(onPrompt).toHaveBeenCalledWith('Help with Replace filter');
+    // The words alone were refused on the phone (2026-12-29): the server needs to know which action they are about.
+    expect(onPrompt).toHaveBeenCalledWith({ message: 'Help with Replace filter', launchContext: expect.objectContaining({ entityType: 'HOME_ACTION', entityId: 'Replace filter', actionId: 'Replace filter', operationId: 'HOME_ACTIONS' }) });
+    await press('See all');
+    expect(onPrompt).toHaveBeenLastCalledWith({ message: 'What needs my attention around the home?', launchContext: expect.objectContaining({ operationId: 'HOME_ACTIONS' }) });
+  });
+
+  test('a suggested question goes with what it is about', async () => {
+    mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] }, suggestedQuestions: ['Show my rooms'],
+      featuredPrompts: [{ id: 'f', question: 'Should I replace the washer?', operationId: 'REPAIR_REPLACE_DECISION', context: { entityType: 'INVENTORY_ITEM', entityId: 'w1' } }] });
+    const onPrompt = await porch();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Should I replace the washer?' })).toBeTruthy());
+    await press('Should I replace the washer?');
+    expect(onPrompt).toHaveBeenCalledWith({ message: 'Should I replace the washer?', launchContext: { surface: 'MOBILE_ASK', entityType: 'INVENTORY_ITEM', entityId: 'w1', operationId: 'REPAIR_REPLACE_DECISION' } });
   });
 
   test('never reads as all clear when it could not check', async () => {

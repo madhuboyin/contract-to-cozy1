@@ -37,8 +37,8 @@ test('a comparison shows every option side by side, with only the server’s lea
 test('a scenario comparison says which way it moves the recommendation', async () => {
   const { onAsk } = await show(fixtures.hvacScenario);
   expect(screen.getByText('This scenario shifts the recommendation toward replacing.')).toBeTruthy();
-  expect(screen.getByText('REPAIR')).toBeTruthy();
-  expect(screen.getByText('REPLACE')).toBeTruthy();
+  expect(screen.getByText('Repair')).toBeTruthy();
+  expect(screen.getByText('Replace')).toBeTruthy();
   expect(screen.getByText('• repair cost high share of replacement')).toBeTruthy();
   expect(screen.getByLabelText('Repair cost: $3,000')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Try different numbers' }));

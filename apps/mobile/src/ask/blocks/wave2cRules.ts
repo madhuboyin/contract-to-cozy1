@@ -36,7 +36,8 @@ export const SCENARIO_DIRECTION: Record<Scenario['comparisonDirection'], string>
 };
 
 /** The web shows verdict and reason codes with underscores as spaces, reasons in lower case. */
-export const codeText = (code: string) => code.replace(/_/g, ' ');
+/** A server code as words: "Repair for now". */
+export const codeText = (code: string) => { const words = code.replace(/_/g, ' ').toLowerCase(); return words.charAt(0).toUpperCase() + words.slice(1); };
 export const reasonText = (code: string) => codeText(code).toLowerCase();
 
 /** web displayPatterns.lifespanOrder: the item furthest through its typical life first. */

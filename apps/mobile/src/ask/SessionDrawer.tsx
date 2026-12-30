@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../services';
 import { RoundButton } from '../ui/controls';
 import { Icon, iconFor, IconTile } from '../ui/Icon';
+import { useInsets } from '../ui/insets';
 import { Row } from '../ui/List';
 import { Sheet, useSheet } from '../ui/Sheet';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
@@ -38,6 +39,7 @@ export function groupSessions(sessions: AskRecentSessionSummary[], now = new Dat
 /** Conversation history for the selected home, with search, pin, rename, archive and delete. */
 export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, onOpen, onNew, onActiveRemoved }: Props) {
   const theme = useTheme();
+  const insets = useInsets();
   const reducedMotion = useReducedMotion();
   const [archived, setArchived] = useState(false);
   const [sessions, setSessions] = useState<AskRecentSessionSummary[]>([]);
@@ -129,7 +131,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const sections = groupSessions(sessions);
   return (
     <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose} presentationStyle="pageSheet">
-      <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: theme.background }]}>
         <View style={styles.header}>
           <RoundButton icon="close" label="Done" onPress={onClose} />
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Conversations</Text>
@@ -153,7 +155,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
           keyExtractor={item => item.sessionId}
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 28 }]}
           onEndReached={() => { if (cursor) void load(cursor); }}
           ListEmptyComponent={status === 'ready' ? (
             <Text style={[styles.empty, styles.body, { color: theme.muted }]}>{query ? 'No conversations match.' : archived ? 'No archived conversations.' : 'No conversations yet.'}</Text>

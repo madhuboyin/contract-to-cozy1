@@ -266,7 +266,7 @@ export async function loadOptionalBuyerPlanContext(
   }
 }
 
-function homeActionTimingFilters(
+export function homeActionTimingFilters(
   buckets: Record<'NOW' | 'SOON' | 'PLAN' | 'CONSIDER', unknown[]>,
   active: string[] | null,
 ) {
@@ -275,7 +275,7 @@ function homeActionTimingFilters(
   return [
     { id: 'all', label: 'All', count: total, message: 'What needs my attention around the home?', active: !active },
     { id: 'now', label: 'Now', count: buckets.NOW.length, message: 'What needs my attention right now?', active: only('NOW') },
-    { id: 'soon', label: 'Soon', count: buckets.SOON.length, message: 'What home actions are due soon?', active: only('SOON') },
+    { id: 'soon', label: 'Soon', count: buckets.SOON.length, message: 'What home actions should I handle soon?', active: only('SOON') },
     { id: 'plan', label: 'Plan', count: buckets.PLAN.length, message: 'What should I plan for around the home?', active: only('PLAN') },
     { id: 'consider', label: 'Consider', count: buckets.CONSIDER.length, message: 'What home actions are worth a look to consider?', active: only('CONSIDER') },
   ];
@@ -530,13 +530,13 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
         ? `No ${priorityFilter?.map((value) => value.toLowerCase()).join(' or ')} Home Action is currently surfaced`
         : selectedActions.length === 1
           ? selectedActions[0].presentation?.headline ?? selectedActions[0].recommendedAction
-          : `${selectedActions.length} governed Home Actions are ready to review`),
+          : `${selectedActions.length} Home Actions are ready to review`),
     body: empty?.body
       ?? (filteredEmpty
-        ? `The full governed feed contains ${feed.actions.length} active action${feed.actions.length === 1 ? '' : 's'}, but none match this timing filter.`
+        ? `You have ${feed.actions.length} active action${feed.actions.length === 1 ? '' : 's'}, but none match this timing filter.`
         : dashboardSection
           ? `These are the same ${dashboardSection === 'attention' ? 'What needs attention' : 'Plan ahead'} items shown on your Home dashboard.`
-          : `These are the final grounded, deduplicated, lifecycle-eligible actions from Unified Home. ${visibleBuckets.NOW.length} need attention now, ${visibleBuckets.SOON.length} are due soon, ${visibleBuckets.PLAN.length} are for planning, and ${visibleBuckets.CONSIDER.length} are optional considerations.`),
+          : `Most urgent first. ${visibleBuckets.NOW.length} need attention now, ${visibleBuckets.SOON.length} are due soon, ${visibleBuckets.PLAN.length} are for planning, and ${visibleBuckets.CONSIDER.length} are optional considerations.`),
     tone: empty?.tone ?? (feed.diagnostics.unavailableProducers.length > 0 || selectedActions.some((action) => action.priority === 'NOW') ? 'CAUTION' : 'DEFAULT'),
     headline: empty?.title
       ?? (filteredEmpty
@@ -552,7 +552,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
                 : `${matchingActions.length} Home Actions are ready to review.`),
     supportLine: empty?.body
       ?? (filteredEmpty
-        ? `${feed.actions.length} active action${feed.actions.length === 1 ? '' : 's'} remain in the full governed feed.`
+        ? `${feed.actions.length} active action${feed.actions.length === 1 ? '' : 's'} in the full list.`
         : dashboardSection === 'attention'
           ? 'Start with the top priority below — each step can be reviewed right here in Ask Cozy.'
           : dashboardSection === 'planAhead'
@@ -622,7 +622,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
       type: 'GROUPED_LIST', filters: [], id: 'home-actions-list', title: 'Prioritized actions',
       // IW-PRES-014 / IW-PRES-022: Home Actions render as shelves (FRD v1.82); the cards are read-only.
       presentation: { pattern: 'SHELVES' },
-      description: 'Priority and order come from the canonical Home Action feed. Ask does not independently rerank them.',
+      description: 'Most urgent first.',
       sections: priorities.map((priority) => {
         const actions = selectedActions.filter((action) => action.priority === priority);
         return {

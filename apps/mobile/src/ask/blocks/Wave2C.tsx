@@ -166,6 +166,8 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
   const markers = block.markers ?? [];
   const ranges = block.ranges ?? [];
   const color = (tone?: string) => toneOr(theme, tone, theme.muted);
+  // A line's label goes to the side of the chart where no high or low is marked.
+  const lineLabelsLeft = g.highlights.some(h => h.categoryIndex > g.last / 2);
   const inspect = (locationX: number) => { if (width > 0 && g.last >= 0) setActive(g.nearest((locationX / width) * W)); };
   const area = (values: number[]) => {
     if (values.length <= 1) return '';
@@ -217,11 +219,11 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
           {g.inRange.map(l => (
             <G key={l.id}>
               <Line x1={pad.left} x2={W - pad.right} y1={g.y(l.value)} y2={g.y(l.value)} stroke={color(l.tone)} strokeWidth={1.5} strokeDasharray={l.style === 'DASHED' ? '6 4' : undefined} />
-              <SvgText x={W - pad.right - 2} y={Math.max(pad.top + 10, g.y(l.value) - 4)} textAnchor="end" fontSize={9} fontWeight="600" fill={color(l.tone)}>{l.label}</SvgText>
+              <SvgText x={lineLabelsLeft ? pad.left + 4 : W - pad.right - 2} y={Math.max(pad.top + 10, g.y(l.value) - 4)} textAnchor={lineLabelsLeft ? 'start' : 'end'} fontSize={9} fontWeight="600" fill={color(l.tone)}>{l.label}</SvgText>
             </G>
           ))}
           {block.categories.map((c, i) => (i % g.labelEvery === 0 || i === g.last) ? (
-            <SvgText key={`${c}-${i}`} x={g.x(i)} y={H - 7} textAnchor="middle" fontSize={10} fill={theme.muted}>{c}</SvgText>
+            <SvgText key={`${c}-${i}`} x={g.x(i)} y={H - 7} textAnchor={i === g.last && i > 0 ? 'end' : 'middle'} fontSize={10} fill={theme.muted}>{c}</SvgText>
           ) : null)}
           {series.map(s => <Path key={`area-${s.id}`} d={area(s.values)} fill={`url(#grad-${block.id}-${s.id})`} />)}
           {markers.map(m => (
@@ -242,7 +244,7 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
             return (
               <G key={h.id}>
                 <Circle cx={g.x(h.categoryIndex)} cy={g.y(value)} r={4.5} fill={color(h.tone)} stroke={theme.surface} strokeWidth={2} />
-                <SvgText x={g.x(h.categoryIndex)} y={g.y(value) + (h.id.includes('high') ? -8 : 13)} textAnchor="middle" fontSize={9} fontWeight="700" fill={color(h.tone)}>{h.label}</SvgText>
+                <SvgText x={g.x(h.categoryIndex)} y={g.y(value) + (h.id.includes('high') ? -8 : 13)} textAnchor={h.categoryIndex > g.last * 0.75 ? 'end' : h.categoryIndex < g.last * 0.25 ? 'start' : 'middle'} fontSize={9} fontWeight="700" fill={color(h.tone)}>{h.label}</SvgText>
               </G>
             );
           })}
@@ -354,7 +356,7 @@ export function InsightBoardBlock({ block, ...props }: { block: Block<'INSIGHT_B
           )) : null}
           {section.layout === 'STEPS' ? section.items.map((item, index) => (
             <View key={item.id} style={[styles.insightCard, styles.stepRow, { borderColor: theme.border }]}>
-              <Text style={[styles.stepNumber, { backgroundColor: theme.brand, color: theme.brandText }]} accessibilityLabel={`Step ${index + 1}`}>{index + 1}</Text>
+              <Text maxFontSizeMultiplier={1.3} style={[styles.stepNumber, { backgroundColor: theme.brand, color: theme.brandText }]} accessibilityLabel={`Step ${index + 1}`}>{index + 1}</Text>
               <View style={[styles.grow, styles.gapSmall]}>
                 <View style={styles.inline}><Text style={[styles.body, styles.bold, styles.grow, { color: theme.text }]}>{item.title}</Text><Badge item={item} theme={theme} /></View>
                 {item.detail ? <Text style={[styles.small, { color: theme.muted }]}>{item.detail}</Text> : null}
@@ -396,7 +398,7 @@ const styles = StyleSheet.create({
   toggle: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   swatch: { width: 14, height: 3, borderRadius: 2 },
-  more: { minHeight: TOUCH, justifyContent: 'center' },
+  more: { minHeight: TOUCH, justifyContent: 'center', alignContent: 'center' },
   section: { gap: 8, marginTop: 6 },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
   count: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1, fontSize: 12, fontWeight: '700', overflow: 'hidden' },

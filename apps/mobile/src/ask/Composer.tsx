@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { pick, type Picked, type PickSource } from '../media/pick';
+import { SOURCES } from '../media/sources';
 import type { PickedFile } from '../media/prepareUpload';
 import { Glass } from '../ui/Glass';
-import { Icon, IconTile, type IconName } from '../ui/Icon';
+import { Icon, IconTile } from '../ui/Icon';
 import { Row } from '../ui/List';
 import { Sheet, useSheet } from '../ui/Sheet';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
@@ -33,12 +34,6 @@ interface Props {
   /** Speech into the message box; the person still presses Send. */
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
-
-const SOURCES: Array<{ source: PickSource; icon: IconName; name: string; label: string }> = [
-  { source: 'camera', icon: 'camera', name: 'Camera', label: 'Take a photo' },
-  { source: 'library', icon: 'photo', name: 'Photos', label: 'Choose a photo' },
-  { source: 'pdf', icon: 'document', name: 'PDF', label: 'Choose a PDF' },
-];
 
 export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();

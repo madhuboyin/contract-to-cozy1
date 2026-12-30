@@ -480,6 +480,12 @@ Push integration depends on Phase 0B and the Phase 1 shell. Other device feature
   - *Worked:* the new design throughout, including iOS glass; suggested and typed questions; the latest question in view on asking and on reopening a conversation; sheets opening and closing; history search; homes, account and notifications. The push setting and refinance alerts, which failed in the first two tests, now load. The app icon shows in TestFlight and search.
   - *Found and fixed in code, not yet on a device:* a white flash on opening in dark mode (the navigator's default background); text showing through behind the header; history reopening on the last search; Home slightly too tall, and changing under the finger while loading; a room's sheet not showing its items (now read from the existing room insights endpoint, for viewers too) and repeating its name; arrows on Pin and Archive; and the error screen having no dark colours.
   - *Not tested:* turning notifications on, voice, camera and file pickers, links, offline and reconnect, signing out, the on-screen keyboard, light mode, VoiceOver, and any action that changes a record. The Face ID option was not offered; it may be unavailable through mirroring, so check it on the phone itself.
+- *Fourth phone test and full UI pass (2026-12-29).* iOS build 9 (0.2.0, `dce23fac`) on the phone, then all 34 sample answers and the main screens in the browser preview, in light and dark, with large text on a selection.
+  - *Worked on the phone:* the third test's fixes, account, homes, notifications (top part), the attach and add-a-file sheets, and the maintenance, Home Actions and repair-or-replace answers.
+  - *Found and fixed in the app, not yet on a device:* Home's "Start now", "See all" and suggested questions sent only their words, which the server could refuse (they now carry the context the website sends); overlapping chart labels; code-style labels ("REPAIR FOR NOW"); one evidence row repeated per action; typed dates (number pad, dashes added); the add-a-file sheet's old look, with who can see the file now set before choosing it; pages cut off above the bottom edge; and a long home name or large text running into the drawn house.
+  - *Found and fixed on the shared server, needs a server deploy:* see inline workspace FRD 1.633.
+  - *Open:* a short cream flash from iOS's own launch snapshot in dark mode. The app's launch files are correct, so a cached snapshot is suspected but not proven.
+  - *Not tested:* the same items as the third test.
 
 ---
 

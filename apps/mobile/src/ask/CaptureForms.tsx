@@ -7,6 +7,7 @@ import {
   needsSensitiveConsent, saveLabelOf,
   type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
 } from './capture';
+import { typeDate } from './dateText';
 import { Btn, isBusy, Panel, WorkStatus, type TurnWork } from './Interactions';
 import { pick, type PickSource } from '../media/pick';
 import { nativeMedia } from '../media/nativeMedia';
@@ -74,11 +75,11 @@ function ApproxDate({ label, value, precisions, onChange, theme, disabled }: {
       ) : (
         <View style={styles.row}>
           <Input theme={theme} label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled}
-            keyboard={value.precision === 'YEAR' ? 'number-pad' : 'numbers-and-punctuation'} placeholder={DATE_HINT[value.precision]} maxLength={10}
-            onChange={v => onChange({ ...value, value: v })} />
+            keyboard="number-pad" placeholder={DATE_HINT[value.precision]} maxLength={10}
+            onChange={v => onChange({ ...value, value: typeDate(value.value ?? '', v, value.precision === 'YEAR' ? 4 : value.precision === 'MONTH' ? 6 : 8) })} />
           {value.precision === 'RANGE' ? (
-            <Input theme={theme} label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} keyboard="numbers-and-punctuation"
-              placeholder="YYYY-MM-DD" maxLength={10} onChange={v => onChange({ ...value, rangeEnd: v })} />
+            <Input theme={theme} label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} keyboard="number-pad"
+              placeholder="YYYY-MM-DD" maxLength={10} onChange={v => onChange({ ...value, rangeEnd: typeDate(value.rangeEnd ?? '', v) })} />
           ) : null}
         </View>
       )}
@@ -360,10 +361,10 @@ function EditorFieldControl({ field, value, onChange, theme, disabled }: {
       precisions={['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE']} onChange={d => onChange(approxText(d))} />;
   }
   return (
-    <Input theme={theme} label={field.label} value={value} onChange={onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
+    <Input theme={theme} label={field.label} value={value} onChange={field.kind === 'DATE' ? v => onChange(typeDate(value, v)) : onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
       maxLength={field.maxLength ?? (field.kind === 'DATE' ? 10 : field.kind === 'MONEY' ? 11 : undefined)}
       placeholder={field.placeholder ?? (field.kind === 'DATE' ? 'YYYY-MM-DD' : field.kind === 'MONEY' ? '0.00' : undefined)}
-      keyboard={field.kind === 'MONEY' ? 'decimal-pad' : field.kind === 'DATE' ? 'numbers-and-punctuation'
+      keyboard={field.kind === 'MONEY' ? 'decimal-pad' : field.kind === 'DATE' ? 'number-pad'
         : field.inputType === 'email' ? 'email-address' : field.inputType === 'tel' ? 'phone-pad' : 'default'} />
   );
 }

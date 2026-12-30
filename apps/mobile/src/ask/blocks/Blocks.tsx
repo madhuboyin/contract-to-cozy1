@@ -377,19 +377,51 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   );
 }
 
+type EvidenceItem = Block<'EVIDENCE'>['items'][number];
+const EVIDENCE_SHOWN = 4;
+
+/** When it was recorded: a day as written, a moment as the person's own day. */
+const observedDay = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? formatRecordedDate(value)
+  : new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+
+/** The same source listed once per action reads as one row with a count, dated by its latest. */
+function evidenceRows(items: EvidenceItem[]) {
+  const rows = new Map<string, { text: string; from: string[]; observedAt: string | null; count: number }>();
+  for (const item of items) {
+    const text = item.claim?.text ?? item.label;
+    const from = [item.claim ? item.label : null, item.source].filter((part): part is string => Boolean(part));
+    const key = JSON.stringify([text, from]);
+    const row = rows.get(key);
+    const observedAt = item.observedAt ?? null;
+    if (!row) rows.set(key, { text, from, observedAt, count: 1 });
+    else {
+      row.count += 1;
+      if (observedAt && (!row.observedAt || Date.parse(observedAt) > Date.parse(row.observedAt))) row.observedAt = observedAt;
+    }
+  }
+  return [...rows.values()];
+}
+
 export function EvidenceBlock({ block }: { block: Block<'EVIDENCE'> } & BlockProps) {
   const theme = useTheme();
+  const [all, setAll] = useState(false);
+  const rows = evidenceRows(block.items);
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.items.map((item, i) => (
-        <View key={i} style={styles.evidence}>
-          <Text style={[styles.body, { color: theme.text }]}>{item.claim?.text ?? item.label}</Text>
+      {(all ? rows : rows.slice(0, EVIDENCE_SHOWN)).map(row => (
+        <View key={row.text + row.from.join()} style={styles.evidence}>
+          <Text style={[styles.body, { color: theme.text }]}>{row.text}</Text>
           <Text style={[styles.small, { color: theme.muted }]}>
-            {[item.claim ? item.label : null, item.source, item.observedAt ? 'as of ' + item.observedAt.slice(0, 10) : null].filter(Boolean).join(' · ')}
+            {[...row.from, row.count > 1 ? `${row.count} records` : null, row.observedAt ? 'as of ' + observedDay(row.observedAt) : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
       ))}
+      {rows.length > EVIDENCE_SHOWN ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(v => !v)} style={styles.more}>
+          <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show all ${rows.length}`}</Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }

@@ -4,6 +4,7 @@ import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
+import { typeDate } from './dateText';
 import type { DecodedAnswer } from './decode';
 
 /** What the conversation knows about the action in flight on one answer. */
@@ -187,10 +188,10 @@ function EditableValue({ field, value, onChange, theme }: { field: EditableField
     <TextInput
       accessibilityLabel={field.label}
       value={value}
-      onChangeText={onChange}
+      onChangeText={field.type === 'DATE' ? v => onChange(typeDate(value, v)) : onChange}
       multiline={field.type === 'TEXTAREA'}
       maxLength={field.type === 'TEXTAREA' ? 2000 : field.type === 'MONEY' ? 11 : field.type === 'DATE' ? 10 : 160}
-      keyboardType={field.type === 'MONEY' ? 'decimal-pad' : field.type === 'DATE' ? 'numbers-and-punctuation' : 'default'}
+      keyboardType={field.type === 'MONEY' ? 'decimal-pad' : field.type === 'DATE' ? 'number-pad' : 'default'}
       placeholder={field.type === 'DATE' ? 'YYYY-MM-DD' : field.type === 'MONEY' ? '0.00' : undefined}
       placeholderTextColor={theme.muted}
       style={[styles.input, field.type === 'TEXTAREA' && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}

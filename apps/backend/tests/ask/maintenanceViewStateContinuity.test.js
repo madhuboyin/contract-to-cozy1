@@ -185,3 +185,17 @@ test('the Completed chip shows finished work only, is the one active chip, and A
   assert.deepEqual(chips(open).filter((chip) => chip.active).map((chip) => chip.id), ['all']);
   assert.equal(chips(open).find((chip) => chip.id === 'completed').message, 'Only show completed maintenance tasks');
 });
+
+test('the urgent view counts only what it lists', () => {
+  const { buildMaintenanceStatusResult } = require('../../src/services/ask/handlers/maintenance.handler.ts');
+  const NOW = new Date('2026-10-01T00:00:00.000Z');
+  const task = (id, priority) => ({
+    id, title: `Task ${id}`, description: null, category: 'GENERAL', assetType: null, serviceCategory: null, season: null, status: 'PENDING', priority, source: 'USER',
+    nextDueDate: new Date('2026-09-01T00:00:00.000Z'), lastCompletedDate: null, updatedAt: NOW, actualCost: null, estimatedCost: null, isRecurring: false, frequency: null, inventoryItem: null, room: null,
+  });
+  const tasks = [task('u', 'URGENT'), task('m1', 'MEDIUM'), task('m2', 'LOW')];
+  const result = buildMaintenanceStatusResult({ message: 'Only show urgent tasks', priorViewState: null, viewIntent: 'FILTER', pageRequest: null, tasks, totalTaskCount: 3, timeZone: 'UTC', purchaseDate: null, canManage: true, now: NOW });
+  const listed = result.blocks.find((block) => block.id === 'maintenance-groups').sections.flatMap((section) => section.items.map((item) => item.id));
+  assert.deepEqual(listed, ['u']);
+  assert.equal(result.blocks[0].headline, '1 urgent or high-priority task is overdue.');
+});

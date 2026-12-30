@@ -49,3 +49,9 @@ test('an attached-invoice filter this read cannot apply is stated, not silently 
   const copy = maintenanceCalmCopy(counts({ overdueCount: 5, openCount: 9, completedOnlyCount: 10, unappliedDocumentFilter: true }));
   assert.match(copy.supportLine, /can’t check which tasks have attached invoices/);
 });
+
+// Phone test 2026-12-29: "Only show urgent tasks" listed 13 tasks under "21 tasks are overdue".
+test('an urgent-only view says its counts are urgent or high-priority tasks', () => {
+  assert.equal(maintenanceCalmCopy(counts({ overdueCount: 13, dueSoonCount: 1, openCount: 14, priorityOnly: true })).headline, '13 urgent or high-priority tasks are overdue, and 1 more is due in the next 30 days.');
+  assert.equal(maintenanceCalmCopy(counts({ priorityOnly: true })).headline, 'No open urgent or high-priority tasks.');
+});

@@ -104,11 +104,11 @@ export default function Settings() {
         ) : null}
       </Group>
       <Group title="Privacy and account">
-        <Row icon="lock" label="Terms of Service" hint="Opens in your browser" onPress={() => void Linking.openURL(WEB_URL + '/terms')} />
+        <Row icon="document" label="Terms of Service" hint="Opens in your browser" onPress={() => void Linking.openURL(WEB_URL + '/terms')} />
         <Row icon="shield" label="Privacy Policy" hint="Opens in your browser" onPress={() => void Linking.openURL(WEB_URL + '/privacy')} />
         <Row icon="signOut" label="Sign out" plain onPress={() => void signOut()} />
-        <Row label="Deactivate account" onPress={() => setClosing('deactivate')} />
-        <Row label="Delete account" danger onPress={() => setClosing('delete')} />
+        <Row icon="lock" label="Deactivate account" onPress={() => setClosing('deactivate')} />
+        <Row icon="trash" label="Delete account" danger onPress={() => setClosing('delete')} />
       </Group>
     </Screen>
   );

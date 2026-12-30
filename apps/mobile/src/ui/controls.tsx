@@ -7,19 +7,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HomeScene } from './HomeScene';
 import { Glass } from './Glass';
 import { Icon } from './Icon';
+import { useInsets } from './insets';
 import { HEADING, TOUCH, useTheme } from './theme';
 
 /** `onBack` stays above the content, so it is in reach however long the screen is. `scene` opens with the drawn home. */
 export function Screen({ children, scroll = true, onBack, title, scene }: { children: ReactNode; scroll?: boolean; onBack?: () => void; title?: string; scene?: boolean }) {
   const theme = useTheme();
+  const insets = useInsets();
+  // A scrolling page runs to the bottom edge of the phone, under the home bar, instead of stopping in a hard line above it.
   const body = scroll ? (
-    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
       {scene ? <View style={styles.scene}><HomeScene height={320} /></View> : null}
       {children}
     </ScrollView>
   ) : <View style={styles.fill}>{children}</View>;
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={scene ? ['bottom', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={[...(scene ? [] : ['top'] as const), ...(scroll ? [] : ['bottom'] as const), 'left', 'right']}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {onBack ? (
           <View style={styles.bar}>

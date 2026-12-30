@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
@@ -6,14 +7,18 @@ import { HomeScene } from '../ui/HomeScene';
 import { Icon, iconFor, iconTint } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import type { ConciergeHomeView } from './contracts';
+import type { AskRequest, LaunchContext } from './decode';
 
 const FALLBACK_PROMPTS = [
   'What maintenance is coming up?',
-  'What should I take care of first?',
+  'What needs my attention around the home?',
   'What warranties do I have?',
 ];
-const SEE_ALL = 'What should I take care of first?';
+const ATTENTION: LaunchContext = { surface: 'MOBILE_ASK', capabilityId: 'home-operations', operationId: 'HOME_ACTIONS' };
+const SEE_ALL: AskRequest = { message: 'What needs my attention around the home?', launchContext: ATTENTION };
 const SCENE = 276;
+/** From the end of the name to the card: what the drawn house needs. */
+const HOUSE = 200;
 
 /** What the server ranked as needing attention, without what it says is settled, hidden or out of date. */
 export function attentionItems(list: ConciergeHomeView['priorityList'] | undefined) {
@@ -22,37 +27,46 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
 
 /** The home, what needs attention, and things to ask: shown before the first question of a conversation. */
 export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, onPrompt }: {
-  firstName: string; propertyId: string; homeName: string; insets: { top: number; bottom: number }; onHome(): void; onPrompt(message: string): void;
+  firstName: string; propertyId: string; homeName: string; insets: { top: number; bottom: number }; onHome(): void; onPrompt(request: AskRequest): void;
 }) {
   const theme = useTheme();
   const online = useOnline();
+  // A long name or large text makes the scene taller, so the words never run into the roof.
+  const [words, setWords] = useState(0);
+  const scene = insets.top + Math.max(SCENE, words + HOUSE);
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
   const list = concierge.data?.priorityList;
   const attention = attentionItems(list);
   const top = attention[0];
   const now = attention.filter(i => i.consumerPriority === 'DO_NOW').length;
-  const featured = concierge.data?.featuredPrompts?.map(p => p.question) ?? [];
-  const prompts = [...new Set([...featured, ...(concierge.data?.suggestedQuestions ?? [])])].filter(p => p !== top?.askQuestion).slice(0, 5);
+  // Each question goes with what the server said it is about (web AskWorkspace runPrompt); its words alone can be refused.
+  const featured: AskRequest[] = (concierge.data?.featuredPrompts ?? []).map(p => ({
+    message: p.question, launchContext: { surface: 'MOBILE_ASK', ...p.context, ...(p.operationId ? { operationId: p.operationId } : {}) },
+  }));
+  const suggested: AskRequest[] = (concierge.data?.suggestedQuestions ?? []).map(message => ({ message }));
+  const prompts = [...featured, ...suggested].filter((p, i, all) => p.message !== top?.askQuestion && all.findIndex(q => q.message === p.message) === i).slice(0, 5);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const failed = !concierge.data && concierge.errorUpdateCount > 0;
   const unavailable = failed || list?.state === 'UNAVAILABLE';
   const heading = now > 1 ? `${now}${list?.truncated ? '+' : ''} things need attention now` : top?.title;
-  const ask = (label: string, message: string, primary?: boolean) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(message)}
+  const ask = (label: string, request: AskRequest, primary?: boolean) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
       style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
       <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.text }]}>{label}</Text>
     </Pressable>
   );
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}>
-      <HomeScene height={insets.top + SCENE + 60} />
-      <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: insets.top + SCENE }]}>
+      <HomeScene height={scene + 60} />
+      <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: scene }]}>
+        <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
         <Text style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeName + '. Change home'} onPress={onHome} style={styles.home}>
           <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[styles.homeName, { color: theme.text }]}>{homeName}</Text>
           <Icon name="down" size={24} strokeWidth={2.4} />
         </Pressable>
+        </View>
       </View>
       <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
         {concierge.isPending ? (
@@ -72,7 +86,7 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
               {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with: {top.title}</Text> : null}
             </View>
             <View style={styles.buttons}>
-              {ask('Start now', top.askQuestion, true)}
+              {ask('Start now', { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
               {attention.length > 1 ? ask('See all', SEE_ALL) : null}
             </View>
           </>
@@ -80,12 +94,13 @@ export function FrontPorch({ firstName, propertyId, homeName, insets, onHome, on
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.prompts}>
         {/* Held open while loading, so a question never changes under a finger. */}
-        {concierge.isPending && online ? [0, 1, 2].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (prompts.length ? prompts : FALLBACK_PROMPTS).map(prompt => {
+        {concierge.isPending && online ? [0, 1, 2].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (prompts.length ? prompts : FALLBACK_PROMPTS.map((message): AskRequest => ({ message }))).map(request => {
+          const prompt = request.message;
           const icon = iconFor(prompt);
           const tint = iconTint(theme, icon);
           return (
             <Pressable key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
-              onPress={() => onPrompt(prompt)} style={({ pressed }) => [styles.prompt, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
+              onPress={() => onPrompt(request)} style={({ pressed }) => [styles.prompt, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
               <Icon name={icon} size={26} color={tint.fg} />
               <Text style={[styles.promptText, { color: tint.fg }]}>{prompt}</Text>
             </Pressable>

@@ -88,7 +88,7 @@ export default function Ask() {
           <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
           {porch ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} insets={covered}
-              onHome={() => router.push('/homes')} onPrompt={m => void send(m)} />
+              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} />
           ) : <Thread
             turns={conversation.turns}
             insets={covered}

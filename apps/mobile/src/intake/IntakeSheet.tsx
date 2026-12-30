@@ -7,8 +7,12 @@ import { pick, type Picked, type PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
 import { useOnline } from '../state/connection';
 import { ConnectionBanner } from '../state/ConnectionBanner';
-import { Icon } from '../ui/Icon';
-import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
+import { SOURCES } from '../media/sources';
+import { RoundButton } from '../ui/controls';
+import { Icon, IconTile } from '../ui/Icon';
+import { useInsets } from '../ui/insets';
+import { typeDate } from '../ask/dateText';
+import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
   RESULT_DONE, resultQuestion, SENSITIVITY_CHOICES, statusLabel,
@@ -47,9 +51,12 @@ function Radio({ label, detail, selected, onPress, theme, disabled }: { label: s
   return (
     <Pressable accessibilityRole="radio" accessibilityLabel={detail ? `${label}. ${detail}` : label} accessibilityState={{ selected, disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.radio, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.subtle : theme.surface }]}>
-      <Text style={[styles.body, styles.bold, { color: theme.text }]}>{label}</Text>
-      {detail ? <Text style={[styles.small, { color: theme.muted }]}>{detail}</Text> : null}
+      style={[styles.radio, { borderColor: selected ? theme.brand : theme.border, backgroundColor: theme.surface }]}>
+      <View style={styles.radioWords}>
+        <Text style={[styles.body, styles.semibold, { color: theme.text }]}>{label}</Text>
+        {detail ? <Text style={[styles.small, { color: theme.muted }]}>{detail}</Text> : null}
+      </View>
+      {selected ? <Icon name="check" color={theme.brand} strokeWidth={2.4} /> : null}
     </Pressable>
   );
 }
@@ -76,14 +83,10 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
       <Note theme={theme}>{labelScan
         ? 'It is read on our own server, not by an AI service. You check the details before anything is added to your inventory.'
         : `Cozy won’t read it until you review the next step and approve. A warranty, receipt, insurance policy, inspection report or appliance label, up to ${formatBytes(config.maxBytes)}.`}</Note>
-      <View style={styles.row}>
-        <Btn theme={theme} primary label={saving ? 'Saving…' : 'Take a photo'} disabled={busy} onPress={() => void choose('camera')} />
-        <Btn theme={theme} label="Choose a photo" disabled={busy} onPress={() => void choose('library')} />
-        {!labelScan ? <Btn theme={theme} label="Choose a PDF" disabled={busy} onPress={() => void choose('pdf')} /> : null}
-      </View>
       {problem ? <Note theme={theme} tone="critical">{problem.problem}</Note> : null}
       {problem?.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
-      <Text accessibilityRole="header" style={[styles.label, { color: theme.text }]}>Who can see this file</Text>
+      {/* Chosen before the file: picking a file saves it at once. */}
+      <Disclosure theme={theme} title="Who can see this file" value={SENSITIVITY_CHOICES.find(c => c.value === sensitivity)?.label}>
       <View accessibilityRole="radiogroup" style={styles.gap}>
         {SENSITIVITY_CHOICES.filter(c => config.sensitivities.includes(c.value)).map(choice => (
           <Radio key={choice.value} theme={theme} label={choice.label} detail={choice.hint} selected={sensitivity === choice.value}
@@ -91,6 +94,17 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
         ))}
       </View>
       <Note theme={theme}>This setting controls which household members can open the saved file.</Note>
+      </Disclosure>
+      <View style={styles.sources}>
+        {SOURCES.filter(s => !labelScan || s.source !== 'pdf').map(({ source, icon, name, label }) => (
+          <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void choose(source)}
+            style={({ pressed }) => [styles.source, { backgroundColor: theme.surface, opacity: busy ? 0.5 : pressed ? 0.7 : 1 }, lift(theme)]}>
+            <IconTile name={icon} />
+            <Text style={[styles.sourceText, { color: theme.text }]}>{name}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {saving ? <Note theme={theme} tone="text">Saving…</Note> : null}
       <Disclosure theme={theme} title="How storage and security work">
         <Note theme={theme} tone="text">{config.disclosures.retention}</Note>
         <Note theme={theme} tone="text">{config.disclosures.sharing}</Note>
@@ -100,12 +114,13 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
   );
 }
 
-function Disclosure({ title, children, theme }: { title: string; children: React.ReactNode; theme: Theme }) {
+function Disclosure({ title, value, children, theme }: { title: string; value?: string; children: React.ReactNode; theme: Theme }) {
   const [open, setOpen] = useState(false);
   return (
-    <View style={[styles.disclosure, { borderColor: theme.border }]}>
+    <View style={[styles.disclosure, { backgroundColor: theme.surface }, lift(theme)]}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)} style={styles.disclosureHead}>
-        <Text style={[styles.body, styles.bold, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.body, styles.semibold, { color: theme.text, flex: 1 }]}>{title}</Text>
+        {value ? <Text style={[styles.body, { color: theme.muted }]}>{value}</Text> : null}
         <Icon name={open ? 'up' : 'down'} size={16} color={theme.muted} />
       </Pressable>
       {open ? <View style={styles.gap}>{children}</View> : null}
@@ -153,8 +168,8 @@ function ReadStep({ view, config, busy, presetKind, onRead, onKeep, onDiscard, t
             ))}
           </View>
           <Text style={[styles.label, { color: theme.text }]}>Inspection date</Text>
-          <TextInput accessibilityLabel="Inspection date" value={inspectionDate} onChangeText={setInspectionDate} placeholder="YYYY-MM-DD"
-            placeholderTextColor={theme.muted} keyboardType="numbers-and-punctuation" maxLength={10} editable={!busy}
+          <TextInput accessibilityLabel="Inspection date" value={inspectionDate} onChangeText={v => setInspectionDate(d => typeDate(d, v))} placeholder="YYYY-MM-DD"
+            placeholderTextColor={theme.muted} keyboardType="number-pad" maxLength={10} editable={!busy}
             style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
         </View>
       ) : null}
@@ -343,6 +358,7 @@ function Provenance({ view, onOriginal, theme }: { view: AskIntakeView; onOrigin
 /** Add a file to the home (web AskIntakeDialog): kept first, read only with consent, reviewed detail by detail, then added. */
 export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, accountId, resumeRecordId = null, onResumed, held }: IntakeSheetProps) {
   const theme = useTheme();
+  const insets = useInsets();
   const intake = useIntake(propertyId, open, accountId);
   const { resume } = intake;
   // Once per opening: a file removed or finished afterwards is not reopened.
@@ -439,18 +455,16 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
 
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={[styles.header, { borderColor: theme.border }]}>
+      <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+        <View style={styles.header}>
           <View style={styles.fill}>
             <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{labelScan ? 'Scan an appliance label' : 'Add a file to your home'}</Text>
             <Note theme={theme}>{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : 'Add a document or photo. Cozy proposes the details; you decide what is added.'}</Note>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
-            <Icon name="close" color={theme.text} />
-          </Pressable>
+          <RoundButton icon="close" label="Close" onPress={onClose} />
         </View>
         <ConnectionBanner />
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
           <View accessibilityLiveRegion="polite" style={styles.gap}>
             {intake.notice ? <Note theme={theme} tone="text">{intake.notice}</Note> : null}
             {body}
@@ -467,10 +481,9 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  close: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16 },
   content: { padding: 16, paddingBottom: 40 },
-  title: { ...HEADING, fontSize: 18, lineHeight: 25 },
+  title: { ...HEADING, fontSize: 22, lineHeight: 30 },
   eyebrow: { fontSize: 13, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 20 },
@@ -481,11 +494,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
-  radio: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
+  semibold: { fontWeight: '600' },
+  radio: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
+  radioWords: { flexShrink: 1, flexGrow: 1 },
+  sources: { flexDirection: 'row', gap: 10 },
+  source: { flex: 1, alignItems: 'center', gap: 8, borderRadius: 20, paddingVertical: 18, paddingHorizontal: 6 },
+  sourceText: { fontSize: 15, fontWeight: '500' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 8 },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   candidate: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
-  disclosure: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 8 },
-  disclosureHead: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  disclosure: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 6, gap: 8 },
+  disclosureHead: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
 });

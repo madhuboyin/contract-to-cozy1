@@ -32,9 +32,9 @@ export function RefinanceAlerts({ propertyId, homeName }: { propertyId: string; 
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH, borderRadius: 26, padding: 16, backgroundColor: theme.surface }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>{label}</Text>
-          <Text style={{ color: theme.muted, fontSize: 14 }}>For this home only. Turning on app notifications doesn’t turn these on. Browser and email alerts are separate.</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ color: theme.text, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{label}</Text>
+          <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 19 }}>For this home only. Turning on app notifications doesn’t turn these on. Browser and email alerts are separate.</Text>
         </View>
         <Switch accessibilityLabel={label} value={settings.data.enabled} trackColor={{ true: theme.brand }} disabled={saving || !online} onValueChange={value => void change(value)} />
       </View>

@@ -55,8 +55,8 @@ export default function Homes() {
 
   if (adding) {
     return (
-      <Screen>
-        <Title>{homes.homes.length ? 'Add a home' : 'Add your home'}</Title>
+      <Screen title={homes.homes.length ? 'Add a home' : undefined} onBack={homes.homes.length ? () => { setConfirming(false); setAdding(false); } : undefined}>
+        {homes.homes.length ? null : <Title>Add your home</Title>}
         <Body muted>Ask Cozy answers questions about a specific home.</Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {confirming ? (
@@ -74,14 +74,19 @@ export default function Homes() {
             <Field label="Street address" value={form.address} onChangeText={set('address')} autoComplete="street-address" textContentType="streetAddressLine1" />
             <Field label="Unit (optional)" value={form.unit} onChangeText={set('unit')} maxLength={50} />
             <Field label="City" value={form.city} onChangeText={set('city')} textContentType="addressCity" />
-            <Field label="State" value={form.state} onChangeText={set('state')} autoCapitalize="characters" maxLength={2} textContentType="addressState"
-              error={form.state && !STATE.test(form.state.trim()) ? 'Use the 2-letter state code.' : null} />
-            <Field label="ZIP code" value={form.zipCode} onChangeText={set('zipCode')} keyboardType="number-pad" maxLength={5} textContentType="postalCode"
-              error={form.zipCode && !ZIP.test(form.zipCode.trim()) ? 'Use a 5-digit ZIP code.' : null} />
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Field label="State" value={form.state} onChangeText={set('state')} autoCapitalize="characters" maxLength={2} textContentType="addressState"
+                  error={form.state && !STATE.test(form.state.trim()) ? 'Use the 2-letter state code.' : null} />
+              </View>
+              <View style={{ flex: 2 }}>
+                <Field label="ZIP code" value={form.zipCode} onChangeText={set('zipCode')} keyboardType="number-pad" maxLength={5} textContentType="postalCode"
+                  error={form.zipCode && !ZIP.test(form.zipCode.trim()) ? 'Use a 5-digit ZIP code.' : null} />
+              </View>
+            </View>
             <Button label="Review address" disabled={!valid} onPress={() => setConfirming(true)} />
           </>
         )}
-        {homes.homes.length ? <Button label="Cancel" kind="quiet" onPress={() => setAdding(false)} /> : null}
       </Screen>
     );
   }
@@ -93,7 +98,7 @@ export default function Homes() {
       {homes.homes.length ? (
         <Group>
           {homes.homes.map(home => (
-            <Row key={home.id} icon="home" label={homeLabel(home)} detail={`${home.city}, ${home.state} ${home.zipCode}`} selected={homes.selected?.id === home.id} onPress={() => void choose(home)} />
+            <Row key={home.id} icon="home" label={homeLabel(home)} detail={`${home.city}, ${home.state} ${home.zipCode}`} selected={homes.selected?.id === home.id} plain onPress={() => void choose(home)} />
           ))}
         </Group>
       ) : null}

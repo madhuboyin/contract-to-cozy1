@@ -128,7 +128,7 @@ test('a stale decision says so, and its limitations, trace and preference are th
   const { onAsk } = await show(fixtures.hvacDecision);
   expect(screen.getByText('Needs refresh')).toBeTruthy();
   expect(screen.getByText(/A recorded fact changed since this recommendation was generated/)).toBeTruthy();
-  expect(screen.getByText('REPAIR FOR NOW')).toBeTruthy();
+  expect(screen.getByText('Repair for now')).toBeTruthy();
   expect(screen.getByText('• unit within typical life')).toBeTruthy();
   expect(screen.queryByText('• no efficiency data')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Limitations (2)' }));
@@ -137,9 +137,9 @@ test('a stale decision says so, and its limitations, trace and preference are th
   expect(screen.getByText('Heating season is under way.')).toBeTruthy();
   expect(screen.getByText('• repair quote received')).toBeTruthy();
   expect(screen.getByText('This changes the recommendation')).toBeTruthy();
-  expect(screen.getByLabelText('Was REPLACE, now REPAIR FOR NOW')).toBeTruthy();
+  expect(screen.getByLabelText('Was Replace, now Repair for now')).toBeTruthy();
 
-  expect(screen.getByText('owner only')).toBeTruthy();
+  expect(screen.getByText('Owner only')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Answer without this preference' }));
   expect(onAsk).toHaveBeenLastCalledWith({ message: 'Should I repair or replace my furnace, ignoring my budget preference?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'exec-hvac' } });
 
