@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ItemCard as Card, ItemCardAsk } from '../api/endpoints';
+import type { ItemCard as Card, ItemCardAsk, ItemCardDocument } from '../api/endpoints';
 import { ApiError } from '../api/errors';
 import { DocumentDetailCard } from '../documents/DocumentViews';
 import { api } from '../services';
@@ -18,6 +18,9 @@ export type ItemCardState =
   | { kind: 'absent' }
   | { kind: 'failed'; retry(): void };
 
+/** False for the first version of the route, which sent only part of the tasks and history: the sheet stays as it was until the server is updated. */
+const whole = (card: Card) => (!card.tasks || Array.isArray(card.tasks.all)) && (card.history?.items ?? []).every(event => event.documents !== undefined);
+
 /** The card of one recorded item, read when its sheet opens. `itemId` null reads nothing. */
 export function useItemCard(propertyId: string | null, itemId: string | null): ItemCardState | null {
   const [state, setState] = useState<ItemCardState>({ kind: 'loading' });
@@ -27,7 +30,7 @@ export function useItemCard(propertyId: string | null, itemId: string | null): I
     const request = new AbortController();
     setState({ kind: 'loading' });
     api.ask.itemCard(propertyId, itemId, request.signal).then(
-      card => { if (!request.signal.aborted) setState({ kind: 'loaded', card }); },
+      card => { if (!request.signal.aborted) setState(whole(card) ? { kind: 'loaded', card } : { kind: 'absent' }); },
       (error: unknown) => {
         if (request.signal.aborted) return;
         const missing = error instanceof ApiError && error.status === 404;
@@ -51,6 +54,7 @@ export const cardMessages = (card: Card) => new Set(Object.values(card.asks).fla
 /** The other states are already in the line under the name ("Ended Mar 4, 2019", "Starts …", "Its dates need a look"). */
 const COVER = { ACTIVE: ['Covered', 'POSITIVE'], EXPIRING: ['Ending soon', 'CAUTION'] } as const;
 const TASKS_SHOWN = 4;
+const EVENTS_SHOWN = 5;
 
 function Section({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
   const theme = useTheme();
@@ -65,10 +69,63 @@ function Section({ icon, title, children }: { icon: IconName; title: string; chi
   );
 }
 
+/** The first few of a list, and the rest in place when asked for. */
+function Shown<T>({ items, first, what, children }: { items: T[]; first: number; what: string; children(item: T): ReactNode }) {
+  const theme = useTheme();
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {(all ? items : items.slice(0, first)).map(children)}
+      {items.length > first ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(v => !v)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+          <Text style={[styles.body, styles.bold, { color: theme.brand }]}>{all ? 'Show fewer' : `Show all ${items.length} ${what}`}</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+/** One task or event; the rest of it opens under it. */
+function Entry({ title, line, color, opens, children }: { title: string; line: string; color?: string; opens: boolean; children: ReactNode }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const words = (
+    <View style={styles.grow}>
+      <Text style={[styles.body, { color: theme.text }]}>{title}</Text>
+      <Text style={[styles.small, { color: color ?? theme.muted }]}>{line}</Text>
+    </View>
+  );
+  if (!opens) return <View accessible>{words}</View>;
+  return (
+    <View style={styles.entry}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${line}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(v => !v)} style={({ pressed }) => [styles.document, pressed && styles.pressed]}>
+        {words}<Icon name={open ? 'up' : 'down'} size={18} color={theme.muted} />
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+/** Documents by name; the current record and its file open under the one chosen. */
+function Documents({ propertyId, documents }: { propertyId: string; documents: ItemCardDocument[] }) {
+  const theme = useTheme();
+  const [doc, setDoc] = useState<string | null>(null);
+  return documents.map(document => (
+    <View key={document.kind + document.id}>
+      <Pressable accessibilityRole="button" accessibilityLabel={document.title} accessibilityHint="Shows the current record and its file" accessibilityState={{ expanded: doc === document.id }}
+        onPress={() => setDoc(open => (open === document.id ? null : document.id))} style={({ pressed }) => [styles.document, pressed && styles.pressed]}>
+        <Icon name="document" size={18} color={theme.muted} />
+        <Text style={[styles.body, styles.grow, { color: theme.text }]}>{fileWords(document.title)}</Text>
+        <Icon name={doc === document.id ? 'up' : 'down'} size={18} color={theme.muted} />
+      </Pressable>
+      {doc === document.id ? <DocumentDetailCard propertyId={propertyId} doc={document} onClose={() => setDoc(null)} /> : null}
+    </View>
+  ));
+}
+
 /** Everything the home record knows about one item. A part that could not be read says so; it never reads as "none". */
 export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardState; propertyId: string; busy?: boolean; onAsk(ask: ItemCardAsk): void }) {
   const theme = useTheme();
-  const [doc, setDoc] = useState<string | null>(null);
   if (state.kind === 'absent') return null;
   if (state.kind === 'loading') {
     return <Skeleton label="Loading this item"><Bone width="46%" height={12} /><Bone width="82%" /><Bone width="100%" height={8} /><Bone width="38%" height={12} /><Bone width="70%" /><Bone width="54%" height={12} /></Skeleton>;
@@ -87,7 +144,6 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
   const { card } = state;
   const button = (ask: ItemCardAsk | null, primary = false) => (ask ? <Btn theme={theme} label={ask.label} kind={primary ? 'primary' : undefined} disabled={busy} onPress={() => onAsk(ask)} /> : null);
   const unread = (what: string) => <Text style={small}>We couldn’t read {what} just now.</Text>;
-  const rest = card.tasks ? card.tasks.tasks.length - TASKS_SHOWN : 0;
   return (
     <View style={styles.stack}>
       {card.recalls === null ? unread('recall notices') : card.recalls.length ? (
@@ -145,41 +201,31 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
 
       <Section icon="wrench" title="To do">
         {card.tasks === null ? unread('its tasks') : null}
-        {card.tasks?.tasks.slice(0, TASKS_SHOWN).map(task => (
-          <View key={task.id} accessible>
-            <Text style={body}>{task.title}</Text>
-            <Text style={[styles.small, { color: task.state === 'NO_DATE' ? theme.muted : toneColor(theme, task.state === 'OVERDUE' ? 'CRITICAL' : 'CAUTION') }]}>{task.timing}</Text>
-          </View>
-        ))}
-        {rest > 0 ? <Text style={small}>And {rest} more.</Text> : null}
-        {card.tasks && !card.tasks.tasks.length && !card.tasks.later ? <Text style={small}>No open tasks are linked to it.</Text> : null}
-        {card.tasks?.later ? <Text style={small}>{card.tasks.later} more than a month away.</Text> : null}
+        {card.tasks ? <Shown items={card.tasks.all} first={TASKS_SHOWN} what="tasks">{task => (
+          <Entry key={task.id} title={task.title} line={task.timing} opens={task.asks.length > 0}
+            color={task.state === 'OVERDUE' ? toneColor(theme, 'CRITICAL') : task.state === 'DUE_SOON' ? toneColor(theme, 'CAUTION') : theme.muted}>
+            <View style={styles.asks}>{task.asks.map(ask => <View key={ask.label}>{button(ask)}</View>)}</View>
+          </Entry>
+        )}</Shown> : null}
+        {card.tasks?.all.length === 0 ? <Text style={small}>No open tasks are linked to it.</Text> : null}
       </Section>
 
       <Section icon="history" title="History">
         {card.history === null ? unread('its history') : null}
-        {card.history?.items.map(event => (
-          <View key={event.id} accessible>
-            <Text style={body}>{event.title}</Text>
-            <Text style={small}>{event.repair ? 'Repair · ' : ''}{event.date}</Text>
-          </View>
-        ))}
+        {card.history ? <Shown items={card.history.items} first={EVENTS_SHOWN} what="entries">{event => (
+          <Entry key={event.id} title={event.title} line={[event.repair ? 'Repair' : null, event.date, event.cost, event.documents?.length ? (event.documents.length === 1 ? '1 document' : `${event.documents.length} documents`) : null].filter(Boolean).join(' · ')}
+            opens={!!event.note || event.documents === null || event.documents.length > 0}>
+            {event.note ? <Text style={body}>{event.note}</Text> : null}
+            {event.documents === null ? unread('its documents') : <Documents propertyId={propertyId} documents={event.documents} />}
+          </Entry>
+        )}</Shown> : null}
         {card.history?.more ? <Text style={small}>And {card.history.more} earlier.</Text> : null}
         {card.history?.items.length === 0 ? <Text style={small}>Nothing recorded yet.</Text> : null}
       </Section>
 
       <Section icon="document" title="Documents">
         {card.documents === null ? unread('its documents') : null}
-        {card.documents?.map(document => (
-          <View key={document.id}>
-            <Pressable accessibilityRole="button" accessibilityLabel={document.title} accessibilityHint="Shows the current record and its file" accessibilityState={{ expanded: doc === document.id }}
-              onPress={() => setDoc(open => (open === document.id ? null : document.id))} style={({ pressed }) => [styles.document, pressed && styles.pressed]}>
-              <Text style={[body, styles.grow]}>{fileWords(document.title)}</Text>
-              <Icon name={doc === document.id ? 'up' : 'down'} size={18} color={theme.muted} />
-            </Pressable>
-            {doc === document.id ? <DocumentDetailCard propertyId={propertyId} doc={document} onClose={() => setDoc(null)} /> : null}
-          </View>
-        ))}
+        {card.documents ? <Documents propertyId={propertyId} documents={card.documents} /> : null}
         {card.documents?.length === 0 ? <Text style={small}>No manual, receipt or photo yet.</Text> : null}
         {button(card.asks.documents)}
       </Section>
@@ -208,6 +254,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
+  entry: { gap: 8 },
+  asks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  more: { minHeight: 44, justifyContent: 'center' },
   document: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pressed: { opacity: 0.6 },
   body: { fontSize: 16, lineHeight: 23 },

@@ -649,3 +649,19 @@ Not run: the server change on real data, and the screens on a phone.
 - **Older server.** The sheet stays as it was. A list to choose from still chooses.
 
 Not run: the server route on real data, and the card on a phone.
+
+### Dead ends and small fixes after the experience review (2026-12-29)
+
+- **Long maintenance lists.** The server sends 50 tasks per section. The app now offers "Show the next N" where the server says there is a next page
+  (maintenance record, project records), as the web does; the answer that comes back shows only the section that moved on. A filter answered on the screen
+  says "Showing the first 50 of 65" instead of claiming all 65. Asking the server for the filter would not help: it sends the same 50.
+- **Appliance card.** All open tasks and all history open in place ("Show all 9 entries"). A task offers Complete and Reschedule (reviewed in Ask; not for
+  viewers). A history entry shows its cost, note and the invoice or photo kept with it. An app newer than the server keeps the plain sheet.
+- **Serviced items no longer read "Nothing recorded yet".** Completing a task records an event that names the task, not the item. The card now finds those
+  events through the item's tasks. The write is unchanged, so Ask's typed "history of my dishwasher" still misses them (open).
+- **Home.** The main button uses the server's own name for the step when it is a review or check ("Review recall"); otherwise "See what to do", because
+  pressing it only asks. "View full list" has no number: that answer lists every action, while Home counts one per group, so the two could disagree.
+  Two suggested questions are on the screen with "More questions" for the rest, instead of a sideways strip.
+- **Labels left to check.** The limit of 20 is applied after leaving out ones the person can't see, and older scans are no longer cut off at 200.
+
+Not run: the server changes on real data, and the screens on a phone.

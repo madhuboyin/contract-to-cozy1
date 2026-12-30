@@ -33,8 +33,8 @@ function withReads(t, over = {}) {
 test('gathers one item: cover in force first, dates only as exact as recorded, tasks and history in plain words', async (t) => {
   withReads(t, {
     'warranty.findMany': [warranty('Old', '2017-03-04', '2019-03-04'), warranty('Shield', '2026-01-01', '2028-01-01')],
-    'propertyMaintenanceTask.findMany': [{ id: 't', title: 'Clean the filter', nextDueDate: at('2026-12-01') }],
-    'homeEvent.findMany': Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, type: i ? 'MAINTENANCE' : 'REPAIR', title: `Event ${i}`, occurredAt: at('2025-08-01'), datePrecision: 'MONTH' })),
+    'propertyMaintenanceTask.findMany': [{ id: 'far', title: 'Descale', nextDueDate: at('2027-06-01'), status: 'PENDING' }, { id: 't', title: 'Clean the filter', nextDueDate: at('2026-12-01'), status: 'PENDING' }, { id: 'done', title: 'Old', nextDueDate: null, status: 'COMPLETED' }],
+    'homeEvent.findMany': Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, type: i ? 'MAINTENANCE' : 'REPAIR', title: `Event ${i}`, summary: i ? null : 'New pump.', amount: i ? null : 240, currency: 'USD', occurredAt: at('2025-08-01'), datePrecision: 'MONTH', documents: i ? [] : [{ document: { id: 'inv', name: 'invoice.pdf' } }] })),
     'recallMatch.findMany': [{ id: 'r', status: 'NEEDS_CONFIRMATION', recall: { title: 'Cord', hazard: 'Fire' } }],
     'replaceRepairAnalysis.findFirst': { verdict: 'REPLACE_SOON', summary: 'Near the end.', computedAt: at('2026-12-03') },
   });
@@ -43,7 +43,10 @@ test('gathers one item: cover in force first, dates only as exact as recorded, t
   assert.deepEqual(Object.fromEntries(card.facts.map((f) => [f.label, f.value])), { Brand: 'Bosch', Model: 'SHP78', Purchased: 'Mar 4, 2017', Installed: '2017', Condition: 'Fair' });
   assert.deepEqual(card.warranties.map((w) => [w.status, w.timing]), [['ACTIVE', 'Until Jan 1, 2028'], ['EXPIRED', 'Ended Mar 4, 2019']]);
   assert.deepEqual(card.tasks.tasks.map((x) => x.timing), ['Was due Dec 1, 2026']);
-  assert.deepEqual([card.history.items.length, card.history.more, card.history.items[0]], [5, 2, { id: 'h0', title: 'Event 0', date: 'Aug 2025', repair: true }]);
+  assert.deepEqual(card.tasks.all.map((x) => [x.id, x.state, x.asks.map((a) => [a.operationId, a.entityId])]), [
+    ['t', 'OVERDUE', [['MAINTENANCE_TASK_COMPLETE', 't'], ['MAINTENANCE_TASK_UPDATE', 't']]], ['far', 'LATER', [['MAINTENANCE_TASK_COMPLETE', 'far'], ['MAINTENANCE_TASK_UPDATE', 'far']]]]);
+  assert.deepEqual([card.history.items.length, card.history.more], [7, 0], 'all of it, not the first few');
+  assert.deepEqual(card.history.items[0], { id: 'h0', title: 'Event 0', date: 'Aug 2025', repair: true, note: 'New pump.', cost: '$240', documents: [{ kind: 'legacy', id: 'inv', title: 'invoice.pdf' }] });
   assert.deepEqual(card.recalls, [{ id: 'r', title: 'Cord', hazard: 'Fire', confirmed: false }]);
   assert.equal(card.advice.verdict, 'Plan to replace it soon');
   assert.deepEqual(card.documents, [{ kind: 'legacy', id: 'd1', title: 'receipt.jpg' }]);
@@ -62,15 +65,29 @@ test('a part that fails is null, the rest stays, and it is not called missing', 
 });
 
 test('reads stay inside this home, hide other people\'s private history and use only this person\'s current advice', async (t) => {
-  const calls = withReads(t);
+  const calls = withReads(t, { 'propertyMaintenanceTask.findMany': [{ id: 't1', title: 'Done', nextDueDate: null, status: 'COMPLETED' }, { id: 't2', title: 'Open', nextDueDate: null, status: 'PENDING' }] });
   await getItemCard('u1', 'p1', 'i1', 'VIEWER', now);
   assert.deepEqual(calls['inventoryItem.findFirst'].where.AND[0], { id: 'i1', propertyId: 'p1' });
-  for (const name of ['recallMatch.findMany', 'propertyMaintenanceTask.findMany', 'homeEvent.findMany', 'replaceRepairAnalysis.findFirst']) {
+  for (const name of ['recallMatch.findMany', 'propertyMaintenanceTask.findMany', 'replaceRepairAnalysis.findFirst']) {
     assert.deepEqual([calls[name].where.propertyId, calls[name].where.inventoryItemId], ['p1', 'i1'], name);
   }
   assert.equal(calls['warranty.findMany'].where.propertyId, 'p1');
-  assert.deepEqual(calls['homeEvent.findMany'].where.OR, [{ visibility: { not: 'PRIVATE' } }, { createdById: 'u1' }]);
+  assert.equal(calls['homeEvent.findMany'].where.propertyId, 'p1');
+  // A finished task's event names the task, not the item; without this a serviced appliance read "Nothing recorded yet".
+  assert.deepEqual(calls['homeEvent.findMany'].where.AND, [
+    { OR: [{ inventoryItemId: 'i1' }, { sourceEntityType: 'PROPERTY_MAINTENANCE_TASK', sourceEntityId: { in: ['t1', 't2'] } }] },
+    { OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: 'u1' }] },
+  ]);
   assert.deepEqual([calls['replaceRepairAnalysis.findFirst'].where.currentMarker, calls['replaceRepairAnalysis.findFirst'].where.homeownerProfile], ['CURRENT', { userId: 'u1' }]);
+});
+
+test('history without its documents still shows, and without its tasks says it could not be read', async (t) => {
+  const event = { id: 'h', type: 'REPAIR', title: 'Pump', summary: null, amount: null, currency: null, occurredAt: at('2025-08-01'), datePrecision: 'EXACT_DATE', documents: [] };
+  withReads(t, { 'homeEvent.findMany': [event], 'propertyRecordLink.findMany': new Error('down') });
+  assert.equal((await getItemCard('u1', 'p1', 'i1', 'OWNER', now)).history.items[0].documents, null);
+  withReads(t, { 'homeEvent.findMany': [event], 'propertyMaintenanceTask.findMany': new Error('down') });
+  const card = await getItemCard('u1', 'p1', 'i1', 'OWNER', now);
+  assert.deepEqual([card.tasks, card.history], [null, null]);
 });
 
 test('someone who can only look is offered no change', async (t) => {

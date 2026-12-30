@@ -15,10 +15,17 @@ import { linkedRecordsByEntity } from './entityLinkedRecords.service';
 import { readItemLifecycle } from './itemLifecycle';
 import { isGenericApplianceRepairReplaceEligible } from './repairReplaceEligibility';
 import { visibleInventoryItemWhere } from './riskAssetApplicability';
-import { homeDate, openTaskStatus, type OpenTaskStatus } from './roomTaskStatus.service';
+import { formatAskMaintenanceTitle } from './ask/askMaintenancePresentation';
+import { homeDate, openTaskStatus, stateOf, type OpenTaskStatus } from './roomTaskStatus.service';
 
 /** A question or change Ask already handles, about this item. The app sends it as it is. */
-export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM'; entityId?: string }
+export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM' | 'MAINTENANCE_TASK'; entityId?: string }
+
+type CardDocument = { kind: 'record' | 'legacy'; id: string; title: string };
+/** One open task and what can be done with it. */
+export interface ItemCardTask { id: string; title: string; state: ReturnType<typeof stateOf>; timing: string; asks: ItemCardAsk[] }
+/** `documents` null: they could not be read. */
+export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: CardDocument[] | null }
 
 export interface ItemCard {
   id: string;
@@ -34,14 +41,17 @@ export interface ItemCard {
   warranties: Array<{ id: string; name: string; status: WarrantyStatusKey; timing: string }> | null;
   /** The person chose not to track cover for this item. */
   coverNotNeeded: boolean;
-  tasks: OpenTaskStatus | null;
-  history: { items: Array<{ id: string; title: string; date: string; repair: boolean }>; more: number } | null;
-  documents: Array<{ kind: 'record' | 'legacy'; id: string; title: string }> | null;
+  /** `all`: every open task, soonest first, however far off. */
+  tasks: (OpenTaskStatus & { all: ItemCardTask[] }) | null;
+  /** Newest first. `more` is how many are older than the ones sent. */
+  history: { items: ItemCardEvent[]; more: number } | null;
+  documents: CardDocument[] | null;
   advice: { verdict: string; summary: string | null; asOf: string } | null;
   asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
 }
 
-const HISTORY_SHOWN = 5;
+/** Far more than an item collects; the count says so if there are ever more. */
+const HISTORY_MAX = 200;
 const VERDICTS: Record<string, string> = {
   REPLACE_NOW: 'Replace it now', REPLACE_SOON: 'Plan to replace it soon', REPAIR_AND_MONITOR: 'Repair it and keep an eye on it', REPAIR_ONLY: 'Repair it',
 };
@@ -80,6 +90,36 @@ export function lifeOf(item: Parameters<typeof readItemLifecycle>[0] & { expecte
   return { text: `${age}. ${until ?? `This kind usually lasts about ${life.lifeYears} years.`}`, past, share: Math.min(1, share) };
 }
 
+/** What was done to it, newest first, with what it cost and the invoice or photo kept with it. */
+async function readHistory(userId: string, propertyId: string, itemId: string, role: HouseholdRole, taskIds: string[]) {
+  const events = await prisma.homeEvent.findMany({
+    where: {
+      propertyId, isCurrent: true, deletedAt: null,
+      AND: [
+        // Completing a task records an event that names the task, not the item.
+        { OR: [{ inventoryItemId: itemId }, { sourceEntityType: 'PROPERTY_MAINTENANCE_TASK', sourceEntityId: { in: taskIds } }] },
+        { OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: userId }] },
+      ],
+    },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+    select: {
+      id: true, type: true, title: true, summary: true, amount: true, currency: true, occurredAt: true, datePrecision: true,
+      documents: { select: { document: { select: { id: true, name: true } } }, orderBy: { sortOrder: 'asc' } },
+    },
+  });
+  const shown = events.slice(0, HISTORY_MAX);
+  const records = await linkedRecordsByEntity({ propertyId, entityType: 'HOME_EVENT', entityIds: shown.map((event) => event.id), role }).catch((error: unknown) => {
+    logger.warn({ error, propertyId, itemId, part: 'history documents' }, '[item-card] a part could not be read');
+    return null;
+  });
+  return { shown, records, more: events.length - shown.length };
+}
+
+const moneyOf = (amount: { toString(): string } | null, currency: string | null) => {
+  const value = amount === null ? 0 : Number(amount.toString());
+  return value > 0 ? new Intl.NumberFormat('en-US', { style: 'currency', currency: currency ?? 'USD' }).format(value).replace(/\.00$/, '') : null;
+};
+
 export async function getItemCard(userId: string, propertyId: string, itemId: string, role: HouseholdRole, now = new Date()): Promise<ItemCard> {
   const item = await prisma.inventoryItem.findFirst({
     where: { AND: [{ id: itemId, propertyId }, visibleInventoryItemWhere()] },
@@ -96,7 +136,9 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
   const part = <T>(name: string, read: Promise<T>): Promise<T | null> =>
     read.catch((error: unknown) => { logger.warn({ error, propertyId, itemId, part: name }, '[item-card] a part could not be read'); return null; });
 
-  const [recalls, warrantyRows, tasks, events, linked, analysis] = await Promise.all([
+  // Finished ones too: their history is found through them.
+  const itemTasks = part('tasks', prisma.propertyMaintenanceTask.findMany({ where: about, select: { id: true, title: true, nextDueDate: true, status: true } }));
+  const [recalls, warrantyRows, everyTask, history, linked, analysis] = await Promise.all([
     part('recalls', prisma.recallMatch.findMany({
       where: { ...about, status: { in: ['OPEN', 'NEEDS_CONFIRMATION'] }, recall: { status: 'ACTIVE' } },
       select: { id: true, status: true, recall: { select: { title: true, hazard: true } } }, orderBy: { createdAt: 'desc' },
@@ -105,11 +147,9 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
     part('warranties', prisma.warranty.findMany({
       where: { propertyId, OR: [{ inventoryItemId: itemId }, { applicabilities: { some: { inventoryItemId: itemId, status: 'COVERED' } } }] },
     })),
-    part('tasks', prisma.propertyMaintenanceTask.findMany({ where: { ...about, status: { notIn: ['COMPLETED', 'CANCELLED'] } }, select: { id: true, title: true, nextDueDate: true } })),
-    part('history', prisma.homeEvent.findMany({
-      where: { ...about, isCurrent: true, deletedAt: null, OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: userId }] },
-      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }], select: { id: true, type: true, title: true, occurredAt: true, datePrecision: true },
-    })),
+    itemTasks,
+    // Without its tasks some of the history would be missing with nothing to show for it.
+    itemTasks.then((tasks) => tasks && part('history', readHistory(userId, propertyId, itemId, role, tasks.map((task) => task.id)))),
     part('documents', linkedRecordsByEntity({ propertyId, entityType: 'INVENTORY_ITEM', entityIds: [itemId], role }).then((byItem) => byItem.get(itemId) ?? [])),
     // The last saved answer that still matches the item's facts, for the person whose analysis it is (as replaceRepairAnalysis.getLatestForItem).
     // Heating and cooling have their own decision, so a general analysis of one is never shown as advice.
@@ -123,6 +163,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
     .sort((a, b) => COVER_ORDER.indexOf(a.status) - COVER_ORDER.indexOf(b.status) || b.row.expiryDate.getTime() - a.row.expiryDate.getTime())
     .map(({ row, status }) => ({ id: row.id, name: warrantyName(row.providerName), status, timing: warrantyTiming(status, row, timeZone) })) ?? null;
   const canEdit = role !== 'VIEWER';
+  const tasks = everyTask?.filter((task) => task.status !== 'COMPLETED' && task.status !== 'CANCELLED') ?? null;
   const self = { entityType: 'INVENTORY_ITEM' as const, entityId: itemId };
   const fact = (label: string, value: string | null | undefined) => (value?.trim() ? [{ label, value: value.trim() }] : []);
   // A part that could not be read is not reported as missing.
@@ -140,10 +181,32 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
     missing, life: lifeOf(item, now, timeZone),
     recalls: recalls?.map((match) => ({ id: match.id, title: match.recall.title, hazard: match.recall.hazard, confirmed: match.status === 'OPEN' })) ?? null,
     warranties, coverNotNeeded: item.coverageNotRequired,
-    tasks: tasks && openTaskStatus(tasks, now, timeZone),
-    history: events && {
-      items: events.slice(0, HISTORY_SHOWN).map((event) => ({ id: event.id, title: event.title, date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR' })),
-      more: Math.max(0, events.length - HISTORY_SHOWN),
+    tasks: tasks && {
+      ...openTaskStatus(tasks, now, timeZone),
+      all: [...tasks].sort((a, b) => (a.nextDueDate?.getTime() ?? Infinity) - (b.nextDueDate?.getTime() ?? Infinity) || a.title.localeCompare(b.title)).map((task) => {
+        const state = stateOf(task.nextDueDate, now);
+        const target = { entityType: 'MAINTENANCE_TASK' as const, entityId: task.id };
+        return {
+          id: task.id, title: formatAskMaintenanceTitle(task.title), state,
+          timing: task.nextDueDate ? `${state === 'OVERDUE' ? 'Was due' : 'Due'} ${homeDate(task.nextDueDate, timeZone)}` : 'No due date',
+          // The same two steps as the row in the maintenance answer; each is reviewed before anything is saved.
+          asks: canEdit ? [
+            { label: 'Complete', message: 'Complete this maintenance task.', operationId: 'MAINTENANCE_TASK_COMPLETE', ...target },
+            { label: 'Reschedule', message: 'Reschedule this maintenance task.', operationId: 'MAINTENANCE_TASK_UPDATE', ...target },
+          ] : [],
+        };
+      }),
+    },
+    history: history && {
+      items: history.shown.map((event) => ({
+        id: event.id, title: event.title, date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR',
+        note: event.summary?.trim() || null, cost: moneyOf(event.amount, event.currency),
+        documents: history.records && [
+          ...(history.records.get(event.id) ?? []).map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),
+          ...event.documents.map(({ document }) => ({ kind: 'legacy' as const, id: document.id, title: document.name })),
+        ],
+      })),
+      more: history.more,
     },
     documents: linked && [
       ...linked.map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),

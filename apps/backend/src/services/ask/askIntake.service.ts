@@ -404,7 +404,6 @@ export async function listAskIntakeLabelsWaiting(ctx: AskIntakeContext): Promise
   const drafts = await prisma.inventoryDraftItem.findMany({
     where: { propertyId: ctx.propertyId, userId: ctx.userId, explanationJson: { path: ['intake', 'recordId'], string_contains: '' } },
     orderBy: { createdAt: 'desc' },
-    take: 200,
     select: { status: true, explanationJson: true },
   });
   const newest = new Map<string, string>();
@@ -412,14 +411,14 @@ export async function listAskIntakeLabelsWaiting(ctx: AskIntakeContext): Promise
     const recordId = (draft.explanationJson as { intake?: { recordId?: unknown } } | null)?.intake?.recordId;
     if (typeof recordId === 'string' && !newest.has(recordId)) newest.set(recordId, draft.status);
   }
-  const open = [...newest].filter(([, status]) => status === 'DRAFT').map(([recordId]) => recordId).reverse().slice(0, WAITING_LABELS_MAX);
+  const open = [...newest].filter(([, status]) => status === 'DRAFT').map(([recordId]) => recordId).reverse();
   if (!open.length) return { recordIds: [] };
   const kept = await prisma.propertyRecord.findMany({
     where: { id: { in: open }, propertyId: ctx.propertyId, lifecycleStatus: { not: 'TRASHED' }, ...visibleRecordWhere(ctx.role) },
     select: { id: true },
   });
   const visible = new Set(kept.map((record) => record.id));
-  return { recordIds: open.filter((recordId) => visible.has(recordId)) };
+  return { recordIds: open.filter((recordId) => visible.has(recordId)).slice(0, WAITING_LABELS_MAX) };
 }
 
 const LABEL_PATCH_KEYS = ['manufacturer', 'modelNumber', 'serialNumber', 'upc', 'sku', 'name', 'roomId'] as const;

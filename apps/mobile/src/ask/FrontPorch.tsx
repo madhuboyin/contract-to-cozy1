@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api } from '../services';
 import { useOnline } from '../state/connection';
 import { HomeScene, useSceneLook } from '../ui/HomeScene';
@@ -31,6 +31,11 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
   return (list?.items ?? []).filter(i => !i.suppressed && !i.completed && !i.unavailable && !i.stale && i.consumerPriority !== 'NO_ACTION');
 }
 
+/** The server's own name for the step ("Review recall"), when it only offers to look; pressing it asks about the step and does nothing else. */
+const buttonFor = (label: string | undefined) => (label && label.length <= 32 && /^(?:review|check)\b/i.test(label) ? label : 'See what to do');
+/** Questions on the screen before the rest are asked for. */
+const PROMPTS_SHOWN = 2;
+
 /**
  * The home, what needs attention, one thing to carry on with, and things to ask: shown before the first question of a
  * conversation. What is urgent comes first; otherwise what the person already started does.
@@ -59,6 +64,9 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   }));
   const suggested: AskRequest[] = (concierge.data?.suggestedQuestions ?? []).map(message => ({ message }));
   const prompts = [...featured, ...suggested].filter((p, i, all) => p.message !== top?.askQuestion && !(going?.entityId && p.launchContext?.entityId === going.entityId) && all.findIndex(q => q.message === p.message) === i).slice(0, 5);
+  const questions = prompts.length ? prompts : FALLBACK_PROMPTS.map((message): AskRequest => ({ message }));
+  const [more, setMore] = useState(false);
+  const { fontScale } = useWindowDimensions();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const failed = !concierge.data && concierge.errorUpdateCount > 0;
@@ -125,7 +133,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
               {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with: {top.title}</Text> : null}
             </View>
             <View style={styles.buttons}>
-              {ask('See what to do', { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
+              {ask(buttonFor(top.cta?.label), { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
               {attention.length > 1 ? ask('View full list', SEE_ALL) : null}
             </View>
           </>
@@ -133,21 +141,27 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       </View>
       {goingFirst ? null : carryOn}
       </View>
-      <ScrollView horizontal style={styles.strip} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.prompts}>
+      <View style={styles.prompts}>
         {/* Held open while loading, so a question never changes under a finger. */}
-        {pending && online ? [0, 1, 2].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (prompts.length ? prompts : FALLBACK_PROMPTS.map((message): AskRequest => ({ message }))).map(request => {
+        {pending && online ? [0, 1].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (more ? questions : questions.slice(0, PROMPTS_SHOWN)).map(request => {
           const prompt = request.message;
           const icon = iconFor(prompt);
           const tint = iconTint(theme, icon);
           return (
             <Tap key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
-              onPress={() => onPrompt(request)} style={({ pressed }) => [styles.prompt, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
+              onPress={() => onPrompt(request)} style={({ pressed }) => [styles.prompt, fontScale > 1.4 && styles.promptWide, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
               <Icon name={icon} size={26} color={tint.fg} />
               <Text style={[styles.promptText, { color: tint.fg }]}>{prompt}</Text>
             </Tap>
           );
         })}
-      </ScrollView>
+      </View>
+      {!(pending && online) && questions.length > PROMPTS_SHOWN ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Fewer questions' : 'More questions'} accessibilityState={{ expanded: more }} onPress={() => setMore(v => !v)} style={styles.moreButton}>
+          <Text style={[styles.buttonText, { color: theme.brand }]}>{more ? 'Fewer questions' : 'More questions'}</Text>
+          <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />
+        </Pressable>
+      ) : null}
     </ScrollView>
     </View>
   );
@@ -173,9 +187,9 @@ const styles = StyleSheet.create({
   button: { flexGrow: 1, flexBasis: 120, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   alone: { flexGrow: 0, flexBasis: 'auto', alignSelf: 'flex-start' },
   buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  // As tall as its longest question, never stretched to fill the screen.
-  strip: { flexGrow: 0 },
-  prompts: { gap: 10, paddingHorizontal: 14, paddingVertical: 18 },
-  prompt: { width: 158, minHeight: 132, borderRadius: 28, padding: 16, gap: 14, justifyContent: 'space-between' },
+  prompts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 14, paddingTop: 18 },
+  moreButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: TOUCH, paddingHorizontal: 14 },
+  promptWide: { flexBasis: '100%', minHeight: 0 },
+  prompt: { flexGrow: 1, flexBasis: '45%', minHeight: 124, borderRadius: 28, padding: 16, gap: 14, justifyContent: 'space-between' },
   promptText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
 });

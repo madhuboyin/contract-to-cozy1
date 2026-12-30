@@ -19,9 +19,11 @@ const ask = (label: string, message: string, operationId: string) => ({ label, m
 const EDIT = ask('Edit details', 'Edit this inventory item.', 'INVENTORY_ITEM_CORRECT');
 const empty = {
   id: 'i1', name: 'Dishwasher', about: ['Appliance', 'Kitchen'], facts: [], missing: [], life: null, recalls: [], warranties: [], coverNotNeeded: false,
-  tasks: { overdue: 0, dueSoon: 0, noDate: 0, later: 0, tasks: [] }, history: { items: [], more: 0 }, documents: [], advice: null,
+  tasks: { overdue: 0, dueSoon: 0, noDate: 0, later: 0, tasks: [], all: [] }, history: { items: [], more: 0 }, documents: [], advice: null,
   asks: { recall: null, warranty: null, repairOrReplace: null, edit: null, documents: null },
 };
+const openTask = (n: number, state: string, timing: string) => ({ id: 't' + n, title: 'Task ' + n, state, timing, asks: [{ label: 'Complete', message: 'Complete this maintenance task.', operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: 't' + n }] });
+const entry = (n: number, over = {}) => ({ id: 'h' + n, title: 'Service ' + n, date: 'Jan 2026', repair: false, note: null, cost: null, documents: [], ...over });
 const button = (id: string, label: string, message: string) => ({ id, label, message, style: 'SECONDARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' });
 const list = (over = {}) => ({ type: 'GROUPED_LIST', id: 'inventory-results', title: 'Inventory', actions: [], filters: [], sections: [{ id: 's', title: 'Items', count: 1, items: [
   { id: 'i1', title: 'Dishwasher', entityType: 'INVENTORY_ITEM', description: null, status: null, meta: ['Kitchen', 'Appliance', '2 documents', 'Not verified'], ...over }] }] });
@@ -41,18 +43,44 @@ describe('an item of the home', () => {
       facts: [{ label: 'Brand', value: 'Bosch' }], missing: ['Model', 'Serial number'],
       recalls: [{ id: 'r', title: 'Cord can overheat', hazard: 'Fire', confirmed: false }],
       warranties: [{ id: 'w', name: 'Bosch warranty', status: 'EXPIRED', timing: 'Ended Mar 4, 2019' }],
-      tasks: { overdue: 1, dueSoon: 0, noDate: 0, later: 2, tasks: [{ id: 't', title: 'Clean the filter', state: 'OVERDUE', timing: 'Was due Dec 1, 2026' }] },
-      history: { items: [{ id: 'h', title: 'Pump replaced', date: 'Aug 2025', repair: true }], more: 3 },
+      tasks: { overdue: 1, dueSoon: 0, noDate: 0, later: 5, tasks: [], all: [openTask(0, 'OVERDUE', 'Was due Dec 1, 2026'), ...[1, 2, 3, 4, 5].map(n => openTask(n, 'LATER', 'Due Jun 1, 2027'))] },
+      history: { items: Array.from({ length: 7 }, (_, n) => entry(n, n ? {} : { title: 'Pump replaced', repair: true, date: 'Aug 2025', cost: '$240' })), more: 0 },
       advice: { verdict: 'Plan to replace it soon', summary: null, asOf: 'Dec 3, 2026' } });
     await show(list());
     expect(mockCard).not.toHaveBeenCalled();
     await press(/^Dishwasher/);
     await screen.findByText('This may be part of a recall');
     expect(mockCard).toHaveBeenCalledWith('home1', 'i1', expect.anything());
-    for (const text of [/About 9 years old/, 'Ended Mar 4, 2019', 'Clean the filter', 'Was due Dec 1, 2026', '2 more than a month away.', 'Repair · Aug 2025', 'And 3 earlier.', 'Plan to replace it soon', 'Worked out Dec 3, 2026', 'Bosch', 'Not recorded yet: Model, serial number.']) {
+    for (const text of [/About 9 years old/, 'Ended Mar 4, 2019', 'Task 0', 'Was due Dec 1, 2026', 'Show all 6 tasks', 'Repair · Aug 2025 · $240', 'Show all 7 entries', 'Plan to replace it soon', 'Worked out Dec 3, 2026', 'Bosch', 'Not recorded yet: Model, serial number.']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
     expect(screen.queryByText('Covered')).toBeNull();
+  });
+
+  test('every task and every past entry can be reached in place; a task can be acted on, an entry shows its note and invoice', async () => {
+    mockCard.mockResolvedValue({ ...empty,
+      tasks: { ...empty.tasks, all: Array.from({ length: 6 }, (_, n) => openTask(n, 'LATER', 'Due Jun 1, 2027')) },
+      history: { items: [...Array.from({ length: 6 }, (_, n) => entry(n)), entry(6, { title: 'Pump replaced', note: 'New drain pump fitted.', documents: [{ kind: 'record', id: 'd1', title: 'invoice_pump.pdf' }] })], more: 0 } });
+    const onAsk = await show(list());
+    await press(/^Dishwasher/);
+    await screen.findByText('Show all 6 tasks');
+    expect(screen.queryByText('Task 5')).toBeNull();
+    await press('Show all 7 entries');
+    await press(/^Pump replaced/);
+    expect(screen.getByText('New drain pump fitted.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'invoice_pump.pdf' })).toBeTruthy();
+    await press('Show all 6 tasks');
+    await press(/^Task 5/);
+    await press('Complete');
+    await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: 'Complete this maintenance task.', launchContext: expect.objectContaining({ operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: 't5' }) }));
+  });
+
+  test('an entry whose documents could not be read says so', async () => {
+    mockCard.mockResolvedValue({ ...empty, history: { items: [entry(0, { documents: null })], more: 0 } });
+    await show(list());
+    await press(/^Dishwasher/);
+    await fireEvent.press(await screen.findByRole('button', { name: /^Service 0/ }));
+    expect(screen.getByText('We couldn’t read its documents just now.')).toBeTruthy();
   });
 
   test('a part that could not be read says so, and is never shown as none', async () => {
@@ -105,6 +133,13 @@ describe('an item of the home', () => {
     await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
     expect(screen.getByRole('button', { name: 'Delete item' })).toBeTruthy();
     expect(screen.queryByText(/couldn’t|no longer/)).toBeNull();
+    await screen.unmount();
+    // The first version of the card sent only part of the tasks: it is not shown as if that were all of them.
+    mockCard.mockResolvedValue({ ...empty, tasks: { ...empty.tasks, all: undefined } });
+    await show(list());
+    await press(/^Dishwasher/);
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+    expect(screen.queryByText('No open tasks are linked to it.')).toBeNull();
   });
 
   test('an item alone in its list keeps its one button, and still opens', async () => {

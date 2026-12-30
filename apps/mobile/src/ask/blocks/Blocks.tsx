@@ -14,7 +14,7 @@ import { Btn } from '../Interactions';
 import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
 import { RoomContents } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
-import { filtersHere, isInstant, type InstantFilter } from '../instantFilters';
+import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter } from '../instantFilters';
 import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
@@ -598,7 +598,9 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const documents = DOCUMENT_LIST_BLOCK_IDS.has(block.id) && Boolean(props.propertyId);
   const { fontScale } = useWindowDimensions();
   const rooms = block.presentation?.pattern === 'ROOM_MAP';
-  const lead = block.id === 'maintenance-groups' ? block.sections.find(s => s.id === 'overdue')?.items[0] : undefined;
+  // The next page of one section repeats the others, which are in the answer above it.
+  const later = block.sections.filter(s => (s.offset ?? 0) > 0);
+  const lead = block.id === 'maintenance-groups' && !later.length ? block.sections.find(s => s.id === 'overdue')?.items[0] : undefined;
   // A single section named like its list needs no second heading.
   const single = block.sections.length === 1 ? block.sections[0] : null;
   const repeats = !!single && !isNews(single.title, block.title);
@@ -611,7 +613,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const instant = filtersHere(block);
   const [picked, setPicked] = useState<InstantFilter>('all');
   const view = instant ? picked : 'all';
-  const visible = view === 'all' ? block.sections : block.sections.filter(s => s.id === view);
+  const visible = later.length ? later : view === 'all' ? block.sections : block.sections.filter(s => s.id === view);
   const firstUp = lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
   return (
     <View style={styles.list}>
@@ -645,7 +647,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         {about ? <Text style={[styles.small, { color: theme.muted }]}>{about}</Text> : null}
         {view === 'all' ? null : (
           <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>
-            {instant![view] ? `Showing ${instant![view]} of ${instant!.all}.` : view === 'overdue' ? 'Nothing in this list is overdue.' : 'Nothing in this list is due in the next 30 days.'} Your next question still covers the full list.
+            {instant![view] ? (heldBy(block, view) < instant![view] ? `Showing the first ${heldBy(block, view)} of ${instant![view]}.` : `Showing ${instant![view]} of ${instant!.all}.`) : view === 'overdue' ? 'Nothing in this list is overdue.' : 'Nothing in this list is due in the next 30 days.'} Your next question still covers the full list.
           </Text>
         )}
       </View>
@@ -689,7 +691,11 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
                 <Text style={[styles.actionText, { color: theme.brand }]}>{open ? 'Show fewer' : `Show ${rows.length - limit} more`}</Text>
               </Pressable>
             ) : null}
-            {missing > 0 && items.length === rows.length ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{missing} more not shown here</Text> : null}
+            {(section.offset ?? 0) > 0 ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.offset! + 1} to {section.offset! + section.items.length} of {section.count}</Text> : null}
+            {missing > 0 && items.length === rows.length ? (hasNext(block, section) ? (
+              <View style={styles.inset}><Btn theme={theme} label={`Show the next ${Math.min(missing, section.items.length)}`} hint={section.title} disabled={off}
+                onPress={() => props.onAsk({ message: 'Show next results', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: NEXT_FROM[block.id], entityType: 'ASK_COLLECTION_SECTION', entityId: section.id, actionId: 'NEXT_PAGE' } })} /></View>
+            ) : <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{missing} more not shown here</Text>) : null}
           </View>
         );
       })}

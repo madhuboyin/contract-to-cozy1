@@ -52,7 +52,11 @@ export interface OpenTaskStatus {
 export interface RoomTaskStatus extends OpenTaskStatus { roomId: string }
 
 /** Something Ask can do about this item, sent as it is. */
-export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM'; entityId?: string }
+export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM' | 'MAINTENANCE_TASK'; entityId?: string }
+export interface ItemCardDocument { kind: 'record' | 'legacy'; id: string; title: string }
+export interface ItemCardTask { id: string; title: string; state: 'OVERDUE' | 'DUE_SOON' | 'NO_DATE' | 'LATER'; timing: string; asks: ItemCardAsk[] }
+/** `documents` null: they could not be read. */
+export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: ItemCardDocument[] | null }
 
 /** GET /api/properties/:propertyId/inventory/items/:itemId/card (itemCard.service). A part that is null could not be read. */
 export interface ItemCard {
@@ -65,9 +69,11 @@ export interface ItemCard {
   recalls: Array<{ id: string; title: string; hazard: string | null; confirmed: boolean }> | null;
   warranties: Array<{ id: string; name: string; status: 'ACTIVE' | 'EXPIRING' | 'STARTS_LATER' | 'NEEDS_REVIEW' | 'EXPIRED'; timing: string }> | null;
   coverNotNeeded: boolean;
-  tasks: OpenTaskStatus | null;
-  history: { items: Array<{ id: string; title: string; date: string; repair: boolean }>; more: number } | null;
-  documents: Array<{ kind: 'record' | 'legacy'; id: string; title: string }> | null;
+  /** `all`: every open task, soonest first, however far off. */
+  tasks: (OpenTaskStatus & { all: ItemCardTask[] }) | null;
+  /** Newest first. `more` is how many are older than the ones sent. */
+  history: { items: ItemCardEvent[]; more: number } | null;
+  documents: ItemCardDocument[] | null;
   /** The last saved repair-or-replace answer. Null is "none to show", for whatever reason. */
   advice: { verdict: string; summary: string | null; asOf: string } | null;
   asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };

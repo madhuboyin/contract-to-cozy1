@@ -94,6 +94,26 @@ describe('the home screen', () => {
     expect(onPrompt).toHaveBeenLastCalledWith({ message: 'What needs my attention around the home?', launchContext: expect.objectContaining({ operationId: 'HOME_ACTIONS' }) });
   });
 
+  test('the button names the step when the server calls it a review, and nothing that sounds like doing it', async () => {
+    for (const [label, shown] of [['Review recall', 'Review recall'], ['Confirm HVAC details', 'See what to do'], ['View official alert', 'See what to do']]) {
+      mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, items: [item('One', { cta: { label, href: '/x' } })] } });
+      await porch();
+      await waitFor(() => expect(screen.getByRole('button', { name: shown })).toBeTruthy());
+      await screen.unmount();
+    }
+  });
+
+  test('two questions are on the screen and the rest are one press away', async () => {
+    mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] }, suggestedQuestions: ['A?', 'B?', 'C?', 'D?'] });
+    await porch();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'B?' })).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'C?' })).toBeNull();
+    await press('More questions');
+    expect(screen.getByRole('button', { name: 'D?' })).toBeTruthy();
+    await press('Fewer questions');
+    expect(screen.queryByRole('button', { name: 'C?' })).toBeNull();
+  });
+
   test('a suggested question goes with what it is about', async () => {
     mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] }, suggestedQuestions: ['Show my rooms'],
       featuredPrompts: [{ id: 'f', question: 'Should I replace the washer?', operationId: 'REPAIR_REPLACE_DECISION', context: { entityType: 'INVENTORY_ITEM', entityId: 'w1' } }] });
@@ -138,7 +158,7 @@ describe('filters of the maintenance list', () => {
     expect(screen.queryByText('Deck')).toBeNull();
     expect(screen.queryByText('Gutters')).toBeNull();
     expect(screen.getByText('59 more not shown here')).toBeTruthy();
-    expect(screen.getByText('Showing 60 of 63. Your next question still covers the full list.')).toBeTruthy();
+    expect(screen.getByText('Showing the first 1 of 60. Your next question still covers the full list.')).toBeTruthy();
     await press('Overdue, 2');
     expect(screen.getByText('Gutters')).toBeTruthy();
     expect(screen.getByText('Smoke alarms')).toBeTruthy();
@@ -146,6 +166,21 @@ describe('filters of the maintenance list', () => {
     await press('All open, 63');
     expect(screen.getByText('Deck')).toBeTruthy();
     expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  test('the rest of a long section can be asked for, when the server can send it', async () => {
+    const paged = [{ ...sections[1], offset: 0, count: 3 }];
+    const collection = { sourceTotal: 3, fetchedCount: 3, deliveredCount: 1, deliveryTruncated: true, nextPageAvailable: true };
+    const onAsk = await show({ sections: paged, collection });
+    await press('Show the next 1');
+    expect(onAsk).toHaveBeenCalledWith({ message: 'Show next results', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'MAINTENANCE_STATUS', entityType: 'ASK_COLLECTION_SECTION', entityId: 'due-soon', actionId: 'NEXT_PAGE' } });
+    await screen.unmount();
+    // The next page repeats the other sections; only the one that moved on is shown, and its filters go back to the server.
+    const again = await show({ sections: [sections[0], { ...paged[0], offset: 1 }], collection });
+    expect(screen.queryByText('Gutters')).toBeNull();
+    expect(screen.getByText('2 to 2 of 3')).toBeTruthy();
+    await press('Overdue');
+    expect(again).toHaveBeenCalledWith(expect.objectContaining({ message: 'ask overdue' }));
   });
 
   test('a filter with nothing in it says so', async () => {

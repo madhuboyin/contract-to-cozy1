@@ -4,7 +4,7 @@ import { formatAskMaintenanceTitle } from './ask/askMaintenancePresentation';
 import { calendarAwareTimeZone } from './ask/askFormatting';
 import { safeTimezone } from './ask/support/propertyContext';
 
-type TaskState = 'OVERDUE' | 'DUE_SOON' | 'NO_DATE' | 'LATER';
+export type TaskState = 'OVERDUE' | 'DUE_SOON' | 'NO_DATE' | 'LATER';
 export interface RoomTaskRow {
   id: string;
   title: string;
@@ -27,7 +27,7 @@ export interface HomeTaskStatus { rooms: RoomTaskStatus[]; wholeHome: OpenTaskSt
 const DUE_SOON_MS = 30 * 86_400_000;
 
 /** The same boundaries as the maintenance answer's sections (maintenanceOpenTimingGroups), so a room never disagrees with that list. */
-const stateOf = (due: Date | null, now: Date): TaskState =>
+export const stateOf = (due: Date | null, now: Date): TaskState =>
   !due ? 'NO_DATE' : due < now ? 'OVERDUE' : due.getTime() <= now.getTime() + DUE_SOON_MS ? 'DUE_SOON' : 'LATER';
 
 type TaskRow = Pick<RoomTaskRow, 'id' | 'title' | 'nextDueDate'>;
