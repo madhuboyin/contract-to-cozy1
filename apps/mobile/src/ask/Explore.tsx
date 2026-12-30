@@ -16,7 +16,7 @@ import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
 import { plainGroups } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
-import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
+import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
 /** Where the Explore screen is: everything, one topic, one group of ideas, or choosing what a starter is about. */
 export type ExplorePage = { at: 'all' } | { at: 'topic'; id: Topic['id'] } | { at: 'group'; id: IdeaGroup['id'] } | { at: 'pick'; id: Topic['id']; starterId: string };
@@ -135,7 +135,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
               ) : unread}
             </>
           )
-          : starter && topic ? <Targets topic={topic} starter={starter} propertyId={propertyId} asks={asks} />
+          : starter && topic ? <Targets topic={topic} starter={starter} propertyId={propertyId} groups={groups} asks={asks} />
           : topic ? (
             <>
               {topic.starters.length ? <Group>{topic.starters.map(s => {
@@ -153,7 +153,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
 }
 
 /** Which one: a project to continue, an area to add to. Read when opened; nothing is sent until one is chosen, even when there is only one. */
-function Targets({ topic, starter, propertyId, asks }: { topic: Topic; starter: Starter; propertyId: string; asks(request: AskRequest): (() => void) | undefined }) {
+function Targets({ topic, starter, propertyId, groups, asks }: { topic: Topic; starter: Starter; propertyId: string; groups: IdeaGroup[]; asks(request: AskRequest): (() => void) | undefined }) {
   const theme = useTheme();
   const selectorId = starter.selectorId;
   const read = useQuery({ queryKey: ['ask-targets', propertyId, selectorId], queryFn: ({ signal }) => api.ask.targetSelection(selectorId!, propertyId, signal), enabled: !!selectorId, staleTime: 0, gcTime: 0, retry: false });
@@ -166,7 +166,20 @@ function Targets({ topic, starter, propertyId, asks }: { topic: Topic; starter: 
       <Btn theme={theme} label="Try again" onPress={() => void read.refetch()} />
     </View>
   );
-  if (selection.state === 'NONE_ELIGIBLE' || !selection.options.length) return <Text style={[styles.body, { color: theme.text }]}>{selection.explanation ?? 'There’s nothing to choose right now.'}</Text>;
+  if (selection.state === 'NONE_ELIGIBLE' || !selection.options.length) {
+    const none = NOTHING_TO_CHOOSE[selectorId ?? ''];
+    const next = nextIdeas(selectorId, groups);
+    return (
+      <>
+        <View style={styles.none}>
+          <IconTile name={none?.icon ?? TOPIC_ICONS[topic.id] ?? 'chat'} size={54} />
+          {none ? <Text accessibilityRole="header" style={[styles.noneTitle, { color: theme.text }]}>{none.title}</Text> : null}
+          <Text style={[styles.body, styles.middle, { color: theme.muted }]}>{none?.body ?? selection.explanation ?? 'There’s nothing to choose right now.'}</Text>
+        </View>
+        {next.length ? <Group title="Try this instead">{next.map(({ idea, label }) => <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group> : null}
+      </>
+    );
+  }
   return (
     <>
       <Group title={selection.title}>{selection.options.map(option => {
@@ -197,4 +210,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 22 },
   middle: { textAlign: 'center' },
   note: { gap: 12, alignItems: 'flex-start' },
+  none: { gap: 10, alignItems: 'center', paddingVertical: 20, paddingHorizontal: 12 },
+  noneTitle: { ...HEADING, fontSize: 20, lineHeight: 27, textAlign: 'center' },
 });

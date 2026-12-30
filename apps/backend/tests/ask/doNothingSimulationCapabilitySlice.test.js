@@ -202,3 +202,11 @@ test('the operation is fully registered: its own skill, the owner floor, the bri
   const launch = capabilityCardLaunch('do-nothing-simulator').inlineLaunch;
   assert.equal(resolveAskRoutingCascade(launch.message, { localRoutingEnabled: true }).operation.operationId, 'DO_NOTHING_SIMULATION');
 });
+
+test('an out-of-date run with every detail still fits what an answer may carry', async () => {
+  const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
+  install({ latest: run({ status: 'STALE' }) });
+  const result = await invoke();
+  for (const block of result.blocks) assert.ok(AskPresentationBlockSchema.safeParse(block).success, block.id);
+  assert.ok(result.blocks[0].chips.length <= 4);
+});

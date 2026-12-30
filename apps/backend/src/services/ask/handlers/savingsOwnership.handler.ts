@@ -519,7 +519,8 @@ const categoryReview: Record<OwnershipCostCategory, { label: string; operationId
 const moneyFromCents = (cents: number | null | undefined) => cents == null ? 'Unknown' : money(cents / 100);
 const codeLabel = (value: string) => value.toLowerCase().replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 const ownershipCommandAction = (id: string, label: string, entityId: string, style: 'PRIMARY' | 'SECONDARY' = 'SECONDARY') => ({
-  id, label, interactionType: 'MUTATE_RECORD' as const, message: OWNERSHIP_COST_COMMAND_MESSAGE,
+  // The command reads which action was pressed from `actionId`; without it every one of these answered "Choose an action from Ownership Costs".
+  id, actionId: id, label, interactionType: 'MUTATE_RECORD' as const, message: OWNERSHIP_COST_COMMAND_MESSAGE,
   operationId: 'OWNERSHIP_COST_COMMAND', style,
   // A home-level command has no target entity. Persisting an empty identifier
   // violates the action contract and makes the entire saved answer unreadable.

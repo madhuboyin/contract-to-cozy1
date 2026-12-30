@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
 import { buildAnswer, decodeCaptureRequest, editorState, type CaptureForm } from '../ask/capture';
 import { decodeExecution } from '../ask/decode';
@@ -118,4 +119,32 @@ test('the record editor blocks a malformed value and opens the section that hold
   await fireEvent.press(screen.getByRole('button', { name: 'Review changes' }));
   expect(onAct).not.toHaveBeenCalled();
   expect(screen.getByText('Enter an amount in dollars, such as 850 or 850.50.')).toBeTruthy();
+});
+
+test('a long form opens in its own sheet, keeps what was typed when put aside, and asks before discarding', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const onAct = jest.fn();
+  await render(<CaptureCard form={formOf('captureSelectCreate')} sheet="closed" onAct={onAct} onCheckAgain={jest.fn()} />);
+  expect(screen.queryByTestId('form-sheet')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Open the form' }));
+  expect(screen.getByTestId('form-sheet')).toBeTruthy();
+  await fireEvent.changeText(screen.getAllByLabelText(/provider/i)[0], 'AHS');
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(alert).toHaveBeenCalledWith('Leave this form?', 'Nothing has been saved.', expect.anything());
+  expect(onAct).not.toHaveBeenCalled();
+  const discard = (alert.mock.calls[0][2] as { text: string; onPress?: () => void }[]).find(b => b.text === 'Discard')!;
+  await act(async () => discard.onPress!());
+  expect(onAct).toHaveBeenCalledWith('cancel', {});
+  alert.mockRestore();
+});
+
+test('a form that has just arrived opens by itself; one question stays on the page', async () => {
+  jest.useFakeTimers();
+  await render(<CaptureCard form={formOf('captureSelectCreate')} sheet="open" onAct={jest.fn()} onCheckAgain={jest.fn()} />);
+  await act(async () => { jest.advanceTimersByTime(500); });
+  expect(screen.getByTestId('form-sheet')).toBeTruthy();
+  jest.useRealTimers();
+  await screen.unmount();
+  await render(<CaptureCard form={formOf('captureSkippable')} sheet="open" onAct={jest.fn()} onCheckAgain={jest.fn()} />);
+  expect(screen.queryByRole('button', { name: 'Open the form' })).toBeNull();
 });

@@ -89,6 +89,10 @@ function nextClaimStatus(message: string): ClaimStatus | null {
   return null;
 }
 
+/** A request to start a claim that says nothing about the incident ("Start a claim", "I want to file an insurance claim"). */
+export const isBareClaimRequest = (message: string): boolean =>
+  /^\s*(?:please\s+)?(?:(?:can you\s+)?help me(?: to)?\s+|i (?:want|need|would like) to\s+)?(?:start|file|open|create|make|begin|submit)\s+(?:(?:a|an|my|the|new|draft|home|homeowners?|insurance|warranty)\s+)*claims?\s*[.!?]*\s*$/i.test(message);
+
 export async function claimFileResult(propertyId: string, message: string, suppliedInput?: ClaimFileWorkflowInput): Promise<AskOperationResult> {
   const type = suppliedInput?.type ?? claimTypeFromMessage(message);
   // P03 fix (docs/architecture/ASK_COZY_PHASE8_PROTECTION_ACCEPTANCE_VERIFICATION.md):
@@ -102,7 +106,8 @@ export async function claimFileResult(propertyId: string, message: string, suppl
   // richer pattern exactly.
   if (!type) {
     const explicitTitle = message.match(/\b(?:titled?|called)\s+["']?([^"'.]{3,120})/i)?.[1]?.trim();
-    const currentAnswer: Record<string, unknown> = { description: message };
+    // The words of the button are not what happened, so the form asks for that instead of showing them back.
+    const currentAnswer: Record<string, unknown> = isBareClaimRequest(message) ? {} : { description: message };
     if (explicitTitle) currentAnswer.title = explicitTitle;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'CLAIM_TYPE_REQUIRED',

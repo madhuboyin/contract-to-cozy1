@@ -18,6 +18,7 @@ import { analyticsEmitter, AnalyticsEvent, AnalyticsFeature, AnalyticsModule } f
 import { logger } from '../../../lib/logger';
 import {
   DIY_PROJECT_ENTITY_TYPE, DIY_PROJECT_START_ACTION, DIY_TEMPLATE_BROWSE_ACTION, DIY_START_GUIDE_ACTION_ID, DIY_TEMPLATE_ENTITY_TYPE,
+  DIY_SEASONAL_CARE_ACTION, isPublishableTemplate,
 } from '../../diy/projectGuide';
 import { diyProjectGuideCandidate, diyTemplateStartCandidate } from '../suggestedActions/diyProjectCandidates';
 import { collectionDescriptor } from '../support/collectionDescriptor';
@@ -53,7 +54,7 @@ const filterChip = (id: string, label: string, filter: DiyBrowseFilter) => ({
 });
 export function diyTemplateBrowseFromItems(view: { items: StartableTemplate[]; hasMore: boolean; sourceTotal?: number }, propertyId: string, canStart: boolean, filter: DiyBrowseFilter = {}): AskOperationResult {
   // Reviewed production catalogues must never expose an accidentally published test fixture.
-  const visibleItems = view.items.filter((item) => !/^\s*\[test\]/i.test(item.title) && !/^\s*test(?:\s+template)?\s*:/i.test(item.shortDescription ?? ''));
+  const visibleItems = view.items.filter(isPublishableTemplate);
   // The desktop page narrows by category and difficulty; the chips below offer only values this home's catalogue has, and the list is cut to the browse limit after the filter.
   const matching = visibleItems.filter((item) => (!filter.category || item.category === filter.category) && (!filter.difficulty || item.difficultyLevel === filter.difficulty));
   const filtered = Boolean(filter.category || filter.difficulty);
@@ -80,14 +81,7 @@ export function diyTemplateBrowseFromItems(view: { items: StartableTemplate[]; h
         type: 'EMPTY_STATE', id: 'diy-template-browse-empty',
         title: filtered && visibleItems.length ? `No projects match ${filterLabel}` : 'No reviewed projects to start yet',
         body: filtered && visibleItems.length ? 'Try another category or difficulty, or show every project.' : 'There are no reviewed DIY projects that fit this home right now. Check back once one is published.',
-        actions: filtered && visibleItems.length ? clearChip : [{
-          id: 'diy-seasonal-home-care',
-          label: 'See seasonal home care',
-          interactionType: 'START_WORKFLOW',
-          message: 'What home care should I do this season?',
-          operationId: 'SEASONAL_HOME_CARE',
-          style: 'SECONDARY',
-        }],
+        actions: filtered && visibleItems.length ? clearChip : [{ ...DIY_SEASONAL_CARE_ACTION, style: 'SECONDARY' }],
       }, scope],
       suggestions: SUGGESTIONS,
     };

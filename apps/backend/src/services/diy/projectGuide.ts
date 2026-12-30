@@ -461,6 +461,14 @@ export function buildFinishedProjectBlocks(input: {
 export const DIY_TEMPLATE_ENTITY_TYPE = 'DIY_TEMPLATE';
 export const DIY_PROJECT_START_ACTION = { id: 'diy-template-start', label: 'Start this project', message: 'Start this project.' };
 export const DIY_TEMPLATE_BROWSE_ACTION = { id: 'diy-template-browse', label: 'See projects you can start', message: 'Show the DIY projects I can start.' };
+/** Reviewed production catalogues must never expose an accidentally published test fixture. */
+export const isPublishableTemplate = (item: { title: string; shortDescription?: string | null }) =>
+  !/^\s*\[test\]/i.test(item.title) && !/^\s*test(?:\s+template)?\s*:/i.test(item.shortDescription ?? '');
+/** The way forward when no reviewed project fits this home. */
+export const DIY_SEASONAL_CARE_ACTION = {
+  id: 'diy-seasonal-home-care', label: 'See seasonal home care', interactionType: 'START_WORKFLOW' as const,
+  message: 'What home care should I do this season?', operationId: 'SEASONAL_HOME_CARE', style: 'PRIMARY' as const,
+};
 export const DIY_START_GUIDE_ACTION_ID = 'diy-start-guide';
 export const DIY_CONTINUE_GUIDE_ACTION_ID = 'diy-continue-guide';
 /** The receipt's way forward: opens the guide again at the bottom of the conversation, where the person is looking (the card that refreshed in place may be out of view). */

@@ -6,6 +6,7 @@ import {
   CategoryModule,
   CategoryOpportunityDraft,
 } from '../types';
+import { warrantyPlanName } from '../planNames';
 import { amountToAnnual, amountToMonthly, asNumber, daysUntil, round2, toRecord } from '../helpers';
 
 const DEFAULT_BASELINE_ANNUAL = 720;
@@ -53,7 +54,7 @@ async function ensureAccount({
     return {
       ...existingAccount,
       providerName: warranty.providerName,
-      planName: warranty.category,
+      planName: warrantyPlanName(warranty.category),
       billingCadence: HomeSavingsBillingCadence.ANNUAL,
       amount: warranty.cost,
       startDate: warranty.startDate,
@@ -88,7 +89,7 @@ async function ensureAccount({
   return {
     ...account,
     providerName: activeWarranty.providerName,
-    planName: activeWarranty.category,
+    planName: warrantyPlanName(activeWarranty.category),
     amount: activeWarranty.cost,
     startDate: activeWarranty.startDate,
     renewalDate: activeWarranty.expiryDate,

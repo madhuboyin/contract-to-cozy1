@@ -152,3 +152,9 @@ test('events outside the span are left out, and a span with none says so with th
   const ready = communityFromSections('EVENTS', 'Princeton', 'NJ', { events: sec('READY', inSpan.items), alerts: null, trash: null }, 'this weekend');
   assert.equal(ready.blocks.find((block) => block.type === 'GROUPED_LIST').title, 'Community events, this weekend');
 });
+
+test('a city with no alerts or trash feed is not sent from one empty view to the other', () => {
+  for (const [view, feeds] of [['ALERTS', { events: null, alerts: sec('UNSUPPORTED'), trash: null }], ['TRASH', { events: null, alerts: null, trash: sec('UNSUPPORTED') }]]) {
+    assert.deepEqual(communityFromSections(view, 'Metuchen', 'NJ', feeds).blocks[0].actions.map((action) => action.id), ['community-show-events'], view);
+  }
+});

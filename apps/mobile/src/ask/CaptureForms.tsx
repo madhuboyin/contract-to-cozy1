@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
+import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
@@ -24,11 +25,75 @@ export interface CaptureCardProps {
   work?: TurnWork;
   onAct(action: ExecutionAction, body: Record<string, unknown>): void;
   onCheckAgain(resend?: boolean): void;
+  /**
+   * How a longer form is shown. `open`: in its own full-height sheet, opened now because the answer just arrived; `closed`: the same
+   * sheet, opened from its card; `beside`: it corrects a review shown with it, so leaving it leaves the review. Left out: on the page.
+   */
+  sheet?: 'open' | 'closed' | 'beside';
+}
+
+/** A question with a short answer stays in the conversation; anything longer gets the screen to itself. */
+export function wantsSheet(form: CaptureForm): boolean {
+  if (form.kind !== 'fields') return true;
+  if (form.fields.length !== 1) return form.fields.length > 1;
+  const s = form.fields[0].inputSchema;
+  return 'options' in s && Array.isArray(s.options) && s.options.length > 8;
+}
+
+/** iOS drops a sheet that opens while another screen is still leaving. */
+const OPEN_AFTER = 400;
+
+/** A form on the page, or in its sheet with a card that says it is waiting. What was typed is kept while the sheet is away. */
+function Shell({ sheet, title, eyebrow, touched, busy, onAct, footer, status, theme, children }: {
+  sheet?: CaptureCardProps['sheet']; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
+  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const auto = useRef(sheet === 'open');
+  useEffect(() => {
+    if (!auto.current) return;
+    const timer = setTimeout(() => setOpen(true), OPEN_AFTER);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!sheet) {
+    return (
+      <Panel theme={theme} label={title}>
+        {eyebrow ? <Text style={[styles.eyebrow, { color: theme.brand }]}>{eyebrow}</Text> : null}
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
+        {children}
+        {status}
+        <View style={styles.finish}>{footer}</View>
+      </Panel>
+    );
+  }
+  const beside = sheet === 'beside';
+  const drop = () => { setOpen(false); if (!beside && !busy) onAct('cancel', {}); };
+  const cancel = () => {
+    if (!touched || beside) return drop();
+    Alert.alert('Leave this form?', 'Nothing has been saved.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: drop }]);
+  };
+  return (
+    <>
+      {beside ? <Btn theme={theme} label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
+        <Panel theme={theme} label={title}>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
+          <Text style={[styles.note, { color: theme.muted }]}>{touched ? 'Not saved yet. What you entered is kept here.' : 'Nothing is saved yet.'}</Text>
+          {open ? null : status}
+          <View style={styles.finish}>
+            <Btn theme={theme} wide kind="primary" label={touched ? 'Continue' : 'Open the form'} onPress={() => setOpen(true)} />
+            <Btn theme={theme} wide kind="quiet" label="Never mind" disabled={busy} hint="Nothing is saved." onPress={drop} />
+          </View>
+        </Panel>
+      )}
+      <FormSheet visible={open} title={title} onCancel={cancel} onAside={() => setOpen(false)} footer={<>{status}{footer}</>}>{children}</FormSheet>
+    </>
+  );
 }
 
 /** One inline form the answer is waiting on (web: InlineCaptureCard). The server re-validates every answer. */
 export function CaptureCard(props: CaptureCardProps) {
   const { form } = props;
+  if (props.sheet && !wantsSheet(form)) return <CaptureCard {...props} sheet={undefined} />;
   if (form.kind === 'editor') return <EditorCard {...props} form={form} />;
   return <FieldsCard {...props} form={form} />;
 }
@@ -276,7 +341,7 @@ function Consent({ request, value, onChange, theme, disabled }: {
   );
 }
 
-function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
+function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
   const theme = useTheme();
   const { request } = form;
   const [values, setValues] = useState<Values>(form.initial);
@@ -306,8 +371,18 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Panel theme={theme} label={request.title}>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{request.title}</Text>
+    <Shell sheet={sheet} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
+      status={<>
+        {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
+        <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+      </>}
+      footer={<>
+        <Btn theme={theme} wide kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
+        {request.skippable ? (
+          <Btn theme={theme} wide kind="quiet" label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
+            onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />
+        ) : null}
+      </>}>
       {isNews(request.question, request.title) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
@@ -335,16 +410,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
       }) : null}
       {fields.filter(f => !inGroups.has(f.key)).map(control)}
       {consentNeeded && form.kind !== 'select-create' ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
-      {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
-      <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
-      <View style={styles.finish}>
-        <Btn theme={theme} wide kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
-        {request.skippable ? (
-          <Btn theme={theme} wide kind="quiet" label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
-            onPress={() => onAct('captures', captureBody(request, { $skip: true }))} />
-        ) : null}
-      </View>
-    </Panel>
+    </Shell>
   );
 }
 
@@ -374,7 +440,7 @@ function EditorFieldControl({ field, value, onChange, theme, disabled }: {
 }
 
 /** One existing record edited as a whole (web RecordEditor): sections, what changed, and a save of the full record. */
-function EditorCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
+function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
   const theme = useTheme();
   const { editor, request } = form;
   const [values, setValues] = useState<Record<string, string>>(form.initial);
@@ -401,9 +467,17 @@ function EditorCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
   };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   return (
-    <Panel theme={theme} label={request.title}>
-      <Text style={[styles.eyebrow, { color: theme.brand }]}>{state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}</Text>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{request.title}</Text>
+    <Shell sheet={sheet} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
+      touched={dirty} busy={busy} onAct={onAct}
+      status={<>
+        {attempted && !dirty ? <Text style={[styles.note, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}
+        {attempted && blockers > 0 ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fix the marked details to continue.</Text> : null}
+        <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+      </>}
+      footer={<>
+        <Btn theme={theme} wide kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
+        {sheet ? null : <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} hint="Nothing is saved." onPress={() => onAct('cancel', {})} />}
+      </>}>
       {editor.sections.map(section => {
         const sectionFields = editor.fields.filter(f => f.section === section.id && state.shown.has(f.key));
         if (!sectionFields.length) return null;
@@ -438,14 +512,7 @@ function EditorCard({ form, work, onAct, onCheckAgain }: CaptureCardProps & { fo
         <Consent request={{ ...request, confirmationText: request.confirmationText ?? 'I’m ready to review these financial details.' }}
           value={consent} onChange={setConsent} theme={theme} disabled={busy} />
       ) : null}
-      {attempted && !dirty ? <Text style={[styles.note, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}
-      {attempted && blockers > 0 ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fix the marked details to continue.</Text> : null}
-      <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
-      <View style={styles.finish}>
-        <Btn theme={theme} wide kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
-        <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} hint="Nothing is saved." onPress={() => onAct('cancel', {})} />
-      </View>
-    </Panel>
+    </Shell>
   );
 }
 

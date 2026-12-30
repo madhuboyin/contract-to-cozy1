@@ -95,7 +95,9 @@ export function communityFromSections(view: CommunityView, city: string, state: 
       if (note) notes.push({ type: 'LIMITATION', id: `community-${key.toLowerCase()}-note`, title: note.title, body: note.body, severity: note.severity });
     }
   }
-  const otherViews = (['ALL', 'EVENTS', 'ALERTS', 'TRASH'] as CommunityView[]).filter((candidate) => candidate !== view).slice(0, 3);
+  // Alerts and trash come from the same few cities. When this city has neither, only events are worth opening: the other view would say the same thing back.
+  const noCityFeeds = [feeds.alerts, feeds.trash].some((section) => section?.status === 'UNSUPPORTED');
+  const otherViews = (noCityFeeds ? ['EVENTS'] as CommunityView[] : ['ALL', 'EVENTS', 'ALERTS', 'TRASH'] as CommunityView[]).filter((candidate) => candidate !== view).slice(0, 3);
   const summary: AskPresentationBlock = {
     type: 'SUMMARY', id: 'community-summary',
     // Nothing could be looked up at all, so the title says that: "nothing to show" would read as "nothing is happening".

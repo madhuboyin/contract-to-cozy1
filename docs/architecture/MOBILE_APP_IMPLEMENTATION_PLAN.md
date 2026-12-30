@@ -777,3 +777,17 @@ Server wording and the upgrade list are in FRD 1.637. In the app only (the websi
 - **Filters** open at the start, and move only if the one in use would be out of sight. A row too long for two lines starts with its date. "2026-12-24" reads Dec 24, 2026, "medium confidence" starts with a capital, and a heading with nothing under it is left out.
 
 Not yet seen on a phone.
+
+### All 62 Explore questions: third round, forms and one-tap Done (2026-12-30)
+
+Server fixes are in FRD 1.638. In the app only:
+
+- **Forms** open as a full-height sheet (`ui/FormSheet.tsx`) with one title, Cancel, and the save button always visible above the keyboard. A form that has just arrived opens by itself; a single short question stays in the conversation. Swiping down keeps what was typed; Cancel asks before discarding it.
+- **One-tap Done and Snooze** (`ask/quickAction.ts`). A tapped Done or Snooze waits 5 seconds (12 with a screen reader) with Undo, and only then is sent. Undo works by not having sent it, because the server cannot put back a completed task's next due date. Leaving the app or tapping another sends the one waiting. It confirms only a review that is about the same task, with the expected button and nothing to fill in; anything else is shown as an ordinary answer. The row stays in place and says Done.
+- **If the app is force-quit within those seconds**, before it reaches the background, the change is not sent.
+- **Danger** answers have a red header with Call 911 first.
+- **A saved answer that can't be shown** has Try again when the server allows it.
+- **Nothing to choose** in Explore explains why and offers something that does lead somewhere.
+- "100% complete" reads "Home details 100% filled in": items can still be missing dates.
+
+Not yet seen on a phone.

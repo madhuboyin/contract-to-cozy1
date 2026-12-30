@@ -234,6 +234,7 @@ test('warrantyHome.ensureAccount clears cached ownership fields and reads the ca
   assert.equal(updateCalls[0].data.providerName, null);
   assert.equal(updateCalls[0].data.amount, null);
   assert.equal(result.providerName, 'New Warranty Co');
+  assert.equal(result.planName, 'Appliance warranty', 'a plan is named in words, never by its category code');
   assert.equal(result.renewalDate.getTime(), new Date('2026-02-01').getTime());
 });
 

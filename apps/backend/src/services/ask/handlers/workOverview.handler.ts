@@ -16,6 +16,7 @@ import { getAskWorkPage, AskWorkRestrictedError } from '../askWork.service';
 import { ASK_WORK_LIFECYCLE_VIEWS, type AskWorkLifecycleView, type AskWorkType } from '../governance/askWorkProviderRegistry';
 import { ASK_WORK_MAX_LIMIT, type AskWorkPage, type AskWorkRow } from '../askWork.contract';
 import { humanDate } from '../askFormatting';
+import { WORK_ITEM_ACTION_IDS, WORK_ITEM_ENTITY_TYPE, WORK_ITEM_MESSAGES } from '../support/homeWorkItemCommand';
 import { WORK_REQUEST_ACTION_IDS, WORK_REQUEST_ENTITY_TYPE, workRequestMessage } from '../support/workSavedCommands';
 
 export const WORK_OVERVIEW_PAGE_SIZE = 10;
@@ -130,6 +131,30 @@ function requestActions(row: AskWorkRow) {
   ];
 }
 
+/** States a homeowner can move a work item out of from here. The others are moved by the task, guide, project or booking that holds the work. */
+const STATUS_FROM_HERE = new Set(['ACCEPTED', 'REOPENED', 'BLOCKED', 'DEFERRED', 'SCHEDULED']);
+const OPEN_TASK_STATES = new Set(['ACCEPTED', 'REOPENED', 'FOLLOW_UP_DUE', 'IN_PROGRESS', 'SCHEDULED']);
+
+/**
+ * What a work item's own row does. Its next step opens the choices for that one item (it used to open the whole list again), and work that is a
+ * maintenance task can be marked done as that task, which is what completes it. Null: another kind of row, or someone who may not change it.
+ */
+function workItemActions(row: AskWorkRow) {
+  if (row.providerId !== 'OPERATIONAL_WORK_ITEMS' || !row.nextAction?.allowed) return null;
+  const taskId = OPEN_TASK_STATES.has(row.status.canonical) ? row.sourceAliases.find((alias) => alias.startsWith('maintenanceTask:'))?.slice('maintenanceTask:'.length) : undefined;
+  const actions = [
+    ...(taskId ? [{
+      id: 'complete', label: 'Mark done', message: 'Complete this maintenance task.', style: 'PRIMARY' as const, interactionType: 'MUTATE_RECORD' as const,
+      operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: taskId,
+    }] : []),
+    ...(STATUS_FROM_HERE.has(row.status.canonical) ? [{
+      id: WORK_ITEM_ACTION_IDS.UPDATE_STATUS, label: row.nextAction.label, message: WORK_ITEM_MESSAGES.UPDATE_STATUS, style: taskId ? 'SECONDARY' as const : 'PRIMARY' as const,
+      interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_WORK_ITEM_COMMAND', entityType: WORK_ITEM_ENTITY_TYPE, entityId: row.entity.id,
+    }] : []),
+  ];
+  return actions.length ? actions : null;
+}
+
 const pastDue = (row: AskWorkRow) => Boolean(row.dueAt) && row.dueAt!.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
 function workRow(row: AskWorkRow) {
@@ -149,10 +174,10 @@ function workRow(row: AskWorkRow) {
     href: null,
     meta: [KIND_LABELS[row.workType] ?? row.workType, due ? `${pastDue(row) ? 'Was due' : 'Due'} ${due}` : null, row.nextAction ? `Next: ${row.nextAction.label}` : null, note].filter((value): value is string => Boolean(value)).slice(0, 6),
     actions: [
-      ...(canContinue ? [{
+      ...(workItemActions(row) ?? (canContinue ? [{
         id: 'work-continue', label: row.nextAction?.label ?? 'Open', message: `Continue: ${row.title}`.slice(0, 300),
         interactionType: 'CONVERSATION_CONTINUE' as const, operationId: launch.operationId as string, style: 'PRIMARY' as const,
-      }] : []),
+      }] : [])),
       ...requestActions(row),
     ],
   };

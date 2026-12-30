@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Composer } from '../../src/ask/Composer';
 import { FrontPorch } from '../../src/ask/FrontPorch';
+import { QuickMarks, useQuickAction } from '../../src/ask/quickAction';
+import { QuickToast } from '../../src/ask/QuickToast';
 import { RecoveryNotices } from '../../src/ask/RecoveryNotices';
 import { SessionDrawer } from '../../src/ask/SessionDrawer';
 import { Thread } from '../../src/ask/Thread';
@@ -48,7 +50,12 @@ export default function Ask() {
   const stopListening = voice.cancel;
   useFocusEffect(useCallback(() => stopListening, [stopListening]));
   // Every question from this screen: none is sent, or kept to be sent later, without a connection.
-  const send = async (request: string | AskRequest) => { voice.cancel(); return online ? conversation.send(request) : false; };
+  const quick = useQuickAction(conversation.runQuick);
+  const send = async (request: string | AskRequest, plain?: boolean) => {
+    voice.cancel();
+    if (!online || (!plain && typeof request !== 'string' && quick.start(request))) return false;
+    return conversation.send(request);
+  };
   const [drawer, setDrawer] = useState(false);
   const insets = useInsets();
   const typing = useKeyboardOpen();
@@ -88,6 +95,7 @@ export default function Ask() {
         <View style={[styles.fill, styles.clip]}>
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home.id}>
+          <QuickMarks.Provider value={quick.marks}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
           <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
           <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
@@ -109,6 +117,7 @@ export default function Ask() {
           </WalkContext.Provider>
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
+          </QuickMarks.Provider>
           </UploadHomeContext.Provider>
         </View>
         <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 4 }]} onLayout={e => cover('top', e.nativeEvent.layout.height)}>
@@ -148,6 +157,7 @@ export default function Ask() {
         </View>
         <View pointerEvents="box-none" style={[styles.bottom, { paddingBottom: typing ? 8 : Math.max(insets.bottom, 12) }]} onLayout={e => cover('bottom', e.nativeEvent.layout.height - FADE)}>
           <Fade from="bottom" />
+          {quick.state ? <QuickToast state={quick.state} onUndo={() => void quick.undo()} onChoose={() => { const request = quick.undo(); if (request) void send(request, true); }} /> : null}
         <Composer
           draft={conversation.draft}
           onDraft={text => { voice.cancel(); conversation.setDraft(text); }}

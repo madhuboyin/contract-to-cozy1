@@ -125,7 +125,8 @@ export function doNothingSimulationFromView(
       ...(run.status === 'STALE' ? [{ label: 'Out of date', tone: 'CAUTION' as const }] : []),
       { label: `${confidence} confidence`, tone: run.confidence === 'LOW' ? 'CAUTION' : 'DEFAULT' },
       ...(likelihood ? [{ label: `${likelihood} incident likelihood`, tone: run.incidentLikelihood === 'HIGH' ? 'CAUTION' as const : 'DEFAULT' as const }] : []),
-      { label: `${run.horizonMonths}-month horizon`, tone: 'DEFAULT' as const },
+      // A summary holds four chips: an out-of-date run gives this one up (the title already says how many months).
+      ...(run.status === 'STALE' ? [] : [{ label: `${run.horizonMonths}-month horizon`, tone: 'DEFAULT' as const }]),
       { label: `Run ${ranAt}`, tone: 'DEFAULT' as const },
     ],
     actions: [runAction('Run it again'), ...addScenario],

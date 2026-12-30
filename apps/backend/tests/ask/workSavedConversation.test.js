@@ -289,3 +289,18 @@ test('saved search: a word in the question is held as a constraint, stated in th
   assert.notEqual(route('Find my inspection report'), 'SAVED_RESULTS');
   assert.equal(route('Show my warranties'), 'WARRANTY_LOOKUP');
 });
+
+test('a work item opens the choices for that item, and a maintenance task can be marked done from its row', () => {
+  const item = (status, overrides = {}) => workRow({
+    workKey: 'operationalWorkItem:w1', providerId: 'OPERATIONAL_WORK_ITEMS', workType: 'WORK_ITEM', entity: { type: 'OPERATIONAL_WORK_ITEM', id: 'w1' }, title: 'Clean the gutters',
+    status: { canonical: status, label: status }, sourceAliases: ['maintenanceTask:t1'], nextAction: { label: 'Start or schedule this', operationId: 'HOME_WORK_ITEMS', allowed: true }, ...overrides,
+  });
+  const actionsOf = (row) => answer(workPage([row])).blocks.find((block) => block.id === 'work-overview-results').sections[0].items[0].actions ?? [];
+  assert.deepEqual(actionsOf(item('ACCEPTED')).map((action) => [action.label, action.operationId, action.entityType, action.entityId]), [
+    ['Mark done', 'MAINTENANCE_TASK_COMPLETE', 'MAINTENANCE_TASK', 't1'], ['Start or schedule this', 'HOME_WORK_ITEM_COMMAND', 'OPERATIONAL_WORK_ITEM', 'w1'],
+  ]);
+  assert.deepEqual(actionsOf(item('ACCEPTED', { sourceAliases: [] })).map((action) => action.label), ['Start or schedule this']);
+  const viewer = actionsOf(item('ACCEPTED', { nextAction: { label: 'Start or schedule this', operationId: 'HOME_WORK_ITEMS', allowed: false } }));
+  assert.ok(!viewer.some((action) => action.interactionType === 'MUTATE_RECORD'), 'someone who may not change it gets no change');
+  for (const block of answer(workPage([item('ACCEPTED')])).blocks) assert.ok(AskPresentationBlockSchema.safeParse(block).success, block.id);
+});

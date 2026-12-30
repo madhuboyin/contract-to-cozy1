@@ -14,7 +14,9 @@ import {
 } from './act';
 import { checkAttachment, LIVE_ATTACHMENT, uploadAttachment, type AttachedFile, type AttachInput, type AttachOutcome } from './attachments';
 import { decodeExecution, type AskRequest, type DecodedAnswer } from './decode';
+import { captureBody } from './capture';
 import type { TurnWork } from './Interactions';
+import { confirmsQuick, PRESET, type QuickKind, type QuickResult } from './quickAction';
 import { checkOperation, sendAskMessage, type SendInput } from './send';
 
 // Routes whose body carries an idempotency key; the recovery ledger requires it to equal the operation ID.
@@ -436,7 +438,69 @@ export function useConversation(propertyId: string | null, accountId: string | n
     }
   }, [finish]);
 
+  /**
+   * Done or Snooze from one tap: asks, answers the one form it may bring, and confirms, through the same steps and the same recovery
+   * ledger as doing it by hand. As soon as anything is not exactly what the tap meant, or its outcome is not known, it becomes an
+   * ordinary turn with the answer as it stands, and the person takes it from there.
+   */
+  const runQuick = useCallback(async (kind: QuickKind, request: AskRequest): Promise<QuickResult> => {
+    if (!propertyId) return { kind: 'lost' };
+    const started = generation.current;
+    const here = () => alive.current && started === generation.current;
+    const id = randomUUID();
+    const input: SendInput = { ...request, operationId: id, sessionId, propertyId };
+    const show = (turn: Turn): QuickResult => { if (!here()) return { kind: 'lost' }; setTurns(list => [...list, turn]); return { kind: 'shown' }; };
+    const sent = await sendAskMessage(api.ask, input).catch(error => ({ kind: 'rejected' as const, error: error instanceof ApiError ? error : new ApiError('Something went wrong.', 500) }));
+    if (sent.kind !== 'answer') {
+      const shown = show({ id, question: request.message, state: 'sending' });
+      settle(id, request.message, sent, input, started);
+      return shown;
+    }
+    let answer = sent.answer;
+    const { executionId } = answer;
+    const asTurn = (revision?: string): Turn => ({ id, question: request.message, state: 'answer', answer, revision });
+    let bound = await bindExecution(api.ask, executionId).catch(() => null);
+    // At most a form and its review.
+    for (let step = 0; bound && step < 2; step += 1) {
+      answer = bound.answer;
+      const form = answer.captures.length === 1 && !answer.confirmation ? answer.captures[0].request : null;
+      const preset = form ? PRESET[form.captureKey] : undefined;
+      const next = form && preset ? { action: 'captures' as const, body: captureBody(form, preset) }
+        : confirmsQuick(kind, request, answer) ? { action: 'confirm' as const, body: { confirmationVersion: answer.confirmation!.version, consentConfirmed: true } } : null;
+      if (!next) return show(asTurn(bound.revision));
+      const operationId = randomUUID();
+      const act: ActInput = { executionId, action: next.action, operationId, expectedRevision: bound.revision, body: { ...next.body, idempotencyKey: operationId } };
+      flying.current.add(operationId);
+      const saved = await track({ operationId, kind: 'action', resourceId: executionId, sessionId, operation: next.action, expectedRevision: bound.revision });
+      if (saved !== 'saved') {
+        flying.current.delete(operationId);
+        tracked.current.delete(operationId);
+        return show(asTurn(bound.revision));
+      }
+      const outcome = await actOnExecution(api.ask, act).catch((): ActOutcome => ({ kind: 'unresolved', input: act }));
+      if (outcome.kind !== 'updated') {
+        const shown = show(asTurn(bound.revision));
+        await finish(id, act, outcome, started);
+        return shown;
+      }
+      flying.current.delete(operationId);
+      void untrack(operationId);
+      answer = outcome.answer;
+      const receipt = answer.blocks.find(b => b.type === 'WORKFLOW_PROGRESS' && b.status === 'COMPLETED');
+      if (next.action === 'confirm' && receipt?.type === 'WORKFLOW_PROGRESS') {
+        haptics.done();
+        const due = receipt.details?.find(d => d.label === 'Next due')?.value;
+        return { kind: 'saved', detail: due && /\d/.test(due) ? `Next due ${due}` : undefined };
+      }
+      bound = outcome.revision ? { answer, revision: outcome.revision } : await bindExecution(api.ask, executionId).catch(() => null);
+    }
+    const shown = show(asTurn(bound?.revision));
+    if (!bound && needsReview(answer)) void bindTurn(id, executionId, started);
+    return shown;
+  }, [propertyId, sessionId, settle, track, untrack, finish, bindTurn]);
+
   return {
+    runQuick,
     sessionId, turns, draft, setDraft, attached, uploading, uploadError, closeUploadError: () => setUploadError(null), uploadState, loadingSession,
     send, askFresh, readInPlace, checkAgain, openSession, newConversation: reset, attach, checkUpload, retryUpload, detach, act, checkAgainAction,
   };

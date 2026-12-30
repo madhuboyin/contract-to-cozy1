@@ -214,6 +214,7 @@ test('a missing category an expense feeds offers Add an expense with that catego
   assert.equal(items.INSURANCE.length, 1, 'insurance is fed by policy terms, not expenses');
   assert.ok(block(result, 'ownership-cost-expenses'), 'the list is part of the answer');
   assert.equal(result.blocks[0].id, 'ownership-costs-summary');
+  assert.equal(block(result, 'ownership-cost-expenses').actions[0].actionId, A.ADD, 'the button names its own action, or the server cannot tell it from a question');
   assert.equal(block(result, 'ownership-cost-expenses').actions[0].entityId, undefined, 'a home-level Add action does not persist an empty entity id');
   assert.doesNotMatch(result.blocks[0].title, /You recorded/);
   role = 'VIEWER';

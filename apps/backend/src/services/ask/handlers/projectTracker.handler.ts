@@ -360,7 +360,7 @@ function projectCaptureRequest(contextVersion: string, entered?: Partial<Project
   const whenKnown = (fieldKey: string) => ({ fieldKey, operator: 'NOT_EQUALS' as const, value: 'UNKNOWN' });
   return { requirementId: 'project-tracker-create-inputs', captureKey: PROJECT_TRACKER_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM',
     title: 'Start a project', question: 'What work are you planning, and what is the first milestone?',
-    helpText: 'This creates the same tracked project used by the desktop Project Tracker. Include one real milestone so the project starts with an actionable plan.',
+    helpText: 'Cozy keeps the project’s dates, costs and milestones together. Add one real first step so the plan has somewhere to start.',
     inputSchema: { type: 'GROUP', groups: [
       { id: 'project', title: 'Project', description: 'Name the work and choose the closest project type.', fieldKeys: ['name', 'projectType'] },
       { id: 'team-budget', title: 'Team and budget', description: 'Who is doing the work and the amount you are planning around.', fieldKeys: ['fulfillmentMode', 'contractorName', 'contractAmountDollars'] },

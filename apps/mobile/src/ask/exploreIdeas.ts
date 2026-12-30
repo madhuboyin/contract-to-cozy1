@@ -28,6 +28,8 @@ export const inOrder = (topics: Topic[] | undefined) => [...(topics ?? [])].sort
 /** "16 now or soon", "100% complete". Only what the server vouches for; a count of none is left out, and missing never means none. */
 export function indicatorText(indicator: Topic['indicator']): string | null {
   if (!indicator || indicator.freshness !== 'CURRENT' || indicator.value === 0) return null;
+  // The record's percentage is about the home itself: its items can still be missing dates and labels.
+  if (indicator.label.trim().toLowerCase() === 'complete' && /^\d+%$/.test(String(indicator.value))) return `Home details ${indicator.value} filled in`;
   if (typeof indicator.value === 'number' && indicator.label.trim().toLowerCase() === 'complete') return `${indicator.value}% complete`;
   return `${indicator.value} ${indicator.value === 1 && indicator.label === 'need attention' ? 'needs attention' : indicator.label}`.trim();
 }
@@ -56,6 +58,18 @@ export const ideaRequest = (idea: Idea): AskRequest => ({
   message: idea.question,
   ...(idea.operationId || idea.context ? { launchContext: { surface: 'MOBILE_ASK', ...idea.context, ...(idea.operationId ? { operationId: idea.operationId, discovery: { entryId: idea.id, surface: 'EXPLORER' } } : {}) } } : {}),
 });
+
+/** When there is nothing to choose: what that means, and an idea that does lead somewhere, by the operation it asks. */
+export const NOTHING_TO_CHOOSE: Record<string, { icon: IconName; title: string; body: string; next: Array<{ operationId: string; label: string }> }> = {
+  PROPERTY_AREA: { icon: 'check', title: 'Your home’s details are filled in', body: 'Every question about the home itself is answered. Appliances and systems can still be missing dates or labels.',
+    next: [{ operationId: 'HOME_STATUS_BOARD', label: 'Check appliances and systems' }, { operationId: 'INVENTORY_LOOKUP', label: 'See your appliances and systems' }] },
+  DIY_PROJECT: { icon: 'wrench', title: 'No guided project to continue', body: 'Step-by-step guides work with projects started from a reviewed plan, and none is under way.',
+    next: [{ operationId: 'PROJECT_TRACKER_PROJECTS', label: 'See your tracked projects' }, { operationId: 'SEASONAL_HOME_CARE', label: 'See this season’s jobs' }, { operationId: 'MAINTENANCE_STATUS', label: 'See your home’s tasks' }] },
+};
+export const nextIdeas = (selectorId: string | null | undefined, groups: IdeaGroup[]) => {
+  const ideas = groups.flatMap(g => g.prompts);
+  return (NOTHING_TO_CHOOSE[selectorId ?? '']?.next ?? []).flatMap(n => { const idea = ideas.find(i => i.operationId === n.operationId); return idea ? [{ idea, label: n.label }] : []; }).slice(0, 2);
+};
 
 const plain = (value: string) => value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 export const isSearch = (typed: string) => plain(typed).length >= 2;

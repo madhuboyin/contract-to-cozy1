@@ -75,3 +75,12 @@ test('the missing-type capture form carries no link to the Claims page', async (
   assert.deepEqual(result.blocks[0].actions, []);
   assert.equal(JSON.stringify(result.blocks).includes('/dashboard/'), false);
 });
+
+test('the words that start a claim are not taken for what happened', async () => {
+  for (const message of ['Start a claim', 'Start a claim.', 'I want to file an insurance claim', 'Help me start a new claim']) {
+    const result = await claimFileResult('property-1', message);
+    assert.equal(result.captureRequests[0].currentAnswer.description, undefined, message);
+  }
+  const told = await claimFileResult('property-1', 'Start a claim, something odd happened in the hallway');
+  assert.match(told.captureRequests[0].currentAnswer.description, /hallway/);
+});

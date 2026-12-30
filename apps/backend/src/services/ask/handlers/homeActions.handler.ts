@@ -524,6 +524,10 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
     PLAN: visibleFeedActions.filter((action) => action.priority === 'PLAN'),
     CONSIDER: visibleFeedActions.filter((action) => action.priority === 'CONSIDER'),
   };
+  // The unfiltered list holds everything, however far off. What it leads with is the number Home and Explore show: now or soon.
+  const urgentCount = visibleBuckets.NOW.length + visibleBuckets.SOON.length;
+  const canWait = !dashboardSection && !priorityFilter ? matchingActions.length - urgentCount : 0;
+  const urgentLead = urgentCount > 0 && canWait > 0 ? `${urgentCount} Home ${urgentCount === 1 ? 'Action needs' : 'Actions need'} attention now or soon` : null;
   const selectedActions = matchingActions.slice(0, topFocus ? 5 : MAX_RESULT_ITEMS);
   const empty = feed.actions.length === 0
     ? homeActionEmptyCopy(feed.diagnostics.emptyStateReason)
@@ -540,7 +544,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
         ? `No ${priorityFilter?.map((value) => value.toLowerCase()).join(' or ')} Home Action is currently surfaced`
         : selectedActions.length === 1
           ? selectedActions[0].presentation?.headline ?? selectedActions[0].recommendedAction
-          : `${selectedActions.length} Home Actions are ready to review`),
+          : urgentLead ?? `${selectedActions.length} Home Actions are ready to review`),
     body: empty?.body
       ?? (filteredEmpty
         ? `You have ${feed.actions.length} active action${feed.actions.length === 1 ? '' : 's'}, but none match this timing filter.`
@@ -557,6 +561,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
             ? `${matchingActions.length} ${matchingActions.length === 1 ? 'action needs' : 'actions need'} attention now or soon${matchingActions.length > selectedActions.length ? `; the top ${selectedActions.length} are shown` : ''}.`
             : dashboardSection === 'planAhead'
               ? `${matchingActions.length} ${matchingActions.length === 1 ? 'action is' : 'actions are'} worth planning ahead for.`
+              : urgentLead ? `${urgentLead}.`
               : matchingActions.length > selectedActions.length
                 ? `${matchingActions.length} Home Actions to review; the top ${selectedActions.length} are shown.`
                 : `${matchingActions.length} Home Actions are ready to review.`),
@@ -567,6 +572,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
           ? 'Start with the top priority below — each step can be reviewed right here in Ask Cozy.'
           : dashboardSection === 'planAhead'
             ? 'Start with the highest-impact planning item below, then work through the rest when you are ready.'
+            : urgentLead ? `The other ${canWait} can wait. Most urgent first${matchingActions.length > selectedActions.length ? `; the top ${selectedActions.length} are shown` : ''}.`
             : 'Start with the highest-ranked item; each review stays in Ask Cozy.'),
     chips: selectedActions.length && !dashboardSection ? [
       { label: `${visibleBuckets.NOW.length} now`, tone: visibleBuckets.NOW.length ? 'CRITICAL' : 'DEFAULT' },

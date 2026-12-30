@@ -27,6 +27,7 @@ import { RoomArt } from '../../ui/RoomArt';
 import { Sheet, useSheet } from '../../ui/Sheet';
 import { DoneMark } from '../../ui/DoneMark';
 import { Tap } from '../../ui/Tap';
+import { SNOOZE_TASK_MESSAGE, useQuickMark } from '../quickAction';
 import { rowDetails, sharedDetails } from '../rowDetails';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
@@ -293,7 +294,11 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
   const card = state?.kind === 'loaded' ? state.card : null;
   const said = card ? cardMessages(card) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
-  const actions = offered(item).filter(a => !said?.has(a.message));
+  const own = offered(item).filter(a => !said?.has(a.message));
+  // A task someone may change can also have its reminders put off.
+  const change = item.entityType === 'MAINTENANCE_TASK' ? own.find(a => a.operationId === 'MAINTENANCE_TASK_UPDATE') : undefined;
+  const at = own.findIndex(a => a === change) + 1;
+  const actions = change ? [...own.slice(0, at), { ...change, id: 'snooze', label: 'Snooze a week', message: SNOOZE_TASK_MESSAGE, style: 'SECONDARY' as const }, ...own.slice(at)] : own;
   const ordered = [...actions.filter(a => a.style === 'PRIMARY'), ...actions.filter(a => a.style !== 'PRIMARY')];
   // More than three full-width buttons is a wall of them: the main one leads and the rest share lines.
   const few = ordered.length <= 3;
@@ -364,6 +369,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
 } & BlockProps) {
   const theme = useTheme();
   const sheet = useSheet();
+  const dealt = useQuickMark(props.executionId, item.id);
   const doc = document ? documentRef(item) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
@@ -390,6 +396,21 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   );
   const spoken = [title, item.description, ...details, ...(item.warnings ?? [])].filter(Boolean).join(', ');
   const main = [styles.rowMain, tall && styles.rowTall];
+  // Dealt with from this list: it stays where it was, so nothing jumps, and says so.
+  if (dealt) {
+    const text = dealt === 'done' ? 'Done' : 'Snoozed for a week';
+    return (
+      <View accessible accessibilityLabel={`${title}, ${text}`} style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
+        <View style={main}>
+          <IconTile name={dealt === 'done' ? 'check' : 'bell'} />
+          <View style={styles.rowWords}>
+            <Text numberOfLines={2} style={[styles.rowTitle, { color: theme.muted }, dealt === 'done' && styles.struck]}>{title}</Text>
+            <Text style={[styles.small, styles.bold, { color: dealt === 'done' ? theme.positive : theme.muted }]}>{text}</Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
       {opens ? (
@@ -813,6 +834,17 @@ export function EmptyStateBlock({ block, ...props }: { block: Block<'EMPTY_STATE
   );
 }
 
+function RetryCard({ busy, onRetry }: BlockProps & { onRetry?: () => void }) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Heading theme={theme}>This answer needs a refresh</Heading>
+      <Text style={[styles.body, { color: theme.muted }]}>We can’t show the saved version. Ask it again to see it with your home’s current details.</Text>
+      {onRetry ? <Btn theme={theme} kind="primary" label="Try again" disabled={busy} onPress={onRetry} /> : null}
+    </Card>
+  );
+}
+
 export function ErrorStateBlock({ block, ...props }: { block: Block<'ERROR_STATE'> } & BlockProps & { onRetry?: () => void }) {
   const theme = useTheme();
   return (
@@ -877,6 +909,25 @@ export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } 
   const theme = useTheme();
   if (block.severity === 'INFO' && !block.detail && !block.suggestions.length && !block.actions?.length) return <Note title={block.title} body={block.body} />;
   if (block.severity === 'EMERGENCY') return <EmergencyCard block={block} {...props} />;
+  const danger = /\bcall 911\b/i.test(block.body);
+  if (danger) {
+    return (
+      <View accessibilityRole="alert" style={[styles.emergency, { backgroundColor: theme.surface, borderColor: theme.critical }]}>
+        <View style={[styles.emergencyHead, { backgroundColor: theme.critical }]}>
+          <Icon name="alert" size={26} color={theme.surface} />
+          <Text accessibilityRole="header" style={[styles.leadTitle, styles.grow, { color: theme.surface }]}>{block.title}</Text>
+        </View>
+        <View style={styles.emergencyBody}>
+          <Tap accessibilityRole="button" accessibilityHint={CALL_911_HINT} onPress={call911} style={({ pressed }) => [styles.action, { backgroundColor: theme.critical, opacity: pressed ? 0.8 : 1 }]}>
+            <Text style={[styles.actionText, { color: theme.surface }]}>Call 911</Text>
+          </Tap>
+          <Prose text={block.body} color={theme.text} theme={theme} />
+          {[...block.suggestions, block.detail].filter((t): t is string => !!t).map(t => <Text key={t} style={[styles.small, { color: theme.muted }]}>{t}</Text>)}
+          <Actions actions={block.actions} {...props} />
+        </View>
+      </View>
+    );
+  }
   const accent = toneColor(theme, block.severity);
   // Advice ("Ask about…") is read; only something to ask is a button.
   const advice = block.suggestions.filter(s => /^ask\b/i.test(s));
@@ -885,11 +936,6 @@ export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } 
     <Card theme={theme} accent={accent}>
       <Heading theme={theme}>{block.title}</Heading>
       <Prose text={block.body} color={theme.text} theme={theme} />
-      {/\bcall 911\b/i.test(block.body) ? (
-        <Tap accessibilityRole="button" accessibilityHint={CALL_911_HINT} onPress={call911} style={({ pressed }) => [styles.action, { backgroundColor: theme.critical, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.actionText, { color: theme.surface }]}>Call 911</Text>
-        </Tap>
-      ) : null}
       {advice.map(s => <Text key={s} style={[styles.small, { color: theme.muted }]}>{s}</Text>)}
       {block.detail ? <Text style={[styles.small, { color: theme.muted }]}>{block.detail}</Text> : null}
       {asks.length ? (
@@ -1039,7 +1085,9 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
 
 export function BlockView({ block, panel, counted, later, said, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean; later?: boolean; said?: string[] } & BlockProps) {
   switch (block.type) {
-    case 'SUMMARY': return <SummaryBlock block={block} panel={panel} counted={counted} later={later} {...props} />;
+    // A saved answer this version can't draw: the server says when asking again would replace it ("Trying again creates…").
+    case 'SUMMARY': return block.id === 'ask-schema-fallback' && /\btrying again\b/i.test(block.body) ? <RetryCard {...props} />
+      : <SummaryBlock block={block} panel={panel} counted={counted} later={later} {...props} />;
     case 'GROUPED_LIST': return <GroupedListBlock block={block} said={said} {...props} />;
     case 'EVIDENCE': return <EvidenceBlock block={block} {...props} />;
     case 'EMPTY_STATE': return <EmptyStateBlock block={block} {...props} />;
@@ -1817,6 +1865,7 @@ const styles = StyleSheet.create({
   heading: { ...HEADING, fontSize: 18, lineHeight: 25 },
   body: { fontSize: 16, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 19 },
+  struck: { textDecorationLine: 'line-through' },
   bold: { fontWeight: '700' },
   flat: { gap: 8 },
   panel: { borderRadius: 30, padding: 20, gap: 12, overflow: 'hidden' },

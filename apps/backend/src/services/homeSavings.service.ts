@@ -31,6 +31,7 @@ import {
   round2,
   toRecord,
 } from './homeSavings/helpers';
+import { warrantyPlanName } from './homeSavings/planNames';
 import { signalService } from './signal.service';
 import { logger } from '../lib/logger';
 import { getFinancialContextDecisions } from './financialContext/context';
@@ -206,7 +207,7 @@ function effectiveAccountFacts(account: HomeSavingsAccountWithCanonical) {
     const warranty = account.warranty;
     return {
       providerName: warranty.providerName,
-      planName: warranty.category,
+      planName: warrantyPlanName(warranty.category),
       accountNumberMasked: null,
       billingCadence: HomeSavingsBillingCadence.ANNUAL,
       amount: asNumber(warranty.cost) ?? null,

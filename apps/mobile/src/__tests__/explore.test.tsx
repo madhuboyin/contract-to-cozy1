@@ -109,7 +109,9 @@ test('a list that could not be read is not shown as nothing to choose', async ()
   await screen.findByText(/couldn’t check that right now/);
   mockTargets.mockResolvedValue({ state: 'NONE_ELIGIBLE', title: 'x', explanation: 'Every area is filled in.', truncated: false, options: [] });
   await press('Try again');
-  await screen.findByText('Every area is filled in.');
+  // It says what that means, and that the appliances can still have gaps, rather than ending there.
+  await screen.findByText('Your home’s details are filled in');
+  screen.getByText(/can still be missing dates or labels/);
 });
 
 test('without the overview the shortcuts still work, and it can be tried again', async () => {

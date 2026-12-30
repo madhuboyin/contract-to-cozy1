@@ -127,3 +127,11 @@ test('the operation is fully registered: its own skill, the bridge, and the card
   const launch = capabilityCardLaunch('diy').inlineLaunch;
   assert.equal(resolveAskRoutingCascade(launch.message, { localRoutingEnabled: true }).operation.operationId, 'DIY_PROJECTS');
 });
+
+test('with no reviewed project that fits the home, the answer offers seasonal care and no list that would open empty', () => {
+  const none = diyProjectsFromView({ items: [], nextCursor: null }, 'p1', true, 0, false);
+  assert.deepEqual(none.blocks[0].actions.map((action) => action.id).filter((id) => id !== 'diy-skill-profile'), ['diy-seasonal-home-care']);
+  assert.equal(isAskActionApplicable({ action: none.blocks[0].actions[0], operationId: 'DIY_PROJECTS', propertyId: 'p1', householdRole: 'VIEWER', authoritativeSourceAvailable: true }), true);
+  const some = diyProjectsFromView({ items: [project('hall')], nextCursor: null }, 'p1', true, 1, false);
+  assert.ok(!JSON.stringify(some.blocks).includes('diy-template-browse'));
+});

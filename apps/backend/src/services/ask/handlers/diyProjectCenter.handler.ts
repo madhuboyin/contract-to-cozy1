@@ -8,7 +8,7 @@ import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { readableCode } from '../askFormatting';
 import { diyService } from '../../diy.service';
-import { DIY_TEMPLATE_BROWSE_ACTION } from '../../diy/projectGuide';
+import { DIY_SEASONAL_CARE_ACTION, DIY_TEMPLATE_BROWSE_ACTION, isPublishableTemplate } from '../../diy/projectGuide';
 import { diyProjectGuideCandidate } from '../suggestedActions/diyProjectCandidates';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 
@@ -27,7 +27,7 @@ const DIY_CATEGORY_LABELS: Record<string, string> = {
 };
 const DIY_VERDICT_LABELS: Record<string, string> = { DIY_RECOMMENDED: 'DIY Recommended', BORDERLINE: 'Borderline', HIRE_RECOMMENDED: 'Hire Recommended', HIRE_REQUIRED: 'Hire Required' };
 
-export function diyProjectsFromView(view: DiyProjectListView, propertyId: string, canChange = false, sourceTotal: number | null = null): AskOperationResult {
+export function diyProjectsFromView(view: DiyProjectListView, propertyId: string, canChange = false, sourceTotal: number | null = null, anyToStart = true): AskOperationResult {
   // The caller's own skill levels (FRD v1.344): any member may set their own profile.
   const profileAction = {
     id: DIY_PROFILE_ACTION_ID, label: 'Set my skill levels', interactionType: 'START_WORKFLOW' as const, message: DIY_PROFILE_MESSAGE,
@@ -45,6 +45,18 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
     severity: 'INFO', suggestions: [],
   };
   const items = view.items;
+  // Nothing in the reviewed catalogue fits this home: offering to show it would open an empty list.
+  if (!items.length && !anyToStart) {
+    return {
+      status: 'ANSWERED', reasonCode: 'DIY_NO_ACTIVE_PROJECTS',
+      blocks: [{
+        type: 'SUMMARY', id: 'diy-summary', title: 'No DIY projects in progress',
+        body: 'You have no DIY projects in planning or in progress, and there are no reviewed DIY projects that fit this home yet. Seasonal care is the hands-on work to start with.',
+        tone: 'DEFAULT', actions: [DIY_SEASONAL_CARE_ACTION, profileAction],
+      }, boundary],
+      suggestions: [],
+    };
+  }
   if (!items.length) {
     return {
       status: 'ANSWERED', reasonCode: 'DIY_NO_ACTIVE_PROJECTS',
@@ -106,7 +118,7 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
     type: 'GROUPED_LIST', filters: [], id: 'diy-projects', title: 'Active DIY projects', description: 'Newest first.',
     sections,
     collection: collectionDescriptor({ sourceTotal, fetchedCount: items.length, sections, nextPageAvailable: false }),
-    actions: [{ ...browseAction, style: 'SECONDARY' as const }],
+    actions: anyToStart ? [{ ...browseAction, style: 'SECONDARY' as const }] : [],
   });
   blocks.push(boundary);
   const suggestedNextActionCandidates = items
@@ -119,12 +131,14 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
 }
 
 // The framework resolves the caller's access for the operation's floor and hands it to the handler; a viewer sees the list without the note controls.
-async function diyProjectsResult(propertyId: string, role: HouseholdRole | undefined): Promise<AskOperationResult> {
-  const [view, sourceTotal] = await Promise.all([
+async function diyProjectsResult(userId: string, propertyId: string, role: HouseholdRole | undefined): Promise<AskOperationResult> {
+  const [view, sourceTotal, anyToStart] = await Promise.all([
     diyService.listProjects(propertyId, { status: DIY_ACTIVE_STATUSES }),
     diyService.countActiveProjects(propertyId),
+    // Not knowing is not the same as none: the button stays when the catalogue could not be read.
+    diyService.listStartableTemplates(propertyId, userId, { limit: 200 }).then(({ items }) => items.some(isPublishableTemplate)).catch(() => true),
   ]);
-  return diyProjectsFromView(view, propertyId, role !== undefined && role !== HouseholdRole.VIEWER, sourceTotal);
+  return diyProjectsFromView(view, propertyId, role !== undefined && role !== HouseholdRole.VIEWER, sourceTotal, anyToStart);
 }
 
-registerCapabilityHandler('diy.projects', async (envelope, deps) => diyProjectsResult(envelope.propertyId!, (await deps?.propertyAccess)?.role));
+registerCapabilityHandler('diy.projects', async (envelope, deps) => diyProjectsResult(envelope.userId, envelope.propertyId!, (await deps?.propertyAccess)?.role));
