@@ -10,7 +10,7 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'op-' + ++mockId }));
-jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
+jest.mock('../media/nativeMedia', () => ({ nativeMedia: { edit: async () => ({ uri: 'file:///page.jpg', width: 300, height: 400 }), toJpeg: async () => 'tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
 jest.mock('../ui/haptics', () => ({ haptics: { tap: () => undefined, choose: () => undefined, done: () => undefined, failed: () => undefined } }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaInsetsContext: jest.requireActual('react').createContext(null), SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('expo-document-picker', () => ({
@@ -173,6 +173,11 @@ test('a label photo is read on our server straight away, then reviewed and added
   await sheet({ presetKind: 'APPLIANCE_LABEL' });
   expect(await screen.findByText('Scan an appliance label')).toBeTruthy();
   await press('Take a photo');
+  // Nothing is saved until the photo has been seen.
+  await screen.findByText('Check your photo');
+  expect(mockApi.intake.upload).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Add a page' })).toBeNull();
+  await press('Save this photo');
   await waitFor(() => expect(mockApi.intake.step).toHaveBeenCalledTimes(1));
   expect(stepCall(0).slice(2, 4)).toEqual([{ path: 'analyze', method: 'POST' }, { kind: 'APPLIANCE_LABEL', acknowledgedProcessing: false }]);
   expect(await screen.findByText(/it is not in your inventory yet/)).toBeTruthy();

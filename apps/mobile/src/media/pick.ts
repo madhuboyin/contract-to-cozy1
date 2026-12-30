@@ -35,10 +35,10 @@ export async function pick(source: PickSource): Promise<Picked> {
   }
 }
 
-/** Up to `limit` photos at once from the library. */
+/** Up to `limit` photos at once from the library, in the order they were chosen. */
 export async function pickPhotos(limit: number): Promise<{ files: PickedFile[]; problem?: string }> {
   try {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, selectionLimit: limit });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: limit > 1, orderedSelection: limit > 1, selectionLimit: limit });
     return { files: result.canceled ? [] : result.assets.slice(0, limit).map(a => ({ uri: a.uri, mimeType: a.mimeType ?? null, name: a.fileName ?? null, size: a.fileSize ?? null })) };
   } catch {
     return { files: [], problem: FAILED.library };

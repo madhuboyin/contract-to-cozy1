@@ -3,7 +3,8 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, S
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { IntakeConfig } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
-import { pick, type Picked, type PickSource } from '../media/pick';
+import { useFilePick } from '../media/PageReview';
+import type { Picked, PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
 import { useOnline } from '../state/connection';
 import { ConnectionBanner } from '../state/ConnectionBanner';
@@ -70,14 +71,12 @@ function Note({ children, theme, tone = 'muted' }: { children: React.ReactNode; 
 function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; onFile(file: PickedFile, sensitivity: string): void; theme: Theme }) {
   const [sensitivity, setSensitivity] = useState('STANDARD');
   const [problem, setProblem] = useState<Picked | null>(null);
-  const choose = async (source: PickSource) => {
-    setProblem(null);
-    const picked = await pick(source);
-    if (picked.file) onFile(picked.file, sensitivity);
-    else if (picked.problem) setProblem(picked);
-  };
+  // A label is read from one photo; a document can be several pages.
+  const files = useFilePick({ purpose: 'save', single: labelScan, onFile: file => onFile(file, sensitivity), onProblem: setProblem });
+  const choose = (source: PickSource) => { setProblem(null); void files.choose(source); };
   return (
     <View style={styles.gap}>
+      {files.review}
       <Text style={[styles.eyebrow, { color: theme.brand }]}>{labelScan ? 'Step 1 of 2 · Photo of the label' : 'Step 1 of 3 · Choose file'}</Text>
       <Text style={[styles.body, styles.bold, { color: theme.text }]}>{labelScan ? 'Photograph the appliance’s rating plate or label.' : 'Your file is saved to Home Records first.'}</Text>
       <Note theme={theme}>{labelScan
@@ -85,7 +84,7 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
         : `Cozy won’t read it until you review the next step and approve. A warranty, receipt, insurance policy, inspection report or appliance label, up to ${formatBytes(config.maxBytes)}.`}</Note>
       {problem ? <Note theme={theme} tone="critical">{problem.problem}</Note> : null}
       {problem?.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
-      {/* Chosen before the file: picking a file saves it at once. */}
+      {/* Chosen before the file: a PDF is saved as soon as it is picked, and photos once they have been checked. */}
       <Disclosure theme={theme} title="Who can see this file" value={SENSITIVITY_CHOICES.find(c => c.value === sensitivity)?.label}>
       <View accessibilityRole="radiogroup" style={styles.gap}>
         {SENSITIVITY_CHOICES.filter(c => config.sensitivities.includes(c.value)).map(choice => (
@@ -97,7 +96,7 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
       </Disclosure>
       <View style={styles.sources}>
         {SOURCES.filter(s => !labelScan || s.source !== 'pdf').map(({ source, icon, name, label }) => (
-          <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void choose(source)}
+          <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => choose(source)}
             style={({ pressed }) => [styles.source, { backgroundColor: theme.surface, opacity: busy ? 0.5 : pressed ? 0.7 : 1 }, lift(theme)]}>
             <IconTile name={icon} />
             <Text style={[styles.sourceText, { color: theme.text }]}>{name}</Text>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { pick, type Picked, type PickSource } from '../media/pick';
+import { useFilePick } from '../media/PageReview';
+import type { Picked, PickSource } from '../media/pick';
 import { SOURCES } from '../media/sources';
 import type { PickedFile } from '../media/prepareUpload';
 import { Glass } from '../ui/Glass';
@@ -56,12 +57,8 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
   if (box.filled !== !!draft) setBox(b => ({ key: draft ? b.key : b.key + 1, filled: !!draft }));
   const canSend = !!draft.trim() && !disabled && !uploading;
 
-  const choose = async (source: PickSource) => {
-    setPicked(null);
-    const result = await pick(source);
-    if (result.file) onAttach(result.file);
-    else if (result.problem) setPicked({ ...result, source });
-  };
+  const files = useFilePick({ purpose: 'share', onFile: onAttach, onProblem: (result, source) => setPicked({ ...result, source }) });
+  const choose = (source: PickSource) => { setPicked(null); void files.choose(source); };
   const spoken = voice?.problem && voice.problem !== closedVoice ? voice.problem : null;
   const problem = picked?.problem ? { message: picked.problem, settings: picked.settings } : spoken;
   // The other ways to share a file, when the one that was tried did not open.
@@ -86,7 +83,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
       {problem ? (
         <Notice text={problem.message} onClose={() => { if (picked) setPicked(null); else setClosedVoice(spoken); }}>
           {problem.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
-          {instead.map(({ source, label }) => <Btn key={source} theme={theme} label={label} onPress={() => void choose(source)} />)}
+          {instead.map(({ source, label }) => <Btn key={source} theme={theme} label={label} onPress={() => choose(source)} />)}
         </Notice>
       ) : null}
       {uploadError ? <Notice text={uploadError} onClose={onCloseUploadError} /> : null}
@@ -101,6 +98,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
       {uploadHeld && !uploadState ? (
         <Notice text="A file you shared earlier hasn’t been confirmed yet. You can share another once that’s settled." />
       ) : null}
+      {files.review}
       <Sheet sheet={sheet} label="Add a photo or file">
         <View>
           <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>Ask about a file</Text>
@@ -109,7 +107,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
         {attachBlocked ? null : (
           <View style={styles.sources}>
             {SOURCES.map(({ source, icon, name, label }) => (
-              <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} onPress={() => sheet.close(() => void choose(source))}
+              <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} onPress={() => sheet.close(() => choose(source))}
                 style={({ pressed }) => [styles.source, { backgroundColor: theme.subtle, opacity: pressed ? 0.7 : 1 }]}>
                 <IconTile name={icon} />
                 <Text style={[styles.sourceText, { color: theme.text }]}>{name}</Text>

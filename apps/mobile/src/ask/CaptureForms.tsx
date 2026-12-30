@@ -11,7 +11,8 @@ import {
 import { DateField, dateWords, type DateGrain } from '../ui/DateField';
 import { isNews } from './answerLayout';
 import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
-import { pick, type PickSource } from '../media/pick';
+import { useFilePick } from '../media/PageReview';
+import type { PickSource } from '../media/pick';
 import { nativeMedia } from '../media/nativeMedia';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
 import { api } from '../services';
@@ -107,6 +108,7 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   const alive = useRef(true);
   const running = useRef(false);
   useEffect(() => () => { alive.current = false; }, []);
+  const files = useFilePick({ purpose: 'save', onFile: file => void send(file), onProblem: picked => { setError(picked.problem ?? null); setSettings(!!picked.settings); } });
   const plan = uploadPlan(field.inputSchema, field.label, values, current.length);
   if (!plan) return null;
   if (!propertyId) return <Text style={[styles.note, { color: theme.muted }]}>Uploading a new document is not available here.</Text>;
@@ -134,25 +136,24 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
       onBusy(false);
     }
   };
-  const choose = async (source: PickSource) => {
+  const choose = (source: PickSource) => {
     setMenu(false);
     setError(null);
     setSettings(false);
-    const picked = await pick(source);
-    if (picked.file) await send(picked.file);
-    else if (picked.problem) { setError(picked.problem); setSettings(!!picked.settings); }
+    void files.choose(source);
   };
   const blocked = disabled || uploading || Boolean(plan.blockedReason);
   return (
     <View style={styles.gap}>
+      {files.review}
       {plan.notice ? <Text style={[styles.note, { color: theme.muted }]}>{plan.notice}</Text> : null}
       {plan.blockedReason ? <Text style={[styles.note, { color: theme.muted }]}>{plan.blockedReason}</Text> : null}
       <Btn theme={theme} label={uploading ? 'Uploading…' : plan.label} disabled={blocked} onPress={() => setMenu(m => !m)} />
       {menu && !blocked ? (
         <View style={styles.options}>
-          <Choice theme={theme} label="Take a photo" selected={false} onPress={() => void choose('camera')} />
-          <Choice theme={theme} label="Choose a photo" selected={false} onPress={() => void choose('library')} />
-          <Choice theme={theme} label="Choose a PDF" selected={false} onPress={() => void choose('pdf')} />
+          <Choice theme={theme} label="Take a photo" selected={false} onPress={() => choose('camera')} />
+          <Choice theme={theme} label="Choose a photo" selected={false} onPress={() => choose('library')} />
+          <Choice theme={theme} label="Choose a PDF" selected={false} onPress={() => choose('pdf')} />
         </View>
       ) : null}
       {error ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{error}</Text> : null}

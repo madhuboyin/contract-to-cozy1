@@ -689,3 +689,20 @@ Not run: on real data, and on a phone.
 - An item outside the capital timeline is said to be so, with the full plan to open. Asking may bring an out-of-date timeline up to date, as it does when typed.
 
 Not run: on real data, and on a phone.
+
+### Preview, crop and several pages (2026-12-30)
+
+- A photo is now seen before it goes anywhere: turn, crop, undo, retake (or replace), and add pages. Before, choosing a photo saved it at once. Used wherever a
+  file is chosen: sharing in a conversation, adding to Home Records, and the upload inside a form (`useFilePick`, `src/media/PageReview.tsx`). An appliance
+  label is one photo, so it has no "Add a page". The walk-around label scan keeps its own quick camera. A PDF goes straight on; the app has no PDF viewer.
+- **Several pages become one PDF** in the app (`src/media/pdf.ts`), because the server takes one file per upload. The finished file is made before the
+  upload starts, so "Check again" and "Try again" still send the same bytes. One photo stays a JPEG. Up to 10 pages in Home Records; 5 in a conversation,
+  because the server reads only the first 5 pages of a scan there. Pages are made smaller until the file is under 10 MB.
+- **The server's safety check and photos.** `scanBufferForThreats` refuses a PDF containing the bytes `/JS`. Compressed photo data contains them by chance,
+  about once in 16 MB, so a 5 MB scan would be refused about one time in four. The app encodes such a page again. The check itself is unchanged, so a
+  scanned PDF made elsewhere can still be refused by mistake.
+- **No new native component.** It uses what the app already has, so there is no version change. It does not find a page's edges or straighten a page
+  photographed at an angle; that needs a native scanner (VisionKit, ML Kit) and a new app version.
+- An inspection report made from photographed pages has no text for the server's inspection reader, the same as any scanned PDF.
+
+Not run: on a phone. The camera, real image editing, dragging by touch and the finished PDF's upload are untested there.

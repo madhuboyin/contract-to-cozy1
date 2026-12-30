@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import fixtures from './fixtures/askResponses.json';
 
-jest.mock('../media/nativeMedia', () => ({ nativeMedia: { toJpeg: async () => 'file:///tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
+jest.mock('../media/nativeMedia', () => ({ nativeMedia: { edit: async () => ({ uri: 'file:///page.jpg', width: 300, height: 400 }), toJpeg: async () => 'file:///tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
 jest.mock('expo-document-picker', () => ({
   getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///quote.pdf', mimeType: 'application/pdf', name: 'quote.pdf', size: 2000 }] })),
 }));
@@ -107,6 +107,9 @@ test('a photo is converted, uploaded and its temporary file removed', async () =
   await fireEvent.press(screen.getByRole('radio', { name: 'Invoice' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Upload document' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Take a photo' }));
+  await screen.findByText('Check your photo');
+  expect(mockApi.homeRecords.create).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save this photo' }));
   const sent = fieldsOf(mockApi.homeRecords.create.mock.calls[0][1]);
   expect(sent.file).toEqual({ uri: 'file:///tmp.jpg', name: 'p.jpg', type: 'image/jpeg' });
   expect(sent.recordType).toBe('INVOICE');
