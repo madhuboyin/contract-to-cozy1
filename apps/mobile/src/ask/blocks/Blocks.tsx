@@ -9,10 +9,12 @@ import {
 import { api } from '../../services';
 import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
+import { Bone, Skeleton } from '../../ui/Skeleton';
 import { Btn } from '../Interactions';
 import { RoomContents } from '../RoomContents';
-import { RoomStatuses, roomStatusWords, useRoomStatus } from '../RoomStatus';
-import type { RoomTaskStatus } from '../../api/endpoints';
+import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
+import { filtersHere, isInstant, type InstantFilter } from '../instantFilters';
+import type { OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
@@ -407,12 +409,12 @@ function FirstUp({ item, ...props }: { item: GroupedListItem } & BlockProps) {
 }
 
 /** The room's own tasks, and the way to the list where they can be done or moved. */
-function RoomTasks({ status, busy, onOpen }: { status: RoomTaskStatus; busy?: boolean; onOpen(): void }) {
+function RoomTasks({ status, title = 'To do here', busy, onOpen }: { status: OpenTaskStatus; title?: string; busy?: boolean; onOpen(): void }) {
   const theme = useTheme();
   const shown = status.tasks.slice(0, 5);
   return (
     <View style={styles.roomTasks}>
-      <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>To do here</Text>
+      {title ? <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>{title}</Text> : null}
       {shown.map(task => (
         <View key={task.id} accessible>
           <Text style={[styles.body, styles.bold, { color: theme.text }]}>{task.title}</Text>
@@ -449,7 +451,7 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
       </Tap>
       {opens ? (
         <ItemSheet item={item} sheet={sheet} {...props}>
-          {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: 'Show all open maintenance tasks', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
+          {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: OPEN_MAINTENANCE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
           {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} /> : null}
           {/* Someone who can only look is offered no actions here, and no scan either. */}
           {isRoom && openWalk && item.actions?.length ? <Btn theme={theme} label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} /> : null}
@@ -459,9 +461,42 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   );
 }
 
-function RoomGrid({ stacked, children }: { stacked: boolean; children: ReactNode }) {
+const OPEN_MAINTENANCE = 'Show all open maintenance tasks';
+
+/** What is due that belongs to no room, so the rooms never look like the whole picture. Its place is held while that is read, and given up when there is none. */
+function WholeHomeTile(props: BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const { status, pending } = useWholeHome();
+  const due = roomStatusWords(status ?? undefined);
+  if (pending) return <View style={[styles.wholeHome, { backgroundColor: theme.surface }, lift(theme)]}><Skeleton label="Checking tasks for the whole home"><Bone width="42%" height={20} /><Bone width="60%" /></Skeleton></View>;
+  if (!status || !due) return null;
+  return (
+    <>
+      <Tap accessibilityRole="button" accessibilityLabel={`Whole home, tasks not in any room, ${due.text}`} accessibilityHint="Shows these tasks" onPress={sheet.open}
+        style={({ pressed }) => [styles.wholeHome, styles.wholeHomeRow, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
+        <View style={styles.sheetArt}><RoomArt name="Whole home" height={64} width={82} /></View>
+        <View style={styles.shrink}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>Whole home</Text>
+          <Text style={[styles.small, { color: theme.muted }]}>Tasks not in any room</Text>
+          <Text style={[styles.small, styles.bold, { color: due.tone === 'DEFAULT' ? theme.muted : toneColor(theme, due.tone) }]}>{due.text}</Text>
+        </View>
+      </Tap>
+      <Sheet sheet={sheet} label="Whole home">
+        <View style={styles.sheetHead}>
+          <View style={styles.sheetArt}><RoomArt name="Whole home" height={60} width={76} /></View>
+          <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>Whole home</Text>
+        </View>
+        {status.tasks.length ? null : <Text style={[styles.body, { color: theme.text }]}>{status.later} {status.later === 1 ? 'task is' : 'tasks are'} due later. Nothing is due in the next 30 days.</Text>}
+        <RoomTasks status={status} title={status.tasks.length ? 'Not in any room' : ''} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: OPEN_MAINTENANCE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} />
+      </Sheet>
+    </>
+  );
+}
+
+function RoomGrid({ stacked, lead, children }: { stacked: boolean; lead?: ReactNode; children: ReactNode }) {
   const home = useUploadHome();
-  const tiles = <View style={[styles.tiles, stacked && styles.tilesStacked]}>{children}</View>;
+  const tiles = <View style={styles.roomSet}>{home ? lead : null}<View style={[styles.tiles, stacked && styles.tilesStacked]}>{children}</View></View>;
   return home ? <RoomStatuses propertyId={home}>{tiles}</RoomStatuses> : tiles;
 }
 
@@ -538,24 +573,34 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const { narrow, order } = splitChips(block.filters ?? []);
   const off = !!props.busy || props.pendingUnsupported;
   const refine = (message: string) => props.onAsk({ message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } });
-  const firstUp = lead && offered(lead).length ? lead : undefined;
+  // Overdue and Due soon only hide sections already here, so they answer at once; the other filters need the server.
+  const instant = filtersHere(block);
+  const [picked, setPicked] = useState<InstantFilter>('all');
+  const view = instant ? picked : 'all';
+  const visible = view === 'all' ? block.sections : block.sections.filter(s => s.id === view);
+  const firstUp = lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
   return (
     <View style={styles.list}>
-      {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
       {narrow.length ? (
         <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {narrow.map(filter => {
-            const still = filter.active || off;
+            const here = instant && isInstant(filter.id) ? filter.id : null;
+            const active = here ? here === view : filter.active;
+            const still = active || (!here && off);
+            const count = here ? instant![here] : null;
             return (
-              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.active, disabled: still }} disabled={still}
-                onPress={() => refine(filter.message)}
-                style={[styles.filter, { backgroundColor: filter.active ? theme.brand : theme.subtle }]}>
-                <Text style={[styles.filterText, { color: filter.active ? theme.brandText : theme.text }]}>{filter.label}</Text>
+              <Pressable key={filter.id} onLayout={filter.active ? show : undefined} accessibilityRole="button" accessibilityLabel={count === null ? filter.label : `${filter.label}, ${count}`} accessibilityState={{ selected: active, disabled: still }} disabled={still}
+                onPress={() => { if (here) { haptics.choose(); setPicked(here); } else refine(filter.message); }}
+                style={[styles.filter, styles.inline, { backgroundColor: active ? theme.brand : theme.subtle }]}>
+                <Text style={[styles.filterText, { color: active ? theme.brandText : theme.text }]}>{filter.label}</Text>
+                {count === null ? null : <Text style={[styles.filterText, styles.count, { color: active ? theme.brandText : theme.muted }]}>{count}</Text>}
               </Pressable>
             );
           })}
         </ScrollView>
       ) : null}
+      {/* Under the filters, so choosing one never moves them from under the finger. */}
+      {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
       <View style={styles.listHead}>
         <View style={styles.headRow}>
           <View style={styles.shrink}><Heading theme={theme}>{block.title}</Heading></View>
@@ -564,8 +609,13 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         {/* One section is the list: its name reads as the heading's own second line. */}
         {single && !repeats && !rooms && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
         {about ? <Text style={[styles.small, { color: theme.muted }]}>{about}</Text> : null}
+        {view === 'all' ? null : (
+          <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>
+            {instant![view] ? `Showing ${instant![view]} of ${instant!.all}.` : view === 'overdue' ? 'Nothing in this list is overdue.' : 'Nothing in this list is due in the next 30 days.'} Your next question still covers the full list.
+          </Text>
+        )}
       </View>
-      {block.sections.map(section => {
+      {visible.map(section => {
         const rows = section.items.filter(item => item !== firstUp);
         const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
         const open = expanded[section.id] ?? false;
@@ -582,7 +632,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
             {section.caption ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
             {rooms ? (
               // One column once the text is large enough that two would cut names short.
-              <RoomGrid stacked={fontScale > 1.4}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</RoomGrid>
+              <RoomGrid stacked={fontScale > 1.4} lead={/empty|fewest/i.test(block.title) ? null : <WholeHomeTile {...props} />}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</RoomGrid>
             ) : isFacts(rows) ? (
               <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
                 {items.map((item, i) => (
@@ -1636,6 +1686,9 @@ const styles = StyleSheet.create({
   filters: { gap: 8, paddingHorizontal: 16 },
   rows: { borderRadius: 26, paddingHorizontal: 16, paddingVertical: 2 },
   roomTasks: { gap: 12, marginBottom: 6 },
+  roomSet: { gap: 12 },
+  wholeHome: { borderRadius: 28, padding: 14, minHeight: 92, justifyContent: 'center' },
+  wholeHomeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tilesStacked: { flexDirection: 'column', flexWrap: 'nowrap' },
   tile: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', borderRadius: 28 },

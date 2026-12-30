@@ -7,6 +7,10 @@ type Colors = Theme['scene'];
 type Art = { match: RegExp; tint: number; draw(c: Colors): ReactNode };
 
 const ART: Art[] = [
+  { match: /^whole home$/, tint: 5, draw: c => <>
+    <Path d="M0 84V72c40-10 100-10 142 0v12z" fill={c.nearHill} /><Rect x={88} y={18} width={9} height={24} fill={c.wallShade} />
+    <Path d="M38 42h66v36H38z" fill={c.wall} /><Path d="M28 46L71 12l43 34-5 6-38-30-38 30z" fill={c.roof} />
+    <Path d="M64 78V60a7 7 0 0 1 14 0v18z" fill={c.door} /><Rect x={45} y={53} width={13} height={12} rx={2} fill={c.window} /><Rect x={84} y={53} width={13} height={12} rx={2} fill={c.window} /></> },
   { match: /kitchen|pantry/, tint: 1, draw: c => <>
     <Rect x={16} y={14} width={30} height={66} rx={3} fill={c.wall} /><Path d="M16 40h30M40 24v8M40 48v10" stroke={c.wallShade} strokeWidth={3} />
     <Rect x={52} y={48} width={78} height={32} fill={c.roof} /><Rect x={50} y={44} width={82} height={6} rx={2} fill={c.wall} />

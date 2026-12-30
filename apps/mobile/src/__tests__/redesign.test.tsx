@@ -121,6 +121,54 @@ describe('the home screen', () => {
   });
 });
 
+describe('filters of the maintenance list', () => {
+  const task = (title: string) => ({ id: title, title, description: null, status: 'PENDING', meta: [], href: null, entityType: 'MAINTENANCE_TASK', actions: [{ id: 'complete', label: 'Complete', message: 'Complete', interactionType: 'MUTATE_RECORD', operationId: 'X' }, { id: 'r', label: 'Reschedule', message: 'r', interactionType: 'MUTATE_RECORD', operationId: 'Y' }] });
+  const chip = (id: string, label: string, active = false) => ({ id, label, message: `ask ${id}`, active });
+  const sections = [{ id: 'overdue', title: 'Overdue', count: 2, items: [task('Gutters'), task('Smoke alarms')] }, { id: 'due-soon', title: 'Due in the next 30 days', count: 60, items: [task('Furnace filter')] }, { id: 'later', title: 'Later', count: 1, items: [task('Deck')] }];
+  const show = async (over: object = {}) => {
+    const onAsk = jest.fn();
+    await render(<BlockView {...blockProps} onAsk={onAsk} block={{ type: 'GROUPED_LIST', id: 'maintenance-groups', title: 'Maintenance record', actions: [], sections, filters: [chip('all', 'All open', true), chip('overdue', 'Overdue'), chip('due-soon', 'Due soon'), chip('urgent', 'Urgent')], ...over }} />);
+    return onAsk;
+  };
+
+  test('Overdue and Due soon answer on the screen, with their full counts, and say the next question is not narrowed', async () => {
+    const onAsk = await show();
+    await press('Due soon, 60');
+    expect(screen.getByText('Furnace filter')).toBeTruthy();
+    expect(screen.queryByText('Deck')).toBeNull();
+    expect(screen.queryByText('Gutters')).toBeNull();
+    expect(screen.getByText('59 more not shown here')).toBeTruthy();
+    expect(screen.getByText('Showing 60 of 63. Your next question still covers the full list.')).toBeTruthy();
+    await press('Overdue, 2');
+    expect(screen.getByText('Gutters')).toBeTruthy();
+    expect(screen.getByText('Smoke alarms')).toBeTruthy();
+    expect(screen.queryByText('Furnace filter')).toBeNull();
+    await press('All open, 63');
+    expect(screen.getByText('Deck')).toBeTruthy();
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  test('a filter with nothing in it says so', async () => {
+    await show({ sections: sections.slice(1) });
+    await press('Overdue, 0');
+    expect(screen.getByText('Nothing in this list is overdue. Your next question still covers the full list.')).toBeTruthy();
+  });
+
+  test('anything the screen does not hold is asked of the server', async () => {
+    const onAsk = await show();
+    await press('Urgent');
+    expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'ask urgent' }));
+    await screen.unmount();
+    const narrowed = await show({ sections: [sections[0]], filters: [chip('all', 'All open'), chip('overdue', 'Overdue', true), chip('due-soon', 'Due soon')] });
+    await press('Due soon');
+    expect(narrowed).toHaveBeenCalledWith(expect.objectContaining({ message: 'ask due-soon' }));
+    await screen.unmount();
+    const dated = await show({ sections: [{ ...sections[1], id: 'due', title: 'Due this month' }] });
+    await press('Overdue');
+    expect(dated).toHaveBeenCalledWith(expect.objectContaining({ message: 'ask overdue' }));
+  });
+});
+
 describe('the one thing to continue', () => {
   const moment = { kind: 'PROJECT', id: 'pr1', title: 'Kitchen remodel', stage: 'IN_PROGRESS', context: null, blocker: null, nextMilestone: 'Cabinets delivered', href: '/dashboard/x' };
   const decision = { decisionThreadId: 'd1', title: 'Repair or replace the furnace' };
@@ -237,6 +285,26 @@ describe('a room', () => {
     expect(screen.getByText('Was due Dec 1, 2026')).toBeTruthy();
     await press('Open maintenance list');
     await waitFor(() => expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'Show all open maintenance tasks' })));
+  });
+
+  test('work that is in no room has its own place beside the rooms, never one that reads as all clear', async () => {
+    mockStatus.mockResolvedValue({ rooms: [], wholeHome: { overdue: 2, dueSoon: 0, noDate: 0, later: 1, tasks: [{ id: 't', title: 'Clean the gutters', state: 'OVERDUE', timing: 'Was due Nov 1, 2026' }] } });
+    const onAsk = jest.fn();
+    const view = await show(room, onAsk);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Whole home, tasks not in any room, 2 overdue' })).toBeTruthy());
+    await press('Whole home, tasks not in any room, 2 overdue');
+    expect(screen.getByText('Clean the gutters')).toBeTruthy();
+    await press('Open maintenance list');
+    await waitFor(() => expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'Show all open maintenance tasks' })));
+    await view.unmount();
+    // None, an older server, or a failed read: no tile at all.
+    for (const answer of [Promise.resolve({ rooms: [], wholeHome: null }), Promise.resolve({ rooms: [] }), Promise.reject(new Error('x'))]) {
+      mockStatus.mockReset().mockReturnValue(answer);
+      const next = await show();
+      await waitFor(() => expect(screen.queryByLabelText('Checking tasks for the whole home')).toBeNull());
+      expect(screen.queryByText('Whole home')).toBeNull();
+      await next.unmount();
+    }
   });
 
   test('never reads as all clear when nothing is linked to it or its tasks could not be read', async () => {

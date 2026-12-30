@@ -617,3 +617,17 @@ The screen before the first question now changes with the home, and offers one t
 - An app on an older server gets no waiting labels and is otherwise unchanged.
 
 Not run: the new query against a real database, and the screens on a phone.
+
+### "Whole home" and instant filters (2026-12-29)
+
+- **Whole home.** `GET /api/properties/:propertyId/inventory/room-task-status` now also returns `wholeHome`: open tasks that name no room and are not
+  for an item in a room (most seasonal ones). Every open task is counted once, in one room or here. The rooms answer shows it as a tile above the
+  rooms, with its tasks and the way to the maintenance list. There is no tile when there are no such tasks, the read failed or the server is older:
+  it never stands for "all clear". It is not added to answers about empty rooms or the rooms with the fewest items.
+- **Instant filters (`src/ask/instantFilters.ts`).** In the unfiltered maintenance list, "Overdue" and "Due soon" show or hide sections already on
+  the screen, with counts, and work offline. The server builds those two views from the same boundaries. Urgent, Completed, and every filter of a list
+  already narrowed by status or date still ask the server.
+- **Known limit.** The server is not told about an instant filter, so a follow-up question covers the full list; the screen says so while one is on.
+- The filters now sit above the "First up" card, so choosing one does not move them.
+
+Not run: the server change on real data, and the screens on a phone.
