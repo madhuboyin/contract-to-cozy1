@@ -631,3 +631,21 @@ Not run: the new query against a real database, and the screens on a phone.
 - The filters now sit above the "First up" card, so choosing one does not move them.
 
 Not run: the server change on real data, and the screens on a phone.
+
+### One card for an appliance (2026-12-29)
+
+- **What it is.** Any recorded item (appliance, system or other) opens one card from an answer's list, or from its room's sheet with a way back to
+  the room. In order: open recalls, age against its expected life with the last saved repair-or-replace answer, warranties, open tasks, history,
+  documents (opened in place), details and what is not recorded. App: `src/ask/ItemCard.tsx`.
+- **Server.** `GET /api/properties/:propertyId/inventory/items/:itemId/card` (`itemCard.service.ts`), read-only, for anyone with access to the home. It
+  reuses the rules other answers use: `warrantyStatus`, the room tile's task boundaries, `readItemLifecycle`, `inventoryMissingFacts`, role-aware linked
+  records. Private history of other people is left out. No existing route or answer changed.
+- **Honest gaps.** Each part is read on its own. One that fails is `null` and the card says it could not be read, never "none". Age needs a purchase date
+  (never the install date); an end of life recorded on the item wins over the usual one. Dates recorded to a month or year are shown that way.
+- **Advice.** The card shows only this person's saved answer that still matches the item's facts, and computes nothing. Heating and cooling items have
+  their own decision, so no general advice is shown for them.
+- **Buttons** ask in the conversation: review the recall, repair or replace, add its warranty, documents, edit details. Changes still go through Ask's own
+  review. Viewers are offered no changes. A row's button for the same thing is not repeated.
+- **Older server.** The sheet stays as it was. A list to choose from still chooses.
+
+Not run: the server route on real data, and the card on a phone.

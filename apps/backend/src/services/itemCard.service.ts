@@ -1,0 +1,163 @@
+// One recorded item (an appliance, a system, any inventory item) with everything the home record knows about it, for the mobile app's card.
+// Read-only: it computes no advice and writes nothing. Each part is read on its own, so one that fails is `null` ("could not be read") and
+// never looks like "none recorded".
+import type { HouseholdRole } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import { logger } from '../lib/logger';
+import { APIError } from '../middleware/error.middleware';
+import { INVENTORY_EDIT_MESSAGE, inventoryCategoryLabel, inventoryMissingFacts } from './ask/handlers/inventory.handler';
+import { WARRANTY_ADD_MESSAGE } from './ask/handlers/homeRecordWrites.handler';
+import { warrantyStatus, type WarrantyRecord, type WarrantyStatusKey } from './ask/handlers/warranties.handler';
+import { ITEM_DOCUMENTS_MESSAGE } from './ask/support/roomDetailCommand';
+import { safeTimezone } from './ask/support/propertyContext';
+import { warrantyName } from './ask/support/warrantyName';
+import { linkedRecordsByEntity } from './entityLinkedRecords.service';
+import { readItemLifecycle } from './itemLifecycle';
+import { isGenericApplianceRepairReplaceEligible } from './repairReplaceEligibility';
+import { visibleInventoryItemWhere } from './riskAssetApplicability';
+import { homeDate, openTaskStatus, type OpenTaskStatus } from './roomTaskStatus.service';
+
+/** A question or change Ask already handles, about this item. The app sends it as it is. */
+export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM'; entityId?: string }
+
+export interface ItemCard {
+  id: string;
+  name: string;
+  /** "Appliance", "Kitchen": what it is and where. */
+  about: string[];
+  facts: Array<{ label: string; value: string }>;
+  /** Details the record does not have yet. */
+  missing: string[];
+  /** `share`: how much of its expected life has gone, 0 to 1. */
+  life: { text: string; past: boolean; share: number | null } | null;
+  recalls: Array<{ id: string; title: string; hazard: string | null; confirmed: boolean }> | null;
+  warranties: Array<{ id: string; name: string; status: WarrantyStatusKey; timing: string }> | null;
+  /** The person chose not to track cover for this item. */
+  coverNotNeeded: boolean;
+  tasks: OpenTaskStatus | null;
+  history: { items: Array<{ id: string; title: string; date: string; repair: boolean }>; more: number } | null;
+  documents: Array<{ kind: 'record' | 'legacy'; id: string; title: string }> | null;
+  advice: { verdict: string; summary: string | null; asOf: string } | null;
+  asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
+}
+
+const HISTORY_SHOWN = 5;
+const VERDICTS: Record<string, string> = {
+  REPLACE_NOW: 'Replace it now', REPLACE_SOON: 'Plan to replace it soon', REPAIR_AND_MONITOR: 'Repair it and keep an eye on it', REPAIR_ONLY: 'Repair it',
+};
+/** Best cover first: one that is in force says more than one that ended. */
+const COVER_ORDER: WarrantyStatusKey[] = ['ACTIVE', 'EXPIRING', 'STARTS_LATER', 'NEEDS_REVIEW', 'EXPIRED'];
+
+export function warrantyTiming(status: WarrantyStatusKey, record: Pick<WarrantyRecord, 'startDate' | 'expiryDate'>, timeZone: string): string {
+  if (status === 'NEEDS_REVIEW') return 'Its dates need a look';
+  if (status === 'STARTS_LATER') return `Starts ${homeDate(record.startDate, timeZone)}`;
+  return `${status === 'EXPIRED' ? 'Ended' : 'Until'} ${homeDate(record.expiryDate, timeZone)}`;
+}
+
+/** A date recorded only to the month or year is never shown as a day. */
+function recordedDate(value: Date | null, precision: string | null, timeZone: string): string | null {
+  if (!value) return null;
+  if (precision === 'YEAR') return String(value.getUTCFullYear());
+  if (precision === 'MONTH') return new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(value);
+  if (precision && precision !== 'EXACT_DATE') return `About ${value.getUTCFullYear()}`;
+  return homeDate(value, timeZone);
+}
+
+/**
+ * Its age, from the purchase date, against the end of life recorded for it, or else the expected life every other surface uses. The recorded
+ * date wins because Ask's inventory rows already say "Past expected life" from it.
+ */
+export function lifeOf(item: Parameters<typeof readItemLifecycle>[0] & { expectedExpiryDate?: Date | null }, now: Date, timeZone: string): ItemCard['life'] {
+  const life = readItemLifecycle(item, now);
+  const end = item.expectedExpiryDate ?? null;
+  const past = end ? end < now : life?.stage === 'PAST_EXPECTED_LIFE';
+  const until = end && (past ? `Past its expected life (${homeDate(end, timeZone)}).` : `Expected to last until about ${homeDate(end, timeZone)}.`);
+  if (!life) return until ? { text: until, past, share: null } : null;
+  const years = Math.floor(life.ageYears);
+  const age = years < 1 ? 'Less than a year old' : `About ${years} ${years === 1 ? 'year' : 'years'} old`;
+  const span = end ? end.getTime() - life.start.getTime() : 0;
+  const share = past ? 1 : span > 0 ? (now.getTime() - life.start.getTime()) / span : life.ageYears / life.lifeYears;
+  return { text: `${age}. ${until ?? `This kind usually lasts about ${life.lifeYears} years.`}`, past, share: Math.min(1, share) };
+}
+
+export async function getItemCard(userId: string, propertyId: string, itemId: string, role: HouseholdRole, now = new Date()): Promise<ItemCard> {
+  const item = await prisma.inventoryItem.findFirst({
+    where: { AND: [{ id: itemId, propertyId }, visibleInventoryItemWhere()] },
+    select: {
+      id: true, name: true, assetType: true, category: true, condition: true, brand: true, manufacturer: true, model: true, modelNumber: true, serialNo: true, serialNumber: true,
+      installedOn: true, installedOnPrecision: true, purchasedOn: true, purchasedOnPrecision: true, lastServicedOn: true, expectedExpiryDate: true, insurancePolicyId: true,
+      coverageNotRequired: true, coverageEvidenceStatus: true, room: { select: { name: true } }, property: { select: { timezone: true } },
+      documents: { select: { id: true, name: true }, orderBy: { createdAt: 'desc' } },
+    },
+  });
+  if (!item) throw new APIError('Inventory item not found', 404, 'ITEM_NOT_FOUND');
+  const timeZone = safeTimezone(item.property.timezone);
+  const about = { propertyId, inventoryItemId: itemId };
+  const part = <T>(name: string, read: Promise<T>): Promise<T | null> =>
+    read.catch((error: unknown) => { logger.warn({ error, propertyId, itemId, part: name }, '[item-card] a part could not be read'); return null; });
+
+  const [recalls, warrantyRows, tasks, events, linked, analysis] = await Promise.all([
+    part('recalls', prisma.recallMatch.findMany({
+      where: { ...about, status: { in: ['OPEN', 'NEEDS_CONFIRMATION'] }, recall: { status: 'ACTIVE' } },
+      select: { id: true, status: true, recall: { select: { title: true, hazard: true } } }, orderBy: { createdAt: 'desc' },
+    })),
+    // Its own warranties, and a whole-home plan marked as covering it.
+    part('warranties', prisma.warranty.findMany({
+      where: { propertyId, OR: [{ inventoryItemId: itemId }, { applicabilities: { some: { inventoryItemId: itemId, status: 'COVERED' } } }] },
+    })),
+    part('tasks', prisma.propertyMaintenanceTask.findMany({ where: { ...about, status: { notIn: ['COMPLETED', 'CANCELLED'] } }, select: { id: true, title: true, nextDueDate: true } })),
+    part('history', prisma.homeEvent.findMany({
+      where: { ...about, isCurrent: true, deletedAt: null, OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: userId }] },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }], select: { id: true, type: true, title: true, occurredAt: true, datePrecision: true },
+    })),
+    part('documents', linkedRecordsByEntity({ propertyId, entityType: 'INVENTORY_ITEM', entityIds: [itemId], role }).then((byItem) => byItem.get(itemId) ?? [])),
+    // The last saved answer that still matches the item's facts, for the person whose analysis it is (as replaceRepairAnalysis.getLatestForItem).
+    // Heating and cooling have their own decision, so a general analysis of one is never shown as advice.
+    part('advice', item.category === 'HVAC' ? Promise.resolve(null) : prisma.replaceRepairAnalysis.findFirst({
+      where: { ...about, currentMarker: 'CURRENT', status: 'READY', homeownerProfile: { userId } }, orderBy: { computedAt: 'desc' },
+      select: { verdict: true, summary: true, computedAt: true },
+    })),
+  ]);
+
+  const warranties = warrantyRows?.map((row) => ({ row, status: warrantyStatus(row as unknown as WarrantyRecord, propertyId, now).key }))
+    .sort((a, b) => COVER_ORDER.indexOf(a.status) - COVER_ORDER.indexOf(b.status) || b.row.expiryDate.getTime() - a.row.expiryDate.getTime())
+    .map(({ row, status }) => ({ id: row.id, name: warrantyName(row.providerName), status, timing: warrantyTiming(status, row, timeZone) })) ?? null;
+  const canEdit = role !== 'VIEWER';
+  const self = { entityType: 'INVENTORY_ITEM' as const, entityId: itemId };
+  const fact = (label: string, value: string | null | undefined) => (value?.trim() ? [{ label, value: value.trim() }] : []);
+  // A part that could not be read is not reported as missing.
+  const missing = inventoryMissingFacts({
+    ...item, homeRecordLinks: linked ?? ['unread'], linkedWarranties: warranties ?? ['unread'],
+  });
+  return {
+    id: item.id, name: item.name, about: [inventoryCategoryLabel(item.category), item.room?.name].filter((v): v is string => Boolean(v)),
+    facts: [
+      ...fact('Brand', item.brand ?? item.manufacturer), ...fact('Model', item.model ?? item.modelNumber), ...fact('Serial number', item.serialNo ?? item.serialNumber),
+      ...fact('Purchased', recordedDate(item.purchasedOn, item.purchasedOnPrecision, timeZone)), ...fact('Installed', recordedDate(item.installedOn, item.installedOnPrecision, timeZone)),
+      ...fact('Last serviced', item.lastServicedOn ? homeDate(item.lastServicedOn, timeZone) : null),
+      ...fact('Condition', item.condition === 'UNKNOWN' ? null : item.condition[0] + item.condition.slice(1).toLowerCase().replace(/_/g, ' ')),
+    ],
+    missing, life: lifeOf(item, now, timeZone),
+    recalls: recalls?.map((match) => ({ id: match.id, title: match.recall.title, hazard: match.recall.hazard, confirmed: match.status === 'OPEN' })) ?? null,
+    warranties, coverNotNeeded: item.coverageNotRequired,
+    tasks: tasks && openTaskStatus(tasks, now, timeZone),
+    history: events && {
+      items: events.slice(0, HISTORY_SHOWN).map((event) => ({ id: event.id, title: event.title, date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR' })),
+      more: Math.max(0, events.length - HISTORY_SHOWN),
+    },
+    documents: linked && [
+      ...linked.map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),
+      ...item.documents.map((document) => ({ kind: 'legacy' as const, id: document.id, title: document.name })),
+    ],
+    advice: analysis && { verdict: VERDICTS[analysis.verdict], summary: analysis.summary, asOf: homeDate(analysis.computedAt, timeZone) },
+    asks: {
+      recall: recalls?.length ? { label: 'Review the recall', message: 'Show my open recall matches', operationId: 'RECALL_REVIEW' } : null,
+      warranty: canEdit && warranties?.length === 0 && !item.coverageNotRequired
+        ? { label: 'Add its warranty', message: WARRANTY_ADD_MESSAGE, operationId: 'CAPTURE_WARRANTY_CONFIRM', ...self } : null,
+      repairOrReplace: item.category === 'HVAC' || isGenericApplianceRepairReplaceEligible(item)
+        ? { label: 'Should I repair or replace it?', message: `Should I repair or replace ${item.name}?`, operationId: 'REPLACEMENT_GUIDANCE', ...self } : null,
+      edit: canEdit ? { label: 'Edit details', message: INVENTORY_EDIT_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', ...self } : null,
+      documents: canEdit ? { label: 'Add or remove documents', message: ITEM_DOCUMENTS_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', ...self } : null,
+    },
+  };
+}

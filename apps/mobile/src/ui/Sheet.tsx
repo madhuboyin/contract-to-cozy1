@@ -20,7 +20,11 @@ export function useSheet() {
 }
 
 /** A card that rises from the bottom. Closed by its grabber, a tap outside, a swipe down, Android back or VoiceOver's escape. */
-export function Sheet({ sheet, label, children }: { sheet: ReturnType<typeof useSheet>; label: string; children: ReactNode }) {
+export function Sheet({ sheet, label, page, children }: {
+  sheet: ReturnType<typeof useSheet>; label: string; children: ReactNode;
+  /** Which of the sheet's own screens is showing: another one starts at its top. */
+  page?: string;
+}) {
   const theme = useTheme();
   const insets = useInsets();
   const reduced = useReducedMotion();
@@ -82,7 +86,7 @@ export function Sheet({ sheet, label, children }: { sheet: ReturnType<typeof use
               <View style={[styles.grabber, { backgroundColor: theme.control }]} />
             </Pressable>
           </View>
-          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
+          <ScrollView key={page} bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
         </Animated.View>
       </View>
     </Modal>

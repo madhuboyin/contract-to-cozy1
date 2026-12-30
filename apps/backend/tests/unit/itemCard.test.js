@@ -1,0 +1,116 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+require('ts-node/register');
+const { prisma } = require('../../src/lib/prisma.ts');
+const { getItemCard, lifeOf, warrantyTiming } = require('../../src/services/itemCard.service.ts');
+const { propertyAuthMiddleware } = require('../../src/middleware/propertyAuth.middleware.ts');
+const { authenticate } = require('../../src/middleware/auth.middleware.ts');
+const router = require('../../src/routes/roomInsights.routes.ts').default;
+
+const now = new Date('2026-12-29T15:00:00.000Z');
+const at = (text) => new Date(`${text}T00:00:00.000Z`);
+const baseItem = {
+  id: 'i1', name: 'Dishwasher', assetType: null, category: 'APPLIANCE', condition: 'FAIR', brand: 'Bosch', manufacturer: null, model: null, modelNumber: 'SHP78', serialNo: null, serialNumber: null,
+  installedOn: at('2017-01-01'), installedOnPrecision: 'YEAR', purchasedOn: at('2017-03-04'), purchasedOnPrecision: 'EXACT_DATE', lastServicedOn: null, expectedExpiryDate: null, insurancePolicyId: null,
+  coverageNotRequired: false, coverageEvidenceStatus: 'UNKNOWN', room: { name: 'Kitchen' }, property: { timezone: 'America/Chicago' }, documents: [{ id: 'd1', name: 'receipt.jpg' }],
+};
+const warranty = (id, start, end) => ({ id, propertyId: 'p1', providerName: id, category: 'APPLIANCE', coverageDetails: null, startDate: at(start), expiryDate: at(end), updatedAt: now });
+
+/** Replaces the reads for one test; every call is kept. Any write would hit the real client and fail. */
+function withReads(t, over = {}) {
+  const calls = {};
+  const reads = { 'inventoryItem.findFirst': baseItem, 'recallMatch.findMany': [], 'warranty.findMany': [], 'propertyMaintenanceTask.findMany': [], 'homeEvent.findMany': [], 'propertyRecordLink.findMany': [], 'replaceRepairAnalysis.findFirst': null, ...over };
+  for (const [name, value] of Object.entries(reads)) {
+    const [model, method] = name.split('.');
+    const original = prisma[model][method];
+    prisma[model][method] = async (args) => { calls[name] = args; if (value instanceof Error) throw value; return value; };
+    t.after(() => { prisma[model][method] = original; });
+  }
+  return calls;
+}
+
+test('gathers one item: cover in force first, dates only as exact as recorded, tasks and history in plain words', async (t) => {
+  withReads(t, {
+    'warranty.findMany': [warranty('Old', '2017-03-04', '2019-03-04'), warranty('Shield', '2026-01-01', '2028-01-01')],
+    'propertyMaintenanceTask.findMany': [{ id: 't', title: 'Clean the filter', nextDueDate: at('2026-12-01') }],
+    'homeEvent.findMany': Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, type: i ? 'MAINTENANCE' : 'REPAIR', title: `Event ${i}`, occurredAt: at('2025-08-01'), datePrecision: 'MONTH' })),
+    'recallMatch.findMany': [{ id: 'r', status: 'NEEDS_CONFIRMATION', recall: { title: 'Cord', hazard: 'Fire' } }],
+    'replaceRepairAnalysis.findFirst': { verdict: 'REPLACE_SOON', summary: 'Near the end.', computedAt: at('2026-12-03') },
+  });
+  const card = await getItemCard('u1', 'p1', 'i1', 'OWNER', now);
+  assert.deepEqual(card.about, ['Appliance', 'Kitchen']);
+  assert.deepEqual(Object.fromEntries(card.facts.map((f) => [f.label, f.value])), { Brand: 'Bosch', Model: 'SHP78', Purchased: 'Mar 4, 2017', Installed: '2017', Condition: 'Fair' });
+  assert.deepEqual(card.warranties.map((w) => [w.status, w.timing]), [['ACTIVE', 'Until Jan 1, 2028'], ['EXPIRED', 'Ended Mar 4, 2019']]);
+  assert.deepEqual(card.tasks.tasks.map((x) => x.timing), ['Was due Dec 1, 2026']);
+  assert.deepEqual([card.history.items.length, card.history.more, card.history.items[0]], [5, 2, { id: 'h0', title: 'Event 0', date: 'Aug 2025', repair: true }]);
+  assert.deepEqual(card.recalls, [{ id: 'r', title: 'Cord', hazard: 'Fire', confirmed: false }]);
+  assert.equal(card.advice.verdict, 'Plan to replace it soon');
+  assert.deepEqual(card.documents, [{ kind: 'legacy', id: 'd1', title: 'receipt.jpg' }]);
+  assert.deepEqual(card.missing, ['Serial number']);
+  assert.equal(card.asks.warranty, null, 'one is recorded already');
+});
+
+test('a part that fails is null, the rest stays, and it is not called missing', async (t) => {
+  const down = new Error('down');
+  withReads(t, { 'warranty.findMany': down, 'recallMatch.findMany': down, 'homeEvent.findMany': down, 'propertyMaintenanceTask.findMany': down, 'propertyRecordLink.findMany': down, 'inventoryItem.findFirst': { ...baseItem, documents: [] } });
+  const card = await getItemCard('u1', 'p1', 'i1', 'OWNER', now);
+  assert.deepEqual([card.recalls, card.warranties, card.tasks, card.history, card.documents], [null, null, null, null, null]);
+  assert.equal(card.name, 'Dishwasher');
+  assert.equal(card.asks.warranty, null, 'no warranty is not known, so none is offered to add');
+  assert.deepEqual(card.missing, ['Serial number']);
+});
+
+test('reads stay inside this home, hide other people\'s private history and use only this person\'s current advice', async (t) => {
+  const calls = withReads(t);
+  await getItemCard('u1', 'p1', 'i1', 'VIEWER', now);
+  assert.deepEqual(calls['inventoryItem.findFirst'].where.AND[0], { id: 'i1', propertyId: 'p1' });
+  for (const name of ['recallMatch.findMany', 'propertyMaintenanceTask.findMany', 'homeEvent.findMany', 'replaceRepairAnalysis.findFirst']) {
+    assert.deepEqual([calls[name].where.propertyId, calls[name].where.inventoryItemId], ['p1', 'i1'], name);
+  }
+  assert.equal(calls['warranty.findMany'].where.propertyId, 'p1');
+  assert.deepEqual(calls['homeEvent.findMany'].where.OR, [{ visibility: { not: 'PRIVATE' } }, { createdById: 'u1' }]);
+  assert.deepEqual([calls['replaceRepairAnalysis.findFirst'].where.currentMarker, calls['replaceRepairAnalysis.findFirst'].where.homeownerProfile], ['CURRENT', { userId: 'u1' }]);
+});
+
+test('someone who can only look is offered no change', async (t) => {
+  withReads(t);
+  const viewer = (await getItemCard('u1', 'p1', 'i1', 'VIEWER', now)).asks;
+  assert.deepEqual([viewer.edit, viewer.documents, viewer.warranty], [null, null, null]);
+  const editor = (await getItemCard('u1', 'p1', 'i1', 'CONTRIBUTOR', now)).asks;
+  assert.deepEqual([editor.edit, editor.documents, editor.warranty].map((a) => a.entityId), ['i1', 'i1', 'i1']);
+});
+
+test('repair-or-replace is offered only where Ask can answer it, and heating and cooling shows no general advice', async (t) => {
+  const calls = withReads(t, { 'inventoryItem.findFirst': { ...baseItem, name: 'Furnace', category: 'HVAC' } });
+  const card = await getItemCard('u1', 'p1', 'i1', 'OWNER', now);
+  assert.equal(card.asks.repairOrReplace.message, 'Should I repair or replace Furnace?');
+  assert.deepEqual([card.advice, calls['replaceRepairAnalysis.findFirst']], [null, undefined]);
+  withReads(t, { 'inventoryItem.findFirst': { ...baseItem, name: 'Sofa', category: 'FURNITURE' } });
+  assert.equal((await getItemCard('u1', 'p1', 'i1', 'OWNER', now)).asks.repairOrReplace, null);
+});
+
+test('an item of another home, or a deleted one, is not found', async (t) => {
+  withReads(t, { 'inventoryItem.findFirst': null });
+  await assert.rejects(getItemCard('u1', 'p1', 'i1', 'OWNER', now), (error) => error.statusCode === 404 && error.code === 'ITEM_NOT_FOUND');
+});
+
+test('age needs a purchase date, never an install date, and a recorded end of life wins', () => {
+  const item = { name: 'Dishwasher', category: 'APPLIANCE' };
+  assert.equal(lifeOf({ ...item, installedOn: at('2010-01-01') }, now, 'UTC'), null);
+  const usual = lifeOf({ ...item, purchasedOn: at('2017-03-04') }, now, 'UTC');
+  assert.equal(usual.text, 'About 9 years old. This kind usually lasts about 10 years.');
+  assert.ok(usual.share > 0.95 && usual.share < 1 && !usual.past);
+  assert.deepEqual(lifeOf({ ...item, purchasedOn: at('2017-03-04'), expectedExpiryDate: at('2025-01-01') }, now, 'UTC'), { text: 'About 9 years old. Past its expected life (Jan 1, 2025).', past: true, share: 1 });
+  assert.deepEqual(lifeOf({ ...item, expectedExpiryDate: at('2030-01-01') }, now, 'UTC'), { text: 'Expected to last until about Jan 1, 2030.', past: false, share: null });
+});
+
+test('warranty dates in words', () => {
+  const record = { startDate: at('2027-02-01'), expiryDate: at('2028-02-01') };
+  assert.deepEqual(['ACTIVE', 'EXPIRED', 'STARTS_LATER', 'NEEDS_REVIEW'].map((s) => warrantyTiming(s, record, 'UTC')), ['Until Feb 1, 2028', 'Ended Feb 1, 2028', 'Starts Feb 1, 2027', 'Its dates need a look']);
+});
+
+test('the route checks sign-in, then access to the home', () => {
+  const layer = router.stack.find((l) => l.route?.path === '/properties/:propertyId/inventory/items/:itemId/card');
+  assert.deepEqual(layer.route.stack.slice(0, 2).map((s) => s.handle), [authenticate, propertyAuthMiddleware]);
+});

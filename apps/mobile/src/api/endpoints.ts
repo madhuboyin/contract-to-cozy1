@@ -51,6 +51,28 @@ export interface OpenTaskStatus {
 }
 export interface RoomTaskStatus extends OpenTaskStatus { roomId: string }
 
+/** Something Ask can do about this item, sent as it is. */
+export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM'; entityId?: string }
+
+/** GET /api/properties/:propertyId/inventory/items/:itemId/card (itemCard.service). A part that is null could not be read. */
+export interface ItemCard {
+  id: string;
+  name: string;
+  about: string[];
+  facts: Array<{ label: string; value: string }>;
+  missing: string[];
+  life: { text: string; past: boolean; share: number | null } | null;
+  recalls: Array<{ id: string; title: string; hazard: string | null; confirmed: boolean }> | null;
+  warranties: Array<{ id: string; name: string; status: 'ACTIVE' | 'EXPIRING' | 'STARTS_LATER' | 'NEEDS_REVIEW' | 'EXPIRED'; timing: string }> | null;
+  coverNotNeeded: boolean;
+  tasks: OpenTaskStatus | null;
+  history: { items: Array<{ id: string; title: string; date: string; repair: boolean }>; more: number } | null;
+  documents: Array<{ kind: 'record' | 'legacy'; id: string; title: string }> | null;
+  /** The last saved repair-or-replace answer. Null is "none to show", for whatever reason. */
+  advice: { verdict: string; summary: string | null; asOf: string } | null;
+  asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
+}
+
 /** GET /api/properties/:propertyId/records/:recordId (homeRecords.service.get), as far as Ask shows it. */
 export interface HomeRecordDetail {
   id: string;
@@ -145,6 +167,8 @@ export function createEndpoints(http: Http) {
         (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
       roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
+      itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
+        get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
       roomTaskStatus: (propertyId: string, signal?: AbortSignal) =>
         get<{ rooms: RoomTaskStatus[]; /** Open tasks in no room. An older server does not send it. */ wholeHome?: OpenTaskStatus | null }>(`/api/properties/${enc(propertyId)}/inventory/room-task-status`, signal),
       conciergeHome: (propertyId: string, signal?: AbortSignal) =>

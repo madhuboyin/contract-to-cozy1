@@ -11,10 +11,11 @@ import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { Btn } from '../Interactions';
+import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
 import { RoomContents } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
 import { filtersHere, isInstant, type InstantFilter } from '../instantFilters';
-import type { OpenTaskStatus } from '../../api/endpoints';
+import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
@@ -242,10 +243,25 @@ const itemIcon = (item: GroupedListItem): IconName => item.meta.some(m => /^Join
 const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
 
 /** Everything about one row and what can be done with it. */
-function ItemSheet({ item, sheet, near, children, ...props }: { item: GroupedListItem; near?: string[]; sheet: ReturnType<typeof useSheet>; children?: ReactNode } & BlockProps) {
+function ItemSheet({ sheet, ...rest }: ItemSheetProps) {
+  return <Sheet sheet={sheet} label={displayTitle(rest.item.title)}><ItemSheetBody sheet={sheet} {...rest} /></Sheet>;
+}
+
+type ItemSheetProps = { item: GroupedListItem; near?: string[]; sheet: ReturnType<typeof useSheet>; children?: ReactNode } & BlockProps;
+
+/** Sends one of an item card's own questions. */
+const askOf = (ask: ItemCardAsk, sourceExecutionId: string) =>
+  ({ message: ask.message, launchContext: { surface: 'MOBILE_ASK' as const, sourceExecutionId, operationId: ask.operationId, entityType: ask.entityType, entityId: ask.entityId } });
+
+/** Only while the sheet is up, so an item's card is read when someone opens it and is never old. */
+function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps) {
   const theme = useTheme();
+  const home = useUploadHome();
+  const state = useItemCard(home, item.entityType === 'INVENTORY_ITEM' ? item.id : null);
+  const card = state?.kind === 'loaded' ? state.card : null;
+  const said = card ? cardMessages(card) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
-  const actions = offered(item);
+  const actions = offered(item).filter(a => !said?.has(a.message));
   const ordered = [...actions.filter(a => a.style === 'PRIMARY'), ...actions.filter(a => a.style !== 'PRIMARY')];
   // More than three full-width buttons is a wall of them: the main one leads and the rest share lines.
   const few = ordered.length <= 3;
@@ -254,20 +270,25 @@ function ItemSheet({ item, sheet, near, children, ...props }: { item: GroupedLis
       busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
   );
   return (
-    <Sheet sheet={sheet} label={displayTitle(item.title)}>
+    <>
       <View style={styles.sheetHead}>
         {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} height={60} width={76} /></View> : <IconTile name={itemIcon(item)} size={54} />}
         <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
-      {item.description ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
-      <Details item={item} near={near} />
+      {item.description && !(card && /^Missing: /.test(item.description)) ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
+      {state ? <View style={styles.tight}>
+        {card?.about.length ? <Text style={[styles.small, { color: theme.muted }]}>{card.about.join(' · ')}</Text> : null}
+        {state?.kind === 'loading' ? null : <Details item={item} near={card ? [...(near ?? []), ...rowDetails(item, near).filter(line => saidByCard(card, line))] : near} />}
+      </View> : <Details item={item} near={near} />}
+      {state?.kind === 'absent' && !ordered.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
+      {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
       {children}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       <View style={styles.sheetActions}>
         {ordered.slice(0, few ? undefined : 1).map(button(false))}
         {few ? null : <View style={styles.rowActions}>{ordered.slice(1).map(button(true))}</View>}
       </View>
-    </Sheet>
+    </>
   );
 }
 
@@ -312,7 +333,9 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const long = Math.max(item.title.length, item.description?.length ?? 0, all.join(' · ').length) > LONG;
   const only = actions.length === 1 && !inline && !doc && OPENS.test(actions[0].label) ? itemActionSupport(actions[0], item, context) : null;
   const direct = only?.kind === 'ask' ? only.request : null;
-  const opens = !doc && !inline && (actions.length > 0 || long);
+  // An item of the home always opens: its card is there even for someone who can change nothing.
+  const card = !!useUploadHome() && item.entityType === 'INVENTORY_ITEM';
+  const opens = !doc && (card || (!inline && (actions.length > 0 || long)));
   const around = opens && !direct ? [...near, ...shared] : near;
   const details = rowDetails(item, around);
   const tall = !!item.description || details.length > 2 || title.length > 48;
@@ -329,7 +352,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   return (
     <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
       {opens ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : actions.length ? 'Shows what you can do' : 'Shows all of it'}
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
           accessibilityState={{ disabled: !!direct && !!props.busy }} disabled={!!direct && !!props.busy} onPress={direct ? () => props.onAsk(direct) : sheet.open}
           style={({ pressed }) => [main, pressed && styles.pressed]}>
           <IconTile name={itemIcon(item)} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
@@ -354,7 +377,8 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
               primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
           ))}
         </View>
-      ) : (opens && !direct) || (doc && actions.length) ? <ItemSheet item={item} sheet={sheet} near={near} {...props} /> : null}
+      ) : null}
+      {(opens && !direct) || (doc && actions.length) ? <ItemSheet item={item} sheet={sheet} near={near} {...props} /> : null}
       {doc && document?.open && props.propertyId ? <DocumentDetailCard propertyId={props.propertyId} doc={doc} onClose={document.onClose} /> : null}
     </View>
   );
@@ -435,13 +459,14 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const home = useUploadHome();
   const isRoom = item.entityType === 'INVENTORY_ROOM' && !!home;
   const openWalk = useOpenWalk();
+  const [inside, setInside] = useState<{ id: string; name: string } | null>(null);
   const status = useRoomStatus(item.id);
   const due = roomStatusWords(status);
   const opens = isRoom || offered(item).length > 0;
   return (
     <>
       <Tap accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count, due?.text].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
-        disabled={!opens} onPress={sheet.open} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
+        disabled={!opens} onPress={() => { setInside(null); sheet.open(); }} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
         <View style={styles.tileArt}><RoomArt name={item.title} /></View>
         <View style={styles.tileWords}>
           <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
@@ -450,12 +475,21 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
         </View>
       </Tap>
       {opens ? (
-        <ItemSheet item={item} sheet={sheet} {...props}>
+        <Sheet sheet={sheet} label={inside?.name ?? displayTitle(item.title)} page={inside?.id}>
+          {inside ? (
+            <>
+              <Pressable accessibilityRole="button" accessibilityLabel={'Back to ' + item.title} onPress={() => setInside(null)} style={[styles.inline, styles.back]}>
+                <Icon name="back" size={18} color={theme.brand} /><Text style={[styles.small, styles.bold, { color: theme.brand }]}>{item.title}</Text>
+              </Pressable>
+              <ItemSheetBody item={{ id: inside.id, title: inside.name, entityType: 'INVENTORY_ITEM', meta: [] }} sheet={sheet} {...props} />
+            </>
+          ) : <ItemSheetBody item={item} sheet={sheet} {...props}>
           {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: OPEN_MAINTENANCE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
-          {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} /> : null}
+          {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} onOpen={setInside} /> : null}
           {/* Someone who can only look is offered no actions here, and no scan either. */}
           {isRoom && openWalk && item.actions?.length ? <Btn theme={theme} label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} /> : null}
-        </ItemSheet>
+          </ItemSheetBody>}
+        </Sheet>
       ) : null}
     </>
   );
@@ -1703,6 +1737,8 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   sheetTitle: { ...HEADING, flex: 1, fontSize: 21, lineHeight: 28 },
   sheetActions: { gap: 8 },
+  tight: { gap: 2 },
+  back: { alignSelf: 'flex-start', minHeight: 44 },
   sheetArt: { width: 84, borderRadius: 18, overflow: 'hidden' },
   journeyHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   fillRow: { flex: 1, gap: 2 },

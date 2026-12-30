@@ -1,0 +1,140 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ApiError } from '../api/errors';
+
+const mockCard = jest.fn();
+const mockRoom = jest.fn();
+jest.mock('../services', () => ({ api: { ask: {
+  itemCard: (...args: unknown[]) => mockCard(...args), roomContents: (...args: unknown[]) => mockRoom(...args),
+  roomTaskStatus: async () => ({ rooms: [], wholeHome: null }),
+} } }));
+
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { BlockView } = require('../ask/blocks/Blocks');
+const { UploadHomeContext } = require('../ask/UploadHome');
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+const ask = (label: string, message: string, operationId: string) => ({ label, message, operationId, entityType: 'INVENTORY_ITEM', entityId: 'i1' });
+const EDIT = ask('Edit details', 'Edit this inventory item.', 'INVENTORY_ITEM_CORRECT');
+const empty = {
+  id: 'i1', name: 'Dishwasher', about: ['Appliance', 'Kitchen'], facts: [], missing: [], life: null, recalls: [], warranties: [], coverNotNeeded: false,
+  tasks: { overdue: 0, dueSoon: 0, noDate: 0, later: 0, tasks: [] }, history: { items: [], more: 0 }, documents: [], advice: null,
+  asks: { recall: null, warranty: null, repairOrReplace: null, edit: null, documents: null },
+};
+const button = (id: string, label: string, message: string) => ({ id, label, message, style: 'SECONDARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' });
+const list = (over = {}) => ({ type: 'GROUPED_LIST', id: 'inventory-results', title: 'Inventory', actions: [], filters: [], sections: [{ id: 's', title: 'Items', count: 1, items: [
+  { id: 'i1', title: 'Dishwasher', entityType: 'INVENTORY_ITEM', description: null, status: null, meta: ['Kitchen', 'Appliance', '2 documents', 'Not verified'], ...over }] }] });
+const show = async (block: unknown, onAsk = jest.fn(), home: string | null = 'home1') => {
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><UploadHomeContext.Provider value={home}>
+    <BlockView executionId="e1" pendingUnsupported={false} onAsk={onAsk} block={block} />
+  </UploadHomeContext.Provider></QueryClientProvider>);
+  return onAsk;
+};
+
+beforeEach(() => { mockCard.mockReset(); mockRoom.mockReset(); });
+
+describe('an item of the home', () => {
+  test('its card is read when it is opened, and gathers what the record knows', async () => {
+    mockCard.mockResolvedValue({ ...empty,
+      life: { text: 'About 9 years old. This kind usually lasts about 10 years.', past: false, share: 0.9 },
+      facts: [{ label: 'Brand', value: 'Bosch' }], missing: ['Model', 'Serial number'],
+      recalls: [{ id: 'r', title: 'Cord can overheat', hazard: 'Fire', confirmed: false }],
+      warranties: [{ id: 'w', name: 'Bosch warranty', status: 'EXPIRED', timing: 'Ended Mar 4, 2019' }],
+      tasks: { overdue: 1, dueSoon: 0, noDate: 0, later: 2, tasks: [{ id: 't', title: 'Clean the filter', state: 'OVERDUE', timing: 'Was due Dec 1, 2026' }] },
+      history: { items: [{ id: 'h', title: 'Pump replaced', date: 'Aug 2025', repair: true }], more: 3 },
+      advice: { verdict: 'Plan to replace it soon', summary: null, asOf: 'Dec 3, 2026' } });
+    await show(list());
+    expect(mockCard).not.toHaveBeenCalled();
+    await press(/^Dishwasher/);
+    await screen.findByText('This may be part of a recall');
+    expect(mockCard).toHaveBeenCalledWith('home1', 'i1', expect.anything());
+    for (const text of [/About 9 years old/, 'Ended Mar 4, 2019', 'Clean the filter', 'Was due Dec 1, 2026', '2 more than a month away.', 'Repair · Aug 2025', 'And 3 earlier.', 'Plan to replace it soon', 'Worked out Dec 3, 2026', 'Bosch', 'Not recorded yet: Model, serial number.']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.queryByText('Covered')).toBeNull();
+  });
+
+  test('a part that could not be read says so, and is never shown as none', async () => {
+    mockCard.mockResolvedValue({ ...empty, recalls: null, warranties: null, tasks: null, history: null, documents: null });
+    await show(list());
+    await press(/^Dishwasher/);
+    await screen.findByText('We couldn’t read recall notices just now.');
+    expect(screen.getAllByText(/^We couldn’t read/)).toHaveLength(5);
+    for (const none of ['No warranty recorded.', 'No open tasks are linked to it.', 'Nothing recorded yet.', 'No manual, receipt or photo yet.']) expect(screen.queryByText(none)).toBeNull();
+  });
+
+  test('its buttons ask here about this item; a row button for the same thing is not repeated, the others stay', async () => {
+    mockCard.mockResolvedValue({ ...empty, asks: { ...empty.asks, edit: EDIT } });
+    const onAsk = await show(list({ actions: [button('a', 'Edit item', EDIT.message), button('b', 'Delete item', 'Delete this inventory item.')] }));
+    await press(/^Dishwasher/);
+    await screen.findByRole('button', { name: 'Edit details' });
+    expect(screen.queryByRole('button', { name: 'Edit item' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete item' })).toBeTruthy();
+    await press('Edit details');
+    await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: EDIT.message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'INVENTORY_ITEM_CORRECT', entityType: 'INVENTORY_ITEM', entityId: 'i1' } }));
+  });
+
+  test('facts the row lists are not said again beside the card; what the card leaves out is', async () => {
+    mockCard.mockResolvedValue(empty);
+    await show(list());
+    await press(/^Dishwasher/);
+    await screen.findByText('Appliance · Kitchen');
+    expect(screen.getAllByText('Not verified')).toHaveLength(1);
+  });
+
+  test('a failed read can be tried again; the row’s own buttons are there meanwhile', async () => {
+    mockCard.mockRejectedValueOnce(new ApiError('x', 500)).mockResolvedValue(empty);
+    await show(list({ actions: [button('b', 'Delete item', 'Delete this inventory item.'), button('m', 'Move item', 'Move it')] }));
+    await press(/^Dishwasher/);
+    await screen.findByText('We couldn’t load this item’s record.');
+    expect(screen.getByRole('button', { name: 'Delete item' })).toBeTruthy();
+    await press('Try again');
+    await screen.findByText('No warranty recorded.');
+  });
+
+  test('a deleted item says it is gone; a server without the card leaves the sheet as it was', async () => {
+    mockCard.mockRejectedValue(new ApiError('x', 404, 'ITEM_NOT_FOUND'));
+    await show(list());
+    await press(/^Dishwasher/);
+    await screen.findByText('This item is no longer in your home record.');
+    await screen.unmount();
+    mockCard.mockRejectedValue(new ApiError('x', 404, 'NOT_FOUND'));
+    await show(list({ actions: [button('b', 'Delete item', 'Delete this inventory item.'), button('m', 'Move item', 'Move it')] }));
+    await press(/^Dishwasher/);
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Delete item' })).toBeTruthy();
+    expect(screen.queryByText(/couldn’t|no longer/)).toBeNull();
+  });
+
+  test('an item alone in its list keeps its one button, and still opens', async () => {
+    mockCard.mockResolvedValue(empty);
+    await show(list({ actions: [button('z', 'Analyze this item', 'Analyze it')] }));
+    expect(screen.getByRole('button', { name: 'Analyze this item' })).toBeTruthy();
+    await press(/^Dishwasher/);
+    await screen.findByText('No warranty recorded.');
+  });
+
+  test('a list to choose from still chooses, and reads no card', async () => {
+    const choose = [button('c', 'Choose', 'Use this one')];
+    const block = list({ actions: choose });
+    block.sections[0].items.push({ ...block.sections[0].items[0], id: 'i2', title: 'Oven' });
+    const onAsk = await show(block);
+    await press(/^Dishwasher/);
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    expect(mockCard).not.toHaveBeenCalled();
+  });
+});
+
+test('an item in a room opens in the same sheet, with a way back to the room', async () => {
+  mockRoom.mockResolvedValue({ stats: { itemCount: 1 }, itemsTruncated: false, items: [{ id: 'i1', name: 'Dishwasher', category: 'APPLIANCE', condition: 'GOOD' }] });
+  mockCard.mockResolvedValue(empty);
+  await show({ type: 'GROUPED_LIST', id: 'property-rooms', title: 'Rooms', actions: [], filters: [], presentation: { pattern: 'ROOM_MAP' }, sections: [{ id: 's', title: 'Rooms', count: 1, items: [{ id: 'r1', title: 'Kitchen', entityType: 'INVENTORY_ROOM', meta: ['1 item'] }] }] });
+  await press(/^Kitchen/);
+  await fireEvent.press(await screen.findByRole('button', { name: /^Dishwasher/ }));
+  await screen.findByText('No warranty recorded.');
+  expect(mockCard).toHaveBeenCalledWith('home1', 'i1', expect.anything());
+  await press('Back to Kitchen');
+  await screen.findByRole('button', { name: /^Dishwasher/ });
+  expect(screen.queryByText('No warranty recorded.')).toBeNull();
+});

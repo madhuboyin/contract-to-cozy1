@@ -6,6 +6,7 @@ import { validateBody } from '../middleware/validate.middleware';
 import {
   getRoomInsights,
   getRoomTaskStatus,
+  getItemCard,
   patchRoomMeta,
   listRoomChecklistItems,
   createRoomChecklistItem,
@@ -37,6 +38,9 @@ router.get(
 
 // Open maintenance per room (mobile app room tiles)
 router.get('/properties/:propertyId/inventory/room-task-status', authenticate, propertyAuthMiddleware, getRoomTaskStatus);
+
+// One item with its warranty, tasks, history, documents and saved advice (mobile app)
+router.get('/properties/:propertyId/inventory/items/:itemId/card', authenticate, propertyAuthMiddleware, getItemCard);
 
 // Patch room metadata (name/type/sortOrder etc.)
 router.patch(

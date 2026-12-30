@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RoomContents as Contents } from '../api/endpoints';
 import { api } from '../services';
-import { iconFor, IconTile } from '../ui/Icon';
+import { Icon, iconFor, IconTile } from '../ui/Icon';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
@@ -10,7 +10,7 @@ import { Btn } from './Interactions';
 const words = (value: string) => { const text = value.toLowerCase().replace(/_/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1); };
 
 /** What is recorded in a room right now, read when its sheet opens. */
-export function RoomContents({ propertyId, roomId }: { propertyId: string; roomId: string }) {
+export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: string; roomId: string; onOpen(item: { id: string; name: string }): void }) {
   const theme = useTheme();
   const [room, setRoom] = useState<Contents | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,13 +36,14 @@ export function RoomContents({ propertyId, roomId }: { propertyId: string; roomI
   return (
     <View style={styles.list}>
       {room.items.map(item => (
-        <View key={item.id} accessible style={styles.item}>
+        <Pressable key={item.id} accessibilityRole="button" accessibilityHint="Shows its warranty, tasks and details" onPress={() => onOpen(item)} style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
           <IconTile name={iconFor(item.name, 'box')} size={36} />
           <View style={styles.words}>
             <Text style={[styles.name, { color: theme.text }]}>{item.name}</Text>
             <Text style={[styles.small, { color: theme.muted }]}>{[item.category, item.condition].filter((v): v is string => !!v && v !== 'UNKNOWN').map(words).join(' · ')}</Text>
           </View>
-        </View>
+          <Icon name="next" size={18} color={theme.muted} />
+        </Pressable>
       ))}
       {room.itemsTruncated ? <Text style={[styles.small, { color: theme.muted }]}>Showing the first {room.items.length} of {room.stats.itemCount} items.</Text> : null}
     </View>
@@ -52,6 +53,7 @@ export function RoomContents({ propertyId, roomId }: { propertyId: string; roomI
 const styles = StyleSheet.create({
   list: { gap: 12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pressed: { opacity: 0.6 },
   words: { flex: 1 },
   name: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 19 },
