@@ -54,10 +54,15 @@ test('a photo waits to be seen; using it hands over that photo and clears the re
 
 test('a change can be undone, and one that fails leaves the photo as it was', async () => {
   await start();
-  expect(button('Undo the changes to the photo')).toBeNull();
+  expect(button('Undo the last change to the photo')).toBeNull();
   await press('Turn to the right');
-  await press('Undo the changes to the photo');
+  await press('Turn to the right');
+  await press('Undo the last change to the photo');
+  expect(removed()).toEqual(expect.arrayContaining(['shot-1>copy0>turn1>turn2']));
+  expect(removed()).not.toContain('shot-1>copy0>turn1');
+  await press('Undo the last change to the photo');
   expect(removed()).toContain('shot-1>copy0>turn1');
+  expect(button('Undo the last change to the photo')).toBeNull();
   mockMedia.edit.mockRejectedValueOnce(new Error('memory'));
   await press('Turn to the right');
   expect(screen.getByText(/the photo is as it was/)).toBeTruthy();

@@ -871,7 +871,15 @@ async function inventoryLookupCore(
   if (historyFocus && selectedItem) {
     // The same reader as the mobile app's item card, so a completed task on this item is in both.
     const { events, more } = await readItemHistory({ userId, propertyId, itemId: selectedItem.id, take: MAX_RESULT_ITEMS });
-    blocks.push({
+    // The history is what was asked for, so it is said first and listed first; missing details stay on the item's own row.
+    const lead = blocks[0];
+    if (lead.type === 'SUMMARY' && !roomMismatchItem) {
+      const total = events.length + more;
+      lead.title = total ? `${selectedItem.name}: ${total} ${total === 1 ? 'entry' : 'entries'} in its history` : `Nothing in the history of ${selectedItem.name} yet`;
+      lead.body = total ? `Most recent: ${events[0].title}${humanDate(events[0].occurredAt) ? `, ${humanDate(events[0].occurredAt)}` : ''}.` : 'Its purchase, repairs and completed tasks show here once they are recorded.';
+      lead.tone = 'DEFAULT';
+    }
+    blocks.splice(1, 0, {
       // ASK_COZY_INLINE_WORKSPACE_FRD Phase 3: entityType lets
       // GroupedListBlock.tsx route this block through HomeEventResultList
       // (the disambiguation-list fix's own follow-up) instead of the
@@ -879,7 +887,7 @@ async function inventoryLookupCore(
       // instead of ejecting to the inventory item's page for a
       // per-event question the homeowner never asked.
       type: 'GROUPED_LIST', filters: [], id: 'inventory-history', title: `${selectedItem.name} history`,
-      description: events.length ? 'Current, non-deleted Home Timeline events visible to you.' : 'No visible Home Timeline events are linked to this item yet.',
+      description: events.length ? 'Newest first.' : 'Nothing recorded yet.',
       sections: [{
         id: 'events', title: 'Timeline', count: events.length + more,
         items: events.map((event) => ({

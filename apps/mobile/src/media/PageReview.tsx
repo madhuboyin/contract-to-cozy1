@@ -15,7 +15,7 @@ import { pick, pickPhotos, type Picked, type PickSource } from './pick';
 import { UploadRejected, type PickedFile } from './prepareUpload';
 
 type PhotoSource = Exclude<PickSource, 'pdf'>;
-interface Page extends Shot { id: number; name: string | null; source: PhotoSource; /** As it was photographed, once it has been turned or cropped. */ original?: Shot }
+interface Page extends Shot { id: number; name: string | null; source: PhotoSource; /** The page before its last turn or crop, and so on back to the photo. */ before?: Page }
 
 /** iOS drops a screen that is presented while the camera or photo picker is still leaving. */
 const PICKER_REST_MS = 450;
@@ -118,6 +118,7 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
     setAt(pages.length);
   });
   const drop = (shot?: Shot) => { if (shot && copies.current.delete(shot.uri)) void nativeMedia.remove(shot.uri).catch(() => undefined); };
+  const dropAll = (from?: Page) => { for (let p = from; p; p = p.before) drop(p); };
   const swap = (next: Page) => setPages(list => list.map(p => (p.id === next.id ? next : p)));
   const retake = () => once(async () => {
     setProblem(null);
@@ -128,7 +129,7 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
     const [made] = await copy(picked.files, page.source);
     if (gone.current) return;
     if (!made) return setProblem({ problem: UNREADABLE });
-    drop(page); drop(page.original);
+    dropAll(page);
     swap({ ...made, id: page.id });
   });
   const change = (how: { turn?: boolean; crop?: Frame }) => once(async () => {
@@ -137,15 +138,14 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
       const shot = await nativeMedia.edit(page.uri, how);
       copies.current.add(shot.uri);
       if (gone.current) return clear();
-      if (page.original) drop(page);
-      swap({ ...page, ...shot, original: page.original ?? { uri: page.uri, width: page.width, height: page.height } });
+      swap({ ...page, ...shot, before: page });
       haptics.choose();
     } catch { if (!gone.current) setProblem({ problem: NOT_CHANGED }); }
   });
-  const undo = () => { if (running.current || !page.original) return; drop(page); swap({ ...page, ...page.original, original: undefined }); };
+  const undo = () => { if (running.current || !page.before) return; drop(page); swap(page.before); };
   const remove = () => {
     if (running.current) return;
-    drop(page); drop(page.original);
+    dropAll(page);
     setPages(pages.filter(p => p.id !== page.id));
     setAt(Math.max(0, Math.min(at, pages.length - 2)));
   };
@@ -195,7 +195,7 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
   const several = pages.length > 1;
   const locked = !!busy;
   // Work worth asking about: more than one page, or a photo that was turned or cropped.
-  const leave = () => { if (cropping) setCropping(false); else if (several || page.original) setLeaving(true); else onClose(); };
+  const leave = () => { if (cropping) setCropping(false); else if (several || page.before) setLeaving(true); else onClose(); };
   const place = several ? ` page ${at + 1}` : '';
   const fit = stage ? Math.min((stage.width - EDGE * 2) / page.width, (stage.height - EDGE * 2) / page.height) : 0;
   const shown = { width: page.width * fit, height: page.height * fit };
@@ -244,7 +244,7 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
                 <Tool icon="turn" label="Turn" name={`Turn${place} to the right`} disabled={locked} onPress={onTurn} />
                 <Tool icon="crop" label="Crop" name={`Crop${place}`} disabled={locked} onPress={() => { setFrame(WHOLE); setCropping(true); }} />
                 <Tool icon={page.source === 'camera' ? 'camera' : 'photo'} label={page.source === 'camera' ? 'Retake' : 'Replace'} name={`${page.source === 'camera' ? 'Retake' : 'Replace'}${place || ' the photo'}`} disabled={locked} onPress={onRetake} />
-                {page.original ? <Tool icon="undo" label="Undo" name={`Undo the changes to${place || ' the photo'}`} disabled={locked} onPress={onUndo} /> : null}
+                {page.before ? <Tool icon="undo" label="Undo" name={`Undo the last change to${place || ' the photo'}`} disabled={locked} onPress={onUndo} /> : null}
                 {several ? <Tool icon="trash" label="Remove" name={`Remove${place}`} disabled={locked} onPress={onRemove} /> : null}
               </View>
               {limit > 1 ? (

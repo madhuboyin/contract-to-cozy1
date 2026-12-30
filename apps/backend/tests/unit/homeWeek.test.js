@@ -76,6 +76,9 @@ test('unread briefing updates are one line, unless the briefing is turned off', 
     propertyChange: { id: 'c1', propertyId: 'p1', sourceType: 'USER', sourceEntityId: 'x', changeType: 'SOURCE_LIFECYCLE_CHANGED', canonicalReferences: [], canonicalAction: null, canonicalEvent: null, detectedAt: now } };
   withReads(t, { 'homeBriefingDelivery.findMany': [{ id: 'd1', items: [item, { ...item, id: 'b2', propertyChangeId: 'c2', seenAt: now, propertyChange: { ...item.propertyChange, id: 'c2', sourceEntityId: 'y' } }] }] });
   assert.deepEqual((await getHomeWeek('u1', 'p1', now)).lines.map((l) => l.title), ['1 update in your briefing']);
+  const same = (n) => ({ ...item, id: `s${n}`, propertyChangeId: `s${n}`, propertyChange: { ...item.propertyChange, id: `s${n}`, sourceEntityId: `s${n}` } });
+  withReads(t, { 'homeBriefingDelivery.findMany': [{ id: 'd1', items: [same(1), same(2), same(3), { ...same(4), title: 'Snow' }] }] });
+  assert.deepEqual((await getHomeWeek('u1', 'p1', now)).lines.map((l) => l.title), ['2 updates in your briefing'], 'the briefing lists the same words once');
   withReads(t, { 'homeBriefingPreference.findUnique': { enabled: false }, 'homeBriefingDelivery.findMany': [{ id: 'd1', items: [item] }] });
   assert.deepEqual((await getHomeWeek('u1', 'p1', now)).lines, []);
 });

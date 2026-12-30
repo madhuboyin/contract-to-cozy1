@@ -27,10 +27,24 @@ const MATERIALITY_LABELS: Record<string, string> = {
   INFORMATIONAL: 'For your information',
 };
 
+type BriefingItem = NonNullable<BriefingView['current']>['items'][number];
+const isUnread = (item: BriefingItem) => !item.seenAt && !item.actedAt && !item.dismissedAt && !item.notUsefulAt;
+/** The rows of a briefing: updates that say the same thing are one row. Every count of updates is of these, so it agrees with the list. */
+export function briefingRows(items: readonly BriefingItem[]): Array<{ item: BriefingItem; repeatCount: number; unread: boolean }> {
+  const rows = new Map<string, { item: BriefingItem; repeatCount: number; unread: boolean }>();
+  for (const item of items) {
+    const key = `${item.title.trim().toLowerCase()}::${item.summary.trim().toLowerCase()}`;
+    const row = rows.get(key);
+    if (row) { row.repeatCount += 1; row.unread ||= isUnread(item); } else rows.set(key, { item, repeatCount: 1, unread: isUnread(item) });
+  }
+  return [...rows.values()];
+}
+
 export function homeBriefingFromView(view: BriefingView, propertyId: string, canChange = false, owner: { isOwner: boolean; shares: readonly BriefingLiveShare[] } = { isOwner: false, shares: [] }): AskOperationResult {
   const { preference, current } = view;
   const items = current?.items ?? [];
-  const unread = view.unreadMaterialCount;
+  const rows = briefingRows(items);
+  const unread = rows.filter((row) => row.unread).length;
   const channels = (preference.channels as string[]).map((c) => BRIEFING_CHANNEL_LABELS[c] ?? c).join(', ');
   const topics = (preference.topics as string[]).length ? (preference.topics as string[]).map((t) => BRIEFING_TOPIC_LABELS[t] ?? t).join(', ') : 'All topics';
   const action = (kind: 'GENERATE' | 'PREFERENCES', label: string, style: 'PRIMARY' | 'SECONDARY') => ({
@@ -40,7 +54,7 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'home-briefing-summary',
     title: !preference.enabled ? 'Your home briefing is turned off'
-      : current ? `${items.length} update${items.length === 1 ? '' : 's'} in your latest briefing${unread ? `, ${unread} not yet seen` : ''}` : 'No briefing has been prepared yet',
+      : current ? `${rows.length} update${rows.length === 1 ? '' : 's'} in your latest briefing${unread ? `, ${unread} not yet seen` : ''}` : 'No briefing has been prepared yet',
     body: `${preference.enabled ? `${BRIEFING_CADENCE_LABELS[String(preference.cadence)] ?? preference.cadence} · ${channels} · ${topics}.` : 'Turn it on to have changes to your home summarized for you.'}${current ? ` Prepared ${humanDate(new Date(current.generatedAt)) ?? 'recently'}.` : ''} ${view.editorialBoundary}`,
     tone: unread ? 'CAUTION' : 'DEFAULT',
     actions: canChange ? [
@@ -74,30 +88,17 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
     });
   }
   if (items.length) {
-    const open = (item: (typeof items)[number]) => !item.seenAt && !item.actedAt && !item.dismissedAt && !item.notUsefulAt;
-    const itemActions = (item: (typeof items)[number]) => (canChange && open(item) ? ([
+    const itemActions = (item: (typeof items)[number]) => (canChange && isUnread(item) ? ([
       ['SEEN', 'Mark seen', 'SECONDARY'], ['DISMISS', 'Dismiss', 'QUIET'], ['NOT_USEFUL', 'Not useful', 'QUIET'],
     ] as const).map(([kind, label, style]) => ({
       id: BRIEFING_COMMAND_ACTION_IDS[kind], label, message: BRIEFING_COMMAND_MESSAGES[kind], operationId: 'HOME_BRIEFING_COMMAND' as const, interactionType: 'MUTATE_RECORD' as const, style,
     })) : []);
-    const deduped: Array<{ item: (typeof items)[number]; repeatCount: number }> = [];
-    const seenGeneric = new Map<string, number>();
-    for (const item of items) {
-      const key = `${item.title.trim().toLowerCase()}::${item.summary.trim().toLowerCase()}`;
-      const existingIndex = seenGeneric.get(key);
-      if (existingIndex !== undefined) {
-        deduped[existingIndex].repeatCount += 1;
-      } else {
-        seenGeneric.set(key, deduped.length);
-        deduped.push({ item, repeatCount: 1 });
-      }
-    }
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'home-briefing-items', title: 'In your latest briefing',
       description: 'Most important first. Each comes from your verified home records and reviewed sources.',
       sections: [{
-        id: 'briefing-current', title: 'Updates', count: deduped.length,
-        items: deduped.slice(0, 20).map(({ item, repeatCount }) => ({
+        id: 'briefing-current', title: 'Updates', count: rows.length,
+        items: rows.slice(0, 20).map(({ item, repeatCount }) => ({
           id: item.id,
           title: repeatCount > 1 ? `${item.title} (${repeatCount} similar updates)` : item.title,
           description: item.summary.slice(0, 300),

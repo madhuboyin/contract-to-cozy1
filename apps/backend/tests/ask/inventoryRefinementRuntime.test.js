@@ -384,6 +384,12 @@ test('typed history of one item lists its completed maintenance too, says how ma
     const history = result.blocks.find((block) => block.id === 'inventory-history');
     assert.deepEqual(history.sections[0].items.map((row) => row.title), ['Clean the filter 0', 'Clean the filter 1']);
     assert.equal(history.sections[0].count, 60, 'all of them, not only the ones listed');
+    assert.equal(result.blocks[1].id, 'inventory-history', 'what was asked for is listed first');
+    assert.deepEqual([summary(result).title, summary(result).body], ['Washer: 60 entries in its history', 'Most recent: Clean the filter 0, Jun 28, 2026.']);
+    models.homeEvent = { findMany: async () => [], count: async () => 0 };
+    const none = await run('Show the history of my washer');
+    assert.equal(summary(none).title, 'Nothing in the history of Washer yet');
+    assert.doesNotMatch(JSON.stringify(none.blocks), /Home Timeline events/);
     assert.deepEqual(calls.tasks.where, { propertyId: 'p1', inventoryItemId: 'washer' });
     assert.deepEqual(calls.events.where, {
       propertyId: 'p1', isCurrent: true, deletedAt: null,

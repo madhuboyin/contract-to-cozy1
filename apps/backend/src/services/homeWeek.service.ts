@@ -6,6 +6,7 @@ import { logger } from '../lib/logger';
 import { getHomeBriefingView } from '../homeBriefing/homeBriefing.service';
 import { PropertyMaintenanceTaskService } from './PropertyMaintenanceTask.service';
 import { formatAskMaintenanceTitle } from './ask/askMaintenancePresentation';
+import { briefingRows } from './ask/handlers/homeBriefing.handler';
 import { resolveMaintenanceTimeframe } from './ask/handlers/maintenance.handler';
 import { warrantyStatus, type WarrantyRecord } from './ask/handlers/warranties.handler';
 import { safeTimezone } from './ask/support/propertyContext';
@@ -39,7 +40,7 @@ export async function getHomeWeek(userId: string, propertyId: string, now = new 
   const done = (tasks ?? []).filter((task) => task.status === 'COMPLETED' && within(DONE_MESSAGE, task.lastCompletedDate))
     .sort((a, b) => b.lastCompletedDate!.getTime() - a.lastCompletedDate!.getTime());
   const ending = (warranties ?? []).filter((row) => warrantyStatus(row as unknown as WarrantyRecord, propertyId, now).key === 'EXPIRING');
-  const updates = briefing?.preference.enabled ? briefing.unreadMaterialCount : 0;
+  const updates = briefing?.preference.enabled ? briefingRows(briefing.current?.items ?? []).filter((row) => row.unread).length : 0;
   const titles = (rows: typeof due) => named(rows.map((task) => formatAskMaintenanceTitle(task.title)));
 
   const lines: HomeWeekLine[] = [];

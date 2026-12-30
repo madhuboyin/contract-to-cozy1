@@ -1,5 +1,7 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.635 — Item history leads with the history; briefing counts match the list (2026-12-30):** Found on the phone; both also apply on the website. (1) A history question about one item opened with its missing details and said "No visible Home Timeline events are linked to this item yet". The summary now gives the number of entries and the latest one, or says there is nothing yet, and `inventory-history` comes before `inventory-results`. (2) "60 updates in your latest briefing" counted updates the list shows once ("51 similar updates"); the headline and the mobile "This week" line now count rows (`briefingRows`). No new operation or block. Not run on real data.
+
 **Revision 1.634 — One history for an item (2026-12-30):** "Show the history of my dishwasher" (`INVENTORY_LOOKUP`, block `inventory-history`) missed completed maintenance, because completing a task records an event that names the task and not the item; the mobile item card already found them. Both now read `itemHistory.service.ts`: the item's own events and those of its maintenance tasks, in this home only, current and not deleted, with a private event only for its author. The section `count` is now every matching event, not the number listed (at most 50), so the list says "showing X of Y" when there are more. No new operation, block or layout. Tests: `inventoryRefinementRuntime.test.js`, `tests/unit/itemCard.test.js`. Not run on real data.
 
 **Revision 1.633 — filtered counts agree, and the "Soon" chip opens Home Actions (2026-12-29):** Found on the phone; both also apply on the website. (1) With "Only show urgent tasks", the maintenance headline and chips counted every open task while the list showed only urgent and high-priority ones (IW-CALM-011). They now count what the filter lists. (2) The Home Actions "Soon" chip sent "What home actions are due soon?", which routes to maintenance and was then withheld. It now sends "What home actions should I handle soon?", and a test checks that every timing chip opens Home Actions with its timing. A person typing the old wording still reaches maintenance. (3) The Home Actions summary and list description use plain words in place of "grounded, deduplicated, lifecycle-eligible" and "governed". Not yet verified live.
@@ -410,7 +412,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.634
+**Version:** 1.635
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

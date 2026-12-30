@@ -56,6 +56,10 @@ test('the answer offers settings and a fresh briefing and per-item readings to a
   assert.deepEqual(row.actions.map((a) => a.id), ['home-briefing-seen', 'home-briefing-dismiss', 'home-briefing-not-useful']);
   const seen = homeBriefingFromView(view({ current: { ...view().current, items: [{ ...view().current.items[0], seenAt: new Date() }] } }), 'prop-1', true);
   assert.deepEqual(seen.blocks.find((b) => b.id === 'home-briefing-items').sections[0].items[0].actions, []);
+  const [first] = view().current.items;
+  const repeated = homeBriefingFromView(view({ unreadMaterialCount: 3, current: { ...view().current, items: [{ ...first, seenAt: new Date() }, { ...first, id: 'x2' }, { ...first, id: 'x3', title: 'Snow' }] } }), 'prop-1', true);
+  assert.equal(repeated.blocks[0].title, '2 updates in your latest briefing, 2 not yet seen', 'counts are of the rows listed');
+  assert.equal(repeated.blocks.find((b) => b.id === 'home-briefing-items').sections[0].count, 2);
   const viewer = homeBriefingFromView(view(), 'prop-1', false);
   assert.deepEqual(viewer.blocks[0].actions, [], 'the pure view offers nothing without canChange; the handler passes true for a caller-scoped briefing');
   const off = homeBriefingFromView(view({ preference: { enabled: false, cadence: 'WEEKLY', topics: [], channels: ['IN_APP'] }, current: null }), 'prop-1', true);

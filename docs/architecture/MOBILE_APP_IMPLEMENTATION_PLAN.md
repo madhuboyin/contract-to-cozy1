@@ -720,3 +720,14 @@ Not run: on a phone. The camera, real image editing, dragging by touch and the f
   change (2026-11-13) and is corrected. A roof recorded only as an inventory item, with no year on the profile, is still answered "isn't recorded" (open).
 
 Not run: on real data, and on a phone.
+
+### Phone test of the scan, history and "This week" pushes (2026-12-30)
+
+- **Worked on the phone** (Main Home, nothing saved or sent): choosing several photos in order, turn, crop by dragging a corner and a side, add and remove a
+  page, the leave question, the Home Records and conversation wording, the page limits; "This week" and where its rows lead; the item card with real data;
+  "How much should I save?"; typed item history.
+- **Fixed after it.** Undo went back to the original photo; it now goes back one change at a time. Typed item history opened with the item's missing details;
+  it now opens with the history. "60 updates in your briefing" counted 51 repeats of one line; the count, in both places, is now of the rows listed.
+- **Open.** The Basement furnace still shows a toy recall. The matching rule was corrected on 2026-12-15, but the check never withdraws a match made before.
+- Not tested: the camera (not available through iPhone Mirroring), sending or saving a finished scan, history past 200 entries, a maintenance list past 50,
+  and a completed task in an item's history (this home has none).
