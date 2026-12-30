@@ -2,7 +2,7 @@ import { Children, useContext, useRef, useState, type ComponentRef, type ReactNo
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
-import { useOpenIntake } from '../../intake/IntakeContext';
+import { useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
 import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
 } from '../journeys';
@@ -424,6 +424,7 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const { fontScale } = useWindowDimensions();
   const home = useUploadHome();
   const isRoom = item.entityType === 'INVENTORY_ROOM' && !!home;
+  const openWalk = useOpenWalk();
   const status = useRoomStatus(item.id);
   const due = roomStatusWords(status);
   const opens = isRoom || offered(item).length > 0;
@@ -442,6 +443,8 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
         <ItemSheet item={item} sheet={sheet} {...props}>
           {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: 'Show all open maintenance tasks', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
           {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} /> : null}
+          {/* Someone who can only look is offered no actions here, and no scan either. */}
+          {isRoom && openWalk && item.actions?.length ? <Btn theme={theme} label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} /> : null}
         </ItemSheet>
       ) : null}
     </>

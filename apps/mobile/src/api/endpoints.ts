@@ -229,6 +229,9 @@ export function createEndpoints(http: Http) {
       config: () => get<IntakeConfig>('/api/ask/intake/config'),
       view: (propertyId: string, recordId: string) =>
         get<AskIntakeView>(`/api/ask/properties/${enc(propertyId)}/intake/${enc(recordId)}`),
+      /** The home's rooms, to say which one a label is in before anything is read. */
+      rooms: async (propertyId: string) =>
+        (await get<{ rooms: Array<{ id: string; name: string }> }>(`/api/properties/${enc(propertyId)}/inventory/rooms`)).rooms,
       /** Opaque revision of the kept file; every step names it, so a stale screen can never act on a changed file. */
       revision: async (recordId: string) =>
         (await get<{ revision: string }>(`/api/ask/mobile/revisions/intake/${enc(recordId)}`)).revision,

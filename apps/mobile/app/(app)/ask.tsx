@@ -11,8 +11,9 @@ import { UploadHomeContext } from '../../src/ask/UploadHome';
 import { ReadInPlaceContext } from '../../src/ask/journeys';
 import { useConversation } from '../../src/ask/useConversation';
 import { useAuth } from '../../src/auth/AuthProvider';
-import { IntakeContext } from '../../src/intake/IntakeContext';
+import { IntakeContext, WalkContext } from '../../src/intake/IntakeContext';
 import { IntakeSheet } from '../../src/intake/IntakeSheet';
+import { useLabelWalk, WalkSheet } from '../../src/intake/WalkSheet';
 import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
 import type { IntakeKind } from '../../src/intake/useIntake';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
@@ -56,6 +57,9 @@ export default function Ask() {
   const cover = (edge: 'top' | 'bottom', size: number) => setCovered(c => (Math.abs(c[edge] - size) < 1 ? c : { ...c, [edge]: size }));
   // undefined: closed; null: open with no preset kind.
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
+  // The walk-around label scan: undefined when closed; the room it was opened from, or null.
+  const [walkIn, setWalkIn] = useState<string | null | undefined>(undefined);
+  const labels = useLabelWalk(homes.selected?.id ?? null, accountId);
   // The kept file a recovery notice reopens, and the operation that notice is about.
   const [resume, setResume] = useState<{ recordId: string; operationId: string } | null>(null);
 
@@ -86,6 +90,7 @@ export default function Ask() {
           <UploadHomeContext.Provider value={home.id}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
           <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
+          <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
           {porch ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} state={home.state} insets={covered}
               onHome={() => router.push('/homes')} onPrompt={request => void send(request)} />
@@ -101,6 +106,7 @@ export default function Ask() {
             held={recovery.held}
             focusId={destination.focus}
           />}
+          </WalkContext.Provider>
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
           </UploadHomeContext.Provider>
@@ -146,6 +152,8 @@ export default function Ask() {
           onSend={() => void send(conversation.draft)}
           onAttach={file => void conversation.attach(file)}
           onAddToHome={() => setIntake(null)}
+          onScanLabels={() => setWalkIn(null)}
+          labelsWaiting={labels.state.items.filter(i => i.stage !== 'added').length}
           uploading={conversation.uploading}
           attached={conversation.attached}
           onDetach={id => void conversation.detach(id)}
@@ -169,6 +177,7 @@ export default function Ask() {
         held={recovery.held}
         onAsk={question => void send(question)}
       />
+      <WalkSheet open={walkIn !== undefined} propertyId={home.id} startIn={walkIn ?? null} walk={labels.walk} state={labels.state} onClose={() => setWalkIn(undefined)} onAsk={question => void send(question)} />
       <SessionDrawer
         visible={drawer}
         propertyId={home.id}

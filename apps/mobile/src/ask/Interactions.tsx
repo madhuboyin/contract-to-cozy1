@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   pick: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12 },
   pickWords: { flex: 1, gap: 2 },
   pickLabel: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  buttonText: { fontSize: 16, fontWeight: '600' },
+  buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   fields: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },

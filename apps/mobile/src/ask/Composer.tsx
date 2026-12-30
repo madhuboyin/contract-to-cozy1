@@ -18,6 +18,9 @@ interface Props {
   onAttach(file: PickedFile): void;
   /** Keeps a file in the home's records (the file intake), instead of using it only in this conversation. */
   onAddToHome?(): void;
+  /** Scans several appliance labels in a row; `labelsWaiting` are photographed and not yet added. */
+  onScanLabels?(): void;
+  labelsWaiting?: number;
   uploading: boolean;
   /** No connection: writing is still possible, sending and sharing are not. */
   disabled?: boolean;
@@ -35,7 +38,7 @@ interface Props {
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
   const sheet = useSheet();
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -110,6 +113,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onDeta
           </View>
         )}
         {onAddToHome ? <Row icon="box" label="Add a file to my home records" detail="Save a warranty, receipt or label" onPress={() => sheet.close(onAddToHome)} /> : null}
+        {onScanLabels ? <Row icon="camera" label="Scan appliance labels" detail={labelsWaiting ? `${labelsWaiting} waiting for you to check` : 'Walk around and photograph several'} onPress={() => sheet.close(onScanLabels)} /> : null}
       </Sheet>
       <Glass style={styles.row}>
         <Pressable
