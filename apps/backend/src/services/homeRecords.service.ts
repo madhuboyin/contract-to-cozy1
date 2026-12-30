@@ -146,11 +146,13 @@ async function publicVersion<T extends {
   integrityStatus: string;
 }>(version: T) {
   const available = version.scanStatus === 'CLEAN' && version.integrityStatus === 'VERIFIED';
+  // Taken out rather than overwritten: overwriting it made the compiler treat the whole version as impossible, depending on the order it read files in.
+  const { storageKey, ...rest } = version;
   return {
-    ...version,
+    ...rest,
     storageKey: undefined,
     downloadUrl: available
-      ? await signedUrl(version.storageKey, version.originalFileName)
+      ? await signedUrl(storageKey, version.originalFileName)
       : null,
     availability: available ? 'AVAILABLE' : version.scanStatus,
   };
