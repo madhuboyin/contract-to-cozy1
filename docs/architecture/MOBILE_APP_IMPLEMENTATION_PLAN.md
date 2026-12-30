@@ -866,3 +866,18 @@ Not yet seen on a phone.
 - `foldFilters` does the same for a conversation read back.
 - `Blocks.tsx` lights the chosen chip through `refining`, and keeps chips of another group ("All items" beside "HVAC") lit.
 - Not checked on a phone.
+
+### Documents: search and dates (2026-12-30, FRD 1.649)
+
+- The list's search box matches a document's file name (`fileName` on the row) and says "File: …" when that is why it was found.
+- When a type has more documents than were sent (100 each), "Search all N for …" asks the server for documents by that name.
+- Rows say "Added", "Expires", "Expires soon" or "Expired" before their dates (server wording, shared with the website).
+- Not checked on a phone or a live server.
+
+### One form design (2026-12-30, FRD 1.650)
+
+- `src/ask/FormRows.tsx` holds the shared rows (`FormCard`, `FormRow`, `TextRow`, `EditorRow`); add forms, record editors and the review's own form all use them.
+- `tucked` and `editorTucked` in `src/ask/formLayout.ts` decide what waits behind "Additional details".
+- `ConfirmationCard` corrects all its editable values in one `FormSheet`; `Thread.tsx` remembers a form's step count so its review can be numbered.
+- Not built: scanning a label into an item that already exists. A scan only adds a new item today.
+- Not checked on a phone.

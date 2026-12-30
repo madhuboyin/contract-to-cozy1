@@ -29,6 +29,8 @@ export interface PropertyDocument {
   kind: string;
   kindLabel: string;
   description: string | null;
+  /** Home Records only: the current file's own name (a legacy row's title already is its file name). */
+  fileName?: string | null;
   addedAt: Date;
   updatedAt: Date;
   /** The recorded verification status: the homeowner's own confirm or reject, on a Home Record and on a transitional legacy document alike. */
@@ -38,6 +40,8 @@ export interface PropertyDocument {
   needsReview: boolean | null;
   /** Home Records only: from the record's effective-to date. Null when none is recorded or for a legacy row. */
   expiry: 'CURRENT' | 'EXPIRING_SOON' | 'EXPIRED' | null;
+  /** Home Records only: the recorded effective-to date `expiry` is worked out from. */
+  expiresOn?: Date | null;
   /** Home Records only: what the caller's role may do is decided per record elsewhere; this is the record's own state. */
   lifecycle: 'ACTIVE' | 'ARCHIVED' | 'TRASHED' | null;
   /** Home Records only, and only for a trashed record: when it was moved to the trash, and whether a legal hold keeps it from being removed. */
@@ -94,6 +98,7 @@ export async function listPropertyDocuments(input: {
     title: record.title, kind: record.recordType, kindLabel: propertyDocumentKindLabel(record.recordType),
     description: record.description ?? null, addedAt: record.createdAt, updatedAt: record.updatedAt,
     verification: record.verificationStatus, verifiedAt: record.verifiedAt ?? null, needsReview: record.needsReview, expiry: record.expiryStatus,
+    fileName: record.currentVersion?.originalFileName ?? null, expiresOn: record.effectiveTo ?? null,
     lifecycle: record.lifecycleStatus === 'ARCHIVED' ? 'ARCHIVED' : record.lifecycleStatus === 'TRASHED' ? 'TRASHED' : 'ACTIVE',
     ...(record.lifecycleStatus === 'TRASHED' ? { trashedAt: record.trashedAt ?? null, legalHold: Boolean(record.legalHoldReason) } : {}),
     sensitivity: record.sensitivity, visibility: record.visibility,

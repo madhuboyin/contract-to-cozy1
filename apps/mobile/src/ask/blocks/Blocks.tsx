@@ -707,6 +707,9 @@ function RefineFailed() {
 const FIND_FROM = 10;
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** "carrier_59mn7.pdf" is found as typed and as words. */
+const fileText = (name: string) => `${name} ${name.replace(/[_.-]+/g, ' ')}`;
+
 function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
   const [strip, show] = useActiveInView();
   const theme = useTheme();
@@ -740,9 +743,16 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const held = visible.reduce((n, s) => n + s.items.length, 0);
   const findable = !rooms && !later.length && held >= FIND_FROM;
   const [query, setQuery] = useState('');
-  const words = findable ? plain(query).split(/\s+/).filter(Boolean) : [];
+  const term = query.replace(/["“”]/g, '').trim().slice(0, 80);
+  const words = findable ? plain(term).split(/\s+/).filter(Boolean) : [];
   const finding = words.length > 0;
-  const matches = (item: GroupedListItem) => { const text = plain([displayTitle(item.title), item.description, ...item.meta].filter(Boolean).join(' ')); return words.every(w => text.includes(w)); };
+  const matches = (item: GroupedListItem) => { const text = plain([displayTitle(item.title), item.description, ...item.meta, item.fileName && fileText(item.fileName)].filter(Boolean).join(' ')); return words.every(w => text.includes(w)); };
+  // Found by the file's own name, which the row does not otherwise show: say so, or it looks like a wrong result.
+  const found = (item: GroupedListItem) => {
+    if (!finding || !item.fileName) return item;
+    const seen = plain([displayTitle(item.title), item.description, ...item.meta].filter(Boolean).join(' '));
+    return words.every(w => seen.includes(w)) ? item : { ...item, meta: [`File: ${item.fileName}`, ...item.meta] };
+  };
   const total = finding ? visible.reduce((n, s) => n + s.items.filter(matches).length, 0) : 0;
   const unseen = visible.reduce((n, s) => n + Math.max(0, s.count - s.items.length), 0);
   const firstUp = !finding && lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
@@ -790,8 +800,12 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
             style={[styles.findInput, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
           {finding ? (
             <Text accessibilityLiveRegion="polite" style={[styles.small, styles.inset, { color: theme.muted }]}>
-              {total ? `${total} found` : `Nothing here matches “${query.trim()}”`}{unseen ? `. ${unseen} more ${unseen === 1 ? 'is' : 'are'} not in this list yet, so ${unseen === 1 ? 'it wasn’t' : 'they weren’t'} searched.` : '.'}
+              {total ? `${total} found` : `Nothing here matches “${term}”`}{unseen ? `. ${unseen} more ${unseen === 1 ? 'is' : 'are'} not in this list yet, so ${unseen === 1 ? 'it wasn’t' : 'they weren’t'} searched.` : '.'}
             </Text>
+          ) : null}
+          {finding && unseen && DOCUMENT_LIST_BLOCK_IDS.has(block.id) ? (
+            <View style={styles.inset}><Btn theme={theme} label={`Search all ${held + unseen} for “${term}”`} disabled={off}
+              onPress={() => props.onAsk({ message: `Show documents named “${term}”`, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'DOCUMENT_LOOKUP' } })} /></View>
           ) : null}
         </View>
       ) : null}
@@ -800,7 +814,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         if (finding && !rows.length) return null;
         const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
         const open = expanded[section.id] ?? false;
-        const items = open || finding ? rows : rows.slice(0, limit);
+        const items = finding ? rows.map(found) : open ? rows : rows.slice(0, limit);
         const missing = section.count - (section.offset ?? 0) - section.items.length;
         const shared = sharedDetails(section.items);
         return (

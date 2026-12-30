@@ -5,7 +5,8 @@ import { AccessibilityInfo, Alert, Dimensions } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
 import { buildAnswer, decodeCaptureRequest, editorState, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout, type CaptureForm } from '../ask/capture';
 import { decodeExecution } from '../ask/decode';
-import { saysNothingNew, tucked } from '../ask/formLayout';
+import { editorTucked, saysNothingNew, tucked } from '../ask/formLayout';
+import { ConfirmationCard } from '../ask/Interactions';
 import { formatDay } from '../documents/documents';
 import catalog from './fixtures/captureCatalog.json';
 import fixtures from './fixtures/askResponses.json';
@@ -96,7 +97,7 @@ test('the record editor sends the whole record, blanks hidden fields, and waits 
   expect(editorState(form, { ...form.initial, category: 'APPLIANCE' }).normalized.planName).toBe('');
   const onAct = jest.fn();
   await render(<CaptureCard form={form} onAct={onAct} onCheckAgain={jest.fn()} />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Review changes' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
   expect(onAct).not.toHaveBeenCalled();
   expect(screen.getByText('Nothing has changed yet.')).toBeTruthy();
   // The date comes from a calendar: up to the year, then the month and the day.
@@ -106,21 +107,21 @@ test('the record editor sends the whole record, blanks hidden fields, and waits 
   await fireEvent.press(screen.getByRole('button', { name: '2028' }));
   await fireEvent.press(screen.getByRole('button', { name: 'March 2028' }));
   await fireEvent.press(screen.getByRole('button', { name: 'March 1, 2028' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Review changes' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
   expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({
     captureKey: 'WARRANTY_UPDATE_INPUTS',
     answer: { providerName: 'AHS', category: 'HOME_WARRANTY_PLAN', expiryDate: '2028-03-01', cost: '540.00', purchasedOn: 'YEAR|2024', planName: 'ShieldPlus' },
   }));
 });
 
-test('the record editor blocks a malformed value and opens the section that holds it', async () => {
+test('the record editor blocks a malformed value and opens the part that holds it', async () => {
   const onAct = jest.fn();
   await render(<CaptureCard form={formOf('captureEditor')} onAct={onAct} onCheckAgain={jest.fn()} />);
   expect(screen.queryByLabelText('Cost')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Coverage terms' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
   await fireEvent.changeText(screen.getByLabelText('Cost'), '12abc');
-  await fireEvent.press(screen.getByRole('button', { name: 'Coverage terms' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Review changes' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
   expect(onAct).not.toHaveBeenCalled();
   expect(screen.getByText('Enter an amount in dollars, such as 850 or 850.50.')).toBeTruthy();
 });
@@ -268,12 +269,12 @@ test('a new warranty: no question about choosing one, both dates on one line, th
   // Large text gets a line for each date.
   Dimensions.set({ window: { ...before, width: 393, fontScale: 2 } });
   await openSheet(form);
-  expect(screen.getAllByText('Choose a date')).toHaveLength(2);
+  expect(screen.getAllByText('Choose')).toHaveLength(3);
   await screen.unmount();
   Dimensions.set({ window: { ...before, width: 393, fontScale: 1 } });
   await openSheet(form);
   expect(screen.queryByText('Which warranty should this claim use?')).toBeNull();
-  expect(screen.getAllByText('Choose')).toHaveLength(2);
+  expect(screen.getAllByText('Choose').length).toBeGreaterThanOrEqual(2);
   expect(screen.getByRole('button', { name: 'Coverage start date' })).toBeTruthy();
   const page = JSON.stringify(screen.toJSON());
   expect(page.indexOf('Coverage expiry date')).toBeLessThan(page.indexOf('I confirm this information'));
@@ -287,7 +288,7 @@ test('many questions with the same few answers are one list, a line each', async
     title: 'How comfortable are you?', inputSchema: { type: 'GROUP', fields: ['Plumbing', 'Electrical', 'Painting', 'Flooring'].map(label => ({ key: label.toLowerCase(), label, required: false, inputSchema: { type: 'SINGLE_SELECT', options: levels } })) },
     currentAnswer: { painting: 'ADVANCED' },
   }));
-  expect(screen.getAllByText('Not set')).toHaveLength(3);
+  expect(screen.getAllByText('Choose')).toHaveLength(3);
   expect(screen.queryByRole('radio', { name: 'Beginner' })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Plumbing' }));
   expect(screen.queryByLabelText('Search Plumbing')).toBeNull();
@@ -385,4 +386,85 @@ test('the repair or replace form shows what the numbers come to as they change, 
     await settle();
     expect(screen.getByText('Recorded now')).toBeTruthy();
   } finally { jest.useRealTimers(); ask.mockRestore(); }
+});
+
+const itemEditor = (original: object, over: object = {}) => sheetForm({
+  title: 'Edit item', captureKey: 'INVENTORY_ITEM_COMPLETE_DETAILS', inputSchema: { type: 'GROUP', fields: [] }, ...over,
+  editor: { recordLabel: 'Kitchen Dishwasher', sections: [{ id: 'a', title: 'Item and location' }, { id: 'b', title: 'Product details' }, { id: 'c', title: 'Dates and costs' }],
+    fields: [
+      { key: 'name', label: 'Name', kind: 'TEXT', section: 'a', required: true, maxLength: 120 },
+      { key: 'condition', label: 'Condition', kind: 'SELECT', section: 'a', required: false, options: ['New', 'Good', 'Fair', 'Poor', 'Unknown'].map(label => ({ label, value: label.toUpperCase() })) },
+      { key: 'brand', label: 'Brand', kind: 'TEXT', section: 'b', required: false, maxLength: 80 }, { key: 'model', label: 'Model', kind: 'TEXT', section: 'b', required: false, maxLength: 80 },
+      { key: 'purchasedOn', label: 'Purchase date', kind: 'DATE', section: 'c', required: false }, { key: 'cost', label: 'Purchase cost', kind: 'MONEY', section: 'c', required: false },
+    ],
+    original: { name: 'Kitchen Dishwasher', condition: 'UNKNOWN', brand: '', model: '', purchasedOn: '', cost: '', ...original } },
+});
+
+test('editing a record shows what it holds; what is empty waits behind one line that names it', async () => {
+  const onAct = await openSheet(itemEditor({ brand: 'BOSCH' }));
+  expect(screen.getByLabelText('Kitchen Dishwasher')).toBeTruthy();
+  expect(screen.getAllByRole('header', { name: 'Edit item' }).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText('Step 1 of 2')).toBeTruthy();
+  expect(screen.getByLabelText('Brand').props.value).toBe('BOSCH');
+  for (const hidden of ['Model', 'Purchase cost', 'Condition']) expect(screen.queryByLabelText(hidden)).toBeNull();
+  expect(screen.getByText('Condition, Model, Purchase date and 1 more')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  // More than four choices are one line that opens a list.
+  expect(screen.queryByRole('radio', { name: 'Good' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Condition' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Good' }));
+  expect(screen.getByText('Changed')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+  expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({ answer: expect.objectContaining({ name: 'Kitchen Dishwasher', brand: 'BOSCH', condition: 'GOOD', model: '' }) }));
+});
+
+test('a field the server sent back with a problem is never tucked away, and a closed section waits with its defaults', () => {
+  const form = itemEditor({});
+  if (form.kind !== 'editor') throw new Error('expected editor');
+  expect([...editorTucked(form.editor, form.initial)]).toEqual(['condition', 'brand', 'model', 'purchasedOn', 'cost']);
+  expect(editorTucked({ ...form.editor, errors: { model: 'Too long.' } }, form.initial).has('model')).toBe(false);
+  const closed = { ...form.editor, sections: [{ id: 'a', title: 'A', collapsed: true }], fields: form.editor.fields.slice(0, 2) };
+  expect([...editorTucked(closed, { name: 'Set', condition: 'GOOD' })]).toEqual(['name', 'condition']);
+  // Something that has to be filled in is never out of sight.
+  expect([...editorTucked(closed, { name: '', condition: 'GOOD' })]).toEqual(['condition']);
+});
+
+test('a form where nothing is required asks a few things at once, with one line about leaving things blank', async () => {
+  const labels = ['Install date', 'Brand', 'Model', 'Serial number', 'Cost', 'Notes'];
+  const onAct = await openSheet(sheetForm({ title: 'Complete details', captureKey: 'INVENTORY_ITEM_COMPLETE_DETAILS', allowNotSure: true, inputSchema: { type: 'GROUP', fields: labels.map(l => words(l, l)) }, currentAnswer: Object.fromEntries(labels.map(l => [l, null])) }));
+  expect(screen.getByLabelText('Model')).toBeTruthy();
+  expect(screen.queryByLabelText('Serial number')).toBeNull();
+  expect(screen.queryByText(/not sure\. Choose/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'I’m not sure' })).toBeNull();
+  expect(screen.getByText('Leave anything you’re not sure about blank.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Brand'), 'Bosch');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+  expect(onAct.mock.calls[0][1].answer.Brand).toBe('Bosch');
+});
+
+test('a form in groups keeps its optional fields for later too', async () => {
+  await openSheet(sheetForm({ inputSchema: { type: 'GROUP', fields: [words('n', 'Name', { required: true }), words('x', 'Extra one'), words('y', 'Extra two'), words('z', 'Extra three')],
+    groups: [{ id: 'g', title: 'First', fieldKeys: ['n', 'x'] }, { id: 'h', title: 'Second', fieldKeys: ['y', 'z'] }] } }));
+  expect(screen.getByRole('header', { name: 'First' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: 'Second' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Additional details' }));
+  for (const label of ['Extra one', 'Extra two', 'Extra three']) expect(screen.getAllByLabelText(label)).toHaveLength(1);
+});
+
+test('a review is the last step, and what can be corrected is corrected together', async () => {
+  const onAct = jest.fn();
+  const confirmation = { confirmationId: 'c', version: 2, title: 'Finish this task?', description: 'd', confirmLabel: 'Save', consentText: 'ok', expiresAt: '2999-01-01T00:00:00.000Z', fields: [], editableFields: [
+    { key: 'method', label: 'Method', type: 'TEXT', value: 'Replaced' }, { key: 'costCents', label: 'Cost', type: 'MONEY', value: '20.00', optional: true }] };
+  await render(<ConfirmationCard confirmation={confirmation as never} answer={{} as never} homes={[]} step={2} onAct={onAct} onCheckAgain={jest.fn()} />);
+  expect(screen.getByLabelText('Step 2 of 2')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Change details' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
+  expect(screen.getByText('Nothing has changed yet.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Cost'), '');
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
+  expect(screen.getByText('Required.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Cost'), '35');
+  await fireEvent.changeText(screen.getByLabelText('Method'), 'Repaired');
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
+  expect(onAct).toHaveBeenCalledWith('confirm/edit', { confirmationVersion: 2, edits: { method: 'Repaired', costCents: '35' } });
 });

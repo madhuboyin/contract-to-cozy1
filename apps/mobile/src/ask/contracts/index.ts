@@ -164,6 +164,7 @@ type Shape21 = {
   "href"?: undefined | null | string;
   "entityType"?: undefined | null | string;
   "matchReason"?: undefined | null | string;
+  "fileName"?: undefined | null | string;
   "evidenceTarget"?: undefined | false | true;
   "parentId"?: undefined | null | string;
   "actions"?: undefined | Array<Shape18>;
@@ -1247,6 +1248,7 @@ type Shape159 = {
   "href"?: undefined | null | string;
   "entityType"?: undefined | null | string;
   "matchReason"?: undefined | null | string;
+  "fileName"?: undefined | null | string;
   "evidenceTarget"?: undefined | false | true;
   "parentId"?: undefined | null | string;
   "actions"?: undefined | Array<Shape158>;

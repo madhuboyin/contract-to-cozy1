@@ -16,6 +16,7 @@ import { shareText } from './shareText';
 import { JustNowContext } from '../ui/DoneMark';
 import { statusFallback, type AskRequest } from './decode';
 import { CaptureCard } from './CaptureForms';
+import { stepOf } from './capture';
 import { Interaction, isBusy, type TurnWork } from './Interactions';
 import { Thinking } from './Thinking';
 import type { Turn } from './useConversation';
@@ -81,6 +82,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   }
   // Answers waited for on this screen settle in; a conversation opened from history is just there.
   const live = useRef(new Set<string>());
+  const steps = useRef(new Map<string, number>());
   // So does one the person just acted on.
   for (const turn of turns) if (turn.state === 'sending' || (turn.state === 'answer' && turn.work?.state === 'working')) live.current.add(turn.id);
   const latest = useRef(0);
@@ -161,6 +163,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             const text = shareText(answer);
+            // The review that follows a form is its last step.
+            const step = answer.captures.map(stepOf).find(Boolean);
+            if (step) steps.current.set(turn.id, step.of);
             return (
               <JustNowContext.Provider value={arrived}>
               {/* Holding any part of the answer that is not itself a button shares it. Never `disabled`: that would switch off everything inside. */}
@@ -176,7 +181,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 ) : null}
                 <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
-                <Interaction answer={answer} work={work} homes={homes}
+                <Interaction answer={answer} work={work} homes={homes} step={steps.current.get(turn.id)}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                   onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 {answer.captures.map(form => (

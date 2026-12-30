@@ -219,6 +219,8 @@ const GroupedListItemSchema = z.object({
   entityType: z.string().trim().min(1).max(60).nullable().optional(),
   // Why this record is in the answer, in the homeowner's words ("no manual on file"). Distinct from `description` (the next step) and `condition`.
   matchReason: z.string().trim().min(1).max(200).nullable().optional(),
+  // A document's own file name when its title says something else, so a list can be searched by it (FRD 1.649).
+  fileName: z.string().trim().min(1).max(300).nullable().optional(),
   // This row is the one place a photo or document can be attached to `entityType`/`id` (FRD 1.400); the composer offers the upload for it.
   evidenceTarget: z.boolean().optional(),
   // The entity's parent record, when the inline detail must re-read it through its parent (an inspection finding is

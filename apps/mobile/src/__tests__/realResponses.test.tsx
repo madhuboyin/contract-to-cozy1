@@ -101,9 +101,12 @@ test('a destructive confirmation needs its required edit and an explicit tick be
   // One thing to do at a time: nothing to confirm or agree to until the reason has been chosen.
   expect(screen.queryByRole('button', { name: 'Delete task' })).toBeNull();
   expect(screen.queryByLabelText('I understand this cannot be undone.')).toBeNull();
-  // The empty required field opens straight into editing; saving it is a server-validated edit, never a write.
+  // Adding it opens the form's own screen; sending it is a server-validated edit, never a write.
+  await fireEvent.press(screen.getByRole('button', { name: /^Add / }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
+  expect(onAct).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('radio', { name: 'Not needed' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
   expect(onAct).toHaveBeenCalledWith('t1', 'exec-delete', 'confirm/edit', { confirmationVersion: 3, edits: { reason: 'NOT_NEEDED' } });
   // The edit has not come back as a new version yet.
   expect(screen.queryByRole('button', { name: 'Delete task' })).toBeNull();

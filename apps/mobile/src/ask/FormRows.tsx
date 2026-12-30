@@ -1,0 +1,188 @@
+import { useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { haptics } from '../ui/haptics';
+import type { FieldView } from '../ui/jumpTo';
+import { DateField, type DateGrain } from '../ui/DateField';
+import { Icon } from '../ui/Icon';
+import { TOUCH, useTheme, type Theme } from '../ui/theme';
+import { approxParts, approxText, DATE_PRECISIONS, type ApproximateDate, type DatePrecision, type EditorField } from './capture';
+import { ChoiceField, CHOICES_IN_ROW } from './ChoiceField';
+
+/** The rows every longer form is made of: what it is on the left, the value on the right, and anything longer under its name. */
+
+export function Choice({ label, selected, onPress, disabled, theme, multiple }: {
+  label: string; selected: boolean; onPress(): void; disabled?: boolean; theme: Theme; multiple?: boolean;
+}) {
+  return (
+    <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityLabel={label}
+      accessibilityState={multiple ? { checked: selected, disabled: !!disabled } : { selected, disabled: !!disabled }}
+      disabled={disabled} onPress={() => { haptics.choose(); onPress(); }}
+      style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.tint : theme.surface, opacity: disabled ? 0.5 : 1 }]}>
+      {selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : null}
+      <Text style={[styles.optionText, { color: selected ? theme.onTint : theme.text, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, inputRef }: {
+  label: string; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
+  keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad';
+  placeholder?: string; maxLength?: number;
+  /** In a card, whose edge is the field's edge. */
+  plain?: boolean;
+  /** At the end of its label's own line. */
+  end?: boolean; inputRef?: Ref<ComponentRef<typeof TextInput>>;
+}) {
+  return (
+    <TextInput ref={inputRef} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
+      keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
+      style={[styles.input, multiline && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
+  );
+}
+
+/** Room for a name and its value on one line, at the size the person reads at. */
+export function useRoomForRows() {
+  return useWindowDimensions().fontScale <= 1.3;
+}
+/** A name longer than this leaves too little of the line for what is typed. */
+export const NAME_FITS = 24;
+
+/** The fields of one group, as one card. */
+export function FormCard({ children, theme }: { children: ReactNode; theme: Theme }) {
+  return <View style={[styles.card, { borderColor: theme.control, backgroundColor: theme.surface }]}>{children}</View>;
+}
+
+export function RowName({ label, required, changed, theme, grow }: { label: string; required?: boolean; changed?: boolean; theme: Theme; grow?: boolean }) {
+  return (
+    <View style={grow ? styles.nameGrow : styles.name}>
+      <Text style={[styles.label, { color: theme.text }]}>{label}{required ? ' *' : ''}</Text>
+      {changed ? <Text style={[styles.changed, { color: theme.brand }]}>Changed</Text> : null}
+    </View>
+  );
+}
+
+/** One field of a card. `line`: the control draws the whole line itself, its name included. */
+export function FormRow({ first, name, line, children, note, problem, view, theme, onPress }: {
+  first: boolean; name?: ReactNode; line?: boolean; children: ReactNode; note?: string | null; problem?: string | null; view?: Ref<FieldView>; theme: Theme;
+  /** Pressing anywhere on the line starts typing in it. */
+  onPress?(): void;
+}) {
+  return (
+    <View ref={view} collapsable={false} style={first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }}>
+      {line ? children : onPress ? (
+        <Pressable accessible={false} onPress={onPress} style={styles.inline}>{name}{children}</Pressable>
+      ) : <View style={styles.stacked}>{name}{children}</View>}
+      {problem ? <Text style={[styles.note, styles.under, { color: theme.critical }]}>{problem}</Text> : note ? <Text style={[styles.note, styles.under, { color: theme.muted }]}>{note}</Text> : null}
+    </View>
+  );
+}
+
+/** A line of text or a number, with its name beside it when there is room and above it when there is not. */
+export function TextRow({ name, short, first, note, problem, view, theme, after, ...input }: {
+  name: ReactNode; short: boolean; first: boolean; note?: string | null; problem?: string | null; view?: Ref<FieldView>; after?: string;
+} & Omit<Parameters<typeof Input>[0], 'plain' | 'end' | 'inputRef'>) {
+  const room = useRoomForRows();
+  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  const beside = room && short && !input.multiline;
+  return (
+    <FormRow first={first} name={name} note={note} problem={problem} view={view} theme={theme} onPress={beside ? () => ref.current?.focus() : undefined}>
+      <View style={beside ? styles.value : styles.valueUnder}>
+        <Input {...input} theme={theme} inputRef={ref} plain end={beside} />
+        {after ? <Text style={[styles.label, { color: theme.muted }]}>{after}</Text> : null}
+      </View>
+    </FormRow>
+  );
+}
+
+const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MONTH', YEAR: 'YEAR', RANGE: 'DAY', UNKNOWN: 'DAY' };
+
+export function ApproxDate({ label, value, precisions, onChange, theme, disabled, past, compact }: {
+  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean; compact?: boolean;
+}) {
+  return (
+    <View style={styles.gap}>
+      {precisions.length > 1 ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel={`${label} precision`} style={styles.options}>
+          {DATE_PRECISIONS.filter(p => precisions.includes(p.value)).map(p => (
+            <Choice key={p.value} theme={theme} label={p.label} selected={value.precision === p.value} disabled={disabled}
+              onPress={() => onChange({ precision: p.value })} />
+          ))}
+        </View>
+      ) : null}
+      {value.precision === 'UNKNOWN' ? (
+        <Text style={[styles.optionText, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
+      ) : (
+        <View style={styles.gap}>
+          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} past={past} compact={compact} grain={GRAIN[value.precision]}
+            onChange={v => onChange({ ...value, value: v })} />
+          {value.precision === 'RANGE' ? (
+            <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} past={past} onChange={v => onChange({ ...value, rangeEnd: v })} />
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const NEEDS_DOLLARS = /\$|\bUSD\b|dollar/i;
+/** The amount is typed as a number; the name says what it is in. */
+export const inDollars = (label: string) => (NEEDS_DOLLARS.test(label) ? label : `${label} ($)`);
+
+/** One field of a record editor or of a review being corrected: both send every value as text. */
+export function EditorRow({ field, value, onChange, theme, disabled, first, changed, problem, view, half }: {
+  field: EditorField; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean; first: boolean; changed?: boolean; problem?: string | null; view?: Ref<FieldView>;
+  /** It shares its line with another date. */
+  half?: boolean;
+}) {
+  const shared = { first, problem, note: field.disabledReason ?? field.helpText, view, theme };
+  const label = field.kind === 'MONEY' ? inDollars(field.label) : field.label;
+  const name = <RowName theme={theme} label={label} required={field.required} changed={changed} />;
+  const grow = <RowName grow theme={theme} label={label} required={field.required} changed={changed} />;
+  if (field.kind === 'SELECT') {
+    const choices = [...(field.emptyLabel ? [{ label: field.emptyLabel, value: '' }] : []), ...(field.options ?? [])];
+    if (choices.length > CHOICES_IN_ROW) return <FormRow line {...shared}><ChoiceField row={grow} label={field.label} options={choices} chosen={[value]} disabled={disabled} onToggle={onChange} /></FormRow>;
+    return (
+      <FormRow {...shared} name={name}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
+          {choices.map(o => <Choice key={o.value || 'empty'} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => onChange(o.value)} />)}
+        </View>
+      </FormRow>
+    );
+  }
+  if (field.kind === 'APPROX_DATE') {
+    return <FormRow {...shared} name={name}><ApproxDate theme={theme} label={field.label} value={approxParts(value || 'EXACT_DATE|')} disabled={disabled}
+      precisions={['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE']} onChange={d => onChange(approxText(d))} /></FormRow>;
+  }
+  if (field.kind === 'DATE') {
+    return half ? <FormRow {...shared} name={name}><DateField compact label={field.label} value={value} onChange={onChange} disabled={disabled} /></FormRow>
+      : <FormRow line {...shared}><DateField row={grow} label={field.label} value={value} onChange={onChange} disabled={disabled} /></FormRow>;
+  }
+  return (
+    <TextRow {...shared} name={name} short={label.length <= NAME_FITS} label={field.label} value={value} onChange={onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
+      maxLength={field.maxLength ?? (field.kind === 'MONEY' ? 11 : undefined)}
+      placeholder={field.placeholder ?? (field.kind === 'MONEY' ? '0.00' : field.required ? 'Required' : 'Optional')}
+      keyboard={field.kind === 'MONEY' ? 'decimal-pad' : field.inputType === 'email' ? 'email-address' : field.inputType === 'tel' ? 'phone-pad' : 'default'} />
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  inline: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 },
+  stacked: { gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  name: { flexShrink: 1, maxWidth: '100%' },
+  nameGrow: { flex: 1 },
+  label: { fontSize: 16, lineHeight: 22 },
+  changed: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  value: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  valueUnder: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  note: { fontSize: 14, lineHeight: 20 },
+  under: { paddingHorizontal: 14, paddingBottom: 10 },
+  gap: { gap: 8 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  optionText: { flexShrink: 1, fontSize: 15, lineHeight: 21 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
+  textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
+  plain: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent', flex: 1 },
+  end: { textAlign: 'right', minHeight: 52, minWidth: 60 },
+});

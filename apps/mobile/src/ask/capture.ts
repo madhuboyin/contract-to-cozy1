@@ -343,7 +343,6 @@ export function needsSensitiveConsent(request: CaptureRequest): boolean {
 export function saveLabelOf(request: CaptureRequest): string {
   if (request.captureKey === 'REFINANCE_SCENARIO_INPUTS') return 'Run this scenario';
   if (request.captureKey === 'REPAIR_REPLACE_WHAT_IF_INPUTS') return 'See the difference';
-  if (request.captureKey === 'WORK_ITEM_RESCHEDULE') return 'Review change';
   return request.classification === 'WORKFLOW_INPUT' ? 'Continue to review' : 'Save and update answer';
 }
 

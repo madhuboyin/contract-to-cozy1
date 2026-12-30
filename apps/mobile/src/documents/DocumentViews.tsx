@@ -93,12 +93,13 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
           {detail.record.description ? <Text style={[styles.small, { color: theme.text }]}>{detail.record.description}</Text> : null}
           <View style={styles.facts}>
             <Fact theme={theme} label="Type" value={fieldLabel(detail.record.recordType)} />
-            <Fact theme={theme} label="Review" value={detail.record.needsReview ? 'Extracted details await review' : 'Nothing awaiting review'} />
-            <Fact theme={theme} label="Expiry" value={detail.record.expiryStatus ? fieldLabel(detail.record.expiryStatus) : 'No end date recorded'} />
-            <Fact theme={theme} label="Effective" value={`${formatDay(detail.record.effectiveFrom)} to ${formatDay(detail.record.effectiveTo)}`} />
+            {detail.record.needsReview ? <Fact theme={theme} label="Review" value="Extracted details await review" /> : null}
+            {/* Only what the record says: a line that something was not recorded tells nobody anything. */}
+            {detail.record.effectiveFrom ? <Fact theme={theme} label="In effect from" value={formatDay(detail.record.effectiveFrom)} /> : null}
+            {detail.record.effectiveTo ? <Fact theme={theme} label={detail.record.expiryStatus === 'EXPIRED' ? 'Expired' : 'Expires'} value={formatDay(detail.record.effectiveTo)} /> : null}
             <Fact theme={theme} label="Added" value={formatDay(detail.record.createdAt)} />
-            <Fact theme={theme} label="Sensitivity" value={fieldLabel(detail.record.sensitivity)} />
-            <Fact theme={theme} label="Versions" value={String(detail.record._count?.versions ?? 1)} />
+            {detail.record.sensitivity && detail.record.sensitivity !== 'STANDARD' ? <Fact theme={theme} label="Sensitivity" value={fieldLabel(detail.record.sensitivity)} /> : null}
+            {(detail.record._count?.versions ?? 1) > 1 ? <Fact theme={theme} label="Versions" value={String(detail.record._count!.versions)} /> : null}
             {detail.record.currentVersion ? <Fact theme={theme} label="File" value={`${detail.record.currentVersion.originalFileName} · ${formatBytes(detail.record.currentVersion.fileSizeBytes)}`} /> : null}
           </View>
         </>
@@ -109,8 +110,8 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
           <View style={styles.facts}>
             <Fact theme={theme} label="Type" value={fieldLabel(detail.document.type)} />
             <Fact theme={theme} label="Verification" value={fieldLabel(detail.document.verificationStatus)} />
-            <Fact theme={theme} label="Verified" value={formatDay(detail.document.verifiedAt)} />
-            <Fact theme={theme} label="File" value={`${detail.document.mimeType ?? 'Not recorded'} · ${formatBytes(detail.document.fileSize)}`} />
+            {detail.document.verifiedAt ? <Fact theme={theme} label="Verified" value={formatDay(detail.document.verifiedAt)} /> : null}
+            <Fact theme={theme} label="File" value={[detail.document.mimeType, formatBytes(detail.document.fileSize)].filter(Boolean).join(' · ')} />
             <Fact theme={theme} label="Uploaded" value={formatDay(detail.document.createdAt)} />
           </View>
         </>

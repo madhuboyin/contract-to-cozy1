@@ -11,7 +11,7 @@ require('../../src/services/ask/askOrchestrator.service.ts');
 const { capabilityInvoke } = require('../../src/services/ask/capabilityHandlerRegistry.ts');
 const propertyAccess = require('../../src/services/propertyAccess.service.ts');
 const { homeRecordsService } = require('../../src/services/homeRecords.service.ts');
-const { documentsCalmCopy } = require('../../src/services/ask/handlers/documents.handler.ts');
+const { documentsCalmCopy, documentNameSearch } = require('../../src/services/ask/handlers/documents.handler.ts');
 const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator.ts');
 const { attachAskAuthoritativeSourceEvidence, completedAskAuthoritativeSourceEvidence } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
 
@@ -124,4 +124,60 @@ test('a request that matches nothing and a full list link to no desktop page, an
   const populated = await ask('Show my documents');
   assert.equal(JSON.stringify(populated).includes('/dashboard/'), false);
   for (const block of populated.blocks) for (const section of block.sections ?? []) for (const item of section.items) assert.equal(item.href, null, item.id);
+});
+
+test('every date on a row says what it is (FRD 1.649)', async () => {
+  const day = (value) => new Date(`${value}T00:00:00.000Z`);
+  install([
+    record('gone', 'PERMIT', '2026-09-03T15:00:00Z', { expiryStatus: 'EXPIRED', effectiveTo: day('2026-01-02') }), record('soon', 'PERMIT', '2026-09-03T15:00:00Z', { expiryStatus: 'EXPIRING_SOON', effectiveTo: day('2027-02-03') }),
+    record('fine', 'PERMIT', '2026-09-03T15:00:00Z', { expiryStatus: 'CURRENT', effectiveTo: day('2030-05-01') }), record('open', 'PERMIT', '2026-09-03T15:00:00Z'),
+  ]);
+  const meta = Object.fromEntries(list(await run()).sections[0].items.map((item) => [item.id, item.meta]));
+  assert.deepEqual(meta, {
+    gone: ['Expired Jan 2, 2026', 'Added Sep 3, 2026'], soon: ['Expires soon, Feb 3, 2027', 'Added Sep 3, 2026'], fine: ['Expires May 1, 2030', 'Added Sep 3, 2026'], open: ['Added Sep 3, 2026'],
+  });
+});
+
+test('a type sends up to 100 documents, each with its file name when the title does not say it', async () => {
+  install([
+    ...Array.from({ length: 104 }, (_, i) => record(`p${i}`, 'PHOTO', '2026-08-01')),
+    record('named', 'MANUAL', '2026-09-03', { title: 'Furnace manual', currentVersion: { originalFileName: 'carrier_59mn7.pdf' } }),
+    record('same', 'MANUAL', '2026-09-03', { title: 'Washer manual', currentVersion: { originalFileName: 'washer_manual.pdf' } }),
+  ]);
+  const result = await run();
+  const photos = list(result).sections.find((section) => section.title === 'Photos');
+  assert.deepEqual([photos.count, photos.items.length], [104, 100]);
+  assert.match(summary(result).supportLine, /Showing the most recent of each type/);
+  const items = Object.fromEntries(list(result).sections.flatMap((section) => section.items).map((item) => [item.id, item]));
+  assert.equal(items.named.fileName, 'carrier_59mn7.pdf');
+  assert.equal('fileName' in items.same, false);
+});
+
+test('a document is found by its title, description or file name, past the 100 that are listed', async () => {
+  const ask = async (message) => {
+    const raw = await capabilityInvoke('DOCUMENT_LOOKUP', { userId: 'u1', propertyId: 'p1', message });
+    return validateAskAnswerTrust({ question: message, operationId: 'DOCUMENT_LOOKUP', propertyId: 'p1', result: attachAskAuthoritativeSourceEvidence(raw, [completedAskAuthoritativeSourceEvidence('DOCUMENT_LOOKUP')]) }).result;
+  };
+  install([
+    ...Array.from({ length: 104 }, (_, i) => record(`p${i}`, 'PHOTO', '2026-09-01')),
+    record('old', 'PHOTO', '2020-01-01', { title: 'Attic', currentVersion: { originalFileName: 'IMG_0042-roof.jpg' } }),
+    record('furnace', 'MANUAL', '2026-09-03', { title: 'Manual', currentVersion: { originalFileName: 'carrier_59mn7.pdf' } }),
+  ]);
+  const ids = (result) => list(result).sections.flatMap((section) => section.items).map((item) => item.id);
+  const found = await ask('Show documents named “img 0042”');
+  assert.deepEqual(ids(found), ['old']);
+  assert.equal(summary(found).headline, '1 document matches “img 0042”.');
+  assert.deepEqual(list(found).filters, []);
+  assert.equal(found.parameters?.viewState, undefined);
+  assert.deepEqual(ids(await ask('Show documents named “carrier_59mn7.pdf”')), ['furnace']);
+  assert.deepEqual(ids(await ask('Do I have a document called manual on file?')), ['furnace']);
+  const none = await ask('Show documents named “verified_deed”');
+  assert.equal(none.blocks[0].title, 'No document is named “verified deed”');
+  assert.equal(none.reasonCode, 'DOCUMENT_MATCH_NOT_FOUND');
+});
+
+test('only a named document is a name search', () => {
+  assert.equal(documentNameSearch('Show documents named “roof warranty”'), 'roof warranty');
+  assert.equal(documentNameSearch('Find the file called scan_001.pdf'), 'scan_001.pdf');
+  for (const other of ['Show my documents', 'Only show verified documents', 'Show the previous version of the document named “furnace manual”', 'Show documents named “”']) assert.equal(documentNameSearch(other), null, other);
 });

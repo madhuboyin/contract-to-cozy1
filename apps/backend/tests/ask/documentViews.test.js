@@ -44,6 +44,7 @@ function install(over = {}) {
     if (model === 'then') return undefined;
     if (model === 'askExecution') return { findFirst: async () => (priorViewState ? { operationId: 'DOCUMENT_LOOKUP', parametersJson: { viewState: priorViewState } } : null) };
     if (model === 'document') return { findMany: async () => [] };
+    if (model === 'propertyRecordVersion') return { findMany: async () => [] };
     if (model === 'propertyRecord') return { count: async ({ where }) => counts[where.lifecycleStatus] ?? 0 };
     throw new Error(`Unexpected prisma.${String(model)} access`);
   } });

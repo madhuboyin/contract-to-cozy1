@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
 import { Icon } from '../ui/Icon';
-import { haptics } from '../ui/haptics';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
-import { DateField } from '../ui/DateField';
+import { FormSheet } from '../ui/FormSheet';
+import { dateWords } from '../ui/DateField';
+import { editorFieldProblem, normalizeEditorValue, type EditorField } from './capture';
+import { EditorRow, FormCard } from './FormRows';
 import type { DecodedAnswer } from './decode';
 
 /** What the conversation knows about the action in flight on one answer. */
@@ -32,6 +34,8 @@ export interface InteractionProps {
   onAct(action: ExecutionAction, body: Record<string, unknown>): void;
   /** Look the outcome up, or (`resend`) send the same request again after it could not be established. */
   onCheckAgain(resend?: boolean): void;
+  /** The form this review came from counted its steps; the review is the last of them. */
+  step?: number;
 }
 
 type EditableField = AskConfirmation['editableFields'][number];
@@ -184,36 +188,38 @@ export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: 
   );
 }
 
-function EditableValue({ field, value, onChange, theme }: { field: EditableField; value: string; onChange(v: string): void; theme: Theme }) {
-  if (field.type === 'SELECT') {
-    return (
-      <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
-        {(field.options ?? []).map(option => {
-          const selected = option.value === value;
-          return (
-            <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { haptics.choose(); onChange(option.value); }}
-              style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.tint : theme.surface }]}>
-              {selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : null}
-              <Text style={[styles.small, styles.optionText, { color: selected ? theme.onTint : theme.text, fontWeight: selected ? '700' : '400' }]}>{option.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  }
-  if (field.type === 'DATE') return <DateField label={field.label} value={value} onChange={onChange} />;
+/** A value of a review as a row of the same form every record is edited in. */
+const asRow = (f: EditableField): EditorField => ({ key: f.key, label: f.label, kind: f.type as EditorField['kind'], section: '', required: !f.optional, options: f.options,
+  maxLength: f.type === 'TEXTAREA' ? 2000 : f.type === 'MONEY' ? 11 : 160 });
+
+/** What a review lets be corrected, all of it at once, in the form's own screen. */
+function ReviewForm({ title, fields, open, onClose, onSave, theme }: {
+  title: string; fields: EditableField[]; open: boolean; onClose(): void; onSave(edits: Record<string, string>): void; theme: Theme;
+}) {
+  const recorded = () => Object.fromEntries(fields.map(f => [f.key, f.value]));
+  const [values, setValues] = useState<Record<string, string>>(recorded);
+  const [tried, setTried] = useState(false);
+  const changed = fields.filter(f => (values[f.key] ?? '').trim() !== f.value);
+  // The server keeps a value it was given; it takes no blank in place of one.
+  const problem = (f: EditableField) => {
+    const text = normalizeEditorValue(asRow(f), values[f.key] ?? '');
+    return !text ? (f.value || !f.optional ? 'Required.' : null) : editorFieldProblem(asRow(f), text);
+  };
+  const save = () => {
+    setTried(true);
+    if (!changed.length || fields.some(f => problem(f))) return;
+    onSave(Object.fromEntries(changed.map(f => [f.key, (values[f.key] ?? '').trim()])));
+  };
+  const leave = () => { setValues(recorded()); setTried(false); onClose(); };
   return (
-    <TextInput
-      accessibilityLabel={field.label}
-      value={value}
-      onChangeText={onChange}
-      multiline={field.type === 'TEXTAREA'}
-      maxLength={field.type === 'TEXTAREA' ? 2000 : field.type === 'MONEY' ? 11 : 160}
-      keyboardType={field.type === 'MONEY' ? 'decimal-pad' : 'default'}
-      placeholder={field.type === 'MONEY' ? '0.00' : undefined}
-      placeholderTextColor={theme.muted}
-      style={[styles.input, field.type === 'TEXTAREA' && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
-    />
+    <FormSheet visible={open} title={title} onCancel={leave} onAside={onClose} footer={<>
+      {tried && !changed.length ? <Text style={[styles.small, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}
+      <Btn theme={theme} wide kind="primary" label="Back to review" hint="Shows the change to confirm. Nothing is saved yet." onPress={save} />
+    </>}>
+      <FormCard theme={theme}>
+        {fields.map((f, i) => <EditorRow key={f.key} field={asRow(f)} first={i === 0} theme={theme} value={values[f.key] ?? ''} problem={tried ? problem(f) : null} onChange={v => setValues(c => ({ ...c, [f.key]: v }))} />)}
+      </FormCard>
+    </FormSheet>
   );
 }
 
@@ -221,28 +227,33 @@ const display = (field: EditableField, value: string) => {
   if (!value) return 'Not set';
   if (field.type === 'SELECT') return field.options?.find(o => o.value === value)?.label ?? value;
   if (field.type === 'MONEY') return '$' + value;
+  if (field.type === 'DATE') return dateWords(value);
   return value;
 };
 
-export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: InteractionProps & { confirmation: AskConfirmation }) {
+/** "Next due date" inside a sentence; a name in capitals stays as it is. */
+const lower = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
+
+export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step }: InteractionProps & { confirmation: AskConfirmation }) {
   const theme = useTheme();
   const editable = confirmation.editableFields;
   const [consent, setConsent] = useState(false);
-  // A required field with no value yet opens straight into editing, as on the web.
-  const [editingKey, setEditingKey] = useState<string | null>(editable.find(f => !f.optional && !f.value)?.key ?? null);
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(editable.map(f => [f.key, f.value])));
-  const editing = editable.find(f => f.key === editingKey);
+  const [correcting, setCorrecting] = useState(false);
   const busy = isBusy(work);
   const isExpired = expired(confirmation.expiresAt);
   const needsConsent = EXPLICIT_CONSENT.test(`${confirmation.confirmLabel} ${confirmation.title}`);
   const destructive = /^delete\b/i.test(confirmation.confirmLabel);
-  const missingRequired = editable.some(f => !f.optional && !f.value);
-  const canConfirm = !busy && !isExpired && !editingKey && !missingRequired && (!needsConsent || consent);
+  const missing = editable.filter(f => !f.optional && !f.value);
+  const correct = editable.length === 1 ? `${missing.length ? 'Add' : 'Change'} ${lower(editable[0].label)}` : missing.length ? 'Add what’s missing' : 'Change details';
+  const canConfirm = !busy && !isExpired && !missing.length && (!needsConsent || consent);
   return (
     <Panel theme={theme} label="Review before saving">
-      <Text style={[styles.eyebrow, { color: destructive ? theme.critical : theme.brand }]}>
-        {destructive ? 'Permanent delete · nothing changed yet' : 'Review · nothing is saved until you confirm'}
-      </Text>
+      <View style={styles.top}>
+        <Text style={[styles.eyebrow, styles.fill, { color: destructive ? theme.critical : theme.brand }]}>
+          {destructive ? 'Permanent delete · nothing changed yet' : 'Review · nothing is saved until you confirm'}
+        </Text>
+        {step ? <Text accessibilityLabel={`Step ${step} of ${step}`} style={[styles.eyebrow, { color: theme.muted }]}>{step} of {step}</Text> : null}
+      </View>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{confirmation.title}</Text>
       <Text style={[styles.small, { color: theme.text }]}>{confirmation.description}</Text>
       {confirmation.fields.length || editable.length ? (
@@ -254,31 +265,21 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
             </View>
           ))}
           {editable.map(field => (
-            <View key={field.key} style={styles.field}>
+            <View key={field.key} accessible accessibilityLabel={`${field.label}: ${display(field, field.value)}`} style={styles.field}>
               <Text style={[styles.label, { color: theme.muted }]}>{field.label}</Text>
-              {editingKey === field.key ? (
-                <View style={styles.gap}>
-                  <EditableValue field={field} theme={theme} value={values[field.key] ?? ''} onChange={v => setValues(c => ({ ...c, [field.key]: v }))} />
-                  <View style={styles.row}>
-                    <Btn theme={theme} kind="primary" label="Continue" hint="Shows the change to confirm. Nothing is saved yet." disabled={busy || !(values[field.key] ?? '').trim()}
-                      onPress={() => onAct('confirm/edit', { confirmationVersion: confirmation.version, edits: { [field.key]: (values[field.key] ?? '').trim() } })} />
-                    {field.value || field.optional ? (
-                      <Btn theme={theme} kind="quiet" label="Cancel" disabled={busy}
-                        onPress={() => { setEditingKey(null); setValues(c => ({ ...c, [field.key]: field.value })); }} />
-                    ) : null}
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.row}>
-                  <Text style={[styles.value, { color: theme.text, flexShrink: 1 }]}>{display(field, field.value)}</Text>
-                  <Btn theme={theme} kind="quiet" label="Edit" hint={`Change ${field.label}`} disabled={busy || isExpired} onPress={() => setEditingKey(field.key)} />
-                </View>
-              )}
+              <Text style={[styles.value, { color: field.value ? theme.text : theme.muted }]}>{display(field, field.value)}</Text>
             </View>
           ))}
         </View>
       ) : null}
-      {needsConsent && !editing ? (
+      {editable.length ? (
+        <>
+          <Btn theme={theme} wide kind={missing.length ? 'primary' : 'secondary'} label={correct} disabled={busy || isExpired} onPress={() => setCorrecting(true)} />
+          <ReviewForm title={correct} fields={editable} open={correcting} onClose={() => setCorrecting(false)} theme={theme}
+            onSave={edits => { setCorrecting(false); onAct('confirm/edit', { confirmationVersion: confirmation.version, edits }); }} />
+        </>
+      ) : null}
+      {needsConsent && !missing.length ? (
         <View style={styles.consent}>
           <Switch accessibilityLabel={confirmation.consentText} value={consent} onValueChange={setConsent} disabled={busy || isExpired} />
           <Text style={[styles.small, { color: theme.text, flex: 1 }]}>{confirmation.consentText}</Text>
@@ -286,11 +287,11 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain }: In
       ) : null}
       {isExpired ? <Text style={[styles.small, { color: theme.caution }]}>This review expired. Ask again to use current settings.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
-      {/* While a value is being chosen, that is the one thing to do; agreeing and confirming come after it. */}
+      {/* While something is still missing, adding it is the one thing to do; agreeing and confirming come after it. */}
       <View style={styles.finish}>
-        {editing ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
+        {missing.length ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
           onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />}
-        {editing?.value || editing?.optional ? null : <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />}
+        <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
       </View>
     </Panel>
   );
@@ -319,6 +320,8 @@ export function PendingOutcomeCard({ confirmation, work, onAct, onCheckAgain }: 
 
 const styles = StyleSheet.create({
   panel: { borderRadius: 26, padding: 18, gap: 10 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  fill: { flex: 1 },
   eyebrow: { fontSize: 13, fontWeight: '700' },
   title: { ...HEADING, fontSize: 17, lineHeight: 23 },
   small: { fontSize: 15, lineHeight: 21 },
@@ -332,13 +335,9 @@ const styles = StyleSheet.create({
   pickLabel: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
   buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
-  textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   fields: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
   field: { paddingVertical: 8, gap: 4 },
   label: { fontSize: 13, fontWeight: '600' },
   value: { fontSize: 16, fontWeight: '600' },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  optionText: { flexShrink: 1 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

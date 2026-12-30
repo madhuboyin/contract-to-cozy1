@@ -56,3 +56,25 @@ test('a money form asks for agreement once: at the review when there is one, oth
   expect(needsSensitiveConsent(form({ helpText: null, destinationLabel: 'Adds a ledger entry after confirmation' }))).toBe(false);
   for (const over of [{ helpText: 'Stored in the Financing Profile.' }, { classification: 'REQUIRED_CALCULATION' }, { sensitivity: 'SECURITY' }, { confirmationText: 'I agree to share this.' }]) expect(needsSensitiveConsent(form(over))).toBe(true);
 });
+
+test('a document is found by its file name, and the rest are searched by asking', async () => {
+  const docs = [{ id: 'manuals', title: 'Manuals', count: 14, items: [...manuals, row('f', 'Furnace', { fileName: 'carrier_59mn7.pdf' })] }];
+  const asked = await show(list(docs, 'document-lookup-groups'));
+  const box = screen.getByLabelText('Search Documents by type');
+  await fireEvent.changeText(box, 'carrier 59');
+  screen.getByText('Furnace');
+  screen.getByText(/File: carrier_59mn7\.pdf/);
+  await fireEvent.changeText(box, 'carrier_59');
+  screen.getByText('Furnace');
+  await fireEvent.changeText(box, 'furnace');
+  expect(screen.queryByText(/File: /)).toBeNull();
+  await fireEvent.changeText(box, ' “deed” ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Search all 14 for “deed”' }));
+  expect(asked).toHaveBeenCalledWith({ message: 'Show documents named “deed”', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e', operationId: 'DOCUMENT_LOOKUP' } });
+});
+
+test('only a document list offers to search what it does not hold', async () => {
+  await show(list([{ id: 'things', title: 'Things', count: 14, items: [...manuals, row('x', 'Extra')] }]));
+  await fireEvent.changeText(screen.getByLabelText('Search Documents by type'), 'deed');
+  expect(screen.queryByRole('button', { name: /^Search all/ })).toBeNull();
+});

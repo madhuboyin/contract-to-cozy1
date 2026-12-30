@@ -165,6 +165,37 @@ export function namedDocumentFocus(message: string): { word: string; qualifier: 
 }
 // File-name titles ("manual_furnace_carrier_59mn7") join words with _ - . ; "_" is a word character, so \b never fired and "furnace manual" matched nothing (SU-57 re-run).
 const mentions = (document: PropertyDocument, word: string): boolean => new RegExp(`\\b${word.replace(/[^a-z0-9 ]/g, '')}`, 'i').test(`${document.title} ${document.description ?? ''}`.replace(/[_.-]+/g, ' '));
+// FRD 1.649: "Show documents named “carrier 59mn7”" looks a document up by its title, description or file name. The app sends it when its own list holds only
+// part of the documents; it works typed on either client. File contents are not read.
+const DOCUMENT_NAME_SEARCH = /\b(?:documents?|files?|records?)\s+(?:named|called|titled)\s+["“”']?(.+?)["“”']?\s*[?.!]*$/i;
+export function documentNameSearch(message: string): string | null {
+  // "The previous version of the document named …" is a version question, answered as one.
+  if (DOCUMENT_VERSION_QUESTION.test(message)) return null;
+  const quoted = /[“"]([^“”"]+)["”]/.exec(message)?.[1];
+  const raw = DOCUMENT_NAME_SEARCH.exec(message.trim())?.[1];
+  const term = raw && (quoted ?? raw.replace(/["“”]/g, '').replace(/\s+(?:on file|saved|for (?:my|this) (?:home|house|property)|in my (?:home )?(?:records|documents))$/i, '')).trim().slice(0, 80);
+  return term && /[\p{L}\p{N}]/u.test(term) ? term : null;
+}
+const searchable = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[_.-]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** Every word of the term must appear; "_", "-" and "." count as spaces, so a file name is found however it is typed. */
+export function documentsMatchingName(documents: readonly PropertyDocument[], term: string): PropertyDocument[] {
+  const words = searchable(term).split(' ').filter(Boolean);
+  return documents.filter((document) => { const text = searchable([document.title, document.description, document.fileName].filter(Boolean).join(' ')); return words.every((word) => text.includes(word)); });
+}
+/** The file's name when the title does not already say it. */
+const ownFileName = (document: PropertyDocument): string | null => {
+  const bare = (text: string) => searchable(text.trim().replace(/\.[a-z0-9]{2,5}$/i, ''));
+  return document.fileName?.trim() && bare(document.fileName) !== bare(document.title) ? document.fileName.trim().slice(0, 300) : null;
+};
+/** Each date says what it is (FRD 1.649). */
+const expiryFact = (document: PropertyDocument): string | null => {
+  const day = humanDate(document.expiresOn);
+  if (document.expiry === 'EXPIRED') return day ? `Expired ${day}` : 'expired';
+  if (document.expiry === 'EXPIRING_SOON') return day ? `Expires soon, ${day}` : 'expiring soon';
+  return document.expiry && day ? `Expires ${day}` : null;
+};
+/** How many documents of one type are sent: the contract's limit for a section. Both clients show a few and reveal the rest. */
+const DOCUMENTS_PER_TYPE = 100;
 export function documentsNamed(documents: readonly PropertyDocument[], focus: { word: string; qualifier: string | null }): PropertyDocument[] {
   const named = documents.filter((document) => mentions(document, focus.word));
   const qualified = focus.qualifier ? named.filter((document) => mentions(document, focus.qualifier as string)) : [];
@@ -376,19 +407,21 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     .map(([kind, label]) => ({ kind, label }))
     .sort((left, right) => left.label.localeCompare(right.label));
   // Switching view starts that view clean: a status or type filter from the view before could otherwise hide everything in the new one.
+  const nameSearch = continuing ? null : documentNameSearch(message);
   const refinement = chipView && continuing ? { verification: 'ALL' as DocumentVerificationFilter, kind: null as string | null } : resolveDocumentRefinement(message, priorViewState, presentKinds);
-  const focus = refinement ?? documentFocus(message, presentKinds);
+  // The words of a name are not filters: "named “verified roof warranty”" looks for that name.
+  const focus = refinement ?? (nameSearch ? { verification: 'ALL' as DocumentVerificationFilter, kind: null as string | null } : documentFocus(message, presentKinds));
   const verificationFilter = focus.verification;
   const kindFilter = focus.kind;
-  const isFiltered = verificationFilter !== 'ALL' || kindFilter !== null || Boolean(!continuing && namedDocumentFocus(message));
-  const namedFocus = !continuing ? namedDocumentFocus(message) : null;
+  const isFiltered = verificationFilter !== 'ALL' || kindFilter !== null || Boolean(!continuing && (nameSearch || namedDocumentFocus(message)));
+  const namedFocus = !continuing && !nameSearch ? namedDocumentFocus(message) : null;
   if (namedFocus && view === 'CURRENT' && DOCUMENT_VERSION_QUESTION.test(message)) {
     const versionDocs = documentsNamed(scope, namedFocus);
     // When no document carries the describing word, the list is every manual: the heading must not call them "furnace manuals".
     const describedFocus = namedFocus.qualifier && !versionDocs.some((document) => mentions(document, namedFocus.qualifier as string)) ? { ...namedFocus, qualifier: null } : namedFocus;
     return documentVersionResult(versionDocs, describedFocus, DOCUMENT_EARLIER_VERSION_QUESTION.test(message));
   }
-  const named = namedFocus ? documentsNamed(scope, namedFocus) : scope;
+  const named = nameSearch ? documentsMatchingName(scope, nameSearch) : namedFocus ? documentsNamed(scope, namedFocus) : scope;
   const matched = named.filter((document) => (!kindFilter || document.kind === kindFilter) && (verificationFilter === 'ALL' || (document.verification ?? 'UNVERIFIED') === verificationFilter));
   const present = { kinds: presentKinds, pending: scope.some((document) => document.verification === 'PENDING'), rejected: scope.some((document) => document.verification === 'REJECTED') };
   const viewState = buildDocumentViewState(priorViewState, verificationFilter, kindFilter, view);
@@ -416,6 +449,19 @@ async function documentLookupResult(userId: string, propertyId: string, message:
         type: 'GROUPED_LIST', filters: chips, id: 'document-lookup-groups', title: 'Documents by type',
         sections: [{ id: 'documents', title: 'Documents', count: 0, items: [] }],
         actions: [],
+      }, DOCUMENT_LOOKUP_BOUNDARY],
+      suggestions: [],
+    };
+  }
+
+  // The term is shown with spaces: an underscored file name in Ask's own sentence reads as an internal code to the answer check.
+  const searchedFor = nameSearch?.replace(/_+/g, ' ').trim();
+  if (matched.length === 0 && nameSearch) {
+    return {
+      status: 'ANSWERED', reasonCode: 'DOCUMENT_MATCH_NOT_FOUND',
+      blocks: [{
+        type: 'SUMMARY', id: 'document-lookup-no-match', title: `No document is named “${searchedFor}”`,
+        body: `None of this home's ${documents.length} recorded ${documents.length === 1 ? 'document has' : 'documents has'} those words in its title, description or file name.`, tone: 'DEFAULT', actions: [],
       }, DOCUMENT_LOOKUP_BOUNDARY],
       suggestions: [],
     };
@@ -467,7 +513,8 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     title: isFiltered ? `${matched.length} document${matched.length === 1 ? '' : 's'} ${matchWord} this request` : `${scope.length} document${scope.length === 1 ? '' : 's'} ${view === 'CURRENT' ? 'on file' : viewTitleSuffix[view]}`,
     body: needsReviewCount || unverifiedCount ? `${needsReviewCount + unverifiedCount} need attention.` : 'Nothing recorded needs review.',
     tone: needsReviewCount || unverifiedCount ? 'CAUTION' : 'DEFAULT',
-    ...(view !== 'CURRENT' ? viewCopy(view, matched.length) : documentsCalmCopy({
+    ...(nameSearch ? { headline: `${matched.length} ${matched.length === 1 ? 'document matches' : 'documents match'} “${searchedFor}”.`, supportLine: 'Matched by title, description or file name.', chips: [] }
+      : view !== 'CURRENT' ? viewCopy(view, matched.length) : documentsCalmCopy({
       total: matched.length,
       needsReview: needsReviewCount,
       expired: count((document) => document.expiry === 'EXPIRED'),
@@ -477,13 +524,14 @@ async function documentLookupResult(userId: string, propertyId: string, message:
       rejected: count((document) => document.verification === 'REJECTED'),
       legacy: count((document) => document.transitional),
       newest: { name: matched[0].title, addedOn: humanDate(matched[0].addedAt) || null },
-      truncatedKinds: [...grouped.values()].filter((group) => group.docs.length > 20).length,
+      truncatedKinds: [...grouped.values()].filter((group) => group.docs.length > DOCUMENTS_PER_TYPE).length,
     })),
     actions: [],
   }, {
     // ASK_COZY_INLINE_WORKSPACE_FRD Phase 3: entityType routes each row to its own inline detail. A Home Record is read through the record
     // route (record-level visibility applies); a transitional legacy document through the legacy property-scoped document route.
-    type: 'GROUPED_LIST', filters: chips,
+    // A name search is its own answer: its filters would widen back to every document, so it carries none.
+    type: 'GROUPED_LIST', filters: nameSearch ? [] : chips,
     id: 'document-lookup-groups',
     title: 'Documents by type',
     description: 'Documents recorded for this property, grouped by type.',
@@ -491,16 +539,17 @@ async function documentLookupResult(userId: string, propertyId: string, message:
       id: `document-lookup-${kind.toLowerCase()}`,
       title: group.label,
       count: group.docs.length,
-      items: group.docs.slice(0, 20).map((document) => ({
+      items: group.docs.slice(0, DOCUMENTS_PER_TYPE).map((document) => ({
         id: document.id,
         title: document.title,
         entityType: document.source === 'HOME_RECORD' ? 'PROPERTY_RECORD' : 'DOCUMENT',
         description: document.description,
+        ...(ownFileName(document) ? { fileName: ownFileName(document) } : {}),
         meta: [
           document.verification ? document.verification.toLowerCase().replace(/_/g, ' ') : null,
           document.needsReview ? 'needs review' : null,
-          document.expiry === 'EXPIRED' ? 'expired' : document.expiry === 'EXPIRING_SOON' ? 'expiring soon' : null,
-          humanDate(document.addedAt),
+          expiryFact(document),
+          `Added ${humanDate(document.addedAt)}`,
           document.lifecycle === 'ARCHIVED' ? 'archived' : null,
           ...trashMeta(document),
           document.transitional ? 'older vault' : null,
@@ -523,7 +572,7 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     })),
     actions: [],
   }, DOCUMENT_LOOKUP_BOUNDARY];
-  // Presentation Quality 5: every matched document was read; at most 20 per type are delivered and this handler has no continuation,
+  // Presentation Quality 5: every matched document was read; at most 100 per type are delivered and this handler has no continuation,
   // so the list says "Showing X of Y" and offers no Next control that nothing could serve.
   const documentList = blocks.find((block) => block.id === 'document-lookup-groups');
   if (documentList?.type === 'GROUPED_LIST') {
@@ -535,7 +584,7 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     status: 'ANSWERED',
     reasonCode: needsReviewCount || unverifiedCount ? 'DOCUMENTS_INCLUDE_UNVERIFIED' : 'DOCUMENTS_ALL_VERIFIED',
     contextVersion: createHash('sha256').update(JSON.stringify([view, ...scope.map((document) => ({ id: document.id, source: document.source, verification: document.verification, needsReview: document.needsReview, lifecycle: document.lifecycle, updatedAt: document.updatedAt }))])).digest('hex'),
-    parameters: { viewState },
+    ...(nameSearch ? {} : { parameters: { viewState } }),
     blocks,
     suggestions: [],
   };

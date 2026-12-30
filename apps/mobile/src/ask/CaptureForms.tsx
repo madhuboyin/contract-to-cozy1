@@ -1,6 +1,6 @@
 import { nudged, WhatIfResult } from './WhatIfResult';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
@@ -8,16 +8,17 @@ import { useJump, type FieldView, type FormPage } from '../ui/jumpTo';
 import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
-  activeFields, approxParts, approxText, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
+  activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
   narrowed, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout,
-  type ApproximateDate, type CaptureField, type CaptureForm, type DatePrecision, type EditorField, type Values,
+  type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
 import type { IntakeKind } from '../intake/useIntake';
-import { ChoiceField, CHOICES_ON_PAGE } from './ChoiceField';
-import { DateField, dateWords, type DateGrain } from '../ui/DateField';
+import { ChoiceField, CHOICES_IN_ROW, CHOICES_ON_PAGE } from './ChoiceField';
+import { ApproxDate, Choice, EditorRow, FormCard, FormRow, inDollars, Input, NAME_FITS, RowName, TextRow } from './FormRows';
+import { DateField, dateWords } from '../ui/DateField';
 import { isNews } from './answerLayout';
-import { choiceRuns, named, runs, saysNothingNew, tucked } from './formLayout';
+import { choiceRuns, editorTucked, named, runs, saysNothingNew, tucked } from './formLayout';
 import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
 import { useFilePick } from '../media/PageReview';
 import type { PickSource } from '../media/pick';
@@ -98,7 +99,8 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
     );
   }
   const beside = sheet === 'beside';
-  const { about } = form.request;
+  // A record being edited is named, whether or not the server sent more about it, unless the title already does.
+  const about = form.request.about ?? (form.kind === 'editor' && !editorState(form, form.initial).adding && form.editor.recordLabel.trim() && !title.toLowerCase().includes(form.editor.recordLabel.toLowerCase()) ? { name: form.editor.recordLabel, detail: undefined } : null);
   const drop = () => { setOpen(false); if (!beside && !busy) onAct('cancel', {}); };
   const cancel = () => {
     if (!touched || beside) return drop();
@@ -138,33 +140,6 @@ export function CaptureCard(props: CaptureCardProps) {
   return <FieldsCard {...props} form={form} />;
 }
 
-function Choice({ label, selected, onPress, disabled, theme, multiple }: {
-  label: string; selected: boolean; onPress(): void; disabled?: boolean; theme: Theme; multiple?: boolean;
-}) {
-  return (
-    <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityLabel={label}
-      accessibilityState={multiple ? { checked: selected, disabled: !!disabled } : { selected, disabled: !!disabled }}
-      disabled={disabled} onPress={() => { haptics.choose(); onPress(); }}
-      style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.tint : theme.surface, opacity: disabled ? 0.5 : 1 }]}>
-      {selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : null}
-      <Text style={[styles.small, styles.optionText, { color: selected ? theme.onTint : theme.text, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength }: {
-  label: string; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
-  keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad';
-  placeholder?: string; maxLength?: number;
-}) {
-  return (
-    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
-      keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
-      style={[styles.input, multiline && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }]} />
-  );
-}
-
-const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MONTH', YEAR: 'YEAR', RANGE: 'DAY', UNKNOWN: 'DAY' };
 /** Some server forms ask for a day as text and say how to type it; the calendar writes it that way. */
 const TYPED_DAY = /^Use YYYY-MM-DD\.?$/i;
 
@@ -177,34 +152,6 @@ const isDay = (f: CaptureField) => (f.inputSchema.type === 'SHORT_TEXT' && TYPED
 function useTwoAcross() {
   const { width, fontScale } = useWindowDimensions();
   return width >= 360 && fontScale <= 1.2;
-}
-
-function ApproxDate({ label, value, precisions, onChange, theme, disabled, past, compact }: {
-  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean; compact?: boolean;
-}) {
-  return (
-    <View style={styles.gap}>
-      {precisions.length > 1 ? (
-        <View accessibilityRole="radiogroup" accessibilityLabel={`${label} precision`} style={styles.options}>
-          {DATE_PRECISIONS.filter(p => precisions.includes(p.value)).map(p => (
-            <Choice key={p.value} theme={theme} label={p.label} selected={value.precision === p.value} disabled={disabled}
-              onPress={() => onChange({ precision: p.value })} />
-          ))}
-        </View>
-      ) : null}
-      {value.precision === 'UNKNOWN' ? (
-        <Text style={[styles.small, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
-      ) : (
-        <View style={styles.gap}>
-          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} past={past} compact={compact} grain={GRAIN[value.precision]}
-            onChange={v => onChange({ ...value, value: v })} />
-          {value.precision === 'RANGE' ? (
-            <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} past={past} onChange={v => onChange({ ...value, rangeEnd: v })} />
-          ) : null}
-        </View>
-      )}
-    </View>
-  );
 }
 
 type DocumentField = CaptureField & { inputSchema: Extract<CaptureField['inputSchema'], { type: 'DOCUMENT_MULTI_SELECT' }> };
@@ -279,7 +226,11 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   );
 }
 
-function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, stepper, ref }: {
+function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, stepper, card, listed, ref }: {
+  /** A row of a card, and whether it is the first. Left out: on the page. */
+  card?: 'first' | 'next';
+  /** One of many questions with the same answers: a line each. */
+  listed?: boolean;
   ref?: Ref<FieldView>; field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
   /** The whole form's values (an upload's record type can depend on another answer). */
   values?: Values;
@@ -296,6 +247,36 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   const text = typeof value === 'string' ? value : '';
   const typedDay = s.type === 'SHORT_TEXT' && TYPED_DAY.test(field.helpText?.trim() ?? '');
   const narrow = narrowed(s, values);
+  const offersNotSure = allowNotSure && s.type !== 'APPROXIMATE_DATE' && !(s.type === 'BOOLEAN' && s.unknownLabel)
+    && !(s.type === 'SINGLE_SELECT' && s.options.some(o => o.value === 'UNKNOWN' || o.value === 'NOT_SURE'));
+  const notSure = offersNotSure ? (
+    value === null
+      ? <Text style={[styles.note, card && styles.inCard, { color: theme.muted }]}>Marked as not sure. Choose or type an answer to change it.</Text>
+      : <Btn theme={theme} kind="quiet" label="I’m not sure" hint={`Mark ${field.label} as not sure`} disabled={disabled} onPress={() => onChange(null)} />
+  ) : null;
+  if (card) {
+    const shared = { first: card === 'first', note: typedDay ? null : field.helpText, problem, view: ref, theme };
+    const grow = <RowName grow theme={theme} label={field.label} required={field.required} />;
+    const line = (() => {
+      if (s.type === 'SINGLE_SELECT' && (narrow || listed || s.options.length > CHOICES_IN_ROW)) {
+        return <FormRow line {...shared}><ChoiceField row={grow} label={field.label} options={narrow?.all ?? s.options} fitting={narrow?.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /></FormRow>;
+      }
+      if (typedDay && !compact) return <FormRow line {...shared}><DateField row={grow} label={field.label} value={text} onChange={onChange} disabled={disabled} /></FormRow>;
+      if (s.type === 'APPROXIMATE_DATE' && !compact && s.allowedPrecisions?.length === 1 && s.allowedPrecisions[0] === 'EXACT_DATE') {
+        return <FormRow line {...shared}><DateField row={grow} label={field.label} past={s.allowFuture === false} disabled={disabled} onChange={v => onChange({ precision: 'EXACT_DATE', value: v })}
+          value={value && typeof value === 'object' && !Array.isArray(value) ? (value as ApproximateDate).value ?? '' : ''} /></FormRow>;
+      }
+      const number = s.type === 'INTEGER' || s.type === 'DECIMAL' || s.type === 'NUMBER' || s.type === 'MONEY';
+      if (typedDay || (number ? stepper : s.type !== 'SHORT_TEXT' && s.type !== 'LONG_TEXT' && s.type !== 'TIME')) return null;
+      const dollars = s.type === 'MONEY' ? s.currency === 'USD' : number && 'unit' in s && s.unit === 'USD';
+      const label = dollars ? inDollars(field.label) : field.label;
+      return <TextRow {...shared} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
+        multiline={s.type === 'LONG_TEXT'} maxLength={number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? s.unit ?? undefined : undefined}
+        placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : field.required ? 'Required' : 'Optional'}
+        keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
+    })();
+    if (line) return notSure ? <View>{line}{notSure}</View> : line;
+  }
   let control: React.ReactNode = null;
   switch (s.type) {
     case 'BOOLEAN':
@@ -376,18 +357,15 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       break;
     }
   }
-  const offersNotSure = allowNotSure && s.type !== 'APPROXIMATE_DATE' && !(s.type === 'BOOLEAN' && s.unknownLabel)
-    && !(s.type === 'SINGLE_SELECT' && s.options.some(o => o.value === 'UNKNOWN' || o.value === 'NOT_SURE'));
+  if (card) {
+    return <FormRow first={card === 'first'} theme={theme} view={ref} problem={problem} note={typedDay ? null : field.helpText} name={<RowName theme={theme} label={field.label} required={field.required} />}>{control}{notSure}</FormRow>;
+  }
   return (
     <View ref={ref} collapsable={false} style={styles.field}>
       <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>
       {field.helpText && !typedDay ? <Text style={[styles.note, { color: theme.muted }]}>{field.helpText}</Text> : null}
       {control}
-      {offersNotSure ? (
-        value === null
-          ? <Text style={[styles.note, { color: theme.muted }]}>Marked as not sure. Choose or type an answer to change it.</Text>
-          : <Btn theme={theme} kind="quiet" label="I’m not sure" hint={`Mark ${field.label} as not sure`} disabled={disabled} onPress={() => onChange(null)} />
-      ) : null}
+      {notSure}
       {problem ? <Text style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}
     </View>
   );
@@ -405,6 +383,24 @@ function Consent({ request, value, onChange, theme, disabled }: {
   );
 }
 
+/** The optional fields that can wait, behind one line that says what they are. */
+function More({ fields, open, onToggle, theme, children }: { fields: Array<{ label: string }>; open: boolean; onToggle(): void; theme: Theme; children: ReactNode }) {
+  if (!fields.length) return null;
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel="Additional details" accessibilityHint={named(fields)} onPress={onToggle}
+        style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
+        <View style={styles.settledWords}>
+          <Text style={[styles.section, { color: theme.brand }]}>Additional details</Text>
+          {open ? null : <Text style={[styles.note, { color: theme.muted }]}>{named(fields)}</Text>}
+        </View>
+        <Icon name={open ? 'up' : 'down'} size={18} color={theme.brand} />
+      </Pressable>
+      {open ? children : null}
+    </>
+  );
+}
+
 function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
   const theme = useTheme();
   const { request } = form;
@@ -415,7 +411,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const { page, fieldRef, jumpTo } = useJump();
   const twoAcross = useTwoAcross();
   const [more, setMore] = useState(false);
-  const away = useMemo(() => (sheet && !(form.kind === 'fields' && form.groups.length) ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form]);
+  const away = useMemo(() => (sheet ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form]);
   const busy = isBusy(work);
   const live = sheet ? request.about?.itemId : undefined;
   const fields = activeFields(form.fields, values);
@@ -438,30 +434,26 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const ordered = [...(form.kind === 'fields' ? form.groups : []).flatMap(g => fields.filter(f => g.fieldKeys.includes(f.key))), ...fields];
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
   const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
-  const control = (field: CaptureField, compact?: boolean) => (
-    <FieldControl key={field.key} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
+  // Its answers go to a review of what changes, where "not sure" and blank are the same thing.
+  const blankIsFine = !!sheet && request.captureKey === 'INVENTORY_ITEM_COMPLETE_DETAILS';
+  const control = (field: CaptureField, place: { first?: boolean; compact?: boolean; listed?: boolean } = {}) => {
+    const { compact } = place;
+    return <FieldControl key={field.key} card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
       problem={shownProblem(field.key)} stepper={!!live} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
-      values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />
-  );
-  const lay = (list: CaptureField[]) => choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure).map(run => {
-    if (run.kind === 'one') return control(run.field);
-    if (run.kind === 'pair') return <View key={run.fields[0].key} style={styles.pair}>{run.fields.map(f => <View key={f.key} style={styles.half}>{control(f, true)}</View>)}</View>;
-    return (
-      <View key={run.fields[0].key} style={[styles.list, { borderColor: theme.control, backgroundColor: theme.surface }]}>
-        {run.fields.map((f, i) => (
-          <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }}>
-            <ChoiceField row label={f.required ? `${f.label} *` : f.label} options={f.inputSchema.type === 'SINGLE_SELECT' ? f.inputSchema.options : []} chosen={typeof values[f.key] === 'string' ? [values[f.key] as string] : []}
-              disabled={busy} onToggle={v => setValues(c => ({ ...c, [f.key]: v }))} />
-            {shownProblem(f.key) ? <Text style={[styles.note, styles.rowProblem, { color: theme.critical }]}>{shownProblem(f.key)}</Text> : null}
-          </View>
-        ))}
-      </View>
-    );
-  });
+      values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />;
+  };
+  const lay = (list: CaptureField[]) => {
+    const laid = choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure).flatMap((run, i) => {
+      if (run.kind === 'one') return [control(run.field, { first: i === 0 })];
+      if (run.kind === 'pair') return [<View key={run.fields[0].key} style={[styles.pair, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>{run.fields.map(f => <View key={f.key} style={styles.half}>{control(f, { first: true, compact: true })}</View>)}</View>];
+      return run.fields.map((f, n) => control(f, { first: i === 0 && n === 0, listed: true }));
+    });
+    return !laid.length ? null : sheet ? <FormCard theme={theme}>{laid}</FormCard> : laid;
+  };
   const grouped = form.kind === 'fields' && form.groups.length > 0;
   const inGroups = new Set(grouped ? form.groups.flatMap(g => g.fieldKeys) : []);
   const loose = fields.filter(f => !inGroups.has(f.key));
-  const extra = loose.filter(f => away.has(f.key));
+  const extra = [...ordered.filter(f => inGroups.has(f.key)), ...loose].filter((f, i, all) => away.has(f.key) && all.indexOf(f) === i);
   const picks = form.kind === 'select-create' && form.options.length > 0;
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
@@ -480,6 +472,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       </>}>
       {isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
+      {blankIsFine ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
       {consentNeeded && picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
       {form.kind === 'select-create' && form.options.length > 0 ? (
@@ -493,7 +486,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         </View>
       ) : null}
       {grouped ? form.groups.map(group => {
-        const groupFields = fields.filter(f => group.fieldKeys.includes(f.key));
+        const groupFields = fields.filter(f => group.fieldKeys.includes(f.key) && !away.has(f.key));
         if (!groupFields.length) return null;
         return (
           <View key={group.id} style={styles.gap}>
@@ -504,52 +497,15 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         );
       }) : null}
       {lay(loose.filter(f => !away.has(f.key)))}
-      {extra.length ? (
-        <>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Additional details" accessibilityHint={named(extra)} onPress={() => setMore(m => !m)}
-            style={({ pressed }) => [styles.more, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
-            <View style={styles.settledWords}>
-              <Text style={[styles.section, { color: theme.brand }]}>Additional details</Text>
-              {more ? null : <Text style={[styles.note, { color: theme.muted }]}>{named(extra)}</Text>}
-            </View>
-            <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />
-          </Pressable>
-          {more ? lay(extra) : null}
-        </>
-      ) : null}
+      <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{lay(extra)}</More>
       {live && values !== form.initial ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
       {consentNeeded && !picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
     </Shell>
   );
 }
 
-function EditorFieldControl({ field, value, onChange, theme, disabled, compact }: {
-  compact?: boolean; field: EditorField; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean;
-}) {
-  if (field.kind === 'SELECT') {
-    const choices = [...(field.emptyLabel ? [{ label: field.emptyLabel, value: '' }] : []), ...(field.options ?? [])];
-    if (choices.length > CHOICES_ON_PAGE) return <ChoiceField label={field.label} options={choices} chosen={[value]} disabled={disabled} onToggle={onChange} />;
-    return (
-      <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
-        {choices.map(o => <Choice key={o.value || 'empty'} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => onChange(o.value)} />)}
-      </View>
-    );
-  }
-  if (field.kind === 'APPROX_DATE') {
-    return <ApproxDate theme={theme} label={field.label} value={approxParts(value || 'EXACT_DATE|')} disabled={disabled}
-      precisions={['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE']} onChange={d => onChange(approxText(d))} />;
-  }
-  if (field.kind === 'DATE') return <DateField compact={compact} label={field.label} value={value} onChange={onChange} disabled={disabled} />;
-  return (
-    <Input theme={theme} label={field.label} value={value} onChange={onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
-      maxLength={field.maxLength ?? (field.kind === 'MONEY' ? 11 : undefined)}
-      placeholder={field.placeholder ?? (field.kind === 'MONEY' ? '0.00' : undefined)}
-      keyboard={field.kind === 'MONEY' ? 'decimal-pad'
-        : field.inputType === 'email' ? 'email-address' : field.inputType === 'tel' ? 'phone-pad' : 'default'} />
-  );
-}
-
-/** One existing record edited as a whole (web RecordEditor): sections, what changed, and a save of the full record. */
+const WORTH_HEADINGS = 7;
+/** One existing record edited as a whole (web RecordEditor): what it holds, what changed, and a save of the full record. */
 function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
   const theme = useTheme();
   const { editor, request } = form;
@@ -559,29 +515,24 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const { page, fieldRef, jumpTo } = useJump();
   const twoAcross = useTwoAcross();
   const state = useMemo(() => editorState(form, values), [form, values]);
-  // Adding something, the parts with nothing that has to be filled in wait until they are wanted.
-  const has = (id: string, test: (f: EditorField) => boolean) => editor.fields.some(f => f.section === id && test(f));
-  const waits = (id: string) => !!sheet && state.adding && editor.fields.some(f => f.required) && !has(id, f => f.required || !!form.initial[f.key]);
-  const opened = () => new Set(editor.sections
-    .filter(s => !(s.collapsed || waits(s.id)) || editor.fields.some(f => f.section === s.id && (editor.errors?.[f.key] || (!form.initial[f.key] && f.required))))
-    .map(s => s.id));
-  const [open, setOpen] = useState<Set<string>>(opened);
+  const away = useMemo(() => editorTucked(editor, form.initial), [editor, form.initial]);
+  const [more, setMore] = useState(false);
   // The next step of the same form asks other things: it starts clean, not marked as if it had already been tried.
   const step = editor.fields.map(f => f.key).join();
   const [shownStep, setShownStep] = useState(step);
-  if (shownStep !== step) { setShownStep(step); setValues(form.initial); setAttempted(false); setConsent(false); setOpen(opened()); }
+  if (shownStep !== step) { setShownStep(step); setValues(form.initial); setAttempted(false); setConsent(false); setMore(false); }
   useEffect(() => { page.scroll.current?.scrollTo({ y: 0, animated: false }); }, [step, page]);
   const busy = isBusy(work);
   const consentNeeded = needsSensitiveConsent(request);
   const dirty = state.changed.size > 0;
   const blockers = Object.keys(state.problems).length;
-  const label = editor.saveLabel ?? (state.adding ? 'Continue to review' : 'Review changes');
+  const label = editor.saveLabel ?? 'Continue to review';
+  const inOrder = editor.sections.flatMap(s => editor.fields.filter(f => f.section === s.id && state.shown.has(f.key)));
   const save = () => {
     setAttempted(true);
     if (busy || !dirty || blockers > 0 || (consentNeeded && !consent)) {
-      // Show the section holding the first problem, so the reason is visible.
-      const first = editor.sections.flatMap(s => editor.fields.filter(f => f.section === s.id)).find(f => state.problems[f.key]);
-      if (first) { setOpen(c => new Set(c).add(first.section)); jumpTo(first.key); }
+      const first = inOrder.find(f => state.problems[f.key]);
+      if (first) { if (away.has(first.key)) setMore(true); jumpTo(first.key); }
       return;
     }
     onAct('captures', captureBody(request, editorAnswer(form, state.normalized), consentNeeded ? consent : undefined));
@@ -592,6 +543,40 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
     Alert.alert('Choose another type?', 'What you entered here will be cleared.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Change type', style: 'destructive', onPress: back }]);
   };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
+  const draw = (f: EditorField, first: boolean, half?: boolean) => {
+    // Something settled already is said in a line, not as a page of choices nobody can press.
+    if (f.disabledReason && f.kind === 'SELECT') return (
+      <FormRow key={f.key} first={first} view={fieldRef(f.key)} theme={theme} note={state.adding ? null : f.disabledReason}>
+        <View style={styles.settled}>
+          <View style={styles.settledWords}>
+            <Text style={[styles.label, { color: theme.muted }]}>{f.label}</Text>
+            <Text style={[styles.settledValue, { color: theme.text }]}>{f.options?.find(o => o.value === values[f.key])?.label ?? f.emptyLabel ?? 'Not set'}</Text>
+          </View>
+          {state.adding && request.captureKey === 'MATERIAL_SPEC_INPUTS' && f.key === 'category' ? <Btn theme={theme} kind="quiet" label="Change" hint="Goes back to choosing the type" disabled={busy} onPress={changeType} /> : null}
+        </View>
+      </FormRow>
+    );
+    return <EditorRow key={f.key} field={f} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
+      changed={!state.adding && state.changed.has(f.key)} onChange={v => setValues(c => ({ ...c, [f.key]: v }))} />;
+  };
+  const lay = (list: EditorField[]) => (list.length ? (
+    <FormCard theme={theme}>
+      {runs(list, f => !!sheet && twoAcross && f.kind === 'DATE' && !f.disabledReason && !f.helpText).flatMap((run, i) => (run.kind === 'one' ? [draw(run.field, i === 0)]
+        : [<View key={run.fields[0].key} style={[styles.pair, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>{run.fields.map(f => <View key={f.key} style={styles.half}>{draw(f, true, true)}</View>)}</View>]))}
+    </FormCard>
+  ) : null);
+  /** Under their headings only where there are enough of them to need finding. */
+  const parts = (list: EditorField[]) => {
+    const used = editor.sections.filter(s => list.some(f => f.section === s.id));
+    if (used.length < 2 || list.length < WORTH_HEADINGS) return lay(list);
+    return used.map(s => (
+      <View key={s.id} style={styles.gap}>
+        <Text accessibilityRole="header" style={[styles.section, { color: theme.text }]}>{s.title}</Text>
+        {lay(list.filter(f => f.section === s.id))}
+      </View>
+    ));
+  };
+  const extra = inOrder.filter(f => away.has(f.key));
   return (
     <Shell sheet={sheet} form={form} page={page} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
       touched={dirty} busy={busy} onAct={onAct}
@@ -604,52 +589,8 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         <Btn theme={theme} wide kind="primary" label={label} disabled={busy || (consentNeeded && !consent)} onPress={save} />
         {sheet ? null : <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} hint="Nothing is saved." onPress={() => onAct('cancel', {})} />}
       </>}>
-      {editor.sections.map(section => {
-        const sectionFields = editor.fields.filter(f => f.section === section.id && state.shown.has(f.key));
-        if (!sectionFields.length) return null;
-        const expanded = open.has(section.id);
-        return (
-          <View key={section.id} style={styles.gap}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={section.title}
-              onPress={() => setOpen(c => { const n = new Set(c); if (n.has(section.id)) n.delete(section.id); else n.add(section.id); return n; })}
-              style={styles.sectionHeader}>
-              <Text style={[styles.section, { color: theme.text }]}>{section.title}</Text>
-              <Text style={[styles.note, { color: theme.muted }]}>{expanded ? 'Hide' : 'Show'}</Text>
-            </Pressable>
-            {expanded ? runs(sectionFields, f => !!sheet && twoAcross && f.kind === 'DATE' && !f.disabledReason && !f.helpText).map(run => {
-              const draw = (f: EditorField, compact?: boolean) => {
-              const problem = problemOf(f);
-              // Something settled already is said in a line, not as a page of choices nobody can press.
-              if (f.disabledReason && f.kind === 'SELECT') return (
-                <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={styles.field}>
-                  <View style={styles.settled}>
-                    <View style={styles.settledWords}>
-                      <Text style={[styles.label, { color: theme.muted }]}>{f.label}</Text>
-                      <Text style={[styles.settledValue, { color: theme.text }]}>{f.options?.find(o => o.value === values[f.key])?.label ?? f.emptyLabel ?? 'Not set'}</Text>
-                    </View>
-                    {state.adding && request.captureKey === 'MATERIAL_SPEC_INPUTS' && f.key === 'category' ? <Btn theme={theme} kind="quiet" label="Change" hint="Goes back to choosing the type" disabled={busy} onPress={changeType} /> : null}
-                  </View>
-                  {state.adding ? null : <Text style={[styles.note, { color: theme.muted }]}>{f.disabledReason}</Text>}
-                </View>
-              );
-              return (
-                <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={styles.field}>
-                  <Text style={[styles.label, { color: theme.text }]}>
-                    {f.label}{f.required ? ' *' : ' (optional)'}{!state.adding && state.changed.has(f.key) ? ' · Changed' : ''}
-                  </Text>
-                  <EditorFieldControl compact={compact} field={f} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)}
-                    onChange={v => setValues(c => ({ ...c, [f.key]: v }))} />
-                  {f.disabledReason ? <Text style={[styles.note, { color: theme.muted }]}>{f.disabledReason}</Text> : null}
-                  {f.helpText && !problem && !f.disabledReason ? <Text style={[styles.note, { color: theme.muted }]}>{f.helpText}</Text> : null}
-                  {problem ? <Text style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}
-                </View>
-              );
-              };
-              return run.kind === 'one' ? draw(run.field) : <View key={run.fields[0].key} style={styles.pair}>{run.fields.map(f => <View key={f.key} style={styles.half}>{draw(f, true)}</View>)}</View>;
-            }) : null}
-          </View>
-        );
-      })}
+      {parts(inOrder.filter(f => !away.has(f.key)))}
+      <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{parts(extra)}</More>
       {consentNeeded ? (
         <Consent request={{ ...request, confirmationText: request.confirmationText ?? 'I’m ready to review these financial details.' }}
           value={consent} onChange={setConsent} theme={theme} disabled={busy} />
@@ -662,18 +603,16 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 13, fontWeight: '700' },
   title: { ...HEADING, fontSize: 17, lineHeight: 23 },
   section: { fontSize: 16, fontWeight: '700' },
-  sectionHeader: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   small: { fontSize: 15, lineHeight: 21 },
   note: { fontSize: 14, lineHeight: 20 },
   label: { fontSize: 14, fontWeight: '600' },
   gap: { gap: 8 },
   field: { gap: 6, paddingVertical: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  pair: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  inCard: { paddingHorizontal: 14, paddingBottom: 10 },
+  pair: { flexDirection: 'row', alignItems: 'flex-start' },
   half: { flex: 1 },
-  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  rowProblem: { paddingHorizontal: 14, paddingBottom: 10 },
-  more: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  more: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingVertical: 6 },
   nudge: { width: TOUCH, height: 48, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   nudgeText: { fontSize: 22, lineHeight: 26, fontWeight: '600' },
   about: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
@@ -681,10 +620,6 @@ const styles = StyleSheet.create({
   settledWords: { flex: 1, gap: 2 },
   settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  optionText: { flexShrink: 1 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
   finish: { gap: 2, marginTop: 4 },
-  input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
-  textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

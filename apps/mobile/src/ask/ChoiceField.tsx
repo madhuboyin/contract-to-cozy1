@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { haptics } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
@@ -8,14 +8,16 @@ import { Btn } from './Interactions';
 
 /** Up to this many choices are all on the page; more are chosen from a list that can be searched. */
 export const CHOICES_ON_PAGE = 8;
+/** In a card of rows, more than this many choices are one line that opens a list; fewer are quicker to see and press. */
+export const CHOICES_IN_ROW = 4;
 type Option = { label: string; value: string };
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** A long list of choices as one field, and a sheet to find one in. */
 export function ChoiceField({ label, options, chosen, onToggle, multiple, max, disabled, row, fitting }: {
   label: string; options: Option[]; chosen: string[]; onToggle(value: string): void; multiple?: boolean; max?: number; disabled?: boolean;
-  /** One line of a list: what it is on the left, what was chosen on the right. */
-  row?: boolean;
+  /** One line of a card: this name on the left, what was chosen on the right. */
+  row?: ReactNode;
   /** The choices that fit what was answered before: listed first, with the rest one press away. */
   fitting?: Option[];
 }) {
@@ -38,8 +40,8 @@ export function ChoiceField({ label, options, chosen, onToggle, multiple, max, d
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: said || 'Nothing chosen' }} accessibilityHint={`Opens ${options.length} choices`}
         accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => { setQuery(''); setEverything(false); sheet.open(); }}
         style={({ pressed }) => row ? [styles.row, { opacity: disabled ? 0.6 : pressed ? 0.6 : 1 }] : [styles.field, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
-        {row ? <Text style={[styles.value, { color: theme.text }]}>{label}</Text> : null}
-        <Text style={[row ? styles.chosen : styles.value, { color: row && said ? theme.brand : said ? theme.text : theme.muted }]}>{said || (row ? 'Not set' : 'Choose')}</Text>
+        {row}
+        <Text style={[row ? styles.chosen : styles.value, { color: said ? theme.text : theme.muted }]}>{said || 'Choose'}</Text>
         <Icon name="down" size={16} color={theme.muted} />
       </Pressable>
       <Sheet sheet={sheet} label={label}>
@@ -76,7 +78,7 @@ const styles = StyleSheet.create({
   field: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   value: { flex: 1, fontSize: 16, lineHeight: 22 },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  chosen: { flexShrink: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'right' },
+  chosen: { flexShrink: 1, maxWidth: '58%', fontSize: 16, lineHeight: 22, textAlign: 'right' },
   title: { ...HEADING, fontSize: 20, lineHeight: 27 },
   search: { minHeight: 48, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, fontSize: 16 },
   note: { fontSize: 14, lineHeight: 20 },
