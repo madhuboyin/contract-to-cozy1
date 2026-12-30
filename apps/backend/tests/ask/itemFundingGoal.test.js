@@ -311,3 +311,19 @@ test('no logged deposits is unknown, not a confirmed $0', () => {
   assert.equal(plan.currentPerMonthCents, null);
   assert.equal(plan.additionalPerMonthCents, null);
 });
+
+test('handler: opened from one item\'s card, only that item is planned for, even when another has the same name', async () => {
+  const fridge = (id, cents) => ({ ...roofItem, id: `ti-${id}`, inventoryItemId: id, category: 'APPLIANCE', estimatedCostMinCents: cents, estimatedCostMaxCents: cents, inventoryItem: { name: 'Refrigerator' } });
+  stub({ items: [fridge('kitchen', 200_000), fridge('garage', 90_000)] });
+  const message = 'How much should I save to replace my Refrigerator?';
+  assert.equal((await itemFundingGoalResult('u1', 'p1', message, NOW)).reasonCode, 'ITEM_FUNDING_ITEM_AMBIGUOUS');
+  const result = await itemFundingGoalResult('u1', 'p1', message, NOW, 'garage');
+  assert.deepEqual(result.parameters.itemTimelineIds, ['ti-garage']);
+  assert.match(result.blocks[0].body, /\$900/);
+  // A name no wording rule knows still works, and an item outside the timeline is said to be so, without offering to add it again.
+  stub({ items: [{ ...fridge('sauna', 500_000), inventoryItem: { name: 'Huum Drop' } }] });
+  assert.deepEqual((await itemFundingGoalResult('u1', 'p1', 'How much should I save to replace my Huum Drop?', NOW, 'sauna')).parameters.itemTimelineIds, ['ti-sauna']);
+  const outside = await itemFundingGoalResult('u1', 'p1', message, NOW, 'elsewhere');
+  assert.equal(outside.reasonCode, 'ITEM_FUNDING_ITEM_NOT_ON_TIMELINE');
+  assert.deepEqual(outside.blocks[0].actions.map((a) => a.id), ['item-funding-capital-plan']);
+});

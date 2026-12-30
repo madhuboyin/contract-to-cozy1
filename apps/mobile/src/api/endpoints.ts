@@ -80,7 +80,7 @@ export interface ItemCard {
   documents: ItemCardDocument[] | null;
   /** The last saved repair-or-replace answer. Null is "none to show", for whatever reason. */
   advice: { verdict: string; summary: string | null; asOf: string } | null;
-  asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
+  asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; /** An older server does not send it. */ save?: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
 }
 
 /** GET /api/properties/:propertyId/records/:recordId (homeRecords.service.get), as far as Ask shows it. */

@@ -162,7 +162,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
         </View>
       ) : null}
 
-      {card.life || card.advice || card.asks.repairOrReplace ? (
+      {card.life || card.advice || card.asks.repairOrReplace || card.asks.save ? (
         <Section icon="calendar" title="Age">
           {card.life ? (
             <>
@@ -181,7 +181,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
               <Text style={small}>Worked out {card.advice.asOf}</Text>
             </View>
           ) : null}
-          {button(card.asks.repairOrReplace)}
+          <View style={styles.asks}>{button(card.asks.repairOrReplace)}{button(card.asks.save ?? null)}</View>
         </Section>
       ) : null}
 

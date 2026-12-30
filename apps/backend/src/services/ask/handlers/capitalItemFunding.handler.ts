@@ -38,7 +38,7 @@ function notice(reasonCode: string, id: string, title: string, body: string, act
   return { status, reasonCode, blocks: [{ type: 'SUMMARY', id, title, body, tone: 'CAUTION', actions } as AskPresentationBlock], suggestions: [] };
 }
 
-export async function itemFundingGoalResult(userId: string, propertyId: string, message: string, now: Date = new Date()): Promise<AskOperationResult> {
+export async function itemFundingGoalResult(userId: string, propertyId: string, message: string, now: Date = new Date(), itemId: string | null = null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   const canManage = access.role !== HouseholdRole.VIEWER;
   const target = parseTargetDate(message, now);
@@ -71,12 +71,20 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   if (profileRoofYear && !timelineItems.some((item) => item.category === 'ROOF')) {
     timelineItems.push(profileRoofTimelineItem({ roofReplacementYear: profileRoofYear, now, growthRate: growthRateOf(analysis), roofDefault: capitalCategoryDefault('ROOF') }));
   }
-  const named = namedFundingTerms(message);
-  const everything = wantsAllFundingItems(message);
-  const choice = everything
+  // An item opened by its own card is that item, whatever it is called: two fridges are never a question back.
+  const named = itemId ? [] : namedFundingTerms(message);
+  const everything = !itemId && wantsAllFundingItems(message);
+  const choice = itemId
+    ? { items: timelineItems.filter((item) => item.inventoryItemId === itemId), ambiguous: false }
+    : everything
     ? { items: timelineItems.filter((item) => !target || new Date(item.windowStart) <= target.date), ambiguous: false }
     : chooseFundingItems(message, selectFundingItems(message, timelineItems.map((item) => ({ ...item, name: item.inventoryItem?.name ?? words(item.category) }))));
   const matched = choice.items;
+  if (!matched.length && itemId) {
+    return notice('ITEM_FUNDING_ITEM_NOT_ON_TIMELINE', 'item-funding-no-item', 'This item isn’t in your capital timeline',
+      `The timeline covers what your home is expected to need in the next ${analysis?.horizonYears ?? 10} years. This item may be expected to last longer than that, or may have been left out of the timeline, so I can’t say what to put aside for it.`,
+      [{ id: ITEM_FUNDING_ACTION_IDS.CAPITAL_PLAN, label: 'Show my full capital plan', interactionType: 'START_WORKFLOW' as const, message: 'Show my capital reserve plan.', operationId: 'CAPITAL_RESERVE_PLAN' as const, style: 'SECONDARY' as const }]);
+  }
   if (!matched.length) {
     const spoken = named.length ? namedFundingTerms(message)[0] : null;
     return notice('ITEM_FUNDING_ITEM_NOT_ON_TIMELINE', 'item-funding-no-item',
@@ -230,4 +238,6 @@ export async function itemFundingGoalResult(userId: string, propertyId: string, 
   };
 }
 
-registerCapabilityHandler('capital-item-funding.goal', async (envelope) => itemFundingGoalResult(envelope.userId, envelope.propertyId!, envelope.message));
+registerCapabilityHandler('capital-item-funding.goal', async (envelope) => itemFundingGoalResult(
+  envelope.userId, envelope.propertyId!, envelope.message, new Date(), envelope.launchContext?.entityType === 'INVENTORY_ITEM' ? envelope.launchContext.entityId ?? null : null,
+));

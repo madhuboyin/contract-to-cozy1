@@ -75,6 +75,21 @@ describe('an item of the home', () => {
     await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: 'Complete this maintenance task.', launchContext: expect.objectContaining({ operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: 't5' }) }));
   });
 
+  test('saving for the next one is asked about this exact item; an older server that does not offer it shows no button', async () => {
+    const save = { label: 'How much should I save?', message: 'How much should I save to replace my Dishwasher?', operationId: 'CAPITAL_ITEM_FUNDING_GOAL', entityType: 'INVENTORY_ITEM', entityId: 'i1' };
+    mockCard.mockResolvedValue({ ...empty, life: { text: 'About 9 years old.', past: false, share: 0.9 }, asks: { ...empty.asks, save } });
+    const onAsk = await show(list());
+    await press(/^Dishwasher/);
+    await fireEvent.press(await screen.findByRole('button', { name: 'How much should I save?' }));
+    await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: save.message, launchContext: expect.objectContaining({ operationId: save.operationId, entityType: 'INVENTORY_ITEM', entityId: 'i1' }) }));
+    await screen.unmount();
+    mockCard.mockResolvedValue({ ...empty, life: { text: 'About 9 years old.', past: false, share: 0.9 } });
+    await show(list());
+    await press(/^Dishwasher/);
+    await screen.findByText('About 9 years old.');
+    expect(screen.queryByRole('button', { name: 'How much should I save?' })).toBeNull();
+  });
+
   test('an entry whose documents could not be read says so', async () => {
     mockCard.mockResolvedValue({ ...empty, history: { items: [entry(0, { documents: null })], more: 0 } });
     await show(list());

@@ -678,3 +678,14 @@ Not run: the server changes on real data, and the screens on a phone.
 - Overdue tasks are left out, because the card above is about those. A part that could not be read is named. An older server has no route: no card.
 
 Not run: on real data, and on a phone.
+
+### Saving for a replacement, from the appliance card (2026-12-30)
+
+- The Age section offers "How much should I save?" once an item is past half of its expected life (or past all of it). It opens the existing item funding
+  answer (`CAPITAL_ITEM_FUNDING_GOAL`): cost, what is set aside, months to go, and the monthly amount. Offered from the middle, because near the end there
+  is little time left to spread the cost. Not offered when the age is unknown.
+- The answer now takes the exact item from the card. It used to find the item by the words of the question, so a home with two refrigerators was asked
+  which one, and a name it did not recognise found nothing. Typed questions work as before.
+- An item outside the capital timeline is said to be so, with the full plan to open. Asking may bring an out-of-date timeline up to date, as it does when typed.
+
+Not run: on real data, and on a phone.

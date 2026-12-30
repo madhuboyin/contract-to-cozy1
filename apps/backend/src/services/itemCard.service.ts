@@ -47,11 +47,13 @@ export interface ItemCard {
   history: { items: ItemCardEvent[]; more: number } | null;
   documents: CardDocument[] | null;
   advice: { verdict: string; summary: string | null; asOf: string } | null;
-  asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
+  asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; save: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
 }
 
 /** Far more than an item collects; the count says so if there are ever more. */
 const HISTORY_MAX = 200;
+/** Saving is offered from the middle of its expected life: near the end there is little time left to spread the cost. */
+const SAVE_FROM_SHARE = 0.5;
 const VERDICTS: Record<string, string> = {
   REPLACE_NOW: 'Replace it now', REPLACE_SOON: 'Plan to replace it soon', REPAIR_AND_MONITOR: 'Repair it and keep an eye on it', REPAIR_ONLY: 'Repair it',
 };
@@ -170,6 +172,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
   const missing = inventoryMissingFacts({
     ...item, homeRecordLinks: linked ?? ['unread'], linkedWarranties: warranties ?? ['unread'],
   });
+  const life = lifeOf(item, now, timeZone);
   return {
     id: item.id, name: item.name, about: [inventoryCategoryLabel(item.category), item.room?.name].filter((v): v is string => Boolean(v)),
     facts: [
@@ -178,7 +181,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
       ...fact('Last serviced', item.lastServicedOn ? homeDate(item.lastServicedOn, timeZone) : null),
       ...fact('Condition', item.condition === 'UNKNOWN' ? null : item.condition[0] + item.condition.slice(1).toLowerCase().replace(/_/g, ' ')),
     ],
-    missing, life: lifeOf(item, now, timeZone),
+    missing, life,
     recalls: recalls?.map((match) => ({ id: match.id, title: match.recall.title, hazard: match.recall.hazard, confirmed: match.status === 'OPEN' })) ?? null,
     warranties, coverNotNeeded: item.coverageNotRequired,
     tasks: tasks && {
@@ -219,6 +222,8 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
         ? { label: 'Add its warranty', message: WARRANTY_ADD_MESSAGE, operationId: 'CAPTURE_WARRANTY_CONFIRM', ...self } : null,
       repairOrReplace: item.category === 'HVAC' || isGenericApplianceRepairReplaceEligible(item)
         ? { label: 'Should I repair or replace it?', message: `Should I repair or replace ${item.name}?`, operationId: 'REPLACEMENT_GUIDANCE', ...self } : null,
+      save: life && (life.past || (life.share ?? 0) >= SAVE_FROM_SHARE)
+        ? { label: 'How much should I save?', message: `How much should I save to replace my ${item.name}?`, operationId: 'CAPITAL_ITEM_FUNDING_GOAL', ...self } : null,
       edit: canEdit ? { label: 'Edit details', message: INVENTORY_EDIT_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', ...self } : null,
       documents: canEdit ? { label: 'Add or remove documents', message: ITEM_DOCUMENTS_MESSAGE, operationId: 'INVENTORY_ITEM_CORRECT', ...self } : null,
     },

@@ -127,6 +127,14 @@ test('warranty dates in words', () => {
   assert.deepEqual(['ACTIVE', 'EXPIRED', 'STARTS_LATER', 'NEEDS_REVIEW'].map((s) => warrantyTiming(s, record, 'UTC')), ['Until Feb 1, 2028', 'Ended Feb 1, 2028', 'Starts Feb 1, 2027', 'Its dates need a look']);
 });
 
+test('saving for the next one is offered from the middle of its life, about this exact item, to a viewer too', async (t) => {
+  const save = async (over) => { withReads(t, { 'inventoryItem.findFirst': { ...baseItem, ...over } }); return (await getItemCard('u1', 'p1', 'i1', 'VIEWER', now)).asks.save; };
+  assert.deepEqual(await save({}), { label: 'How much should I save?', message: 'How much should I save to replace my Dishwasher?', operationId: 'CAPITAL_ITEM_FUNDING_GOAL', entityType: 'INVENTORY_ITEM', entityId: 'i1' });
+  assert.ok(await save({ expectedExpiryDate: at('2025-01-01') }), 'past its life');
+  assert.equal(await save({ purchasedOn: at('2025-06-01') }), null, 'nearly new');
+  assert.equal(await save({ purchasedOn: null }), null, 'age not known');
+});
+
 test('the route checks sign-in, then access to the home', () => {
   const layer = router.stack.find((l) => l.route?.path === '/properties/:propertyId/inventory/items/:itemId/card');
   assert.deepEqual(layer.route.stack.slice(0, 2).map((s) => s.handle), [authenticate, propertyAuthMiddleware]);
