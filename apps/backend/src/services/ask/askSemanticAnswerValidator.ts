@@ -69,7 +69,8 @@ const TYPED_ANSWER_CONTRACTS: Readonly<Partial<Record<AskOperationId, (i: { ques
   HOME_ACTIONS: (i) => matchesHomeActionsAnswerContract(i.result),
   HOME_CHANGE_SUMMARY: (i) => matchesHomeChangeSummaryAnswerContract(i.result),
   HOME_STATUS_BOARD: (i) => matchesStatusBoardAnswerContract(i.result),
-  SELLER_PREP_CHECKLIST: (i) => matchesSellerPrepChecklistAnswerContract(i.result),
+  // The shape alone would also fit a question about price or a narrowing the answer did not apply, so the answer must address the question too.
+  SELLER_PREP_CHECKLIST: (i) => matchesSellerPrepChecklistAnswerContract(i.result) && groundedVerdictFor('SELLER_PREP_CHECKLIST', i.question, i.result).outcome === 'PASS',
   QUOTE_COMPARISON_REVIEW: (i) => matchesQuoteComparisonReviewAnswerContract(i.result),
   CAPITAL_RESERVE_PLAN: (i) => matchesCapitalPlanAnswerContract(i.result),
   REFINANCE_ANALYSIS: (i) => (matchesRefinanceScenarioAnswerContract(i.result) || matchesRefinanceAnalysisAnswerContract(i.result)),

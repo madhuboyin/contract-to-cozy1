@@ -69,7 +69,30 @@ test('the skill profile: a viewer may set their own; the form is seeded; the rev
     assert.deepEqual(review.confirmation.fields, [{ label: 'Plumbing', value: 'Beginner → Advanced' }]);
     assert.equal((await diySkillProfileResult('u1', 'prop-1', { sourceExecutionId: null }, levels())).reasonCode, 'DIY_SKILL_PROFILE_NO_CHANGE');
     assert.equal((await diySkillProfileResult('u1', 'prop-1', { sourceExecutionId: null }, { ...levels(), hvac: 'EXPERT' })).reasonCode, 'DIY_SKILL_PROFILE_INPUT_INVALID');
+    assert.equal((await diySkillProfileResult('u1', 'prop-1', { sourceExecutionId: null }, {})).reasonCode, 'DIY_SKILL_PROFILE_INPUT_INVALID');
     assert.ok(w.calls.every(([name]) => name === 'get'), 'nothing written at review');
+  } finally { w.restore(); }
+});
+
+test('an area nobody answered is never given a level: not in the form, the review, or what is saved', async () => {
+  const { diySkillProfileResult } = require('../../src/services/ask/handlers/diyCommands.handler.ts');
+  let w = install('VIEWER');
+  try {
+    const form = await invoke(PROFILE, command.DIY_PROFILE_MESSAGE, launch(PROFILE));
+    assert.deepEqual(form.captureRequests[0].currentAnswer, {});
+    assert.ok(form.captureRequests[0].inputSchema.fields.every((field) => !field.required));
+    const review = await diySkillProfileResult('u1', 'prop-1', { sourceExecutionId: null }, { painting: 'ADVANCED' });
+    assert.deepEqual(review.confirmation.fields, [{ label: 'Painting', value: 'Not set → Advanced' }]);
+    await confirmCapabilityInvoke(PROFILE, ctx(PROFILE, { diyProfile: { painting: 'ADVANCED' }, diyProfileContextVersion: profileVersion(null) }));
+    assert.deepEqual(w.calls.find(([n]) => n === 'upsert'), ['upsert', 'u1', { painting: 'ADVANCED', quizAnswersJson: { setAreas: ['painting'] } }]);
+  } finally { w.restore(); }
+  // The columns read Beginner for the areas left out; the next form still shows them as unanswered, and answering Beginner is a change.
+  const stored = { ...levels(), painting: 'ADVANCED', hvac: 'BEGINNER', quizAnswersJson: { setAreas: ['painting'] }, assessedAt: T };
+  w = install('VIEWER', { profile: stored });
+  try {
+    assert.deepEqual((await invoke(PROFILE, command.DIY_PROFILE_MESSAGE, launch(PROFILE))).captureRequests[0].currentAnswer, { painting: 'ADVANCED' });
+    const review = await diySkillProfileResult('u1', 'prop-1', { sourceExecutionId: null }, { painting: 'ADVANCED', hvac: 'BEGINNER' });
+    assert.deepEqual(review.confirmation.fields, [{ label: 'Heating and cooling', value: 'Not set → Beginner' }]);
   } finally { w.restore(); }
 });
 
@@ -81,7 +104,7 @@ test('confirming writes only the session user\'s own profile, with the nine leve
     await confirmCapabilityInvoke(PROFILE, ctx(PROFILE, params(levels({ plumbing: 'ADVANCED' }))));
     assert.deepEqual(w.calls.find(([n]) => n === 'upsert'), ['upsert', 'u1', levels({ plumbing: 'ADVANCED' })]);
     await assert.rejects(() => confirmCapabilityInvoke(PROFILE, ctx(PROFILE, params(levels({ plumbing: 'ADVANCED' }), 'old'))), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');
-    await assert.rejects(() => confirmCapabilityInvoke(PROFILE, ctx(PROFILE, params({ hvac: 'BEGINNER' }))), (e) => e.code === 'ASK_CONFIRMATION_NOT_ACTIVE');
+    await assert.rejects(() => confirmCapabilityInvoke(PROFILE, ctx(PROFILE, params({ hvac: 'EXPERT' }))), (e) => e.code === 'ASK_CONFIRMATION_NOT_ACTIVE');
     assert.equal(w.calls.filter(([n]) => n === 'upsert').length, 1);
   } finally { w.restore(); }
 });

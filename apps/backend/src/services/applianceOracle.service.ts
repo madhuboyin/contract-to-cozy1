@@ -9,6 +9,7 @@ import {
   LLM_MODEL_CONFIG, 
   ORACLE_RECOMMENDATION_PROMPT_TEMPLATE 
 } from '../config/ai-constants';
+import { estimatedReplacementCostCents } from './itemCostEstimate';
 import { listPropertyApplianceInventory } from './propertyApplianceInventory.service';
 import { logger } from '../lib/logger';
 import { getProtectionContextDecisions } from './protection/context';
@@ -88,24 +89,6 @@ const APPLIANCE_LIFESPAN_DATA = {
   'Roof': { avgLife: 20, variance: 5, category: 'ROOFING' },
 };
 
-const REPLACEMENT_COST_ESTIMATES = {
-  'HVAC': 5500,
-  'HVAC Furnace': 4500,
-  'HVAC Air Conditioner': 5000,
-  'Water Heater': 1200,
-  'Water Heater (Tank)': 1200,
-  'Water Heater (Tankless)': 2500,
-  'Refrigerator': 1500,
-  'Dishwasher': 800,
-  'Washer': 900,
-  'Dryer': 850,
-  'Oven': 1200,
-  'Range': 1200,
-  'Microwave': 300,
-  'Garbage Disposal': 400,
-  'Roof': 12000,
-};
-
 export class ApplianceOracleService {
   private ai: GoogleGenAI;
 
@@ -167,7 +150,15 @@ export class ApplianceOracleService {
     let appliancesWithoutAge = 0;
     const appliancesWithoutAgeItems: Array<{ inventoryItemId: string | null; applianceName: string }> = [];
 
-    for (const asset of applianceInventory) {
+    // The item's own recorded costs, so this and Repair or Replace give one figure.
+    const costs = new Map((await prisma.inventoryItem.findMany({
+      where: { propertyId, id: { in: applianceInventory.map((asset) => asset.id) } },
+      select: { id: true, name: true, replacementCostCents: true, purchaseCostCents: true },
+    })).map((item) => [item.id, item]));
+
+    for (const appliance of applianceInventory) {
+      const cost = costs.get(appliance.id);
+      const asset = { ...appliance, itemName: cost?.name, replacementCostCents: cost?.replacementCostCents, purchaseCostCents: cost?.purchaseCostCents };
       const prediction = await this.analyzeSingleAppliance(asset, property, includeRecommendations);
       if (prediction) {
         predictions.push(prediction);
@@ -281,7 +272,7 @@ export class ApplianceOracleService {
     else estimatedFailureDate.setMonth(estimatedFailureDate.getMonth() + Math.max(0, monthsRemaining));
 
     // Get replacement cost
-    const replacementCost = this.getReplacementCost(applianceName);
+    const replacementCost = Math.round(estimatedReplacementCostCents({ category: 'APPLIANCE', name: asset.itemName, assetType: applianceName, replacementCostCents: asset.replacementCostCents, purchaseCostCents: asset.purchaseCostCents }) / 100);
 
     // Generate AI recommendations
     const recommendations = includeRecommendations
@@ -324,24 +315,6 @@ export class ApplianceOracleService {
 
     // Default
     return { avgLife: 12, variance: 2, category: 'APPLIANCE' };
-  }
-
-  private getReplacementCost(applianceName: string): number {
-    // Try exact match
-    if (REPLACEMENT_COST_ESTIMATES[applianceName as keyof typeof REPLACEMENT_COST_ESTIMATES]) {
-      return REPLACEMENT_COST_ESTIMATES[applianceName as keyof typeof REPLACEMENT_COST_ESTIMATES];
-    }
-
-    // Try partial match
-    const nameLower = applianceName.toLowerCase();
-    for (const [key, value] of Object.entries(REPLACEMENT_COST_ESTIMATES)) {
-      if (nameLower.includes(key.toLowerCase()) || key.toLowerCase().includes(nameLower)) {
-        return value;
-      }
-    }
-
-    // Default estimate
-    return 1000;
   }
 
   private async getAIRecommendations(

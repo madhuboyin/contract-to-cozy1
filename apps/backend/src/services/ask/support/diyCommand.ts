@@ -19,10 +19,22 @@ export const DIY_SKILL_AREAS = [
 ] as const;
 export const DIY_SKILL_LEVELS = [{ value: 'BEGINNER', label: 'Beginner' }, { value: 'INTERMEDIATE', label: 'Intermediate' }, { value: 'ADVANCED', label: 'Advanced' }] as const;
 const level = z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']);
+/** Only the areas the person answered: a level is never filled in for them. */
 export const DiySkillProfileSchema = z.object({
   hvac: level, plumbing: level, electrical: level, painting: level, general: level, exterior: level, flooring: level, appliance: level, landscaping: level,
-}).strict();
+}).partial().strict().refine((answer) => Object.values(answer).some(Boolean));
 export const parseDiySkillProfileAnswer = (answer: unknown) => DiySkillProfileSchema.safeParse(answer);
+type SkillArea = typeof DIY_SKILL_AREAS[number]['key'];
+/**
+ * The areas a saved profile really has an answer for. The columns hold Beginner until told otherwise, so a profile set from Ask notes which areas
+ * were answered (`setAreas` in its answers); one from the quiz, or from before that note, has answered them all.
+ */
+export function answeredSkillAreas(profile: Record<string, unknown> | null | undefined): SkillArea[] {
+  if (!profile) return [];
+  const answers = profile.quizAnswersJson;
+  const noted = answers && typeof answers === 'object' && !Array.isArray(answers) ? (answers as Record<string, unknown>).setAreas : null;
+  return DIY_SKILL_AREAS.map(({ key }) => key).filter((key) => !Array.isArray(noted) || noted.includes(key));
+}
 export const DiyNoteSchema = z.object({ note: z.string().trim().min(3).max(1000) }).strict();
 export const parseDiyNoteAnswer = (answer: unknown) => DiyNoteSchema.safeParse(answer);
 export const DIY_NOTES_MAX = 100;

@@ -23,18 +23,31 @@ export function reminderAt(windowEnd: string | null | undefined, now = Date.now(
   return new Date(Math.max(now + HOUR, Number.isNaN(end) ? tomorrow : Math.min(tomorrow, end - HOUR))).toISOString();
 }
 
-export function commandBody(command: HomeActionCommand, windowEnd: string | null | undefined, now = Date.now()): HomeActionCommandInput {
+/** When a reminder comes, as people say it: "tomorrow at 4:10 PM". */
+export function reminderWords(at: string, now = Date.now()): string {
+  const when = new Date(at);
+  const day = (time: number) => new Date(time).toDateString();
+  const time = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  if (day(when.getTime()) === day(now)) return `today at ${time}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (day(when.getTime()) === tomorrow.toDateString()) return `tomorrow at ${time}`;
+  return `${when.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} at ${time}`;
+}
+
+/** `at`: the time the person was shown, so what is sent is what they read. */
+export function commandBody(command: HomeActionCommand, windowEnd: string | null | undefined, now = Date.now(), at?: string): HomeActionCommandInput {
   return {
     command,
-    nextTriggerAt: command === 'ACKNOWLEDGE' ? null : reminderAt(windowEnd, now),
+    nextTriggerAt: command === 'ACKNOWLEDGE' ? null : at ?? reminderAt(windowEnd, now),
     // HomeActionCommandSchema refuses DEFER without it; the web Home surface (UnifiedHomeSurface) sends the same.
     consequenceAcknowledged: command === 'DEFER',
   };
 }
 
-export async function runHomeActionCommand(api: Endpoints['homeActions'], propertyId: string, actionId: string, command: HomeActionCommand, windowEnd: string | null | undefined): Promise<CommandOutcome> {
+export async function runHomeActionCommand(api: Endpoints['homeActions'], propertyId: string, actionId: string, command: HomeActionCommand, windowEnd: string | null | undefined, at?: string): Promise<CommandOutcome> {
   try {
-    await api.command(propertyId, actionId, commandBody(command, windowEnd));
+    await api.command(propertyId, actionId, commandBody(command, windowEnd, Date.now(), at));
     return { kind: command === 'ACKNOWLEDGE' ? 'acknowledged' : 'reminder' };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return { kind: 'gone', message: 'This is no longer on your list.' };

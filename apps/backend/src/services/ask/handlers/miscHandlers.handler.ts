@@ -388,7 +388,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     }),
     whatIf || options.pure || options.save
       ? Promise.resolve(null)
-      : replaceRepairService.getLatestForItem(propertyId, item.id, userId).catch(() => null),
+      : replaceRepairService.getLatestForItem(propertyId, item.id, userId, { ageCurrent: true }).catch(() => null),
   ]);
   const captureRequests: AskCaptureRequest[] = access.role === HouseholdRole.VIEWER || whatIf || options.pure || options.save ? [] : evaluation.requirements.slice(0, 1).map((requirement) => ({
     requirementId: requirement.requirementId,

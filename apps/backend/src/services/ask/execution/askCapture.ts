@@ -2131,7 +2131,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const dpLaunch = storedParameters.diyProfileLaunch && typeof storedParameters.diyProfileLaunch === 'object' && !Array.isArray(storedParameters.diyProfileLaunch)
       ? storedParameters.diyProfileLaunch as { sourceExecutionId?: unknown } : null;
     if (!dpLaunch) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
-    if (!parseDiySkillProfileAnswer(input.answer).success) throw Object.assign(new Error('Choose beginner, intermediate or advanced for every area.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    if (!parseDiySkillProfileAnswer(input.answer).success) throw Object.assign(new Error('Choose beginner, intermediate or advanced for at least one area.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     result = await diySkillProfileResult(userId, execution.propertyId, { sourceExecutionId: typeof dpLaunch.sourceExecutionId === 'string' ? dpLaunch.sourceExecutionId : null }, input.answer as Record<string, unknown>);
     captureId = input.idempotencyKey;
     capturedContextVersion = typeof result.contextVersion === 'string' ? result.contextVersion : input.expectedContextVersion;

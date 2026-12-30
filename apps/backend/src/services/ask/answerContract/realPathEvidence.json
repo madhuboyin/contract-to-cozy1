@@ -61,6 +61,33 @@
     "TABLE:property-summary-facts"
    ]
   },
+  "SELLER_PREP_CHECKLIST": {
+   "test": "tests/ask/realPath.sellerPrepChecklist.test.js",
+   "variants": [
+    "appliances",
+    "checklist",
+    "checklistForViewer",
+    "costNarrowed",
+    "highPriority",
+    "narrowedToNothing",
+    "noSaleCase",
+    "nothingOpen",
+    "transitionComplete",
+    "transitionInProgress",
+    "transitionNotStarted",
+    "withUpgrades"
+   ],
+   "observedBlocks": [
+    "BOUNDARY:seller-prep-boundary",
+    "EVIDENCE:seller-prep-evidence",
+    "GROUPED_LIST:seller-prep-open-items",
+    "PROGRESS:seller-prep-progress",
+    "SUMMARY:seller-prep-no-case",
+    "SUMMARY:seller-prep-summary",
+    "SUMMARY:seller-prep-transition",
+    "SUMMARY:seller-prep-upgrades"
+   ]
+  },
   "WARRANTY_LOOKUP": {
    "test": "tests/ask/realPath.warrantyLookup.test.js",
    "variants": [

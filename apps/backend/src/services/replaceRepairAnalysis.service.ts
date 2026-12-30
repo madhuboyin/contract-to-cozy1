@@ -1,4 +1,5 @@
-import { expectedLifeYears, lifecycleStartDate } from './itemLifecycle';
+import { completedYears, expectedLifeYears, lifecycleAgeYears, lifecycleStartDate } from './itemLifecycle';
+import { estimatedReplacementCostCents as replacementCostOf, itemCostDefaults } from './itemCostEstimate';
 import {
   InventoryItemCondition,
   Prisma,
@@ -79,25 +80,6 @@ type NextStep = {
 
 const CURRENT_REPLACE_REPAIR_MARKER = 'CURRENT';
 
-type ItemDefaults = {
-  lifespanYears: number;
-  typicalRepairCostCents: number;
-  typicalReplacementCostCents: number;
-};
-
-const DEFAULTS_BY_CATEGORY: Record<string, ItemDefaults> = {
-  HVAC: { lifespanYears: 15, typicalRepairCostCents: 105000, typicalReplacementCostCents: 900000 },
-  PLUMBING: { lifespanYears: 12, typicalRepairCostCents: 55000, typicalReplacementCostCents: 280000 },
-  APPLIANCE: { lifespanYears: 11, typicalRepairCostCents: 65000, typicalReplacementCostCents: 165000 },
-  ELECTRICAL: { lifespanYears: 14, typicalRepairCostCents: 52000, typicalReplacementCostCents: 220000 },
-  ROOF_EXTERIOR: { lifespanYears: 24, typicalRepairCostCents: 155000, typicalReplacementCostCents: 1200000 },
-  SAFETY: { lifespanYears: 9, typicalRepairCostCents: 25000, typicalReplacementCostCents: 95000 },
-  SMART_HOME: { lifespanYears: 8, typicalRepairCostCents: 32000, typicalReplacementCostCents: 120000 },
-  FURNITURE: { lifespanYears: 11, typicalRepairCostCents: 22000, typicalReplacementCostCents: 95000 },
-  ELECTRONICS: { lifespanYears: 7, typicalRepairCostCents: 42000, typicalReplacementCostCents: 150000 },
-  OTHER: { lifespanYears: 10, typicalRepairCostCents: 50000, typicalReplacementCostCents: 175000 },
-};
-
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -177,33 +159,15 @@ function dedupeSteps(items: NextStep[]): NextStep[] {
   return out;
 }
 
-function inferDefaults(category: string, name: string): ItemDefaults {
-  const normalizedCategory = String(category || 'OTHER').toUpperCase();
-  const normalizedName = String(name || '').toLowerCase();
+/** Whole years since the item's lifecycle date, or undefined when none is recorded or it is in the future. */
+function currentAgeYears(item: { purchasedOn?: Date | null }): number | undefined {
+  const start = lifecycleStartDate(item);
+  return start && start.getTime() <= Date.now() ? completedYears(lifecycleAgeYears(start)) : undefined;
+}
 
-  if (normalizedCategory === 'APPLIANCE') {
-    if (normalizedName.includes('water heater')) {
-      return { lifespanYears: 10, typicalRepairCostCents: 65000, typicalReplacementCostCents: 260000 };
-    }
-    if (normalizedName.includes('dishwasher')) {
-      return { lifespanYears: 10, typicalRepairCostCents: 45000, typicalReplacementCostCents: 95000 };
-    }
-    if (normalizedName.includes('fridge') || normalizedName.includes('refrigerator')) {
-      return { lifespanYears: 13, typicalRepairCostCents: 70000, typicalReplacementCostCents: 180000 };
-    }
-    // Distinct repair and replacement costs, so a microwave and an oven no longer show identical modeled numbers.
-    if (normalizedName.includes('microwave')) {
-      return { lifespanYears: 9, typicalRepairCostCents: 20000, typicalReplacementCostCents: 45000 };
-    }
-    if (/\b(?:oven|range|stove|cooktop)\b/.test(normalizedName)) {
-      return { lifespanYears: 15, typicalRepairCostCents: 40000, typicalReplacementCostCents: 160000 };
-    }
-    if (normalizedName.includes('washer') || normalizedName.includes('dryer')) {
-      return { lifespanYears: 11, typicalRepairCostCents: 52000, typicalReplacementCostCents: 145000 };
-    }
-  }
-
-  return DEFAULTS_BY_CATEGORY[normalizedCategory] ?? DEFAULTS_BY_CATEGORY.OTHER;
+function hasOwnNumbers(snapshot: Prisma.JsonValue | null | undefined): boolean {
+  const used = snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) ? (snapshot as Record<string, unknown>).overridesUsed : null;
+  return !!used && typeof used === 'object' && Object.values(used).some((value) => value !== null && value !== undefined);
 }
 
 async function assertPropertyForUser(propertyId: string, userId: string) {
@@ -331,7 +295,11 @@ export class ReplaceRepairService {
     return (await this.assertItemForProperty(propertyId, itemId)).category;
   }
 
-  async getLatestForItem(propertyId: string, itemId: string, userId: string) {
+  /**
+   * `ageCurrent`: a saved result the homeowner gave no numbers of their own counts as missing once the item is a year older (or its age was
+   * rounded up), so the answer never gives an age the other answers disagree with.
+   */
+  async getLatestForItem(propertyId: string, itemId: string, userId: string, options: { ageCurrent?: boolean } = {}) {
     await assertPropertyForUser(propertyId, userId);
     const item = await this.assertItemForProperty(propertyId, itemId);
 
@@ -350,7 +318,7 @@ export class ReplaceRepairService {
     });
     const latest = dedupeReplaceRepairRows(candidates)[0];
 
-    if (!latest) {
+    if (!latest || (options.ageCurrent && latest.ageYears !== null && latest.ageYears !== undefined && latest.ageYears !== currentAgeYears(item) && !hasOwnNumbers(latest.inputsSnapshot))) {
       return { exists: false as const };
     }
 
@@ -375,9 +343,9 @@ export class ReplaceRepairService {
     const usageIntensity: UsageIntensity = overrides?.usageIntensity ?? 'MEDIUM';
 
     // Age and expected life come from the shared lifecycle reading, so this verdict agrees with the Status Board and failure risk.
-    const defaults = { ...inferDefaults(item.category, item.name), lifespanYears: expectedLifeYears(item) };
-    const ageYearsRaw = ageYearsFromDate(lifecycleStartDate(item));
-    const ageYears = ageYearsRaw !== undefined ? Math.max(0, Math.round(ageYearsRaw)) : undefined;
+    const defaults = { ...itemCostDefaults(item.category, `${item.name} ${item.assetType ?? ''}`), lifespanYears: expectedLifeYears(item) };
+    // Whole years completed, as every other surface shows it: rounding made a 12.6-year-old item 13 here and 12 elsewhere.
+    const ageYears = currentAgeYears(item);
 
     const inferredRemainingYears = ageYears !== undefined ? Math.max(0, defaults.lifespanYears - ageYears) : Math.round(defaults.lifespanYears * 0.5);
     const remainingYears = clamp(
@@ -388,9 +356,7 @@ export class ReplaceRepairService {
 
     const estimatedReplacementCostCents = Math.max(
       5000,
-      toInt(overrides?.estimatedReplacementCostCents) ??
-        item.replacementCostCents ??
-        (item.purchaseCostCents ? Math.max(Math.round(item.purchaseCostCents * 1.15), defaults.typicalReplacementCostCents) : defaults.typicalReplacementCostCents)
+      toInt(overrides?.estimatedReplacementCostCents) ?? replacementCostOf(item)
     );
 
     const lookback = new Date();

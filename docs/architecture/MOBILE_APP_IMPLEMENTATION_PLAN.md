@@ -817,3 +817,11 @@ Server side is in FRD 1.640. In the app:
 - **Photo location, checked in code:** every photo is redrawn from its pixels before upload on both systems, so location data is not carried over. PDFs are sent as they are.
 
 Not yet seen on a phone.
+
+### Phone review follow-up, trust fixes (2026-12-30, FRD 1.642)
+
+- Reminders on home actions show their time and wait five seconds with Undo (`useHomeActionCommands`); leaving the answer or the app sends the one waiting.
+- Long forms scroll to, and focus for a screen reader, the first field that needs attention (`src/ui/jumpTo.ts`).
+- A form that says nothing is saved never asks for consent to save.
+- Document dates read a day with no time as that day, in the same words as the list.
+- Not yet checked on a phone. Still open from that review: PDF preview in the app, Explore position after asking, the paint form's finished choices, the 100% home record label.

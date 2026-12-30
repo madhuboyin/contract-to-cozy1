@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInsets, useKeyboardOpen } from './insets';
+import type { FormPage } from './jumpTo';
 import { useReducedMotion } from './motion';
 import { HEADING, TOUCH, useTheme } from './theme';
 
@@ -9,8 +10,10 @@ import { HEADING, TOUCH, useTheme } from './theme';
  * A form that fills the screen: Cancel and its one title at the top, the step that saves it always in view at the bottom,
  * above the keyboard. Swiping it down puts it aside; whoever renders it keeps what was typed.
  */
-export function FormSheet({ visible, title, cancelLabel = 'Cancel', onCancel, onAside, footer, children }: {
+export function FormSheet({ visible, title, cancelLabel = 'Cancel', onCancel, onAside, footer, page, children }: {
   visible: boolean; title: string; cancelLabel?: string; onCancel(): void; onAside(): void; footer: ReactNode; children: ReactNode;
+  /** Lets whoever renders it scroll to one of its fields. */
+  page?: FormPage;
 }) {
   const theme = useTheme();
   const insets = useInsets();
@@ -32,7 +35,7 @@ export function FormSheet({ visible, title, cancelLabel = 'Cancel', onCancel, on
               <Text accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.6} style={[styles.title, { color: theme.text }]}>{title}</Text>
               <View style={styles.side} />
             </View>
-            <ScrollView testID="form-sheet" style={styles.fill} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.content}>{children}</ScrollView>
+            <ScrollView ref={page?.scroll} testID="form-sheet" style={styles.fill} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"><View ref={page?.content} collapsable={false} style={styles.content}>{children}</View></ScrollView>
             <View style={[styles.footer, { borderColor: theme.border, backgroundColor: theme.surface, paddingBottom: typing ? 10 : Math.max(insets.bottom, 14) }]}>{footer}</View>
           </KeyboardAvoidingView>
         </SafeAreaView>

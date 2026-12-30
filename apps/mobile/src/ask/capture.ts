@@ -322,18 +322,22 @@ export function buildAnswer(form: Extract<CaptureForm, { kind: 'fields' | 'selec
   return answers;
 }
 
-/** Financial and security details need an explicit tick before they are saved (web), except a refinance what-if. */
-/** The form saves nothing: a review with its own agreement and Confirm comes next, and the server asks for no tick here. Agreeing twice protects nothing. */
-const reviewedNext = (r: CaptureRequest) => r.sensitivity === 'FINANCIAL' && r.classification === 'WORKFLOW_INPUT' && !r.confirmationText
-  && /\b(?:until you confirm|after confirmation)\b/i.test(`${r.helpText ?? ''} ${r.destinationLabel ?? ''}`);
+/**
+ * The form saves nothing: either a review with its own agreement and Confirm comes next, or it is a what-if that is never saved. The server asks
+ * for no tick here, and asking to save what the form says it won't is a contradiction.
+ */
+const savesNothing = (r: CaptureRequest) => r.sensitivity === 'FINANCIAL' && r.classification === 'WORKFLOW_INPUT' && !r.confirmationText
+  && /\b(?:until you confirm|after confirmation|nothing is saved)\b/i.test(`${r.helpText ?? ''} ${r.destinationLabel ?? ''}`);
 
+/** Financial and security details need an explicit tick before they are saved (web), except a refinance what-if. */
 export function needsSensitiveConsent(request: CaptureRequest): boolean {
-  if (reviewedNext(request)) return false;
+  if (savesNothing(request)) return false;
   return (request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY') && request.captureKey !== 'REFINANCE_SCENARIO_INPUTS';
 }
 
 export function saveLabelOf(request: CaptureRequest): string {
   if (request.captureKey === 'REFINANCE_SCENARIO_INPUTS') return 'Run this scenario';
+  if (request.captureKey === 'REPAIR_REPLACE_WHAT_IF_INPUTS') return 'See the difference';
   if (request.captureKey === 'WORK_ITEM_RESCHEDULE') return 'Review change';
   return request.classification === 'WORKFLOW_INPUT' ? 'Continue to review' : 'Save and update answer';
 }

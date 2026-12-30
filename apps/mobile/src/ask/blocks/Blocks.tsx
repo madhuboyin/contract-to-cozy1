@@ -1,7 +1,7 @@
 import { Intro } from './Intro';
 import { readable } from '../readable';
 import { Children, useEffect, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { dueWord } from '../due';
 import { CALL_911_HINT, call911 } from '../../ui/call911';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
@@ -21,13 +21,13 @@ import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../R
 import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter } from '../instantFilters';
 import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
-import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
+import { offersCommand, reminderAt, reminderWords, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
 import { RoomArt } from '../../ui/RoomArt';
 import { Sheet, useSheet } from '../../ui/Sheet';
 import { DoneMark } from '../../ui/DoneMark';
 import { Tap } from '../../ui/Tap';
-import { SNOOZE_TASK_MESSAGE, useQuickMark } from '../quickAction';
+import { HOLD_MS, HOLD_SPOKEN_MS, SNOOZE_TASK_MESSAGE, useQuickMark } from '../quickAction';
 import { isLate, rowDetails, sharedDetails } from '../rowDetails';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { BudgetBlock } from './Bars';
@@ -1564,27 +1564,67 @@ function useHomeActionCommands(propertyId: string, item: PriorityItem) {
   // Checked synchronously: a second tap can land before the disabled state renders.
   const inFlight = useRef(false);
   const settled = outcome !== null && outcome.kind !== 'failed';
-  const run = async (command: HomeActionCommand) => {
-    if (inFlight.current || settled) return;
+  const send = async (command: HomeActionCommand, at?: string) => {
     inFlight.current = true;
-    setSaving(true);
-    setOutcome(null);
-    const result = await runHomeActionCommand(api.homeActions, propertyId, item.homeActionId, command, windowEnd);
+    if (alive.current) { setHeld(null); setSaving(true); setOutcome(null); }
+    const result = await runHomeActionCommand(api.homeActions, propertyId, item.homeActionId, command, windowEnd, at);
     inFlight.current = false;
+    if (!alive.current) return;
     setSaving(false);
     setOutcome(result);
-    if ('message' in result) haptics.failed(); else haptics.tap();
+    if ('message' in result) haptics.failed(); else if (!at) haptics.tap();
+    if (!('message' in result) && at) setRemindedAt(at);
+  };
+  /** A reminder waits a few seconds before it is sent: taking the action off the list has no way back on the server. */
+  const [held, setHeld] = useState<string | null>(null);
+  const [remindedAt, setRemindedAt] = useState<string | null>(null);
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; send(): void } | null>(null);
+  const alive = useRef(true);
+  const flush = () => { const p = pending.current; if (!p) return; clearTimeout(p.timer); pending.current = null; p.send(); };
+  const undo = () => { if (pending.current) clearTimeout(pending.current.timer); pending.current = null; setHeld(null); };
+  useEffect(() => {
+    alive.current = true;
+    // Leaving the app or the answer keeps the reminder that was asked for.
+    const leaving = AppState.addEventListener('change', next => { if (next === 'background') flush(); });
+    return () => { alive.current = false; leaving.remove(); flush(); };
+  }, []);
+  const run = async (command: HomeActionCommand) => {
+    if (inFlight.current || pending.current || settled) return;
+    if (command === 'ACKNOWLEDGE') return send(command);
+    const at = reminderAt(windowEnd);
+    const mine = { timer: setTimeout(flush, HOLD_MS), send: () => void send(command, at) };
+    pending.current = mine;
+    setOutcome(null);
+    setHeld(at);
+    haptics.tap();
+    void AccessibilityInfo.isScreenReaderEnabled().then(on => {
+      if (on && pending.current === mine) { clearTimeout(mine.timer); mine.timer = setTimeout(flush, HOLD_SPOKEN_MS); }
+    }).catch(() => undefined);
   };
   return {
-    controls: (item.presentation?.controls ?? []).filter(c => offersCommand(c.command, windowEnd)), run, disabled: saving || settled, failed: outcome?.kind === 'failed',
-    said: !outcome ? null : 'message' in outcome ? outcome.message : outcome.kind === 'acknowledged' ? 'Acknowledged.' : 'Reminder updated.',
+    controls: (item.presentation?.controls ?? []).filter(c => offersCommand(c.command, windowEnd)), run, disabled: saving || settled || held !== null, failed: outcome?.kind === 'failed',
+    undo: held ? undo : null,
+    /** Set aside, or gone: opening its review would only say it is no longer active. */
+    away: outcome?.kind === 'reminder' || outcome?.kind === 'gone',
+    said: held ? `We’ll remind you ${reminderWords(held)}.` : !outcome ? null : 'message' in outcome ? outcome.message
+      : outcome.kind === 'acknowledged' ? 'Acknowledged.' : remindedAt ? `Reminder set for ${reminderWords(remindedAt)}.` : 'Reminder set.',
   };
 }
 type Commands = ReturnType<typeof useHomeActionCommands>;
 
 function CommandResult({ commands }: { commands: Commands }) {
   const theme = useTheme();
-  return commands.said ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: commands.failed ? theme.critical : theme.text }]}>{commands.said}</Text> : null;
+  if (!commands.said) return null;
+  const words = <Text accessibilityLiveRegion="polite" style={[styles.small, { flexShrink: 1, color: commands.failed ? theme.critical : theme.text }]}>{commands.said}</Text>;
+  if (!commands.undo) return words;
+  return (
+    <View style={styles.reminder}>
+      {words}
+      <Pressable accessibilityRole="button" accessibilityLabel="Undo reminder" onPress={commands.undo} style={({ pressed }) => [styles.undo, { opacity: pressed ? 0.6 : 1 }]}>
+        <Text style={[styles.compactText, { color: theme.brand }]}>Undo</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 /** What can be done with one home action: its review first, then the quick answers. */
@@ -1594,13 +1634,13 @@ function PrioritySteps({ item, ask, commands, raised, before, ...props }: Priori
   const disabled = commands.disabled || !!props.busy;
   return (
     <View style={styles.actions}>
-      {item.inlineLaunch ? (
+      {commands.away ? null : item.inlineLaunch ? (
         <ActionButton primary label={item.inlineLaunch.label} busy={props.busy} onAsk={props.onAsk} before={before}
           support={ask(item.inlineLaunch.message, { entityType: 'HOME_ACTION', entityId: item.homeActionId, operationId: item.inlineLaunch.operationId, actionId: item.homeActionId })} />
       ) : item.cta ? (
         <ActionButton primary label={item.cta.label} support={actionSupport(item.cta, context)} busy={props.busy} onAsk={props.onAsk} before={before} />
       ) : null}
-      {commands.controls.length ? (
+      {commands.controls.length && !commands.away && !commands.undo ? (
         <View style={styles.wrap}>
           {commands.controls.map(control => (
             <Pressable key={control.command} accessibilityRole="button" accessibilityLabel={control.label} accessibilityState={{ disabled }}
@@ -1922,6 +1962,8 @@ const styles = StyleSheet.create({
   count: { fontVariant: ['tabular-nums'] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   compact: { alignSelf: 'flex-start', minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, paddingVertical: 8 },
+  reminder: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  undo: { minHeight: 44, minWidth: 60, alignItems: 'center', justifyContent: 'center' },
   compactText: { fontSize: 15, fontWeight: '600' },
   tableRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 13, gap: 8 },
   tableHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
+import { useJump, type FieldView, type FormPage } from '../ui/jumpTo';
 import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
@@ -57,9 +58,9 @@ export const scanFor = (form: CaptureForm) => (form.kind === 'editor' || /^(?:ch
 const OPEN_AFTER = 400;
 
 /** A form on the page, or in its sheet with a card that says it is waiting. What was typed is kept while the sheet is away. */
-function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, children }: {
+function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, children }: {
   sheet?: CaptureCardProps['sheet']; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
-  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>;
+  footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>; page?: FormPage;
 }) {
   const [open, setOpen] = useState(false);
   const openIntake = useOpenIntake();
@@ -113,7 +114,7 @@ function Shell({ sheet, scan, title, eyebrow, touched, busy, onAct, footer, stat
           </View>
         </Panel>
       )}
-      <FormSheet visible={open} title={title} onCancel={cancel} onAside={() => setOpen(false)} footer={<>{status}{footer}</>}>{scanner}{children}</FormSheet>
+      <FormSheet visible={open} title={title} onCancel={cancel} onAside={() => setOpen(false)} page={page} footer={<>{status}{footer}</>}>{scanner}{children}</FormSheet>
     </>
   );
 }
@@ -256,8 +257,8 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   );
 }
 
-function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined }: {
-  field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
+function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, ref }: {
+  ref?: Ref<FieldView>; field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
   /** The whole form's values (an upload's record type can depend on another answer). */
   values?: Values;
   /** True while a document is uploading, so the form is not sent without it. */
@@ -343,7 +344,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   const offersNotSure = allowNotSure && s.type !== 'APPROXIMATE_DATE' && !(s.type === 'BOOLEAN' && s.unknownLabel)
     && !(s.type === 'SINGLE_SELECT' && s.options.some(o => o.value === 'UNKNOWN' || o.value === 'NOT_SURE'));
   return (
-    <View style={styles.field}>
+    <View ref={ref} collapsable={false} style={styles.field}>
       <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>
       {field.helpText && !typedDay ? <Text style={[styles.note, { color: theme.muted }]}>{field.helpText}</Text> : null}
       {control}
@@ -376,6 +377,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [consent, setConsent] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [uploading, setUploading] = useState(0);
+  const { page, fieldRef, jumpTo } = useJump();
   const busy = isBusy(work);
   const fields = activeFields(form.fields, values);
   const problems = formProblems(form.fields, values, request.allowNotSure);
@@ -384,13 +386,17 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const submit = (answer: Record<string, unknown>) => onAct('captures', captureBody(request, answer, consentNeeded ? consent : undefined));
   const save = () => {
     setAttempted(true);
-    if (busy || uploading > 0 || missing || (consentNeeded && !consent)) return;
+    if (busy || uploading > 0) return;
+    if (missing) return jumpTo(ordered.find(f => problems[f.key])?.key);
+    if (consentNeeded && !consent) return;
     submit(buildAnswer(form, values));
   };
+  // In the order they are on the page.
+  const ordered = [...(form.kind === 'fields' ? form.groups : []).flatMap(g => fields.filter(f => g.fieldKeys.includes(f.key))), ...fields];
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
   const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
   const control = (field: CaptureField) => (
-    <FieldControl key={field.key} field={field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
+    <FieldControl key={field.key} ref={fieldRef(field.key)} field={field} value={values[field.key]} allowNotSure={request.allowNotSure} theme={theme} disabled={busy}
       problem={shownProblem(field.key)} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
       values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />
   );
@@ -399,7 +405,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Shell sheet={sheet} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
+    <Shell sheet={sheet} page={page} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
       status={<>
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
@@ -475,6 +481,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [values, setValues] = useState<Record<string, string>>(form.initial);
   const [attempted, setAttempted] = useState(false);
   const [consent, setConsent] = useState(false);
+  const { page, fieldRef, jumpTo } = useJump();
   const state = useMemo(() => editorState(form, values), [form, values]);
   const [open, setOpen] = useState<Set<string>>(() => new Set(editor.sections
     .filter(s => !s.collapsed || editor.fields.some(f => f.section === s.id && (editor.errors?.[f.key] || (!form.initial[f.key] && f.required))))
@@ -488,15 +495,15 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
     setAttempted(true);
     if (busy || !dirty || blockers > 0 || (consentNeeded && !consent)) {
       // Show the section holding the first problem, so the reason is visible.
-      const first = editor.fields.find(f => state.problems[f.key]);
-      if (first) setOpen(c => new Set(c).add(first.section));
+      const first = editor.sections.flatMap(s => editor.fields.filter(f => f.section === s.id)).find(f => state.problems[f.key]);
+      if (first) { setOpen(c => new Set(c).add(first.section)); jumpTo(first.key); }
       return;
     }
     onAct('captures', captureBody(request, editorAnswer(form, state.normalized), consentNeeded ? consent : undefined));
   };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   return (
-    <Shell sheet={sheet} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
+    <Shell sheet={sheet} page={page} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
       touched={dirty} busy={busy} onAct={onAct}
       status={<>
         {attempted && !dirty ? <Text style={[styles.note, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}
@@ -522,7 +529,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
             {expanded ? sectionFields.map(f => {
               const problem = problemOf(f);
               return (
-                <View key={f.key} style={styles.field}>
+                <View key={f.key} ref={fieldRef(f.key)} collapsable={false} style={styles.field}>
                   <Text style={[styles.label, { color: theme.text }]}>
                     {f.label}{f.required ? ' *' : ' (optional)'}{!state.adding && state.changed.has(f.key) ? ' · Changed' : ''}
                   </Text>

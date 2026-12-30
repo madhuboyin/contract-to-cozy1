@@ -10,7 +10,7 @@ const { matchesOperationAnswerContract, operationAnswerContractCoverage } = requ
 /** Operations whose answer is only evidenced by a source scan. Lower this number when an operation gains a variant manifest with real-path or typed-builder evidence; it must never rise. */
 const MAX_SOURCE_SCAN_ONLY = 108;
 /** Typed contracts no test runs against their handler. Like the scan-only count this can only fall, and only because an operation gained real execution evidence (FR-GATE-2), never by relabelling. */
-const MAX_TYPED_UNTESTED = 11;
+const MAX_TYPED_UNTESTED = 10;
 
 test('every message-routable operation is in the manifest, and nothing else is', () => {
   const routable = Object.values(ASK_OPERATION_DEFINITIONS).filter((d) => isAskMessageRoutableOperation(d.operationId)).map((d) => d.operationId).sort();

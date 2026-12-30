@@ -38,15 +38,58 @@ test('acknowledge runs on the Home Actions route once, even on a double tap, and
   expect(screen.getByRole('button', { name: 'Remind tomorrow' }).props.accessibilityState.disabled).toBe(true);
 });
 
-test('a reminder that cannot be confirmed is not sent again on its own; the next tap is the retry', async () => {
-  mockApi.homeActions.command.mockRejectedValueOnce(new ApiError('Network', 'NETWORK')).mockResolvedValueOnce({});
-  await show(both);
-  await press('Remind tomorrow');
-  expect(mockApi.homeActions.command).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/couldn’t confirm that/)).toBeTruthy();
-  await press('Remind tomorrow');
-  expect(mockApi.homeActions.command).toHaveBeenLastCalledWith('home-1', 'ha-1', { command: 'DEFER', nextTriggerAt: expect.any(String), consequenceAcknowledged: true });
-  expect(screen.getByText('Reminder updated.')).toBeTruthy();
+describe('a reminder', () => {
+  beforeEach(() => { jest.useFakeTimers(); });
+  afterEach(() => { jest.useRealTimers(); });
+  const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+
+  test('says when it comes, and Undo takes it back before anything is sent', async () => {
+    await show(both);
+    await press('Remind tomorrow');
+    expect(screen.getByText(/^We’ll remind you tomorrow at \d+:\d\d [AP]M\.$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+    await press('Undo reminder');
+    await wait(20_000);
+    expect(mockApi.homeActions.command).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Remind tomorrow' }).props.accessibilityState.disabled).toBe(false);
+  });
+
+  test('is sent once after the wait, for the time shown, and its review is no longer offered', async () => {
+    mockApi.homeActions.command.mockResolvedValue({});
+    await show(both);
+    const steps = screen.getAllByRole('button').length;
+    const shownAt = Date.now();
+    await press('Remind tomorrow');
+    await wait(6_000);
+    expect(mockApi.homeActions.command.mock.calls).toEqual([['home-1', 'ha-1', { command: 'DEFER', nextTriggerAt: new Date(shownAt + 24 * HOUR).toISOString(), consequenceAcknowledged: true }]]);
+    expect(screen.getByText(/^Reminder set for tomorrow at/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo reminder' })).toBeNull();
+    // The two answers and the review that would only say it is no longer active.
+    expect(screen.queryAllByRole('button').length).toBe(steps - 3);
+  });
+
+  test('is still sent when the answer goes away while it waits', async () => {
+    mockApi.homeActions.command.mockResolvedValue({});
+    await show(both);
+    await press('Remind tomorrow');
+    await screen.unmount();
+    expect(mockApi.homeActions.command).toHaveBeenCalledTimes(1);
+    await wait(20_000);
+    expect(mockApi.homeActions.command).toHaveBeenCalledTimes(1);
+  });
+
+  test('that cannot be confirmed is not sent again on its own; the next tap is the retry', async () => {
+    mockApi.homeActions.command.mockRejectedValueOnce(new ApiError('Network', 'NETWORK')).mockResolvedValueOnce({});
+    await show(both);
+    await press('Remind tomorrow');
+    await wait(20_000);
+    expect(mockApi.homeActions.command).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/couldn’t confirm that/)).toBeTruthy();
+    await press('Remind tomorrow');
+    await wait(6_000);
+    expect(mockApi.homeActions.command).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/^Reminder set for/)).toBeTruthy();
+  });
 });
 
 test('reminders follow the web’s window rule', async () => {

@@ -183,7 +183,10 @@ export function formatBytes(bytes: number | null | undefined): string {
 export function formatDay(value: string | null | undefined): string {
   if (!value) return 'Not recorded';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleDateString();
+  if (Number.isNaN(date.getTime())) return 'Not recorded';
+  // A day with no time is kept as midnight UTC: read anywhere west of there, it would be the day before.
+  const dayOnly = date.getTime() % 86_400_000 === 0;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', ...(dayOnly ? { timeZone: 'UTC' } : {}) });
 }
 
 export function fieldLabel(value: string | null | undefined): string {

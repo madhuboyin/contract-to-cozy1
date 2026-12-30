@@ -101,7 +101,7 @@ test('the answer checker, with answer relevance on, keeps the ring and its decis
   install(sixMustAddress());
   const result = await invoke();
   const checked = validateAskAnswerTrustPipeline({
-    question: 'Check my sale readiness', operationId: 'SELLER_PREP_CHECKLIST', propertyId: 'p1', semanticEnabled: true,
+    question: 'Check my sale readiness', operationId: 'SELLER_PREP_CHECKLIST', propertyId: 'p1', semanticEnabled: true, routedDeterministically: true,
     result: attachAskAuthoritativeSourceEvidence(result, [completedAskAuthoritativeSourceEvidence('SELLER_PREP_CHECKLIST')]),
   });
   assert.equal(checked.result.status, result.status, `${JSON.stringify(checked.semantic)} ${JSON.stringify(checked.trust.reasonCodes)}`);
@@ -114,7 +114,7 @@ test('relevance: the checklist envelope passes as a typed answer (it used to com
   const { validateAskSemanticAnswerRelevance } = require('../../src/services/ask/askSemanticAnswerValidator.ts');
   install(sixMustAddress());
   const result = await invoke();
-  const relevance = (candidate) => validateAskSemanticAnswerRelevance({ question: 'What do I need to fix before selling?', operationId: 'SELLER_PREP_CHECKLIST', result: candidate });
+  const relevance = (candidate) => validateAskSemanticAnswerRelevance({ question: 'What do I need to fix before selling?', operationId: 'SELLER_PREP_CHECKLIST', result: candidate, routedDeterministically: true });
   assert.deepEqual(relevance(result).reasonCodes, ['CANONICAL_TYPED_ANSWER_CONTRACT_MATCH']);
   assert.deepEqual(relevance({ ...result, blocks: result.blocks.filter((block) => block.type !== 'PROGRESS') }).reasonCodes, ['CANONICAL_TYPED_ANSWER_CONTRACT_MATCH']);
   const foreign = { ...result, blocks: [...result.blocks, { type: 'SUMMARY', id: 'inspection-findings-summary', title: 'x', body: 'y', tone: 'DEFAULT', actions: [] }] };
@@ -156,7 +156,7 @@ test('the real handler declares shelves for the checklist, keeping every item de
   assert.deepEqual([blocker.tone, blocker.timingLabel, blocker.amountLabel], ['CRITICAL', 'Blocks a sale', '$5,000–$9,000 estimated']);
   assert.ok(blocker.actions.length > 0, 'the item decisions stay on the item');
   const checked = validateAskAnswerTrustPipeline({
-    question: 'Check my sale readiness', operationId: 'SELLER_PREP_CHECKLIST', propertyId: 'p1', semanticEnabled: true,
+    question: 'Check my sale readiness', operationId: 'SELLER_PREP_CHECKLIST', propertyId: 'p1', semanticEnabled: true, routedDeterministically: true,
     result: attachAskAuthoritativeSourceEvidence(result, [completedAskAuthoritativeSourceEvidence('SELLER_PREP_CHECKLIST')]),
   });
   assert.equal(checked.result.status, 'ANSWERED', JSON.stringify(checked.semantic));

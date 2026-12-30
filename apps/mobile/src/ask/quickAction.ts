@@ -49,9 +49,9 @@ export const quickKey = (executionId: string | undefined, entityId: string | und
 export const QuickMarks = createContext<Readonly<Record<string, QuickKind>>>({});
 export const useQuickMark = (executionId: string, entityId: string) => useContext(QuickMarks)[quickKey(executionId, entityId)] ?? null;
 
-const HOLD_MS = 5000;
+export const HOLD_MS = 5000;
 /** Someone listening needs longer to hear it and reach the button. */
-const HOLD_SPOKEN_MS = 12_000;
+export const HOLD_SPOKEN_MS = 12_000;
 const SHOWN_MS = 3500;
 
 /**

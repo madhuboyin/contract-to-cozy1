@@ -14,7 +14,7 @@ import { ensurePropertyAccess } from '../askHandlerSupport';
 import { diyService } from '../../diy.service';
 import {
   DIY_NOTES_MAX, DIY_NOTE_CAPTURE_KEY, DIY_NOTE_MESSAGE, DIY_PROFILE_CAPTURE_KEY, DIY_PROFILE_MESSAGE, DIY_PROJECT_ENTITY_TYPE, DIY_SKILL_AREAS, DIY_SKILL_LEVELS,
-  diyLevelLabel, diyProjectTakesNote, parseDiyNoteAnswer, parseDiySkillProfileAnswer,
+  answeredSkillAreas, diyLevelLabel, diyProjectTakesNote, parseDiyNoteAnswer, parseDiySkillProfileAnswer,
 } from '../support/diyCommand';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -29,14 +29,18 @@ const consent = 'I authorize this change.';
 type Profile = Record<string, unknown> & { assessedAt?: Date | null };
 const profileVersion = (userId: string, profile: Profile | null) => sha(`diy-skill-profile:${userId}:${profile?.assessedAt ? new Date(profile.assessedAt).toISOString() : 'none'}`);
 
+/** The levels the person chose; an area they never answered is left out. */
+const knownLevels = (profile: Profile | null): Record<string, unknown> => Object.fromEntries(answeredSkillAreas(profile).map((key) => [key, profile?.[key]]));
+
 function profileCapture(contextVersion: string, profile: Profile | null, entered?: Record<string, unknown>): AskCaptureRequest {
-  const seed = Object.fromEntries(DIY_SKILL_AREAS.map(({ key }) => [key, String(entered?.[key] ?? profile?.[key] ?? 'BEGINNER')]));
+  const known = knownLevels(profile);
+  const seed = Object.fromEntries(DIY_SKILL_AREAS.flatMap(({ key }) => { const level = entered?.[key] ?? known[key]; return level ? [[key, String(level)]] : []; }));
   return {
     requirementId: 'diy-skill-profile-inputs', captureKey: DIY_PROFILE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'How comfortable are you with each kind of project?',
-    question: 'Choose a level for every area.', helpText: 'Used when judging whether a project suits you. It is your own profile; nothing is saved until you confirm.',
+    question: 'Choose a level for the areas you know.', helpText: 'Used when judging whether a project suits you. An area you leave out is treated as beginner until you set it. Nothing is saved until you confirm.',
     inputSchema: {
       type: 'GROUP',
-      fields: DIY_SKILL_AREAS.map(({ key, label }) => ({ key, label, required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: DIY_SKILL_LEVELS.map((l) => ({ label: l.label, value: l.value })) } })),
+      fields: DIY_SKILL_AREAS.map(({ key, label }) => ({ key, label, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: DIY_SKILL_LEVELS.map((l) => ({ label: l.label, value: l.value })) } })),
     } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: seed, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: contextVersion,
   };
@@ -54,8 +58,8 @@ export async function diySkillProfileResult(userId: string, propertyId: string, 
     };
   }
   const parsed = parseDiySkillProfileAnswer(supplied);
-  if (!parsed.success) return unavailable('DIY_SKILL_PROFILE_INPUT_INVALID', 'Check the levels', 'Choose beginner, intermediate or advanced for every area. Nothing has changed.');
-  const changes = DIY_SKILL_AREAS.filter(({ key }) => (profile?.[key] ?? null) !== parsed.data[key]);
+  if (!parsed.success) return unavailable('DIY_SKILL_PROFILE_INPUT_INVALID', 'Check the levels', 'Choose beginner, intermediate or advanced for at least one area. Nothing has changed.');
+  const changes = DIY_SKILL_AREAS.filter(({ key }) => parsed.data[key] !== undefined && knownLevels(profile)[key] !== parsed.data[key]);
   if (profile && changes.length === 0) return unavailable('DIY_SKILL_PROFILE_NO_CHANGE', 'Nothing to change', 'Those are the levels you already have. Nothing has changed.');
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   return {
@@ -65,7 +69,7 @@ export async function diySkillProfileResult(userId: string, propertyId: string, 
     confirmation: {
       confirmationId: `diy-skill-profile-${sha(JSON.stringify(parsed.data)).slice(0, 12)}-1`, version: 1, title: 'Save these skill levels?',
       description: 'This is your own DIY profile. It is used when judging whether a project suits you and changes nothing else.',
-      fields: changes.map(({ key, label }) => ({ label, value: `${diyLevelLabel(profile?.[key] as string | undefined)} → ${diyLevelLabel(parsed.data[key])}` })),
+      fields: changes.map(({ key, label }) => ({ label, value: `${diyLevelLabel(knownLevels(profile)[key] as string | undefined)} → ${diyLevelLabel(parsed.data[key])}` })),
       editableFields: [], confirmLabel: 'Save my levels', consentText: consent, expiresAt: expiresAt.toISOString(),
     },
     captureRequests: [profileCapture(contextVersion, profile, parsed.data)], suggestions: [],
@@ -86,7 +90,13 @@ async function confirmDiySkillProfile(ctx: ConfirmCapabilityContext): Promise<Co
   if (!parsed.success) throw stale('The levels to save are invalid.');
   const profile = await diyService.getSkillProfile(userId) as Profile | null;
   if (parameters.diyProfileContextVersion !== profileVersion(userId, profile)) throw stale('Your skill levels changed while the confirmation was open. Review them again and try again.', 'ASK_CONTEXT_VERSION_CONFLICT');
-  await diyService.upsertSkillProfile(userId, parsed.data);
+  const kept = profile?.quizAnswersJson;
+  const setAreas = [...new Set([...answeredSkillAreas(profile), ...Object.keys(parsed.data)])];
+  await diyService.upsertSkillProfile(userId, {
+    ...parsed.data,
+    ...(setAreas.length < DIY_SKILL_AREAS.length || (kept && typeof kept === 'object' && 'setAreas' in kept)
+      ? { quizAnswersJson: { ...(kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : {}), setAreas } } : {}),
+  });
   const result: AskOperationResult = {
     status: 'COMPLETED', reasonCode: 'DIY_SKILL_PROFILE_SAVED',
     blocks: [{ type: 'WORKFLOW_PROGRESS', id: 'diy-skill-profile-saved', title: 'Skill levels saved', status: 'COMPLETED', description: 'They are on your own DIY profile.', details: [], actions: [{ ...backToDiy, label: 'See my DIY projects', style: 'PRIMARY' as const }] }],

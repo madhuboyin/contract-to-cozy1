@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
-import { buildAnswer, decodeCaptureRequest, editorState, type CaptureForm } from '../ask/capture';
+import { buildAnswer, decodeCaptureRequest, editorState, needsSensitiveConsent, saveLabelOf, type CaptureForm } from '../ask/capture';
 import { decodeExecution } from '../ask/decode';
+import { formatDay } from '../documents/documents';
 import catalog from './fixtures/captureCatalog.json';
 import fixtures from './fixtures/askResponses.json';
 
@@ -147,4 +148,44 @@ test('a form that has just arrived opens by itself; one question stays on the pa
   await screen.unmount();
   await render(<CaptureCard form={formOf('captureSkippable')} sheet="open" onAct={jest.fn()} onCheckAgain={jest.fn()} />);
   expect(screen.queryByRole('button', { name: 'Open the form' })).toBeNull();
+});
+
+test('a what-if that says nothing is saved asks for no consent to save', () => {
+  const what = (over: object) => decodeCaptureRequest({
+    requirementId: 'r', captureKey: 'REPAIR_REPLACE_WHAT_IF_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Try different numbers for Dryer', question: 'Which numbers would you like to change?',
+    helpText: 'This is a what-if: nothing is saved.', inputSchema: { type: 'GROUP', fields: [{ key: 'a', label: 'Next repair cost ($)', required: false, inputSchema: { type: 'NUMBER' } }] },
+    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used for this what-if only; nothing is saved', confirmationText: null, expectedContextVersion: 'v1', ...over,
+  })!.request;
+  expect(needsSensitiveConsent(what({}))).toBe(false);
+  expect(saveLabelOf(what({}))).toBe('See the difference');
+  // One that is saved still asks.
+  expect(needsSensitiveConsent(what({ helpText: null, destinationLabel: 'Saved to your financing profile' }))).toBe(true);
+});
+
+test('pressing the main button goes to the first detail that needs attention', async () => {
+  const at = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined).mockClear();
+  const onAct = jest.fn();
+  const fields = ['Name', 'Provider', 'Amount'].map((label, i) => ({ key: label.toLowerCase(), label, required: i > 0, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } }));
+  const form = decodeCaptureRequest({
+    requirementId: 'r', captureKey: 'K', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Check a quote', question: 'q', helpText: null, inputSchema: { type: 'GROUP', fields },
+    allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null, expectedContextVersion: 'v1',
+  })!;
+  jest.useFakeTimers();
+  try {
+    await render(<CaptureCard form={form} sheet="open" onAct={onAct} onCheckAgain={jest.fn()} />);
+    await act(async () => { jest.advanceTimersByTime(500); });
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+    const focused = () => at.mock.calls.filter(call => call[1] === 'focus').map(call => call[0]);
+    expect(focused()).toHaveLength(1);
+    expect(onAct).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('Provider'), 'Acme');
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
+    expect(focused()).toHaveLength(2);
+    expect(focused()[1]).not.toBe(focused()[0]);
+  } finally { jest.useRealTimers(); }
+});
+
+test('a day with no time stays that day west of Greenwich', () => {
+  expect(formatDay('2026-12-15T00:00:00.000Z')).toBe('Dec 15, 2026');
+  expect(formatDay(null)).toBe('Not recorded');
 });
