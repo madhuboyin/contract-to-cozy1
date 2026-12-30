@@ -2,10 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '../api/errors';
 
+const mockTaskItem = jest.fn();
 const mockCard = jest.fn();
 const mockRoom = jest.fn();
 const mockHistory = jest.fn();
 jest.mock('../services', () => ({ api: { ask: {
+  taskItem: (...args: unknown[]) => mockTaskItem(...args),
   itemCard: (...args: unknown[]) => mockCard(...args), itemHistory: (...args: unknown[]) => mockHistory(...args), roomContents: (...args: unknown[]) => mockRoom(...args),
   roomTaskStatus: async () => ({ rooms: [], wholeHome: null }),
 } } }));
@@ -219,4 +221,43 @@ test('an item in a room opens in the same sheet, with a way back to the room', a
   await press('Back to Kitchen');
   await screen.findByRole('button', { name: /^Dishwasher/ });
   expect(screen.queryByText('No warranty recorded.')).toBeNull();
+});
+
+test('a task opens the appliance linked by its ID in the selected home', async () => {
+  mockTaskItem.mockResolvedValue('dryer-2');
+  mockCard.mockResolvedValue({ ...empty, id: 'dryer-2', name: 'Dryer' });
+  await show({ type: 'GROUPED_LIST', id: 'maintenance-groups', title: 'Maintenance', actions: [], filters: [], sections: [
+    { id: 'later', title: 'Later', count: 1, items: [{ id: 't1', title: 'Clean vent', entityType: 'MAINTENANCE_TASK', meta: [] }] },
+  ] });
+  await press(/^Clean vent/);
+  await fireEvent.press(await screen.findByText('View linked item'));
+  await screen.findByText('No warranty recorded.');
+  expect(mockTaskItem).toHaveBeenCalledWith('home1', 't1', expect.anything());
+  expect(mockCard).toHaveBeenCalledWith('home1', 'dryer-2', expect.anything());
+});
+
+test('manual suggestions are tentative and dismissing one keeps the record', async () => {
+  mockCard.mockResolvedValue({ ...empty, facts: [{ label: 'Model', value: 'ABC123' }],
+    documents: [{ kind: 'record', id: 'd1', title: 'ABC123_manual.pdf' }] });
+  await show(list());
+  await press(/^Dishwasher/);
+  await screen.findByText(/File name mentions ABC123/);
+  await press('Dismiss manual suggestion');
+  expect(screen.queryByText(/File name mentions/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'ABC123_manual.pdf' })).toBeTruthy();
+});
+
+test('only a completed maintenance receipt in this home offers the timeline', async () => {
+  const ask = jest.fn();
+  const receipt = (status: string, home: string) => <UploadHomeContext.Provider value={home}>
+    <BlockView executionId="e" propertyId="home1" pendingUnsupported={false} onAsk={ask}
+      block={{ type: 'WORKFLOW_PROGRESS', id: 'maintenance-completed-t', status, title: 'Maintenance', description: 'Task', details: [], actions: [] }} />
+  </UploadHomeContext.Provider>;
+  const view = await render(receipt('PENDING', 'home1'));
+  expect(screen.queryByText('View home history')).toBeNull();
+  await view.rerender(receipt('COMPLETED', 'other'));
+  expect(screen.queryByText('View home history')).toBeNull();
+  await view.rerender(receipt('COMPLETED', 'home1'));
+  await press('View home history');
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ sourceExecutionId: 'e', operationId: 'HOME_TIMELINE_EVENTS' }) }));
 });

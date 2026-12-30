@@ -107,10 +107,20 @@ function Entry({ title, line, color, opens, children }: { title: string; line: s
   );
 }
 
+// File names are hints only. Keep every linked document available even after rejection.
+export function manualHint(title: string, model?: string) {
+  if (!/\b(manual|handbook|user guide|owner.?s guide|instructions)\b/i.test(title.replace(/[_-]/g, ' '))) return null;
+  const key = model?.trim().toLowerCase();
+  const mentions = key && key.length >= 3 && title.toLowerCase().split(/[^a-z0-9-]+/).includes(key);
+  return mentions ? 'File name mentions ' + model + '. Check the model on the cover against the label.'
+    : model ? 'Possible manual. Check the cover against model ' + model + '.' : 'Possible manual. Check the model on the appliance label first.';
+}
+
 /** Documents by name; the current record and its file open under the one chosen. */
-function Documents({ propertyId, documents }: { propertyId: string; documents: ItemCardDocument[] }) {
+function Documents({ propertyId, documents, discover, model }: { propertyId: string; documents: ItemCardDocument[]; discover?: boolean; model?: string }) {
   const theme = useTheme();
   const [doc, setDoc] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<string[]>([]);
   return documents.map(document => (
     <View key={document.kind + document.id}>
       <Pressable accessibilityRole="button" accessibilityLabel={document.title} accessibilityHint="Shows the current record and its file" accessibilityState={{ expanded: doc === document.id }}
@@ -119,6 +129,12 @@ function Documents({ propertyId, documents }: { propertyId: string; documents: I
         <Text style={[styles.body, styles.grow, { color: theme.text }]}>{fileWords(document.title)}</Text>
         <Icon name={doc === document.id ? 'up' : 'down'} size={18} color={theme.muted} />
       </Pressable>
+      {discover && !dismissed.includes(document.id) && manualHint(document.title, model) ? (
+        <View style={styles.stack}>
+          <Text style={[styles.small, { color: theme.muted }]}>{manualHint(document.title, model)}</Text>
+          <Btn theme={theme} label="Dismiss manual suggestion" kind="quiet" onPress={() => setDismissed(ids => [...ids, document.id])} />
+        </View>
+      ) : null}
       {doc === document.id ? <DocumentDetailCard propertyId={propertyId} doc={document} onClose={() => setDoc(null)} /> : null}
     </View>
   ));
@@ -175,6 +191,8 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
     );
   }
   const { card } = state;
+  const repair = card.history?.items.find(event => event.repair && event.cost);
+  const coverage = card.warranties?.find(w => w.status === 'ACTIVE' || w.status === 'EXPIRING');
   const button = (ask: ItemCardAsk | null, primary = false) => (ask ? <Btn theme={theme} label={ask.label} kind={primary ? 'primary' : undefined} disabled={busy} onPress={() => onAsk(ask)} /> : null);
   const unread = (what: string) => <Text style={small}>We couldn’t read {what} just now.</Text>;
   return (
@@ -214,6 +232,15 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
               <Text style={small}>Worked out {card.advice.asOf}</Text>
             </View>
           ) : null}
+          {card.asks.repairOrReplace || card.asks.save ? (
+            <View style={styles.stack}>
+              <Text style={[body, styles.bold]}>Before you budget</Text>
+              {repair ? <Text style={body}>Recorded repair · {repair.cost} · {repair.date}</Text> : null}
+              <Text style={small}>{coverage ? 'Warranty on file · ' + coverage.timing + '. Check what it covers before paying for work.'
+                : card.warranties === null ? 'Coverage could not be checked.' : 'No current coverage confirmed. Check your policy before budgeting.'}</Text>
+              <Text style={small}>Compare a current repair quote with the replacement estimate. Savings per month depend on the target date and what you’ve already set aside.</Text>
+            </View>
+          ) : null}
           <View style={styles.asks}>{button(card.asks.repairOrReplace)}{button(card.asks.save ?? null)}</View>
         </Section>
       ) : null}
@@ -235,8 +262,10 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
       <Section icon="wrench" title="To do">
         {card.tasks === null ? unread('its tasks') : null}
         {card.tasks ? <Shown items={card.tasks.all} first={TASKS_SHOWN} what="tasks">{task => (
-          <Entry key={task.id} title={task.title} line={task.timing} opens={task.asks.length > 0}
+          <Entry key={task.id} title={task.title} line={task.timing} opens
             color={task.state === 'OVERDUE' ? toneColor(theme, 'CRITICAL') : task.state === 'DUE_SOON' ? toneColor(theme, 'CAUTION') : theme.muted}>
+            {button({ label: 'Ask how to approach this task', operationId: 'GROUNDED_GUIDANCE', entityType: 'MAINTENANCE_TASK', entityId: task.id,
+              message: 'What should I know before doing “' + task.title + '” for my ' + card.name + '? Explain when to call a professional.' })}
             <View style={styles.asks}>{task.asks.map(ask => <View key={ask.label}>{button(ask)}</View>)}</View>
           </Entry>
         )}</Shown> : null}
@@ -249,7 +278,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
 
       <Section icon="document" title="Documents">
         {card.documents === null ? unread('its documents') : null}
-        {card.documents ? <Documents propertyId={propertyId} documents={card.documents} /> : null}
+        {card.documents ? <Documents propertyId={propertyId} documents={card.documents} discover model={card.facts.find(f => f.label === 'Model')?.value} /> : null}
         {card.documents?.length === 0 ? <Text style={small}>No manual, receipt or photo yet.</Text> : null}
         {button(card.asks.documents)}
       </Section>

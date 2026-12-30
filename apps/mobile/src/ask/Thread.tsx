@@ -1,3 +1,5 @@
+import { useUploadHome } from './UploadHome';
+import { PhotoPlan } from './PhotoPlan';
 import { useEffect, useRef } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ExportDownloads } from '../documents/DocumentViews';
@@ -41,6 +43,7 @@ const NO_INSETS = { top: 0, bottom: 0 };
 
 export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
   const theme = useTheme();
+  const activeHome = useUploadHome();
   const online = useOnline();
   const list = useRef<FlatList<Turn>>(null);
   const top = useRef(insets.top);
@@ -165,6 +168,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onCheckAg
                       : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} {...shared} onRetry={() => onRetry(turn.question)} />}
                   </Reveal>
                 ))}
+                {activeHome && answer.property?.id === activeHome && answer.blocks.some(b => b.id === 'image-observations') ? (
+                  <PhotoPlan key={answer.executionId} answer={answer} disabled={busy || work?.state === 'held'} onAsk={onAsk} />
+                ) : null}
                 <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
                 <Interaction answer={answer} work={work} homes={homes}

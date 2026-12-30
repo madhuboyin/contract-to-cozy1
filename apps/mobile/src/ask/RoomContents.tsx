@@ -13,13 +13,17 @@ const words = (value: string) => { const text = value.toLowerCase().replace(/_/g
 export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: string; roomId: string; onOpen(item: { id: string; name: string }): void }) {
   const theme = useTheme();
   const [room, setRoom] = useState<Contents | null>(null);
+  const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   const load = useCallback((signal: AbortSignal) => {
     setFailed(false);
-    api.ask.roomContents(propertyId, roomId, signal)
+    const read = full ? api.ask.roomInventory(propertyId, roomId, signal)
+      .then(items => ({ items, itemsTruncated: false, stats: { itemCount: items.length } }))
+      : api.ask.roomContents(propertyId, roomId, signal);
+    read
       .then(value => { if (!signal.aborted) setRoom(value); })
       .catch(() => { if (!signal.aborted) setFailed(true); });
-  }, [propertyId, roomId]);
+  }, [propertyId, roomId, full]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => { const request = new AbortController(); load(request.signal); return () => request.abort(); }, [load, attempt]);
 
@@ -46,8 +50,41 @@ export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: strin
         </Pressable>
       ))}
       {room.itemsTruncated ? <Text style={[styles.small, { color: theme.muted }]}>Showing the first {room.items.length} of {room.stats.itemCount} items.</Text> : null}
+      {room.itemsTruncated ? <Btn theme={theme} label="Show all room items" onPress={() => { setRoom(null); setFull(true); }} /> : null}
     </View>
   );
+}
+
+/** A read-only review. Rejecting a guess here never modifies an inventory draft on another client. */
+export function ScanSuggestions({ propertyId, roomId }: { propertyId: string; roomId: string }) {
+  const theme = useTheme();
+  const [attempt, setAttempt] = useState(0);
+  const [found, setFound] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  useEffect(() => {
+    if (!attempt) return;
+    const request = new AbortController();
+    api.ask.scanSuggestions(propertyId, roomId, request.signal).then(
+      rows => { if (!request.signal.aborted) setFound(rows); },
+      () => { if (!request.signal.aborted) setFailed(true); },
+    );
+    return () => request.abort();
+  }, [propertyId, roomId, attempt]);
+  if (!attempt || failed) return <Btn theme={theme} label={failed ? 'Retry room scan lookup' : 'Review previous room scans'}
+    onPress={() => { setFailed(false); setAttempt(n => n + 1); }} />;
+  if (!found) return <Skeleton label="Checking room scans"><BoneRows rows={2} size={30} /></Skeleton>;
+  const visible = found.filter(row => !skipped.includes(row.id));
+  return <View style={styles.list}>
+    <Text style={[styles.small, { color: theme.muted }]}>{!found.length ? 'No pending scan suggestions for this room.' : visible.length
+      ? 'Possible matches from your room photos. Check existing items first. Scan a label below to verify an appliance before adding it.'
+      : 'All suggestions hidden for this visit.'}</Text>
+    {visible.map(row => <View key={row.id} style={styles.item}>
+      <Text style={[styles.name, styles.words, { color: theme.text }]}>{row.name}</Text>
+      <Btn theme={theme} label="Skip" hint={'Hide ' + row.name + ' for this visit'} onPress={() => setSkipped(ids => [...ids, row.id])} />
+    </View>)}
+    {skipped.length ? <Btn theme={theme} label="Restore suggestions" onPress={() => setSkipped([])} /> : null}
+  </View>;
 }
 
 const styles = StyleSheet.create({

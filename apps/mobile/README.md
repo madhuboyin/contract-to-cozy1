@@ -133,3 +133,14 @@ The ledger retains opaque references and a digest. It does not cache response bo
 From `apps/backend`, run `npm run mobile:contracts` to regenerate and `npm run mobile:contracts -- --check` to verify. The generator reads backend schemas and DTOs, compiles structural checks, and checks block and pending discriminators against the web mirror. Review `src/ask/contracts/compatibility.json` for directional differences and unmatched web exports. A passing baseline check does not imply zero drift. Stage 2 web replacement remains separate.
 
 Any server-emitted action must be allowlisted for its operation in `OPERATION_ACTION_IDS` in `apps/backend/src/services/ask/askAnswerTrustPolicy.ts`. A native renderer cannot grant permission or restore a stripped action.
+
+## Homeowner journeys in Expo
+
+Home uses the priority feed’s subject, comparative reasons and deadline when available. Its optional goals follow the selected home’s buying, setup or transfer context. An urgent priority or an active continuation takes precedence. Rooms, Records and History open existing Ask answers. No new preference is saved.
+
+- Open a maintenance task to look up its current inventory link. The app checks the task and property IDs before opening the item. The appliance card brings the recorded repair amount, warranty and budgeting assumptions together. A confirmed maintenance receipt opens the home timeline.
+- Room sheets can retrieve the full room when the insights response is truncated. Review previous room scans reads pending room-photo suggestions for the user and room. Skipping one only changes this visit. The existing label review is the path to verify and add an appliance. This prototype does not initiate a new whole-room scan because that service persists images and inventory drafts shared with other clients.
+- Manual discovery uses titles of linked documents and the recorded model. A matching filename is a hint. Check the cover and appliance label. Dismissing a suggestion leaves the document linked.
+- With a single shared JPEG and an empty composer, Check photo for issues prepares an editable question. The existing authorized image service determines what it can observe. A routine observation can lead to a proposed inspection task via the normal Ask form and confirmation. No model text is used as a command. Emergency or uncertain responses have no task shortcut. Photos are not automatically saved as evidence.
+
+All additions use existing routes. The Expo app adds no new backend operation, shared schema, client permission or external AI provider.

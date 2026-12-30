@@ -34,7 +34,19 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
 }
 
 /** The server's own name for the step ("Review recall"), when it only offers to look; pressing it asks about the step and does nothing else. */
-const buttonFor = (label: string | undefined) => (label && label.length <= 32 && /^(?:review|check)\b/i.test(label) ? label : 'See what to do');
+const buttonFor = (label?: string, subject?: string) => {
+  if (label && label.length <= 32 && /^(?:review|check)\b/i.test(label)) return label;
+  return subject && subject.length <= 32 ? 'Review ' + subject : 'View priority';
+};
+// These signals compare the first two priorities. Never infer a deadline or a hazard from rank alone.
+const reasons = new Map([
+  ['SAFETY_FLOOR', 'Safety comes first.'],
+  ['HIGHER_CONSEQUENCE', 'Waiting on this could have a bigger impact.'],
+  ['HIGHER_URGENCY', 'This needs attention sooner.'],
+  ['HIGHER_HOUSEHOLD_RELEVANCE', 'This is more relevant to your household.'],
+  ['MORE_ACTIONABLE', 'This has a clearer next step.'],
+]);
+
 /** Questions on the screen before the rest are asked for. */
 const PROMPTS_SHOWN = 2;
 
@@ -76,9 +88,16 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const failed = !concierge.data && concierge.errorUpdateCount > 0;
-  const unavailable = failed || list?.state === 'UNAVAILABLE';
-  const size = going ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
+  const unavailable = failed || list?.state === 'UNAVAILABLE' || (!pending && !list) || (!top && !!list?.items.some(i => i.unavailable || i.stale));
+  const journey = concierge.data?.journeyContext;
+  const stage = journey?.state === 'AVAILABLE' ? journey.ownershipState : null;
+  const selling = stage === 'PREPARING_TRANSFER';
+  const buying = stage === 'SHOPPING' || stage === 'UNDER_CONTRACT';
+  const setup = stage === 'RECENT_OWNER' || (journey?.state === 'AVAILABLE' && journey.entryPath === 'NEW_HOME_SETUP');
+  const size = going || now > 0 || fontScale > 1.3 ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
   const scene = insets.top + Math.max(SCENE[size], words + HOUSE[size]);
+  const reason = attention.length > 1 && list?.items[0] === top && list.items[1] === attention[1] ? top?.comparativeReasonCodes?.map(code => reasons.get(code)).find(Boolean) : undefined;
+  const deadline = top?.deadlineAt ? Date.parse(top.deadlineAt) : NaN;
   const heading = now > 1 ? `${now}${list?.truncated ? '+' : ''} things need attention now` : top?.title;
   const ask = (label: string, request: AskRequest, primary?: boolean) => (
     <Tap accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
@@ -136,17 +155,45 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           <>
             <View style={styles.words}>
               <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{heading}</Text>
-              {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with: {top.title}</Text> : null}
+              {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with {top.title}</Text> : null}
+              {reason ? <Text style={[styles.body, { color: theme.muted }]}>{reason}</Text> : null}
+              {Number.isFinite(deadline) ? (
+                <Text style={[styles.small, { color: theme.muted }]}>Due {new Date(deadline).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
+              ) : null}
             </View>
             <View style={styles.buttons}>
-              {ask(buttonFor(top.cta?.label), { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
-              {attention.length > 1 ? ask('View full list', SEE_ALL) : null}
+              {ask(buttonFor(top.cta?.label, top.subject?.kind === 'PROPERTY' ? undefined : top.subject?.label), { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
+              {attention.length > 1 ? ask('All home actions', SEE_ALL) : null}
             </View>
           </>
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
       </View>
       {goingFirst ? null : carryOn}
       {pending ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
+      </View>
+      <View style={styles.shortcuts}>
+        {!settling && !going && !unavailable && !now && (selling || buying || setup || (stage !== 'ESTABLISHED_OWNER' && list?.state === 'NO_ACTION' && !week.data?.lines.length)) ? (
+          <>
+            <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{selling ? 'Prepare for handover' : buying ? 'Plan your purchase' : setup ? 'Settle into your home' : 'Where would you like to start?'}</Text>
+            <View style={styles.buttons}>
+              {selling ? <>
+                {ask('Selling checklist', { message: 'Show my seller prep checklist', launchContext: { surface: 'MOBILE_ASK', operationId: 'SELLER_PREP_CHECKLIST' } })}
+                {ask('Property briefs', { message: 'Show my property briefs', launchContext: { surface: 'MOBILE_ASK', operationId: 'PROPERTY_BRIEFS_LIST' } })}
+              </> : buying ? <>
+                {ask('Buying steps', { message: 'What should I do next as a home buyer?', launchContext: { surface: 'MOBILE_ASK', operationId: 'BUYER_GUIDANCE' } })}
+                {ask('Loan estimates', { message: 'Show my loan estimates', launchContext: { surface: 'MOBILE_ASK', operationId: 'BUYER_LOAN_ESTIMATES' } })}
+              </> : <>
+                {ask('Plan upkeep', { message: 'Show my maintenance tasks', launchContext: { surface: 'MOBILE_ASK', operationId: 'MAINTENANCE_STATUS' } })}
+                {ask('Check coverage', { message: 'Show my warranties', launchContext: { surface: 'MOBILE_ASK', operationId: 'WARRANTY_LOOKUP' } })}
+              </>}
+            </View>
+          </>
+        ) : null}
+        <View style={styles.buttons}>
+          {ask('Rooms', { message: 'Show my home by room', launchContext: { surface: 'MOBILE_ASK', operationId: 'PROPERTY_SUMMARY' } })}
+          {ask('Records', { message: 'Show my documents', launchContext: { surface: 'MOBILE_ASK', operationId: 'DOCUMENT_LOOKUP' } })}
+          {ask('History', { message: 'Show my home timeline', launchContext: { surface: 'MOBILE_ASK', operationId: 'HOME_TIMELINE_EVENTS' } })}
+        </View>
       </View>
       <View style={styles.prompts}>
         {/* Held open while loading, so a question never changes under a finger. */}
@@ -179,6 +226,7 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 17, lineHeight: 23 },
   home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH },
   homeName: { ...HEADING, fontSize: 32, lineHeight: 42, letterSpacing: -0.5, flexShrink: 1 },
+  shortcuts: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
   cards: { paddingHorizontal: 14, gap: 12 },
   card: { borderRadius: 32, padding: 20, gap: 16 },
   going: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
@@ -191,7 +239,7 @@ const styles = StyleSheet.create({
   heading: { ...HEADING, fontSize: 21, lineHeight: 28 },
   body: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { flexGrow: 1, flexBasis: 120, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { flexGrow: 1, flexBasis: 96, minHeight: 50, borderRadius: 25, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   alone: { flexGrow: 0, flexBasis: 'auto', alignSelf: 'flex-start' },
   buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   prompts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 14, paddingTop: 18 },

@@ -1,4 +1,4 @@
-import { Children, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Children, useEffect, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
@@ -12,7 +12,7 @@ import { haptics } from '../../ui/haptics';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { Btn } from '../Interactions';
 import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
-import { RoomContents } from '../RoomContents';
+import { RoomContents, ScanSuggestions } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
 import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter } from '../instantFilters';
 import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
@@ -253,6 +253,34 @@ type ItemSheetProps = { item: GroupedListItem; near?: string[]; sheet: ReturnTyp
 const askOf = (ask: ItemCardAsk, sourceExecutionId: string) =>
   ({ message: ask.message, launchContext: { surface: 'MOBILE_ASK' as const, sourceExecutionId, operationId: ask.operationId, entityType: ask.entityType, entityId: ask.entityId } });
 
+/** Resolve the current task link by ID. A task title or room name cannot identify an appliance. */
+function TaskItem({ home, taskId, before, ...props }: BlockProps & {
+  home: string; taskId: string; before(run: () => void): void;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState<{ itemId: string | null } | 'failed' | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const request = new AbortController();
+    api.ask.taskItem(home, taskId, request.signal).then(
+      itemId => { if (!request.signal.aborted) setLink({ itemId }); },
+      () => { if (!request.signal.aborted) setLink('failed'); },
+    );
+    return () => request.abort();
+  }, [home, taskId, attempt]);
+  const state = useItemCard(home, open && link && link !== 'failed' ? link.itemId : null);
+  if (link === 'failed') return <Btn theme={theme} label="Retry linked item lookup" onPress={() => { setLink(null); setAttempt(n => n + 1); }} />;
+  if (!link?.itemId) return null;
+  return <>
+    <Btn theme={theme} label={open ? 'Hide item details' : 'View linked item'} onPress={() => setOpen(v => !v)} />
+    {state?.kind === 'loaded' ? <Text accessibilityRole="header" style={[styles.rowTitle, { color: theme.text }]}>{state.card.name}</Text> : null}
+    {state?.kind === 'absent' ? <Text style={[styles.small, { color: theme.muted }]}>Item details unavailable.</Text>
+      : state ? <ItemCard state={state} propertyId={home} busy={props.busy || props.pendingUnsupported}
+        onAsk={ask => before(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
+  </>;
+}
+
 /** Only while the sheet is up, so an item's card is read when someone opens it and is never old. */
 function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps) {
   const theme = useTheme();
@@ -283,6 +311,9 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
       {state?.kind === 'absent' && !ordered.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
       {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
       {children}
+      {home && item.entityType === 'MAINTENANCE_TASK' && (!props.propertyId || home === props.propertyId) ? (
+        <TaskItem key={home + ':' + item.id} home={home} taskId={item.id} before={run => sheet.close(run)} {...props} />
+      ) : null}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       <View style={styles.sheetActions}>
         {ordered.slice(0, few ? undefined : 1).map(button(false))}
@@ -334,7 +365,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const only = actions.length === 1 && !inline && !doc && OPENS.test(actions[0].label) ? itemActionSupport(actions[0], item, context) : null;
   const direct = only?.kind === 'ask' ? only.request : null;
   // An item of the home always opens: its card is there even for someone who can change nothing.
-  const card = !!useUploadHome() && item.entityType === 'INVENTORY_ITEM';
+  const card = !!useUploadHome() && (item.entityType === 'INVENTORY_ITEM' || item.entityType === 'MAINTENANCE_TASK');
   const opens = !doc && (card || (!inline && (actions.length > 0 || long)));
   const around = opens && !direct ? [...near, ...shared] : near;
   const details = rowDetails(item, around);
@@ -352,7 +383,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   return (
     <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
       {opens ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : card && item.entityType === 'MAINTENANCE_TASK' ? 'Shows task details and any linked item' : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
           accessibilityState={{ disabled: !!direct && !!props.busy }} disabled={!!direct && !!props.busy} onPress={direct ? () => props.onAsk(direct) : sheet.open}
           style={({ pressed }) => [main, pressed && styles.pressed]}>
           <IconTile name={itemIcon(item)} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
@@ -425,7 +456,7 @@ function FirstUp({ item, ...props }: { item: GroupedListItem } & BlockProps) {
       </View>
       <Tap accessibilityRole="button" accessibilityLabel={'Open ' + item.title} accessibilityHint="Shows what you can do" onPress={sheet.open}
         style={({ pressed }) => [styles.heroButton, { backgroundColor: theme.heroText, opacity: pressed ? 0.8 : 1 }]}>
-        <Text style={[styles.actionText, { color: theme.hero }]}>Open task</Text>
+        <Text style={[styles.actionText, { color: theme.hero }]}>Review task</Text>
       </Tap>
       <ItemSheet item={item} sheet={sheet} {...props} />
     </View>
@@ -457,7 +488,7 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const count = item.countLabel ?? item.meta[item.meta.length - 1];
   const { fontScale } = useWindowDimensions();
   const home = useUploadHome();
-  const isRoom = item.entityType === 'INVENTORY_ROOM' && !!home;
+  const isRoom = item.entityType === 'INVENTORY_ROOM' && !!home && (!props.propertyId || home === props.propertyId);
   const openWalk = useOpenWalk();
   const [inside, setInside] = useState<{ id: string; name: string } | null>(null);
   const status = useRoomStatus(item.id);
@@ -485,7 +516,8 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
             </>
           ) : <ItemSheetBody item={item} sheet={sheet} {...props}>
           {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: OPEN_MAINTENANCE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
-          {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} onOpen={setInside} /> : null}
+          {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents key={home + ':' + item.id} propertyId={home} roomId={item.id} onOpen={setInside} /> : null}
+          {isRoom && openWalk && item.actions?.length ? <ScanSuggestions key={home + ':' + item.id} propertyId={home} roomId={item.id} /> : null}
           {/* Someone who can only look is offered no actions here, and no scan either. */}
           {isRoom && openWalk && item.actions?.length ? <Btn theme={theme} label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} /> : null}
           </ItemSheetBody>}
@@ -1357,6 +1389,7 @@ const WORKFLOW_STATUS: Record<string, string> = { PENDING: 'In progress', COMPLE
 
 export function WorkflowProgressBlock({ block, ...props }: { block: Block<'WORKFLOW_PROGRESS'> } & BlockProps) {
   const theme = useTheme();
+  const activeHome = useUploadHome();
   const done = block.status === 'COMPLETED';
   const tone = done ? theme.positive : block.status === 'PENDING' ? theme.brand : theme.muted;
   return (
@@ -1371,6 +1404,11 @@ export function WorkflowProgressBlock({ block, ...props }: { block: Block<'WORKF
       <Text style={[styles.body, { color: theme.text }]}>{block.description}</Text>
       {block.details.map(d => <Fact key={d.label} theme={theme} label={d.label} value={d.value} />)}
       <Actions actions={block.actions} {...props} />
+      {done && block.id.startsWith('maintenance-completed-') && activeHome && props.propertyId === activeHome && !props.pendingUnsupported ? (
+        <Btn theme={theme} label="View home history" disabled={props.busy} onPress={() => props.onAsk({
+          message: 'Show my home timeline', launchContext: { surface: 'MOBILE_ASK', operationId: 'HOME_TIMELINE_EVENTS', sourceExecutionId: props.executionId },
+        })} />
+      ) : null}
     </Card>
   );
 }

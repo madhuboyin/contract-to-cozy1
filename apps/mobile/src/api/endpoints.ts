@@ -177,6 +177,23 @@ export function createEndpoints(http: Http) {
       /** Marks it read and says what it is about now, after checking current access. */
       openNotification: async (notificationId: string) =>
         (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
+      taskItem: async (propertyId: string, taskId: string, signal: AbortSignal) => {
+        const task = await get<{ id: string; propertyId: string; inventoryItemId: string | null }>(
+          `/api/maintenance-tasks/${enc(taskId)}`, signal);
+        if (task.id !== taskId || task.propertyId !== propertyId) throw new Error('Task does not belong to this home');
+        return task.inventoryItemId;
+      },
+      roomInventory: async (propertyId: string, roomId: string, signal: AbortSignal) => {
+        const result = await get<{ items: Array<RoomContents['items'][number] & { roomId: string }> }>(
+          `/api/properties/${enc(propertyId)}/inventory/items?roomId=${enc(roomId)}`, signal);
+        return result.items.filter(item => item.roomId === roomId);
+      },
+      scanSuggestions: async (propertyId: string, roomId: string, signal: AbortSignal) => {
+        const result = await get<{ drafts: Array<{ id: string; name: string; roomId: string; propertyId: string; status: string; draftSource: string }> }>(
+          `/api/properties/${enc(propertyId)}/inventory/drafts?roomId=${enc(roomId)}`, signal);
+        return result.drafts.filter(d => d.propertyId === propertyId && d.roomId === roomId && d.status === 'DRAFT' && d.draftSource === 'ROOM_PHOTO_AI' && d.name)
+          .map(({ id, name }) => ({ id, name }));
+      },
       roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
       homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),

@@ -69,6 +69,10 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
       {attached.length ? (
         <View style={styles.chips} accessibilityLiveRegion="polite">
           <Text style={[styles.small, { color: theme.muted }]}>Used for this conversation:</Text>
+          {attached.length === 1 && /\.jpe?g$/i.test(attached[0].name) && !draft && !attachBlocked && !uploading ? (
+            <Btn theme={theme} label="Check photo for issues" hint="Puts a question in the message box for you to review" disabled={disabled}
+              onPress={() => onDraft('What is visible in this photo?')} />
+          ) : null}
           {attached.map(file => (
             <View key={file.id} style={[styles.chip, { backgroundColor: theme.tint }]}>
               <Text numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>{file.name}</Text>

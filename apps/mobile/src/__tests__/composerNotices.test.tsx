@@ -55,3 +55,13 @@ test('the add sheet says what becomes of each file', async () => {
   expect(button(/Add a file to my home records, Keeps .* with Main Home/)).toBeTruthy();
   expect(button(/Scan appliance labels, Keeps each photo in your home records/)).toBeTruthy();
 });
+
+test('photo review suggests a question without sending or overwriting text', async () => {
+  const p = { ...props(), attached: [{ id: 'a', name: 'photo.jpg' }] };
+  const view = await render(<Composer {...p} />);
+  await tap('Check photo for issues');
+  expect(p.onDraft).toHaveBeenCalledWith('What is visible in this photo?');
+  expect(p.onSend).not.toHaveBeenCalled();
+  await view.rerender(<Composer {...p} draft="Existing text" />);
+  expect(button('Check photo for issues')).toBeNull();
+});

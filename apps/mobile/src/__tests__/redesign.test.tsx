@@ -90,15 +90,39 @@ describe('the home screen', () => {
     mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, items: [item('Old one', { completed: true }), item('Replace filter'), item('Service furnace'), item('Paint', { consumerPriority: 'OPTIONAL' })] } });
     const onPrompt = await porch();
     await waitFor(() => expect(screen.getByText('2 things need attention now')).toBeTruthy());
-    await press('See what to do');
+    await press('View priority');
     // The words alone were refused on the phone (2026-12-29): the server needs to know which action they are about.
     expect(onPrompt).toHaveBeenCalledWith({ message: 'Help with Replace filter', launchContext: expect.objectContaining({ entityType: 'HOME_ACTION', entityId: 'Replace filter', actionId: 'Replace filter', operationId: 'HOME_ACTIONS' }) });
-    await press('View full list');
+    await press('All home actions');
     expect(onPrompt).toHaveBeenLastCalledWith({ message: 'What needs my attention around the home?', launchContext: expect.objectContaining({ operationId: 'HOME_ACTIONS' }) });
   });
 
+  test('the named priority uses the exact action, reason and recorded deadline', async () => {
+    mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', items: [
+      item('Filter due', { homeActionId: 'action1', subject: { kind: 'INVENTORY_ITEM', label: 'Furnace' },
+        comparativeReasonCodes: ['HIGHER_URGENCY'], deadlineAt: '2027-03-07T00:00:00Z' }),
+      item('Inspect fence'),
+    ] } });
+    const ask = await porch();
+    await screen.findByText('This needs attention sooner.');
+    expect(screen.getByText('Due Mar 7, 2027')).toBeTruthy();
+    await press('Review Furnace');
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ entityId: 'action1' }) }));
+  });
+
+  test('home shortcuts use the current ownership stage and read-only operations', async () => {
+    mockHome.mockResolvedValue({ journeyContext: { state: 'AVAILABLE', ownershipState: 'PREPARING_TRANSFER' }, priorityList: { state: 'NO_ACTION', items: [] } });
+    const ask = await porch();
+    await screen.findByText('Prepare for handover');
+    for (const [label, operationId] of [['Property briefs', 'PROPERTY_BRIEFS_LIST'], ['Rooms', 'PROPERTY_SUMMARY'], ['Records', 'DOCUMENT_LOOKUP'], ['History', 'HOME_TIMELINE_EVENTS']]) {
+      await press(label);
+      expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ launchContext: { surface: 'MOBILE_ASK', operationId } }));
+    }
+    expect(screen.queryByText('Plan upkeep')).toBeNull();
+  });
+
   test('the button names the step when the server calls it a review, and nothing that sounds like doing it', async () => {
-    for (const [label, shown] of [['Review recall', 'Review recall'], ['Confirm HVAC details', 'See what to do'], ['View official alert', 'See what to do']]) {
+    for (const [label, shown] of [['Review recall', 'Review recall'], ['Confirm HVAC details', 'View priority'], ['View official alert', 'View priority']]) {
       mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, items: [item('One', { cta: { label, href: '/x' } })] } });
       await porch();
       await waitFor(() => expect(screen.getByRole('button', { name: shown })).toBeTruthy());
@@ -283,11 +307,11 @@ describe('the one thing to continue', () => {
     const data = { homeContinuity: { activeMajorMoment: moment }, suggestedQuestions: ['Show my rooms'] };
     await show({ ...urgent, ...data });
     await waitFor(() => expect(continues()).toHaveLength(1));
-    expect(cards().indexOf('See what to do')).toBeLessThan(cards().indexOf(continues()[0]));
+    expect(cards().indexOf('View priority')).toBeLessThan(cards().indexOf(continues()[0]));
     await screen.unmount();
     await show({ priorityList: { ...urgent.priorityList, items: [{ ...urgent.priorityList.items[0], consumerPriority: 'PLAN_SOON' }] }, ...data });
     await waitFor(() => expect(continues()).toHaveLength(1));
-    expect(cards().indexOf('See what to do')).toBeGreaterThan(cards().indexOf(continues()[0]));
+    expect(cards().indexOf('View priority')).toBeGreaterThan(cards().indexOf(continues()[0]));
   });
 
   test('nothing is offered when there is nothing to continue or it could not be checked, and the cards wait for both', async () => {
