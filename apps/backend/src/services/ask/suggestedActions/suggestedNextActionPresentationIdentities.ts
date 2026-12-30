@@ -71,3 +71,28 @@ export function collectPresentationIdentities(blocks: readonly Json[], propertyI
   walk(blocks, 0);
   return identities;
 }
+
+/**
+ * The words of every button the answer already shows. Owner decision 2026-12-30: a suggestion that repeats one word for word is dropped even when the
+ * button carries no registered outcome, and "Ask next" may then show fewer than four. Only the exact label or question counts; meaning is never guessed.
+ */
+export function collectPresentedActionTexts(blocks: readonly Json[], key: (text: string) => string): Set<string> {
+  const texts = new Set<string>();
+  let visited = 0;
+  const add = (action: Json) => {
+    if (!action || typeof action !== 'object') return;
+    const { label, message } = action as Record<string, Json>;
+    for (const text of [label, message]) if (typeof text === 'string' && key(text)) texts.add(key(text));
+  };
+  const walk = (node: Json, depth: number): void => {
+    if (depth > MAX_DEPTH || visited >= MAX_NODES || !node || typeof node !== 'object') return;
+    visited += 1;
+    if (Array.isArray(node)) { for (const entry of node) walk(entry, depth + 1); return; }
+    const record = node as Record<string, Json>;
+    if (Array.isArray(record.actions)) record.actions.forEach(add);
+    add(record.cta);
+    for (const value of Object.values(record)) walk(value, depth + 1);
+  };
+  walk(blocks, 0);
+  return texts;
+}

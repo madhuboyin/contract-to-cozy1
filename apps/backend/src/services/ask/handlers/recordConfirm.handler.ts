@@ -165,7 +165,7 @@ async function confirmOperationalWorkUpdate(ctx: ConfirmCapabilityContext): Prom
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'BOUNDARY', id: `operational-work-refresh-failed-${item.id}`, severity: 'CAUTION', title: 'Saved; list could not refresh',
-        body: 'This update was saved to the Operational Work item. The list you were viewing could not refresh automatically -- ask "What needs my attention next?" to see its current state.',
+        body: 'Your update was saved. The list you were viewing did not refresh, so ask "What needs my attention next?" to see its current state.',
         suggestions: ['What needs my attention next?'],
       });
     }

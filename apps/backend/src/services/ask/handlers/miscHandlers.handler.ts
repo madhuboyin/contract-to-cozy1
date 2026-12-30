@@ -95,7 +95,7 @@ async function guidanceJourneyCreateResult(userId: string, propertyId: string, m
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'GUIDANCE_JOURNEY_CONFIRMATION_REQUIRED', contextVersion, parameters: { guidanceJourney: input, guidanceJourneyContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'journey-review', title: 'Review this guided plan', body: 'No journey has been started yet.', tone: 'DEFAULT', actions: [] }],
-    confirmation: { confirmationId: `guidance-journey-${propertyId}-1`, version: 1, title: `Start a guided plan for ${input.label}?`, description: 'This creates a canonical, resumable guidance journey for the selected home.', fields: [{ label: 'Scope', value: input.label }, { label: 'Plan type', value: input.issueType.replace(/_/g, ' ') }], editableFields: [], confirmLabel: 'Start guided plan', consentText: 'I authorize creating this guided plan in the shared home record.', expiresAt: expiresAt.toISOString() }, suggestions: [],
+    confirmation: { confirmationId: `guidance-journey-${propertyId}-1`, version: 1, title: `Start a guided plan for ${input.label}?`, description: 'This starts a step-by-step plan for this home. You can stop and come back to it.', fields: [{ label: 'Scope', value: input.label }, { label: 'Plan type', value: input.issueType.replace(/_/g, ' ') }], editableFields: [], confirmLabel: 'Start guided plan', consentText: 'I authorize creating this guided plan in the shared home record.', expiresAt: expiresAt.toISOString() }, suggestions: [],
   };
 }
 
@@ -581,7 +581,7 @@ async function operationalWorkUpdateResult(propertyId: string, message: string, 
   const selected = exactEntityMatch(items, message, launchContext);
   const action = operationalWorkAction(message);
   if (!selected || !action) {
-    const sections = [{ id: 'work', title: 'Tracked Operational Work', count: items.length, items: items.slice(0, 50).map((item) => ({ id: item.id, title: item.title, description: `${String(item.state).toLowerCase().replace(/_/g, ' ')} · ${String(item.safetyTier).toLowerCase().replace(/_/g, ' ')}`, meta: [], status: String(item.state), href: null })) }];
+    const sections = [{ id: 'work', title: 'Work being tracked', count: items.length, items: items.slice(0, 50).map((item) => ({ id: item.id, title: item.title, description: `${String(item.state).toLowerCase().replace(/_/g, ' ')} · ${String(item.safetyTier).toLowerCase().replace(/_/g, ' ')}`, meta: [], status: String(item.state), href: null })) }];
     return { status: 'NEEDS_ENTITY', reasonCode: 'OPERATIONAL_WORK_TARGET_REQUIRED', blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'operational-work-targets', title: 'Choose tracked work and an action', description: 'Use the buttons on an item, or tell me, for example “snooze the gutter item” or “mark the filter work done”.', sections, collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections, nextPageAvailable: false }), actions: [] }], suggestions: [] };
   }
   const execution = selected.executions.find((candidate) => candidate.role === 'PRIMARY');
@@ -731,7 +731,7 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
       status: 'ANSWERED', reasonCode: 'HOME_CHANGE_SUMMARY_NONE',
       blocks: [{
         type: 'EMPTY_STATE', id: 'home-change-summary-empty', title: 'No current material changes to review',
-        body: 'Recent Operational Work ledger entries no longer map to an active Home Action. Ask has left them out rather than presenting expired work or a review control that cannot open.',
+        body: 'Some recent work no longer matches anything open in your home. Ask has left them out rather than presenting expired work or a review control that cannot open.',
         actions: [olderHomeHistoryAction],
       }],
       suggestions: [],

@@ -109,6 +109,16 @@ test('a reviewed complete-surface result with declared contextual controls does 
   assert.deepEqual(r.result.suggestedNextActionsStatus, { state: 'EXEMPT', shownCount: 0, expectedCount: 0, reasonCodes: ['CONTEXTUAL_ACTIONS_IN_RESULT'] });
 });
 
+test('a suggestion that repeats a button in the answer word for word is dropped, and the row may be shorter than four', async () => {
+  const plain = await run({});
+  const repeated = plain.shown[0];
+  const others = await run({ result: { blocks: [{ type: 'GROUPED_LIST', actions: [], sections: [{ id: 's', title: 'S', items: [{ id: 'r', title: 'R', actions: [{ id: 'same', label: repeated.label, message: 'Something else' }] }] }] }] } });
+  assert.ok(!others.shown.some((action) => action.label === repeated.label));
+  const all = await run({ result: { blocks: [{ type: 'GROUPED_LIST', actions: ['Home care for this season', 'Get ready for next season', 'Home safety basics', 'A simple monthly routine', 'Before you hire a contractor'].map((label, i) => ({ id: `a${i}`, label })), sections: [] }] } });
+  assert.ok(all.shown.length < 4);
+  assert.ok(all.report.exactFour.shortageReasons.includes('PRESENTATION_DUPLICATE'));
+});
+
 test('nested record controls do not suppress the answer-level governed continuation row', async () => {
   const r = await run({
     result: {

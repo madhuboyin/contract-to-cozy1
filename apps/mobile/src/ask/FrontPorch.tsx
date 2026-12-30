@@ -38,8 +38,8 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
 
 /** The server's own name for the step ("Review recall"), when it only offers to look; pressing it asks about the step and does nothing else. */
 const buttonFor = (label?: string, subject?: string) => {
-  if (label && label.length <= 32 && /^(?:review|check)\b/i.test(label)) return label;
-  return subject && subject.length <= 32 ? 'Review ' + subject : 'View priority';
+  if (label && label.length <= 48 && /^(?:review|check)\b/i.test(label)) return label;
+  return subject && subject.length <= 48 ? 'Review ' + subject : 'See what to do';
 };
 // These signals compare the first two priorities. Never infer a deadline or a hazard from rank alone.
 const reasons = new Map([

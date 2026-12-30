@@ -78,3 +78,13 @@ test('follow-ups: typed actions win and carry their selection proof; governed-an
   expect(decodeExecution({ ...base, suggestedNextActions: [], suggestedNextActionsGoverned: true })!.followUps).toEqual([]);
   expect(decodeExecution(base)!.followUps.map(f => f.label)).toEqual(['a', 'b']);
 });
+
+test('Ask next leaves out what a button in the answer already says, and what it says itself', () => {
+  const action = (id: string, label: string, message: string) => ({ id, label, message });
+  const answer = decodeExecution({
+    executionId: 'e1', sessionId: 's1', status: 'ANSWERED', question: 'q',
+    blocks: [{ type: 'SUMMARY', id: 'b', title: 'T', body: 'B', tone: 'DEFAULT', actions: [{ id: 'x', label: 'Show my warranties', message: 'Show my warranties' }] }],
+    suggestedNextActions: [action('1', 'Your warranties', 'Show my warranties.'), action('2', 'Plan it', 'Plan it for me'), action('3', 'Plan it', 'Plan'), action('4', 'Costs', 'What did I spend?')],
+  })!;
+  expect(answer.followUps.map(f => f.label)).toEqual(['Plan it', 'Costs']);
+});

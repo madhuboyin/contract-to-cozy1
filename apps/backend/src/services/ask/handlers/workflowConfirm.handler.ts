@@ -183,7 +183,7 @@ async function confirmClaimFile(ctx: ConfirmCapabilityContext): Promise<ConfirmC
       generateChecklist: true,
     });
     artifactType = 'CLAIM'; artifactId = claim.id;
-    result = { status: 'COMPLETED', reasonCode: 'CLAIM_DRAFT_CREATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-created-${claim.id}`, title: 'Draft claim created', status: 'COMPLETED', description: 'The draft claim, checklist, timeline event, and linked Operational Work were created. Nothing was submitted to an insurer or warranty provider.', details: [{ label: 'Claim', value: claim.title }, { label: 'Status', value: String(claim.status).toLowerCase() }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: 'CLAIM_DRAFT_CREATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-created-${claim.id}`, title: 'Draft claim created', status: 'COMPLETED', description: 'The draft claim, its checklist, a timeline entry and a work item to track it were created. Nothing was submitted to an insurer or warranty provider.', details: [{ label: 'Claim', value: claim.title }, { label: 'Status', value: String(claim.status).toLowerCase() }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
     // P05 fix: previously never called any reconciliation mechanism -- a
     // durable receipt existed, but the incidents/claims list the homeowner
     // may have been viewing (INCIDENT_CONTINUATION) had no read-retry path
@@ -227,7 +227,7 @@ async function confirmClaimTransition(ctx: ConfirmCapabilityContext): Promise<Co
       throw Object.assign(new Error(`This claim cannot be submitted yet. Finish its checklist first${items.length ? `: ${items.join('; ')}` : ''}${countOnly}. Nothing was changed.`), { code: 'CLAIM_SUBMIT_BLOCKED' });
     }
     artifactType = 'CLAIM'; artifactId = claim.id;
-    result = { status: 'COMPLETED', reasonCode: 'CLAIM_STATUS_UPDATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-updated-${claim.id}`, title: 'Claim status updated', status: 'COMPLETED', description: 'The claim lifecycle and linked Operational Work/outcome reconciliation were updated through the Claims service.', details: [{ label: 'Claim', value: updated.title }, { label: 'Status', value: String(updated.status).toLowerCase().replace(/_/g, ' ') }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: 'CLAIM_STATUS_UPDATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-updated-${claim.id}`, title: 'Claim status updated', status: 'COMPLETED', description: 'The claim and the work item that tracks it were updated.', details: [{ label: 'Claim', value: updated.title }, { label: 'Status', value: String(updated.status).toLowerCase().replace(/_/g, ' ') }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
     // P05 fix: see confirmClaimFile's identical fix above -- same missing
     // reconciliation mechanism, same INCIDENT_CONTINUATION sibling.
     const claimTransitionRefresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
@@ -279,7 +279,7 @@ async function confirmInspectionFindingBatch(ctx: ConfirmCapabilityContext): Pro
     status: 'COMPLETED', reasonCode: 'INSPECTION_FINDING_BATCH_UPDATED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: 'inspection-finding-batch-updated', title: `${done.length} inspection finding${done.length === 1 ? '' : 's'} updated`, status: 'COMPLETED',
-      description: 'Accepted findings are routed through Operational Work. Dismissed findings are closed without work.',
+      description: 'Accepted findings become work to do. Dismissed findings are closed with nothing to do.',
       details: [...done.map((entry) => ({ label: entry.title.slice(0, 120), value: doneLabel(entry) })), ...notDone.map((entry) => ({ label: entry.title.slice(0, 120), value: 'Not changed' }))].slice(0, 12),
       actions: [],
     }, ...(notDone.length ? [{
@@ -495,7 +495,7 @@ async function confirmGuidanceJourneyCreate(ctx: ConfirmCapabilityContext): Prom
       customIssueLabel: candidate.data.label,
       sourceAskExecutionId: execution.id,
     }, userId);
-    result = { status: 'COMPLETED', reasonCode: 'GUIDANCE_JOURNEY_CREATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `guidance-journey-${journey.id}`, title: 'Guided plan started', status: 'COMPLETED', description: 'The resumable guidance journey is now linked to this home.', details: [{ label: 'Scope', value: candidate.data.label }, { label: 'Plan', value: candidate.data.issueType.replace(/_/g, ' ') }], actions: [receiptFollowUpAction('GUIDED_PLANS')] }], confirmation: null, suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: 'GUIDANCE_JOURNEY_CREATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `guidance-journey-${journey.id}`, title: 'Guided plan started', status: 'COMPLETED', description: 'Your plan is saved to this home. You can stop and come back to it.', details: [{ label: 'Scope', value: candidate.data.label }, { label: 'Plan', value: candidate.data.issueType.replace(/_/g, ' ') }], actions: [receiptFollowUpAction('GUIDED_PLANS')] }], confirmation: null, suggestions: [] };
     artifactType = command.artifactType;
     artifactId = journey.id;
     // IW-FRESH-003 fix: previously called no reconciliation mechanism at

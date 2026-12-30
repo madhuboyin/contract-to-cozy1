@@ -178,9 +178,9 @@ export async function hvacDecisionStartResult(userId: string, propertyId: string
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'HVAC_DECISION_START_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { hvacDecisionStart: { inventoryItemId: item.id }, hvacDecisionContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'hvac-decision-review', title: `Start a decision thread for ${item.name}?`, body: 'This creates a durable, resumable repair-vs-replace decision using the registered HVAC engine. No purchase or provider selection happens.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'hvac-decision-review', title: `Start a repair-or-replace decision for ${item.name}?`, body: 'This starts a repair-or-replace decision that you can stop and come back to. Nothing is bought and no provider is chosen.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
-      confirmationId: `hvac-decision-start-${item.id}-1`, version: 1, title: `Start a decision thread for ${item.name}?`,
+      confirmationId: `hvac-decision-start-${item.id}-1`, version: 1, title: `Start a repair-or-replace decision for ${item.name}?`,
       description: 'Ask will evaluate the recorded condition, age, repair history, and warranty for this system and produce an explainable repair-or-replace recommendation you can resume across sessions.',
       fields: [{ label: 'System', value: item.name }],
       editableFields: [], confirmLabel: 'Start decision thread', consentText: 'I authorize creating this decision thread in the shared home record.', expiresAt: expiresAt.toISOString(),
@@ -775,7 +775,7 @@ export function specialistProjectionBlocks(
     blocks.push({
       type: 'LIMITATION', id: 'hvac-specialist-abstained', severity: 'CAUTION',
       title: `The HVAC Specialist did not reach a recommendation for ${headline}`,
-      body: `The bounded review stopped without a verdict${projection.abstentionReason ? ` (${projection.abstentionReason.replace(/_/g, ' ').toLowerCase()})` : ''}. The decision thread is unchanged.`,
+      body: `The review stopped without a recommendation${projection.abstentionReason ? ` (${projection.abstentionReason.replace(/_/g, ' ').toLowerCase()})` : ''}. Your decision is unchanged.`,
     });
   } else {
     blocks.push({

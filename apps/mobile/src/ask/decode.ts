@@ -130,16 +130,44 @@ const validSuggested = (a: unknown): a is SuggestedNextAction =>
 
 const FOLLOW_UP_LIMIT = 4;
 
+const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** The label and question of every button already in the answer, on a block or on one of its rows. */
+function shownTexts(node: unknown, found = new Set<string>()): Set<string> {
+  if (arr(node)) node.forEach(entry => shownTexts(entry, found));
+  else if (isObject(node)) {
+    for (const action of [...(arr(node.actions) ? node.actions : []), node.cta]) {
+      if (isObject(action)) for (const text of [action.label, action.message]) if (str(text)) found.add(words(text));
+    }
+    Object.values(node).forEach(value => shownTexts(value, found));
+  }
+  return found;
+}
+
+/** "Ask next" never repeats a button in the answer, or itself; it is shorter instead. */
+function withoutRepeats(items: FollowUp[], blocks: unknown, aboutRecords = new Set<string>()): FollowUp[] {
+  const seen = shownTexts(blocks);
+  return items.filter(item => {
+    // A question about one record can share its words with another record's ("Start this project."), so only its label counts.
+    const texts = [...new Set(aboutRecords.has(item.key) ? [words(item.label)] : [words(item.label), words(item.request.message)])];
+    if (texts.some(text => seen.has(text))) return false;
+    texts.forEach(text => seen.add(text));
+    return true;
+  }).slice(0, FOLLOW_UP_LIMIT);
+}
+
 /** Matches the web shell (features/ask/followUps.ts): typed actions win; a governed answer with none shows none. */
 function followUpsOf(raw: Record<string, unknown>, executionId: string, now: number): FollowUp[] {
   const typed = arr(raw.suggestedNextActions) ? raw.suggestedNextActions.filter(validSuggested) : [];
   if (typed.length) {
     const seen = new Set<string>();
     const items: FollowUp[] = [];
+    const aboutRecords = new Set<string>();
     for (const action of typed) {
       const expires = str(action.expiresAt) ? Date.parse(action.expiresAt) : NaN;
       if (seen.has(action.id) || (Number.isFinite(expires) && expires <= now)) continue;
       seen.add(action.id);
+      if (isObject(action.entityContext) && str(action.entityContext.entityId)) aboutRecords.add('action:' + action.id);
       items.push({
         key: 'action:' + action.id,
         label: action.label,
@@ -149,17 +177,16 @@ function followUpsOf(raw: Record<string, unknown>, executionId: string, now: num
           suggestedActionSelection: { suggestedActionId: action.id, suggestedActionFromExecutionId: executionId, message: action.message },
         },
       });
-      if (items.length >= FOLLOW_UP_LIMIT) break;
     }
-    return items;
+    return withoutRepeats(items, raw.blocks, aboutRecords);
   }
   if (raw.suggestedNextActionsGoverned === true) return [];
   const texts = arr(raw.suggestions) ? raw.suggestions.filter(str).map(s => s.trim()).filter(Boolean) : [];
-  return [...new Set(texts)].slice(0, FOLLOW_UP_LIMIT).map(text => ({
+  return withoutRepeats(texts.map(text => ({
     key: 'text:' + text,
     label: text,
     request: { message: text, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: executionId } },
-  }));
+  })), raw.blocks);
 }
 
 /**

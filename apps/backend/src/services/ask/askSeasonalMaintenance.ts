@@ -259,7 +259,7 @@ export function buildSeasonalMaintenanceResult(input: {
       : checklists.flatMap((checklist) => group(checklist.id, `${titleCase(checklist.season)} ${checklist.year}`, 'From this seasonal checklist.', matches.filter((match) => match.checklist.id === checklist.id)));
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'seasonal-maintenance-items', title: `${explicitLabel} checklist`,
-      description: 'Checklist status is used first; a linked canonical Maintenance completion takes precedence when the two sources differ.',
+      description: 'If your checklist and your maintenance record differ, a task marked done in maintenance counts as done.',
       sections, actions: [],
     });
   }

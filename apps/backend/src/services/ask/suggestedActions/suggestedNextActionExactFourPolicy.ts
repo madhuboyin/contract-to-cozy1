@@ -66,7 +66,7 @@ export interface ExactFourInput extends PolicyInput {
   /** Overrides the registered why-now reason tokens (tests only; production uses the registry). */
   whyNowReasons?: ReadonlySet<string>;
   /** Failures the caller already knows about, carried into a shortage diagnostic. */
-  upstreamShortageReasons?: readonly Extract<ExactFourShortageReason, 'PRODUCER_DROPPED' | 'CONTEXT_FAILED'>[];
+  upstreamShortageReasons?: readonly Extract<ExactFourShortageReason, 'PRODUCER_DROPPED' | 'CONTEXT_FAILED' | 'PRESENTATION_DUPLICATE'>[];
 }
 
 export type ExactFourDiagnostics =

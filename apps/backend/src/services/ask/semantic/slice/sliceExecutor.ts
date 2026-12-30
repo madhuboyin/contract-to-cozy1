@@ -746,7 +746,7 @@ function executeValidatedSlicePlan(input: {
           confirmationId: 'phase2a-maint-preview-1',
           version: confirmationVersion,
           title: `Create maintenance task: ${previewTitle}?`,
-          description: 'This command creates a task in the canonical Maintenance record.',
+          description: 'This adds a task to your maintenance list.',
           fields: [
             { label: 'Task', value: previewTitle },
             { label: 'Item', value: targetItem.name },

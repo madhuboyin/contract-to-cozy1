@@ -587,6 +587,9 @@ export function isAskActionApplicable(input: {
   // not by an authoritative operation data source. It must remain available
   // when that policy is explaining why canonical execution did not run.
   if (audienceAction) return true;
+  // A "show me that record" question (exact match to receiptFollowUpAction) needs no per-operation entry. It claims nothing and only asks, so it also
+  // stays when this answer read no records: a refused or missing request must still lead somewhere (support/wayForward.ts).
+  if (isReceiptFollowUpAction(action)) return true;
   if (!input.authoritativeSourceAvailable) return false;
 
   // A property-scoped mutation cannot be presented without the audience policy
@@ -594,8 +597,6 @@ export function isAskActionApplicable(input: {
   // loophole while still allowing safe navigation actions.
   const mutation = /^(?:add|archive|cancel|change|complete|confirm|create|delete|disable|edit|enable|forget|invite|manage|mark|monitor|notify|pause|recalculate|record|remove|report|reschedule|run|save|schedule|send|set|start|stop|submit|unlink|update|upload)(?:[-_]|$)/i.test(action.id);
   if (getAskOperationDefinition(operationId).requiresProperty && mutation && !householdRole) return false;
-  // A receipt's own "show me that record" question (exact match to receiptFollowUpAction) needs no per-operation entry.
-  if (isReceiptFollowUpAction(action)) return true;
   // The second part of a two-part question, offered as its own one-tap question (support/alsoAnswer.ts).
   if (isAlsoAnswerAction(action)) return true;
   const focusedHomeAction = operationId === 'HOME_ACTIONS' && action.id.startsWith('home-action-primary-');

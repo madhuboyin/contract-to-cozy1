@@ -102,7 +102,7 @@ export function propertyBriefsFromView(briefs: readonly PropertyBriefListView[],
       actions: canManage ? [{ ...commandAction(PROPERTY_BRIEF_ACTION_IDS.PREPARE, 'Prepare another brief'), interactionType: 'START_WORKFLOW' as const }] : [],
     }, {
       type: 'GROUPED_LIST', filters: [], id: 'property-briefs-items', title: 'Saved briefs',
-      description: 'Newest first. Select Preview to inspect the exact frozen recipient snapshot and manage its controlled links inline.',
+      description: 'Newest first. Choose Preview to see exactly what the recipient sees and to manage its links.',
       sections, actions: [],
     }, boundary],
     suggestions: [],
@@ -238,7 +238,7 @@ async function previewResult(propertyId: string, userId: string, briefId: string
     counts: { facts, history, gaps, otherRecords: total - facts - history - gaps },
   };
   return { status: 'ANSWERED', reasonCode: 'PROPERTY_BRIEF_PREVIEW_READY', parameters: { propertyBriefId: preview.id }, blocks: [
-    { type: 'SUMMARY', id: 'property-brief-preview-summary', title: preview.title, body: `${PROPERTY_BRIEF_TEMPLATES[preview.purpose]?.label ?? readableCode(preview.purpose)} · frozen snapshot of ${humanDate(new Date(preview.asOf))}. ${updateStatus.hasUpdates ? `Your home records have changed since this snapshot (${updateStatus.changedSectionTypes.map(readableCode).join(', ')}).` : 'The selected records still match this snapshot.'} Explicitly excluded: ${preview.excludedSections.length ? preview.excludedSections.map(readableCode).join(', ') : 'none'}.`, tone: updateStatus.hasUpdates ? 'CAUTION' : 'DEFAULT', actions, propertyBrief },
+    { type: 'SUMMARY', id: 'property-brief-preview-summary', title: preview.title, body: `${PROPERTY_BRIEF_TEMPLATES[preview.purpose]?.label ?? readableCode(preview.purpose)} · as your records were on ${humanDate(new Date(preview.asOf))}. ${updateStatus.hasUpdates ? `Your home records have changed since then (${updateStatus.changedSectionTypes.map(readableCode).join(', ')}).` : 'The selected records have not changed since.'} Left out: ${preview.excludedSections.length ? preview.excludedSections.map(readableCode).join(', ') : 'none'}.`, tone: updateStatus.hasUpdates ? 'CAUTION' : 'DEFAULT', actions, propertyBrief },
     { type: 'GROUPED_LIST', filters: [], id: 'property-brief-preview-sections', title: 'Exact recipient preview', description: 'Every item preserves its recorded source, verification state and as-of date.', sections, actions: [] },
     ...(shareRows.length ? [{ type: 'GROUPED_LIST' as const, filters: [], id: 'property-brief-preview-shares', title: 'Controlled links', description: 'Recipient names and email addresses are intentionally omitted from the conversation transcript.', sections: [{ id: 'property-brief-share-history', title: 'Share history', count: shareRows.length, items: shareRows }], actions: [] }] : []),
     { type: 'BOUNDARY', id: 'property-brief-preview-boundary', title: 'A homeowner-assembled snapshot, not a disclosure', body: preview.limitationStatement, severity: 'INFO', suggestions: [] },

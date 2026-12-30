@@ -851,3 +851,11 @@ Not yet seen on a phone.
 - `capture.ts` `narrowed` reads a list's `narrowing`; `ChoiceField` takes `fitting` and shows those first.
 - `ask/WhatIfResult.tsx` asks the server half a second after the last change and stays in view above the fields (`FormSheet` `pinned`). It shows only when the form names its item (`about.itemId`), so an older server gives the plain form.
 - Every form in the data-entry review is now built. Not yet checked on a phone.
+
+### No dead ends, no repeated suggestions, plainer words (2026-12-30, FRD 1.647)
+
+- An answer that could not do what was asked now always carries one button to the list it belongs to (server, `support/wayForward.ts`).
+- "Ask next" drops a card that repeats a button in the answer or another card (`withoutRepeats` in `src/ask/decode.ts`, and the server's own check), so it may show fewer than four.
+- Home's top card says "Review <item>" or "See what to do" instead of "View priority".
+- Internal terms removed from answers and confirmations (server wording, shared with the website).
+- Not checked on a phone or a live server.

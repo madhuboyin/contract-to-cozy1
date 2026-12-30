@@ -31,6 +31,7 @@ import { type SkillExecutionTimingTrace } from '../../skills/skillExecutionTelem
 import { resolveSkillHandoffSuggestion, SKILL_HANDOFF_DEFINITIONS } from '../../skills/skillHandoff';
 import { applyAskAudiencePresentation } from '../askAudiencePresentation';
 import { withAlsoAnswerAction } from '../support/alsoAnswer';
+import { withWayForward } from '../support/wayForward';
 import { validateAskAnswerTrustPipeline } from '../askAnswerTrustValidator';
 import { attachAskAuthoritativeSourceEvidence, includeAskContextSourceEvidence } from '../askAnswerTrustPolicy';
 import type { AskAuthoritativeSourceEvidence } from '../askTrust.contract';
@@ -459,7 +460,7 @@ async function executeOperationInTurn(input: Parameters<typeof executeOperation>
       question: input.message,
       operationId: input.operation.operationId,
       propertyId: input.propertyId,
-      result: suggestionAwareResult,
+      result: withWayForward(suggestionAwareResult, input.operation.operationId, input.message),
       semanticEnabled: controls.semanticResponseValidatorEnabled && !input.deferSemanticValidation,
     });
     if (!input.deferSemanticValidation) recordAskAnswerTrustMetrics(input.operation.operationId, validation);

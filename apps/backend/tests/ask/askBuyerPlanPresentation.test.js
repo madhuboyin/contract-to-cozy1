@@ -127,7 +127,7 @@ test('buyer Home Actions reads the canonical next task and links to no desktop p
   assert.equal(JSON.stringify(result).includes('/dashboard/'), false);
   assert.equal(result.blocks[1].sections[0].items[0].href, null);
   assert.equal(result.blocks[1].sections[0].items[0].id, 'task-next');
-  assert.match(result.blocks[1].description, /canonical Buyer Plan/);
+  assert.match(result.blocks[1].description, /this home’s Buyer Plan/);
   assert.equal(matchesHomeActionsAnswerContract(result), true);
 });
 

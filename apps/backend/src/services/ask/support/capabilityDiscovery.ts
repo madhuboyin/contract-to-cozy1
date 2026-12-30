@@ -263,7 +263,7 @@ export async function capabilityResult(
           type: 'CAPABILITY_LIST',
           id: 'related-capabilities',
           title: 'Related tools for what comes next',
-          description: 'Related through the canonical capability lifecycle and filtered for this home.',
+          description: 'Related to what you asked, and right for this home.',
           capabilities: relatedCards,
         });
       }

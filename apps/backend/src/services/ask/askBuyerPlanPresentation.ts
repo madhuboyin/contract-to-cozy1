@@ -97,7 +97,7 @@ export function buildBuyerPlanHomeActionsResult(context: BuyerPlanContext): AskO
       title: 'Buyer Plan guidance',
       // IW-PRES-014 / IW-PRES-022: the guidance renders as shelves (FRD v1.84); the cards are read-only.
       presentation: { pattern: 'SHELVES' },
-      description: 'Task order, status, and deadlines come from the selected property’s canonical Buyer Plan.',
+      description: 'Task order, status, and deadlines come from this home’s Buyer Plan.',
       sections,
       actions: [],
     });

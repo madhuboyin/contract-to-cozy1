@@ -191,7 +191,7 @@ function handoffCapture(prefill: HandoffPrefill, contextVersion: string, entered
   const provider = prefill.fulfillmentMode === 'PROVIDER';
   return {
     requirementId: 'renovation-readiness-handoff-inputs', captureKey: READINESS_FORM_CAPTURE_KEYS.HANDOFF, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: `Create the execution project for ${prefill.caseName}`, question: 'What should the project start with?',
+    title: `Create the project for ${prefill.caseName}`, question: 'What should the project start with?',
     helpText: `The approved scope, open conditions and evidence requirements are carried into one Project. Nothing is saved until you review and confirm. ${BOUNDARY}`,
     inputSchema: { type: 'GROUP', fields: [
       { key: 'projectType', label: 'Project type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: HANDOFF_PROJECT_TYPES.map((value) => ({ label: projectTypeLabel(value), value })) } },
@@ -372,7 +372,7 @@ export async function readinessCommandResult(userId: string, propertyId: string,
     if (!supplied) {
       return {
         status: 'NEEDS_CONTEXT', reasonCode: 'RENOVATION_READINESS_HANDOFF_INPUT_REQUIRED', contextVersion, parameters: launchParameters,
-        blocks: [{ type: 'SUMMARY', id: 'readiness-handoff-input', title: `Create the execution project for ${prefill.caseName}`, body: 'Nothing has been saved yet; you will review everything first.', tone: 'DEFAULT', actions: [] }],
+        blocks: [{ type: 'SUMMARY', id: 'readiness-handoff-input', title: `Create the project for ${prefill.caseName}`, body: 'Nothing has been saved yet; you will review everything first.', tone: 'DEFAULT', actions: [] }],
         captureRequests: [handoffCapture(prefill, contextVersion)], suggestions: [],
       };
     }
