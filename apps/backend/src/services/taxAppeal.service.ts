@@ -183,10 +183,10 @@ This extraction is unverified and must be confirmed by the homeowner before use.
         requiredNextSteps: [
           'Confirm the parcel, tax year, assessment stage, valuation date, classification, assessment ratio, exemptions, and taxable value.',
           'Confirm the current deadline, permitted grounds, official form, fee, and evidence standard with the official local authority.',
-          'Verify each evidence item against the jurisdiction rules before relying on it.',
+          'Verify each evidence item against the local rules before relying on it.',
         ],
         guidance:
-          'No appeal probability, savings estimate, filing deadline, or submission-ready letter is available until reviewed jurisdiction rules and qualified evidence are connected.',
+          'No appeal probability, savings estimate, filing deadline, or submission-ready letter is available until the local appeal rules and your evidence are in place.',
       },
       generatedAt: new Date(),
     };

@@ -171,3 +171,14 @@ test('home says how many there are, not how many it was sent', async () => {
   await render(inApp(<FrontPorch firstName="Sarah" propertyId="p1" homeName="Main Home" insets={{ top: 0, bottom: 0 }} onHome={jest.fn()} onPrompt={jest.fn()} />));
   expect(await screen.findByText(/^10 things/)).toBeTruthy();
 });
+
+test('going back returns to where the page was left', async () => {
+  await open();
+  await screen.findByRole('button', { name: /^Protect your home/ });
+  const page = () => screen.getByTestId('explore-page');
+  await fireEvent.scroll(page(), { nativeEvent: { contentOffset: { x: 0, y: 640 } } });
+  await press(/^Protect your home/);
+  expect(page().props.contentOffset.y).toBe(0);
+  await press('Back');
+  expect(page().props.contentOffset.y).toBe(640);
+});

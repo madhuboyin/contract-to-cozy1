@@ -26,7 +26,7 @@ const analysis = (overrides = {}) => ({
 test('three paths expose their full economics and the canonical model lead without drawing incomparable amount bars', () => {
   const block = sellHoldRentComparison(analysis(), 5);
   assert.equal(block.id, 'sell-hold-rent-comparison');
-  assert.equal(block.title, '5-year scenario snapshot');
+  assert.equal(block.title, 'Over 5 years');
   assert.deepEqual(block.options.map((entry) => entry.id), ['sell', 'hold', 'rent']);
   assert.deepEqual(block.options[0].attributes.map((attribute) => [attribute.label, attribute.value]), [
     ['Modeled outcome', '$412,000 net proceeds'],

@@ -543,7 +543,7 @@ export class SellHoldRentService {
     else sellNotes.push('Mortgage not modeled (no financing profile or override).');
 
     const holdNotes: string[] = [
-      'Ownership costs use the versioned Ownership Cost Intelligence operating-expense lens.',
+      'Yearly costs are the home’s recorded running costs.',
     ];
     holdNotes.push(
       `Snapshot ${ownershipCostProjection.snapshot.id} and forecast ${ownershipCostProjection.forecast.id ?? ownershipCostProjection.forecast.calculationFingerprint} are retained with this decision.`,

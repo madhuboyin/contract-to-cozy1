@@ -674,7 +674,7 @@ async function ownershipForecastResult(userId: string, propertyId: string, lens:
     ] }], actions: [],
   });
   if (scenarios.length) blocks.push({
-    type: 'GROUPED_LIST', id: 'ownership-cost-scenarios', title: 'Saved scenarios', description: 'Saved scenarios retain their base snapshot; stale scenarios are labeled.', filters: [],
+    type: 'GROUPED_LIST', id: 'ownership-cost-scenarios', title: 'Saved scenarios', description: 'Each keeps the figures it was made with. Out-of-date ones are labeled.', filters: [],
     sections: [{ id: 'saved-scenarios', title: 'Compare', count: scenarios.length, items: scenarios.map((scenario) => ({ id: scenario.id, entityType: 'OWNERSHIP_COST_SCENARIO', title: scenario.name, description: `${scenario.forecast.horizonYears}-year base ${moneyFromCents(scenario.forecast.summary.endYear.baseCents)}; range ${moneyFromCents(scenario.forecast.summary.endYear.lowCents)} – ${moneyFromCents(scenario.forecast.summary.endYear.highCents)}.${scenario.staleReason ? ` ${scenario.staleReason}` : ''}`, status: scenario.isStale ? 'STALE' : scenario.status, meta: [], actions: canChange ? [ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.RENAME_SCENARIO, 'Rename', scenario.id), ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.ARCHIVE_SCENARIO, 'Archive', scenario.id), ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.DELETE_SCENARIO, 'Delete', scenario.id)] : undefined })) }], actions: [],
   });
   blocks.push(ownershipViewSwitcher('forecast'));
@@ -696,7 +696,7 @@ async function ownershipBufferResult(userId: string, propertyId: string, lens: O
     rows: variability.measured.periods.map((period) => ({ id: period.snapshotId, values: { year: String(period.year), recurring: moneyFromCents(period.recurringCents), capital: moneyFromCents(period.oneTimeCents) } })), totalCount: variability.measured.periods.length, actions: [],
   });
   blocks.push({
-    type: 'GROUPED_LIST', id: 'ownership-cost-buffer-options', title: 'Planning options', description: 'Continue in Ask with the canonical owner of each planning decision.', filters: [],
+    type: 'GROUPED_LIST', id: 'ownership-cost-buffer-options', title: 'Planning options', description: 'Continue in Ask with the owner of each planning decision.', filters: [],
     sections: [{ id: 'buffer-options', title: 'Next steps', count: 2, items: [
       { id: 'monthly-buffer', entityType: 'OWNERSHIP_COST_BUFFER', title: 'Monthly cash buffer', description: `${moneyFromCents(variability.planningBuffer.monthlyCashBufferCents)} based on the forward scenario range.`, meta: [], actions: canChange && variability.planningBuffer.monthlyHandoff.enabled ? [ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.MONTHLY_BUFFER, 'Use this monthly buffer', `${lens}:MONTHLY_CASH_BUFFER`, 'PRIMARY')] : undefined },
       { id: 'capital-reserve', entityType: 'OWNERSHIP_COST_BUFFER', title: 'Capital reserve', description: `${moneyFromCents(variability.planningBuffer.capitalReserveCents)} for supported upcoming capital needs.`, meta: [], actions: canChange && variability.planningBuffer.capitalHandoff.enabled ? [ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.CAPITAL_RESERVE, 'Use this capital reserve', `${lens}:CAPITAL_RESERVE`, 'PRIMARY')] : undefined },
@@ -839,7 +839,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
       captureRequests,
       blocks: [{
         type: 'SUMMARY', id: 'ownership-costs-unavailable', title: 'A current ownership-cost total is not ready yet',
-        body: 'Ask could not load a canonical ownership-cost snapshot. Missing categories are not treated as zero. Improve the home context below, then ask again.',
+        body: 'Cozy could not read your ownership costs just now. Missing amounts are not treated as zero. Add the details below, then ask again.',
         tone: 'CAUTION',
         actions: [],
       }],
@@ -864,7 +864,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
   const expenseFocus = expenseFocusPattern.test(message);
   const categoryFocus = /\b(?:largest|biggest|highest|most expensive|which (?:cost |expense )?categor(?:y|ies))\b/i.test(message);
   const largestCategory = included[0];
-  const lensLabel = lens === 'CASH_OUTFLOW' ? 'cash outflow' : 'operating expense';
+  const lensLabel = lens === 'CASH_OUTFLOW' ? 'cash spending' : 'running costs';
   const monthly = money(costs.snapshot.monthlyTotalCents / 100);
   const annual = money(costs.snapshot.annualTotalCents / 100);
   const coverageLimited = costs.snapshot.coverageStatus !== 'CREDIBLE'
@@ -880,8 +880,8 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
       ? `Estimated ownership costs are about ${monthly} per month`
       : categoryFocus && largestCategory?.monthlyAmountCents != null
       ? `${largestCategory.label} is the largest recorded category at about ${money(largestCategory.monthlyAmountCents / 100)} per month`
-      : `This home’s recorded ${lensLabel} is about ${monthly} per month`,
-    body: `${annual} per year is included in the ${lensLabel} lens.${categoryFocus && largestCategory ? ` ${largestCategory.label} represents ${costs.snapshot.annualTotalCents > 0 ? Math.round(((largestCategory.amountCents ?? 0) / costs.snapshot.annualTotalCents) * 100) : 0}% of that recorded total.` : ''} ${money(costs.evidenceSummary.confirmedAnnualCents / 100)} is supported by confirmed or observed records and ${money(costs.evidenceSummary.estimatedAnnualCents / 100)} is estimated. ${missing.length ? `${missing.length} included categor${missing.length === 1 ? 'y is' : 'ies are'} still missing and not counted as zero.` : 'No included category is currently marked missing.'}`,
+      : `This home’s recorded ownership costs are about ${monthly} per month`,
+    body: `${annual} per year is included in ${lensLabel}.${categoryFocus && largestCategory ? ` ${largestCategory.label} represents ${costs.snapshot.annualTotalCents > 0 ? Math.round(((largestCategory.amountCents ?? 0) / costs.snapshot.annualTotalCents) * 100) : 0}% of that recorded total.` : ''} ${money(costs.evidenceSummary.confirmedAnnualCents / 100)} is supported by confirmed or observed records and ${money(costs.evidenceSummary.estimatedAnnualCents / 100)} is estimated. ${missing.length ? `${missing.length} included categor${missing.length === 1 ? 'y is' : 'ies are'} still missing and not counted as zero.` : 'No included category is currently marked missing.'}`,
     tone: coverageLimited ? 'CAUTION' : 'DEFAULT',
     // This answer already contains the current canonical ownership-cost
     // review. Do not duplicate it with a desktop navigation CTA.
@@ -889,7 +889,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
   };
   const categoriesTable: AskPresentationBlock = {
     type: 'TABLE', id: 'ownership-cost-categories', title: 'Cost by category',
-    description: `Categories included in the ${lensLabel} lens, ordered by annual amount.`,
+    description: 'Ownership cost categories, ordered by annual amount.',
     preferredPresentation: 'TABLE',
     columns: [{ key: 'category', label: 'Category' }, { key: 'monthly', label: 'Monthly' }, { key: 'annual', label: 'Annual' }, { key: 'evidence', label: 'Evidence' }],
     rows: included.map((category) => ({
@@ -918,7 +918,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
   if (missing.length) {
     blocks.push({
       type: 'GROUPED_LIST', id: 'ownership-cost-missing', title: expenseFocus ? 'Improve this estimate' : 'Information that could improve this total',
-      description: 'These categories are applicable or unresolved, but no amount is currently included.',
+      description: 'These may apply to your home, but no amount is recorded, so they are not in the total.',
       filters: [], sections: [{ id: 'missing-cost-categories', title: 'Missing categories', count: missing.length, items: missing.map((category) => {
         const review = categoryReview[category.category];
         return {
@@ -949,15 +949,15 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
   if (evidence.length) blocks.push({ type: 'EVIDENCE', id: 'ownership-cost-evidence', title: 'Sources and periods', items: evidence });
   blocks.push(ownershipViewSwitcher('current'));
   blocks.push({
-    type: 'SUMMARY', id: 'ownership-cost-refresh', title: 'Refresh source records',
-    body: 'Re-read canonical property-tax, coverage, financing, utility, HOA, maintenance, service, project and reserve sources.', tone: 'DEFAULT',
-    actions: [{ id: 'ownership-cost-refresh-sources', label: 'Refresh sources', interactionType: 'START_WORKFLOW', message: `Refresh my ${lens === 'CASH_OUTFLOW' ? 'cash outflow' : 'operating expense'} ownership cost sources`, operationId: 'OWNERSHIP_COSTS', style: 'SECONDARY' }],
+    type: 'SUMMARY', id: 'ownership-cost-refresh', title: 'Update from my records',
+    body: 'Checks your tax, insurance, loan, utility, HOA, maintenance and project records again.', tone: 'DEFAULT',
+    actions: [{ id: 'ownership-cost-refresh-sources', label: 'Update', interactionType: 'START_WORKFLOW', message: `Refresh my ${lens === 'CASH_OUTFLOW' ? 'cash outflow' : 'operating expense'} ownership cost sources`, operationId: 'OWNERSHIP_COSTS', style: 'SECONDARY' }],
   });
   blocks.push({
-    type: 'BOUNDARY', id: 'ownership-cost-lens-boundary', title: `${lens === 'CASH_OUTFLOW' ? 'Cash outflow' : 'Operating expense'} lens`,
+    type: 'BOUNDARY', id: 'ownership-cost-lens-boundary', title: lens === 'CASH_OUTFLOW' ? 'What cash spending counts' : 'What running costs count',
     body: lens === 'CASH_OUTFLOW'
-      ? 'Cash outflow includes recorded mortgage principal, repairs, projects, and reserve contributions when available. Principal builds equity and should not be interpreted as an economic expense.'
-      : 'Operating expense excludes mortgage principal, known repairs, capital projects, and reserve contributions. Switch to cash outflow to see those recorded payments when available.',
+      ? 'Cash spending includes recorded mortgage principal, repairs, projects, and reserve contributions when available. Principal builds equity and is not a cost in the same way.'
+      : 'Running costs leave out mortgage principal, known repairs, big projects and money set aside. Cash spending includes them when they are recorded.',
     severity: 'INFO', suggestions: [],
   });
 

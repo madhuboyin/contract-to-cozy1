@@ -582,7 +582,7 @@ export async function maintenanceTaskCompleteResult(
       status: 'NOT_APPLICABLE', reasonCode: 'NO_OPEN_MAINTENANCE_TASKS', contextVersion: workflowVersion,
       blocks: [{
         type: 'SUMMARY', id: 'maintenance-complete-empty', title: 'No open maintenance task is available to complete',
-        body: 'No pending, in-progress, or needs-review task is recorded for this home. Ask will not create a completion without a canonical task.',
+        body: 'No pending, in-progress, or needs-review task is recorded for this home. Ask will not create a completion without a task.',
         tone: 'DEFAULT', actions: [],
       }],
       suggestions: [],
@@ -607,7 +607,7 @@ export async function maintenanceTaskCompleteResult(
         title: matched ? `Record the outcome for ${matched.title}` : 'Choose the task to complete',
         body: matched
           ? 'This project follow-up requires an outcome before completion. Nothing has been changed yet.'
-          : 'Ask could not identify one open task with enough confidence. Select the exact canonical task; nothing will change until you confirm.',
+          : 'Ask could not identify one open task with enough confidence. Select the exact task; nothing will change until you confirm.',
         tone: 'DEFAULT', actions: [],
       }],
       captureRequests: [{

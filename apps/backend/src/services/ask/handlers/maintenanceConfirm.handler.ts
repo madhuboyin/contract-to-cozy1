@@ -87,7 +87,7 @@ async function confirmMaintenanceTaskComplete(ctx: ConfirmCapabilityContext): Pr
         type: 'WORKFLOW_PROGRESS', id: `maintenance-completed-${updated.id}`, title: 'Maintenance task completed', status: 'COMPLETED',
         description: updated.isRecurring && updated.frequency
           ? 'This occurrence is complete and the recurring task’s next due date has been recalculated.'
-          : 'Completion is recorded in this home’s canonical Maintenance record.',
+          : 'Completion is recorded in this home’s Maintenance record.',
         details: [
           { label: 'Task', value: updated.title },
           { label: 'Completed', value: humanDate(updated.lastCompletedDate) ?? 'Recorded now' },
@@ -115,7 +115,7 @@ async function confirmMaintenanceTaskComplete(ctx: ConfirmCapabilityContext): Pr
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `maintenance-list-refresh-failed-${updated.id}`, title: 'Saved; list could not refresh',
-        body: 'This completion was saved to the canonical Maintenance record. The pending list you were viewing could not refresh automatically -- ask "What maintenance is pending?" to see its current state.',
+        body: 'This completion was saved to the Maintenance record. The pending list you were viewing could not refresh automatically -- ask "What maintenance is pending?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -217,7 +217,7 @@ async function confirmMaintenanceTaskCreate(ctx: ConfirmCapabilityContext): Prom
       status: 'COMPLETED', reasonCode: 'MAINTENANCE_TASK_CREATED', contextVersion: await maintenanceWorkflowVersion(execution.propertyId),
       blocks: [{
         type: 'WORKFLOW_PROGRESS', id: `maintenance-task-${task.id}`, title: 'Maintenance task created', status: 'COMPLETED',
-        description: 'The task is now part of this home’s canonical Maintenance record.',
+        description: 'The task is now part of this home’s Maintenance record.',
         details: [
           { label: 'Task', value: task.title },
           { label: 'Status', value: 'Pending' },
@@ -305,7 +305,7 @@ async function confirmMaintenanceTaskUpdate(ctx: ConfirmCapabilityContext): Prom
       if (removedRefresh.attemptedAndFailed) {
         removedResult.blocks.push({
           type: 'LIMITATION', id: `maintenance-list-refresh-failed-${current.id}`, title: 'Removed; list could not refresh',
-          body: 'The task was removed from the canonical Maintenance record. The list you were viewing could not refresh automatically -- ask "What maintenance is pending?" to see its current state.',
+          body: 'The task was removed from the Maintenance record. The list you were viewing could not refresh automatically -- ask "What maintenance is pending?" to see its current state.',
           severity: 'CAUTION',
         });
       }
@@ -357,7 +357,7 @@ async function confirmMaintenanceTaskUpdate(ctx: ConfirmCapabilityContext): Prom
     const updated = await prisma.propertyMaintenanceTask.findUniqueOrThrow({ where: { id: current.id }, include: { assignedTo: { select: { email: true } } } });
     result = {
       status: 'COMPLETED', reasonCode: 'MAINTENANCE_TASK_UPDATED', contextVersion: maintenanceTaskVersion(updated),
-      blocks: [{ type: 'WORKFLOW_PROGRESS', id: `maintenance-update-${updated.id}`, title: 'Maintenance task updated', status: candidate.data.action === 'ARCHIVE' ? 'CANCELLED' : 'COMPLETED', description: 'The canonical Maintenance record and its downstream work state were updated.', details: [{ label: 'Task', value: updated.title }, { label: 'Action', value: candidate.data.action.toLowerCase() }, { label: 'Status', value: updated.status.toLowerCase().replace(/_/g, ' ') }, { label: 'Due', value: humanDate(updated.nextDueDate) ?? 'Not scheduled' },
+      blocks: [{ type: 'WORKFLOW_PROGRESS', id: `maintenance-update-${updated.id}`, title: 'Maintenance task updated', status: candidate.data.action === 'ARCHIVE' ? 'CANCELLED' : 'COMPLETED', description: 'The Maintenance record and its downstream work state were updated.', details: [{ label: 'Task', value: updated.title }, { label: 'Action', value: candidate.data.action.toLowerCase() }, { label: 'Status', value: updated.status.toLowerCase().replace(/_/g, ' ') }, { label: 'Due', value: humanDate(updated.nextDueDate) ?? 'Not scheduled' },
         ...(candidate.data.isRecurring !== undefined || candidate.data.frequency !== undefined ? [{ label: 'Recurrence', value: updated.isRecurring && updated.frequency ? updated.frequency.toLowerCase().replace(/_/g, ' ') : 'One-time' }] : []),
         ...(candidate.data.serviceCategory !== undefined ? [{ label: 'Service category', value: updated.serviceCategory?.toLowerCase().replace(/_/g, ' ') ?? 'Not set' }] : []),
         ...(candidate.data.estimatedCostUsd !== undefined ? [{ label: 'Estimated cost', value: maintenanceMoney(updated.estimatedCost) ?? 'Not recorded' }] : []),
@@ -375,7 +375,7 @@ async function confirmMaintenanceTaskUpdate(ctx: ConfirmCapabilityContext): Prom
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `maintenance-list-refresh-failed-${updated.id}`, title: 'Saved; list could not refresh',
-        body: 'This change was saved to the canonical Maintenance record. The list you were viewing could not refresh automatically -- ask "What maintenance is pending?" to see its current state.',
+        body: 'This change was saved to the Maintenance record. The list you were viewing could not refresh automatically -- ask "What maintenance is pending?" to see its current state.',
         severity: 'CAUTION',
       });
     }

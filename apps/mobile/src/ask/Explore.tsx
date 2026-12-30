@@ -14,6 +14,7 @@ import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
+import { plainGroups } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
 import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
@@ -61,16 +62,22 @@ export function ExploreScreen({ start, propertyId, onAsk, onClose, onGone }: { s
   );
 }
 
+const placeOf = (page: ExplorePage) => page.at + ('id' in page ? page.id : '');
+
 function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage; propertyId: string; onAsk(request: AskRequest): void; onClose(): void; back: { current: () => void } }) {
   const theme = useTheme();
   const insets = useInsets();
   const online = useOnline();
-  const [page, setPage] = useState(first);
+  const [page, show] = useState(first);
+  // Going back returns to where the last page was left; going on starts at the top.
+  const places = useRef<Record<string, number>>({});
+  const place = placeOf(page);
+  const setPage = (next: ExplorePage) => { places.current[placeOf(next)] = 0; show(next); };
   const [typed, setTyped] = useState('');
   const asked = useRef(false);
   const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 60_000 });
   const topics = inOrder(home.data?.discoveryTopics);
-  const groups = home.data?.capabilityGroups ?? [];
+  const groups = plainGroups(home.data?.capabilityGroups ?? []);
   const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);
   const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; onClose(); onAsk(request); };
   // Offline a question can't be asked, so its row is not a button.
@@ -79,7 +86,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const topic = page.at === 'topic' || page.at === 'pick' ? topics.find(t => t.id === page.id) : undefined;
   const group = page.at === 'group' ? groups.find(g => g.id === page.id) : undefined;
   const starter = page.at === 'pick' ? topic?.starters.find(s => s.id === page.starterId) : undefined;
-  const goBack = page.at === 'pick' ? () => setPage({ at: 'topic', id: page.id }) : page.at !== 'all' ? () => setPage({ at: 'all' }) : null;
+  const goBack = page.at === 'pick' ? () => show({ at: 'topic', id: page.id }) : page.at !== 'all' ? () => show({ at: 'all' }) : null;
   back.current = goBack ?? onClose;
   const title = starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
   const status = topic && !starter ? indicatorText(topic.indicator) : group?.description;
@@ -108,8 +115,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
             maxLength={80} returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" style={[styles.searchInput, { color: theme.text }]} />
         </View>
       ) : null}
-      {/* Another page starts at its top. */}
-      <ScrollView key={page.at + ('id' in page ? page.id : '')} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
+      <ScrollView key={place} testID="explore-page" contentOffset={{ x: 0, y: places.current[place] ?? 0 }} scrollEventThrottle={64} onScroll={e => { places.current[place] = e.nativeEvent.contentOffset.y; }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
         {!online ? <Text accessibilityRole="alert" style={[styles.body, { color: theme.muted }]}>You’re offline. You can ask these once you’re connected.</Text> : null}
         {status ? <Text style={[styles.body, styles.middle, { color: theme.muted }]}>{status}</Text> : null}
         {found ? (home.data ? found.length ? ideas(found.map(({ idea, group: from }) => ({ idea, from: from.label })))

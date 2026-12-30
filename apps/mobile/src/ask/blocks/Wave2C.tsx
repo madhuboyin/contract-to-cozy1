@@ -1,3 +1,4 @@
+import { Intro } from './Intro';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -35,7 +36,7 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
     <View style={styles.comparison} accessibilityLabel={`${block.title}, ${block.options.length} options`}>
       <Card theme={theme}>
         <Heading theme={theme}>{block.title}</Heading>
-        {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+        {block.description ? <Intro text={block.description} /> : null}
         {shown.map(label => {
           const values = valuesOf(label);
           if (values.every(v => isBlank(v.attribute.value) && v.attribute.value === values[0].attribute.value)) {
@@ -131,7 +132,7 @@ export function LifespanBlock({ block, ...props }: { block: Block<'LIFESPAN'> } 
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       <Text style={[styles.small, { color: theme.muted }]}>{block.basis}</Text>
       {items.map(item => {
         const tone = toneColor(theme, LIFESPAN_TONE[item.status]);
@@ -208,7 +209,7 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       {rateHistory ? (
         <View style={styles.chips} accessibilityLabel="Mortgage rate series">
           {RATE_VIEWS.map(([value, label]) => (
@@ -347,7 +348,7 @@ export function InsightBoardBlock({ block, ...props }: { block: Block<'INSIGHT_B
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       {block.sections.map(section => (
         <View key={section.id} style={styles.section}>
           <View style={styles.inline}>

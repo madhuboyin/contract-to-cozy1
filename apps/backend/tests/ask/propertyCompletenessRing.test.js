@@ -83,7 +83,7 @@ test('a measurable 100% result keeps the ring as the calm completion state', () 
   const ring = propertyCompletenessProgress({ completenessPercent: 100, scopes: [{ scope: 'CORE', totalFacts: 2, knownFacts: 2, completenessPercent: 100, missingFactKeys: [], conflictedFactKeys: [], staleFactKeys: [] }] }, [], 'p1', true);
   assert.equal(ring.percent, 100);
   assert.equal(ring.title, 'Property details completeness');
-  assert.match(ring.description, /not every room, item, document, warranty or timeline record/);
+  assert.match(ring.description, /not your rooms, items or documents/);
   assert.deepEqual(ring.nextSteps, []);
 });
 

@@ -187,7 +187,7 @@ export class PropertyTaxRuleService {
       return {
         coverage: 'UNAVAILABLE' as const,
         reason:
-          'A verified official assessment match is required before jurisdiction rules are shown.',
+          'Your official tax assessment has not been matched yet, so the local appeal rules can’t be shown.',
         profile: null,
         deadlines: [],
       };

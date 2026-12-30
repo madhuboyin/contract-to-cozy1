@@ -103,7 +103,7 @@ test('rules fail closed without a source-backed official assessment match', asyn
   const result = await service.getForProperty('property-1', 'user-1');
 
   assert.equal(result.coverage, 'UNAVAILABLE');
-  assert.match(result.reason, /official assessment match/);
+  assert.match(result.reason, /official tax assessment has not been matched/);
   assert.equal(profileQueries, 0);
 });
 

@@ -86,14 +86,14 @@ async function confirmDocumentPromotionConfirm(ctx: ConfirmCapabilityContext): P
       await recordDocumentPromotionOutcome({ propertyId: execution.propertyId, promotedEntityType: 'INSPECTION_REPORT', promotedEntityId: report.id, userId });
       artifactType = 'INSPECTION_REPORT'; artifactId = report.id;
     } else throw Object.assign(new Error('This document-promotion action must be reviewed again.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
-    result = { status: 'COMPLETED', reasonCode: decision === 'CONFIRM' ? 'DOCUMENT_PROMOTION_CONFIRMED' : 'DOCUMENT_PROMOTION_REJECTED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `document-promotion-${candidateId}`, title: decision === 'CONFIRM' ? 'Document-derived record promoted' : 'Document candidate rejected', status: 'COMPLETED', description: decision === 'CONFIRM' ? 'The canonical domain adapter applied the reviewed values and recorded a promotion outcome.' : 'The source evidence remains available, but its candidate values were not promoted.', details: [{ label: 'Candidate id', value: candidateId }, { label: 'Decision', value: String(decision).toLowerCase() }], actions: [receiptFollowUpAction('DOCUMENTS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: decision === 'CONFIRM' ? 'DOCUMENT_PROMOTION_CONFIRMED' : 'DOCUMENT_PROMOTION_REJECTED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `document-promotion-${candidateId}`, title: decision === 'CONFIRM' ? 'Document-derived record promoted' : 'Document candidate rejected', status: 'COMPLETED', description: decision === 'CONFIRM' ? 'The domain adapter applied the reviewed values and recorded a promotion outcome.' : 'The source evidence remains available, but its candidate values were not promoted.', details: [{ label: 'Candidate id', value: candidateId }, { label: 'Decision', value: String(decision).toLowerCase() }], actions: [receiptFollowUpAction('DOCUMENTS')] }], suggestions: [] };
     // IW-FRESH-003 fix: previously called no reconciliation mechanism at
     // all -- see ASK_MUTATION_IMPACT_MAP's DOCUMENT_PROMOTION_CONFIRM entry.
     const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `document-promotion-refresh-failed-${candidateId}`, title: 'Saved; list could not refresh',
-        body: 'This decision was saved to the canonical record. The document review list you were viewing could not refresh automatically -- ask "Show remaining document reviews" to see its current state.',
+        body: 'This decision was saved to the record. The document review list you were viewing could not refresh automatically -- ask "Show remaining document reviews" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -158,14 +158,14 @@ async function confirmOperationalWorkUpdate(ctx: ConfirmCapabilityContext): Prom
     }
     artifactType = 'OPERATIONAL_WORK_ITEM'; artifactId = item.id;
     const workReasonCode = action === 'ACCEPT' ? 'OPERATIONAL_WORK_ACCEPTED' : action === 'DEFER' ? 'OPERATIONAL_WORK_DEFERRED' : action === 'SNOOZE' ? 'OPERATIONAL_WORK_SNOOZED' : action === 'VERIFY' ? 'OPERATIONAL_WORK_VERIFIED' : action === 'REOPEN' ? 'OPERATIONAL_WORK_REOPENED' : 'OPERATIONAL_WORK_COMPLETED';
-    result = { status: 'COMPLETED', reasonCode: workReasonCode, blocks: [{ type: 'WORKFLOW_PROGRESS', id: `operational-work-updated-${item.id}`, title: action === 'VERIFY' ? 'Completion verified' : action === 'REOPEN' ? 'Action reopened' : 'Operational Work updated', status: 'COMPLETED', description: action === 'COMPLETE' ? 'The authoritative maintenance execution, Operational Work lifecycle, evidence, and outcome were reconciled.' : action === 'VERIFY' ? 'Your attestation was saved as verified evidence and this action is now complete.' : action === 'REOPEN' ? 'The reported completion was rejected and this action is active again.' : 'The governed Operational Work command was applied to the canonical shared item.', details: [{ label: 'Work', value: item.title }, { label: 'Action', value: String(action).toLowerCase() }], actions: [receiptFollowUpAction('HOME_ACTIONS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: workReasonCode, blocks: [{ type: 'WORKFLOW_PROGRESS', id: `operational-work-updated-${item.id}`, title: action === 'VERIFY' ? 'Completion verified' : action === 'REOPEN' ? 'Action reopened' : 'Operational Work updated', status: 'COMPLETED', description: action === 'COMPLETE' ? 'The authoritative maintenance execution, Operational Work lifecycle, evidence, and outcome were reconciled.' : action === 'VERIFY' ? 'Your attestation was saved as verified evidence and this action is now complete.' : action === 'REOPEN' ? 'The reported completion was rejected and this action is active again.' : 'The Operational Work command was applied to the shared item.', details: [{ label: 'Work', value: item.title }, { label: 'Action', value: String(action).toLowerCase() }], actions: [receiptFollowUpAction('HOME_ACTIONS')] }], suggestions: [] };
     // IW-FRESH-003 fix: previously called no reconciliation mechanism at
     // all -- see ASK_MUTATION_IMPACT_MAP's OPERATIONAL_WORK_UPDATE entry.
     const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'BOUNDARY', id: `operational-work-refresh-failed-${item.id}`, severity: 'CAUTION', title: 'Saved; list could not refresh',
-        body: 'This update was saved to the canonical Operational Work item. The list you were viewing could not refresh automatically -- ask "What needs my attention next?" to see its current state.',
+        body: 'This update was saved to the Operational Work item. The list you were viewing could not refresh automatically -- ask "What needs my attention next?" to see its current state.',
         suggestions: ['What needs my attention next?'],
       });
     }
@@ -716,7 +716,7 @@ async function confirmRoomCreate(ctx: ConfirmCapabilityContext): Promise<Confirm
   if (refresh.attemptedAndFailed) {
     result.blocks.push({
       type: 'LIMITATION', id: `room-refresh-failed-${roomId}`, severity: 'CAUTION', title: 'Saved; view could not refresh',
-      body: 'This room was added to the canonical record. The result you were viewing could not refresh automatically -- ask "Show my rooms" to see its current state.',
+      body: 'This room was added to the record. The result you were viewing could not refresh automatically -- ask "Show my rooms" to see its current state.',
     });
   }
   return { result, artifactType: 'INVENTORY_ROOM', artifactId: roomId, refreshedExecutions: refresh.refreshedExecutions };
@@ -788,7 +788,7 @@ async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promis
   if (refresh.attemptedAndFailed) {
     result.blocks.push({
       type: 'LIMITATION', id: `inventory-refresh-failed-${itemId}`, severity: 'CAUTION', title: 'Saved; view could not refresh',
-      body: 'This item was added to the canonical record. The result you were viewing could not refresh automatically -- ask "Show my inventory" to see its current state.',
+      body: 'This item was added to the record. The result you were viewing could not refresh automatically -- ask "Show my inventory" to see its current state.',
     });
   }
   return { result, artifactType: 'INVENTORY_ITEM', artifactId: itemId, refreshedExecutions: refresh.refreshedExecutions };

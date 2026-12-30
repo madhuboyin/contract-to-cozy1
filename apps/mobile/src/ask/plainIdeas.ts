@@ -1,0 +1,78 @@
+import type { Idea, IdeaGroup } from './exploreIdeas';
+
+/** What an idea does, in a homeowner's words. The server's own name for it (often a tool's name) still finds it in a search. */
+const NAMES: Record<string, string> = {
+  'understand-continuity-plan': 'Plan for someone else to run my home',
+  'understand-material-specs': 'My paint colors and materials',
+  'understand-inventory': 'My appliances and belongings',
+  'understand-rooms': 'My rooms',
+  'maintain-forecast': 'Maintenance to expect soon',
+  'maintain-diy': 'My DIY projects',
+  'maintain-diy-start': 'Find a DIY project to start',
+  'protect-coverage-review': 'Questions to ask my insurer',
+  'protect-warranties': 'My warranties',
+  'protect-insurance-policies': 'My insurance policies',
+  'protect-coverage-compare': 'Compare my insurance options',
+  'tool-maintenance': 'My maintenance tasks',
+  'tool-home-event-radar': 'Events that could affect my home',
+  'tool-claims': 'My insurance claims',
+  'tool-inspection-hub': 'Open inspection findings',
+  'tool-seller-prep': 'Am I ready to sell?',
+  'tool-mortgage-refinance-radar': 'Should I refinance?',
+  'tool-buyer-closing': 'What’s due before closing?',
+  'tool-home-renovation-risk-advisor': 'Is my renovation ready to start?',
+  'tool-break-even': 'When will I break even?',
+  'tool-neighborhood-change-radar': 'What’s changing around my home?',
+  'tool-home-risk-replay': 'Past hazards at my address',
+  'tool-status-board': 'How my systems and appliances are doing',
+  'tool-home-habit-coach': 'My home habits',
+  'tool-plant-advisor': 'Care for my plants',
+  'tool-negotiation-shield': 'Negotiate a quote or premium',
+  'tool-home-digital-twin': 'Compare home upgrades',
+  'tool-project-tracker': 'Track my contractor projects',
+  'tool-service-price-radar': 'Check a contractor’s quote',
+  'tool-home-timeline': 'My home’s history',
+  'tool-property-brief': 'Home reports I can share',
+  'tool-guidance-overview': 'My step-by-step guides',
+  'tool-hoa-compliance': 'My HOA records',
+  'tool-price-finalization': 'Prices I’ve agreed to',
+  'tool-do-nothing-simulator': 'What if I put off repairs?',
+  'tool-oracle': 'Which appliances may fail next?',
+  'tool-budget': 'Plan my maintenance budget',
+  'tool-environment-report': 'Air, water and climate at my address',
+  'tool-property-tax': 'Should I appeal my property tax?',
+  'tool-sell-hold-rent': 'Should I sell, keep or rent?',
+};
+
+/** Where someone would look for it, when that isn't where the server files it. */
+const PLACES: Record<string, IdeaGroup['id']> = {
+  'protect-coverage': 'PROTECT', 'protect-coverage-review': 'PROTECT', 'protect-warranties': 'PROTECT', 'protect-insurance-policies': 'PROTECT', 'protect-coverage-compare': 'PROTECT',
+  'tool-status-board': 'MAINTAIN', 'tool-oracle': 'MAINTAIN', 'tool-sell-hold-rent': 'DECIDE', 'tool-break-even': 'DECIDE',
+};
+
+const ABOUT: Partial<Record<IdeaGroup['id'], string>> = { DECIDE: 'Weigh up a quote, an upgrade, or selling.', PROTECT: 'Insurance, warranties, and what’s happening nearby.' };
+
+/** Two ideas that open the same thing are one row. The words of the one left out still find the one kept. */
+const SAME_AS: Record<string, string> = {
+  'understand-complete-record': 'understand-summary', 'maintain-due': 'tool-maintenance', 'maintain-diy-continue': 'maintain-diy',
+};
+
+/** The server's ideas, named and grouped for reading. What each one asks is unchanged, and an idea this app doesn't know keeps the server's name and place. */
+export function plainGroups(groups: IdeaGroup[]): IdeaGroup[] {
+  const all = groups.flatMap(group => group.prompts.map(idea => ({ idea, home: group.id })));
+  const has = (id: string) => all.some(({ idea }) => idea.id === id);
+  const placed = all.filter(({ idea }) => !(SAME_AS[idea.id] && has(SAME_AS[idea.id]))).map(({ idea, home }) => {
+    const folded = all.filter(other => SAME_AS[other.idea.id] === idea.id).map(other => other.idea);
+    const label = NAMES[idea.id] ?? idea.label;
+    const words = [idea, ...folded].flatMap(i => [i.label, i.question, ...(i.aliases ?? [])]).filter((w): w is string => !!w && w !== label);
+    const wanted = PLACES[idea.id];
+    const place = wanted && groups.some(g => g.id === wanted) ? wanted : home;
+    return { place, moved: place !== home, idea: { ...idea, label, categoryId: place, aliases: [...new Set(words)] } as Idea };
+  });
+  return groups.map(group => {
+    const here = placed.filter(p => p.place === group.id);
+    // What a group was made for comes before what was moved into it, except coverage, which "Protect your home" is mostly about.
+    const prompts = [...here].sort((a, b) => Number(group.id === 'PROTECT' ? !a.moved : a.moved) - Number(group.id === 'PROTECT' ? !b.moved : b.moved)).map(p => p.idea);
+    return { ...group, description: ABOUT[group.id] ?? group.description, prompts };
+  }).filter(group => group.prompts.length);
+}

@@ -252,7 +252,7 @@ async function confirmReserveFundCommand(ctx: ConfirmCapabilityContext): Promise
     const context = await getFinancialContextDecisions(propertyId, userId, 'RESERVE_FUND');
     const fund = await homeReserveFundService.updatePosture(propertyId, command.posture, context.contextVersion, userId); artifactId = fund.id; title = 'Planning posture updated';
   } else throw Object.assign(new Error('That reserve-fund action is no longer available.'), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
-  return { result: { status: 'COMPLETED', reasonCode: 'RESERVE_FUND_COMMAND_COMPLETED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `reserve-fund-command-${artifactId}`, title, status: 'COMPLETED', description: 'The canonical Reserve Fund now reflects this change.', details: journeyNote ? [{ label: 'Guided journey', value: journeyNote }] : [], actions: [showFundAction] }], suggestions: [] }, artifactType, artifactId };
+  return { result: { status: 'COMPLETED', reasonCode: 'RESERVE_FUND_COMMAND_COMPLETED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `reserve-fund-command-${artifactId}`, title, status: 'COMPLETED', description: 'The Reserve Fund now reflects this change.', details: journeyNote ? [{ label: 'Guided journey', value: journeyNote }] : [], actions: [showFundAction] }], suggestions: [] }, artifactType, artifactId };
 }
 
 registerConfirmCapabilityHandler('reserve-fund.command', confirmReserveFundCommand);

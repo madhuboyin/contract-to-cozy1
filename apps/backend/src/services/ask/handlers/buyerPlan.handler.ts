@@ -185,7 +185,7 @@ async function buyerPlanStatusResult(userId: string, propertyId: string): Promis
         title: overview.nextAction ? `Next before closing: ${overview.nextAction.title}` : 'No open next task is currently recorded',
         body: overview.nextAction
           ? `You're in the ${phaseLabel} phase. The Closing Plan is ${overview.journey.progress.percent}% complete with ${remaining} of ${overview.journey.progress.total} applicable pre-close tasks remaining.${overview.blockers.length ? ` ${overview.blockers.length} item${overview.blockers.length === 1 ? ' is' : 's are'} blocked.` : ''}`
-          : `You're in the ${phaseLabel} phase. The canonical Buyer Plan has no executable pre-close task right now. It is ${overview.journey.progress.percent}% complete.`,
+          : `You're in the ${phaseLabel} phase. The Buyer Plan has no executable pre-close task right now. It is ${overview.journey.progress.percent}% complete.`,
         tone: overview.blockers.length ? 'CAUTION' : 'DEFAULT',
         actions: [],
       },
@@ -358,7 +358,7 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
         { id: 'all', label: 'All', message: 'Now show all blocking deadlines', active: !laneFilter },
         ...CLOSING_HOME_LANES.map((lane) => ({ id: lane.key.toLowerCase(), label: lane.label, message: `Only show ${lane.label} deadlines`, active: laneFilter === lane.key })),
       ],
-      id: 'buyer-deadlines-list', title: 'Deadlines and blockers', description: 'From the canonical Buyer Plan.', sections, actions: [],
+      id: 'buyer-deadlines-list', title: 'Deadlines and blockers', description: 'From the Buyer Plan.', sections, actions: [],
     });
   }
   blocks.push(BUYER_PROFESSIONAL_BOUNDARY);
@@ -472,7 +472,7 @@ async function buyerTaskCompleteResult(userId: string, propertyId: string, messa
       status: 'NOT_APPLICABLE', reasonCode: 'NO_OPEN_BUYER_TASKS',
       blocks: [{
         type: 'SUMMARY', id: 'buyer-task-complete-empty', title: 'No open Buyer Plan task is available to complete',
-        body: 'No pending, in-progress, or blocked task is recorded for this purchase. Ask will not create a completion without a canonical task.',
+        body: 'No pending, in-progress, or blocked task is recorded for this purchase. Ask will not create a completion without a task.',
         tone: 'DEFAULT', actions: [],
       }],
       suggestions: [],
@@ -531,7 +531,7 @@ async function buyerTaskCompleteResult(userId: string, propertyId: string, messa
       confirmationId: `buyer-task-complete-${matched.id}-${confirmationVersion}`,
       version: confirmationVersion,
       title: 'Mark this Buyer Plan task complete?',
-      description: 'This records completion in the canonical Buyer Plan and updates closing readiness.',
+      description: 'This records completion in the Buyer Plan and updates closing readiness.',
       fields: [
         { label: 'Task', value: matched.title },
         { label: 'Current status', value: matched.status.toLowerCase().replace(/_/g, ' ') },
@@ -602,7 +602,7 @@ async function buyerTaskCreateResult(userId: string, propertyId: string, message
       confirmationId: `buyer-task-create-${propertyId}-${confirmationVersion}`,
       version: confirmationVersion,
       title: 'Add this closing checklist item?',
-      description: 'This adds one pending task to this purchase’s canonical Buyer Plan.',
+      description: 'This adds one pending task to this purchase’s Buyer Plan.',
       fields: [
         { label: 'Task', value: title },
         { label: 'Due', value: dueAt ?? 'Not scheduled' },
@@ -693,7 +693,7 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
     blocks: [{ type: 'SUMMARY', id: 'buyer-task-update-review', title: `Review this ${actionLabel}`, body: 'No shared Buyer Plan record has changed yet.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `buyer-task-update-${matched.id}-1`, version: 1, title: `${actionLabel.charAt(0).toUpperCase()}${actionLabel.slice(1)} ${matched.title}?`,
-      description: 'This command writes through the canonical Buyer Plan and preserves closing readiness.',
+      description: 'This command writes through the Buyer Plan and preserves closing readiness.',
       // B04 fix: RESCHEDULE previously showed only the new date, with no
       // current-value disclosure at all, and an unconditional
       // editableFields: [] -- weaker than MAINTENANCE_TASK_UPDATE's own
@@ -732,14 +732,14 @@ async function buyerMoveStatusResult(userId: string, propertyId: string): Promis
     title: moveTasks.length ? `${completed} of ${moveTasks.length} move tasks complete` : 'No move tasks are generated yet',
     body: moveTasks.length
       ? `${open.length} move task${open.length === 1 ? '' : 's'} still open for this purchase.`
-      : 'Moving Concierge has not generated move tasks for this purchase yet. Generated tasks appear directly in the canonical Buyer Plan.',
+      : 'Moving Concierge has not generated move tasks for this purchase yet. Generated tasks appear directly in the Buyer Plan.',
     tone: open.length ? 'CAUTION' : 'DEFAULT',
     actions: [],
   }];
   if (open.length) {
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'buyer-move-status-tasks', title: 'Open move tasks',
-      description: 'From the canonical Buyer Plan, filtered to move tasks.',
+      description: 'From the Buyer Plan, filtered to move tasks.',
       sections: [{ id: 'move-tasks', title: 'Move', count: open.length, items: open.slice(0, 10).map((task) => ({
         id: task.id, title: task.title, description: moveOwner ? task.description : null,
         meta: [task.priority === 'NOW' ? 'Now' : task.priority, task.dueAt ? `Due ${humanDate(task.dueAt)}` : null].filter((value): value is string => Boolean(value)),
@@ -1322,7 +1322,7 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
     confirmation: {
       confirmationId: `buyer-finding-disposition-${matched.id}-${confirmationVersion}`, version: confirmationVersion,
       title: `Classify this finding as ${dispositionLabel}?`,
-      description: 'This updates the canonical finding disposition and its linked Buyer Plan task.',
+      description: 'This updates the finding disposition and its linked Buyer Plan task.',
       fields: [
         { label: 'Finding', value: matched.title },
         { label: 'New disposition', value: dispositionLabel },

@@ -75,9 +75,9 @@ export async function editInspectionFindingResolveConfirmation(
     confirmationId: `inspection-finding-${finding.id}-${nextVersion}`, version: nextVersion, title: 'Resolve this finding?', description: isOwner && finding.inspectorDescription ? finding.inspectorDescription : findingLabel(finding, false),
     fields: [{ label: 'System', value: finding.homeSystem }, { label: 'Severity', value: String(finding.severity).toLowerCase() }, { label: 'Action', value: 'resolve' }],
     editableFields: inspectionResolutionEditableFields(resolution), confirmLabel: 'Resolve finding',
-    consentText: 'I reviewed this inspection finding and authorize updating its canonical disposition.', expiresAt: expiresAt.toISOString(),
+    consentText: 'I reviewed this inspection finding and authorize updating its disposition.', expiresAt: expiresAt.toISOString(),
   };
-  const reviewBlock = { type: 'SUMMARY' as const, id: 'inspection-finding-review', title: 'Review resolve action', body: 'Resolving records how this finding was handled on the canonical inspection record.', tone: 'CAUTION' as const, actions: [] };
+  const reviewBlock = { type: 'SUMMARY' as const, id: 'inspection-finding-review', title: 'Review resolve action', body: 'Resolving records how this finding was handled on the inspection record.', tone: 'CAUTION' as const, actions: [] };
   const editWrite = await prisma.askExecution.updateMany({
     where: { id: execution.id, status: 'NEEDS_CONFIRMATION', parametersJson: { path: ['confirmationVersion'], equals: input.confirmationVersion } },
     data: {
@@ -130,9 +130,9 @@ export async function editRecallMatchResolveConfirmation(
     confirmationId: `recall-match-${match.id}-${nextVersion}`, version: nextVersion, title: 'Resolve this recall match?', description: match.recall.title,
     fields: [{ label: 'Recall', value: match.recall.title }, { label: 'Severity', value: String(match.recall.severity).toLowerCase() }, { label: 'Action', value: 'resolve' }],
     editableFields: recallResolutionEditableFields(resolution), confirmLabel: 'Resolve match',
-    consentText: 'I reviewed this recall match and authorize updating its canonical disposition.', expiresAt: expiresAt.toISOString(),
+    consentText: 'I reviewed this recall match and authorize updating its disposition.', expiresAt: expiresAt.toISOString(),
   };
-  const reviewBlock = { type: 'SUMMARY' as const, id: 'recall-match-review', title: 'Review resolve action', body: 'Resolving records how this recall was handled on the canonical recall match.', tone: 'CAUTION' as const, actions: [] };
+  const reviewBlock = { type: 'SUMMARY' as const, id: 'recall-match-review', title: 'Review resolve action', body: 'Resolving records how this recall was handled on the recall match.', tone: 'CAUTION' as const, actions: [] };
   const editWrite = await prisma.askExecution.updateMany({
     where: { id: execution.id, status: 'NEEDS_CONFIRMATION', parametersJson: { path: ['confirmationVersion'], equals: input.confirmationVersion } },
     data: {
@@ -183,7 +183,7 @@ async function confirmClaimFile(ctx: ConfirmCapabilityContext): Promise<ConfirmC
       generateChecklist: true,
     });
     artifactType = 'CLAIM'; artifactId = claim.id;
-    result = { status: 'COMPLETED', reasonCode: 'CLAIM_DRAFT_CREATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-created-${claim.id}`, title: 'Draft claim created', status: 'COMPLETED', description: 'The canonical draft claim, checklist, timeline event, and linked Operational Work were created. Nothing was submitted to an insurer or warranty provider.', details: [{ label: 'Claim', value: claim.title }, { label: 'Status', value: String(claim.status).toLowerCase() }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: 'CLAIM_DRAFT_CREATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-created-${claim.id}`, title: 'Draft claim created', status: 'COMPLETED', description: 'The draft claim, checklist, timeline event, and linked Operational Work were created. Nothing was submitted to an insurer or warranty provider.', details: [{ label: 'Claim', value: claim.title }, { label: 'Status', value: String(claim.status).toLowerCase() }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
     // P05 fix: previously never called any reconciliation mechanism -- a
     // durable receipt existed, but the incidents/claims list the homeowner
     // may have been viewing (INCIDENT_CONTINUATION) had no read-retry path
@@ -227,7 +227,7 @@ async function confirmClaimTransition(ctx: ConfirmCapabilityContext): Promise<Co
       throw Object.assign(new Error(`This claim cannot be submitted yet. Finish its checklist first${items.length ? `: ${items.join('; ')}` : ''}${countOnly}. Nothing was changed.`), { code: 'CLAIM_SUBMIT_BLOCKED' });
     }
     artifactType = 'CLAIM'; artifactId = claim.id;
-    result = { status: 'COMPLETED', reasonCode: 'CLAIM_STATUS_UPDATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-updated-${claim.id}`, title: 'Claim status updated', status: 'COMPLETED', description: 'The canonical claim lifecycle and linked Operational Work/outcome reconciliation were updated through the Claims service.', details: [{ label: 'Claim', value: updated.title }, { label: 'Status', value: String(updated.status).toLowerCase().replace(/_/g, ' ') }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: 'CLAIM_STATUS_UPDATED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `claim-updated-${claim.id}`, title: 'Claim status updated', status: 'COMPLETED', description: 'The claim lifecycle and linked Operational Work/outcome reconciliation were updated through the Claims service.', details: [{ label: 'Claim', value: updated.title }, { label: 'Status', value: String(updated.status).toLowerCase().replace(/_/g, ' ') }], actions: [receiptFollowUpAction('CLAIMS')] }], suggestions: [] };
     // P05 fix: see confirmClaimFile's identical fix above -- same missing
     // reconciliation mechanism, same INCIDENT_CONTINUATION sibling.
     const claimTransitionRefresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
@@ -279,7 +279,7 @@ async function confirmInspectionFindingBatch(ctx: ConfirmCapabilityContext): Pro
     status: 'COMPLETED', reasonCode: 'INSPECTION_FINDING_BATCH_UPDATED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: 'inspection-finding-batch-updated', title: `${done.length} inspection finding${done.length === 1 ? '' : 's'} updated`, status: 'COMPLETED',
-      description: 'Accepted findings are routed through canonical Operational Work. Dismissed findings are closed without work.',
+      description: 'Accepted findings are routed through Operational Work. Dismissed findings are closed without work.',
       details: [...done.map((entry) => ({ label: entry.title.slice(0, 120), value: doneLabel(entry) })), ...notDone.map((entry) => ({ label: entry.title.slice(0, 120), value: 'Not changed' }))].slice(0, 12),
       actions: [],
     }, ...(notDone.length ? [{
@@ -326,14 +326,14 @@ async function confirmInspectionFindingUpdate(ctx: ConfirmCapabilityContext): Pr
     }
     artifactType = 'INSPECTION_FINDING'; artifactId = finding.id;
     const findingReasonCode = action === 'ACCEPT' ? 'INSPECTION_FINDING_ACCEPTED' : action === 'DISMISS' ? 'INSPECTION_FINDING_DISMISSED' : 'INSPECTION_FINDING_RESOLVED';
-    result = { status: 'COMPLETED', reasonCode: findingReasonCode, blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inspection-finding-updated-${finding.id}`, title: 'Inspection finding updated', status: 'COMPLETED', description: action === 'ACCEPT' ? 'The finding is now routed through canonical Operational Work and its appropriate execution workflow.' : 'The canonical finding and any linked work reconciliation were updated.', details: [{ label: 'System', value: finding.homeSystem }, { label: 'Action', value: String(action).toLowerCase() }], actions: [receiptFollowUpAction('INSPECTION_FINDINGS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: findingReasonCode, blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inspection-finding-updated-${finding.id}`, title: 'Inspection finding updated', status: 'COMPLETED', description: action === 'ACCEPT' ? 'The finding is now routed through Operational Work and its appropriate execution workflow.' : 'The finding and any linked work reconciliation were updated.', details: [{ label: 'System', value: finding.homeSystem }, { label: 'Action', value: String(action).toLowerCase() }], actions: [receiptFollowUpAction('INSPECTION_FINDINGS')] }], suggestions: [] };
     // IW-FRESH-003 fix: previously called no reconciliation mechanism at
     // all -- see ASK_MUTATION_IMPACT_MAP's INSPECTION_FINDING_UPDATE entry.
     const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'BOUNDARY', id: `inspection-finding-refresh-failed-${finding.id}`, severity: 'CAUTION', title: 'Saved; list could not refresh',
-        body: 'This update was saved to the canonical inspection record. The findings list you were viewing could not refresh automatically -- ask "Show remaining inspection findings" to see its current state.',
+        body: 'This update was saved to the inspection record. The findings list you were viewing could not refresh automatically -- ask "Show remaining inspection findings" to see its current state.',
         suggestions: ['Show remaining inspection findings'],
       });
     }
@@ -397,7 +397,7 @@ async function confirmRecallMatchUpdate(ctx: ConfirmCapabilityContext): Promise<
     status: 'COMPLETED', reasonCode: matchReasonCode,
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `recall-match-updated-${match.id}`, title: 'Recall match updated', status: 'COMPLETED',
-      description: action === 'CONFIRM' ? 'The canonical recall match now reflects a confirmed product identity.' : action === 'DISMISS' ? 'The canonical recall match and any linked maintenance task were updated.' : 'The canonical recall match now records how this recall was handled.',
+      description: action === 'CONFIRM' ? 'The recall match now reflects a confirmed product identity.' : action === 'DISMISS' ? 'The recall match and any linked maintenance task were updated.' : 'The recall match now records how this recall was handled.',
       details: [{ label: 'Recall', value: match.recall.title }, { label: 'Action', value: String(action).toLowerCase() }, ...(journeyNote ? [{ label: 'Guided journey', value: journeyNote }] : [])],
       actions: [receiptFollowUpAction('RECALLS')],
     }], suggestions: [],
@@ -407,7 +407,7 @@ async function confirmRecallMatchUpdate(ctx: ConfirmCapabilityContext): Promise<
   if (refresh.attemptedAndFailed) {
     result.blocks.push({
       type: 'BOUNDARY', id: `recall-match-refresh-failed-${match.id}`, severity: 'CAUTION', title: 'Saved; list could not refresh',
-      body: 'This update was saved to the canonical recall match. The recall matches list you were viewing could not refresh automatically -- ask "Show my open recall matches" to see its current state.',
+      body: 'This update was saved to the recall match. The recall matches list you were viewing could not refresh automatically -- ask "Show my open recall matches" to see its current state.',
       suggestions: ['Show my open recall matches'],
     });
   }
@@ -626,7 +626,7 @@ async function confirmHomeDeadlineMonitor(ctx: ConfirmCapabilityContext): Promis
     const property = await prisma.property.findUnique({ where: { id: execution.propertyId }, select: { timezone: true } });
     await upsertNotificationPreference(userId, { propertyId: execution.propertyId!, category: deadlineCategory, channel: 'EMAIL', enabled: true, cadence: 'IMMEDIATE', timezone: property?.timezone ?? 'UTC' });
     const maintenanceSource = candidate.data.sourceType === 'MAINTENANCE';
-    result = { status: 'COMPLETED', reasonCode: maintenanceSource ? 'MAINTENANCE_MONITOR_ACTIVE' : 'HOME_DEADLINE_MONITOR_ACTIVE', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `home-deadline-${task.id}`, title: maintenanceSource ? 'Maintenance reminders are active' : 'Expiration reminder is active', status: 'COMPLETED', description: maintenanceSource ? 'The existing canonical task now has governed in-app and email delivery preferences; no duplicate task was created.' : 'A canonical dated obligation now drives governed in-app and email reminders.', details: [{ label: 'Reminder', value: task.title }, { label: 'Due', value: candidate.data.dueDate }, { label: maintenanceSource ? 'Reminder window' : 'Lead time', value: maintenanceSource ? 'Within 7 days of due date' : `${candidate.data.leadDays} days` }, { label: 'Channel', value: 'In-app plus email' }], actions: [] }], confirmation: null, suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: maintenanceSource ? 'MAINTENANCE_MONITOR_ACTIVE' : 'HOME_DEADLINE_MONITOR_ACTIVE', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `home-deadline-${task.id}`, title: maintenanceSource ? 'Maintenance reminders are active' : 'Expiration reminder is active', status: 'COMPLETED', description: maintenanceSource ? 'The existing task now has in-app and email delivery preferences; no duplicate task was created.' : 'A dated obligation now drives in-app and email reminders.', details: [{ label: 'Reminder', value: task.title }, { label: 'Due', value: candidate.data.dueDate }, { label: maintenanceSource ? 'Reminder window' : 'Lead time', value: maintenanceSource ? 'Within 7 days of due date' : `${candidate.data.leadDays} days` }, { label: 'Channel', value: 'In-app plus email' }], actions: [] }], confirmation: null, suggestions: [] };
     artifactType = command.artifactType;
     artifactId = task.id;
     // IW-FRESH-003 fix: previously called no reconciliation mechanism at

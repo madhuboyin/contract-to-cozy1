@@ -73,7 +73,7 @@ export function capitalTimelineBlock(
   };
   return {
     type: 'TIMELINE', id: 'capital-timeline-table', title: 'Upcoming capital windows', actions: [],
-    description: `Windows and ranges come from the canonical Home Capital Timeline; they are not failure dates or vendor quotes. Each sits at the start of its window.${totalCount > upcoming.length ? ` Showing the ${upcoming.length} soonest of ${totalCount} windows.` : ''}`,
+    description: `Windows and ranges come from the Home Capital Timeline; they are not failure dates or vendor quotes. Each sits at the start of its window.${totalCount > upcoming.length ? ` Showing the ${upcoming.length} soonest of ${totalCount} windows.` : ''}`,
     items: upcoming.map((item) => ({
       id: item.id,
       label: item.inventoryItem?.name ?? words(item.category),
@@ -332,20 +332,20 @@ async function propertyTaxAppealReadinessResult(userId: string, propertyId: stri
   const context = await evaluateFeatureContext(propertyId, userId, { featureKey: 'TAX_APPEAL', operationKey: 'RUN_ANALYSIS' });
   const requirement = context.requirements[0];
   const captureRequests = access.role !== HouseholdRole.VIEWER && requirement
-    ? [askCaptureRequest(requirement, context.contextVersion, 'Saved to the canonical property-tax and Property Context records', null)] : [];
+    ? [askCaptureRequest(requirement, context.contextVersion, 'Saved to the property-tax and Property Context records', null)] : [];
   const readiness: any = await propertyTaxAppealReadinessService.evaluate(propertyId, userId, ground);
   if (readiness.status === 'NOT_COVERED') return {
     status: 'READY_WITH_LIMITATIONS', reasonCode: 'PROPERTY_TAX_RULE_COVERAGE_UNAVAILABLE', contextVersion: context.contextVersion, captureRequests,
     blocks: [{
       type: 'SUMMARY', id: 'tax-readiness-not-covered', title: 'Appeal readiness is not available for this property yet',
-      body: `${readiness.reason ?? 'Ask cannot determine filing readiness without an active reviewed jurisdiction rule.'} Cozy must match a reviewed official assessment and activate the jurisdiction rules; this is not a homeowner setup step. For now, verify the current assessed value, appeal deadline, eligibility, evidence standard, and required form with the local assessor or tax office.`,
+      body: `${readiness.reason ?? 'Cozy does not have the appeal rules for this location yet.'} There is nothing for you to set up. For now, check the current assessed value, appeal deadline, eligibility, what evidence is accepted, and which form to use with the local assessor or tax office.`,
       tone: 'CAUTION', actions: [],
     }, { type: 'BOUNDARY', id: 'tax-coverage-boundary', title: 'Verify with the official authority', body: readiness.professionalBoundary, severity: 'INFO', suggestions: [] }], suggestions: [],
   };
   const atStake = readiness.taxAtStake;
   const blocks: AskPresentationBlock[] = [{
-    type: 'SUMMARY', id: 'tax-readiness-summary', title: readiness.status === 'READY' ? `${readiness.ground?.label ?? ground}: preparation requirements are present` : readiness.status === 'NO_SUPPORTED_GROUND' ? 'The current evidence does not support this reviewed ground' : `${readiness.gaps.length} readiness gap${readiness.gaps.length === 1 ? '' : 's'} remain`,
-    body: `${readiness.reason ?? ''}${atStake ? ` The sourced planning range for annual tax at stake is ${money(atStake.low)}–${money(atStake.high)}.` : ''} Readiness does not predict appeal success.`,
+    type: 'SUMMARY', id: 'tax-readiness-summary', title: readiness.status === 'READY' ? `${readiness.ground?.label ?? ground}: you have what this appeal needs` : readiness.status === 'NO_SUPPORTED_GROUND' ? 'What is recorded does not support an appeal on this basis' : `${readiness.gaps.length} ${readiness.gaps.length === 1 ? 'thing is' : 'things are'} still needed for an appeal`,
+    body: `${readiness.reason ?? ''}${atStake ? ` The yearly tax at stake is roughly ${money(atStake.low)}–${money(atStake.high)}.` : ''} Being ready does not mean an appeal will succeed.`,
     tone: readiness.status === 'READY' ? 'DEFAULT' : 'CAUTION',
     actions: access.role !== HouseholdRole.VIEWER ? [{
       id: APPEAL_COMMAND_ACTION_IDS.START, label: 'Start an appeal case', interactionType: 'START_WORKFLOW' as const, message: APPEAL_COMMAND_MESSAGES.START,
@@ -374,12 +374,12 @@ async function propertyTaxAppealReadinessResult(userId: string, propertyId: stri
       operationId: 'PROPERTY_TAX_COMPARABLE_COMMAND' as const, style: 'QUIET' as const,
     }] : [],
   }];
-  if (readiness.canonical) blocks.push({ type: 'TABLE', id: 'tax-canonical-facts', title: 'Canonical tax facts used', description: 'Unknown facts remain unknown and are never treated as zero.', columns: [{ key: 'fact', label: 'Fact' }, { key: 'value', label: 'Recorded value' }], rows: [
+  if (readiness.canonical) blocks.push({ type: 'TABLE', id: 'tax-canonical-facts', title: 'Tax facts used', description: 'Anything not confirmed is shown that way, never as zero.', columns: [{ key: 'fact', label: 'Fact' }, { key: 'value', label: 'Recorded value' }], rows: [
     ['Tax year', readiness.canonical.taxYear], ['Classification', readiness.canonical.classification], ['Assessed value', readiness.canonical.totalAssessedValue == null ? null : money(readiness.canonical.totalAssessedValue)], ['Taxable value', readiness.canonical.taxableValue == null ? null : money(readiness.canonical.taxableValue)], ['Effective tax rate', readiness.canonical.effectiveTaxRate == null ? null : `${(readiness.canonical.effectiveTaxRate * 100).toFixed(3)}%`],
   ].map(([fact, value], index) => ({ id: `tax-fact-${index}`, values: { fact: String(fact), value: value == null ? 'Not confirmed' : String(value) } })), actions: [] });
   // Plan layout (FRD Appendix C.9): numbered cards; open gaps read as the urgent group, confirmed evidence as the calm one.
-  blocks.push({ type: 'GROUPED_LIST', filters: [], id: 'tax-readiness-gaps', title: readiness.gaps.length ? 'What is still needed' : 'Evidence package', description: `Estimated preparation effort: ${String(readiness.effort).toLowerCase()}.`, sections: [{ id: 'gaps', title: readiness.gaps.length ? 'Readiness gaps' : 'Confirmed evidence', count: readiness.gaps.length || readiness.evidence.length, items: readiness.gaps.length ? readiness.gaps.map((gap: string, index: number) => ({ id: `tax-gap-${index}`, title: gap, description: null, meta: ['Still needed'], status: 'OPEN', href: null, tone: 'CAUTION' as const, countLabel: String(index + 1) })) : readiness.evidence.map((evidence: any, index: number) => ({ id: evidence.id, title: evidence.title, description: evidence.description ?? null, meta: ['Confirmed', String(evidence.type).toLowerCase().replace(/_/g, ' ')], status: 'CONFIRMED', href: null, countLabel: String(index + 1) })) }], actions: [] });
-  if (readiness.evidence.length || readiness.ruleProfile) blocks.push({ type: 'EVIDENCE', id: 'tax-readiness-evidence', title: 'Rule and evidence provenance', items: [{ label: readiness.ruleProfile?.title ?? 'Reviewed appeal rule', source: readiness.ruleProfile ? `Rule ${readiness.ruleProfile.version}` : 'Property Tax Center', observedAt: readiness.ruleProfile?.reviewedAt?.toISOString?.() ?? readiness.ruleProfile?.reviewedAt ?? readiness.evaluatedAt }, ...readiness.evidence.slice(0, 15).map((evidence: any) => ({ label: evidence.title, source: evidence.sourceUrl ? 'Sourced appeal evidence' : 'Vault-supported appeal evidence', observedAt: evidence.confirmedAt }))] });
+  blocks.push({ type: 'GROUPED_LIST', filters: [], id: 'tax-readiness-gaps', title: readiness.gaps.length ? 'What is still needed' : 'Evidence package', description: `Estimated preparation effort: ${String(readiness.effort).toLowerCase()}.`, sections: [{ id: 'gaps', title: readiness.gaps.length ? 'To do' : 'Confirmed evidence', count: readiness.gaps.length || readiness.evidence.length, items: readiness.gaps.length ? readiness.gaps.map((gap: string, index: number) => ({ id: `tax-gap-${index}`, title: gap, description: null, meta: ['Still needed'], status: 'OPEN', href: null, tone: 'CAUTION' as const, countLabel: String(index + 1) })) : readiness.evidence.map((evidence: any, index: number) => ({ id: evidence.id, title: evidence.title, description: evidence.description ?? null, meta: ['Confirmed', String(evidence.type).toLowerCase().replace(/_/g, ' ')], status: 'CONFIRMED', href: null, countLabel: String(index + 1) })) }], actions: [] });
+  if (readiness.evidence.length || readiness.ruleProfile) blocks.push({ type: 'EVIDENCE', id: 'tax-readiness-evidence', title: 'Rules and evidence used', items: [{ label: readiness.ruleProfile?.title ?? 'Reviewed appeal rule', source: readiness.ruleProfile ? `Rule ${readiness.ruleProfile.version}` : 'Property Tax Center', observedAt: readiness.ruleProfile?.reviewedAt?.toISOString?.() ?? readiness.ruleProfile?.reviewedAt ?? readiness.evaluatedAt }, ...readiness.evidence.slice(0, 15).map((evidence: any) => ({ label: evidence.title, source: evidence.sourceUrl ? 'From a linked source' : 'From your Home Records', observedAt: evidence.confirmedAt }))] });
   blocks.push(...await propertyTaxAppealCaseBlocks(userId, propertyId, access.role !== HouseholdRole.VIEWER));
   blocks.push(...await propertyTaxActionBlocks(userId, propertyId, access.role !== HouseholdRole.VIEWER) as AskPresentationBlock[]);
   blocks.push({ type: 'BOUNDARY', id: 'tax-readiness-boundary', title: 'Preparation support—not tax, appraisal, or legal advice', body: readiness.professionalBoundary, severity: 'INFO', suggestions: [] });
@@ -496,7 +496,7 @@ async function renovationPermitReadinessResult(propertyId: string, message: stri
   const items: any[] = readiness.items ?? [];
   const blockers = items.filter((item) => item.isBlocking && item.status !== 'SATISFIED');
   const open = items.filter((item) => item.status !== 'SATISFIED');
-  const blocks: AskPresentationBlock[] = [{ type: 'SUMMARY', id: 'renovation-readiness-summary', title: summary.state === 'READY' ? `${selected.name} is recorded as ready to start` : summary.state === 'NOT_EVALUATED' ? `${selected.name} needs a current readiness evaluation` : `${blockers.length} blocking item${blockers.length === 1 ? '' : 's'} remain for ${selected.name}`, body: `Stage: ${renovationLifecycleLabel(selected.lifecycle)}. ${summary.disclaimer ?? 'This organizes canonical project records and does not establish legal compliance.'} Permit Tracker: ${permitSummary.activePermits} active permit${permitSummary.activePermits === 1 ? '' : 's'}, ${permitSummary.finaledPermits} finaled, and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'}.`, tone: summary.state === 'READY' && permitSummary.openFlags === 0 ? 'DEFAULT' : 'CAUTION',
+  const blocks: AskPresentationBlock[] = [{ type: 'SUMMARY', id: 'renovation-readiness-summary', title: summary.state === 'READY' ? `${selected.name} is recorded as ready to start` : summary.state === 'NOT_EVALUATED' ? `${selected.name} needs a current readiness evaluation` : `${blockers.length} blocking item${blockers.length === 1 ? '' : 's'} remain for ${selected.name}`, body: `Stage: ${renovationLifecycleLabel(selected.lifecycle)}. ${summary.disclaimer ?? 'This organizes project records and does not establish legal compliance.'} Permit Tracker: ${permitSummary.activePermits} active permit${permitSummary.activePermits === 1 ? '' : 's'}, ${permitSummary.finaledPermits} finaled, and ${permitSummary.openFlags} unresolved flag${permitSummary.openFlags === 1 ? '' : 's'}.`, tone: summary.state === 'READY' && permitSummary.openFlags === 0 ? 'DEFAULT' : 'CAUTION',
     // FRD v1.324: re-evaluating readiness is a contributor's step on the case.
     actions: canStart ? [{
       id: READINESS_COMMAND_ACTIONS.REFRESH, label: summary.state === 'NOT_EVALUATED' ? 'Run the readiness check' : 'Refresh readiness', interactionType: 'START_WORKFLOW' as const,
@@ -532,7 +532,7 @@ async function renovationPermitReadinessResult(propertyId: string, message: stri
     };
     const blockingItems = blockers.slice(0, 20).map((item) => renovationItem(item, true));
     const otherItems = open.filter((item) => !item.isBlocking).slice(0, 20).map((item) => renovationItem(item, false));
-    blocks.push({ type: 'GROUPED_LIST', filters: [], id: 'renovation-readiness-items', title: 'Readiness checklist', description: 'Blocking state is owned by the canonical renovation scope, requirement, compliance, quote, schedule, and evidence records.', sections: [
+    blocks.push({ type: 'GROUPED_LIST', filters: [], id: 'renovation-readiness-items', title: 'Readiness checklist', description: 'Blocking state is owned by the renovation scope, requirement, compliance, quote, schedule, and evidence records.', sections: [
       { id: 'blocking', title: 'Blocking', caption: 'These stop the work from starting until they are satisfied or acknowledged.', count: blockers.length, items: blockingItems },
       // Only the non-blocking group is collapsed (initialVisibleCount, local expand/collapse): blocking items always show in full. The count above
       // the delivered items is unchanged and is NOT resolved by this: at most 20 items are delivered per group, so "Show more" never reaches the rest.
@@ -686,7 +686,7 @@ async function majorEventEntryResult(userId: string, propertyId: string, message
             : event === 'MOVING' ? 'organize home records and prepare for moving'
               : message;
   const result = await capabilityResult(userId, propertyId, goal);
-  result.blocks.unshift({ type: 'SUMMARY', id: 'major-event-entry', title: MAJOR_EVENT_TITLES[event], body: 'Start with the governed tools below. They reuse the selected home’s verified records and keep material decisions in their owning workflows; nothing has been started or shared automatically.', tone: 'DEFAULT', actions: [] });
+  result.blocks.unshift({ type: 'SUMMARY', id: 'major-event-entry', title: MAJOR_EVENT_TITLES[event], body: 'Start with the tools below. They reuse the selected home’s verified records and keep material decisions in their owning workflows; nothing has been started or shared automatically.', tone: 'DEFAULT', actions: [] });
   result.blocks.push({ type: 'BOUNDARY', id: 'major-event-boundary', title: 'A guided entry point—not a complete professional checklist', body: 'Legal, tax, insurance, accessibility, safety, transaction, permit, and disclosure requirements can vary. Verify material obligations with the appropriate authority or qualified professional.', severity: 'INFO', suggestions: [] });
   return { ...result, reasonCode: `MAJOR_EVENT_${event}`, suggestions: [] };
 }

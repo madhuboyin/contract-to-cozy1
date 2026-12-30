@@ -59,7 +59,7 @@ async function confirmBuyerTaskComplete(ctx: ConfirmCapabilityContext): Promise<
       status: 'COMPLETED', reasonCode: 'BUYER_TASK_COMPLETED', contextVersion: buyerTaskVersion(updated),
       blocks: [{
         type: 'WORKFLOW_PROGRESS', id: `buyer-task-completed-${updated.id}`, title: 'Buyer Plan task completed', status: 'COMPLETED',
-        description: 'Completion is recorded in this purchase’s canonical Buyer Plan and closing readiness is updated.',
+        description: 'Completion is recorded in this purchase’s Buyer Plan and closing readiness is updated.',
         details: [
           { label: 'Task', value: updated.title },
           { label: 'Completion method', value: 'User attestation' },
@@ -80,7 +80,7 @@ async function confirmBuyerTaskComplete(ctx: ConfirmCapabilityContext): Promise<
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `buyer-task-list-refresh-failed-${updated.id}`, title: 'Saved; list could not refresh',
-        body: 'This completion was saved to the canonical Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
+        body: 'This completion was saved to the Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -121,7 +121,7 @@ async function confirmBuyerTaskCreate(ctx: ConfirmCapabilityContext): Promise<Co
       status: 'COMPLETED', reasonCode: 'BUYER_TASK_CREATED', contextVersion: buyerTaskVersion(created),
       blocks: [{
         type: 'WORKFLOW_PROGRESS', id: `buyer-task-created-${created.id}`, title: 'Closing checklist item added', status: 'COMPLETED',
-        description: 'The task is recorded in this purchase’s canonical Buyer Plan.',
+        description: 'The task is recorded in this purchase’s Buyer Plan.',
         details: [
           { label: 'Task', value: created.title },
           { label: 'Due', value: created.dueAt ? humanDate(created.dueAt) ?? 'Not scheduled' : 'Not scheduled' },
@@ -139,7 +139,7 @@ async function confirmBuyerTaskCreate(ctx: ConfirmCapabilityContext): Promise<Co
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `buyer-task-create-refresh-failed-${created.id}`, title: 'Saved; list could not refresh',
-        body: 'This task was saved to the canonical Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
+        body: 'This task was saved to the Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -179,7 +179,7 @@ async function confirmBuyerTaskUpdate(ctx: ConfirmCapabilityContext): Promise<Co
       status: 'COMPLETED', reasonCode: 'BUYER_TASK_UPDATED', contextVersion: buyerTaskVersion(updated),
       blocks: [{
         type: 'WORKFLOW_PROGRESS', id: `buyer-task-updated-${updated.id}`, title: 'Buyer Plan task updated', status: 'COMPLETED',
-        description: 'The change is recorded in this purchase’s canonical Buyer Plan.',
+        description: 'The change is recorded in this purchase’s Buyer Plan.',
         details: [
           { label: 'Task', value: updated.title },
           ...(dueAt ? [{ label: 'New due date', value: dueAt }] : []),
@@ -204,7 +204,7 @@ async function confirmBuyerTaskUpdate(ctx: ConfirmCapabilityContext): Promise<Co
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `buyer-task-list-refresh-failed-${updated.id}`, title: 'Saved; list could not refresh',
-        body: 'This change was saved to the canonical Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
+        body: 'This change was saved to the Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -267,7 +267,7 @@ async function confirmBuyerFindingDisposition(ctx: ConfirmCapabilityContext): Pr
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `buyer-finding-disposition-refresh-failed-${finding.id}`, title: 'Saved; list could not refresh',
-        body: 'This classification was saved to the canonical record. The findings list you were viewing could not refresh automatically -- ask "Which inspection findings still need a decision?" to see its current state.',
+        body: 'This classification was saved to the record. The findings list you were viewing could not refresh automatically -- ask "Which inspection findings still need a decision?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -369,7 +369,7 @@ async function confirmBuyerLifecycleUpdate(ctx: ConfirmCapabilityContext): Promi
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `buyer-lifecycle-refresh-failed-${artifactId}`, title: 'Saved; list could not refresh',
-        body: 'This change was saved to the canonical Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
+        body: 'This change was saved to the Buyer Plan. The list you were viewing could not refresh automatically -- ask "What should I do next for this purchase?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -426,7 +426,7 @@ export async function editBuyerTaskUpdateConfirmation(
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const newConfirmation = {
     confirmationId: `buyer-task-update-${task.id}-${nextVersion}`, version: nextVersion, title: `Reschedule ${task.title}?`,
-    description: 'This command writes through the canonical Buyer Plan and preserves closing readiness.',
+    description: 'This command writes through the Buyer Plan and preserves closing readiness.',
     fields: [
       { label: 'Task', value: task.title }, { label: 'Action', value: 'reschedule' },
       { label: 'Current due date', value: task.dueAt ? (humanDate(task.dueAt) ?? 'Not scheduled') : 'Not scheduled' },

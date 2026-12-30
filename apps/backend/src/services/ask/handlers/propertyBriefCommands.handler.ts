@@ -116,7 +116,7 @@ registerCapabilityHandler('property-brief.command', async (envelope) => {
 async function confirmPropertyBriefCommand(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
   const { execution, parameters, userId } = ctx; const propertyId = execution.propertyId;
   const command = parameters.propertyBriefCommand as { actionId: string; briefId?: string; shareId?: string; input?: Record<string, unknown> };
-  let artifactId = command.briefId ?? propertyId; let artifactType = 'PROPERTY_BRIEF'; let title = 'Property Brief updated'; let description = 'The canonical Property Brief records now reflect this change.'; const actions: Array<{ id: string; label: string; interactionType?: 'START_WORKFLOW'; message?: string; operationId?: string; href?: string; style: 'PRIMARY' | 'SECONDARY' }> = [showBriefs];
+  let artifactId = command.briefId ?? propertyId; let artifactType = 'PROPERTY_BRIEF'; let title = 'Property Brief updated'; let description = 'The Property Brief records now reflect this change.'; const actions: Array<{ id: string; label: string; interactionType?: 'START_WORKFLOW'; message?: string; operationId?: string; href?: string; style: 'PRIMARY' | 'SECONDARY' }> = [showBriefs];
   if (command.actionId === PROPERTY_BRIEF_ACTION_IDS.PREPARE) {
     const input = createPropertyBriefSchema.parse(command.input); const access = await ensurePropertyAccess(userId, propertyId);
     const brief = await createPropertyBrief({ propertyId, userId, role: access.role, purpose: input.purpose, title: input.title, selectedSections: input.selectedSections, documentIds: input.documentIds }); artifactId = brief.id; title = 'Property Brief prepared'; description = 'The frozen snapshot is saved and has not been shared.';

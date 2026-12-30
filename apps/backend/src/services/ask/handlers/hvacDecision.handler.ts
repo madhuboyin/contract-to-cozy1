@@ -739,7 +739,7 @@ export function specialistProjectionBlocks(
       blocks.push({
         type: 'EVIDENCE', id: 'hvac-specialist-evidence', title: 'Recommendation basis and freshness',
         items: [{
-          label: 'Canonical HVAC recommendation',
+          label: 'HVAC recommendation',
           source: `Decision Platform engine ${projection.recommendationEngineVersion}`,
           observedAt: projection.recommendationGeneratedAt,
         }],
@@ -754,7 +754,7 @@ export function specialistProjectionBlocks(
     blocks.push({
       type: 'SUMMARY', id: 'hvac-specialist-needs-input', tone: 'CAUTION',
       title: `The HVAC Specialist needs more information for ${headline}`,
-      body: 'Reply in Ask with the requested fact. The same canonical run will continue.',
+      body: 'Reply in Ask with the requested fact. The same run will continue.',
       actions: [],
     });
     if (projection.outstanding.length) {
@@ -775,7 +775,7 @@ export function specialistProjectionBlocks(
     blocks.push({
       type: 'LIMITATION', id: 'hvac-specialist-abstained', severity: 'CAUTION',
       title: `The HVAC Specialist did not reach a recommendation for ${headline}`,
-      body: `The bounded review stopped without a verdict${projection.abstentionReason ? ` (${projection.abstentionReason.replace(/_/g, ' ').toLowerCase()})` : ''}. The canonical decision thread is unchanged.`,
+      body: `The bounded review stopped without a verdict${projection.abstentionReason ? ` (${projection.abstentionReason.replace(/_/g, ' ').toLowerCase()})` : ''}. The decision thread is unchanged.`,
     });
   } else {
     blocks.push({
@@ -819,7 +819,7 @@ export async function hvacSpecialistEngageResult(
       blocks: [{
         type: 'SUMMARY', id: 'hvac-specialist-feed-unavailable', tone: 'CAUTION',
         title: 'Home Actions are temporarily unavailable',
-        body: 'Ask could not load the governed action feed needed to engage the HVAC Specialist. It will not substitute a raw recommendation.',
+        body: 'Ask could not load the action feed needed to engage the HVAC Specialist. It will not substitute a raw recommendation.',
         actions: [],
       }],
       suggestions: [],
@@ -1000,7 +1000,7 @@ export async function hvacSpecialistEngageResult(
         blocks: [{
           type: 'LIMITATION', id: 'hvac-specialist-disabled', severity: 'INFO',
           title: 'The HVAC Specialist is not available right now',
-          body: 'The bounded HVAC Specialist is currently turned off. The canonical repair-or-replace decision is still available from Home Actions or by starting a decision here.',
+          body: 'The bounded HVAC Specialist is currently turned off. The repair-or-replace decision is still available from Home Actions or by starting a decision here.',
         }],
         suggestions: [],
       };

@@ -137,14 +137,14 @@ async function recallMatchUpdateResult(userId: string, propertyId: string, messa
         ? "Confirming records that this match's product identity applies to the recorded item."
         : action === 'DISMISS'
           ? 'Dismissing marks this match not applicable and closes any linked maintenance task.'
-          : 'Resolving records how this recall was handled on the canonical recall match.',
+          : 'Resolving records how this recall was handled on the recall match.',
       tone: 'CAUTION', actions: [],
     }],
     confirmation: {
       confirmationId: `recall-match-${selected.id}-1`, version: 1, title: `${actionLabel} this recall match?`, description: selected.title,
       fields: [{ label: 'Recall', value: selected.recall.title }, { label: 'Severity', value: String(selected.recall.severity).toLowerCase() }, { label: 'Action', value: action.toLowerCase() }],
       editableFields: action === 'RESOLVE' ? recallResolutionEditableFields(RECALL_RESOLUTION_DEFAULT) : [],
-      confirmLabel: `${actionLabel} match`, consentText: 'I reviewed this recall match and authorize updating its canonical disposition.',
+      confirmLabel: `${actionLabel} match`, consentText: 'I reviewed this recall match and authorize updating its disposition.',
       expiresAt: expiresAt.toISOString(),
     },
     suggestions: [],

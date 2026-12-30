@@ -765,3 +765,15 @@ The answers themselves were fixed on the server (FRD 1.636). In the app:
 - **"Was due"** for a day that has gone by, on the home card and in lists.
 
 Not in this round: internal wording, the empty upgrade drafts, cut-off filters and dates, long introductions, plainer idea names and their grouping. Not yet seen on a phone; needs the server deployed and a new build.
+
+### All 62 Explore questions: second round (2026-12-30)
+
+Server wording and the upgrade list are in FRD 1.637. In the app only (the website's Explore is unchanged):
+
+- **Plain names** (`plainIdeas.ts`): "Check a contractor's quote", not "Service Price Radar". The server's name still finds it in a search, what it asks is unchanged, and an idea the app doesn't know keeps the server's name and place.
+- **Where things are:** coverage, warranties and policies are under Protect your home; appliance condition and failure risk under Maintain; sell/keep/rent and break-even under Compare and decide. Three ideas that opened the same thing as another are folded into it.
+- **Back** returns to where the page was left.
+- **Long introductions** to a list start as two lines with More; a screen reader hears all of it.
+- **Filters** open at the start, and move only if the one in use would be out of sight. A row too long for two lines starts with its date. "2026-12-24" reads Dec 24, 2026, "medium confidence" starts with a capital, and a heading with nothing under it is left out.
+
+Not yet seen on a phone.

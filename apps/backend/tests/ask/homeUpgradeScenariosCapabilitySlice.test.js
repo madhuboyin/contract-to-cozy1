@@ -204,14 +204,18 @@ test('one option, or five and more, for a system stay in the list', () => {
 test('several systems each get their own strip in the page\'s order and all systems stay in the unified planner', () => {
   const wh = { id: 'wh', componentType: 'WATER_HEATER', label: 'Water heater' };
   const roof = { id: 'roof', componentType: 'ROOF', label: 'Roof' };
+  const impacts = [impact('UPFRONT_COST', { valueNumeric: 500 })];
   const rows = [
-    scenario('w1', { componentId: 'wh', component: wh }), scenario('w2', { componentId: 'wh', component: wh }),
-    scenario('r1', { componentId: 'roof', component: roof, updatedAt: '2026-09-20T12:00:00.000Z' }), scenario('r2', { componentId: 'roof', component: roof, updatedAt: '2026-09-20T12:00:00.000Z' }),
+    scenario('w1', { impacts, componentId: 'wh', component: wh }), scenario('w2', { componentId: 'wh', component: wh }),
+    scenario('r1', { impacts, componentId: 'roof', component: roof, updatedAt: '2026-09-20T12:00:00.000Z' }), scenario('r2', { componentId: 'roof', component: roof, updatedAt: '2026-09-20T12:00:00.000Z' }),
     ...['a', 'b', 'c', 'd', 'e'].map((id) => scenario(`h${id}`, { componentId: 'hv', component: { id: 'hv', componentType: 'HVAC', label: 'HVAC' } })),
   ];
   const result = homeUpgradeScenariosFromView(rows, 'p1', NOW);
   assert.deepEqual(result.blocks.map((block) => block.id), ['home-upgrade-summary', 'home-upgrade-options-roof', 'home-upgrade-options-wh', 'home-upgrade-options', 'home-upgrade-boundary']);
   assert.deepEqual(result.blocks.find((block) => block.id === 'home-upgrade-options').sections.map((section) => section.title), ['Roof', 'Water heater', 'HVAC']);
+  // With no figures on any option there is nothing to compare, so no strip.
+  const none = homeUpgradeScenariosFromView(rows.map((row) => ({ ...row, impacts: [] })), 'p1', NOW);
+  assert.deepEqual(none.blocks.map((block) => block.id), ['home-upgrade-summary', 'home-upgrade-options', 'home-upgrade-boundary']);
 });
 
 test('the real handler keeps a strip answer through the answer checker with answer relevance on', async () => {

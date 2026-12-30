@@ -71,7 +71,7 @@ async function quoteComparisonCreateResult(propertyId: string, message: string):
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'QUOTE_COMPARISON_CONFIRMATION_REQUIRED', contextVersion, parameters: { quoteWorkspace: input, quoteWorkspaceContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'quote-workspace-review', title: 'Review this comparison workspace', body: 'No workspace or quote has been created yet.', tone: 'DEFAULT', actions: [] }],
-    confirmation: { confirmationId: `quote-workspace-${propertyId}-1`, version: 1, title: 'Create this quote comparison?', description: 'This creates one canonical draft workspace; it does not select a provider or accept a quote.', fields: [{ label: 'Service', value: serviceCategory.toLowerCase().replace(/_/g, ' ') }, { label: 'Scope', value: input.scopeSummary }], editableFields: [], confirmLabel: 'Create workspace', consentText: 'I authorize creating this draft comparison workspace for the selected home.', expiresAt: expiresAt.toISOString() }, suggestions: [],
+    confirmation: { confirmationId: `quote-workspace-${propertyId}-1`, version: 1, title: 'Create this quote comparison?', description: 'This creates one draft workspace; it does not select a provider or accept a quote.', fields: [{ label: 'Service', value: serviceCategory.toLowerCase().replace(/_/g, ' ') }, { label: 'Scope', value: input.scopeSummary }], editableFields: [], confirmLabel: 'Create workspace', consentText: 'I authorize creating this draft comparison workspace for the selected home.', expiresAt: expiresAt.toISOString() }, suggestions: [],
   };
 }
 
@@ -144,7 +144,7 @@ export function quoteReviewComparison(
   const ready = new Set(comparability.eligibleQuoteIds);
   return {
     type: 'COMPARISON', id: 'quote-review-table', title: 'Recorded proposals',
-    description: `Ask preserves the canonical readiness state and does not select a provider.${active.some((quote) => quote.providerLicenseNumber?.trim()) ? QUOTE_LICENSE_NOTE : ''}${rejected ? ` ${rejected} rejected ${rejected === 1 ? 'quote is' : 'quotes are'} not shown here.` : ''}`,
+    description: `Ask preserves the readiness state and does not select a provider.${active.some((quote) => quote.providerLicenseNumber?.trim()) ? QUOTE_LICENSE_NOTE : ''}${rejected ? ` ${rejected} rejected ${rejected === 1 ? 'quote is' : 'quotes are'} not shown here.` : ''}`,
     options: active.map((quote) => {
       const amount = amountOf(quote);
       const leading = quote.id === lowestId;
@@ -287,7 +287,7 @@ async function quoteComparisonReviewResult(propertyId: string, canChange = false
   const strip = quoteReviewComparison(quotes, comparability);
   if (strip) blocks.push(strip);
   else if (quotes.length) blocks.push({
-    type: 'TABLE', id: 'quote-review-table', title: 'Recorded proposals', description: `Ask preserves the canonical readiness state and does not select a provider.${quotes.some((quote) => quote.providerLicenseNumber?.trim()) ? QUOTE_LICENSE_NOTE : ''}`,
+    type: 'TABLE', id: 'quote-review-table', title: 'Recorded proposals', description: `Ask preserves the readiness state and does not select a provider.${quotes.some((quote) => quote.providerLicenseNumber?.trim()) ? QUOTE_LICENSE_NOTE : ''}`,
     columns: [{ key: 'vendor', label: 'Provider' }, { key: 'amount', label: 'Price' }, { key: 'readiness', label: 'Readiness' }, { key: 'scope', label: 'Scope' }, { key: 'license', label: 'Licence' }],
     rows: quotes.map((quote) => ({ id: quote.id, values: { vendor: quote.vendorName, amount: `${quote.currency ?? 'USD'} ${Number(quote.quoteAmount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`, readiness: comparisonReady.has(quote.id) ? 'Comparison ready' : String(quote.readinessStage ?? 'Needs review').toLowerCase().replace(/_/g, ' '), scope: quote.scopeSummary ?? quote.serviceLabelRaw ?? 'Scope not confirmed', license: quoteLicenseLabel(quote) } })), actions: [],
   });

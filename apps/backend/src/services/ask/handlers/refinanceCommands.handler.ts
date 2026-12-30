@@ -65,7 +65,7 @@ function capture(kind: RefinanceFormKind, version: string, currentAnswer: Record
   return { requirementId: `refinance-${kind.toLowerCase()}-inputs`, captureKey: REFINANCE_CAPTURE_KEYS[kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title,
     question: kind === 'ADD_COMPARISON' ? 'Enter the figures exactly as shown on two reviewed Loan Estimates.' : 'Review the values before continuing.',
     helpText: kind === 'ADD_COMPARISON' ? 'The comparison does not select a lender or transmit information. Nothing is saved until you confirm.' : 'Nothing changes until you confirm.',
-    inputSchema: { type: 'GROUP', fields: fieldsFor(kind, links) } as AskCaptureRequest['inputSchema'], currentAnswer, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Saved to the canonical refinance records after confirmation', confirmationText: null, expectedContextVersion: version,
+    inputSchema: { type: 'GROUP', fields: fieldsFor(kind, links) } as AskCaptureRequest['inputSchema'], currentAnswer, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Saved to the refinance records after confirmation', confirmationText: null, expectedContextVersion: version,
     // Browser permission requires a direct gesture. Keep alert settings together
     // as a form so Ask can register this device without leaving the conversation.
     ...(kind === 'ALERT_SETTINGS' ? { presentation: 'FORM' as const } : {}) };
@@ -155,7 +155,7 @@ export async function refinanceCommandResult(userId: string, propertyId: string,
   return { status: 'NEEDS_CONFIRMATION', reasonCode: 'REFINANCE_COMMAND_CONFIRMATION_REQUIRED', contextVersion: version,
     parameters: { refinanceCommand: { kind, entityId, message }, refinanceForm: supplied ?? null, refinanceContextVersion: version, confirmationVersion: 1, confirmationExpiresAt: expiresAt },
     blocks: [summary(title, 'Nothing changes until you confirm.')], captureRequests: formKind ? [capture(formKind, version, supplied!, decisionLinks)] : [],
-    confirmation: { confirmationId: `refinance-${sha({ kind, entityId, supplied, message }).slice(0, 16)}`, version: 1, title, description: kind === 'ADD_COMPARISON' ? 'This stores the reviewed figures and compares disclosed metrics without choosing or contacting a lender.' : 'The canonical refinance record will be updated only after confirmation.', fields: kind === 'RECORD_DECISION' ? decisionConfirmationFields(supplied!, decisionLinks, currentDecision) : [], editableFields: [], confirmLabel: kind === 'DELETE_COMPARISON' ? 'Delete permanently' : 'Confirm', consentText: 'I reviewed these refinance details and authorize this change.', expiresAt }, suggestions: [] };
+    confirmation: { confirmationId: `refinance-${sha({ kind, entityId, supplied, message }).slice(0, 16)}`, version: 1, title, description: kind === 'ADD_COMPARISON' ? 'This stores the reviewed figures and compares disclosed metrics without choosing or contacting a lender.' : 'The refinance record will be updated only after confirmation.', fields: kind === 'RECORD_DECISION' ? decisionConfirmationFields(supplied!, decisionLinks, currentDecision) : [], editableFields: [], confirmLabel: kind === 'DELETE_COMPARISON' ? 'Delete permanently' : 'Confirm', consentText: 'I reviewed these refinance details and authorize this change.', expiresAt }, suggestions: [] };
 }
 
 registerCapabilityHandler('refinance.command', async (envelope) => {
@@ -212,7 +212,7 @@ async function confirmRefinanceCommandUnchecked(ctx: ConfirmCapabilityContext): 
     const context = await getFinancialContextDecisions(execution.propertyId, userId, 'REFINANCE_RADAR');
     await radar.runScenario(execution.propertyId, { targetRate: edit.targetRatePct, targetTerm: edit.targetTerm ?? RefinanceScenarioTerm.THIRTY_YEAR, ...(edit.closingCostAmount != null ? { closingCostAmount: edit.closingCostAmount } : {}), borrowerCreditBand: edit.borrowerCreditBand, objective: edit.objective, saveScenario: true, propertyContextVersion: context.contextVersion }); title = 'Refinance scenario saved';
   }
-  const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'REFINANCE_COMMAND_COMPLETED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `refinance-command-${execution.id}`, title, status: 'COMPLETED', description: 'The canonical refinance record now reflects this confirmed change.', details: [], actions: [back] }], suggestions: [] };
+  const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'REFINANCE_COMMAND_COMPLETED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `refinance-command-${execution.id}`, title, status: 'COMPLETED', description: 'The refinance record now reflects this confirmed change.', details: [], actions: [back] }], suggestions: [] };
   const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters); if (refresh.attemptedAndFailed) result.blocks.push({ type: 'LIMITATION', id: 'refinance-command-refresh-failed', severity: 'CAUTION', title: 'Saved; view could not refresh', body: 'The change was saved. Ask for your refinance outlook again to see the current state.' });
   return { result, artifactType: 'REFINANCE_SCENARIO', artifactId: command.entityId ?? execution.propertyId, refreshedExecutions: refresh.refreshedExecutions };
 }

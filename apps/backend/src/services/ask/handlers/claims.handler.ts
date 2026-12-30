@@ -106,7 +106,7 @@ export async function claimFileResult(propertyId: string, message: string, suppl
     if (explicitTitle) currentAnswer.title = explicitTitle;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'CLAIM_TYPE_REQUIRED',
-      blocks: [{ type: 'SUMMARY', id: 'claim-type-required', title: 'Describe the incident before filing', body: 'Ask will create only a draft canonical claim after you identify the incident type and confirm. It will not submit anything to an insurer.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'claim-type-required', title: 'Describe the incident before filing', body: 'Ask will create only a draft claim after you identify the incident type and confirm. It will not submit anything to an insurer.', tone: 'CAUTION', actions: [] }],
       captureRequests: [{
         requirementId: `claim-file-${createHash('sha256').update(message).digest('hex').slice(0, 20)}`,
         captureKey: 'CLAIM_FILE_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
@@ -149,7 +149,7 @@ async function claimTransitionResult(propertyId: string, message: string, launch
   };
   if (!isValidClaimTransition(selected.status as ClaimStatus, nextStatus)) return {
     status: 'BLOCKED', reasonCode: 'CLAIM_TRANSITION_NOT_ALLOWED',
-    blocks: [{ type: 'BOUNDARY', id: 'claim-transition-boundary', title: 'That claim status change is not allowed', severity: 'INFO', body: `The canonical claim lifecycle does not allow ${String(selected.status).toLowerCase().replace(/_/g, ' ')} → ${nextStatus.toLowerCase().replace(/_/g, ' ')}. No record was changed.`, suggestions: ['Review the claim and choose its next valid lifecycle step.'] }],
+    blocks: [{ type: 'BOUNDARY', id: 'claim-transition-boundary', title: 'That claim status change is not allowed', severity: 'INFO', body: `The claim lifecycle does not allow ${String(selected.status).toLowerCase().replace(/_/g, ' ')} → ${nextStatus.toLowerCase().replace(/_/g, ' ')}. No record was changed.`, suggestions: ['Review the claim and choose its next valid lifecycle step.'] }],
     suggestions: [],
   };
   const contextVersion = createHash('sha256').update(`${selected.id}:${selected.status}:${selected.updatedAt.toISOString()}`).digest('hex');
@@ -157,7 +157,7 @@ async function claimTransitionResult(propertyId: string, message: string, launch
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'CLAIM_TRANSITION_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { claimId: selected.id, claimTitle: selected.title, claimFromStatus: selected.status, claimToStatus: nextStatus, claimContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'claim-transition-review', title: 'Review the claim status change', body: 'The canonical Claims service will enforce the legal lifecycle and reconcile the linked Operational Work Item and outcome.', tone: ['APPROVED', 'DENIED', 'CLOSED'].includes(nextStatus) ? 'CAUTION' : 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'claim-transition-review', title: 'Review the claim status change', body: 'The Claims service will enforce the legal lifecycle and reconcile the linked Operational Work Item and outcome.', tone: ['APPROVED', 'DENIED', 'CLOSED'].includes(nextStatus) ? 'CAUTION' : 'DEFAULT', actions: [] }],
     confirmation: { confirmationId: `claim-transition-${selected.id}-1`, version: 1, title: `Change ${selected.title} to ${nextStatus.toLowerCase().replace(/_/g, ' ')}?`, description: 'This changes the shared claim record and its downstream work/outcome reconciliation.', fields: [{ label: 'Current status', value: String(selected.status).toLowerCase().replace(/_/g, ' ') }, { label: 'New status', value: nextStatus.toLowerCase().replace(/_/g, ' ') }], editableFields: [], confirmLabel: 'Change claim status', consentText: 'I confirm this status reflects the provider or claim process and authorize updating the shared record.', expiresAt: expiresAt.toISOString() }, suggestions: [],
   };
 }
@@ -485,8 +485,8 @@ async function incidentClaimStatusResult(
       {
         type: 'EVIDENCE', id: 'incident-claim-evidence', title: 'Record freshness',
         items: [
-          ...activeIncidents.concat(resolvedIncidents).slice(0, 10).map((incident) => ({ label: incident.title, source: 'Canonical Incident record', observedAt: incident.openedAt.toISOString() })),
-          ...activeClaims.concat(closedClaims).slice(0, 10).map((claim) => ({ label: claim.title, source: claim.sourceType ? `Canonical Claim record · ${humanizeEnum(claim.sourceType)}` : 'Canonical Claim record', observedAt: (claim.openedAt ?? claim.incidentAt)?.toISOString() ?? new Date(0).toISOString() })),
+          ...activeIncidents.concat(resolvedIncidents).slice(0, 10).map((incident) => ({ label: incident.title, source: 'Incident record', observedAt: incident.openedAt.toISOString() })),
+          ...activeClaims.concat(closedClaims).slice(0, 10).map((claim) => ({ label: claim.title, source: claim.sourceType ? `Claim record · ${humanizeEnum(claim.sourceType)}` : 'Claim record', observedAt: (claim.openedAt ?? claim.incidentAt)?.toISOString() ?? new Date(0).toISOString() })),
         ],
       },
       claimsAllowed ? CLAIM_STATUS_BOUNDARY : INCIDENT_ONLY_BOUNDARY,

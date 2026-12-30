@@ -505,7 +505,7 @@ async function confirmWorkItemCommand(ctx: ConfirmCapabilityContext): Promise<Co
         assertUserWorkItemTransition(item, status, disposition ?? undefined);
         await transitionWorkItem({ workItemId: item.id, to: status, disposition: disposition ?? undefined, actorType: 'USER', actorUserId: userId, idempotencyKey: `ask:${execution.id}:work-status` });
         title = `Status changed to ${STATUS_LABELS[status]}`;
-        description = 'The governed work record and its history were updated.';
+        description = 'The work record and its history were updated.';
       } else if (kind === 'SNOOZE') {
         if (!('snoozedUntil' in change) || (change.snoozedUntil !== null && typeof change.snoozedUntil !== 'string')) throw stale('The snooze to apply is invalid.');
         await snoozeWorkItem({ workItemId: item.id, snoozedUntil: change.snoozedUntil ? new Date(change.snoozedUntil as string) : null, actorUserId: userId, idempotencyKey: crypto.randomUUID() });

@@ -279,10 +279,10 @@ async function homeEventRadarFeedResult(userId: string, propertyId: string, mess
     type: 'GROUPED_LIST',
     filters: radarFeedFilterChips(filters, availableFamilies),
     id: 'home-event-radar-feed',
-    title: 'Home Event Radar feed',
+    title: 'Events near your home',
     // IW-PRES-015 / IW-PRES-022 (FRD v1.92): the feed is a card deck; Save is a right swipe and Dismiss a left swipe.
     presentation: { pattern: 'DECK', swipeRightActionId: 'radar-save', swipeLeftActionId: 'radar-dismiss' },
-    description: `This is the canonical Home Event Radar feed, grouped by source.${filters.includeDismissed ? '' : ' Dismissed events are hidden.'}`,
+    description: `Grouped by where each came from.${filters.includeDismissed ? '' : ' Dismissed events are hidden.'}`,
     // Sections keep the feed's own order (lifecycle, then priority), so the first item of the first section is the top-ranked event.
     sections: items.length ? [...grouped.entries()].map(([family, sectionItems]) => ({
       id: `radar-${family}`,

@@ -1,3 +1,5 @@
+import { Intro } from './Intro';
+import { readable } from '../readable';
 import { Children, useEffect, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { dueWord } from '../due';
@@ -220,7 +222,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       {chips.length ? (
         <View style={styles.chips}>
           {chips.map(chip => (
-            <Text key={chip.label} style={[styles.chip, { color: toneColor(theme, chip.tone), backgroundColor: theme.surface }]}>{chip.label}</Text>
+            <Text key={chip.label} style={[styles.chip, { color: toneColor(theme, chip.tone), backgroundColor: theme.surface }]}>{readable(chip.label)}</Text>
           ))}
         </View>
       ) : null}
@@ -325,10 +327,16 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
   );
 }
 
+/** About two lines of a row, at the usual text size. */
+const CUT = 70;
+const isDated = (detail: string) => /\b(?:due|overdue|expire[sd]?|renews?|ends?|until)\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d/i.test(detail);
+
 /** A row's facts, with the timing in its tone's color. */
 function Details({ item, near, lines }: { item: GroupedListItem; near?: string[]; lines?: number }) {
   const theme = useTheme();
-  const details = rowDetails(item, near);
+  const said = rowDetails(item, near);
+  // A line that will be cut short starts with the date: that is what the row is read for.
+  const details = lines && said.join(' · ').length > CUT ? [...said.filter(isDated), ...said.filter(d => !isDated(d))] : said;
   if (!details.length) return null;
   const toned = item.timingLabel && item.tone && item.tone !== 'DEFAULT' ? item.timingLabel : null;
   return (
@@ -616,10 +624,14 @@ function FocusedActionBlock({ block, said = [], ...props }: { block: Block<'GROU
   );
 }
 
-/** A strip of filters opens at the one in use, which may be past the edge. */
+/** A strip of filters opens at its start, and moves only as far as it must for the one in use to be seen. */
 function useActiveInView() {
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const show = (event: LayoutChangeEvent) => strip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 80), animated: false });
+  const { width } = useWindowDimensions();
+  const show = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    const past = layout.x + layout.width + 16 - width;
+    if (past > 0) strip.current?.scrollTo({ x: past + 24, animated: false });
+  };
   return [strip, show] as const;
 }
 
@@ -647,7 +659,9 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const instant = filtersHere(block);
   const [picked, setPicked] = useState<InstantFilter>('all');
   const view = instant ? picked : 'all';
-  const visible = later.length ? later : view === 'all' ? block.sections : block.sections.filter(s => s.id === view);
+  // A heading with nothing under it is left out, unless there is nothing at all.
+  const filled = block.sections.filter(s => s.count > 0 || s.items.length || s.caption);
+  const visible = later.length ? later : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
   const firstUp = lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
   return (
     <View style={styles.list}>
@@ -678,7 +692,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         </View>
         {/* One section is the list: its name reads as the heading's own second line. */}
         {single && !repeats && !rooms && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
-        {about ? <Text style={[styles.small, { color: theme.muted }]}>{about}</Text> : null}
+        {about ? <Intro text={about} /> : null}
         {view === 'all' ? null : (
           <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>
             {instant![view] ? (heldBy(block, view) < instant![view] ? `Showing the first ${heldBy(block, view)} of ${instant![view]}.` : `Showing ${instant![view]} of ${instant!.all}.`) : view === 'overdue' ? 'Nothing in this list is overdue.' : 'Nothing in this list is due in the next 30 days.'} Your next question still covers the full list.
@@ -897,7 +911,7 @@ export function MetricRowBlock({ block }: { block: Block<'METRIC_ROW'> } & Block
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       <View style={styles.metrics}>
         {block.metrics.map((metric, i) => (
           <View key={metric.label} accessible accessibilityLabel={[metric.label, metric.value, metric.detail].filter(Boolean).join(', ')}
@@ -939,7 +953,7 @@ export function CapabilityListBlock({ block, ...props }: { block: Block<'CAPABIL
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       {block.capabilities.map(capability => {
         const notReady = capability.readiness !== 'READY' && capability.readiness !== 'AVAILABLE';
         const note = notReady ? [capability.readinessLabel, capability.readinessReasons[0]].filter(Boolean).join(' · ') : null;
@@ -1110,7 +1124,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       <View>
         {rows.map((row, i) => {
           const value = amount && row.values[amount.key];
@@ -1119,7 +1133,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
           return (
             <View key={row.id} style={[styles.tableRow, i ? { borderColor: theme.border } : styles.firstRow]}>
               <View style={styles.tableHead}>
-                <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{row.values[lead.key] || '—'}</Text>
+                <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{row.values[lead.key] ? readable(row.values[lead.key]) : '—'}</Text>
                 {amount && value ? (
                   <View accessible accessibilityLabel={`${amount.label}: ${value}`} style={styles.amount}>
                     <Text style={[styles.amountText, { color: theme.text }]}>{value}</Text>
@@ -1134,7 +1148,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
                 </View>
               ) : null}
               {sentence && row.values[sentence] ? <Text style={[styles.small, { color: theme.muted }]}>{row.values[sentence]}</Text> : null}
-              {!sentence && shown.length ? <View style={styles.facts}>{shown.map(c => <Fact key={c.key} theme={theme} label={c.label} value={row.values[c.key]} />)}</View> : null}
+              {!sentence && shown.length ? <View style={styles.facts}>{shown.map(c => <Fact key={c.key} theme={theme} label={c.label} value={readable(row.values[c.key])} />)}</View> : null}
             </View>
           );
         })}
@@ -1164,7 +1178,7 @@ export function TimelineBlock({ block, ...props }: { block: Block<'TIMELINE'> } 
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       {block.items.map(item => {
         const details = [item.date ? formatRecordedDate(item.date, item.datePrecision) : null, item.category?.label, item.status].filter(Boolean);
         return (
@@ -1228,7 +1242,7 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
       </View>
       {block.chips.length ? (
         <View style={styles.chips}>
-          {block.chips.map(chip => <Text key={chip.label} style={[styles.chip, { backgroundColor: theme.subtle, color: theme.text }]}>{chip.label}</Text>)}
+          {block.chips.map(chip => <Text key={chip.label} style={[styles.chip, { backgroundColor: theme.subtle, color: theme.text }]}>{readable(chip.label)}</Text>)}
         </View>
       ) : null}
       {more && quiet.length ? (
@@ -1427,7 +1441,7 @@ export function ProgressBlock({ block, ...props }: { block: Block<'PROGRESS'> } 
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+      {block.description ? <Intro text={block.description} /> : null}
       <View accessible accessibilityRole="progressbar" accessibilityLabel={`${percent}%, ${block.basis}`}
         accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.gapSmall}>
         <Text style={[styles.metricValue, { color: theme.text }]}>{percent}%</Text>

@@ -125,7 +125,7 @@ export async function homeDeadlineMonitorResult(userId: string, propertyId: stri
         status: 'NEEDS_CONTEXT', reasonCode: 'MAINTENANCE_MONITOR_DUE_DATE_REQUIRED', contextVersion,
         parameters: { maintenanceWorkflowVersion: contextVersion },
         blocks: [{ type: 'SUMMARY', id: 'maintenance-monitor-date', title: `Add a due date for ${matchedTask.title}`, body: 'The task is recorded but cannot drive a real reminder until it has a future due date. Add it here and Ask will continue to reminder confirmation.', tone: 'DEFAULT', actions: [] }],
-        captureRequests: [{ requirementId: `maintenance-monitor-date-${contextVersion.slice(0, 20)}`, captureKey: 'HOME_DEADLINE_MAINTENANCE_DUE_DATE', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Maintenance due date', question: `When is ${matchedTask.title} due?`, helpText: 'The date is saved to the canonical Maintenance task and reused by Home Actions and reminder workflows.', inputSchema: { type: 'GROUP', fields: [{ key: 'taskId', label: 'Task', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ label: matchedTask.title, value: matchedTask.id }] } }, { key: 'nextDueDate', label: 'Due date', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 10 } }] }, currentAnswer: { taskId: matchedTask.id }, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Saved to the selected Maintenance task', confirmationText: null, expectedContextVersion: contextVersion }],
+        captureRequests: [{ requirementId: `maintenance-monitor-date-${contextVersion.slice(0, 20)}`, captureKey: 'HOME_DEADLINE_MAINTENANCE_DUE_DATE', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Maintenance due date', question: `When is ${matchedTask.title} due?`, helpText: 'The date is saved to the Maintenance task and reused by Home Actions and reminder workflows.', inputSchema: { type: 'GROUP', fields: [{ key: 'taskId', label: 'Task', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ label: matchedTask.title, value: matchedTask.id }] } }, { key: 'nextDueDate', label: 'Due date', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 10 } }] }, currentAnswer: { taskId: matchedTask.id }, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Saved to the selected Maintenance task', confirmationText: null, expectedContextVersion: contextVersion }],
         suggestions: [],
       };
     }
@@ -141,7 +141,7 @@ export async function homeDeadlineMonitorResult(userId: string, propertyId: stri
       status: 'NEEDS_CONFIRMATION', reasonCode: 'MAINTENANCE_MONITOR_CONFIRMATION_REQUIRED', contextVersion: maintenanceTaskVersion(selected),
       parameters: { homeDeadlineMonitor: input, maintenanceTaskVersion: maintenanceTaskVersion(selected), confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
       blocks: [{ type: 'SUMMARY', id: 'maintenance-monitor-review', title: 'Review maintenance reminders', body: 'The existing dated task already drives in-app reminders. Confirming enables scoped email delivery; it does not create a duplicate task.', tone: 'DEFAULT', actions: [] }],
-      confirmation: { confirmationId: `maintenance-monitor-${selected.id}-1`, version: 1, title: `Enable reminders for ${selected.title}?`, description: 'The governed reminder worker checks dated maintenance tasks inside its seven-day horizon.', fields: [{ label: 'Task', value: selected.title }, { label: 'Due', value: humanDate(selected.nextDueDate) ?? input.dueDate }, { label: 'Delivery', value: 'In-app plus email' }, { label: 'Reminder window', value: 'Within 7 days of the due date' }], editableFields: [], confirmLabel: 'Enable reminders', consentText: 'I consent to receive maintenance deadline reminders by email and in the app.', expiresAt: expiresAt.toISOString() }, suggestions: [],
+      confirmation: { confirmationId: `maintenance-monitor-${selected.id}-1`, version: 1, title: `Enable reminders for ${selected.title}?`, description: 'The reminder worker checks dated maintenance tasks inside its seven-day horizon.', fields: [{ label: 'Task', value: selected.title }, { label: 'Due', value: humanDate(selected.nextDueDate) ?? input.dueDate }, { label: 'Delivery', value: 'In-app plus email' }, { label: 'Reminder window', value: 'Within 7 days of the due date' }], editableFields: [], confirmLabel: 'Enable reminders', consentText: 'I consent to receive maintenance deadline reminders by email and in the app.', expiresAt: expiresAt.toISOString() }, suggestions: [],
     };
   }
   // Browser run 2026-12-28 (PM-17): "Monitor my home deadlines" names neither a warranty nor a policy, so neither was read and Ask said nothing was recorded while a
@@ -168,7 +168,7 @@ export async function homeDeadlineMonitorResult(userId: string, propertyId: stri
         requirementId: `home-deadline-expiry-${contextVersion.slice(0, 20)}`,
         captureKey: 'HOME_DEADLINE_EXPIRATION_DATE', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
         title: 'Policy expiration date', question: 'Which policy should be monitored, and when does it expire?',
-        helpText: 'This date is saved to the canonical insurance policy, then reused by Coverage and reminder workflows.',
+        helpText: 'This date is saved to the insurance policy, then reused by Coverage and reminder workflows.',
         inputSchema: { type: 'GROUP', fields: [
           { key: 'policyId', label: 'Policy', required: true, inputSchema: { type: 'SINGLE_SELECT', options: policiesMissingExpiry.map((candidate) => ({ label: `${candidate.carrierName}${candidate.coverageType ? ` — ${candidate.coverageType}` : ''}`, value: candidate.id })) } },
           { key: 'expiryDate', label: 'Expiration date', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 10 } },
@@ -208,7 +208,7 @@ export async function homeDeadlineMonitorResult(userId: string, propertyId: stri
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'HOME_DEADLINE_MONITOR_CONFIRMATION_REQUIRED', parameters: { homeDeadlineMonitor: input, homeDeadlineSourceVersion: homeDeadlineSourceVersion(source), confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'deadline-monitor-review', title: 'Review this expiration reminder', body: 'Ask will create a dated canonical Maintenance obligation so the existing governed reminder worker can notify you.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'deadline-monitor-review', title: 'Review this expiration reminder', body: 'Ask will create a dated Maintenance obligation so the existing reminder worker can notify you.', tone: 'DEFAULT', actions: [] }],
     confirmation: { confirmationId: `home-deadline-${source.id}-1`, version: 1, title: `Monitor this ${warranty ? 'warranty' : 'policy'} expiration?`, description: 'This creates one deduplicated reminder task and enables expiration-deadline email preferences for this home. It does not change maintenance-task email preferences.', fields: [{ label: 'Provider', value: provider }, { label: 'Expires', value: expiry.toISOString().slice(0, 10) }, { label: 'Reminder date', value: input.dueDate }, { label: 'Channel', value: 'In-app plus email' }], editableFields: [], confirmLabel: 'Activate reminder', consentText: 'I consent to receive this expiration-deadline reminder by email and in the app.', expiresAt: expiresAt.toISOString() }, suggestions: [],
   };
 }
@@ -629,8 +629,8 @@ async function operationalWorkUpdateResult(propertyId: string, message: string, 
         ? 'Failed again'
         : null;
   const actionLabel = action === 'VERIFY' ? 'Confirm completion' : action === 'REOPEN' ? 'Still needs attention' : `${action[0]}${action.slice(1).toLowerCase()}`;
-  const reviewBody = action === 'SNOOZE' ? `Reminders will be suppressed until ${humanDate(until)} without changing the work state or due date.` : action === 'DEFER' ? `The work will move to deferred until ${humanDate(until)}.` : action === 'COMPLETE' ? 'The linked canonical maintenance task and Operational Work outcome will be completed together using the observed result shown below.' : action === 'VERIFY' ? 'Your confirmation will verify the reported completion, save the attestation as evidence, and close this action.' : action === 'REOPEN' ? 'The reported completion will be rejected and the action will return to active attention.' : 'The proposed work will become accepted homeowner work.';
-  return { status: 'NEEDS_CONFIRMATION', reasonCode: 'OPERATIONAL_WORK_CONFIRMATION_REQUIRED', contextVersion, parameters: { operationalWorkItemId: selected.id, operationalWorkAction: action, operationalWorkUntil: ['DEFER', 'SNOOZE'].includes(action) ? until.toISOString() : null, operationalWorkObservedResult: observedResult, operationalWorkContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() }, blocks: [{ type: 'SUMMARY', id: 'operational-work-review', title: `Review ${actionLabel.toLowerCase()} action`, body: reviewBody, tone: 'CAUTION', actions: [] }], confirmation: { confirmationId: `operational-work-${selected.id}-1`, version: 1, title: `${actionLabel}: ${selected.title}?`, description: 'Ask will recheck the current work state before applying this governed command.', fields: [{ label: 'Work', value: selected.title }, { label: 'Current state', value: String(selected.state).toLowerCase().replace(/_/g, ' ') }, { label: 'Action', value: actionLabel }, ...(observedResultLabel ? [{ label: 'Observed result', value: observedResultLabel }] : [])], editableFields: [], confirmLabel: actionLabel, consentText: ['COMPLETE', 'VERIFY'].includes(action) ? 'I authorize this update to the shared Operational Work record and confirm the observed result shown above is accurate.' : 'I authorize this update to the shared Operational Work record.', expiresAt: expiresAt.toISOString() }, suggestions: [] };
+  const reviewBody = action === 'SNOOZE' ? `Reminders will be suppressed until ${humanDate(until)} without changing the work state or due date.` : action === 'DEFER' ? `The work will move to deferred until ${humanDate(until)}.` : action === 'COMPLETE' ? 'The linked maintenance task and Operational Work outcome will be completed together using the observed result shown below.' : action === 'VERIFY' ? 'Your confirmation will verify the reported completion, save the attestation as evidence, and close this action.' : action === 'REOPEN' ? 'The reported completion will be rejected and the action will return to active attention.' : 'The proposed work will become accepted homeowner work.';
+  return { status: 'NEEDS_CONFIRMATION', reasonCode: 'OPERATIONAL_WORK_CONFIRMATION_REQUIRED', contextVersion, parameters: { operationalWorkItemId: selected.id, operationalWorkAction: action, operationalWorkUntil: ['DEFER', 'SNOOZE'].includes(action) ? until.toISOString() : null, operationalWorkObservedResult: observedResult, operationalWorkContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() }, blocks: [{ type: 'SUMMARY', id: 'operational-work-review', title: `Review ${actionLabel.toLowerCase()} action`, body: reviewBody, tone: 'CAUTION', actions: [] }], confirmation: { confirmationId: `operational-work-${selected.id}-1`, version: 1, title: `${actionLabel}: ${selected.title}?`, description: 'Ask will recheck the current work state before applying this command.', fields: [{ label: 'Work', value: selected.title }, { label: 'Current state', value: String(selected.state).toLowerCase().replace(/_/g, ' ') }, { label: 'Action', value: actionLabel }, ...(observedResultLabel ? [{ label: 'Observed result', value: observedResultLabel }] : [])], editableFields: [], confirmLabel: actionLabel, consentText: ['COMPLETE', 'VERIFY'].includes(action) ? 'I authorize this update to the shared Operational Work record and confirm the observed result shown above is accurate.' : 'I authorize this update to the shared Operational Work record.', expiresAt: expiresAt.toISOString() }, suggestions: [] };
 }
 
 const HOME_CHANGE_SUMMARY_MAX_ITEMS = 10;
@@ -668,7 +668,7 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
       status: 'UNAVAILABLE', reasonCode: 'HOME_CHANGE_RECONCILIATION_UNAVAILABLE',
       blocks: [{
         type: 'SUMMARY', id: 'home-change-summary-unavailable', title: 'Recent home changes are temporarily unavailable',
-        body: 'Ask could not verify recent change records against the current governed Home Action feed, so it will not show possibly stale or duplicate cards.',
+        body: 'Ask could not verify recent change records against the current Home Action feed, so it will not show possibly stale or duplicate cards.',
         tone: 'CAUTION', actions: [olderHomeHistoryAction],
       }],
       suggestions: [],
@@ -734,7 +734,7 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
       status: 'ANSWERED', reasonCode: 'HOME_CHANGE_SUMMARY_NONE',
       blocks: [{
         type: 'EMPTY_STATE', id: 'home-change-summary-empty', title: 'No current material changes to review',
-        body: 'Recent Operational Work ledger entries no longer map to an active governed Home Action. Ask has left them out rather than presenting expired work or a review control that cannot open.',
+        body: 'Recent Operational Work ledger entries no longer map to an active Home Action. Ask has left them out rather than presenting expired work or a review control that cannot open.',
         actions: [olderHomeHistoryAction],
       }],
       suggestions: [],
@@ -1148,8 +1148,8 @@ async function intelligenceEnvelopeQueryResult(userId: string, propertyId: strin
       blocks: [{
         type: 'EMPTY_STATE',
         id: 'intelligence-envelope-empty',
-        title: 'No registered intelligence yet',
-        body: 'The registered Envelope producers have not created intelligence for this property yet.',
+        title: 'Nothing to show yet',
+        body: 'Cozy has not worked out anything for this home yet.',
         actions: [],
       }],
       suggestions: [],
@@ -1165,8 +1165,8 @@ async function intelligenceEnvelopeQueryResult(userId: string, propertyId: strin
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY',
     id: 'intelligence-envelope-summary',
-    title: scopedToRadarMatch.length ? 'The event you were notified about' : 'Registered home intelligence',
-    body: `${items.length} normalized intelligence item${items.length === 1 ? '' : 's'} from ${new Set(items.map((item) => item.source.sourceModel)).size} registered producer${new Set(items.map((item) => item.source.sourceModel)).size === 1 ? '' : 's'}${scopedToRadarMatch.length ? ' -- scoped to the specific monitored event that triggered this conversation.' : '.'}`,
+    title: scopedToRadarMatch.length ? 'The event you were notified about' : 'Home intelligence',
+    body: scopedToRadarMatch.length ? 'About the event you were notified about.' : `${items.length} ${items.length === 1 ? 'thing' : 'things'} Cozy has worked out about this home from its records.`,
     tone: page.diagnostics.length ? 'CAUTION' : 'DEFAULT',
     actions: [],
   }];
@@ -1187,8 +1187,8 @@ async function intelligenceEnvelopeQueryResult(userId: string, propertyId: strin
     blocks.push({
       type: 'GROUPED_LIST', filters: [],
       id: 'intelligence-envelope-items',
-      title: 'Derived intelligence by domain',
-      description: 'This is a normalized read of registered Envelope producers, not every Home Action or ordinary domain record.',
+      title: 'Home intelligence by area',
+      description: 'What Cozy worked out from your records. Your tasks and records are listed separately.',
       sections,
       collection: collectionDescriptor({ sourceTotal: null, fetchedCount: page.items.length, sections, nextPageAvailable: Boolean(page.nextCursor) }),
       actions: [],
@@ -1198,7 +1198,7 @@ async function intelligenceEnvelopeQueryResult(userId: string, propertyId: strin
       blocks.push({
         type: 'EVIDENCE',
         id: 'intelligence-envelope-evidence',
-        title: 'Producer evidence',
+        title: 'What this is based on',
         items: evidence.map((item) => ({ label: item.label, source: item.source, observedAt: item.observedAt })),
       });
     }
@@ -1207,8 +1207,8 @@ async function intelligenceEnvelopeQueryResult(userId: string, propertyId: strin
     blocks.push({
       type: 'BOUNDARY',
       id: 'intelligence-envelope-partial',
-      title: 'Some registered intelligence was unavailable',
-      body: page.diagnostics.map((diagnostic) => `${diagnostic.producerModel}: ${diagnostic.code}`).join('; '),
+      title: 'Some of this could not be read',
+      body: 'Part of this list is missing right now. Try again shortly.',
       severity: 'INFO',
       suggestions: ['Try the query again'],
     });

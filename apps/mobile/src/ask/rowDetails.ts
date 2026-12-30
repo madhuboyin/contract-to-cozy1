@@ -1,9 +1,10 @@
 import type { GroupedListItem } from './decode';
+import { readable } from './readable';
 
 /** Codes for "nothing to say", and names of our own lists. */
 const NOTHING_NEW = new Set(['unknown', 'ok', 'home item', 'action center']);
 /** Some facts arrive as lower-case codes ("hvac", "urgent priority"). */
-const worded = (fact: string) => (fact === 'hvac' ? 'HVAC' : /^[a-z][a-z ]*$/.test(fact) ? fact[0].toUpperCase() + fact.slice(1) : fact);
+const worded = (fact: string) => (fact === 'hvac' ? 'HVAC' : readable(fact));
 
 /** The short timing and cost labels some lists carry repeat facts in `meta` in other words: say each one once. */
 export function rowDetails(item: GroupedListItem, near: string[] = []): string[] {

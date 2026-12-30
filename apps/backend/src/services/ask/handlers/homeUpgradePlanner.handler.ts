@@ -46,6 +46,8 @@ function upgradeImpactDisplay(scenario: UpgradeScenarioView, impactType: string)
   return impact.valueText ?? null;
 }
 
+const hasFigures = (scenario: UpgradeScenarioView) => (['UPFRONT_COST', 'ANNUAL_SAVINGS', 'PAYBACK_PERIOD'] as const).some((type) => upgradeImpactDisplay(scenario, type) != null);
+
 // IW-PRES-016 (FRD v1.89): a system's two to four saved upgrade options as a comparison strip. The only badge is
 // "Selected", the homeowner's own recorded decision. There is no lowest-cost or fastest-payback badge (the figures
 // are ranges that overlap) and no leading mark. The upfront cost is declared as an amount only when it is a single
@@ -57,6 +59,8 @@ export function homeUpgradeComparison(
   isActiveRun: (scenario: UpgradeScenarioView) => boolean,
 ): Extract<AskPresentationBlock, { type: 'COMPARISON' }> | null {
   if (rows.length < 2 || rows.length > 4) return null;
+  // Nothing to compare until at least one has figures; the list below says so once, with the way to work them out.
+  if (!rows.some(hasFigures)) return null;
   const amountOf = (scenario: UpgradeScenarioView) => {
     const impact = scenario.impacts.find((row) => row.impactType === 'UPFRONT_COST' && !row.isUserSupplied);
     if (!impact || impact.unit !== 'USD' || impact.valueNumeric == null || !Number.isFinite(Number(impact.valueNumeric)) || Number(impact.valueNumeric) < 0) return null;
@@ -140,7 +144,8 @@ export function homeUpgradeScenariosFromView(
     body: [
       ready
         ? `${ready} with results ready${selected ? `, ${selected} selected` : ''}.`
-        : `No options have calculated results yet${selected ? `; ${selected} selected` : ''}.`,
+        : outOfDate ? (selected ? `${selected} selected.` : null)
+        : `None has figures yet${selected ? `; ${selected} selected` : ''}. ${manage.canChange ? 'Open one and choose Calculate to see its cost, yearly savings and payback.' : 'A contributor or owner can calculate them.'}`,
       outOfDate ? `${outOfDate} ${outOfDate === 1 ? 'has' : 'have'} results that are out of date because the home's records changed; ${manage.canChange ? 'use Recalculate on an option to refresh it' : 'a contributor or owner can recalculate them'}.` : null,
     ].filter(Boolean).join(' '),
     tone: outOfDate ? 'CAUTION' : 'DEFAULT',
@@ -162,11 +167,12 @@ export function homeUpgradeScenariosFromView(
     return {
       id: scenario.id, title: scenario.name, description: null,
       meta: [UPGRADE_SCENARIO_TYPE_LABELS[scenario.scenarioType] ?? readableCode(scenario.scenarioType), ...(UPGRADE_DECISION_LABELS[scenario.decisionStatus] ? [UPGRADE_DECISION_LABELS[scenario.decisionStatus]] : []), ...(scenario.isPinned ? ['Pinned'] : [])],
-      attributes: [
+      // Three "Not calculated" lines say less than the row's own status and its Calculate button.
+      ...(hasFigures(scenario) ? { attributes: [
         { label: 'Upfront cost', value: cost ?? 'Not calculated' },
         { label: 'Annual savings', value: savings ? `${savings} / year` : 'Not calculated' },
         { label: 'Payback', value: payback ?? 'Not calculated' },
-      ],
+      ] } : {}),
       status: archived ? 'Archived' : activeRun(scenario) ? 'Calculating' : scenario.status === 'COMPUTED' && scenario.staleAt ? 'Results out of date' : UPGRADE_SCENARIO_STATUS_LABELS[scenario.status] ?? readableCode(scenario.status),
       href: null, entityType: UPGRADE_SCENARIO_ENTITY_TYPE,
       actions: !manage.canChange ? [] : archived

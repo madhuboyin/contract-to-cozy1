@@ -57,7 +57,7 @@ export function propertyCompletenessProgress(
   const metric = (label: string, value: number) => ({ label, value: String(value), tone: value ? 'CAUTION' as const : 'DEFAULT' as const });
   return {
     type: 'PROGRESS', id: 'property-completeness-progress', title: 'Property details completeness',
-    description: 'This score covers governed property facts, not every room, item, document, warranty or timeline record in the broader Living Home Record. Facts that are missing, conflicted or out of date are not counted as known.',
+    description: 'This covers facts about the home itself, not your rooms, items or documents. Missing, conflicting or out-of-date facts are not counted.',
     percent: completeness.completenessPercent,
     basis: `${known} of ${total} applicable facts known across ${completeness.scopes.length} area${completeness.scopes.length === 1 ? '' : 's'}`,
     metrics: [
@@ -295,7 +295,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
 
   const completenessBody = context
     ? percent === 100 && pendingDetailCount === 0
-      ? 'No pending governed property details were identified. The available Property Context is complete and current.'
+      ? 'No pending property details were identified. What is recorded is complete and current.'
       : `${completenessCounts.missing} missing, ${completenessCounts.conflicted} conflicted, and ${completenessCounts.stale} stale detail${pendingDetailCount === 1 ? '' : 's'} were found across ${incompleteScopes.length} area${incompleteScopes.length === 1 ? '' : 's'}. ${captureRequests.length ? 'The highest-priority detail is ready to answer below.' : 'Open the property record to review the affected areas.'}`
     : 'Property Context details are temporarily unavailable, so Ask cannot reliably determine which details are pending.';
   const vagueOverview = !roomFocus && !completenessFocus && !completeRecordFocus;
@@ -329,14 +329,14 @@ async function propertySummaryResult(userId: string, propertyId: string, message
           : 'Select a room to see its items, or add the first item to an empty room.'
         : 'Room details are temporarily unavailable for this home.'
       : completenessFocus
-      ? `${completenessBody} This percentage covers governed property details; the broader Living Home Record also includes rooms, systems and inventory, documents, warranties, household access and home history.`
+      ? `${completenessBody} This percentage covers property details; the broader Living Home Record also includes rooms, systems and inventory, documents, warranties, household access and home history.`
       : completeRecordFocus
       ? 'Choose an area to continue in this conversation. Sections that need review appear first.'
       : statusObservation ?? '',
     ...(completenessFocus ? {
       bullets: [
         { label: 'Property details', body: completenessBody },
-        { label: 'What the score covers', body: 'Governed property facts. Missing, conflicted, or out-of-date facts are not counted as known.' },
+        { label: 'What the score covers', body: 'Property facts. Missing, conflicted, or out-of-date facts are not counted as known.' },
         { label: 'Broader home record', body: 'Rooms, systems and inventory, documents, warranties, household access, and home history are tracked separately.' },
       ],
     } : {}),
@@ -356,7 +356,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
   if ((vagueOverview || completenessFocus) && factRows.length > 0) {
     blocks.push({
       type: 'TABLE', id: 'property-summary-facts', title: 'Home record summary',
-      description: ['Recorded high-level facts from this home’s current canonical record.', vagueOverview ? missingLine : null].filter(Boolean).join(' '),
+      description: ['Recorded high-level facts from this home’s current record.', vagueOverview ? missingLine : null].filter(Boolean).join(' '),
       preferredPresentation: 'TABLE',
       columns: [{ key: 'detail', label: 'Detail' }, { key: 'recordedValue', label: 'Recorded value' }],
       rows: factRows,
@@ -369,7 +369,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
       id, label, message, operationId, interactionType: 'CONVERSATION_CONTINUE' as const, style: 'SECONDARY' as const,
     }];
     const count = (value: number | null, singular: string, plural = `${singular}s`) => value == null ? 'Temporarily unavailable' : `${value} ${value === 1 ? singular : plural}`;
-    const propertyDetails = { id: 'profile', title: 'Property details', description: 'Structure, use, systems, safety and other governed home facts.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: pendingDetailCount > 0 ? `${pendingDetailCount} NEED REVIEW` : percent == null ? null : `${percent}% COMPLETE`, meta: [count(context?.knownFactCount ?? null, 'known fact')], actions: open('review-completeness', 'Review details', 'How complete is my home record?', 'PROPERTY_SUMMARY') };
+    const propertyDetails = { id: 'profile', title: 'Property details', description: 'Structure, use, systems, safety and other home facts.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: pendingDetailCount > 0 ? `${pendingDetailCount} NEED REVIEW` : percent == null ? null : `${percent}% COMPLETE`, meta: [count(context?.knownFactCount ?? null, 'known fact')], actions: open('review-completeness', 'Review details', 'How complete is my home record?', 'PROPERTY_SUMMARY') };
     const documentRecords = { id: 'documents', title: 'Documents', description: 'Reports, receipts, permits and other records visible to you.', entityType: 'PROPERTY_RECORD_SECTION', href: null, status: documents?.needsReviewCount ? `${documents.needsReviewCount} NEED REVIEW` : null, meta: [count(documents?.totalCount ?? null, 'document')], actions: open('view-documents', 'View documents', 'Show my home records', 'DOCUMENT_LOOKUP') };
     const recordItems = [
       ...(documents?.needsReviewCount ? [documentRecords] : []),
@@ -400,7 +400,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
         type: 'GROUPED_LIST', filters: [], id: 'property-rooms', title: 'Rooms',
         description: [
           rooms.count > 50
-            ? 'Showing the first 50 canonical room records. Open Rooms for the full collection.'
+            ? 'Showing the first 50 room records. Open Rooms for the full collection.'
             : 'Select a room to see its items, open maintenance, and saved details without leaving Ask Cozy.',
           rooms.items.length && !anyFloor ? `Floors aren't recorded yet${canManageRooms ? '; open a room to set its floor' : ''}.` : null,
         ].filter(Boolean).join(' '),

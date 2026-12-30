@@ -32,13 +32,13 @@ import { collectionDescriptor } from '../support/collectionDescriptor';
 
 function homeActionEmptyCopy(reason: HomeActionEmptyStateReason | null): { title: string; body: string; tone: 'DEFAULT' | 'POSITIVE' | 'CAUTION' } {
   switch (reason) {
-    case 'DATA_UNAVAILABLE': return { title: 'Home Actions could not confirm what needs attention', body: 'One or more governed action sources are unavailable. An empty feed is not treated as an all-clear.', tone: 'CAUTION' };
-    case 'RECOMMENDATIONS_PAUSED': return { title: 'Personalized Home Actions are paused', body: 'No eligible action is currently surfaced while personalization is paused. Existing home records remain available in their domain workspaces.', tone: 'DEFAULT' };
-    case 'SOURCE_EVALUATION_PENDING': return { title: 'Home Action sources are still being evaluated', body: 'No eligible action is ready yet. Ask will not turn pending source evaluation into a recommendation.', tone: 'DEFAULT' };
-    case 'MISSING_FACTS': return { title: 'The home record needs more context before actions can be prioritized', body: 'Foundational property facts are incomplete. Add the next detail below and Ask will reevaluate the governed feed.', tone: 'CAUTION' };
-    case 'NO_ACCEPTED_WORK': return { title: 'No action is currently ready to surface', body: 'No eligible action or previously accepted operational work is available. This does not guarantee that the home needs nothing.', tone: 'DEFAULT' };
-    case 'ALL_CAUGHT_UP': return { title: 'No active Home Action is currently surfaced', body: 'The governed feed found no eligible active action. This is a feed state, not a guarantee that every possible home issue has been ruled out.', tone: 'POSITIVE' };
-    default: return { title: 'No Home Action is currently surfaced', body: 'The governed feed is empty. Ask will not interpret system silence as proof that the home needs nothing.', tone: 'DEFAULT' };
+    case 'DATA_UNAVAILABLE': return { title: 'Home Actions could not confirm what needs attention', body: 'Some of your home information could not be read just now, so this is not an all-clear. Try again shortly.', tone: 'CAUTION' };
+    case 'RECOMMENDATIONS_PAUSED': return { title: 'Personalized Home Actions are paused', body: 'Suggestions are off while personalization is paused. Your home records are still here.', tone: 'DEFAULT' };
+    case 'SOURCE_EVALUATION_PENDING': return { title: 'Still checking your home', body: 'Nothing is ready to suggest yet. Check back shortly.', tone: 'DEFAULT' };
+    case 'MISSING_FACTS': return { title: 'A few home details are needed first', body: 'Some basic facts about the home are missing. Add the next detail below and Cozy will check again.', tone: 'CAUTION' };
+    case 'NO_ACCEPTED_WORK': return { title: 'Nothing to do right now', body: 'Cozy has nothing to suggest and no work is under way. That does not guarantee the home needs nothing.', tone: 'DEFAULT' };
+    case 'ALL_CAUGHT_UP': return { title: 'You’re all caught up', body: 'Nothing needs you right now. That is based on what is recorded, not a guarantee that nothing is wrong.', tone: 'POSITIVE' };
+    default: return { title: 'Nothing to suggest right now', body: 'That is based on what is recorded, not proof that the home needs nothing.', tone: 'DEFAULT' };
   }
 }
 
@@ -134,7 +134,7 @@ export function buildAllPropertyHomeActionSection(
   if (!feed.actions.length) {
     return {
       id: `property-${property.id}`, title: property.label, count: 1 + degradedItems.length,
-      items: [...degradedItems, { id: `property-${property.id}-empty`, title: 'No governed actions are currently surfaced', description: null, meta: [property.label], status: 'NONE', href: null }],
+      items: [...degradedItems, { id: `property-${property.id}-empty`, title: 'Nothing to do right now', description: null, meta: [property.label], status: 'NONE', href: null }],
     };
   }
   return {
@@ -187,9 +187,9 @@ async function allPropertyHomeActionsResult(userId: string, anchorPropertyId: st
     contextVersion: createHash('sha256').update(JSON.stringify(perProperty.map(({ property, feed }) => ({ id: property.id, count: feed?.actions.length ?? null, generatedAt: feed?.generatedAt ?? null, unavailableProducers: feed?.diagnostics.unavailableProducers ?? null })))).digest('hex'),
     blocks: [{
       type: 'SUMMARY', id: 'home-actions-all-property-summary',
-      title: totalCount > 0 ? `${totalCount} governed Home Action${totalCount === 1 ? '' : 's'} across ${properties.length} propert${properties.length === 1 ? 'y' : 'ies'}` : `No Home Actions are currently surfaced across your ${properties.length} properties`,
+      title: totalCount > 0 ? `${totalCount} Home Action${totalCount === 1 ? '' : 's'} across ${properties.length} propert${properties.length === 1 ? 'y' : 'ies'}` : `Nothing to do right now across your ${properties.length} homes`,
       body: [
-        "Each property's actions come from that property's own governed feed and are never merged or reranked together.",
+        'Each home is listed separately, most urgent first.',
         unavailableCount ? `${unavailableCount} propert${unavailableCount === 1 ? 'y is' : 'ies are'} temporarily unavailable and excluded above.` : null,
         degradedCount ? `${degradedCount} propert${degradedCount === 1 ? 'y has' : 'ies have'} some information temporarily limited (see the notes in that property's own section).` : null,
         truncated ? `Showing the first ${properties.length} of ${totalAccessibleCount} accessible properties.` : null,
@@ -198,13 +198,13 @@ async function allPropertyHomeActionsResult(userId: string, anchorPropertyId: st
       actions: [],
     }, {
       type: 'GROUPED_LIST', filters: [], id: 'home-actions-all-property-list', title: 'By property',
-      description: 'Grouped strictly by property. Items from different properties are never combined, deduplicated together, or reranked against each other; opening or acting on an item always applies to the specific property it belongs to.',
+      description: 'Anything you open or do applies only to the home it is listed under.',
       sections,
       collection: collectionDescriptor({ sourceTotal: truncated ? null : fetchedCollectionCount, fetchedCount: fetchedCollectionCount, sections, nextPageAvailable: false }),
       actions: [],
     }, {
       type: 'BOUNDARY', id: 'home-actions-all-property-boundary', title: 'All-property view',
-      body: "This combines each property's own governed action feed for display only. It does not create a new ranked view, merge records across properties, or change which property an action applies to.",
+      body: 'This shows each home’s own list together. Nothing is combined or moved between homes.',
       severity: 'INFO', suggestions: [],
     }],
     suggestions: [],
@@ -366,7 +366,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
       captureRequests,
       blocks: [{
         type: 'SUMMARY', id: 'home-actions-unavailable', title: 'Home Actions are temporarily unavailable',
-        body: 'Ask could not load the final governed action feed. It will not substitute raw signals, model memory, or an unfiltered recommendation.',
+        body: 'Ask could not load the final action feed. It will not substitute raw signals, model memory, or an unfiltered recommendation.',
         tone: 'CAUTION', actions: [],
       }],
       suggestions: [],
@@ -405,7 +405,7 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
           type: 'SUMMARY',
           id: 'focused-home-action-not-active',
           title: 'This Home Action is no longer active',
-          body: 'The selected action is no longer present in the current governed feed. Ask will not substitute another action or use a stale title match.',
+          body: 'The selected action is no longer present in the current feed. Ask will not substitute another action or use a stale title match.',
           tone: 'DEFAULT',
           actions: [],
         }],

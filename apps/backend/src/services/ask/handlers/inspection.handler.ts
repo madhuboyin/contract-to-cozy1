@@ -212,7 +212,7 @@ async function inspectionFindingBatchProposal(propertyId: string, decisions: Arr
     confirmation: {
       confirmationId: `inspection-finding-batch-${contextVersion.slice(0, 16)}`, version: 1,
       title: `Confirm ${count(included.length)}?`,
-      description: 'These changes are saved to the canonical inspection record, one finding at a time.',
+      description: 'These changes are saved to the inspection record, one finding at a time.',
       fields: [
         ...(accepts.length ? [{ label: 'Accept as work', value: count(accepts.length) }] : []),
         ...(dismissals.length ? [{ label: 'Dismiss', value: count(dismissals.length) }] : []),
@@ -252,8 +252,8 @@ async function inspectionFindingUpdateResult(userId: string, propertyId: string,
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INSPECTION_FINDING_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { inspectionFindingId: selected.id, inspectionReportId: selected.reportId, inspectionFindingAction: action, inspectionFindingContextVersion: contextVersion, ...(action === 'RESOLVE' ? { inspectionResolution: INSPECTION_RESOLUTION_DEFAULT } : {}), confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'inspection-finding-review', title: `Review ${action.toLowerCase()} action`, body: action === 'ACCEPT' ? 'Accepting creates or reuses canonical Operational Work and routes it to the appropriate maintenance, guidance, or project workflow.' : action === 'DISMISS' ? 'Dismissing marks this canonical finding not active and reconciles linked work.' : 'Resolving records a homeowner-confirmed outcome on this canonical finding.', tone: 'CAUTION', actions: [] }],
-    confirmation: { confirmationId: `inspection-finding-${selected.id}-1`, version: 1, title: `${action[0]}${action.slice(1).toLowerCase()} this finding?`, description: isOwner ? ((selected as { inspectorDescription?: string }).inspectorDescription ?? findingLabel(selected as never, false)) : findingLabel(selected as never, false), fields: [{ label: 'System', value: selected.homeSystem }, { label: 'Severity', value: String(selected.severity).toLowerCase() }, { label: 'Action', value: action.toLowerCase() }], editableFields: action === 'RESOLVE' ? inspectionResolutionEditableFields(INSPECTION_RESOLUTION_DEFAULT) : [], confirmLabel: `${action[0]}${action.slice(1).toLowerCase()} finding`, consentText: 'I reviewed this inspection finding and authorize updating its canonical disposition.', expiresAt: expiresAt.toISOString() }, suggestions: [],
+    blocks: [{ type: 'SUMMARY', id: 'inspection-finding-review', title: `Review ${action.toLowerCase()} action`, body: action === 'ACCEPT' ? 'Accepting creates or reuses Operational Work and routes it to the appropriate maintenance, guidance, or project workflow.' : action === 'DISMISS' ? 'Dismissing marks this finding not active and reconciles linked work.' : 'Resolving records a homeowner-confirmed outcome on this finding.', tone: 'CAUTION', actions: [] }],
+    confirmation: { confirmationId: `inspection-finding-${selected.id}-1`, version: 1, title: `${action[0]}${action.slice(1).toLowerCase()} this finding?`, description: isOwner ? ((selected as { inspectorDescription?: string }).inspectorDescription ?? findingLabel(selected as never, false)) : findingLabel(selected as never, false), fields: [{ label: 'System', value: selected.homeSystem }, { label: 'Severity', value: String(selected.severity).toLowerCase() }, { label: 'Action', value: action.toLowerCase() }], editableFields: action === 'RESOLVE' ? inspectionResolutionEditableFields(INSPECTION_RESOLUTION_DEFAULT) : [], confirmLabel: `${action[0]}${action.slice(1).toLowerCase()} finding`, consentText: 'I reviewed this inspection finding and authorize updating its disposition.', expiresAt: expiresAt.toISOString() }, suggestions: [],
   };
 }
 

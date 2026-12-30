@@ -385,7 +385,7 @@ async function refinanceJourneyResult(propertyId: string, intent: RefinanceJourn
         rows: decision.history.map((item: { id: string; occurredAt: string; fromStatus: string | null; toStatus: string }) => ({ id: item.id, values: { date: item.occurredAt.slice(0, 10), from: item.fromStatus?.replace(/_/g, ' ').toLowerCase() ?? 'Started', to: item.toStatus.replace(/_/g, ' ').toLowerCase() } })), actions: [],
       }] : []), {
         type: 'BOUNDARY', id: 'refinance-decision-boundary', title: 'A verified closing is consequential',
-        body: 'Recording a closed refinance updates the canonical Financing Profile only after you review and confirm the new mortgage facts.', severity: 'INFO', suggestions: [],
+        body: 'Recording a closed refinance updates the Financing Profile only after you review and confirm the new mortgage facts.', severity: 'INFO', suggestions: [],
       }], suggestions: [],
     };
   }
@@ -440,10 +440,10 @@ async function refinanceJourneyResult(propertyId: string, intent: RefinanceJourn
     status: 'ANSWERED', reasonCode: 'REFINANCE_RATE_HISTORY',
     blocks: [{
       type: 'SUMMARY', id: 'refinance-rate-history-summary', title: history.trendSummary.trendLabel,
-      body: `Latest governed benchmarks: ${history.trendSummary.current30yr?.toFixed(3) ?? '\u2014'}% for 30-year fixed and ${history.trendSummary.current15yr?.toFixed(3) ?? '\u2014'}% for 15-year fixed.`, tone: 'DEFAULT', actions: [],
+      body: `Latest benchmarks: ${history.trendSummary.current30yr?.toFixed(3) ?? '\u2014'}% for 30-year fixed and ${history.trendSummary.current15yr?.toFixed(3) ?? '\u2014'}% for 15-year fixed.`, tone: 'DEFAULT', actions: [],
     }, ...(plotted.length >= 2 ? [{
       type: 'TREND_CHART' as const, id: 'refinance-rate-history-chart', title: `Mortgage rates, last ${visible.length} weeks`, description: null,
-      basis: 'Every available weekly observation is plotted from governed national benchmarks, not a lender quote. The review threshold uses today’s recorded mortgage assumptions; shaded windows come from historical radar transitions.',
+      basis: 'Weekly national averages, not a lender’s quote. The line marks where refinancing is worth a look for your mortgage; shaded weeks are when it was.',
       valueFormat: 'PERCENT' as const, scale: 'FIT' as const, categories: plotted.map((snapshot) => MMDD(snapshot.date)),
       series: [
         { id: 'rate-30', label: '30-year fixed', style: 'SOLID' as const, tone: 'DEFAULT' as const, values: plotted.map((snapshot) => snapshot.rate30yr) },
@@ -455,7 +455,7 @@ async function refinanceJourneyResult(propertyId: string, intent: RefinanceJourn
       highlights,
       actions: [weeks === 13 ? rangeAction('refinance-history-52', 'Last 52 weeks', 'Show the mortgage rate history for the last 52 weeks.') : rangeAction('refinance-history-13', 'Last 13 weeks', 'Show the mortgage rate history for the last 13 weeks.')],
     }] : []), {
-      type: 'TABLE', id: 'refinance-rate-history', title: `${visible.length} weeks of governed mortgage-rate history`,
+      type: 'TABLE', id: 'refinance-rate-history', title: `${visible.length} weeks of mortgage-rate history`,
       columns: [{ key: 'date', label: 'Date' }, { key: 'thirty', label: '30-year fixed' }, { key: 'fifteen', label: '15-year fixed' }, { key: 'source', label: 'Source' }],
       rows: [...visible].reverse().map((snapshot) => ({ id: snapshot.id, values: { date: snapshot.date, thirty: `${snapshot.rate30yr.toFixed(3)}%`, fifteen: `${snapshot.rate15yr.toFixed(3)}%`, source: snapshot.source } })), actions: [],
     }, ...(windows.length ? [{
@@ -463,7 +463,7 @@ async function refinanceJourneyResult(propertyId: string, intent: RefinanceJourn
       columns: [{ key: 'from', label: 'Opened' }, { key: 'to', label: 'Closed' }],
       rows: windows.slice(-6).reverse().map((item, index) => ({ id: `window-${index}`, values: { from: item.from, to: item.to ?? 'Still open' } })), actions: [],
     }] : []), ...(missedWindow ? [missedWindow] : []), {
-      type: 'BOUNDARY', id: 'refinance-rate-history-boundary', title: 'National benchmark\u2014not personalized pricing', body: 'These snapshots describe governed national benchmarks. Eligibility and available lender pricing depend on underwriting.', severity: 'INFO', suggestions: [],
+      type: 'BOUNDARY', id: 'refinance-rate-history-boundary', title: 'National benchmark\u2014not personalized pricing', body: 'These are national averages. What a lender offers you depends on your credit and loan.', severity: 'INFO', suggestions: [],
     }], suggestions: [],
   };
 }
@@ -569,7 +569,7 @@ export function refinanceMonitorBlock(monitor: RefinanceRateMonitorDTO, title: s
     product: monitor.product === 'FIXED_15_YEAR' ? '15-year fixed national benchmark' : '30-year fixed national benchmark',
     channel: 'Email plus in-app', cadence: monitor.cadence,
     quietHours: monitor.quietStart && monitor.quietEnd ? `${monitor.quietStart}–${monitor.quietEnd} (${monitor.timezone})` : null,
-    sourceBoundary: 'Evaluates governed national benchmark snapshots; this is not a personalized lender offer.',
+    sourceBoundary: 'Evaluates national benchmark snapshots; this is not a personalized lender offer.',
     actions: [],
   };
 }
@@ -805,7 +805,7 @@ export function refinanceScenarioComparison(
     type: 'COMPARISON', id: 'refinance-scenario-table', title: 'Illustrative scenario vs. your current loan',
     description: 'A hypothetical revision, not a lender quote or a saved plan. Your recorded mortgage facts are not changed by asking this, and the current comparison was not recalculated or saved.',
     options: [{
-      id: 'current-comparison', label: 'Your current comparison (unchanged)', summary: 'The canonical comparison this scenario was run against',
+      id: 'current-comparison', label: 'Your current comparison (unchanged)', summary: 'The comparison this scenario was run against',
       attributes: [
         attribute('Your recorded mortgage rate', `${current.currentRatePct.toFixed(3)}%`),
         attribute('Market benchmark rate', `${current.marketRatePct.toFixed(3)}%`),
@@ -887,7 +887,7 @@ export function refinanceScenarioAnswer(input: {
       ],
     }, refinanceScenarioComparison(current, scenario, targetRatePct, termLabel), {
       type: 'TABLE', id: 'refinance-scenario-details', title: 'Scenario details and tradeoffs',
-      description: 'The same deterministic scenario engine used by Mortgage Refinance Radar.',
+      description: 'Worked out the same way as your main refinance comparison.',
       columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Scenario' }, { key: 'context', label: 'What it means' }],
       rows: [
         { id: 'new-payment', values: { metric: 'New principal and interest', value: money(scenario.newMonthlyPayment), context: `Current estimate: ${money(scenario.currentMonthlyPayment)}` } },
@@ -1011,8 +1011,8 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
       blocks: [{
         type: 'SUMMARY', id: 'refinance-needs-context', title: 'A few mortgage details are needed for a meaningful comparison',
         body: marketSnapshot
-          ? `The latest governed 30-year benchmark is ${marketSnapshot.rate30yr.toFixed(3)}% as of ${marketSnapshot.date}. I won’t compare it with an assumed current loan rate or treat missing balances as zero.`
-          : 'Your mortgage profile is incomplete, and no governed market-rate snapshot is currently available. Save the loan details now and Ask can use them when a benchmark becomes available.',
+          ? `The latest 30-year benchmark is ${marketSnapshot.rate30yr.toFixed(3)}% as of ${marketSnapshot.date}. I won’t compare it with an assumed current loan rate or treat missing balances as zero.`
+          : 'Your mortgage profile is incomplete, and no market-rate snapshot is currently available. Save the loan details now and Ask can use them when a benchmark becomes available.',
         tone: 'CAUTION', actions: [],
       }],
       captureRequests: [{
@@ -1033,7 +1033,7 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
   if (!marketSnapshot) {
     return {
       status: 'UNAVAILABLE', reasonCode: 'MARKET_RATE_UNAVAILABLE', contextVersion: financialContext.contextVersion,
-      blocks: [{ type: 'SUMMARY', id: 'refinance-market-unavailable', title: 'A current governed mortgage-rate benchmark is unavailable', body: 'Your loan details are ready, but Ask will not use model knowledge or an undated rate as the market benchmark. Try again after the benchmark receives a dated source snapshot.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'refinance-market-unavailable', title: 'A current mortgage-rate benchmark is unavailable', body: 'Your loan details are ready, but there is no dated national rate to compare them with right now. Try again later.', tone: 'CAUTION', actions: [] }],
       suggestions: [],
     };
   }
@@ -1088,7 +1088,7 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
     } catch (error) {
       // Best-effort: a scenario computation failure must not break the
       // ordinary canonical-analysis read this turn would otherwise return.
-      logger.warn({ error, propertyId }, '[ask-orchestrator] refinance scenario computation failed, falling back to the canonical analysis');
+      logger.warn({ error, propertyId }, '[ask-orchestrator] refinance scenario computation failed, falling back to the analysis');
     }
   }
 
@@ -1139,7 +1139,7 @@ async function refinanceRateMonitorResult(userId: string, propertyId: string, me
   if (!preference.recipientInRolloutCohort || !preference.externalDeliveryEnabled) {
     return {
       status: 'UNAVAILABLE', reasonCode: !preference.recipientInRolloutCohort ? 'REFINANCE_ALERT_ROLLOUT_UNAVAILABLE' : 'REFINANCE_ALERT_DELIVERY_UNAVAILABLE',
-      blocks: [{ type: 'SUMMARY', id: 'rate-monitor-unavailable', title: 'Email rate alerts are not available for this account yet', body: 'Ask can still show the latest governed benchmark and personalized review threshold. Ask will not claim an external notification is active until delivery eligibility is confirmed.', tone: 'CAUTION', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'rate-monitor-unavailable', title: 'Email rate alerts are not available for this account yet', body: 'Ask can still show the latest benchmark and personalized review threshold. Ask will not claim an external notification is active until delivery eligibility is confirmed.', tone: 'CAUTION', actions: [] }],
       suggestions: [],
     };
   }
@@ -1154,19 +1154,19 @@ async function refinanceRateMonitorResult(userId: string, propertyId: string, me
       thresholdPct, product, channel: 'EMAIL', cadence: 'IMMEDIATE', quietStart, quietEnd,
       timezone: preference.timezone || 'UTC', refinanceMonitorContextVersion: contextVersion, confirmationVersion, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'rate-monitor-review', title: 'Review this mortgage-rate monitor', body: 'No monitor has been created yet. Confirm the settings below to activate governed benchmark monitoring and email delivery.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'rate-monitor-review', title: 'Review this mortgage-rate monitor', body: 'No monitor has been created yet. Confirm the settings below to activate benchmark monitoring and email delivery.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `rate-monitor-${propertyId}-${confirmationVersion}`,
       version: confirmationVersion,
       title: 'Start mortgage-rate monitoring?',
-      description: 'ContractToCozy will evaluate newly ingested governed mortgage-rate snapshots and notify you when the selected benchmark is at or below your threshold.',
+      description: 'ContractToCozy will evaluate newly ingested mortgage-rate snapshots and notify you when the selected benchmark is at or below your threshold.',
       fields: [
         { label: 'Benchmark', value: product === RefinanceRateMonitorProduct.FIXED_15_YEAR ? '15-year fixed national benchmark' : '30-year fixed national benchmark' },
         { label: 'Threshold', value: `${thresholdPct.toFixed(3)}% or lower` },
         { label: 'Channel', value: 'Email plus in-app notification' },
         { label: 'Cadence', value: 'Immediate when a newly ingested snapshot qualifies' },
         { label: 'Quiet hours', value: `${quietStart}–${quietEnd} (${preference.timezone || 'UTC'})` },
-        { label: 'Source boundary', value: 'Governed national benchmark—not a personalized lender quote' },
+        { label: 'Source boundary', value: 'National benchmark—not a personalized lender quote' },
       ],
       editableFields: [], confirmLabel: 'Start monitor',
       consentText: 'I consent to receive refinance threshold notifications by email using these settings.',

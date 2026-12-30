@@ -61,7 +61,7 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
     actions: [],
   });
   return {
-    type: 'COMPARISON', id: 'sell-hold-rent-comparison', title: `${years}-year scenario snapshot`,
+    type: 'COMPARISON', id: 'sell-hold-rent-comparison', title: `Over ${years} years`,
     description: comparable
       ? 'The three are ranked by the change from today. Sale proceeds are the cash from a sale, most of it value you already own, so they are not the figure to compare. All amounts are planning estimates.'
       : 'All amounts are planning estimates. Different scenario rows describe different economic outcomes and should be reviewed with the assumptions below.',
@@ -671,7 +671,7 @@ async function sellerPrepChecklistResult(userId: string, propertyId: string, mes
   blocks.push({
     type: 'EVIDENCE', id: 'seller-prep-evidence', title: 'Checklist basis and freshness',
     items: [{
-      label: 'Canonical seller-prep case and readiness items',
+      label: 'Seller-prep case and readiness items',
       source: 'Property Sale Case',
       observedAt: overview.saleCase.updatedAt.toISOString(),
     }],
