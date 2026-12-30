@@ -55,6 +55,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     './plugins/withWorkletsStableApiTarget',
+    './plugins/withScannerTimeout',
     'expo-router',
     'expo-secure-store',
     'expo-status-bar',
