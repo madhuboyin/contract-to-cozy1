@@ -6,7 +6,9 @@
 # apt-get update fail. Pinning the multi-arch Bookworm manifest also prevents a
 # floating base from changing the Prisma/Chromium runtime underneath this build.
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:6c74791e557ce11fc957704f6d4fe134a7bc8d6f5ca4403205b2966bd488f6b3
+ARG NODE_MAX_OLD_SPACE_SIZE=6144
 FROM ${NODE_IMAGE} AS builder
+ARG NODE_MAX_OLD_SPACE_SIZE
 WORKDIR /app
 ENV npm_config_fetch_retries=5 \
     npm_config_fetch_retry_mintimeout=20000 \
@@ -38,9 +40,11 @@ RUN npx prisma generate
 
 # Compile the complete backend once. Worker TypeScript consumes its emitted
 # declarations, and the runtime exposes its dist tree as @worker-shared.
+# Skip .d.ts.map and .js.map emission (unused in the runtime image) to keep
+# TypeScript heap usage bounded on ARM64 / Raspberry Pi builders.
 COPY apps/backend/tsconfig.json ./tsconfig.json
 COPY apps/backend/src ./src
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+RUN NODE_OPTIONS=--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE} npx tsc --declarationMap false --sourceMap false
 
 # Install worker deps (dev deps included so TS build works)
 WORKDIR /app/apps/workers
@@ -71,7 +75,7 @@ COPY apps/workers/tsconfig.docker.json ./tsconfig.docker.json
 # rewriting — every such import now goes through the `@worker-shared/*`
 # alias. tsconfig.docker.json resolves the alias against backend declarations;
 # the runtime package link below resolves the unchanged emitted alias.
-RUN NODE_OPTIONS=--max-old-space-size=4096 npx tsc --project ./tsconfig.docker.json \
+RUN NODE_OPTIONS=--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE} npx tsc --project ./tsconfig.docker.json \
   && npx tsc-alias -p ./tsconfig.docker.json
 
 # Prune to production dependencies
