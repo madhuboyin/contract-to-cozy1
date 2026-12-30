@@ -743,3 +743,15 @@ Not run: on real data, and on a phone.
 - **Home screen.** From an answer the only ways back were "New conversation" in the history, or picking the same home again. A house button now sits beside
   the history button on every conversation. It is not a tab bar: the home screen is a conversation with nothing asked yet, and the one left stays in the history.
 - The toy recall on the Basement furnace was dismissed in the app; the check that made it still never withdraws old matches.
+
+### Explore: what Cozy can help with, in the app (2026-12-30)
+
+The server already sent the app its topics and ideas (`discoveryTopics` and `capabilityGroups` in the home overview); the app ignored them. Now shown, with no server or web change:
+
+- **Home screen:** Home care, DIY & Projects, My Home Record (each with its live status when the server vouches for it) and More ideas. These replace the Rooms, Records and History buttons.
+- **Explore screen** (`src/ask/Explore.tsx`, rules in `exploreIdeas.ts`): shortcuts, topics, six groups of ideas and a search that also knows other words for an idea. Looking around sends nothing. A question is sent once, with the operation the server declared and the idea it came from, as on the web.
+- **Choosing one:** "Continue a DIY project" and "Add a missing detail" list what can be chosen (`GET /api/ask/target-selectors/:id`, already used by the web). A list that can't be read says so and is never shown as nothing to choose.
+- **From any answer:** an Explore row at the top of Conversations; the question starts a new conversation. On iOS the two screens close one after the other, because closing both at once leaves the back one open.
+- **When something is missing:** without the overview the shortcuts still work and there is Try again; offline the questions are not buttons; an idea needing more access says so.
+
+Not included: All homes and choosing several conversations at once. Not yet seen on a real phone.

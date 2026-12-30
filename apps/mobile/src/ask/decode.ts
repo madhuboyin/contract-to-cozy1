@@ -26,6 +26,8 @@ export interface LaunchContext {
   entityId?: string;
   actionId?: string;
   guidanceStepId?: string;
+  /** The idea in Explore this came from. The server checks it against its own list. */
+  discovery?: { entryId: string; surface: 'TOPIC' | 'EXPLORER'; topicId?: string };
 }
 
 /** One new Ask message, from the composer, a suggestion, a workflow button or a row action. */

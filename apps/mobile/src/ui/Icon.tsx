@@ -55,6 +55,8 @@ const PATHS = {
   leaf: 'M5 19c0-9 5-14 15-14 0 10-5 14-12 14M5 21c1-5 4-8 9-10',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   chat: 'M4 5h16v11H10l-4 4v-4H4z',
+  explore: circle(12, 12, 9) + 'M15.5 8.5l-2 5-5 2 2-5z',
+  compare: 'M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

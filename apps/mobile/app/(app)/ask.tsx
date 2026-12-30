@@ -191,6 +191,7 @@ export default function Ask() {
         onClose={() => setDrawer(false)}
         onOpen={id => void conversation.openSession(id)}
         onNew={conversation.newConversation}
+        onAsk={request => void conversation.askFresh(request)}
         onActiveRemoved={conversation.newConversation}
       />
     </View>

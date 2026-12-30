@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../ui/motion';
-import { Alert, Modal, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../services';
 import { RoundButton } from '../ui/controls';
 import { Icon, iconFor, IconTile } from '../ui/Icon';
 import { useInsets } from '../ui/insets';
-import { Row } from '../ui/List';
+import { Group, Row } from '../ui/List';
 import { Sheet, useSheet } from '../ui/Sheet';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
 import type { AskRecentSessionSummary } from './contracts';
+import type { AskRequest } from './decode';
+import { ExploreScreen, type ExplorePage } from './Explore';
 
 interface Props {
   visible: boolean;
@@ -19,6 +21,8 @@ interface Props {
   onClose(): void;
   onOpen(sessionId: string): void;
   onNew(): void;
+  /** An idea chosen in Explore, asked in a conversation of its own. */
+  onAsk(request: AskRequest): void;
   /** The open conversation was archived or deleted from here. */
   onActiveRemoved(): void;
 }
@@ -38,7 +42,7 @@ export function groupSessions(sessions: AskRecentSessionSummary[], now = new Dat
 }
 
 /** Conversation history for the selected home, with search, pin, rename, archive and delete. */
-export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, onOpen, onNew, onActiveRemoved }: Props) {
+export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, onOpen, onNew, onAsk, onActiveRemoved }: Props) {
   const theme = useTheme();
   const insets = useInsets();
   const reducedMotion = useReducedMotion();
@@ -48,6 +52,10 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [menuFor, setMenuFor] = useState<AskRecentSessionSummary | null>(null);
   const menu = useSheet();
+  const [explore, setExplore] = useState<ExplorePage | null>(null);
+  // iOS closes only the front one of two screens told to close at once, so this one waits for Explore to be gone. The timer covers a dismissal iOS never reports.
+  const chosen = useRef<AskRequest | null>(null);
+  const askChosen = () => { const request = chosen.current; if (!request) return; chosen.current = null; onClose(); onAsk(request); };
   const [pulled, setPulled] = useState(false);
   const [typed, setTyped] = useState('');
   const [query, setQuery] = useState('');
@@ -159,6 +167,9 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
           refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.brand} colors={[theme.brand]} onRefresh={() => { setPulled(true); void load().finally(() => setPulled(false)); }} />}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 28 }]}
+          ListHeaderComponent={query || archived ? undefined : (
+            <View style={styles.explore}><Group><Row icon="explore" label="Explore" detail="Topics and ideas for this home" onPress={() => setExplore({ at: 'all' })} /></Group></View>
+          )}
           onEndReached={() => { if (cursor) void load(cursor); }}
           ListEmptyComponent={status === 'ready' ? (
             <Text style={[styles.empty, styles.body, { color: theme.muted }]}>{query ? 'No conversations match.' : archived ? 'No archived conversations.' : 'No conversations yet.'}</Text>
@@ -209,6 +220,8 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
             </View>
           )}
         />
+        <ExploreScreen start={explore} propertyId={propertyId} onClose={() => setExplore(null)} onGone={askChosen}
+          onAsk={request => { chosen.current = request; setTimeout(askChosen, Platform.OS === 'ios' ? 800 : 0); }} />
         <Sheet sheet={menu} label="Conversation options">
           {menuFor ? (
             <>
@@ -236,6 +249,7 @@ const styles = StyleSheet.create({
   new: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 24, paddingHorizontal: 16, marginHorizontal: 16, marginTop: 14 },
   searchInput: { flex: 1, minHeight: 48, fontSize: 16 },
+  explore: { paddingTop: 16 },
   list: { paddingHorizontal: 16, paddingBottom: 28 },
   section: { fontSize: 15, fontWeight: '600', paddingHorizontal: 6, paddingTop: 20, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },

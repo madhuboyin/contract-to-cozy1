@@ -9,6 +9,8 @@ import { Tap } from '../ui/Tap';
 import { Icon, iconFor, iconTint, IconTile } from '../ui/Icon';
 import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import { ApiError } from '../api/errors';
+import { ExploreCards, ExploreScreen, type ExplorePage } from './Explore';
+import { inOrder } from './exploreIdeas';
 import { HomeWeekCard } from './HomeWeek';
 import type { ConciergeHomeView } from './contracts';
 import type { AskRequest, LaunchContext } from './decode';
@@ -84,6 +86,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const prompts = [...featured, ...suggested].filter((p, i, all) => p.message !== top?.askQuestion && !(going?.entityId && p.launchContext?.entityId === going.entityId) && all.findIndex(q => q.message === p.message) === i).slice(0, 5);
   const questions = prompts.length ? prompts : FALLBACK_PROMPTS.map((message): AskRequest => ({ message }));
   const [more, setMore] = useState(false);
+  const [explore, setExplore] = useState<ExplorePage | null>(null);
   const { fontScale } = useWindowDimensions();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -189,12 +192,8 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
             </View>
           </>
         ) : null}
-        <View style={styles.buttons}>
-          {ask('Rooms', { message: 'Show my home by room', launchContext: { surface: 'MOBILE_ASK', operationId: 'PROPERTY_SUMMARY' } })}
-          {ask('Records', { message: 'Show my documents', launchContext: { surface: 'MOBILE_ASK', operationId: 'DOCUMENT_LOOKUP' } })}
-          {ask('History', { message: 'Show my home timeline', launchContext: { surface: 'MOBILE_ASK', operationId: 'HOME_TIMELINE_EVENTS' } })}
-        </View>
       </View>
+      <ExploreCards topics={inOrder(concierge.data?.discoveryTopics)} loading={settling} onOpen={setExplore} />
       <View style={styles.prompts}>
         {/* Held open while loading, so a question never changes under a finger. */}
         {settling ? [0, 1].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (more ? questions : questions.slice(0, PROMPTS_SHOWN)).map(request => {
@@ -217,6 +216,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
         </Pressable>
       ) : null}
     </ScrollView>
+    <ExploreScreen start={explore} propertyId={propertyId} onAsk={onPrompt} onClose={() => setExplore(null)} />
     </View>
   );
 }

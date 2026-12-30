@@ -7,6 +7,12 @@ import type {
 import type { AskRequest, LaunchContext } from '../ask/decode';
 
 /** The Ask execution actions that run through the Phase 0A recovery ledger (`recoverAsk('execution')`). */
+export interface AskTargetSelection {
+  /** UNAVAILABLE: it could not be read, which is not the same as nothing to choose. */
+  state: 'OPTIONS' | 'NONE_ELIGIBLE' | 'UNAVAILABLE';
+  title: string; explanation: string | null; truncated: boolean;
+  options: Array<{ targetId: string; label: string; summary: string | null; availability: 'AVAILABLE' | 'UNAVAILABLE'; reasonCodes: string[]; launch: { operationId: string; message: string; entityType: string; entityId: string } }>;
+}
 export type ExecutionAction = 'confirm' | 'confirm/edit' | 'clarifications' | 'captures' | 'property' | 'cancel';
 export interface RecoveryEnvelope { version: 1; operationId: string; expectedRevision?: string }
 
@@ -206,6 +212,9 @@ export function createEndpoints(http: Http) {
         get<{ rooms: RoomTaskStatus[]; /** Open tasks in no room. An older server does not send it. */ wholeHome?: OpenTaskStatus | null }>(`/api/properties/${enc(propertyId)}/inventory/room-task-status`, signal),
       conciergeHome: (propertyId: string, signal?: AbortSignal) =>
         get<ConciergeHomeView>(`/api/ask/concierge-home?propertyId=${enc(propertyId)}`, signal),
+      /** What an idea can be about, to choose from. Reads only. */
+      targetSelection: (selectorId: string, propertyId: string, signal?: AbortSignal) =>
+        get<AskTargetSelection>(`/api/ask/target-selectors/${enc(selectorId)}?propertyId=${enc(propertyId)}`, signal),
       recentSessions: (propertyId: string, options: { cursor?: string; archived?: boolean } = {}) => {
         const q = new URLSearchParams({ propertyId });
         if (options.cursor) q.set('cursor', options.cursor);

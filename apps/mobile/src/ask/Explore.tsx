@@ -1,0 +1,188 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { Modal, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { api } from '../services';
+import { useOnline } from '../state/connection';
+import { Btn } from './Interactions';
+import { RoundButton } from '../ui/controls';
+import { Icon, iconFor, iconTint, IconTile, type IconName } from '../ui/Icon';
+import { useInsets } from '../ui/insets';
+import { Group, Row } from '../ui/List';
+import { useReducedMotion } from '../ui/motion';
+import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
+import { Tap } from '../ui/Tap';
+import { HEADING, lift, useTheme } from '../ui/theme';
+import type { AskRequest } from './decode';
+import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, searchIdeas, SHORTCUTS, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
+
+/** Where the Explore screen is: everything, one topic, one group of ideas, or choosing what a starter is about. */
+export type ExplorePage = { at: 'all' } | { at: 'topic'; id: Topic['id'] } | { at: 'group'; id: IdeaGroup['id'] } | { at: 'pick'; id: Topic['id']; starterId: string };
+
+/** The topics on the home screen, and the way to every other idea. */
+export function ExploreCards({ topics, loading, onOpen }: { topics: Topic[]; loading: boolean; onOpen(page: ExplorePage): void }) {
+  const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const card = (key: string, icon: IconName, label: string, detail: string, page: ExplorePage) => (
+    <Tap key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} accessibilityHint="Shows what you can ask" onPress={() => onOpen(page)}
+      style={({ pressed }) => [styles.card, fontScale > 1.3 && styles.wide, { backgroundColor: theme.surface, opacity: pressed ? 0.8 : 1 }, lift(theme)]}>
+      <IconTile name={icon} size={40} />
+      <View>
+        <Text style={[styles.cardLabel, { color: theme.text }]}>{label}</Text>
+        <Text numberOfLines={2} style={[styles.small, { color: theme.muted }]}>{detail}</Text>
+      </View>
+    </Tap>
+  );
+  return (
+    <View style={styles.explore}>
+      <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Explore</Text>
+      <View style={styles.cards}>
+        {loading ? [0, 1, 2].map(i => <View key={i} style={[styles.card, styles.waiting, fontScale > 1.3 && styles.wide, { backgroundColor: theme.surface }]}><Bone width={40} height={40} radius={13} /><Bone width="70%" /></View>)
+          : topics.map(topic => card(topic.id, TOPIC_ICONS[topic.id] ?? 'chat', topic.label, indicatorText(topic.indicator) ?? 'See what you can ask', { at: 'topic', id: topic.id }))}
+        {card('more', 'explore', 'More ideas', 'See everything', { at: 'all' })}
+      </View>
+    </View>
+  );
+}
+
+/** Topics, shortcuts and every idea. Looking around sends nothing; choosing a question closes this and asks it. `start` null: closed. */
+export function ExploreScreen({ start, propertyId, onAsk, onClose, onGone }: { start: ExplorePage | null; propertyId: string; onAsk(request: AskRequest): void; onClose(): void; /** iOS: it has left the screen. */ onGone?(): void }) {
+  const reduced = useReducedMotion();
+  const back = useRef<() => void>(onClose);
+  const last = useRef<ExplorePage>({ at: 'all' });
+  // Each opening starts afresh, even one that comes while the last is still sliding away.
+  const opening = useRef(0);
+  if (start && start !== last.current) { last.current = start; opening.current += 1; }
+  return (
+    <Modal visible={!!start} animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => back.current()} onDismiss={onGone}>
+      <Pages key={opening.current} first={last.current} propertyId={propertyId} onAsk={onAsk} onClose={onClose} back={back} />
+    </Modal>
+  );
+}
+
+function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage; propertyId: string; onAsk(request: AskRequest): void; onClose(): void; back: { current: () => void } }) {
+  const theme = useTheme();
+  const insets = useInsets();
+  const online = useOnline();
+  const [page, setPage] = useState(first);
+  const [typed, setTyped] = useState('');
+  const asked = useRef(false);
+  const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 60_000 });
+  const topics = inOrder(home.data?.discoveryTopics);
+  const groups = home.data?.capabilityGroups ?? [];
+  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; onClose(); onAsk(request); };
+  // Offline a question can't be asked, so its row is not a button.
+  const asks = (request: AskRequest) => (online ? () => ask(request) : undefined);
+
+  const topic = page.at === 'topic' || page.at === 'pick' ? topics.find(t => t.id === page.id) : undefined;
+  const group = page.at === 'group' ? groups.find(g => g.id === page.id) : undefined;
+  const starter = page.at === 'pick' ? topic?.starters.find(s => s.id === page.starterId) : undefined;
+  const goBack = page.at === 'pick' ? () => setPage({ at: 'topic', id: page.id }) : page.at !== 'all' ? () => setPage({ at: 'all' }) : null;
+  back.current = goBack ?? onClose;
+  const title = starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
+  const status = topic && !starter ? indicatorText(topic.indicator) : group?.description;
+  const found = page.at === 'all' && isSearch(typed) ? searchIdeas(groups, typed) : null;
+  const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>) => (
+    <Group>{items.map(({ idea, from }) => {
+      const label = idea.label ?? idea.question;
+      return <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
+    })}</Group>
+  );
+  const unread = home.isPending
+    ? <Skeleton label="Loading ideas"><BoneRows rows={4} /></Skeleton>
+    : <View style={styles.note}><Text style={[styles.body, { color: theme.text }]}>Ideas are unavailable right now. You can still ask anything.</Text><Btn theme={theme} label="Try again" disabled={home.isFetching || !online} onPress={() => void home.refetch()} /></View>;
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: theme.background }]}>
+      <View style={styles.header}>
+        {goBack ? <RoundButton icon="back" label="Back" onPress={goBack} /> : <View style={styles.side} />}
+        <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, { color: theme.text }]}>{title}</Text>
+        <RoundButton icon="close" label="Done" onPress={onClose} />
+      </View>
+      {page.at === 'all' ? (
+        <View style={[styles.search, { backgroundColor: theme.subtle }]}>
+          <Icon name="search" size={20} color={theme.muted} />
+          <TextInput accessibilityLabel="Search ideas" placeholder="Search ideas, like “insurance”" placeholderTextColor={theme.muted} value={typed} onChangeText={setTyped}
+            maxLength={80} returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" style={[styles.searchInput, { color: theme.text }]} />
+        </View>
+      ) : null}
+      {/* Another page starts at its top. */}
+      <ScrollView key={page.at + ('id' in page ? page.id : '')} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}>
+        {!online ? <Text accessibilityRole="alert" style={[styles.body, { color: theme.muted }]}>You’re offline. You can ask these once you’re connected.</Text> : null}
+        {status ? <Text style={[styles.body, styles.middle, { color: theme.muted }]}>{status}</Text> : null}
+        {found ? (home.data ? found.length ? ideas(found.map(({ idea, group: from }) => ({ idea, from: from.label })))
+          : <Text accessibilityLiveRegion="polite" style={[styles.body, styles.middle, { color: theme.muted }]}>Nothing matches that yet. Try different words, or clear the search to see everything.</Text> : unread)
+          : page.at === 'all' ? (
+            <>
+              <Group>{SHORTCUTS.map(s => <Row key={s.message} icon={s.icon} label={s.label} onPress={asks({ message: s.message })} hint="Asks this" />)}</Group>
+              {home.data ? (
+                <>
+                  {topics.length ? <Group title="Topics">{topics.map(t => <Row key={t.id} icon={TOPIC_ICONS[t.id] ?? 'chat'} label={t.label} detail={indicatorText(t.indicator) ?? undefined} onPress={() => setPage({ at: 'topic', id: t.id })} />)}</Group> : null}
+                  {groups.length ? <Group title="Everything Cozy can help with">{groups.map(g => <Row key={g.id} icon={GROUP_ICONS[g.id] ?? 'chat'} label={g.label} detail={g.description} onPress={() => setPage({ at: 'group', id: g.id })} />)}</Group> : null}
+                </>
+              ) : unread}
+            </>
+          )
+          : starter && topic ? <Targets topic={topic} starter={starter} propertyId={propertyId} asks={asks} />
+          : topic ? (
+            <>
+              {topic.starters.length ? <Group>{topic.starters.map(s => {
+                const why = whyNot(s);
+                return <Row key={s.id} icon={iconFor(s.label, TOPIC_ICONS[topic.id])} label={s.label} detail={why ?? undefined}
+                  onPress={why ? undefined : s.interactionType === 'SELECT_TARGET' ? () => setPage({ at: 'pick', id: topic.id, starterId: s.id }) : asks(starterRequest(topic, s))} hint={s.interactionType === 'SELECT_TARGET' ? 'Lets you choose one' : 'Asks this'} />;
+              })}</Group> : <Text style={[styles.body, { color: theme.text }]}>Nothing to suggest here right now. You can still ask anything about your home.</Text>}
+              <Group><Row icon="explore" label="More ideas" onPress={() => setPage({ at: 'all' })} /></Group>
+            </>
+          )
+          : group ? ideas(group.prompts.map(idea => ({ idea }))) : unread}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** Which one: a project to continue, an area to add to. Read when opened; nothing is sent until one is chosen, even when there is only one. */
+function Targets({ topic, starter, propertyId, asks }: { topic: Topic; starter: Starter; propertyId: string; asks(request: AskRequest): (() => void) | undefined }) {
+  const theme = useTheme();
+  const selectorId = starter.selectorId;
+  const read = useQuery({ queryKey: ['ask-targets', propertyId, selectorId], queryFn: ({ signal }) => api.ask.targetSelection(selectorId!, propertyId, signal), enabled: !!selectorId, staleTime: 0, gcTime: 0, retry: false });
+  const selection = read.data;
+  if (read.isFetching) return <Skeleton label="Checking your home"><BoneRows rows={3} /></Skeleton>;
+  // What could not be read is never shown as nothing to choose.
+  if (!selection || read.isError || selection.state === 'UNAVAILABLE') return (
+    <View style={styles.note}>
+      <Text accessibilityRole="alert" style={[styles.body, { color: theme.text }]}>{(!read.isError && selection?.explanation) || 'We couldn’t check that right now. Nothing was changed.'}</Text>
+      <Btn theme={theme} label="Try again" onPress={() => void read.refetch()} />
+    </View>
+  );
+  if (selection.state === 'NONE_ELIGIBLE' || !selection.options.length) return <Text style={[styles.body, { color: theme.text }]}>{selection.explanation ?? 'There’s nothing to choose right now.'}</Text>;
+  return (
+    <>
+      <Group title={selection.title}>{selection.options.map(option => {
+        const why = whyNot(option);
+        return <Row key={option.targetId} icon={iconFor(option.label, TOPIC_ICONS[topic.id])} label={option.label} detail={why ?? option.summary ?? undefined} onPress={why ? undefined : asks(targetRequest(topic, starter, option))} hint="Asks about this one" />;
+      })}</Group>
+      {selection.truncated ? <Text style={[styles.small, { color: theme.muted }]}>Showing the most recent ones.</Text> : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  explore: { paddingHorizontal: 14, paddingTop: 8, gap: 12 },
+  heading: { ...HEADING, fontSize: 20, lineHeight: 28, paddingHorizontal: 6 },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  card: { flexGrow: 1, flexBasis: '45%', borderRadius: 28, padding: 16, gap: 12, minHeight: 124, justifyContent: 'space-between' },
+  waiting: { opacity: 0.6 },
+  wide: { flexBasis: '100%', minHeight: 0 },
+  cardLabel: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  small: { fontSize: 14, lineHeight: 19 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14 },
+  side: { width: 44 },
+  title: { ...HEADING, flex: 1, textAlign: 'center', fontSize: 18, lineHeight: 25 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 24, paddingHorizontal: 16, marginHorizontal: 16, marginTop: 14 },
+  searchInput: { flex: 1, minHeight: 48, fontSize: 16 },
+  content: { paddingHorizontal: 16, paddingTop: 18, gap: 20 },
+  body: { fontSize: 16, lineHeight: 22 },
+  middle: { textAlign: 'center' },
+  note: { gap: 12, alignItems: 'flex-start' },
+});

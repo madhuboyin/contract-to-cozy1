@@ -1,0 +1,76 @@
+import type { IconName } from '../ui/Icon';
+import type { AskTargetSelection } from '../api/endpoints';
+import type { ConciergeHomeView } from './contracts';
+import type { AskRequest } from './decode';
+
+export type Topic = ConciergeHomeView['discoveryTopics'][number];
+export type Starter = Topic['starters'][number];
+export type IdeaGroup = ConciergeHomeView['capabilityGroups'][number];
+export type Idea = IdeaGroup['prompts'][number];
+
+export const TOPIC_ICONS: Record<Topic['id'], IconName> = { HOME_CARE: 'leaf', DIY_PROJECTS: 'wrench', HOME_RECORD: 'document' };
+export const GROUP_ICONS: Record<IdeaGroup['id'], IconName> = { UNDERSTAND: 'home', MAINTAIN: 'wrench', PROTECT: 'shield', SAVE: 'money', DECIDE: 'compare', PLAN_MONITOR: 'calendar' };
+
+/** What a homeowner would otherwise type. The server knows each by its words, so these are there even when the ideas can't be read. */
+export const SHORTCUTS: ReadonlyArray<{ message: string; label: string; icon: IconName }> = [
+  { message: 'What needs me?', label: 'What needs me', icon: 'bell' },
+  { message: 'Browse my home record', label: 'Browse my home record', icon: 'home' },
+  { message: 'Show my documents', label: 'Find a document', icon: 'document' },
+  { message: 'Show my saved results', label: 'Find something saved', icon: 'pin' },
+  { message: 'Export my home record', label: 'Export my home record', icon: 'share' },
+];
+
+export const inOrder = (topics: Topic[] | undefined) => [...(topics ?? [])].sort((a, b) => a.order - b.order);
+
+/** "16 now or soon", "100% complete". Only what the server vouches for; a count of none is left out, and missing never means none. */
+export function indicatorText(indicator: Topic['indicator']): string | null {
+  if (!indicator || indicator.freshness !== 'CURRENT' || indicator.value === 0) return null;
+  if (typeof indicator.value === 'number' && indicator.label.trim().toLowerCase() === 'complete') return `${indicator.value}% complete`;
+  return `${indicator.value} ${indicator.value === 1 && indicator.label === 'need attention' ? 'needs attention' : indicator.label}`.trim();
+}
+
+const REASONS: Record<string, string> = {
+  ASK_PERMISSION_REQUIRED: 'Needs more access to this home.',
+  GUIDE_SUPERSEDED: 'The reviewed guide for this project has changed.',
+  GUIDE_WITHDRAWN: 'The reviewed guide for this project was withdrawn.',
+};
+/** Why something offered can't be chosen, or null when it can. */
+export function whyNot(item: { availability: string; reasonCodes: string[] }): string | null {
+  if (item.availability === 'AVAILABLE') return null;
+  if (item.availability === 'NEEDS_CONTEXT') return 'Needs a little more information first.';
+  return item.reasonCodes.map(code => REASONS[code]).find(Boolean) ?? 'Not available right now.';
+}
+
+// Every launch names the operation the server declared and the idea it came from, as the web does.
+export const starterRequest = (topic: Topic, starter: Starter): AskRequest => ({
+  message: starter.message, launchContext: { surface: 'MOBILE_ASK', operationId: starter.operationId, discovery: { entryId: starter.entryId, surface: 'TOPIC', topicId: topic.id } },
+});
+export const targetRequest = (topic: Topic, starter: Starter, { launch }: AskTargetSelection['options'][number]): AskRequest => ({
+  message: launch.message,
+  launchContext: { surface: 'MOBILE_ASK', operationId: launch.operationId, entityType: launch.entityType, entityId: launch.entityId, discovery: { entryId: starter.entryId, surface: 'TOPIC', topicId: topic.id } },
+});
+export const ideaRequest = (idea: Idea): AskRequest => ({
+  message: idea.question,
+  ...(idea.operationId || idea.context ? { launchContext: { surface: 'MOBILE_ASK', ...idea.context, ...(idea.operationId ? { operationId: idea.operationId, discovery: { entryId: idea.id, surface: 'EXPLORER' } } : {}) } } : {}),
+});
+
+const plain = (value: string) => value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+export const isSearch = (typed: string) => plain(typed).length >= 2;
+
+/** Ideas matching what was typed, best first: the exact words, then how they start, then every word somewhere in the idea, then in its group (web explorerSearch). */
+export function searchIdeas(groups: IdeaGroup[], typed: string): Array<{ idea: Idea; group: IdeaGroup }> {
+  const query = plain(typed);
+  if (!isSearch(typed)) return [];
+  const words = query.split(' ');
+  const rank = (idea: Idea, group: IdeaGroup) => {
+    const phrases = [idea.label, idea.question, ...(idea.aliases ?? [])].filter((p): p is string => !!p).map(plain);
+    if (phrases.includes(query)) return 0;
+    if (phrases.some(p => p.startsWith(query))) return 1;
+    const inside = (pool: string[]) => words.every(word => pool.some(candidate => candidate.startsWith(word)));
+    const own = phrases.flatMap(p => p.split(' '));
+    if (inside(own)) return 2;
+    return inside([...own, ...plain(`${group.label} ${group.description}`).split(' ')]) ? 3 : 4;
+  };
+  return groups.flatMap(group => group.prompts.map(idea => ({ idea, group, rank: rank(idea, group) }))).filter(found => found.rank < 4)
+    .sort((a, b) => a.rank - b.rank).map(({ idea, group }) => ({ idea, group }));
+}

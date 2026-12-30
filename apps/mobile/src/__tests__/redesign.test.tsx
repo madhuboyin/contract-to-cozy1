@@ -114,7 +114,7 @@ describe('the home screen', () => {
     mockHome.mockResolvedValue({ journeyContext: { state: 'AVAILABLE', ownershipState: 'PREPARING_TRANSFER' }, priorityList: { state: 'NO_ACTION', items: [] } });
     const ask = await porch();
     await screen.findByText('Prepare for handover');
-    for (const [label, operationId] of [['Property briefs', 'PROPERTY_BRIEFS_LIST'], ['Rooms', 'PROPERTY_SUMMARY'], ['Records', 'DOCUMENT_LOOKUP'], ['History', 'HOME_TIMELINE_EVENTS']]) {
+    for (const [label, operationId] of [['Selling checklist', 'SELLER_PREP_CHECKLIST'], ['Property briefs', 'PROPERTY_BRIEFS_LIST']]) {
       await press(label);
       expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ launchContext: { surface: 'MOBILE_ASK', operationId } }));
     }
