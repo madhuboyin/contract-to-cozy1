@@ -9,7 +9,10 @@ import {
 import { api } from '../../services';
 import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
+import { Btn } from '../Interactions';
 import { RoomContents } from '../RoomContents';
+import { RoomStatuses, roomStatusWords, useRoomStatus } from '../RoomStatus';
+import type { RoomTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
 import { offersCommand, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
@@ -395,6 +398,25 @@ function FirstUp({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   );
 }
 
+/** The room's own tasks, and the way to the list where they can be done or moved. */
+function RoomTasks({ status, busy, onOpen }: { status: RoomTaskStatus; busy?: boolean; onOpen(): void }) {
+  const theme = useTheme();
+  const shown = status.tasks.slice(0, 5);
+  return (
+    <View style={styles.roomTasks}>
+      <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>To do here</Text>
+      {shown.map(task => (
+        <View key={task.id} accessible>
+          <Text style={[styles.body, styles.bold, { color: theme.text }]}>{task.title}</Text>
+          <Text style={[styles.small, { color: task.state === 'NO_DATE' ? theme.muted : toneColor(theme, task.state === 'OVERDUE' ? 'CRITICAL' : 'CAUTION') }]}>{task.timing}</Text>
+        </View>
+      ))}
+      {status.tasks.length > shown.length ? <Text style={[styles.small, { color: theme.muted }]}>And {status.tasks.length - shown.length} more.</Text> : null}
+      <Btn theme={theme} label="Open maintenance list" disabled={busy} onPress={onOpen} />
+    </View>
+  );
+}
+
 function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const theme = useTheme();
   const sheet = useSheet();
@@ -402,24 +424,34 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
   const { fontScale } = useWindowDimensions();
   const home = useUploadHome();
   const isRoom = item.entityType === 'INVENTORY_ROOM' && !!home;
+  const status = useRoomStatus(item.id);
+  const due = roomStatusWords(status);
   const opens = isRoom || offered(item).length > 0;
   return (
     <>
-      <Tap accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
+      <Tap accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count, due?.text].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
         disabled={!opens} onPress={sheet.open} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
         <View style={styles.tileArt}><RoomArt name={item.title} /></View>
         <View style={styles.tileWords}>
           <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
           {count ? <Text style={[styles.small, { color: theme.muted }]}>{count}</Text> : null}
+          {due ? <Text style={[styles.small, styles.bold, { color: due.tone === 'DEFAULT' ? theme.muted : toneColor(theme, due.tone) }]}>{due.text.replace(', ', '\n')}</Text> : null}
         </View>
       </Tap>
       {opens ? (
         <ItemSheet item={item} sheet={sheet} {...props}>
+          {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: 'Show all open maintenance tasks', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
           {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents propertyId={home} roomId={item.id} /> : null}
         </ItemSheet>
       ) : null}
     </>
   );
+}
+
+function RoomGrid({ stacked, children }: { stacked: boolean; children: ReactNode }) {
+  const home = useUploadHome();
+  const tiles = <View style={[styles.tiles, stacked && styles.tilesStacked]}>{children}</View>;
+  return home ? <RoomStatuses propertyId={home}>{tiles}</RoomStatuses> : tiles;
 }
 
 export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
@@ -536,7 +568,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
             {section.caption ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
             {rooms ? (
               // One column once the text is large enough that two would cut names short.
-              <View style={[styles.tiles, fontScale > 1.4 && styles.tilesStacked]}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</View>
+              <RoomGrid stacked={fontScale > 1.4}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</RoomGrid>
             ) : isFacts(rows) ? (
               <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
                 {items.map((item, i) => (
@@ -1589,6 +1621,7 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   filters: { gap: 8, paddingHorizontal: 16 },
   rows: { borderRadius: 26, paddingHorizontal: 16, paddingVertical: 2 },
+  roomTasks: { gap: 12, marginBottom: 6 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tilesStacked: { flexDirection: 'column', flexWrap: 'nowrap' },
   tile: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', borderRadius: 28 },

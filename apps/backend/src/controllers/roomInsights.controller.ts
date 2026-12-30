@@ -2,6 +2,7 @@
 import { Response, NextFunction } from 'express';
 import { CustomRequest } from '../types';
 import { RoomInsightsService } from '../services/roomInsights.service';
+import { getRoomTaskStatus as readRoomTaskStatus } from '../services/roomTaskStatus.service';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsModule, AnalyticsFeature } from '../services/analytics';
 
 const svc = new RoomInsightsService();
@@ -21,6 +22,14 @@ export async function getRoomInsights(req: CustomRequest, res: Response, next: N
     });
 
     res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getRoomTaskStatus(req: CustomRequest, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await readRoomTaskStatus(req.user!.userId, req.params.propertyId) });
   } catch (err) {
     next(err);
   }

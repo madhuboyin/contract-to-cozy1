@@ -41,6 +41,16 @@ export interface RoomContents {
   itemsTruncated: boolean;
 }
 
+/** GET /api/properties/:propertyId/inventory/room-task-status (roomTaskStatus.service). A room with nothing linked to it is absent. */
+export interface RoomTaskStatus {
+  roomId: string;
+  overdue: number;
+  dueSoon: number;
+  noDate: number;
+  later: number;
+  tasks: Array<{ id: string; title: string; state: 'OVERDUE' | 'DUE_SOON' | 'NO_DATE'; timing: string }>;
+}
+
 /** GET /api/properties/:propertyId/records/:recordId (homeRecords.service.get), as far as Ask shows it. */
 export interface HomeRecordDetail {
   id: string;
@@ -135,6 +145,8 @@ export function createEndpoints(http: Http) {
         (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
       roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
+      roomTaskStatus: (propertyId: string, signal?: AbortSignal) =>
+        get<{ rooms: RoomTaskStatus[] }>(`/api/properties/${enc(propertyId)}/inventory/room-task-status`, signal),
       conciergeHome: (propertyId: string, signal?: AbortSignal) =>
         get<ConciergeHomeView>(`/api/ask/concierge-home?propertyId=${enc(propertyId)}`, signal),
       recentSessions: (propertyId: string, options: { cursor?: string; archived?: boolean } = {}) => {

@@ -1,9 +1,11 @@
 import { Router } from 'express';
+import { authenticate } from '../middleware/auth.middleware';
 import { propertyAuthMiddleware } from '../middleware/propertyAuth.middleware';
 import { validateBody } from '../middleware/validate.middleware';
 
 import {
   getRoomInsights,
+  getRoomTaskStatus,
   patchRoomMeta,
   listRoomChecklistItems,
   createRoomChecklistItem,
@@ -32,6 +34,9 @@ router.get(
   propertyAuthMiddleware,
   getRoomInsights
 );
+
+// Open maintenance per room (mobile app room tiles)
+router.get('/properties/:propertyId/inventory/room-task-status', authenticate, propertyAuthMiddleware, getRoomTaskStatus);
 
 // Patch room metadata (name/type/sortOrder etc.)
 router.patch(

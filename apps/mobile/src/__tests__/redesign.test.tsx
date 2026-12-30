@@ -5,7 +5,9 @@ const mockHome = jest.fn();
 const mockRecent = jest.fn();
 const mockSearch = jest.fn();
 const mockRoom = jest.fn();
+const mockStatus = jest.fn();
 jest.mock('../services', () => ({ api: { ask: {
+  roomTaskStatus: (...args: unknown[]) => mockStatus(...args),
   roomContents: (...args: unknown[]) => mockRoom(...args),
   conciergeHome: (...args: unknown[]) => mockHome(...args), recentSessions: (...args: unknown[]) => mockRecent(...args), searchSessions: (...args: unknown[]) => mockSearch(...args),
 } } }));
@@ -142,11 +144,45 @@ describe('conversations', () => {
 
 describe('a room', () => {
   const room = { id: 'r1', title: 'Kitchen', entityType: 'INVENTORY_ROOM', status: null, meta: ['kitchen', '2 items'], countLabel: '2 items', actions: [] };
-  const show = (item: object = room) => render(
+  const show = (item: object = room, onAsk = jest.fn()) => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
     <UploadHomeContext.Provider value="p1">
-      <BlockView {...blockProps} onAsk={jest.fn()} block={{ type: 'GROUPED_LIST', id: 'property-rooms', title: 'Rooms', actions: [], filters: [], presentation: { pattern: 'ROOM_MAP' },
+      <BlockView {...blockProps} onAsk={onAsk} block={{ type: 'GROUPED_LIST', id: 'property-rooms', title: 'Rooms', actions: [], filters: [], presentation: { pattern: 'ROOM_MAP' },
         sections: [{ id: 'rooms', title: 'Rooms', count: 1, items: [item] }] }} />
-    </UploadHomeContext.Provider>);
+    </UploadHomeContext.Provider></QueryClientProvider>);
+  beforeEach(() => { mockRoom.mockReset(); mockStatus.mockReset().mockResolvedValue({ rooms: [] }); });
+  const state = (over: object) => ({ rooms: [{ roomId: 'r1', overdue: 0, dueSoon: 0, noDate: 0, later: 0, tasks: [], ...over }] });
+
+  test('says what is due in it, and leads to the list where that can be done', async () => {
+    mockRoom.mockResolvedValue({ stats: { itemCount: 0 }, itemsTruncated: false, items: [] });
+    mockStatus.mockResolvedValue(state({ overdue: 1, dueSoon: 2, tasks: [{ id: 't1', title: 'Clean the range hood', state: 'OVERDUE', timing: 'Was due Dec 1, 2026' }] }));
+    const onAsk = jest.fn();
+    await show(room, onAsk);
+    await waitFor(() => expect(screen.getByText('1 overdue\n2 due soon')).toBeTruthy());
+    await press('Kitchen, 2 items, 1 overdue, 2 due soon');
+    expect(screen.getByText('Clean the range hood')).toBeTruthy();
+    expect(screen.getByText('Was due Dec 1, 2026')).toBeTruthy();
+    await press('Open maintenance list');
+    await waitFor(() => expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ message: 'Show all open maintenance tasks' })));
+  });
+
+  test('never reads as all clear when nothing is linked to it or its tasks could not be read', async () => {
+    const view = await show();
+    await waitFor(() => expect(mockStatus).toHaveBeenCalled());
+    expect(screen.queryByText(/due/)).toBeNull();
+    await view.unmount();
+    mockStatus.mockRejectedValue(new Error('old server'));
+    await show();
+    await waitFor(() => expect(mockStatus).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: 'Kitchen, 2 items' })).toBeTruthy();
+    expect(screen.queryByText(/due/)).toBeNull();
+  });
+
+  test('says nothing is due soon only when a later task is recorded', async () => {
+    mockStatus.mockResolvedValue(state({ later: 1 }));
+    await show();
+    await waitFor(() => expect(screen.getByText('Nothing due soon')).toBeTruthy());
+  });
 
   test('opens to what is in it, even for someone who can only look, and says its name once', async () => {
     mockRoom.mockResolvedValueOnce({ stats: { itemCount: 2 }, itemsTruncated: false, items: [{ id: 'i1', name: 'Refrigerator', category: 'APPLIANCE', condition: 'GOOD' }, { id: 'i2', name: 'Oven', category: 'APPLIANCE', condition: 'UNKNOWN' }] });
