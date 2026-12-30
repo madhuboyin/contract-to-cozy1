@@ -33,8 +33,6 @@ const { IntakeSheet } = require('../intake/IntakeSheet');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { useIntake } = require('../intake/useIntake');
 
-class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
-beforeAll(() => { (globalThis as { FormData: unknown }).FormData = NativeFormData; });
 
 beforeEach(() => {
   jest.clearAllMocks();

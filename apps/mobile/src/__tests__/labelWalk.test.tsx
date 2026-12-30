@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { UploadForm } from '../api/multipart';
 import { ApiError } from '../api/errors';
 import type { AskIntakeView } from '../ask/contracts';
 import { addable, LabelWalk, type WalkDeps } from '../intake/labelWalk';
@@ -17,8 +18,6 @@ jest.mock('../services', () => ({ api: { intake: { rooms: (...a: unknown[]) => m
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { WalkSheet } = require('../intake/WalkSheet');
 
-class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
-beforeAll(() => { (globalThis as { FormData: unknown }).FormData = NativeFormData; });
 
 type Reading = Partial<Record<'manufacturer' | 'modelNumber' | 'serialNumber', string>>;
 /** A small stand-in for the server: files, drafts and revisions, one entry per uploaded photo. */
@@ -44,7 +43,7 @@ function server(readings: Reading[]) {
   const recovery = (body: Record<string, unknown>) => body as { operationId: string; expectedRevision?: string };
   const api = {
     upload: (_: string, form: unknown) => turn('upload', () => {
-      const parts = Object.fromEntries((form as NativeFormData)._parts);
+      const parts = Object.fromEntries((form as UploadForm)._parts);
       const recordId = 'rec' + (files.size + 1);
       const view = { ...labelPhoto, recordId } as AskIntakeView;
       files.set(recordId, { view, revision: 1 });

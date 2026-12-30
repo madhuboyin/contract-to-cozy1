@@ -1,5 +1,7 @@
 import { ApiError } from '../api/errors';
+import { UploadForm } from '../api/multipart';
 import type { Endpoints } from '../api/endpoints';
+import { appendFile } from '../media/formFile';
 import type { PreparedUpload } from '../media/prepareUpload';
 
 /**
@@ -72,10 +74,9 @@ const COPY: Record<string, string> = {
   ASK_INTAKE_SCAN_UNAVAILABLE: 'The file could not be checked for malware right now, so it was not added. Try again in a moment.',
 };
 
-function form(file: PreparedUpload, plan: UploadPlan & { recordType: string }): FormData {
-  const data = new FormData();
-  // React Native's FormData accepts a { uri, name, type } file descriptor.
-  data.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+function form(file: PreparedUpload, plan: UploadPlan & { recordType: string }): UploadForm {
+  const data = new UploadForm();
+  appendFile(data, file);
   data.append('title', file.name.slice(0, 240));
   data.append('description', plan.description);
   data.append('recordType', plan.recordType);

@@ -728,6 +728,18 @@ Not run: on real data, and on a phone.
   "How much should I save?"; typed item history.
 - **Fixed after it.** Undo went back to the original photo; it now goes back one change at a time. Typed item history opened with the item's missing details;
   it now opens with the history. "60 updates in your briefing" counted 51 repeats of one line; the count, in both places, is now of the rows listed.
-- **Open.** The Basement furnace still shows a toy recall. The matching rule was corrected on 2026-12-15, but the check never withdraws a match made before.
+- **Open then** (dismissed since, see below). The Basement furnace showed a toy recall. The matching rule was corrected on 2026-12-15, but the check never withdraws a match made before.
 - Not tested: the camera (not available through iPhone Mirroring), sending or saving a finished scan, history past 200 entries, a maintenance list past 50,
   and a completed task in an item's history (this home has none).
+
+### Uploads never left the phone, and no way back to the home screen (2026-12-30)
+
+- **Found on the phone.** Sending a two-page scan to a conversation failed at once ("We couldn't confirm whether your file was shared"), and again on retry;
+  the server had no record of it. Expo installs its own `fetch`, whose FormData code throws on a `{ uri, name, type }` file, so conversation files, Home
+  Records files and appliance labels all fail the same way before anything is sent. The tests replaced the network and could not see it.
+- **Fixed.** `api/multipart.ts` (`UploadForm`) builds the body itself and `media/formFile.ts` reads the file; the three uploads use them. A file's name goes as
+  `filename*`, so spaces and accents arrive as they are. A file that can no longer be read says so. Its output was read back by the server's own parser
+  (multer): exact bytes, name and fields. **Not yet sent from a phone**; that needs a new build.
+- **Home screen.** From an answer the only ways back were "New conversation" in the history, or picking the same home again. A house button now sits beside
+  the history button on every conversation. It is not a tab bar: the home screen is a conversation with nothing asked yet, and the one left stays in the history.
+- The toy recall on the Basement furnace was dismissed in the app; the check that made it still never withdraws old matches.

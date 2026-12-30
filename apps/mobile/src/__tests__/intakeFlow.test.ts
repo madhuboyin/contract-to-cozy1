@@ -1,4 +1,5 @@
 import { ApiError } from '../api/errors';
+import type { UploadForm } from '../api/multipart';
 import type { Endpoints } from '../api/endpoints';
 import { checkStep, checkUpload, resendStep, resendUpload, runIntakeStep, uploadIntake, type StepInput, type UploadInput } from '../intake/intakeFlow';
 import { review, reviewAccepted, uploaded } from './fixtures/intake';
@@ -15,10 +16,7 @@ const file = { uri: 'file:///w.pdf', mimeType: 'application/pdf' as const, name:
 const upload: UploadInput = { propertyId: 'p1', file, sensitivity: 'STANDARD', operationId: 'op-u' };
 const step: StepInput = { propertyId: 'p1', recordId: 'r1', step: { path: 'candidates/c1/review', method: 'POST' }, body: { action: 'CONFIRM' }, operationId: 'op-s', expectedRevision: REV };
 
-// React Native's FormData keeps each appended part (a file is a { uri, name, type } descriptor); jsdom's would stringify it.
-class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
-beforeAll(() => { (globalThis as { FormData: unknown }).FormData = NativeFormData; });
-const formFields = (form: FormData) => Object.fromEntries((form as unknown as NativeFormData)._parts);
+const formFields = (form: UploadForm) => Object.fromEntries(form._parts);
 
 test('an upload carries the recovery envelope, the sensitivity and the file', async () => {
   const d = deps({});
@@ -26,7 +24,7 @@ test('an upload carries the recovery envelope, the sensitivity and the file', as
   const fields = formFields((d.upload as jest.Mock).mock.calls[0][1]);
   expect(JSON.parse(fields.mobileRecovery as string)).toEqual({ version: 1, operationId: 'op-u' });
   expect(fields.sensitivity).toBe('STANDARD');
-  expect(fields.file).toEqual({ uri: file.uri, name: 'w.pdf', type: 'application/pdf' });
+  expect(fields.file).toMatchObject({ uri: file.uri, name: 'w.pdf', type: 'application/pdf' });
 });
 
 test('a lost upload response is looked up and the kept file opened, never uploaded twice', async () => {

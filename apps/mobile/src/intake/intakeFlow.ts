@@ -1,6 +1,8 @@
 import { ApiError } from '../api/errors';
+import { UploadForm } from '../api/multipart';
 import type { Endpoints, IntakeStep, RecoveryEnvelope } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView, MobileOperationStatus } from '../ask/contracts';
+import { appendFile } from '../media/formFile';
 import type { PreparedUpload } from '../media/prepareUpload';
 
 /**
@@ -113,12 +115,11 @@ export async function bindIntakeOutcome(api: IntakeApi, propertyId: string, outc
 
 // ---- Upload ----
 
-function uploadForm(input: UploadInput): FormData {
-  const form = new FormData();
+function uploadForm(input: UploadInput): UploadForm {
+  const form = new UploadForm();
   form.append('sensitivity', input.sensitivity);
   form.append('mobileRecovery', JSON.stringify({ version: 1, operationId: input.operationId } satisfies RecoveryEnvelope));
-  // React Native's FormData accepts a { uri, name, type } file descriptor.
-  form.append('file', { uri: input.file.uri, name: input.file.name, type: input.file.mimeType } as unknown as Blob);
+  appendFile(form, input.file);
   return form;
 }
 

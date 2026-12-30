@@ -114,7 +114,11 @@ export default function Ask() {
         <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 4 }]} onLayout={e => cover('top', e.nativeEvent.layout.height)}>
           {porch ? null : <View pointerEvents="none" style={[styles.topFade, { height: insets.top + 72 }]}><Fade from="top" /></View>}
           <View pointerEvents="box-none" style={styles.header}>
-            <RoundButton icon="history" label="Conversation history" onPress={() => setDrawer(true)} />
+            <View style={styles.leading}>
+              <RoundButton icon="history" label="Conversation history" onPress={() => setDrawer(true)} />
+              {/* The home screen is a conversation with nothing asked yet; the one being left stays in the history. */}
+              {porch ? null : <RoundButton icon="home" label="Home screen" onPress={conversation.newConversation} />}
+            </View>
             {porch ? null : (
               <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeLabel(home) + '. Change home'} onPress={() => router.push('/homes')} style={styles.homeButton}>
                 <Glass style={styles.home}>
@@ -205,6 +209,7 @@ const styles = StyleSheet.create({
   topFade: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingTop: FADE },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, gap: 10, paddingBottom: 8 },
+  leading: { flexDirection: 'row', gap: 8 },
   homeButton: { flexShrink: 1 },
   home: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: TOUCH / 2, paddingLeft: 18, paddingRight: 12 },
   homeText: { ...HEADING, fontSize: 16, flexShrink: 1 },

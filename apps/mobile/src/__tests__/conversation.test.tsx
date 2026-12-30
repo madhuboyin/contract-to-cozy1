@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import type { UploadForm } from '../api/multipart';
 
 let mockId = 0;
 const mockRemove = jest.fn(async () => undefined);
@@ -268,30 +269,23 @@ test('an upload answered 202 is settled from the ledger and the conversation’s
 });
 
 test('a lost upload keeps its file, blocks another, and is retried only on request under the same operation', async () => {
-  class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
-  const original = globalThis.FormData;
-  (globalThis as { FormData: unknown }).FormData = NativeFormData;
-  try {
-    const { result } = await renderHook(() => useConversation('A', 'user-1'));
-    mockApi.ask.uploadAttachment.mockRejectedValueOnce(new ApiError('Network', 'NETWORK'));
-    mockApi.ask.operation.mockRejectedValue(notFound());
-    await act(async () => { await result.current.attach(photo); });
-    expect(result.current.uploadState).toBe('unresolved');
-    expect(stored()).toMatchObject([{ kind: 'attachment', sessionId: result.current.sessionId }]);
-    await act(async () => { await result.current.attach(photo); });
-    await act(async () => { await result.current.checkUpload(); });
-    expect(mockApi.ask.uploadAttachment).toHaveBeenCalledTimes(1);
-    expect(mockRemove).not.toHaveBeenCalledWith('tmp.jpg');
-    mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 201, data: { id: 'att-1' } });
-    await act(async () => { await result.current.retryUpload(); });
-    const [first, second] = mockApi.ask.uploadAttachment.mock.calls.map(([form]) => (form as unknown as NativeFormData)._parts);
-    expect(second).toEqual(first);
-    expect(result.current.attached).toEqual([{ id: 'att-1', name: 'a.jpg' }]);
-    expect(mockRemove.mock.calls.filter(([uri]: unknown[]) => uri === 'tmp.jpg')).toHaveLength(1);
-    expect(stored()).toEqual([]);
-  } finally {
-    globalThis.FormData = original;
-  }
+  const { result } = await renderHook(() => useConversation('A', 'user-1'));
+  mockApi.ask.uploadAttachment.mockRejectedValueOnce(new ApiError('Network', 'NETWORK'));
+  mockApi.ask.operation.mockRejectedValue(notFound());
+  await act(async () => { await result.current.attach(photo); });
+  expect(result.current.uploadState).toBe('unresolved');
+  expect(stored()).toMatchObject([{ kind: 'attachment', sessionId: result.current.sessionId }]);
+  await act(async () => { await result.current.attach(photo); });
+  await act(async () => { await result.current.checkUpload(); });
+  expect(mockApi.ask.uploadAttachment).toHaveBeenCalledTimes(1);
+  expect(mockRemove).not.toHaveBeenCalledWith('tmp.jpg');
+  mockApi.ask.uploadAttachment.mockResolvedValueOnce({ status: 201, data: { id: 'att-1' } });
+  await act(async () => { await result.current.retryUpload(); });
+  const [first, second] = mockApi.ask.uploadAttachment.mock.calls.map(([form]) => (form as unknown as UploadForm)._parts);
+  expect(second).toEqual(first);
+  expect(result.current.attached).toEqual([{ id: 'att-1', name: 'a.jpg' }]);
+  expect(mockRemove.mock.calls.filter(([uri]: unknown[]) => uri === 'tmp.jpg')).toHaveLength(1);
+  expect(stored()).toEqual([]);
 });
 
 test('leaving a conversation hands over an unsettled action, but not while its request is still on the wire', async () => {

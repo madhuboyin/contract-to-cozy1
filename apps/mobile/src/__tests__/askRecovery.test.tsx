@@ -93,3 +93,15 @@ test('an unconfirmed upload’s notice stays until the documents are shown', asy
   await act(async () => undefined);
   expect(await saved()).toBe(0);
 });
+
+test('from an answer, one tap goes back to the home screen, which has no such button of its own', async () => {
+  await render(<Ask />);
+  expect(screen.queryByRole('button', { name: 'Home screen' })).toBeNull();
+  mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: { executionId: 'e', sessionId: 's', question: 'What is due?', status: 'ANSWERED', blocks: [] } });
+  await fireEvent.changeText(screen.getByPlaceholderText('Ask about your home'), 'What is due?');
+  await press('Send');
+  expect(await screen.findByText('What is due?')).toBeTruthy();
+  await press('Home screen');
+  expect(screen.queryByText('What is due?')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Home screen' })).toBeNull();
+});

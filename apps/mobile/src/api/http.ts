@@ -1,4 +1,5 @@
 import { ApiError, errorFromBody } from './errors';
+import { multipart, type UploadForm } from './multipart';
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -17,7 +18,7 @@ export const SESSION_CHANGED = 'SESSION_CHANGED';
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
-  form?: FormData;
+  form?: UploadForm;
   /** 'access' (default) attaches the access token; 'none' sends no credential; a string is sent as the Bearer. */
   auth?: 'access' | 'none' | { bearer: string };
   signal?: AbortSignal;
@@ -41,7 +42,11 @@ export function createHttp(baseUrl: string, access: AccessProvider, fetchImpl: F
     // The backend adopts X-Request-Id as its request ID and logs it, so client reports and server logs line up.
     if (requestId) headers['X-Request-Id'] = requestId;
     let body: BodyInit | undefined;
-    if (options.form) body = options.form;
+    if (options.form) {
+      const made = await multipart(options.form).catch(() => { throw new ApiError('That file could not be read. Choose it again.', 0, 'FILE_UNREADABLE', null, requestId); });
+      headers['Content-Type'] = made.contentType;
+      body = made.body;
+    }
     else if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(options.body);

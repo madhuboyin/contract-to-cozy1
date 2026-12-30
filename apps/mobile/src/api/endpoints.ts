@@ -1,4 +1,5 @@
 import type { Http } from './http';
+import type { UploadForm } from './multipart';
 import type { EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
 import type {
   AskExecutionResponse, AskIntakeView, AskNotificationOpenResult, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
@@ -240,7 +241,7 @@ export function createEndpoints(http: Http) {
         get<{ attachments: Array<{ id: string; fileName: string; state: string }> }>(`/api/ask/attachments?sessionId=${enc(sessionId)}`),
       deleteAttachment: (id: string) =>
         http.request<{ deleted: boolean }>(`/api/ask/attachments/${enc(id)}`, { method: 'DELETE' }),
-      uploadAttachment: (form: FormData) =>
+      uploadAttachment: (form: UploadForm) =>
         http.request<{ id: string; fileName: string }>('/api/ask/attachments', { method: 'POST', form }),
     },
     /** Home Records (homeRecords.routes): a file kept as a household record. The server refuses an identical file and names the existing record. */
@@ -251,7 +252,7 @@ export function createEndpoints(http: Http) {
       /** Presigned links go straight to storage, so the click that asked for one is logged here (fire-and-forget, as on the web). */
       registerDownload: (propertyId: string, recordId: string, versionId: string) =>
         http.request(`/api/properties/${enc(propertyId)}/records/${enc(recordId)}/versions/${enc(versionId)}/register-download`, { method: 'POST', body: {} }),
-      create: (propertyId: string, form: FormData) =>
+      create: (propertyId: string, form: UploadForm) =>
         http.request<{ record: { id: string; title: string } }>(`/api/properties/${enc(propertyId)}/records`, { method: 'POST', form }),
     },
     documents: {
@@ -295,7 +296,7 @@ export function createEndpoints(http: Http) {
       revision: async (recordId: string) =>
         (await get<{ revision: string }>(`/api/ask/mobile/revisions/intake/${enc(recordId)}`)).revision,
       /** Multipart: `sensitivity`, `mobileRecovery` (JSON text) and `file`. */
-      upload: (propertyId: string, form: FormData) =>
+      upload: (propertyId: string, form: UploadForm) =>
         http.request<AskIntakeView | MobileOperationStatus>(`/api/ask/properties/${enc(propertyId)}/intake/files`, { method: 'POST', form }),
       step: (propertyId: string, recordId: string, step: IntakeStep, body: Record<string, unknown>, mobileRecovery: RecoveryEnvelope) =>
         http.request<AskIntakeView | MobileOperationStatus>(`/api/ask/properties/${enc(propertyId)}/intake/${enc(recordId)}/${step.path}`, {

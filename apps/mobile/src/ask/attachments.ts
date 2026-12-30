@@ -1,5 +1,7 @@
 import { ApiError } from '../api/errors';
+import { UploadForm } from '../api/multipart';
 import type { Endpoints, RecoveryEnvelope } from '../api/endpoints';
+import { appendFile } from '../media/formFile';
 import type { PreparedUpload } from '../media/prepareUpload';
 import type { MobileOperationStatus } from './contracts';
 
@@ -36,14 +38,13 @@ const uncertain = (error: ApiError) => error.isNetwork || (typeof error.status =
 const isStatus = (data: unknown): data is MobileOperationStatus =>
   typeof data === 'object' && data !== null && 'operationId' in data && 'state' in data;
 
-export function attachmentForm(input: AttachInput): FormData {
-  const form = new FormData();
+export function attachmentForm(input: AttachInput): UploadForm {
+  const form = new UploadForm();
   form.append('scopeKind', 'PROPERTY');
   form.append('scopeId', input.propertyId);
   form.append('sessionId', input.sessionId);
   form.append('mobileRecovery', JSON.stringify({ version: 1, operationId: input.operationId } satisfies RecoveryEnvelope));
-  // React Native's FormData accepts a { uri, name, type } file descriptor.
-  form.append('file', { uri: input.file.uri, name: input.file.name, type: input.file.mimeType } as unknown as Blob);
+  appendFile(form, input.file);
   return form;
 }
 

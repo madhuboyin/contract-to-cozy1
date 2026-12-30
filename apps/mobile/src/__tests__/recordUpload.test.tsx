@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { UploadForm } from '../api/multipart';
 import fixtures from './fixtures/askResponses.json';
 
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: { edit: async () => ({ uri: 'file:///page.jpg', width: 300, height: 400 }), toJpeg: async () => 'file:///tmp.jpg', sizeOf: async () => 100, remove: jest.fn(async () => undefined) } }));
@@ -23,11 +24,9 @@ const { uploadPlan, uploadRecord, withUploaded } = require('../ask/recordUpload'
 const { nativeMedia } = require('../media/nativeMedia');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-class NativeFormData { _parts: Array<[string, unknown]> = []; append(key: string, value: unknown) { this._parts.push([key, value]); } }
-beforeAll(() => { (globalThis as { FormData: unknown }).FormData = NativeFormData; });
 beforeEach(() => { mockApi.homeRecords.create.mockReset(); (nativeMedia.remove as jest.Mock).mockClear(); });
 
-const fieldsOf = (form: NativeFormData) => Object.fromEntries(form._parts);
+const fieldsOf = (form: UploadForm) => Object.fromEntries(form._parts);
 const schema = { allowUpload: true, uploadTarget: 'HOME_RECORDS', maxItems: 1, uploadRecord: { description: 'Workflow document', recordTypeFrom: { fieldKey: 'documentType', byValue: { QUOTE: 'QUOTE' } } } };
 const pdf = { uri: 'file:///q.pdf', mimeType: 'application/pdf', name: 'q.pdf', size: 10, temporary: false };
 
@@ -53,7 +52,7 @@ test('the file is kept as a household record described as the field asks', async
   const [home, form] = mockApi.homeRecords.create.mock.calls[0];
   expect(home).toBe('home-1');
   expect(fieldsOf(form)).toEqual({
-    file: { uri: 'file:///q.pdf', name: 'q.pdf', type: 'application/pdf' }, title: 'q.pdf', description: 'Workflow document',
+    file: { uri: 'file:///q.pdf', name: 'q.pdf', type: 'application/pdf', bytes: expect.any(Function) }, title: 'q.pdf', description: 'Workflow document',
     recordType: 'QUOTE', sensitivity: 'STANDARD', visibility: 'HOUSEHOLD',
   });
 });
@@ -111,7 +110,7 @@ test('a photo is converted, uploaded and its temporary file removed', async () =
   expect(mockApi.homeRecords.create).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Save this photo' }));
   const sent = fieldsOf(mockApi.homeRecords.create.mock.calls[0][1]);
-  expect(sent.file).toEqual({ uri: 'file:///tmp.jpg', name: 'p.jpg', type: 'image/jpeg' });
+  expect(sent.file).toMatchObject({ uri: 'file:///tmp.jpg', name: 'p.jpg', type: 'image/jpeg' });
   expect(sent.recordType).toBe('INVOICE');
   expect(nativeMedia.remove).toHaveBeenCalledWith('file:///tmp.jpg');
 });
