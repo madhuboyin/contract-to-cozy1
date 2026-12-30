@@ -62,6 +62,9 @@ export interface ItemCardEvent { id: string; title: string; date: string; repair
 export interface HomeWeekLine { kind: 'DUE' | 'WARRANTY' | 'UPDATES' | 'DONE'; title: string; detail: string | null; ask: { message: string; operationId: string } }
 export interface HomeWeek { lines: HomeWeekLine[]; unread: string[] }
 
+/** Newest first. `more` is how many are older than the ones sent; `next` asks for them. An older server does not send `next`. */
+export interface ItemCardHistory { items: ItemCardEvent[]; more: number; next?: string | null }
+
 /** GET /api/properties/:propertyId/inventory/items/:itemId/card (itemCard.service). A part that is null could not be read. */
 export interface ItemCard {
   id: string;
@@ -75,8 +78,7 @@ export interface ItemCard {
   coverNotNeeded: boolean;
   /** `all`: every open task, soonest first, however far off. */
   tasks: (OpenTaskStatus & { all: ItemCardTask[] }) | null;
-  /** Newest first. `more` is how many are older than the ones sent. */
-  history: { items: ItemCardEvent[]; more: number } | null;
+  history: ItemCardHistory | null;
   documents: ItemCardDocument[] | null;
   /** The last saved repair-or-replace answer. Null is "none to show", for whatever reason. */
   advice: { verdict: string; summary: string | null; asOf: string } | null;
@@ -180,6 +182,8 @@ export function createEndpoints(http: Http) {
       homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
+      itemHistory: (propertyId: string, itemId: string, after: string) =>
+        get<ItemCardHistory>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card/history?after=${enc(after)}`),
       roomTaskStatus: (propertyId: string, signal?: AbortSignal) =>
         get<{ rooms: RoomTaskStatus[]; /** Open tasks in no room. An older server does not send it. */ wholeHome?: OpenTaskStatus | null }>(`/api/properties/${enc(propertyId)}/inventory/room-task-status`, signal),
       conciergeHome: (propertyId: string, signal?: AbortSignal) =>

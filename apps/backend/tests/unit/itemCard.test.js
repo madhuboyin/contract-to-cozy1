@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 require('ts-node/register');
 const { prisma } = require('../../src/lib/prisma.ts');
-const { getItemCard, lifeOf, warrantyTiming } = require('../../src/services/itemCard.service.ts');
+const { getItemCard, getItemCardHistory, lifeOf, warrantyTiming } = require('../../src/services/itemCard.service.ts');
 const { propertyAuthMiddleware } = require('../../src/middleware/propertyAuth.middleware.ts');
 const { authenticate } = require('../../src/middleware/auth.middleware.ts');
 const router = require('../../src/routes/roomInsights.routes.ts').default;
@@ -20,7 +20,7 @@ const warranty = (id, start, end) => ({ id, propertyId: 'p1', providerName: id, 
 /** Replaces the reads for one test; every call is kept. Any write would hit the real client and fail. */
 function withReads(t, over = {}) {
   const calls = {};
-  const reads = { 'inventoryItem.findFirst': baseItem, 'recallMatch.findMany': [], 'warranty.findMany': [], 'propertyMaintenanceTask.findMany': [], 'homeEvent.findMany': [], 'propertyRecordLink.findMany': [], 'replaceRepairAnalysis.findFirst': null, ...over };
+  const reads = { 'inventoryItem.findFirst': baseItem, 'recallMatch.findMany': [], 'warranty.findMany': [], 'propertyMaintenanceTask.findMany': [], 'homeEvent.findMany': [], 'homeEvent.count': 0, 'propertyRecordLink.findMany': [], 'replaceRepairAnalysis.findFirst': null, ...over };
   for (const [name, value] of Object.entries(reads)) {
     const [model, method] = name.split('.');
     const original = prisma[model][method];
@@ -90,6 +90,27 @@ test('history without its documents still shows, and without its tasks says it c
   assert.deepEqual([card.tasks, card.history], [null, null]);
 });
 
+test('history past the first page: how many are left, where to go on from, and the same rules as the first page', async (t) => {
+  const event = (id, day) => ({ id, type: 'MAINTENANCE', title: id, summary: null, amount: null, currency: null, occurredAt: at(day), datePrecision: 'EXACT_DATE', documents: [] });
+  const calls = withReads(t, { 'homeEvent.findMany': [event('b', '2025-08-02'), event('a', '2025-08-01')], 'homeEvent.count': 5, 'propertyMaintenanceTask.findMany': [{ id: 't1', title: 'Done', nextDueDate: null, status: 'COMPLETED' }] });
+  const first = (await getItemCard('u1', 'p1', 'i1', 'OWNER', now)).history;
+  assert.deepEqual([first.more, first.next], [3, `${at('2025-08-01').getTime()}_a`]);
+  const rules = calls['homeEvent.findMany'].where.AND;
+  const second = await getItemCardHistory('u1', 'p1', 'i1', 'OWNER', first.next);
+  assert.deepEqual(second.items.map((e) => e.id), ['b', 'a']);
+  assert.deepEqual(calls['homeEvent.findMany'].where.AND, [...rules, { OR: [{ occurredAt: { lt: at('2025-08-01') } }, { occurredAt: at('2025-08-01'), id: { lt: 'a' } }] }]);
+  assert.deepEqual(calls['homeEvent.count'].where, calls['homeEvent.findMany'].where);
+  assert.equal(calls['propertyMaintenanceTask.findMany'].where.propertyId, 'p1');
+  withReads(t, { 'homeEvent.findMany': [event('z', '2020-01-01')], 'homeEvent.count': 1 });
+  const last = await getItemCardHistory('u1', 'p1', 'i1', 'OWNER', first.next);
+  assert.deepEqual([last.more, last.next], [0, null]);
+  for (const bad of ['', 'x', '12_', '_a', `9${'9'.repeat(20)}_a`, '999999999999999_a', "1_a' OR 1"]) {
+    await assert.rejects(getItemCardHistory('u1', 'p1', 'i1', 'OWNER', bad), (error) => error.statusCode === 400 && error.code === 'INVALID_HISTORY_CURSOR', bad);
+  }
+  withReads(t, { 'inventoryItem.findFirst': null });
+  await assert.rejects(getItemCardHistory('u1', 'p1', 'other-home-item', 'OWNER', first.next), (error) => error.statusCode === 404);
+});
+
 test('someone who can only look is offered no change', async (t) => {
   withReads(t);
   const viewer = (await getItemCard('u1', 'p1', 'i1', 'VIEWER', now)).asks;
@@ -136,6 +157,8 @@ test('saving for the next one is offered from the middle of its life, about this
 });
 
 test('the route checks sign-in, then access to the home', () => {
-  const layer = router.stack.find((l) => l.route?.path === '/properties/:propertyId/inventory/items/:itemId/card');
-  assert.deepEqual(layer.route.stack.slice(0, 2).map((s) => s.handle), [authenticate, propertyAuthMiddleware]);
+  for (const path of ['card', 'card/history']) {
+    const layer = router.stack.find((l) => l.route?.path === `/properties/:propertyId/inventory/items/:itemId/${path}`);
+    assert.deepEqual(layer.route.stack.slice(0, 2).map((s) => s.handle), [authenticate, propertyAuthMiddleware], path);
+  }
 });

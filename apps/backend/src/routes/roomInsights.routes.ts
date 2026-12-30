@@ -8,6 +8,7 @@ import {
   getRoomTaskStatus,
   getHomeWeek,
   getItemCard,
+  getItemCardHistory,
   patchRoomMeta,
   listRoomChecklistItems,
   createRoomChecklistItem,
@@ -45,6 +46,8 @@ router.get('/properties/:propertyId/home-week', authenticate, propertyAuthMiddle
 
 // One item with its warranty, tasks, history, documents and saved advice (mobile app)
 router.get('/properties/:propertyId/inventory/items/:itemId/card', authenticate, propertyAuthMiddleware, getItemCard);
+// Older history than the card holds; `after` is the card's `history.next`
+router.get('/properties/:propertyId/inventory/items/:itemId/card/history', authenticate, propertyAuthMiddleware, getItemCardHistory);
 
 // Patch room metadata (name/type/sortOrder etc.)
 router.patch(

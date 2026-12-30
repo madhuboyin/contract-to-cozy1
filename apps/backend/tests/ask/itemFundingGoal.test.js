@@ -138,7 +138,8 @@ test('routing: the owner prompt reaches the funding goal, and neighbours keep th
   assert.equal(resolveAskRoutingCascade(owner).operation.operationId, 'CAPITAL_ITEM_FUNDING_GOAL');
   const keep = [
     ['Should I repair or replace my roof?', 'REPLACEMENT_GUIDANCE'],
-    ['how old is my roof', 'INVENTORY_LOOKUP'],
+    // The year on the home profile, stated with the age (next test); it was an inventory lookup before 2026-11-13.
+    ['how old is my roof', 'DATA_POINT_READ'],
     ['Show my capital plan for major replacements', 'CAPITAL_RESERVE_PLAN'],
     ['Add $500 to my reserve fund', 'RESERVE_FUND_COMMAND'],
   ];
@@ -148,6 +149,24 @@ test('routing: the owner prompt reaches the funding goal, and neighbours keep th
 // ---- handler, with the services it reads stubbed ----
 const { prisma } = require('../../src/lib/prisma.ts');
 const propertyAccessService = require('../../src/services/propertyAccess.service.ts');
+
+test('"how old is my roof" is answered with the recorded year and the age', async (t) => {
+  const { handleDataPointRead } = require('../../src/services/ask/handlers/dataPointRead.handler.ts');
+  const year = new Date().getUTCFullYear() - 9;
+  const home = { id: 'p1', roofReplacementYear: year };
+  const real = { access: propertyAccessService.resolvePropertyAccess, findUnique: prisma.property.findUnique, findFirst: prisma.property.findFirst, findMany: prisma.property.findMany };
+  t.after(() => { propertyAccessService.resolvePropertyAccess = real.access; Object.assign(prisma.property, { findUnique: real.findUnique, findFirst: real.findFirst, findMany: real.findMany }); });
+  propertyAccessService.resolvePropertyAccess = async () => ({ propertyId: 'p1', userId: 'u1', role: 'OWNER', isOwner: true });
+  Object.assign(prisma.property, { findUnique: async () => home, findFirst: async () => home, findMany: async () => [home] });
+  for (const model of ['inventoryItem', 'inventoryRoom', 'propertyMaintenanceTask', 'propertyTaxBillRecord', 'document', 'warranty']) {
+    const original = prisma[model].findMany;
+    prisma[model].findMany = async () => [];
+    t.after(() => { prisma[model].findMany = original; });
+  }
+  const answer = await handleDataPointRead({ userId: 'u1', propertyId: 'p1', message: 'How old is my roof?' });
+  assert.equal(answer.status, 'ANSWERED');
+  assert.match(answer.blocks[0].body, new RegExp(`${year}\\. That makes it about 9 years old`));
+});
 const evaluateModule = require('../../src/modules/propertyContext/application/evaluateFeatureContext.ts');
 const financialContext = require('../../src/services/financialContext/context.ts');
 const { HomeCapitalTimelineService } = require('../../src/services/homeCapitalTimeline.service.ts');

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ItemCard as Card, ItemCardAsk, ItemCardDocument } from '../api/endpoints';
+import type { ItemCard as Card, ItemCardAsk, ItemCardDocument, ItemCardHistory } from '../api/endpoints';
 import { ApiError } from '../api/errors';
 import { DocumentDetailCard } from '../documents/DocumentViews';
 import { api } from '../services';
@@ -69,16 +69,17 @@ function Section({ icon, title, children }: { icon: IconName; title: string; chi
   );
 }
 
-/** The first few of a list, and the rest in place when asked for. */
-function Shown<T>({ items, first, what, children }: { items: T[]; first: number; what: string; children(item: T): ReactNode }) {
+/** The first few of a list, and the rest in place when asked for. `older`: there are more than these, and how to get them. */
+function Shown<T>({ items, first, what, older, children }: { items: T[]; first: number; what: string; older?: ReactNode; children(item: T): ReactNode }) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
   return (
     <>
       {(all ? items : items.slice(0, first)).map(children)}
+      {all ? older : null}
       {items.length > first ? (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(v => !v)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
-          <Text style={[styles.body, styles.bold, { color: theme.brand }]}>{all ? 'Show fewer' : `Show all ${items.length} ${what}`}</Text>
+          <Text style={[styles.body, styles.bold, { color: theme.brand }]}>{all ? 'Show fewer' : older ? `Show the latest ${items.length} ${what}` : `Show all ${items.length} ${what}`}</Text>
         </Pressable>
       ) : null}
     </>
@@ -121,6 +122,38 @@ function Documents({ propertyId, documents }: { propertyId: string; documents: I
       {doc === document.id ? <DocumentDetailCard propertyId={propertyId} doc={document} onClose={() => setDoc(null)} /> : null}
     </View>
   ));
+}
+
+/** What was done to it. The card comes with the latest entries; older ones are read a page at a time. */
+function History({ propertyId, itemId, history }: { propertyId: string; itemId: string; history: ItemCardHistory }) {
+  const theme = useTheme();
+  const [read, setRead] = useState(history);
+  const [step, setStep] = useState<'idle' | 'reading' | 'failed'>('idle');
+  const small = [styles.small, { color: theme.muted }];
+  const { next } = read;
+  const older = async () => {
+    setStep('reading');
+    try {
+      const page = await api.ask.itemHistory(propertyId, itemId, next!);
+      setRead(before => ({ ...page, items: [...before.items, ...page.items] }));
+      setStep('idle');
+    } catch { setStep('failed'); }
+  };
+  if (!read.items.length) return <Text style={small}>Nothing recorded yet.</Text>;
+  return (
+    <Shown items={read.items} first={EVENTS_SHOWN} what="entries" older={read.more ? (
+      <>
+        <Text accessibilityLiveRegion="polite" style={small}>{step === 'failed' ? 'We couldn’t read the earlier entries.' : `And ${read.more} earlier.`}</Text>
+        {next ? <View style={styles.asks}><Btn theme={theme} label={step === 'reading' ? 'Loading…' : step === 'failed' ? 'Try again' : 'Show earlier entries'} disabled={step === 'reading'} onPress={() => void older()} /></View> : null}
+      </>
+    ) : null}>{event => (
+      <Entry key={event.id} title={event.title} line={[event.repair ? 'Repair' : null, event.date, event.cost, event.documents?.length ? (event.documents.length === 1 ? '1 document' : `${event.documents.length} documents`) : null].filter(Boolean).join(' · ')}
+        opens={!!event.note || event.documents === null || event.documents.length > 0}>
+        {event.note ? <Text style={[styles.body, { color: theme.text }]}>{event.note}</Text> : null}
+        {event.documents === null ? <Text style={small}>We couldn’t read its documents just now.</Text> : <Documents propertyId={propertyId} documents={event.documents} />}
+      </Entry>
+    )}</Shown>
+  );
 }
 
 /** Everything the home record knows about one item. A part that could not be read says so; it never reads as "none". */
@@ -211,16 +244,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
       </Section>
 
       <Section icon="history" title="History">
-        {card.history === null ? unread('its history') : null}
-        {card.history ? <Shown items={card.history.items} first={EVENTS_SHOWN} what="entries">{event => (
-          <Entry key={event.id} title={event.title} line={[event.repair ? 'Repair' : null, event.date, event.cost, event.documents?.length ? (event.documents.length === 1 ? '1 document' : `${event.documents.length} documents`) : null].filter(Boolean).join(' · ')}
-            opens={!!event.note || event.documents === null || event.documents.length > 0}>
-            {event.note ? <Text style={body}>{event.note}</Text> : null}
-            {event.documents === null ? unread('its documents') : <Documents propertyId={propertyId} documents={event.documents} />}
-          </Entry>
-        )}</Shown> : null}
-        {card.history?.more ? <Text style={small}>And {card.history.more} earlier.</Text> : null}
-        {card.history?.items.length === 0 ? <Text style={small}>Nothing recorded yet.</Text> : null}
+        {card.history === null ? unread('its history') : <History propertyId={propertyId} itemId={card.id} history={card.history} />}
       </Section>
 
       <Section icon="document" title="Documents">

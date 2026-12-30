@@ -4,8 +4,9 @@ import { ApiError } from '../api/errors';
 
 const mockCard = jest.fn();
 const mockRoom = jest.fn();
+const mockHistory = jest.fn();
 jest.mock('../services', () => ({ api: { ask: {
-  itemCard: (...args: unknown[]) => mockCard(...args), roomContents: (...args: unknown[]) => mockRoom(...args),
+  itemCard: (...args: unknown[]) => mockCard(...args), itemHistory: (...args: unknown[]) => mockHistory(...args), roomContents: (...args: unknown[]) => mockRoom(...args),
   roomTaskStatus: async () => ({ rooms: [], wholeHome: null }),
 } } }));
 
@@ -34,7 +35,7 @@ const show = async (block: unknown, onAsk = jest.fn(), home: string | null = 'ho
   return onAsk;
 };
 
-beforeEach(() => { mockCard.mockReset(); mockRoom.mockReset(); });
+beforeEach(() => { mockCard.mockReset(); mockRoom.mockReset(); mockHistory.mockReset(); });
 
 describe('an item of the home', () => {
   test('its card is read when it is opened, and gathers what the record knows', async () => {
@@ -73,6 +74,37 @@ describe('an item of the home', () => {
     await press(/^Task 5/);
     await press('Complete');
     await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: 'Complete this maintenance task.', launchContext: expect.objectContaining({ operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: 't5' }) }));
+  });
+
+  test('a very long history goes on to its first entry, a page at a time; a page that fails can be tried again and nothing is lost', async () => {
+    mockCard.mockResolvedValue({ ...empty, history: { items: Array.from({ length: 6 }, (_, n) => entry(n)), more: 2, next: '170_h5' } });
+    mockHistory.mockRejectedValueOnce(new ApiError('x', 500)).mockResolvedValueOnce({ items: [entry(6)], more: 1, next: '160_h6' }).mockResolvedValueOnce({ items: [entry(7)], more: 0, next: null });
+    await show(list());
+    await press(/^Dishwasher/);
+    await screen.findByText('Show the latest 6 entries');
+    expect(screen.queryByText('And 2 earlier.')).toBeNull();
+    await press('Show the latest 6 entries');
+    expect(screen.getByText('And 2 earlier.')).toBeTruthy();
+    await press('Show earlier entries');
+    await screen.findByText('We couldn’t read the earlier entries.');
+    expect(screen.getByText('Service 5')).toBeTruthy();
+    await press('Try again');
+    await screen.findByText('Service 6');
+    expect(mockHistory).toHaveBeenLastCalledWith('home1', 'i1', '170_h5');
+    await press('Show earlier entries');
+    await screen.findByText('Service 7');
+    expect(mockHistory).toHaveBeenLastCalledWith('home1', 'i1', '160_h6');
+    expect(screen.queryByText(/earlier/)).toBeNull();
+    expect(screen.getByText('Service 0')).toBeTruthy();
+  });
+
+  test('a server that cannot page yet still says how many are earlier, with no button that would fail', async () => {
+    mockCard.mockResolvedValue({ ...empty, history: { items: Array.from({ length: 6 }, (_, n) => entry(n)), more: 2 } });
+    await show(list());
+    await press(/^Dishwasher/);
+    await fireEvent.press(await screen.findByText('Show the latest 6 entries'));
+    expect(screen.getByText('And 2 earlier.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show earlier entries' })).toBeNull();
   });
 
   test('saving for the next one is asked about this exact item; an older server that does not offer it shows no button', async () => {

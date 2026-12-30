@@ -368,3 +368,29 @@ test('electrical and plumbing chips are offered only when the home has such item
   assert.equal(resolveInventoryRefinement('Only show HVAC items', prior).category, 'HVAC', 'existing categories are unchanged');
   assert.equal(resolveInventoryRefinement('Only show items for the water heater', prior), null, 'a water heater is not read as plumbing');
 });
+
+test('typed history of one item lists its completed maintenance too, says how many there are, and matches the item card', async () => {
+  install();
+  const calls = {};
+  const inner = prismaModule.prisma;
+  const event = (n) => ({ id: `h${n}`, type: 'MAINTENANCE', title: `Clean the filter ${n}`, summary: null, amount: null, currency: null, occurredAt: new Date(Date.UTC(2026, 5, 28 - n)), datePrecision: 'EXACT_DATE', verificationStatus: 'USER_CONFIRMED', sourceBadge: 'USER_ENTERED', documents: [] });
+  const models = {
+    propertyMaintenanceTask: { findMany: async (args) => { calls.tasks = args; return [{ id: 't1' }]; } },
+    homeEvent: { findMany: async (args) => { calls.events = args; return [event(0), event(1)]; }, count: async () => 60 },
+  };
+  prismaModule.prisma = new Proxy({}, { get: (_t, model) => models[model] ?? inner[model] });
+  try {
+    const result = await run('Show the history of my washer');
+    const history = result.blocks.find((block) => block.id === 'inventory-history');
+    assert.deepEqual(history.sections[0].items.map((row) => row.title), ['Clean the filter 0', 'Clean the filter 1']);
+    assert.equal(history.sections[0].count, 60, 'all of them, not only the ones listed');
+    assert.deepEqual(calls.tasks.where, { propertyId: 'p1', inventoryItemId: 'washer' });
+    assert.deepEqual(calls.events.where, {
+      propertyId: 'p1', isCurrent: true, deletedAt: null,
+      AND: [
+        { OR: [{ inventoryItemId: 'washer' }, { sourceEntityType: 'PROPERTY_MAINTENANCE_TASK', sourceEntityId: { in: ['t1'] } }] },
+        { OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: 'u1' }] },
+      ],
+    });
+  } finally { restore(); }
+});

@@ -12,6 +12,7 @@ import { ITEM_DOCUMENTS_MESSAGE } from './ask/support/roomDetailCommand';
 import { safeTimezone } from './ask/support/propertyContext';
 import { warrantyName } from './ask/support/warrantyName';
 import { linkedRecordsByEntity } from './entityLinkedRecords.service';
+import { readItemHistory } from './itemHistory.service';
 import { readItemLifecycle } from './itemLifecycle';
 import { isGenericApplianceRepairReplaceEligible } from './repairReplaceEligibility';
 import { visibleInventoryItemWhere } from './riskAssetApplicability';
@@ -26,6 +27,9 @@ type CardDocument = { kind: 'record' | 'legacy'; id: string; title: string };
 export interface ItemCardTask { id: string; title: string; state: ReturnType<typeof stateOf>; timing: string; asks: ItemCardAsk[] }
 /** `documents` null: they could not be read. */
 export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: CardDocument[] | null }
+
+/** Newest first. `more` is how many are older than the ones sent; `next` asks for them (getItemCardHistory). */
+export interface ItemCardHistory { items: ItemCardEvent[]; more: number; next: string | null }
 
 export interface ItemCard {
   id: string;
@@ -43,15 +47,14 @@ export interface ItemCard {
   coverNotNeeded: boolean;
   /** `all`: every open task, soonest first, however far off. */
   tasks: (OpenTaskStatus & { all: ItemCardTask[] }) | null;
-  /** Newest first. `more` is how many are older than the ones sent. */
-  history: { items: ItemCardEvent[]; more: number } | null;
+  history: ItemCardHistory | null;
   documents: CardDocument[] | null;
   advice: { verdict: string; summary: string | null; asOf: string } | null;
   asks: { recall: ItemCardAsk | null; warranty: ItemCardAsk | null; repairOrReplace: ItemCardAsk | null; save: ItemCardAsk | null; edit: ItemCardAsk | null; documents: ItemCardAsk | null };
 }
 
-/** Far more than an item collects; the count says so if there are ever more. */
-const HISTORY_MAX = 200;
+/** Far more than most items collect. Older ones are asked for a page at a time. */
+const HISTORY_PAGE = 200;
 /** Saving is offered from the middle of its expected life: near the end there is little time left to spread the cost. */
 const SAVE_FROM_SHARE = 0.5;
 const VERDICTS: Record<string, string> = {
@@ -92,35 +95,38 @@ export function lifeOf(item: Parameters<typeof readItemLifecycle>[0] & { expecte
   return { text: `${age}. ${until ?? `This kind usually lasts about ${life.lifeYears} years.`}`, past, share: Math.min(1, share) };
 }
 
-/** What was done to it, newest first, with what it cost and the invoice or photo kept with it. */
-async function readHistory(userId: string, propertyId: string, itemId: string, role: HouseholdRole, taskIds: string[]) {
-  const events = await prisma.homeEvent.findMany({
-    where: {
-      propertyId, isCurrent: true, deletedAt: null,
-      AND: [
-        // Completing a task records an event that names the task, not the item.
-        { OR: [{ inventoryItemId: itemId }, { sourceEntityType: 'PROPERTY_MAINTENANCE_TASK', sourceEntityId: { in: taskIds } }] },
-        { OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: userId }] },
-      ],
-    },
-    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-    select: {
-      id: true, type: true, title: true, summary: true, amount: true, currency: true, occurredAt: true, datePrecision: true,
-      documents: { select: { document: { select: { id: true, name: true } } }, orderBy: { sortOrder: 'asc' } },
-    },
-  });
-  const shown = events.slice(0, HISTORY_MAX);
-  const records = await linkedRecordsByEntity({ propertyId, entityType: 'HOME_EVENT', entityIds: shown.map((event) => event.id), role }).catch((error: unknown) => {
-    logger.warn({ error, propertyId, itemId, part: 'history documents' }, '[item-card] a part could not be read');
-    return null;
-  });
-  return { shown, records, more: events.length - shown.length };
-}
-
 const moneyOf = (amount: { toString(): string } | null, currency: string | null) => {
   const value = amount === null ? 0 : Number(amount.toString());
   return value > 0 ? new Intl.NumberFormat('en-US', { style: 'currency', currency: currency ?? 'USD' }).format(value).replace(/\.00$/, '') : null;
 };
+
+/** What was done to it, newest first, with what it cost and the invoice or photo kept with it. */
+async function readHistory(input: { userId: string; propertyId: string; itemId: string; role: HouseholdRole; timeZone: string; taskIds?: string[]; after?: string }): Promise<ItemCardHistory> {
+  const { propertyId, itemId, role, timeZone } = input;
+  const { events, more, next } = await readItemHistory({ ...input, take: HISTORY_PAGE });
+  const records = await linkedRecordsByEntity({ propertyId, entityType: 'HOME_EVENT', entityIds: events.map((event) => event.id), role }).catch((error: unknown) => {
+    logger.warn({ error, propertyId, itemId, part: 'history documents' }, '[item-card] a part could not be read');
+    return null;
+  });
+  return {
+    items: events.map((event) => ({
+      id: event.id, title: event.title, date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR',
+      note: event.summary?.trim() || null, cost: moneyOf(event.amount, event.currency),
+      documents: records && [
+        ...(records.get(event.id) ?? []).map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),
+        ...event.documents.map(({ document }) => ({ kind: 'legacy' as const, id: document.id, title: document.name })),
+      ],
+    })),
+    more, next,
+  };
+}
+
+/** The entries older than the ones a card, or an earlier page, already has. */
+export async function getItemCardHistory(userId: string, propertyId: string, itemId: string, role: HouseholdRole, after: string): Promise<ItemCardHistory> {
+  const item = await prisma.inventoryItem.findFirst({ where: { AND: [{ id: itemId, propertyId }, visibleInventoryItemWhere()] }, select: { property: { select: { timezone: true } } } });
+  if (!item) throw new APIError('Inventory item not found', 404, 'ITEM_NOT_FOUND');
+  return readHistory({ userId, propertyId, itemId, role, timeZone: safeTimezone(item.property.timezone), after });
+}
 
 export async function getItemCard(userId: string, propertyId: string, itemId: string, role: HouseholdRole, now = new Date()): Promise<ItemCard> {
   const item = await prisma.inventoryItem.findFirst({
@@ -151,7 +157,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
     })),
     itemTasks,
     // Without its tasks some of the history would be missing with nothing to show for it.
-    itemTasks.then((tasks) => tasks && part('history', readHistory(userId, propertyId, itemId, role, tasks.map((task) => task.id)))),
+    itemTasks.then((tasks) => tasks && part('history', readHistory({ userId, propertyId, itemId, role, timeZone, taskIds: tasks.map((task) => task.id) }))),
     part('documents', linkedRecordsByEntity({ propertyId, entityType: 'INVENTORY_ITEM', entityIds: [itemId], role }).then((byItem) => byItem.get(itemId) ?? [])),
     // The last saved answer that still matches the item's facts, for the person whose analysis it is (as replaceRepairAnalysis.getLatestForItem).
     // Heating and cooling have their own decision, so a general analysis of one is never shown as advice.
@@ -200,17 +206,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
         };
       }),
     },
-    history: history && {
-      items: history.shown.map((event) => ({
-        id: event.id, title: event.title, date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR',
-        note: event.summary?.trim() || null, cost: moneyOf(event.amount, event.currency),
-        documents: history.records && [
-          ...(history.records.get(event.id) ?? []).map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),
-          ...event.documents.map(({ document }) => ({ kind: 'legacy' as const, id: document.id, title: document.name })),
-        ],
-      })),
-      more: history.more,
-    },
+    history,
     documents: linked && [
       ...linked.map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),
       ...item.documents.map((document) => ({ kind: 'legacy' as const, id: document.id, title: document.name })),

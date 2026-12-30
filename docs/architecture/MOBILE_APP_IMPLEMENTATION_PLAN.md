@@ -658,7 +658,7 @@ Not run: the server route on real data, and the card on a phone.
 - **Appliance card.** All open tasks and all history open in place ("Show all 9 entries"). A task offers Complete and Reschedule (reviewed in Ask; not for
   viewers). A history entry shows its cost, note and the invoice or photo kept with it. An app newer than the server keeps the plain sheet.
 - **Serviced items no longer read "Nothing recorded yet".** Completing a task records an event that names the task, not the item. The card now finds those
-  events through the item's tasks. The write is unchanged, so Ask's typed "history of my dishwasher" still misses them (open).
+  events through the item's tasks. The write is unchanged. Ask's typed "history of my dishwasher" missed them until 2026-12-30 (see "One history for an appliance").
 - **Home.** The main button uses the server's own name for the step when it is a review or check ("Review recall"); otherwise "See what to do", because
   pressing it only asks. "View full list" has no number: that answer lists every action, while Home counts one per group, so the two could disagree.
   Two suggested questions are on the screen with "More questions" for the rest, instead of a sideways strip.
@@ -706,3 +706,17 @@ Not run: on real data, and on a phone.
 - An inspection report made from photographed pages has no text for the server's inspection reader, the same as any scanned PDF.
 
 Not run: on a phone. The camera, real image editing, dragging by touch and the finished PDF's upload are untested there.
+
+### One history for an appliance (2026-12-30)
+
+- **The card and the typed question read the same history** (`apps/backend/src/services/itemHistory.service.ts`): the item's own events, and those of its
+  maintenance tasks, which name the task and not the item. The rules are the ones both had: this home only, current and not deleted, and a private event
+  only for the person who recorded it. The typed answer is shared with Desktop, so completed maintenance now shows there too; its layout is unchanged.
+- The typed answer still lists the latest 50, but now says how many there are. It used to give the number listed as the total.
+- **No end to the card's history.** The card comes with the latest 200. If there are more, "Show earlier entries" reads the next 200
+  (`GET /api/properties/:propertyId/inventory/items/:itemId/card/history?after=…`). The place is the last entry's date and id, so an entry added or removed
+  meanwhile neither repeats nor hides another. A page that fails keeps what is shown and can be tried again. An older server still only gives the number.
+- **"How old is my roof?"** is answered from the year on the home profile, with the age. The test that expected an inventory lookup was from before that
+  change (2026-11-13) and is corrected. A roof recorded only as an inventory item, with no year on the profile, is still answered "isn't recorded" (open).
+
+Not run: on real data, and on a phone.

@@ -3,6 +3,7 @@ import { logger } from '../../../lib/logger';
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
 import { linkedRecordsByEntity } from '../../entityLinkedRecords.service';
+import { readItemHistory } from '../../itemHistory.service';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { applyInventoryAttributeFilter, parseInventoryAttributeFilter, unjudgedSentence, type FilterOutcome } from '../support/inventoryAttributeFilter';
 import { missingCorrectableFields } from '../support/inventoryMissingFields';
@@ -868,14 +869,8 @@ async function inventoryLookupCore(
   if (resultsBlock && resultsBlock.type === 'GROUPED_LIST') resultsBlock.collection = collectionDescriptor({ sourceTotal: matches.length, fetchedCount: matches.length, sections: resultsBlock.sections, nextPageAvailable: false });
 
   if (historyFocus && selectedItem) {
-    const events = await prisma.homeEvent.findMany({
-      where: {
-        propertyId, inventoryItemId: selectedItem.id, isCurrent: true, deletedAt: null,
-        OR: [{ visibility: { not: 'PRIVATE' } }, { createdById: userId }],
-      },
-      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }], take: MAX_RESULT_ITEMS,
-      select: { id: true, type: true, title: true, summary: true, occurredAt: true, datePrecision: true, verificationStatus: true, sourceBadge: true },
-    });
+    // The same reader as the mobile app's item card, so a completed task on this item is in both.
+    const { events, more } = await readItemHistory({ userId, propertyId, itemId: selectedItem.id, take: MAX_RESULT_ITEMS });
     blocks.push({
       // ASK_COZY_INLINE_WORKSPACE_FRD Phase 3: entityType lets
       // GroupedListBlock.tsx route this block through HomeEventResultList
@@ -886,7 +881,7 @@ async function inventoryLookupCore(
       type: 'GROUPED_LIST', filters: [], id: 'inventory-history', title: `${selectedItem.name} history`,
       description: events.length ? 'Current, non-deleted Home Timeline events visible to you.' : 'No visible Home Timeline events are linked to this item yet.',
       sections: [{
-        id: 'events', title: 'Timeline', count: events.length,
+        id: 'events', title: 'Timeline', count: events.length + more,
         items: events.map((event) => ({
           id: event.id, title: event.title, entityType: 'HOME_EVENT', actions: homeEventEditItemActions(access.role !== HouseholdRole.VIEWER), description: event.summary,
           meta: [humanDate(event.occurredAt) ?? 'Date unavailable', event.type.toLowerCase().replace(/_/g, ' '), event.verificationStatus.toLowerCase().replace(/_/g, ' '), event.sourceBadge.toLowerCase().replace(/_/g, ' ')],
