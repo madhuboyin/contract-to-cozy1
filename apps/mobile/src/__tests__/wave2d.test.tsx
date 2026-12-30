@@ -102,6 +102,8 @@ describe('rate monitor', () => {
 });
 
 test('consecutive changes are one list; rows open in place without desktop links', async () => {
+  // The fixture's changes are dated against this day, whatever day the tests run.
+  jest.useFakeTimers({ now: new Date('2026-12-29T15:00:00.000Z'), doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
   const { onAsk } = await show(fixtures.homeChanges);
   expect(screen.getAllByText('Important changes from the last 30 days')).toHaveLength(1);
   expect(screen.getByText('3 recent updates may affect your home, priorities, or recommendations.')).toBeTruthy();
@@ -122,6 +124,7 @@ test('consecutive changes are one list; rows open in place without desktop links
   expect(groupChanges(blocks).map((g: { kind: string }) => g.kind)).toEqual(['block', 'changes', 'block']);
   expect(changeBadge({ ...blocks[1], dateLabel: 'Due', summary: 'Due soon', materiality: 'INFORMATIONAL' })).toEqual({ label: 'Due soon', tone: 'CAUTION' });
   expect(changeDateHeading({ ...blocks[1], dateLabel: 'Due', effectiveAt: '2026-12-29T00:00:00.000Z' }, new Date(2026, 11, 29, 20))).toBe('Today');
+  jest.useRealTimers();
 });
 
 test('a stale decision says so, and its limitations, trace and preference are there to open', async () => {

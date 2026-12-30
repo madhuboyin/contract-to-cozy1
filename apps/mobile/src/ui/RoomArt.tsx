@@ -51,13 +51,13 @@ const OTHER: Art = { match: /./, tint: 4, draw: c => <>
   <Path d="M100 60c-14-10-14-30-6-38 6 8 8 22 6 38zM100 60c4-16 10-24 22-26 0 14-8 24-22 26z" fill={c.nearHill} /><Path d="M88 60h24l-4 22H92z" fill={c.door} /></> };
 
 /** A drawing of the kind of room its name says it is. */
-export function RoomArt({ name, height = 106 }: { name: string; height?: number }) {
+export function RoomArt({ name, height = 106, width = 142 }: { name: string; height?: number; /** Of the drawing; it keeps its shape. */ width?: number }) {
   const theme = useTheme();
   const words = name.toLowerCase();
   const art = ART.find(a => a.match.test(words)) ?? OTHER;
   return (
     <View style={[styles.wrap, { height, backgroundColor: theme.tints[art.tint].bg }]}>
-      <Svg width={142} height={84} viewBox="0 0 142 84">{art.draw(theme.scene)}</Svg>
+      <Svg width={width} height={(width * 84) / 142} viewBox="0 0 142 84">{art.draw(theme.scene)}</Svg>
     </View>
   );
 }

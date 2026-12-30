@@ -20,7 +20,7 @@ import { RoomArt } from '../../ui/RoomArt';
 import { Sheet, useSheet } from '../../ui/Sheet';
 import { DoneMark } from '../../ui/DoneMark';
 import { Tap } from '../../ui/Tap';
-import { rowDetails } from '../rowDetails';
+import { rowDetails, sharedDetails } from '../rowDetails';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
@@ -234,7 +234,7 @@ const KIND_ICON: Record<string, IconName> = {
   MAINTENANCE_TASK: 'wrench', INVENTORY_ITEM: 'box', INVENTORY_ROOM: 'sofa', PROPERTY_RECORD: 'document', HOME_REPORT_EXPORT: 'document', WARRANTY: 'shield',
   INSURANCE_POLICY: 'shield', GUIDANCE_JOURNEY: 'calendar', HOME_EVENT: 'calendar',
 };
-const itemIcon = (item: GroupedListItem): IconName => (item.entityType === 'PROPERTY_RECORD' || item.entityType === 'DOCUMENT') ? 'document' : iconFor(item.title, KIND_ICON[item.entityType ?? ''] ?? 'home');
+const itemIcon = (item: GroupedListItem): IconName => item.meta.some(m => /^Joined /.test(m)) ? 'face' : (item.entityType === 'PROPERTY_RECORD' || item.entityType === 'DOCUMENT') ? 'document' : iconFor(item.title, KIND_ICON[item.entityType ?? ''] ?? 'home');
 
 /** Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps. */
 const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
@@ -245,10 +245,16 @@ function ItemSheet({ item, sheet, near, children, ...props }: { item: GroupedLis
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
   const ordered = [...actions.filter(a => a.style === 'PRIMARY'), ...actions.filter(a => a.style !== 'PRIMARY')];
+  // More than three full-width buttons is a wall of them: the main one leads and the rest share lines.
+  const few = ordered.length <= 3;
+  const button = (compact: boolean) => (action: (typeof ordered)[number]) => (
+    <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} primary={action.style === 'PRIMARY'} compact={compact}
+      busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
+  );
   return (
     <Sheet sheet={sheet} label={displayTitle(item.title)}>
       <View style={styles.sheetHead}>
-        <IconTile name={itemIcon(item)} size={54} />
+        {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} height={60} width={76} /></View> : <IconTile name={itemIcon(item)} size={54} />}
         <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
       {item.description ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
@@ -256,10 +262,8 @@ function ItemSheet({ item, sheet, near, children, ...props }: { item: GroupedLis
       {children}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       <View style={styles.sheetActions}>
-        {ordered.map(action => (
-          <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} primary={action.style === 'PRIMARY'} compact={false}
-            busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
-        ))}
+        {ordered.slice(0, few ? undefined : 1).map(button(false))}
+        {few ? null : <View style={styles.rowActions}>{ordered.slice(1).map(button(true))}</View>}
       </View>
     </Sheet>
   );
@@ -285,32 +289,36 @@ const LONG = 110;
 /** A row whose only action is to choose or open it does that when pressed; a sheet in between would only ask again. */
 const OPENS = /^(?:choose|select|open|view|see|show|continue)\b/i;
 
-function ListRow({ item, document, first, lone, near, ...props }: {
+function ListRow({ item, document, first, lone, near = [], shared = [], ...props }: {
   item: GroupedListItem; first?: boolean; document?: { open: boolean; onToggle(): void; onClose(): void };
   /** The only row of its list: its one button stays with it. */
   lone?: boolean;
   /** Headings around the row, which it need not say again. */
   near?: string[];
+  /** What every row here says. Left out of the row when its sheet can say it. */
+  shared?: string[];
 } & BlockProps) {
   const theme = useTheme();
   const sheet = useSheet();
   const doc = document ? documentRef(item) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
-  const details = rowDetails(item, near);
   const title = displayTitle(item.title);
   // A row is read; what can be done with it is in its sheet. The same buttons on every row would bury the list.
   const inline = lone && actions.length === 1 && !doc;
-  const long = Math.max(item.title.length, item.description?.length ?? 0, details.join(' · ').length) > LONG;
+  const all = rowDetails(item, near);
+  const long = Math.max(item.title.length, item.description?.length ?? 0, all.join(' · ').length) > LONG;
   const only = actions.length === 1 && !inline && !doc && OPENS.test(actions[0].label) ? itemActionSupport(actions[0], item, context) : null;
   const direct = only?.kind === 'ask' ? only.request : null;
   const opens = !doc && !inline && (actions.length > 0 || long);
+  const around = opens && !direct ? [...near, ...shared] : near;
+  const details = rowDetails(item, around);
   const tall = !!item.description || details.length > 2 || title.length > 48;
   const words = (
     <View style={styles.rowWords}>
       <Text numberOfLines={opens || doc ? 3 : undefined} style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
       {item.description ? <Text numberOfLines={opens || doc ? 2 : undefined} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
-      <Details item={item} near={near} lines={opens || doc ? 2 : undefined} />
+      <Details item={item} near={around} lines={opens || doc ? 2 : undefined} />
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
     </View>
   );
@@ -525,6 +533,8 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   // A single section named like its list needs no second heading.
   const single = block.sections.length === 1 ? block.sections[0] : null;
   const repeats = !!single && !isNews(single.title, block.title);
+  // The tiles show they can be pressed, and the answer above has just said so.
+  const about = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
   const { narrow, order } = splitChips(block.filters ?? []);
   const off = !!props.busy || props.pendingUnsupported;
   const refine = (message: string) => props.onAsk({ message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } });
@@ -552,8 +562,8 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           {order.length ? <OrderControl order={order} ask={refine} off={off} /> : null}
         </View>
         {/* One section is the list: its name reads as the heading's own second line. */}
-        {single && !repeats && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
-        {block.description ? <Text style={[styles.small, { color: theme.muted }]}>{block.description}</Text> : null}
+        {single && !repeats && !rooms && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
+        {about ? <Text style={[styles.small, { color: theme.muted }]}>{about}</Text> : null}
       </View>
       {block.sections.map(section => {
         const rows = section.items.filter(item => item !== firstUp);
@@ -561,6 +571,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         const open = expanded[section.id] ?? false;
         const items = open ? rows : rows.slice(0, limit);
         const missing = section.count - (section.offset ?? 0) - section.items.length;
+        const shared = sharedDetails(section.items);
         return (
           <View key={section.id} style={styles.section}>
             {single ? null : (
@@ -584,7 +595,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
             ) : items.length ? (
               <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
                 {items.map((item, i) => (
-                  <ListRow key={item.id} item={item} first={i === 0} lone={rows.length === 1 && block.sections.length === 1} near={[section.title, block.title]} {...props}
+                  <ListRow key={item.id} item={item} first={i === 0} lone={rows.length === 1 && block.sections.length === 1} near={[section.title, block.title]} shared={shared} {...props}
                     document={documents ? { open: openDoc === item.id, onToggle: () => setOpenDoc(c => (c === item.id ? null : item.id)), onClose: () => setOpenDoc(null) } : undefined} />
                 ))}
               </View>
@@ -1639,6 +1650,7 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   sheetTitle: { ...HEADING, flex: 1, fontSize: 21, lineHeight: 28 },
   sheetActions: { gap: 8 },
+  sheetArt: { width: 84, borderRadius: 18, overflow: 'hidden' },
   journeyHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   fillRow: { flex: 1, gap: 2 },
   moreButton: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: TOUCH / 2, paddingHorizontal: 14 },

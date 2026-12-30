@@ -45,9 +45,10 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
   // Sharing another file waits; keeping one in the home's records is a separate upload and stays available.
   const attachBlocked = !!uploadState || uploadHeld;
   const attachDisabled = uploading || !!disabled || (attachBlocked && !onAddToHome);
-  // iOS keeps a multi-line box at its old height after its text is cleared from outside; a sent question gets a new box.
-  const [box, setBox] = useState({ key: 0, sent: false });
-  if (box.sent && !draft) setBox({ key: box.key + 1, sent: false });
+  // iOS keeps a multi-line box at its old height after its text is cleared from outside (sent, or a new conversation), so that gets a new box.
+  // Text the person deletes themselves keeps the box, and the keyboard with it.
+  const [box, setBox] = useState({ key: 0, filled: !!draft });
+  if (box.filled !== !!draft) setBox(b => ({ key: draft ? b.key : b.key + 1, filled: !!draft }));
   const canSend = !!draft.trim() && !disabled && !uploading;
 
   const choose = async (source: PickSource) => {
@@ -132,7 +133,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
           placeholder={voice?.listening ? 'Listening…' : 'Ask about your home'}
           placeholderTextColor={theme.muted}
           value={draft}
-          onChangeText={text => { if (box.sent) setBox(b => ({ ...b, sent: false })); onDraft(text); }}
+          onChangeText={text => { setBox(b => (b.filled === !!text ? b : { ...b, filled: !!text })); onDraft(text); }}
           multiline
           maxLength={4000}
           style={[styles.input, { color: theme.text }]}
@@ -154,7 +155,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, onAddToHome, onScan
           accessibilityLabel="Send"
           accessibilityState={{ disabled: !canSend }}
           disabled={!canSend}
-          onPress={() => { setBox(b => ({ ...b, sent: true })); onSend(); }}
+          onPress={onSend}
           style={[styles.send, { backgroundColor: theme.brand, opacity: canSend ? 1 : 0.4 }]}
         >
           <Icon name="send" color={theme.brandText} strokeWidth={2.4} />

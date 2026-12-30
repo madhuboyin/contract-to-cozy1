@@ -87,7 +87,7 @@ test('only a ready capability launches; one that is not ready explains why and o
 test('a task row says each fact once, in words, and a long section says what is left out', async () => {
   const task = { id: 't', title: 'Clean gutters', status: 'OVERDUE', timingLabel: 'Was due Aug 26, 2026', amountLabel: 'Est. $25', tone: 'CRITICAL', meta: ['Roof', 'Was due Aug 26, 2026', 'high priority', 'Estimated cost $25'] };
   await render(<BlockView {...props} block={{ type: 'GROUPED_LIST', id: 'g', title: 'Maintenance', actions: [], filters: [], sections: [{ id: 's', title: 'Overdue', count: 60, offset: 0, items: [task] }] } as never} />);
-  expect(screen.getByText('Was due Aug 26, 2026 · Est. $25 · Roof · high priority')).toBeTruthy();
+  expect(screen.getByText('Was due Aug 26, 2026 · Est. $25 · Roof · High priority')).toBeTruthy();
   expect(screen.getByText('59 more not shown here')).toBeTruthy();
 });
 
