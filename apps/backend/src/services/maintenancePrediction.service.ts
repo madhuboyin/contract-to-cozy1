@@ -11,6 +11,7 @@ import { APIError } from '../middleware/error.middleware';
 import { incrementStreak, StreakUpdateResult } from './gamification.service';
 import { mapInventoryToServiceCategory } from '../utils/inventoryServiceCategory.util';
 import { logger } from '../lib/logger';
+import { cameAround } from './recurringTaskReturn.service';
 
 type RuleGroupKey = 'HVAC' | 'WATER_HEATER' | 'ROOF';
 
@@ -475,10 +476,10 @@ async function generateForecastInternal(propertyId: string): Promise<ForecastGen
   }
 
   const candidates: ForecastCandidate[] = [];
-  const doneTasks = eligibleItemIds.length ? await prisma.propertyMaintenanceTask.findMany({
-    where: { propertyId, inventoryItemId: { in: eligibleItemIds }, status: 'COMPLETED', lastCompletedDate: { not: null } },
-    select: { inventoryItemId: true, title: true, lastCompletedDate: true },
-  }) : [];
+  const doneTasks = eligibleItemIds.length ? (await prisma.propertyMaintenanceTask.findMany({
+    where: { propertyId, inventoryItemId: { in: eligibleItemIds }, lastCompletedDate: { not: null } },
+    select: { inventoryItemId: true, title: true, lastCompletedDate: true, status: true, completionMetadata: true },
+  })).filter((task) => task.status === 'COMPLETED' || cameAround(task)) : [];
   const doneNeeds: Array<{ inventoryItemId: string; rule: RuleDefinition; doneAt: Date; dates: Date[] }> = [];
 
   for (const item of items) {

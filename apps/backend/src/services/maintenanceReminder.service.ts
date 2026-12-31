@@ -18,6 +18,7 @@ import { areWorkerOutboundNotificationsEnabled } from '../config/workerExecution
 import { logger } from '../lib/logger';
 import { notifyWithAskContinuation } from './ask/askNotificationContinuation.service';
 import { operatingModeForOwnershipState } from './skills/context/propertyJourneyContext.contract';
+import { returnRecurringTasks } from './recurringTaskReturn.service';
 import { reconcileMaintenanceTaskWork } from './maintenanceTaskCanonicalReconciliation.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -42,6 +43,14 @@ export async function processMaintenanceReminders(options: {
   const now = options.now ?? new Date();
   const horizon = new Date(now.getTime() + (options.horizonDays ?? 7) * DAY_MS);
   const propertyFilter = options.propertyId ? { propertyId: options.propertyId } : {};
+
+  // First, so one that has come around is reminded about in this same run. Reminders for the rest still go out if this fails.
+  try {
+    const returned = await returnRecurringTasks({ propertyId: options.propertyId, now });
+    if (returned > 0) logger.info({ returned }, '[maintenance-reminders] Repeating tasks returned to the open list');
+  } catch (err) {
+    logger.error({ err }, '[maintenance-reminders] Repeating tasks could not be read');
+  }
 
   const tasks = await prisma.propertyMaintenanceTask.findMany({
     where: {

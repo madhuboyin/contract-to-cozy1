@@ -41,7 +41,12 @@ export const forecastHasTask = (need: Pick<ForecastObligationDTO, 'taskName' | '
 export async function openTasksForItems(propertyId: string): Promise<OpenTask[] | null> {
   try {
     return await prisma.propertyMaintenanceTask.findMany({
-      where: { propertyId, inventoryItemId: { not: null }, status: { notIn: ['COMPLETED', 'CANCELLED'] } }, select: { title: true, inventoryItemId: true },
+      where: {
+        propertyId, inventoryItemId: { not: null },
+        // A finished repeating task comes back by itself, so it still covers the need.
+        OR: [{ status: { notIn: ['COMPLETED', 'CANCELLED'] } }, { status: 'COMPLETED', isRecurring: true, frequency: { not: null }, nextDueDate: { not: null }, seasonalChecklistItemId: null }],
+      },
+      select: { title: true, inventoryItemId: true },
     });
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Forecast rows shown without "Add to maintenance"');

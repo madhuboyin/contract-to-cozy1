@@ -21,7 +21,7 @@ test.beforeEach(() => {
     property: { findUnique: async () => ({ id: 'p1' }) },
     propertyClimateSetting: { findUnique: async () => null },
     inventoryItem: { findMany: async () => [item] },
-    propertyMaintenanceTask: { findMany: async ({ where }) => tasks.filter((task) => task.status === where.status) },
+    propertyMaintenanceTask: { findMany: async () => tasks },
     maintenancePrediction: {
       findMany: async ({ where, include, select }) => rows.filter((row) => (!where.predictedDate || (row.predictedDate >= where.predictedDate.gte && row.predictedDate <= where.predictedDate.lte))
         && (!where.status || where.status.in.includes(row.status)) && !(select && where.booking && row.booking)).map((row) => (include ? { ...row, inventoryItem: item } : row)).sort((a, b) => a.predictedDate - b.predictedDate),
@@ -67,6 +67,13 @@ test('a booked need, another item\'s task and a reopened task change nothing', a
   rows[0].booking = null;
   tasks = [{ inventoryItemId: 'i2', title: 'Filter Change', status: 'COMPLETED', lastCompletedDate: ago(0) }, { inventoryItemId: 'i1', title: 'Filter Change', status: 'IN_PROGRESS', lastCompletedDate: ago(0) }];
   assert.ok((await reconcileForecast('p1')).some((row) => row.id === 'late-filter'));
+});
+
+test('a repeating task that came around keeps the completion that settled the need', async () => {
+  const done = ago(70);
+  tasks = [{ inventoryItemId: 'i1', title: 'Filter Change', status: 'PENDING', lastCompletedDate: done, completionMetadata: { returnedAfter: done.toISOString() } }];
+  const [next] = of(await reconcileForecast('p1'), 'Filter Change');
+  assert.ok(daysUntil(next) > 15 && daysUntil(next) < 25, String(daysUntil(next)));
 });
 
 test('one that came due again after the last time, and was missed, stays', () => {
