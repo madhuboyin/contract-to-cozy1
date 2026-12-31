@@ -23,12 +23,17 @@ export const MANUAL_DECLARATIONS: Readonly<Record<string, Readonly<Record<string
 export const MANUAL_DECLARATION_STEP_KEYS = Object.keys(MANUAL_DECLARATIONS);
 
 /**
- * The homeowner's own estimate (owner decision 2026-12-31, reversing the one of 2026-10-01): no tool can work out what an uninsured repair would cost, so the person's own figure
- * finishes the step. It is recorded as their estimate, with where it came from, and is never presented as a market price or used as one.
+ * The homeowner's own estimate (owner decision 2026-12-31, reversing the one of 2026-10-01): no tool can work out what an uninsured repair, a repair an
+ * inspection found, or an upgrade would cost, so the person's own figure finishes the step. It is recorded as their estimate, with where it came from, and is never presented as a market price or used as one.
  */
 export const OWN_ESTIMATE_TOOL_KEY = 'service-price-radar';
-export const OWN_ESTIMATE_STEP_KEYS = ['estimate_uninsured_cost'];
-export const OWN_ESTIMATE_SOURCES = { CONTRACTOR: 'A contractor told me', PAST_REPAIR: 'A past repair', LOOKED_UP: 'I looked it up', GUESS: 'My best guess' } as const;
+export const OWN_ESTIMATE_QUESTIONS: Readonly<Record<string, { title: string; question: string }>> = {
+  estimate_uninsured_cost: { title: 'What would this cost you without coverage?', question: 'About how much would this repair cost you without coverage?' },
+  estimate_repair_cost: { title: 'What do you expect the repairs to cost?', question: 'About how much do you expect to pay for the repairs in this guide?' },
+  estimate_improvement_cost: { title: 'What do you expect the upgrade to cost?', question: 'About how much do you expect to pay a contractor for the upgrade in this guide?' },
+};
+export const OWN_ESTIMATE_STEP_KEYS = Object.keys(OWN_ESTIMATE_QUESTIONS);
+export const OWN_ESTIMATE_SOURCES = { CONTRACTOR: 'A contractor told me', PAST_REPAIR: 'Past work on my home', LOOKED_UP: 'I looked it up', GUESS: 'My best guess' } as const;
 export type OwnEstimateSource = keyof typeof OWN_ESTIMATE_SOURCES;
 export const OWN_ESTIMATE_MAX = 1_000_000;
 

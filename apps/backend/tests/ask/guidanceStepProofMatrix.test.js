@@ -59,11 +59,10 @@ test('CONNECTED means exactly what Ask can complete: the rows and the IN_ASK tab
   }
 });
 
-test('the matrix records the owner decisions: Home Savings is not advanced by a save or dismiss, estimate steps the price radar cannot produce are the wrong tool', () => {
+test('the matrix records the owner decisions: Home Savings is not advanced by a save or dismiss, estimate steps no tool can produce take the homeowner\'s own figure', () => {
   assert.equal(GUIDANCE_STEP_PROOF_MATRIX['home-savings:evaluate_savings_funding'].verdict, 'WRONG_TOOL');
   assert.match(GUIDANCE_STEP_PROOF_MATRIX['home-savings:evaluate_savings_funding'].risk, /save or dismiss from Home Savings does not complete it/);
-  for (const step of ['estimate_repair_cost', 'estimate_improvement_cost']) assert.equal(GUIDANCE_STEP_PROOF_MATRIX[`service-price-radar:${step}`].verdict, 'WRONG_TOOL', step);
-  assert.equal(GUIDANCE_STEP_PROOF_MATRIX['service-price-radar:estimate_uninsured_cost'].askOperation, 'GUIDANCE_STEP_DECLARE', 'the homeowner\'s own figure finishes it, not a price check (2026-12-31)');
+  for (const step of ['estimate_uninsured_cost', 'estimate_repair_cost', 'estimate_improvement_cost']) assert.equal(GUIDANCE_STEP_PROOF_MATRIX[`service-price-radar:${step}`].askOperation, 'GUIDANCE_STEP_DECLARE', `${step}: the homeowner's own figure finishes it, not a price check (2026-12-31)`);
   assert.equal(GUIDANCE_STEP_PROOF_MATRIX['coverage-intelligence:check_coverage'].verdict, 'CONNECTED', 'a fresh scoped evaluation, run by the canonical analysis command');
 });
 

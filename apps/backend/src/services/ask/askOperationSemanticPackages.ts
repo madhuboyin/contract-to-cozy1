@@ -174,7 +174,7 @@ const jobs: Record<AskOperationId, string> = {
   STATUS_BOARD_COMMAND: 'correct a status board item\'s estimated condition, recommendation, dates or note, or refresh the board, after confirmation',
   CAPITAL_TIMELINE_COMMAND: 'adjust what the capital timeline assumes for an item, or remove an adjustment, after confirmation',
   INSPECTION_REPORT_REVIEW: 'mark the inspection report a guided journey step is about as reviewed, after confirmation',
-  GUIDANCE_STEP_DECLARE: "record the declaration for an intentionally manual guided journey step, or the homeowner's own estimate for its uninsured cost step, after confirmation",
+  GUIDANCE_STEP_DECLARE: "record the declaration for an intentionally manual guided journey step, or the homeowner's own estimate for a cost estimate step, after confirmation",
   INSPECTION_FINDINGS_CHECK: "check that every inspection finding a guided journey is about has a decision, and complete the step on it, after confirmation",
   COVERAGE_RECORD_CHECK: "check that the policy or warranty a guided journey step is about has been saved, and complete the step on it, after confirmation",
   COVERAGE_TERM_REVIEW: "mark the current policy or warranty terms a guided journey step is about as reviewed, after confirmation",

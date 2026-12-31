@@ -393,8 +393,8 @@ is *code-traced*; the tests are *executed*.
 ## 16. `estimate_uninsured_cost` evaluated for IN_ASK: rejected, stays NAVIGATE (decision 2026-10-01)
 
 > **Reversed 2026-12-31.** The homeowner's own estimate now finishes this step in Ask (`GUIDANCE_STEP_DECLARE`, `recordOwnEstimate`): an amount and where it
-> came from, confirmed, recorded as `homeowner_estimate` with `isMarketPrice: false`. Service Price Radar still does not complete it, and `estimate_repair_cost`
-> and `estimate_improvement_cost` are unchanged. The reasoning below stays as the record of why no tool can produce the figure.
+> came from, confirmed, recorded as `homeowner_estimate` with `isMarketPrice: false`. Service Price Radar still does not complete it. `estimate_repair_cost`
+> and `estimate_improvement_cost` are finished the same way, each asked in its own words. The reasoning below stays as the record of why no tool can produce the figure.
 
 **Labels:** *code-traced*; nothing run. Evaluated after product proposed the proof rule "a scoped estimate for the journey's
 property, item, step and service category was generated and explicitly confirmed by the homeowner".

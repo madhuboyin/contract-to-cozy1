@@ -1,5 +1,5 @@
 // Declare one of the two intentionally manual journey steps, in Ask (continuation FRD section 51): `prepare_property_access` and `select_cleaning_type`, and nothing else. This is deliberately NOT a generic
-// (A third step, `estimate_uninsured_cost`, is finished by the homeowner's own figure: owner decision 2026-12-31.)
+// (The cost estimate steps, OWN_ESTIMATE_QUESTIONS, are finished by the homeowner's own figure: owner decision 2026-12-31.)
 // escape hatch: it is launchable only from the exact journey step's own action (never routed from a message, never by family), the step must be one of the two and open, the declaration words are the server's
 // (the person picks a KEY from the step's catalog; no free-form text exists), a confirmation is required, and the actor, time, exact words, subject and signal version are persisted by the same shared service
 // the Desktop uses.
@@ -11,7 +11,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { MANUAL_DECLARATIONS, MANUAL_DECLARATION_STEP_KEYS, MANUAL_DECLARATION_TOOL_KEY, OWN_ESTIMATE_MAX, OWN_ESTIMATE_SOURCES, OWN_ESTIMATE_STEP_KEYS, OWN_ESTIMATE_TOOL_KEY, declareGuidanceStep, recordOwnEstimate } from '../../guidanceEngine/guidanceManualDeclaration';
+import { MANUAL_DECLARATIONS, MANUAL_DECLARATION_STEP_KEYS, MANUAL_DECLARATION_TOOL_KEY, OWN_ESTIMATE_MAX, OWN_ESTIMATE_QUESTIONS, OWN_ESTIMATE_SOURCES, OWN_ESTIMATE_STEP_KEYS, OWN_ESTIMATE_TOOL_KEY, declareGuidanceStep, recordOwnEstimate } from '../../guidanceEngine/guidanceManualDeclaration';
 import { GUIDANCE_STEP_REFUSAL_TEXT, launchedGuidanceStepId, resolveGuidanceStepBinding } from '../support/guidanceStepBinding';
 import { GUIDANCE_STEP_DECLARE_CAPTURE_KEY, GUIDANCE_STEP_DECLARE_MESSAGE, OwnEstimateAnswerSchema, type OwnEstimateAnswer } from '../support/guidanceStepDeclare';
 import { exactMoney } from '../askFormatting';
@@ -26,15 +26,15 @@ const version = (stepId: string, key: string) => createHash('sha256').update(`de
 
 const estimateVersion = (stepId: string, answer: OwnEstimateAnswer) => version(stepId, `estimate:${answer.amount}:${answer.source}`);
 
-/** "What would this cost you without cover?": the person's own figure, always called theirs. */
-function ownEstimate(stepId: string, sourceExecutionId: string | null, answer?: unknown): AskOperationResult {
+/** "What would this cost you?", in the step's own words: the person's own figure, always called theirs. */
+function ownEstimate(stepId: string, stepKey: string, sourceExecutionId: string | null, answer?: unknown): AskOperationResult {
   const read = answer === undefined ? null : OwnEstimateAnswerSchema.safeParse(answer);
   if (read && !read.success) throw writeError('Enter an amount above zero, and where it comes from.', 'ASK_CAPTURE_VALIDATION_ERROR');
   const given = read?.success ? read.data : null;
   const launch = { guidanceDeclareLaunch: { stepId, sourceExecutionId } };
   const capture: AskCaptureRequest = {
     requirementId: 'guidance-own-estimate-inputs', captureKey: GUIDANCE_STEP_DECLARE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: 'Your estimate', question: 'About how much would this repair cost you without coverage?', helpText: 'A rough figure is fine. It is kept as your estimate, not a market price.',
+    title: 'Your estimate', question: OWN_ESTIMATE_QUESTIONS[stepKey].question, helpText: 'A rough figure is fine. It is kept as your estimate, not a market price.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'amount', label: 'Your estimate', required: true, inputSchema: { type: 'MONEY', currency: 'USD', min: 1, max: OWN_ESTIMATE_MAX } },
       { key: 'source', label: 'Where it comes from', required: true, inputSchema: { type: 'SINGLE_SELECT', options: Object.entries(OWN_ESTIMATE_SOURCES).map(([value, label]) => ({ value, label })) } },
@@ -43,7 +43,7 @@ function ownEstimate(stepId: string, sourceExecutionId: string | null, answer?: 
   };
   if (!given) {
     return { status: 'NEEDS_CONTEXT', reasonCode: 'GUIDANCE_OWN_ESTIMATE_INPUT_REQUIRED', contextVersion: version(stepId, 'estimate'), parameters: launch,
-      blocks: [{ type: 'SUMMARY', id: 'guidance-own-estimate-input', title: 'What would this cost you without coverage?', body: 'Your own figure finishes this step of the guide. Use a contractor’s number if you have one, or your best guess.', tone: 'DEFAULT', actions: [] }], captureRequests: [capture], suggestions: [] };
+      blocks: [{ type: 'SUMMARY', id: 'guidance-own-estimate-input', title: OWN_ESTIMATE_QUESTIONS[stepKey].title, body: 'Your own figure finishes this step of the guide. Use a contractor’s number if you have one, or your best guess.', tone: 'DEFAULT', actions: [] }], captureRequests: [capture], suggestions: [] };
   }
   const amount = exactMoney(given.amount);
   const expiresAt = new Date(Date.now() + 30 * 60_000);
@@ -69,7 +69,7 @@ export async function guidanceStepDeclareResult(userId: string, propertyId: stri
   const bound = await resolveGuidanceStepBinding(propertyId, stepId, { toolKey: MANUAL_DECLARATION_TOOL_KEY, stepKeys: MANUAL_DECLARATION_STEP_KEYS });
   if (!bound.ok && bound.reason === 'WRONG_TOOL') {
     const own = await resolveGuidanceStepBinding(propertyId, stepId, { toolKey: OWN_ESTIMATE_TOOL_KEY, stepKeys: OWN_ESTIMATE_STEP_KEYS });
-    if (own.ok) return ownEstimate(stepId, launchContext?.sourceExecutionId ?? null, estimate);
+    if (own.ok) return ownEstimate(stepId, own.binding.stepKey, launchContext?.sourceExecutionId ?? null, estimate);
   }
   if (!bound.ok) return boundary('This step cannot be declared', `${GUIDANCE_STEP_REFUSAL_TEXT[bound.reason]} Only two low-consequence steps are completed by a declaration. Nothing was changed.`, 'NOT_APPLICABLE', 'GUIDANCE_STEP_DECLARE_STEP_UNAVAILABLE');
   const catalog = MANUAL_DECLARATIONS[bound.binding.stepKey];

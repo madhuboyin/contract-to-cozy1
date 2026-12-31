@@ -16,6 +16,7 @@ import { PROJECT_TRACKER_CREATE_MESSAGE } from './support/projectTrackerConstant
 import { GUIDANCE_STEP_ACKNOWLEDGE_MESSAGE } from './support/guidanceAcknowledge';
 import { COVERAGE_ANALYSIS_RUN_MESSAGE } from './support/coverageAnalysisRun';
 import { GUIDANCE_STEP_DECLARE_MESSAGE } from './support/guidanceStepDeclare';
+import { OWN_ESTIMATE_STEP_KEYS, OWN_ESTIMATE_TOOL_KEY } from '../guidanceEngine/guidanceManualDeclaration';
 import { INSPECTION_FINDINGS_CHECK_MESSAGE } from './support/inspectionFindingsCheck';
 import { COVERAGE_RECORD_CHECK_MESSAGE } from './support/coverageRecordCheck';
 import { COVERAGE_TERM_REVIEW_MESSAGE } from './support/coverageTermReview';
@@ -230,12 +231,12 @@ export const ASK_GUIDANCE_IN_ASK_STEPS: Readonly<Record<string, AskGuidanceInAsk
     reason: 'This step is completed by your declaration, recorded with fixed wording and the time.',
     outcome: 'Your declaration, with its exact wording, who and when, is recorded as this step\'s proof.',
   },
-  // No tool can price an uninsured repair, so the homeowner's own figure is the proof, recorded as theirs (owner decision 2026-12-31).
-  'service-price-radar:estimate_uninsured_cost': {
-    operationId: 'GUIDANCE_STEP_DECLARE', message: GUIDANCE_STEP_DECLARE_MESSAGE, label: 'Enter your estimate', carriesStep: 'ENTITY',
+  // No tool can price these, so the homeowner's own figure is the proof, recorded as theirs (owner decision 2026-12-31).
+  ...Object.fromEntries(OWN_ESTIMATE_STEP_KEYS.map((stepKey) => [`${OWN_ESTIMATE_TOOL_KEY}:${stepKey}`, {
+    operationId: 'GUIDANCE_STEP_DECLARE', message: GUIDANCE_STEP_DECLARE_MESSAGE, label: 'Enter your estimate', carriesStep: 'ENTITY' as const,
     reason: 'You can enter your own estimate here; it is recorded on this journey as yours.',
     outcome: 'Your own estimate and where it came from, kept as your figure and not a market price.',
-  },
+  }])),
   'guidance-overview:select_cleaning_type': {
     operationId: 'GUIDANCE_STEP_DECLARE', message: GUIDANCE_STEP_DECLARE_MESSAGE, label: 'Choose the cleaning type', carriesStep: 'ENTITY',
     reason: 'This step is completed by your declaration, recorded with fixed wording and the time.',

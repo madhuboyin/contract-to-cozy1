@@ -85,14 +85,22 @@ test('a tampered confirmation (another key) is refused', async () => {
 const estimateStep = (over = {}) => stepRow('estimate_uninsured_cost', { toolKey: 'service-price-radar', ...over });
 const propose = (answer) => handler.guidanceStepDeclareResult('u1', 'p1', GUIDANCE_STEP_DECLARE_MESSAGE, launch, undefined, answer);
 
-test('the uninsured cost step opens a form for the person\'s own figure, and only that step of the tool does', async () => {
-  assert.equal(askGuidanceStepMode('service-price-radar', 'estimate_uninsured_cost').inAsk?.operationId, OP);
-  for (const key of ['estimate_repair_cost', 'estimate_improvement_cost']) assert.notEqual(askGuidanceStepMode('service-price-radar', key).inAsk?.operationId, OP, key);
-  step = estimateStep();
-  const form = await propose();
-  assert.equal(form.status, 'NEEDS_CONTEXT');
-  assert.deepEqual(form.captureRequests[0].inputSchema.fields.map((f) => f.key), ['amount', 'source']);
-  step = stepRow('estimate_repair_cost', { toolKey: 'service-price-radar' });
+test('each cost estimate step asks for the person\'s own figure in its own words; a quote check step does not', async () => {
+  const asked = new Set();
+  for (const key of ['estimate_uninsured_cost', 'estimate_repair_cost', 'estimate_improvement_cost']) {
+    assert.equal(askGuidanceStepMode('service-price-radar', key).inAsk?.operationId, OP, key);
+    step = stepRow(key, { toolKey: 'service-price-radar' });
+    const form = await propose();
+    assert.equal(form.status, 'NEEDS_CONTEXT');
+    assert.deepEqual(form.captureRequests[0].inputSchema.fields.map((f) => f.key), ['amount', 'source']);
+    asked.add(form.captureRequests[0].question);
+    const review = await propose({ amount: 900, source: 'GUESS' });
+    await confirmCapabilityInvoke(OP, ctx(review.parameters));
+    assert.equal(reports.at(-1).stepKey, key);
+  }
+  assert.equal(asked.size, 3);
+  assert.notEqual(askGuidanceStepMode('service-price-radar', 'validate_price').inAsk?.operationId, OP);
+  step = stepRow('validate_price', { toolKey: 'service-price-radar' });
   assert.equal((await propose({ amount: 100, source: 'GUESS' })).reasonCode, 'GUIDANCE_STEP_DECLARE_STEP_UNAVAILABLE');
 });
 

@@ -382,7 +382,7 @@ test('price check: the cleaning-quote step is completed the same way, and a step
   const { result } = await confirm('SERVICE_PRICE_CHECK_RUN', card.parameters);
   assert.equal(calls.guidance.find((entry) => entry[0] === 'record')[1].stepKey, 'get_cleaning_quotes');
   assert.equal(result.blocks[0].details.find((detail) => detail.label === 'Guided journey').value, 'This step is recorded as done');
-  for (const other of ['estimate_repair_cost', 'estimate_uninsured_cost']) {
+  for (const other of ['estimate_repair_cost', 'estimate_uninsured_cost', 'estimate_improvement_cost']) {
     stepRow = priceStep({ stepKey: other }); calls.guidance.length = 0;
     const out = await confirm('SERVICE_PRICE_CHECK_RUN', card.parameters);
     assert.equal(calls.guidance.some((entry) => entry[0] === 'record'), false, `${other}: a price check does not prove an estimate`);
