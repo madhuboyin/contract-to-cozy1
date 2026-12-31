@@ -85,7 +85,7 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.9 }: { name: Icon
 }
 
 const TINT_OF: Partial<Record<IconName, number>> = {
-  filter: 0, washer: 0, mail: 0, window: 0, drop: 0, document: 0, flame: 1, wrench: 1, bell: 1, alert: 1, calendar: 2, leaf: 2, plus: 2,
+  filter: 0, washer: 0, mail: 0, window: 0, drop: 0, document: 0, flame: 1, wrench: 1, bell: 1, alert: 1, trash: 1, calendar: 2, leaf: 2, plus: 2,
   money: 2, fan: 3, shield: 3, face: 3, archive: 3, sofa: 4, lock: 4, box: 4, bolt: 4, home: 5, chat: 5,
 };
 
