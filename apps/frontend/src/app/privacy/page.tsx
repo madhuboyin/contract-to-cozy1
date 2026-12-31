@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPageLayout title="Privacy Policy" lastUpdated="September 9, 2026" noticeVariant="template">
+    <LegalPageLayout title="Privacy Policy" lastUpdated="December 30, 2026" noticeVariant="template">
       <p>
         This Privacy Policy explains how [ContractToCozy Legal Entity Name]
         (&quot;ContractToCozy,&quot; &quot;we,&quot; &quot;us,&quot; or &quot;our&quot;)
@@ -31,6 +31,11 @@ export default function PrivacyPage() {
           we may send that residential address, including a unit when provided, to RentCast to
           locate public property records. We use only selected structural and location facts; we
           do not import RentCast owner, sale, valuation, rent, tax, or listing data in this feature.
+        </li>
+        <li>
+          <strong>Address suggestions:</strong> when you add a home, the address you type is sent to
+          Google Maps to suggest matching addresses. Google handles it under its own{' '}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.
         </li>
         <li>
           <strong>Financial-planning inputs:</strong> reserve fund contributions, coverage and
