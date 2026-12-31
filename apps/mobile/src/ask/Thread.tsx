@@ -73,7 +73,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   // A new question, its answer, or a conversation just opened: bring the latest question into view once it is laid out.
   // Someone who scrolled away while waiting stays where they are, and a link's own answer comes first.
   const last = turns[turns.length - 1];
-  const needsConfirm = Boolean(last?.state === 'answer' && last.answer.confirmation);
+  const needsConfirm = Boolean(last?.state === 'answer' && (last.answer.confirmation || last.answer.clarification));
   const step = last ? last.id + (last.state === 'sending' ? ':sending' : needsConfirm ? ':confirm' : '') : null;
   if (seen.current !== step) {
     const answered = step !== null && seen.current === step + ':sending';
@@ -122,7 +122,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
       }}
       data={turns}
       keyExtractor={turn => turn.id}
-      contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 36 }]}
+      contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 64 }]}
       scrollIndicatorInsets={insets}
       keyboardShouldPersistTaps="handled"
       renderItem={({ item: turn }) => (

@@ -434,7 +434,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   }
   return (
     <View ref={ref} collapsable={false} style={styles.field}>
-      <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>
+      {/^answer$/i.test(field.label) ? null : <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>}
       {field.helpText && !typedDay ? <Text style={[styles.note, { color: theme.muted }]}>{field.helpText}</Text> : null}
       {control}
       {notSure}

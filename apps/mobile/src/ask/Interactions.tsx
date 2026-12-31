@@ -177,7 +177,9 @@ export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: 
             onSubmitEditing={() => choose()} returnKeyType="send"
             style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
           />
-          <Btn theme={theme} kind="primary" wide label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
+          {!clarification.options.length || answer.trim().length > 0 ? (
+            <Btn theme={theme} kind="primary" wide label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
+          ) : null}
         </View>
       ) : null}
       {isExpired
