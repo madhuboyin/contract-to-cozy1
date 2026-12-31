@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ApiError } from '../../src/api/errors';
-import type { NewPropertyInput, Property } from '../../src/api/types';
+import type { FoundAddress, NewPropertyInput, Property } from '../../src/api/types';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { api } from '../../src/services';
 import { Body, Button, Field, Notice, Screen, Title } from '../../src/ui/controls';
 import { ChoiceField } from '../../src/ask/ChoiceField';
+import { AddressField } from '../../src/home/AddressField';
 import { STATES } from '../../src/home/states';
 import { Group, Row } from '../../src/ui/List';
 import { useTheme } from '../../src/ui/theme';
@@ -20,10 +21,16 @@ export default function Homes() {
   const homes = useHomes();
   const [adding, setAdding] = useState(homes.status === 'ready' && homes.homes.length === 0);
   const [form, setForm] = useState({ name: '', address: '', unit: '', city: '', state: '', zipCode: '' });
+  const [found, setFound] = useState<FoundAddress | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => setForm(f => ({ ...f, [key]: value }));
+  // A unit they typed is kept; one that came with an earlier choice goes with it.
+  const fill = (next: FoundAddress) => {
+    setForm(f => ({ ...f, address: next.address, unit: next.unit ?? (f.unit === found?.unit ? '' : f.unit), city: next.city, state: next.state, zipCode: next.zipCode }));
+    setFound(next);
+  };
   // With no home yet, go straight to adding one.
   useEffect(() => { if (homes.status === 'ready' && homes.homes.length === 0) setAdding(true); }, [homes.status, homes.homes.length]);
 
@@ -33,6 +40,8 @@ export default function Homes() {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   const valid = input.address && input.city && STATE.test(input.state) && ZIP.test(input.zipCode);
+
+  const asFound = found && input.address === found.address && input.city === found.city && input.state === found.state && input.zipCode === found.zipCode;
 
   const choose = async (home: Property) => {
     await homes.select(home);
@@ -64,7 +73,7 @@ export default function Homes() {
         {confirming ? (
           <>
             <Body>Is this address right?</Body>
-            <Body muted>This is the address as you typed it. It hasn’t been checked against postal records.</Body>
+            <Body muted>{asFound ? 'You chose this from Google Maps. Check the unit, if there is one.' : 'This is the address as you typed it. It hasn’t been checked against postal records.'}</Body>
             <View accessible style={{ borderRadius: 26, padding: 18, backgroundColor: theme.surface }}>
               {input.name ? <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{input.name}</Text> : null}
               <Text style={{ color: theme.text, fontSize: 17 }}>{[input.address, input.unit].filter(Boolean).join(', ')}</Text>
@@ -76,7 +85,7 @@ export default function Homes() {
           </>
         ) : (
           <>
-            <Field label="Street address" value={form.address} onChangeText={set('address')} autoComplete="street-address" textContentType="streetAddressLine1" />
+            <AddressField value={form.address} onChange={set('address')} onFound={fill} />
             <Field label="Unit (optional)" value={form.unit} onChangeText={set('unit')} maxLength={50} />
             <Field label="City" value={form.city} onChangeText={set('city')} textContentType="addressCity" />
             <View style={{ gap: 6 }}>

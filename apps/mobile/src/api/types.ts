@@ -35,6 +35,10 @@ export interface NewPropertyInput {
   timezone?: string;
 }
 
+/** GET /api/properties/address-suggestions and /address-details (addressAutocomplete.service). */
+export interface AddressSuggestion { placeId: string; label: string }
+export interface FoundAddress { address: string; unit?: string; city: string; state: string; zipCode: string }
+
 export interface EmailCategorySetting {
   category: string;
   label: string;

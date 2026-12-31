@@ -1,7 +1,7 @@
 import type { ConsideredHome, HomeBody } from '../ask/buyerHomes';
 import type { Http } from './http';
 import type { UploadForm } from './multipart';
-import type { EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
+import type { AddressSuggestion, FoundAddress, EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
 import type {
   AskExecutionResponse, AskIntakeView, AskNotificationOpenResult, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
 } from '../ask/contracts';
@@ -172,6 +172,13 @@ export function createEndpoints(http: Http) {
       list: async () => (await get<{ properties: Property[] }>('/api/properties')).properties,
       create: async (input: NewPropertyInput) =>
         (await http.request<Property>('/api/properties', { method: 'POST', body: input })).data,
+    },
+    /** Matching addresses while typing one. Either call fails when the server has no address service. */
+    addresses: {
+      suggest: (input: string, sessionToken: string) =>
+        get<AddressSuggestion[]>(`/api/properties/address-suggestions?input=${encodeURIComponent(input.slice(0, 200))}&sessionToken=${encodeURIComponent(sessionToken)}`),
+      details: (placeId: string, sessionToken: string) =>
+        get<FoundAddress>(`/api/properties/address-details?placeId=${encodeURIComponent(placeId)}&sessionToken=${encodeURIComponent(sessionToken)}`),
     },
     /** Phase 0B app push: this device, the account's consent and one home's refinance alerts. Web settings are separate. */
     push: {
