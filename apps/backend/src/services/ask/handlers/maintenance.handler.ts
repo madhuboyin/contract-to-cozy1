@@ -212,7 +212,9 @@ export function maintenanceCompletionFields(
 
 export function maintenanceMoney(value: { toString(): string } | number | null | undefined): string | null {
   if (value == null) return null;
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value));
+  const amount = Number(value);
+  // Cents are shown when there are any: a bill of $1,199.50 is not $1,200.
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: Number.isInteger(amount) ? 0 : 2 }).format(amount);
 }
 
 export async function maintenanceWorkflowVersion(propertyId: string): Promise<string> {
@@ -296,6 +298,36 @@ function extractMaintenanceTaskInput(message: string, now: Date, timeZone: strin
   };
 }
 
+/** The task form. Beside the review it holds what was entered, so a mistake is changed there and not typed again from the start (FRD v1.669). */
+function maintenanceTaskCaptureRequest(workflowVersion: string, currentAnswer: Record<string, unknown>): NonNullable<AskOperationResult['captureRequests']>[number] {
+  return {
+    requirementId: `maintenance-task-${workflowVersion.slice(0, 20)}`,
+    captureKey: 'MAINTENANCE_TASK_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
+    title: 'Maintenance task details', question: 'What task should be added, and when should it be due?',
+    helpText: 'A due date, estimate, and recurrence are optional. You will review everything before the task is created.',
+    inputSchema: { type: 'GROUP', fields: [
+      { key: 'title', label: 'Task', prompt: 'What task should I add?', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
+      { key: 'priority', label: 'Priority', prompt: 'How important is it?', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [
+        { label: 'Low', value: MaintenanceTaskPriority.LOW }, { label: 'Medium', value: MaintenanceTaskPriority.MEDIUM },
+        { label: 'High', value: MaintenanceTaskPriority.HIGH }, { label: 'Urgent', value: MaintenanceTaskPriority.URGENT },
+      ] } },
+      { key: 'nextDueDate', label: 'Due date', prompt: 'When is it due?', helpText: 'Optional', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
+      { key: 'isRecurring', label: 'Does this repeat?', prompt: 'Does it repeat?', required: true, inputSchema: { type: 'BOOLEAN', trueLabel: 'Recurring', falseLabel: 'One-time' } },
+      { key: 'frequency', label: 'Repeat', prompt: 'How often?', required: true, when: { fieldKey: 'isRecurring', operator: 'EQUALS', value: true }, inputSchema: { type: 'SINGLE_SELECT', options: [
+        { label: 'Daily', value: RecurrenceFrequency.DAILY }, { label: 'Weekly', value: RecurrenceFrequency.WEEKLY },
+        { label: 'Monthly', value: RecurrenceFrequency.MONTHLY }, { label: 'Quarterly', value: RecurrenceFrequency.QUARTERLY },
+        { label: 'Twice a year', value: RecurrenceFrequency.SEMI_ANNUALLY }, { label: 'Annually', value: RecurrenceFrequency.ANNUALLY },
+      ] } },
+      { key: 'estimatedCostUsd', label: 'Estimated cost', prompt: 'Roughly what will it cost?', helpText: 'Optional', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
+      { key: 'description', label: 'Notes', prompt: 'Anything to note about it?', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 1000 } },
+    ] },
+    currentAnswer: typeof currentAnswer.nextDueDate === 'string' ? { ...currentAnswer, nextDueDate: { precision: 'EXACT_DATE', value: currentAnswer.nextDueDate } } : currentAnswer,
+    allowNotSure: false, sensitivity: 'STANDARD',
+    destinationLabel: 'Used to prepare this task; nothing is saved until you confirm', confirmationText: null,
+    expectedContextVersion: workflowVersion,
+  };
+}
+
 export async function maintenanceTaskCreateResult(
   userId: string,
   propertyId: string,
@@ -346,32 +378,7 @@ export async function maintenanceTaskCreateResult(
         body: 'Nothing has been created yet. Add the minimum useful details, then review the task before it is saved.',
         tone: 'DEFAULT', actions: [],
       }],
-      captureRequests: [{
-        requirementId: `maintenance-task-${workflowVersion.slice(0, 20)}`,
-        captureKey: 'MAINTENANCE_TASK_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-        title: 'Maintenance task details', question: 'What task should be added, and when should it be due?',
-        helpText: 'A due date, estimate, and recurrence are optional. You will review everything before the task is created.',
-        inputSchema: { type: 'GROUP', fields: [
-          { key: 'title', label: 'Task', prompt: 'What task should I add?', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
-          { key: 'priority', label: 'Priority', prompt: 'How important is it?', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [
-            { label: 'Low', value: MaintenanceTaskPriority.LOW }, { label: 'Medium', value: MaintenanceTaskPriority.MEDIUM },
-            { label: 'High', value: MaintenanceTaskPriority.HIGH }, { label: 'Urgent', value: MaintenanceTaskPriority.URGENT },
-          ] } },
-          { key: 'nextDueDate', label: 'Due date', prompt: 'When is it due?', helpText: 'Optional', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
-          { key: 'isRecurring', label: 'Does this repeat?', prompt: 'Does it repeat?', required: true, inputSchema: { type: 'BOOLEAN', trueLabel: 'Recurring', falseLabel: 'One-time' } },
-          { key: 'frequency', label: 'Repeat', prompt: 'How often?', required: true, when: { fieldKey: 'isRecurring', operator: 'EQUALS', value: true }, inputSchema: { type: 'SINGLE_SELECT', options: [
-            { label: 'Daily', value: RecurrenceFrequency.DAILY }, { label: 'Weekly', value: RecurrenceFrequency.WEEKLY },
-            { label: 'Monthly', value: RecurrenceFrequency.MONTHLY }, { label: 'Quarterly', value: RecurrenceFrequency.QUARTERLY },
-            { label: 'Twice a year', value: RecurrenceFrequency.SEMI_ANNUALLY }, { label: 'Annually', value: RecurrenceFrequency.ANNUALLY },
-          ] } },
-          { key: 'estimatedCostUsd', label: 'Estimated cost', prompt: 'Roughly what will it cost?', helpText: 'Optional', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
-          { key: 'description', label: 'Notes', prompt: 'Anything to note about it?', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 1000 } },
-        ] },
-        currentAnswer: typeof currentAnswer.nextDueDate === 'string' ? { ...currentAnswer, nextDueDate: { precision: 'EXACT_DATE', value: currentAnswer.nextDueDate } } : currentAnswer,
-        allowNotSure: false, sensitivity: 'STANDARD',
-        destinationLabel: 'Used to prepare this task; nothing is saved until you confirm', confirmationText: null,
-        expectedContextVersion: workflowVersion,
-      }],
+      captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, currentAnswer)],
       suggestions: [],
     };
   }
@@ -419,6 +426,7 @@ export async function maintenanceTaskCreateResult(
       consentText: 'Yes, add this maintenance task.',
       expiresAt: expiresAt.toISOString(),
     },
+    captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value != null)))],
     suggestions: [],
   };
 }
@@ -1184,10 +1192,10 @@ export function buildMaintenanceStatusResult(input: {
       : displayed
         ? asksForAttachedDocuments
           ? `${displayed} maintenance record${displayed === 1 ? '' : 's'} shown, not filtered by attached documents`
-          : `${displayed} maintenance record${displayed === 1 ? '' : 's'} match this request`
+          : `${displayed} maintenance task${displayed === 1 ? '' : 's'}`
         : totalTaskCount === 0
           ? 'No maintenance tasks are recorded for this home yet'
-          : 'No maintenance tasks match these filters',
+          : showCompleted && !showOpen ? 'No completed maintenance tasks are recorded' : 'No maintenance tasks match these filters',
     body: creationFocus
       ? 'Ask has not created anything. The Maintenance workflow collects the schedule, recurrence, priority, and any system link before saving.'
       // External review [P1] follow-up (MAINT-003/A02): tasks/active/
@@ -1197,7 +1205,7 @@ export function buildMaintenanceStatusResult(input: {
       // counts are always the true canonical totals for the selected
       // scope -- no truncation caveat is needed or honest to add here
       // anymore.
-      : `${countedActive.length} open, ${countedCompleted.length} completed, and ${overdueCount} overdue task${overdueCount === 1 ? '' : 's'} are recorded in the selected scope. ${unscheduledCount ? `${unscheduledCount} open task${unscheduledCount === 1 ? ' has' : 's have'} no due date. ` : ''}${includeCancelled ? 'Cancelled records are included.' : 'Cancelled records are excluded by default.'}`,
+      : `Maintenance tasks for this home: ${countedActive.length} open, ${overdueCount} overdue and ${countedCompleted.length} completed. ${unscheduledCount ? `${unscheduledCount} open task${unscheduledCount === 1 ? ' has' : 's have'} no due date. ` : ''}${includeCancelled ? 'Cancelled tasks are included.' : ''}`.trim(),
     tone: overdueCount ? 'CAUTION' : 'DEFAULT',
     // IW-CALM-001/011 (FRD v1.111): the answer as one sentence and one supporting line, from the same counts as the chips.
     // Completed work is described once, as hidden, and is not mixed into the headline.
@@ -1372,6 +1380,9 @@ export function forecastSetupRecoveryCandidates(propertyId: string): SuggestedNe
   }];
 }
 
+/** One forecast need. Its row opens to its details in the app, whether or not there is something to press. */
+export const MAINTENANCE_FORECAST_ENTITY_TYPE = 'MAINTENANCE_FORECAST';
+
 async function maintenanceForecastResult(userId: string, propertyId: string): Promise<AskOperationResult> {
   await ensurePropertyAccess(userId, propertyId);
 
@@ -1419,6 +1430,7 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     return {
     id: prediction.id,
     title: prediction.taskName,
+    entityType: MAINTENANCE_FORECAST_ENTITY_TYPE,
     description: prediction.reasoning ?? null,
     meta: [
       prediction.inventoryItem?.name ?? null,

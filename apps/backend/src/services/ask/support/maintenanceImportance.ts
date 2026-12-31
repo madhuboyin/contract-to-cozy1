@@ -59,7 +59,7 @@ export function maintenanceImportanceFacts(task: MaintenanceImportanceTask, now:
   }
   if (task.isRecurring && task.frequency) facts.push(`It repeats ${plain(task.frequency)}.`);
   if (task.assetType) facts.push(`It is linked to your ${plain(task.assetType)}.`);
-  if (task.estimatedCost != null && Number(task.estimatedCost.toString()) > 0) facts.push(`The estimated cost is $${Number(task.estimatedCost.toString()).toLocaleString('en-US')}.`);
+  if (task.estimatedCost != null && Number(task.estimatedCost.toString()) > 0) facts.push(`The estimated cost is $${Number(task.estimatedCost.toString()).toLocaleString('en-US', Number.isInteger(Number(task.estimatedCost.toString())) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`);
   return facts;
 }
 

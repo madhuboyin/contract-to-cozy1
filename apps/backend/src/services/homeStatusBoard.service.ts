@@ -940,6 +940,8 @@ export async function listBoard(propertyId: string, query: ListBoardQuery, userI
       category,
       ageYears,
       installDate: installDate?.toISOString() ?? null,
+      // The item's own install date. It is shown, never used for the age: the purchase date is the lifecycle date.
+      recordedInstalledOn: item.inventoryItem?.installedOn?.toISOString() ?? null,
       condition: effectiveCondition,
       recommendation: effectiveRecommendation,
       computedCondition,

@@ -958,13 +958,15 @@ const PriorityListItemSchema = z.object({
   stale: z.boolean(),
 });
 
+/** Every action the list counts is in it (FRD v1.669): the client shows a few first and the rest behind "Show more". */
+export const PRIORITY_LIST_MAX_ITEMS = 50;
 const PriorityListBlockSchema = z.object({
   type: z.literal('PRIORITY_LIST'), id: z.string(), title: z.string(),
   propertyId: z.string(),
   rankingPolicyVersion: z.string(),
   generatedAt: z.string(),
   sourceFreshnessAt: z.string().nullable(),
-  items: z.array(PriorityListItemSchema).max(20),
+  items: z.array(PriorityListItemSchema).max(PRIORITY_LIST_MAX_ITEMS),
   truncated: z.boolean(),
   // Server-declared timing filters with true full-feed counts (FRD v1.395); each message is a normal Home Actions query.
   filters: z.array(z.object({

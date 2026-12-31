@@ -16,6 +16,7 @@
 // replays a PRIORITY_LIST block.
 
 import type { RankedHomeAction } from '../homeActions.service';
+import { calendarAwareTimeZone, calendarDay } from '../ask/askFormatting';
 
 export const PRIORITY_LIST_POLICY_VERSION = 'priority-list-policy-v2' as const;
 
@@ -167,7 +168,8 @@ export interface PriorityListView {
 // FRD §17.2 "per-channel thresholds" -- how many ranked items a given
 // surface is registered to display before truncating.
 export const PRIORITY_LIST_CHANNEL_DISPLAY_LIMITS = {
-  ASK: 8,
+  // Every action a filter counts can be reached (FRD v1.669); the client opens the list a few at a time.
+  ASK: 50,
   CONCIERGE_HOME: 6,
   // Phase 9C (FRD §18.2/§18.3): external delivery only ever considers the
   // single top-ranked item per evaluation pass -- see
@@ -178,12 +180,24 @@ export const PRIORITY_LIST_CHANNEL_DISPLAY_LIMITS = {
 const PLANNING_TONE_VARIANTS: ReadonlySet<string> = new Set(['COVERAGE_REVIEW', 'FINANCIAL_EXPOSURE', 'SALE_PREPARATION', 'ASSET_LIFECYCLE']);
 const PLANNING_ACTION_ID_PREFIXES = ['sell-hold-rent:', 'repair-replace:', 'refinance:', 'capital-timeline:'] as const;
 
+/**
+ * The due day as the home's calendar has it, carried as the end of that day in UTC. Clients read this field as a UTC day, so a task due the evening
+ * of the 28th at the home (already the 29th in UTC) read a day later here than in the maintenance list. The end of the day, not its start: an action
+ * is overdue once its day is over.
+ */
+export function homeCalendarDeadline(dueAt: string | Date | null | undefined, timeZone: string): string | null {
+  if (!dueAt) return null;
+  const due = new Date(dueAt);
+  if (Number.isNaN(due.getTime())) return null;
+  return `${calendarDay(due, calendarAwareTimeZone(due, timeZone))}T23:59:59.000Z`;
+}
+
 export type PriorityListChannel = keyof typeof PRIORITY_LIST_CHANNEL_DISPLAY_LIMITS;
 
 export function buildPriorityListView(
   feed: { propertyId: string; generatedAt: string; actions: RankedHomeAction[] },
   channel: PriorityListChannel,
-  options: { suppressedHomeActionIds?: ReadonlySet<string>; excludeSuppressed?: boolean; includeControls?: boolean; displayLimit?: number } = {},
+  options: { suppressedHomeActionIds?: ReadonlySet<string>; excludeSuppressed?: boolean; includeControls?: boolean; displayLimit?: number; timeZone?: string } = {},
 ): PriorityListView {
   const displayLimit = options.displayLimit ?? PRIORITY_LIST_CHANNEL_DISPLAY_LIMITS[channel];
   // Suppression is useful in diagnostic/admin projections, but homeowner-facing
@@ -238,7 +252,7 @@ export function buildPriorityListView(
         ?? action.whyItMatters
         ?? null,
       confidenceLabel: action.confidence.label,
-      deadlineAt: action.timing.dueAt,
+      deadlineAt: homeCalendarDeadline(action.timing.dueAt, options.timeZone ?? 'UTC'),
       dependencyRefs: action.relatedJourneyId ? [action.relatedJourneyId] : [],
       cta,
       presentation: action.presentation ? {

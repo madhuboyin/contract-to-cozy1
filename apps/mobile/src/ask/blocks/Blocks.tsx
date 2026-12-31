@@ -439,7 +439,8 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const direct = only?.kind === 'ask' ? only.request : null;
   // An item of the home always opens: its card is there even for someone who can change nothing.
   const card = !!useUploadHome() && (item.entityType === 'INVENTORY_ITEM' || item.entityType === 'MAINTENANCE_TASK');
-  const opens = !!doc || card || (!inline && (actions.length > 0 || long));
+  // A forecast row opens every time: some opening and some not, by the length of their words, read as broken.
+  const opens = !!doc || card || item.entityType === 'MAINTENANCE_FORECAST' || (!inline && (actions.length > 0 || long));
   const around = opens && !direct ? [...near, ...shared] : near;
   const details = rowDetails(item, around);
   const tall = !!item.description || details.length > 2 || title.length > 48;
@@ -1984,6 +1985,8 @@ function PriorityRow({ home, first, badged, ...props }: PriorityProps & { first:
 }
 
 const PRIORITY_SHOWN = 6;
+/** From here on, finding one by its name is quicker than scrolling. */
+const PRIORITY_SEARCH_AT = 12;
 
 /**
  * The ranked Home Actions feed (web PriorityListBlock): the first one open, the rest as rows with their details in a
@@ -1994,11 +1997,15 @@ export function PriorityListBlock({ block, introduced, ...props }: { block: Bloc
   const [strip, show] = useActiveInView();
   const theme = useTheme();
   const [all, setAll] = useState(false);
+  const [query, setQuery] = useState('');
   const ask = (message: string, launch: Partial<NonNullable<AskRequest['launchContext']>>): ActionSupport => props.pendingUnsupported
     ? { kind: 'unsupported', reason: 'PENDING' }
     : { kind: 'ask', request: { message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, ...launch } } };
-  const [lead, ...others] = block.items;
-  const rows = all ? others : others.slice(0, PRIORITY_SHOWN);
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length ? block.items.filter(item => { const text = `${item.title} ${reasonOf(item) ?? ''}`.toLowerCase(); return words.every(w => text.includes(w)); }) : block.items;
+  const lead = words.length ? undefined : found[0];
+  const others = words.length ? found : found.slice(1);
+  const rows = all || words.length ? others : others.slice(0, PRIORITY_SHOWN);
   // A list of one kind needs no label saying so on every row.
   const badged = new Set(block.items.map(badgeOf)).size > 1;
   return (
@@ -2024,14 +2031,19 @@ export function PriorityListBlock({ block, introduced, ...props }: { block: Bloc
       ) : null}
       {props.refineFailed ? <RefineFailed /> : null}
       <View style={[styles.list, props.refining ? styles.updating : null]}>
-      {lead ? <PriorityLead key={lead.homeActionId} item={lead} home={block.propertyId} ask={ask} {...props} />
+      {block.items.length >= PRIORITY_SEARCH_AT ? (
+        <TextInput accessibilityLabel={`Search ${block.title}`} value={query} onChangeText={setQuery} placeholder="Search actions" placeholderTextColor={theme.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
+          style={[styles.findInput, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+      ) : null}
+      {words.length ? (found.length ? null : <Text accessibilityLiveRegion="polite" style={[styles.body, styles.inset, { color: theme.muted }]}>No action matches “{query.trim()}”.</Text>)
+        : lead ? <PriorityLead key={lead.homeActionId} item={lead} home={block.propertyId} ask={ask} {...props} />
         : <Text style={[styles.body, styles.inset, { color: theme.muted }]}>Nothing needs attention right now.</Text>}
       {rows.length ? (
         <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
           {rows.map((item, i) => <PriorityRow key={item.homeActionId} item={item} first={i === 0} badged={badged} home={block.propertyId} ask={ask} {...props} />)}
         </View>
       ) : null}
-      {others.length > PRIORITY_SHOWN ? (
+      {!words.length && others.length > PRIORITY_SHOWN ? (
         <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)} style={[styles.more, styles.inset]}>
           <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show ${others.length - PRIORITY_SHOWN} more`}</Text>
         </Pressable>

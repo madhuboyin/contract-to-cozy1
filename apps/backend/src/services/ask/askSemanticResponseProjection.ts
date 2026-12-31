@@ -7,6 +7,8 @@ const SEMANTIC_VISIBLE_KEYS = new Set([
   'predictedCostLabel', 'watchState', 'status', 'verdict', 'timingNote',
 ]);
 
+const OFFERS = new Set(['CONVERSATION_CONTINUE', 'MUTATE_RECORD']);
+
 /**
  * Produces a bounded, homeowner-visible semantic projection of typed Ask
  * blocks. Identifiers, hrefs, reason codes, and hidden parameters are omitted.
@@ -34,8 +36,9 @@ export function projectAskSemanticResponse(
       return;
     }
     if (Array.isArray(value)) {
-      // A follow-up button ("Review replacement options") is the next step, not part of the answer being judged for relevance.
-      const items = key === 'actions' ? value.filter((item) => (item as { interactionType?: unknown } | null)?.interactionType !== 'CONVERSATION_CONTINUE') : value;
+      // A follow-up button ("Review replacement options") is the next step, not part of the answer being judged for relevance. Neither is one that
+      // changes a record: "Complete" and "Reschedule" on a task made a list of tasks read as an answer about completing one, and it was withheld.
+      const items = key === 'actions' ? value.filter((item) => !OFFERS.has(String((item as { interactionType?: unknown } | null)?.interactionType))) : value;
       items.forEach((item) => visit(item, key));
       return;
     }

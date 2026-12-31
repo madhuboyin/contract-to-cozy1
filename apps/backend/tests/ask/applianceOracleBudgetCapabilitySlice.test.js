@@ -75,8 +75,8 @@ test('Appliance Oracle: lifespan bars labelled with the Oracle\'s risk level, no
   assert.deepEqual(summary.actions, [], 'Ask links to no Appliance Oracle page');
   assert.match(lifespan.basis, /purchase date/);
   assert.deepEqual(lifespan.items.map((item) => [item.id, item.label, item.ageYears, item.typicalLifeYears, item.status, item.statusLabel, item.entityType]), [
-    ['item-dishwasher', 'Dishwasher', 12, { min: 8, max: 12 }, 'PAST_RANGE', 'Critical · 64% failure risk', 'INVENTORY_ITEM'],
-    ['item-fridge', 'Refrigerator', 4, { min: 11, max: 15 }, 'WITHIN_RANGE', 'Low · 3% failure risk', 'INVENTORY_ITEM'],
+    ['item-dishwasher', 'Dishwasher', 12, { min: 8, max: 12 }, 'PAST_RANGE', 'Critical risk', 'INVENTORY_ITEM'],
+    ['item-fridge', 'Refrigerator', 4, { min: 11, max: 15 }, 'WITHIN_RANGE', 'Low risk', 'INVENTORY_ITEM'],
   ]);
   assert.deepEqual(lifespan.items[0].meta, ['Past its expected life', 'Replacement about $800', 'Plan the replacement now, before it fails']);
   assert.deepEqual(lifespan.items.map((item) => item.actions.map((action) => [action.id, action.operationId, action.entityType, action.entityId, action.style])), [
@@ -170,7 +170,7 @@ test('Appliance Oracle: status follows the Oracle risk level, a legacy report wi
     inventoryItemId: 'item-wh', typicalLifeYears: { min: 8, max: 12 }, ...overrides,
   });
   assert.deepEqual(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((urgency) => [oracleLifespanItem(prediction(urgency), 0).status, oracleLifespanItem(prediction(urgency), 0).statusLabel]), [
-    ['PAST_RANGE', 'Critical · 35% failure risk'], ['PLAN_AHEAD', 'High · 35% failure risk'], ['PLAN_AHEAD', 'Medium · 35% failure risk'], ['WITHIN_RANGE', 'Low · 35% failure risk'],
+    ['PAST_RANGE', 'Critical risk'], ['PLAN_AHEAD', 'High risk'], ['PLAN_AHEAD', 'Medium risk'], ['WITHIN_RANGE', 'Low risk'],
   ]);
   const legacy = oracleLifespanItem(prediction('HIGH', { inventoryItemId: undefined, typicalLifeYears: undefined }), 3);
   assert.deepEqual([legacy.id, legacy.typicalLifeYears, 'entityType' in legacy], ['appliance-3', { min: 10, max: 10 }, false]);

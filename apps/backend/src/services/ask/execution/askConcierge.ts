@@ -29,6 +29,8 @@ import { focusedHomeActionCategory, focusedHomeActionQuestion } from '../askFocu
 import { buildAskDiscoveryTopics } from '../askDiscoveryTopics';
 import { buildAskExplorerGroups } from '../askExplorerRegistry';
 import { countActionsByTiming, loadAskDiscoveryIndicators, loadHomeRecordCounts } from '../askDiscoveryIndicators';
+import { enterAskPropertyTimezoneContext } from '../support/propertyContext';
+import { getAskPropertyTimezone } from '../askExecutionContext';
 import { lifecyclePromptsFor } from '../askLifecyclePromptPolicy';
 import {
   dashboardSectionRepresentativeActions,
@@ -44,6 +46,7 @@ import {
 export async function getConciergeHome(userId: string, propertyId: string, accountRole?: AskAccountRole): Promise<ConciergeHomeView> {
   await ensureAskServiceAccountEligibility(userId, accountRole);
   const conciergeAccess = await ensurePropertyAccess(userId, propertyId);
+  await enterAskPropertyTimezoneContext(propertyId);
   const controls = readAskOperationalControls();
   const askHref = `/dashboard/ask?propertyId=${encodeURIComponent(propertyId)}`;
   const capabilityGroups: ConciergeHomeView['capabilityGroups'] = (() => {
@@ -77,7 +80,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
         ...sections.planAhead,
       ]);
       const suppressedHomeActionIds = everySuppressed ?? new Set<string>();
-      const view = buildPriorityListView({ ...feed, actions: projectedActions }, 'CONCIERGE_HOME', { suppressedHomeActionIds, excludeSuppressed: true });
+      const view = buildPriorityListView({ ...feed, actions: projectedActions }, 'CONCIERGE_HOME', { suppressedHomeActionIds, excludeSuppressed: true, timeZone: getAskPropertyTimezone() });
       const sourceActions = new Map(feed.actions.map((action) => [action.id, action]));
       return {
         state: view.items.length ? 'AVAILABLE' : 'NO_ACTION',

@@ -280,7 +280,9 @@ export class ApplianceOracleService {
       : [];
 
     // Maintenance impact
-    const maintenanceImpact = this.getMaintenanceImpact(urgency, remainingLife);
+    // Counted to the estimated date, not in whole birthdays: with 13 months left it is one year, not two.
+    const yearsLeft = Math.max(0, (estimatedFailureDate.getTime() - Date.now()) / (365.25 * 24 * 60 * 60 * 1000));
+    const maintenanceImpact = this.getMaintenanceImpact(urgency, Math.round(yearsLeft));
 
     return {
       applianceName,

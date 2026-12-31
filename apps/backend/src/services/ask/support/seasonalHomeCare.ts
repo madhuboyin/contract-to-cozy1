@@ -19,7 +19,7 @@ export type SeasonalHomeCareFocus = 'THIS_SEASON' | 'NEXT_SEASON';
 /** Where the region came from: the property's saved setting, the local zip-prefix table, or the national default for an unmapped zip. */
 export type ClimateRegionSource = 'SAVED' | 'ZIP_PREFIX' | 'NATIONAL_DEFAULT';
 
-interface SeasonalTemplate {
+export interface SeasonalTemplate {
   taskKey: string; season: Season; title: string; description: string; whyItMatters: string; priority: string;
   climateRegions: string[]; requiredAssetType: string | null; requiredAssetCheck: string | null; isDiyPossible: boolean;
   typicalCostMin?: number | null; typicalCostMax?: number | null; estimatedHours?: number | null; timingOffsetDays?: number | null; serviceCategory?: string | null;
@@ -64,12 +64,20 @@ export interface SeasonalSetupContext {
   isPrimaryHolder?: boolean;
 }
 
+/** What one season's templates come to for this home: the tasks that apply, and the rest with the reason each was left out. */
+export interface SeasonalPersonalPlan {
+  tasks: SeasonalTemplate[];
+  leftOut: Array<{ title: string; status: string; reasonCode: string }>;
+}
+
 export interface SeasonalHomeCareInput {
   zipCode: string | null | undefined;
   savedClimateRegion?: SeasonalClimateRegion | null;
   now: Date;
   focus: SeasonalHomeCareFocus;
   setup?: SeasonalSetupContext | null;
+  /** The tasks matched to this home's own details, by the rules the checklist setup uses. Without it the list is the general one for the climate. */
+  personal?: SeasonalPersonalPlan | null;
 }
 
 // Launch contexts. The plan's entity id is `<SEASON>:<year>`; a task's is `<FOCUS>:<taskKey>` so a walkthrough can return to the same plan.
@@ -171,7 +179,11 @@ function regionNoteFor(region: SeasonalClimateRegion, source: ClimateRegionSourc
 // How personal the answer is, said as context rather than a disclaimer: what it is based on, what it does not use, and what would change that.
 // The plan lists only templates that need no recorded asset, so nothing recorded about the home is used here; the home's own checklist is where
 // tasks for its recorded systems appear (the generator reads `requiredAssetType`).
-const aboutBoundary = (): AskPresentationBlock => ({
+const aboutBoundary = (personal = false): AskPresentationBlock => personal ? ({
+  type: 'BOUNDARY', id: 'seasonal-home-care-boundary', title: 'About this recommendation',
+  body: 'These tasks match your climate and what your home record says this home has. They are not an inspection, and setting up the checklist adds the same tasks.',
+  severity: 'INFO', suggestions: [],
+}) : ({
   type: 'BOUNDARY', id: 'seasonal-home-care-boundary', title: 'About this recommendation',
   body: 'This is general guidance for your climate, not an assessment of this home. This plan intentionally includes only tasks that apply without checking your recorded systems. Your seasonal checklist is the personalized view that adds tasks for systems already recorded in your home record.',
   severity: 'INFO', suggestions: [],
@@ -208,21 +220,68 @@ export function seasonalLeadSentence(input: { urgentTitles: readonly string[]; l
   return `${subject}${when} ${single ? 'is' : 'are'} ${quotedTitles(leading)}${more}. ${pace}`;
 }
 
+const PRESENCE_WORDS: Record<string, string> = {
+  COOLING: 'cooling', LAWN: 'a lawn', POOL_SPA: 'a pool or spa', DRIVEWAY: 'a driveway', IRRIGATION: 'a sprinkler system', DECK: 'a deck', FIREPLACE: 'a fireplace or chimney',
+  ROOF: 'the roof type', DETECTOR: 'smoke or carbon monoxide detectors', DETECTORS: 'smoke or carbon monoxide detectors', CO_DETECTOR: 'carbon monoxide detectors',
+  OUTDOOR_FAUCET: 'outdoor faucets', TREES_SHRUBS: 'trees or shrubs', HVAC: 'a heating and cooling system', FURNACE: 'a furnace', WATER_HEATER: 'a water heater', CHIMNEY: 'a chimney',
+};
+/** Why one task is not on the list, as a homeowner would say it. */
+function leftOutReason(code: string): string {
+  const unknown = /^(.+)_PRESENCE_UNKNOWN$/.exec(code);
+  if (unknown) return `Not recorded yet: ${PRESENCE_WORDS[unknown[1]] ?? unknown[1].toLowerCase().replace(/_/g, ' ')}`;
+  const absent = /^(.+)_NOT_PRESENT$/.exec(code);
+  if (absent) return `This home doesn’t have ${(PRESENCE_WORDS[absent[1]] ?? absent[1].toLowerCase().replace(/_/g, ' '))}`;
+  switch (code) {
+    case 'ACTIVE_TASK_EXISTS': return 'Already in your maintenance';
+    case 'RECENTLY_COMPLETED': return 'Done recently';
+    case 'RESPONSIBILITY_UNKNOWN': return 'Not recorded yet: who looks after it';
+    case 'ASSOCIATION_RESPONSIBLE': return 'Your association looks after it';
+    case 'LANDLORD_RESPONSIBLE': return 'Your landlord looks after it';
+    case 'NOT_PART_OF_HOME': return 'Not part of this home';
+    case 'COASTAL_EXPOSURE_UNKNOWN': return 'Not recorded yet: whether the home is near the coast';
+    case 'NOT_COASTAL': return 'This home isn’t near the coast';
+    default: return 'Your home details don’t say enough yet';
+  }
+}
+
+function leftOutBlock(leftOut: SeasonalPersonalPlan['leftOut'], seasonWord: string): AskPresentationBlock[] {
+  if (!leftOut.length) return [];
+  const byReason = new Map<string, string[]>();
+  for (const entry of leftOut) {
+    const reason = leftOutReason(entry.reasonCode);
+    byReason.set(reason, [...(byReason.get(reason) ?? []), INTERNAL_KEY_LIKE.test(entry.title) ? 'one task' : entry.title]);
+  }
+  const waiting = leftOut.some((entry) => entry.status === 'UNKNOWN');
+  return [{
+    type: 'LIMITATION', id: 'seasonal-home-care-left-out', severity: 'INFO',
+    title: `${leftOut.length} other ${seasonWord} ${leftOut.length === 1 ? 'task is' : 'tasks are'} not on this list`,
+    body: `${[...byReason].map(([reason, titles]) => `${reason} (${titles.join(', ')}).`).join('\n')}${waiting ? '\nAdd the missing home details to see whether those apply.' : ''}`,
+  }];
+}
+
+/** The season's list, and the most it shows. The home's own list is whole: it is what the checklist setup adds. */
+function seasonalPlanTasks(input: SeasonalHomeCareInput, season: Season, region: SeasonalClimateRegion): { tasks: SeasonalTemplate[]; shown: SeasonalTemplate[] } {
+  if (input.personal) return { tasks: input.personal.tasks, shown: input.personal.tasks };
+  const tasks = seasonalAssetFreeTasks(season, region);
+  return { tasks, shown: tasks.slice(0, MAX_ITEMS) };
+}
+
 export function buildSeasonalHomeCareResult(input: SeasonalHomeCareInput): AskOperationResult {
   const { season, year } = seasonalPlanWindow(input.now, input.focus);
   const { region, source } = deriveSeasonalClimateRegion(input.zipCode, input.savedClimateRegion);
-  const tasks = seasonalAssetFreeTasks(season, region);
+  const { tasks, shown } = seasonalPlanTasks(input, season, region);
+  const personal = Boolean(input.personal);
+  const leftOut = leftOutBlock(input.personal?.leftOut ?? [], SEASON_WORDS[season]);
   const regionNote = regionNoteFor(region, source);
   const seasonWord = SEASON_WORDS[season];
   const title = `${input.focus === 'NEXT_SEASON' ? 'Getting ready for' : 'Home care for'} ${seasonWord}`;
   if (tasks.length === 0) {
     return {
       status: 'READY_WITH_LIMITATIONS', reasonCode: 'SEASONAL_HOME_CARE_NO_GENERAL_TASKS',
-      blocks: [{ type: 'SUMMARY', id: 'seasonal-home-care-summary', title: `No general ${seasonWord} tasks for this climate`, body: `The seasonal catalog lists no general ${seasonWord} tasks for ${REGION_WORDS[region]}.${regionNote}`, tone: 'DEFAULT', actions: [] }, aboutBoundary()],
+      blocks: [{ type: 'SUMMARY', id: 'seasonal-home-care-summary', title: personal ? `No ${seasonWord} tasks to add for this home` : `No general ${seasonWord} tasks for this climate`, body: personal ? `None of the ${seasonWord} tasks for ${REGION_WORDS[region]} is left to do here.${regionNote}` : `The seasonal catalog lists no general ${seasonWord} tasks for ${REGION_WORDS[region]}.${regionNote}`, tone: 'DEFAULT', actions: leftOut.length ? [updateHomeDetailsAction()] : [] }, ...leftOut, aboutBoundary(personal)],
       suggestions: [],
     };
   }
-  const shown = tasks.slice(0, MAX_ITEMS);
   const soon = shown.filter((task) => task.priority === 'CRITICAL');
   const later = shown.filter((task) => task.priority !== 'CRITICAL');
   // The judgment leads: what matters most, named (the producer's own priority tiers), then how to pace the rest. Climate and basis follow.
@@ -296,7 +355,8 @@ export function buildSeasonalHomeCareResult(input: SeasonalHomeCareInput): AskOp
         // Presentation Quality 3D: the plan shows the top MAX_ITEMS of the catalog's tasks; the catalog is the whole source and has no continuation.
         collection: collectionDescriptor({ sourceTotal: tasks.length, fetchedCount: tasks.length, sections, nextPageAvailable: false }),
       },
-      aboutBoundary(),
+      ...leftOut,
+      aboutBoundary(personal),
       { type: 'SUMMARY', id: 'seasonal-home-care-next', title: 'What would you like to do next?', body: nextBody, tone: 'DEFAULT', actions: next },
     ],
     suggestions: [],
@@ -318,7 +378,7 @@ const tildeTime = (hours: number) => (hours < 1 ? `~${Math.round(hours * 60)} mi
 export function buildSeasonalTaskWalkthrough(input: SeasonalHomeCareInput & { taskKey: string }): AskOperationResult | null {
   const { season, year } = seasonalPlanWindow(input.now, input.focus);
   const { region } = deriveSeasonalClimateRegion(input.zipCode, input.savedClimateRegion);
-  const shown = seasonalAssetFreeTasks(season, region).slice(0, MAX_ITEMS);
+  const { shown } = seasonalPlanTasks(input, season, region);
   const index = shown.findIndex((task) => task.taskKey === input.taskKey);
   if (index < 0) return null;
   const task = shown[index];
@@ -365,8 +425,10 @@ export function buildSeasonalTaskWalkthrough(input: SeasonalHomeCareInput & { ta
       main: { title: 'What to do', body: task.description, facts: [...(timing ? [{ label: 'When', value: timing }] : [])] },
       history: [],
       notes: [
-        { id: 'why', title: 'Why this is on your list', body: `${capitalize(seasonWord)} is ${input.focus === 'NEXT_SEASON' ? 'the next' : 'the current'} season for your area, and this is one of the ${shown.length} general ${seasonWord} tasks for ${REGION_WORDS[region]}. ${PRIORITY_LABELS[task.priority] ?? 'Optional'} tasks like this one are listed ${task.priority === 'CRITICAL' ? 'first' : 'after the urgent ones'}.` },
-        { id: 'personalized', title: 'How personalized is this?', body: 'This walkthrough comes from the climate-based general plan, so it intentionally does not check your recorded systems. Your seasonal checklist is the personalized view for systems already recorded in your home record.', actionId: 'seasonal-update-home-details' },
+        { id: 'why', title: 'Why this is on your list', body: `${capitalize(seasonWord)} is ${input.focus === 'NEXT_SEASON' ? 'the next' : 'the current'} season for your area, and this is one of the ${shown.length} ${input.personal ? `${seasonWord} tasks that fit this home` : `general ${seasonWord} tasks for ${REGION_WORDS[region]}`}. ${PRIORITY_LABELS[task.priority] ?? 'Optional'} tasks like this one are listed ${task.priority === 'CRITICAL' ? 'first' : 'after the urgent ones'}.` },
+        { id: 'personalized', title: 'How personalized is this?', body: input.personal
+          ? 'It is on your list because your home record and climate say it applies. The instructions are general, so follow your own equipment’s manual where they differ.'
+          : 'This walkthrough comes from the climate-based general plan, so it intentionally does not check your recorded systems. Your seasonal checklist is the personalized view for systems already recorded in your home record.', actionId: 'seasonal-update-home-details' },
       ],
       actions,
     }],

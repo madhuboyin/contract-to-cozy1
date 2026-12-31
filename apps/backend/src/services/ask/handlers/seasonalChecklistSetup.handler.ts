@@ -1,8 +1,7 @@
-// "Add these to my tasks" on the seasonal home-care answer (SEASONAL_CHECKLIST_SETUP). It does not add the handful of general tasks the
-// answer lists: it sets up the home's real checklist for that season through the same generator the Seasonal Checklist page and the
+// "Add these to my tasks" on the seasonal home-care answer (SEASONAL_CHECKLIST_SETUP). It sets up the home's real checklist for that season through the same generator the Seasonal Checklist page and the
 // worker use, which evaluates every template against what is recorded about the home and links each applicable task to Maintenance.
-// So the confirmation previews exactly what the generator will add (read-only, same applicability code) and says plainly that this can
-// differ from the general list. Non-routable and reached only from the declared action on that answer; owner-only, like the generator.
+// So the confirmation previews exactly what the generator will add (read-only, same applicability code) and the list
+// it is reached from reads the same rules, so the two agree. Non-routable and reached only from the declared action on that answer; owner-only, like the generator.
 import { createHash } from 'node:crypto';
 import { HouseholdRole, type Season } from '@prisma/client';
 import { type AskOperationResult } from '../askOperationRegistry';
@@ -96,7 +95,7 @@ async function seasonalSetupResult(userId: string, propertyId: string, message: 
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'SEASONAL_SETUP_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { seasonalSetupSeason: plan.season, seasonalSetupYear: plan.year, seasonalSetupContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'seasonal-setup-review', title: `Review your ${label} checklist`, body: `Nothing has changed yet. This sets up the ${label} checklist for this home and adds ${preview.toAdd.length === 1 ? 'its task' : `its ${preview.toAdd.length} tasks`} to Maintenance. It uses what is recorded about your home, so it can differ from the general list.${heldBack ? ` ${heldBack} more ${heldBack === 1 ? 'task is' : 'tasks are'} held back until more home details are known.` : ''}`, tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'seasonal-setup-review', title: `Review your ${label} checklist`, body: `Nothing has changed yet. This sets up the ${label} checklist for this home and adds ${preview.toAdd.length === 1 ? 'its task' : `its ${preview.toAdd.length} tasks`} to Maintenance. It uses what is recorded about your home, so tasks that don’t fit this home are left out.${heldBack ? ` ${heldBack} more ${heldBack === 1 ? 'task is' : 'tasks are'} held back until more home details are known.` : ''}`, tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `seasonal-setup-${plan.season}-${plan.year}-1`, version: 1, title: `Set up your ${label} checklist?`,
       description: 'This adds the tasks below to your Maintenance list, linked to the seasonal checklist. You can dismiss optional ones later; high-priority safety tasks stay.',

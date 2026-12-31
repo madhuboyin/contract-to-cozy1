@@ -344,7 +344,7 @@ export function StatusAccordionView({
                       ? `${countsByTone.MONITOR} aging ${countsByTone.MONITOR === 1 ? 'system' : 'systems'} on lifecycle watch`
                       : ratedItems > 0
                         ? `All ${ratedItems} rated systems operating within expected life`
-                        : 'Add install dates to unlock lifecycle predictions'}
+                        : 'Add purchase dates to unlock lifecycle predictions'}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-300">
                   {`${ratedItems} of ${totalItems} rated from age, expected lifespan, warranty & maintenance records`}
@@ -664,7 +664,7 @@ export function StatusAccordionView({
                           <Clock className="h-3.5 w-3.5 text-slate-400" />
                         </div>
                         <p className="mt-1.5 text-sm font-bold text-slate-900 tabular-nums">
-                          {parsed.ageLabel ?? (item.needsInfo ? 'Install date missing' : 'Age recorded')}
+                          {parsed.ageLabel ?? (item.needsInfo ? 'Purchase date missing' : 'Age recorded')}
                         </p>
                         {parsed.lifespanPercent !== null ? (
                           <div className="mt-2">
@@ -683,7 +683,7 @@ export function StatusAccordionView({
                           </div>
                         ) : (
                           <p className="mt-1 text-xs text-slate-500">
-                            Add install or purchase date to calculate remaining lifespan.
+                            Add the purchase date to calculate remaining lifespan.
                           </p>
                         )}
                       </div>
@@ -700,7 +700,7 @@ export function StatusAccordionView({
                             : parsed.recommendation === 'repair'
                               ? 'Schedule Inspection / Repair'
                               : item.needsInfo
-                                ? 'Record Install Date'
+                                ? 'Record Purchase Date'
                                 : 'Routine Upkeep Only'}
                         </p>
                         <p className="mt-1 text-xs leading-4 text-slate-500">
@@ -709,7 +709,7 @@ export function StatusAccordionView({
                             : parsed.recommendation === 'repair'
                               ? 'Flagged for attention based on condition or open tasks.'
                               : item.needsInfo
-                                ? 'Cannot predict wear until install date is added.'
+                                ? 'Cannot predict wear until the purchase date is added.'
                                 : 'Operating within normal age parameters.'}
                         </p>
                       </div>

@@ -92,12 +92,12 @@ test('setup starts a confirmation only from its declared launch: not a refresh, 
   assert.equal(calls.generate.length, 0);
 });
 
-test('the review shows what the generator will really add, says it can differ from the general list, and counts what is held back', async () => {
+test('the review shows what the generator will really add, says it tasks that don’t fit this home are left out, and counts what is held back', async () => {
   const result = await propose();
   assert.equal(calls.preview.length, 1);
   assert.deepEqual(calls.preview[0].slice(0, 4), ['p1', PLAN.season, PLAN.year, 'u1']);
   assert.equal(result.confirmation.editableFields.length, 0);
-  assert.match(result.blocks[0].body, /can differ from the general list/);
+  assert.match(result.blocks[0].body, /tasks that don’t fit this home are left out/);
   assert.match(result.blocks[0].body, /1 more task is held back/);
   assert.deepEqual(result.confirmation.fields.slice(0, 4).map((field) => [field.label, field.value]), [
     ['Checklist', result.confirmation.fields[0].value], ['Tasks to add', '2'], ['1. High priority', 'Task A'], ['2. Recommended', 'Task B'],

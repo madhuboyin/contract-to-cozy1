@@ -15,6 +15,11 @@ export function calendarAwareTimeZone(value: Date, timeZone: string): string {
   return value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0 && value.getUTCMilliseconds() === 0 ? 'UTC' : timeZone;
 }
 
+/** The calendar day a moment falls on in a time zone, as YYYY-MM-DD. */
+export function calendarDay(value: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).format(value);
+}
+
 export function humanDate(value: Date | null | undefined): string | null {
   if (!value) return null;
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: calendarAwareTimeZone(value, getAskPropertyTimezone()) }).format(value);

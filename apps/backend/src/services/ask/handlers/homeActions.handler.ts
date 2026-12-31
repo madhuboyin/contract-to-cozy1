@@ -18,7 +18,8 @@ import { policyConflictTermIdFromLineage } from '../policyConflictPresentation';
 import { deriveActivationContextCapture, dismissedActivationRequirements, isActivationContextAction } from '../support/activationContextCapture';
 import { deriveHealthGapCapture, healthGapProgress, isActivationContextActionTitle, isAppliancesInsight, isHealthGapActionTitle } from '../healthGapCapture';
 import { getConflictedInsurancePolicyTerms } from '../../coverageConflict.service';
-import { humanDate } from '../askFormatting';
+import { calendarAwareTimeZone, calendarDay, humanDate } from '../askFormatting';
+import { getAskPropertyTimezone } from '../askExecutionContext';
 import { ensurePropertyAccess, MAX_RESULT_ITEMS, propertyLabel } from '../askHandlerSupport';
 import { buildPriorityListView, derivePriorityListItemState } from '../../decisionPlatform/priorityListPolicy';
 import { getSuppressedHomeActionIds } from '../../decisionPlatform/homeActionUsefulnessFeedback.service';
@@ -223,7 +224,9 @@ const HOME_ACTION_PRODUCER_LABELS: Record<string, string> = {
 /** A date already gone by is "Was due", never "Due": the day itself still counts as due. */
 export function dueText(dueAt: string | Date, formatDate: (value: Date) => string, now = new Date()): string {
   const due = new Date(dueAt);
-  return `${due.toISOString().slice(0, 10) < now.toISOString().slice(0, 10) ? 'Was due' : 'Due'} ${formatDate(due)}`;
+  // Both days are read where the home is, as the date itself is.
+  const timeZone = getAskPropertyTimezone();
+  return `${calendarDay(due, calendarAwareTimeZone(due, timeZone)) < calendarDay(now, timeZone) ? 'Was due' : 'Due'} ${formatDate(due)}`;
 }
 
 export function formatUnavailableHomeActionProducers(unavailableProducers: readonly string[]): string {
@@ -616,7 +619,6 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
   // as "nothing needs attention" rather than "feed has no eligible items".
   if (visibleFeedActions.length) {
     const priorityActions = dashboardSection || priorityFilter ? selectedActions : visibleFeedActions;
-    const showAllRequested = /\b(?:show all|full list|every action)\b/i.test(message);
     blocks.push({
       type: 'PRIORITY_LIST',
       id: 'home-actions-priority-list',
@@ -625,9 +627,9 @@ async function homeActionsResult(userId: string, propertyId: string, message: st
         suppressedHomeActionIds,
         excludeSuppressed: true,
         includeControls: access.role !== HouseholdRole.VIEWER,
-        ...(showAllRequested ? { displayLimit: Math.min(Math.max(priorityActions.length, 8), 30) } : {}),
+        timeZone: getAskPropertyTimezone(),
       }),
-      // Counts come from the whole visible governed feed (Consider included), never from the 8 cards shown.
+      // Counts come from the whole visible governed feed (Consider included), never from the cards shown.
       ...(dashboardSection ? {} : { filters: homeActionTimingFilters(visibleBuckets, priorityFilter) }),
     });
   }

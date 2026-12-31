@@ -136,7 +136,7 @@ export function homeHabitsFromView(view: HomeHabitsView, propertyId: string, now
         ['Last done', lastDone ? lastDone.replace('Last done ', '') : null],
         ['Tip', template.tipText],
       ].filter(([, value]) => Boolean(value)).map(([label, value]) => `${label}: ${value}`).join('\n') || null,
-      status: habit.linkedMaintenanceTaskId ? 'IN_ROUTINE' : String(habit.status),
+      status: habitStatusLabel(habit, now),
       // The review opens inside Ask; the page has no per-habit link, so a row never navigates away.
       actions: [{
         id: `habit-review-${habit.id}`, label: 'Review', message: `Review the home habit "${title(habit)}".`,

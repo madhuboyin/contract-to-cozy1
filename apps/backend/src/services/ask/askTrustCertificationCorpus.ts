@@ -287,7 +287,7 @@ export const ASK_CERTIFIED_DIRECT_ANSWERS: Readonly<Record<AskOperationId, strin
   HOME_TIMELINE_EVENTS: 'Your home timeline records a kitchen remodel in 2024, verified by the contract, a home inspection in 2023, and the purchase of the house in 2021.',
   MATERIAL_SPECS_LIST: 'The dining room paint is Sherwin-Williams Alabaster (SW 7008), eggshell finish.',
   MAINTENANCE_BUDGET_FORECAST: 'The budget planner estimates about $3,400 a year on maintenance, around $280 a month, with October the most expensive month.',
-  APPLIANCE_FAILURE_RISK: 'The appliances closest to failing are the dishwasher, 12 years old with a 70% failure risk, and the refrigerator at 45%.',
+  APPLIANCE_FAILURE_RISK: 'The appliances closest to failing are the dishwasher, 12 years old with a high failure risk, and the refrigerator with a medium one.',
   // FRD v1.70: reworded when MAINTENANCE_BUDGET_FORECAST's "upkeep" wording started outscoring the v1.68 answer.
   DO_NOTHING_SIMULATION: 'If you wait a year, the do-nothing simulation estimates it could cost your house $3,200 to $7,800 more, driven by the aging roof.',
   WARRANTY_LOOKUP: 'The warranty on your dishwasher is recorded as good until March 3, 2028, from Apex Appliance.',

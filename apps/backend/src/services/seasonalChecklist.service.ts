@@ -118,7 +118,7 @@ export class SeasonalChecklistService {
    * Read-only: what generateSeasonalChecklist would do for this season, without writing a checklist, an item or a task. Used by
    * Ask to show the homeowner what "set up my checklist" will add before they confirm.
    */
-  static async previewSeasonalChecklist(propertyId: string, season: Season, year: number, userId: string) {
+  static async previewSeasonalChecklist(propertyId: string, season: Season, year: number, userId: string, options: { saveClimateSettings?: boolean } = {}) {
     const property = await this.assertPropertyOwnership(propertyId, userId);
     if (!supportsOwnershipCare({
       entryPath: property.onboarding?.entryPath,
@@ -126,7 +126,11 @@ export class SeasonalChecklistService {
     })) {
       return { eligible: false as const, reason: 'NOT_OWNERSHIP_CARE' as const };
     }
-    const climateSettings = await ClimateZoneService.getOrCreateClimateSettings(propertyId);
+    // Answering a question writes nothing: a home with no saved climate settings is read with the ones it would be given.
+    const climateSettings = options.saveClimateSettings === false
+      ? await prisma.propertyClimateSetting.findUnique({ where: { propertyId } })
+        ?? { climateRegion: await ClimateZoneService.detectClimateRegion(property.zipCode), excludedTaskKeys: [], autoGenerateChecklists: true }
+      : await ClimateZoneService.getOrCreateClimateSettings(propertyId);
     if (!climateSettings.autoGenerateChecklists) {
       return { eligible: false as const, reason: 'AUTO_GENERATE_OFF' as const };
     }

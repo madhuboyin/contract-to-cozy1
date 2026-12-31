@@ -219,7 +219,11 @@ export function validateAskSemanticAnswerRelevance(input: {
   const ranked = retrieveAskOperationCandidates(answer, { topK: 39, language })
     .sort((left, right) => right.rawScore - left.rawScore);
   const selectedCandidate = ranked.find((candidate) => candidate.operationId === input.operationId);
-  const competitor = ranked.find((candidate) => candidate.operationId !== input.operationId) ?? null;
+  // A list that has the exact shape its read is known by, with nothing to confirm, cannot be an answer to a command: "0 completed" in a list of
+  // maintenance tasks is not the completing of one. Only another read can own such an answer (FRD v1.669).
+  const settledRead = canonicalShapeMatch && !input.result.confirmation && definition.family !== 'COMMAND';
+  const competitor = ranked.find((candidate) => candidate.operationId !== input.operationId
+    && !(settledRead && getAskOperationDefinition(candidate.operationId).family === 'COMMAND')) ?? null;
   const selectedScore = Math.max(selectedOperationScore, selectedCandidate?.rawScore ?? 0);
   const competingScore = competitor?.rawScore ?? 0;
   // Question/answer word overlap is corroborating evidence only. It must never

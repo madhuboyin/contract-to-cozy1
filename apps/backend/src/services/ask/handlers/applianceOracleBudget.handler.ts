@@ -35,6 +35,21 @@ const ORACLE_LIFESPAN_STATUS = {
   CRITICAL: ['PAST_RANGE', 'Critical'], HIGH: ['PLAN_AHEAD', 'High'], MEDIUM: ['PLAN_AHEAD', 'Medium'], LOW: ['WITHIN_RANGE', 'Low'],
 } as const;
 
+const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
+/** The time left, counted to the same date that is named beside it, so the two always agree. */
+export function timeLeft(until: Date, now = new Date()): string {
+  const years = (until.getTime() - now.getTime()) / YEAR_MS;
+  if (years < 0.75) { const months = Math.max(1, Math.round(years * 12)); return `About ${months} month${months === 1 ? '' : 's'} left`; }
+  const whole = Math.max(1, Math.round(years));
+  return `About ${whole} year${whole === 1 ? '' : 's'} left`;
+}
+
+/** Why an appliance has its level, in the only terms the estimate uses: its age and the usual life of its kind. */
+function riskReason(prediction: OracleReportView['predictions'][number]): string {
+  const age = `${prediction.currentAge} ${prediction.currentAge === 1 ? 'year' : 'years'} old`;
+  return `${prediction.currentAge < 1 ? 'Under a year old' : age}; most last about ${prediction.expectedLife} years`;
+}
+
 export function oracleLifespanItem(prediction: OracleReportView['predictions'][number], index: number) {
   const [status, level] = ORACLE_LIFESPAN_STATUS[prediction.urgency];
   const range = prediction.typicalLifeYears ?? { min: prediction.expectedLife, max: prediction.expectedLife };
@@ -44,7 +59,7 @@ export function oracleLifespanItem(prediction: OracleReportView['predictions'][n
     ageYears: Math.min(200, Math.max(0, prediction.currentAge)),
     typicalLifeYears: range,
     status,
-    statusLabel: `${level} · ${prediction.failureRisk}% failure risk`,
+    statusLabel: `${level} risk`,
     ...(prediction.inventoryItemId ? { entityType: 'INVENTORY_ITEM' } : {}),
     // Every appliance row gets its own onward path (entity-scoped, so it is never the generic "which system?" prompt);
     // the riskier ones lead with it.
@@ -54,7 +69,8 @@ export function oracleLifespanItem(prediction: OracleReportView['predictions'][n
       interactionType: 'CONVERSATION_CONTINUE' as const, operationId: 'REPLACEMENT_GUIDANCE', outcomeKey: 'REVIEW_REPLACEMENT', entityType: 'INVENTORY_ITEM', entityId: prediction.inventoryItemId,
     }] } : {}),
     meta: [
-      prediction.remainingLife > 0 ? `About ${prediction.remainingLife} year${prediction.remainingLife === 1 ? '' : 's'} left, around ${new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: getAskPropertyTimezone() }).format(new Date(prediction.estimatedFailureDate))}` : prediction.currentAge < range.max ? `Past the usual ${prediction.expectedLife} years, though some last to ${range.max}` : 'Past its expected life',
+      riskReason(prediction),
+      prediction.remainingLife > 0 ? `${timeLeft(new Date(prediction.estimatedFailureDate))}, around ${new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: getAskPropertyTimezone() }).format(new Date(prediction.estimatedFailureDate))}` : prediction.currentAge < range.max ? `Past the usual ${prediction.expectedLife} years, though some last to ${range.max}` : 'Past its expected life',
       `Replacement about ${wholeDollars(prediction.replacementCost)}`,
       prediction.maintenanceImpact,
     ].filter((value) => value.length <= 80),
@@ -152,7 +168,7 @@ export function applianceFailureRiskFromView(report: OracleReportView | 'PRIMARY
     const sections = [{ items: shownPredictions }, { items: shownMissing }];
     return ({
     type: 'LIFESPAN', id: 'appliance-oracle-items', title: 'Appliance lifespans',
-    description: 'Each bar shows the appliance\'s age against its typical life. The label is the appliance\'s own failure-risk level.',
+    description: 'Each bar shows the appliance\'s age against its typical life. The label is a level, not a chance of failing: it says how close the appliance is to the end of a usual life.',
     basis: 'An estimate from each appliance\'s purchase date and a typical lifespan for its type, not an inspection.',
     items: shownPredictions.map((prediction, index) => oracleLifespanItem(prediction, index)),
     missingAge: shownMissing.map((item) => ({

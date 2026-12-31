@@ -5,7 +5,7 @@ import { completedYears } from '../../itemLifecycle';
 import { listBoardQuerySchema } from '../../../validators/homeStatusBoard.validators';
 import type { AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
-import { readableCode } from '../askFormatting';
+import { humanDate, readableCode } from '../askFormatting';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import {
@@ -27,7 +27,7 @@ const STATUS_BOARD_CONDITIONS = [
   { key: 'MONITOR', title: 'Monitor' },
   { key: 'GOOD', title: 'In good shape' },
 ] as const;
-// FRD Presentation Quality 1A: an item whose condition cannot be predicted (no install date) is UNKNOWN, never "in good
+// FRD Presentation Quality 1A: an item whose condition cannot be predicted (no purchase date) is UNKNOWN, never "in good
 // shape". The board service only flags it while its stored condition is GOOD, so it is classified once here, server-side:
 // an actionable or monitored item that also lacks a date stays in its (more urgent) condition section.
 export const STATUS_BOARD_MISSING_INFO_SECTION_ID = 'status-board-needs-info';
@@ -37,25 +37,34 @@ export const STATUS_BOARD_ASK_LIMIT = 100;
 const STATUS_BOARD_INITIAL_VISIBLE = 6;
 
 // IW-PRES-014 (FRD v1.84): the shelf-card facts for one Status Board item. Only "Needs action" is a caution; the
-// timing line is the recorded age, or says the install date is missing. No cost is recorded here.
+// timing line is the recorded age, or says the purchase date is missing. No cost is recorded here.
 const ageLabel = (ageYears: number) => (completedYears(ageYears) < 1 ? 'Under a year old' : `${completedYears(ageYears)} yr old`);
 
 export function statusBoardShelfFacts(item: { condition?: unknown; ageYears?: number | null; needsInstallDateForPrediction?: boolean | null }): { tone: 'DEFAULT' | 'CAUTION'; timingLabel: string | null } {
   return {
     tone: item.condition === 'ACTION_NEEDED' ? 'CAUTION' : 'DEFAULT',
-    timingLabel: item.ageYears != null ? ageLabel(item.ageYears) : item.needsInstallDateForPrediction ? 'Install date needed' : null,
+    timingLabel: item.ageYears != null ? ageLabel(item.ageYears) : item.needsInstallDateForPrediction ? 'Purchase date needed' : null,
   };
 }
 
-// P1 inline capture (FRD v1.100): an item whose install date is missing gets an "Add install date" capture, the same
+// P1 inline capture (FRD v1.100): an item whose purchase date is missing gets an "Add purchase date" capture, the same
 // INVENTORY_ITEM_CORRECT flow the Appliance Oracle uses for a missing purchase date. The action dispatches with the
 // card's id, so such a card carries the inventory item's id (not the board row's) and the INVENTORY_ITEM entity type.
 export function statusBoardCaptureFields(item: { id: string; inventoryItemId?: string | null; needsInstallDateForPrediction?: boolean | null }): { id: string; entityType?: string; actions?: Array<{ id: string; label: string; message: string; style: 'PRIMARY'; interactionType: 'MUTATE_RECORD'; operationId: string }> } {
   if (!item.needsInstallDateForPrediction || !item.inventoryItemId) return { id: item.id };
   return {
     id: item.inventoryItemId, entityType: 'INVENTORY_ITEM',
-    actions: [{ id: 'correct-installedOn', label: 'Add install date', message: 'Correct the install date of this inventory item.', style: 'PRIMARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' }],
+    actions: [{ id: 'correct-purchasedOn', label: 'Add purchase date', message: 'Correct the purchase date of this inventory item.', style: 'PRIMARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' }],
   };
+}
+
+/** Why an item stands where it does. One without a purchase date says what to add, and that a recorded install date was seen. */
+function statusBoardReason(item: any): string | null {
+  if (item.needsInstallDateForPrediction) {
+    const installed = item.recordedInstalledOn ? humanDate(new Date(item.recordedInstalledOn)) : null;
+    return `${installed ? `Installed ${installed}. ` : ''}Add the purchase date to estimate its age and when it may need replacing.`;
+  }
+  return (item.computedReasons ?? []).filter((reason: any) => reason?.code !== 'ALL_CLEAR' && reason?.detail).map((reason: any) => reason.detail).join('; ') || null;
 }
 
 export function statusBoardMeta(item: any): string[] {
@@ -95,7 +104,7 @@ export function statusBoardLead(input: { items: any[]; actionNeeded: number; mon
   } else {
     lead = 'None of these items has enough recorded dates to be rated yet.';
   }
-  const unrated = unknown > 0 && good + monitor + actionNeeded > 0 ? ` ${unknown} ${plural(unknown, 'is', 'are')} not rated yet because ${plural(unknown, 'its', 'their')} install or purchase date is missing.` : '';
+  const unrated = unknown > 0 && good + monitor + actionNeeded > 0 ? ` ${unknown} ${plural(unknown, 'is', 'are')} not rated yet because ${plural(unknown, 'its', 'their')} purchase date is missing.` : '';
   return `${lead}${unrated} Condition is estimated from recorded age, expected life, warranty and maintenance, across ${total} recorded ${plural(total, 'item', 'items')}${truncated ? ` (counts cover the ${items.length} shown)` : ''}.`;
 }
 
@@ -109,7 +118,7 @@ export function statusBoardFromView(view: StatusBoardView, propertyId: string, c
   const limitations = [
     ...(hidden.only && (view.pagination?.total ?? 0) > (view.items ?? []).length ? [`Only the first ${(view.items ?? []).length} of ${view.pagination?.total} items were searched for hidden ones.`] : []),
     ...(truncated ? [`Showing the first ${items.length} of ${total} items, pinned and most urgent first; the rest are on the Status Board.`] : []),
-    ...(needsDate ? [`${needsDate} item${needsDate === 1 ? ' needs' : 's need'} an install or purchase date before ${needsDate === 1 ? 'its' : 'their'} condition can be predicted.`] : []),
+    ...(needsDate ? [`${needsDate} item${needsDate === 1 ? ' needs' : 's need'} a purchase date before ${needsDate === 1 ? 'its' : 'their'} age and condition can be estimated.`] : []),
   ];
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'status-board-summary',
@@ -150,7 +159,7 @@ export function statusBoardFromView(view: StatusBoardView, propertyId: string, c
       initialVisibleCount: STATUS_BOARD_INITIAL_VISIBLE,
       items: rows.map((item) => ({
         title: item.displayName || readableCode(item.category),
-        description: (item.computedReasons ?? []).filter((reason: any) => reason?.code !== 'ALL_CLEAR' && reason?.detail).map((reason: any) => reason.detail).join('; ') || null,
+        description: statusBoardReason(item),
         // A card's meta holds at most six entries (the contract's limit). A fully recorded item has seven, and the
         // category is the one a card can do without (FRD v1.84: before, such an item failed the contract).
         meta: statusBoardMeta(item),
@@ -158,10 +167,10 @@ export function statusBoardFromView(view: StatusBoardView, propertyId: string, c
         needsInfo: Boolean(item.needsInstallDateForPrediction),
         href: null,
         ...statusBoardShelfFacts(item),
-        // The install-date capture writes the inventory item, which a viewer cannot do: offer it only to someone who can, so a
+        // The purchase-date capture writes the inventory item, which a viewer cannot do: offer it only to someone who can, so a
         // viewer is not shown an action the server would refuse.
         ...(canChange ? statusBoardCaptureFields(item) : { id: item.id }),
-        // An item that needs its install date keeps that capture (it dispatches with the inventory id); every other item can be corrected.
+        // An item that needs its purchase date keeps that capture (it dispatches with the inventory id); every other item can be corrected.
         ...(canChange && !item.needsInstallDateForPrediction ? {
           entityType: STATUS_BOARD_ITEM_ENTITY_TYPE,
           actions: [{

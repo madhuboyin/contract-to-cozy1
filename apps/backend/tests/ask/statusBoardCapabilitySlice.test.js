@@ -92,7 +92,7 @@ test('a larger board and items missing an install date are disclosed; an empty b
   assert.equal(big.status, 'READY_WITH_LIMITATIONS');
   const limits = big.blocks.find((block) => block.type === 'LIMITATION');
   assert.match(limits.body, /first 1 of 140 items/);
-  assert.match(limits.body, /1 item needs an install or purchase date/);
+  assert.match(limits.body, /1 item needs a purchase date/);
   const empty = statusBoardFromView(view({ items: [], pagination: { page: 1, limit: 100, total: 0, totalPages: 0 } }), 'p1');
   assert.equal(empty.reasonCode, 'STATUS_BOARD_EMPTY');
   assert.equal(empty.blocks[0].title, 'Nothing is on the Status Board yet');
@@ -130,7 +130,7 @@ test('status facts: only Needs action is a caution; timing is the recorded age, 
   const { statusBoardShelfFacts } = require('../../src/services/ask/askOrchestrator.service.ts');
   assert.deepEqual(statusBoardShelfFacts({ condition: 'ACTION_NEEDED', ageYears: 12.5 }), { tone: 'CAUTION', timingLabel: '12 yr old' });
   assert.deepEqual(statusBoardShelfFacts({ condition: 'MONITOR', ageYears: 0 }), { tone: 'DEFAULT', timingLabel: 'Under a year old' });
-  assert.deepEqual(statusBoardShelfFacts({ condition: 'GOOD', ageYears: null, needsInstallDateForPrediction: true }), { tone: 'DEFAULT', timingLabel: 'Install date needed' });
+  assert.deepEqual(statusBoardShelfFacts({ condition: 'GOOD', ageYears: null, needsInstallDateForPrediction: true }), { tone: 'DEFAULT', timingLabel: 'Purchase date needed' });
   assert.deepEqual(statusBoardShelfFacts({ condition: 'GOOD', ageYears: null }), { tone: 'DEFAULT', timingLabel: null });
 });
 
@@ -157,7 +157,7 @@ test('the full answer checker, with answer relevance on, keeps the accordion ans
   assert.equal(checked.result.status, 'ANSWERED', JSON.stringify(checked.semantic));
 });
 
-test('an item missing its install date carries an inline "Add install date" capture on the inventory item id, and survives the answer checker', () => {
+test('an item missing its install date carries an inline "Add purchase date" capture on the inventory item id, and survives the answer checker', () => {
   const { validateAskAnswerTrustPipeline } = require('../../src/services/ask/askAnswerTrustValidator.ts');
   const { attachAskAuthoritativeSourceEvidence, completedAskAuthoritativeSourceEvidence } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
   const items = [
@@ -175,7 +175,7 @@ test('an item missing its install date carries an inline "Add install date" capt
   assert.equal(b.needsInfo, true);
   assert.equal(c.needsInfo, false);
   assert.equal(a.entityType, 'INVENTORY_ITEM');
-  assert.deepEqual(a.actions.map((action) => [action.label, action.operationId, action.interactionType, action.message]), [['Add install date', 'INVENTORY_ITEM_CORRECT', 'MUTATE_RECORD', 'Correct the install date of this inventory item.']]);
+  assert.deepEqual(a.actions.map((action) => [action.label, action.operationId, action.interactionType, action.message]), [['Add purchase date', 'INVENTORY_ITEM_CORRECT', 'MUTATE_RECORD', 'Correct the purchase date of this inventory item.']]);
   assert.equal(b.actions, undefined, 'without an inventory item there is nothing to correct');
   assert.deepEqual(c.actions.map((action) => action.id), ['status-board-correct'], 'a dated item has the board correction, not the date capture');
   assert.equal(c.entityType, 'STATUS_BOARD_ITEM');
@@ -201,7 +201,7 @@ test('an unknown-condition item is excluded from Good and counted once, in its o
   ]);
   assert.equal(result.blocks[0].title, '1 need action, 1 to monitor, 1 in good shape');
   const unknown = list.sections[3].items[0];
-  assert.deepEqual(unknown.actions.map((action) => [action.label, action.operationId]), [['Add install date', 'INVENTORY_ITEM_CORRECT']]);
+  assert.deepEqual(unknown.actions.map((action) => [action.label, action.operationId]), [['Add purchase date', 'INVENTORY_ITEM_CORRECT']]);
   require('../../src/productFramework/ask/ask.contract.ts').AskPresentationBlockSchema.parse(list);
 });
 

@@ -130,7 +130,7 @@ test('the board answer offers refresh and a row correction only to someone who c
   const [a, b] = find(contributor);
   assert.equal(a.entityType, command.STATUS_BOARD_ITEM_ENTITY_TYPE);
   assert.equal(a.actions[0].id, 'status-board-correct');
-  assert.equal(b.actions[0].id, 'correct-installedOn');
+  assert.equal(b.actions[0].id, 'correct-purchasedOn');
   const viewer = statusBoardFromView(view([row('a')]), 'prop-1', false);
   assert.deepEqual(viewer.blocks[0].actions, []);
   assert.deepEqual(find(viewer)[0].actions ?? [], []);

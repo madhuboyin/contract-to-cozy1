@@ -98,7 +98,7 @@ test('habits keep the coach\'s ranked order, split into up next, in your routine
   // The review opens inside Ask (see homeHabitReviewWrites.test.js); a row never links to the desktop page.
   assert.equal(due.href, undefined);
   const [routine] = list.sections[2].items;
-  assert.equal(routine.status, 'IN_ROUTINE');
+  assert.equal(routine.status, 'In your maintenance routine');
   assert.ok(routine.meta.includes('Next due Oct 1, 2026'), routine.meta.join('|'));
   assert.match(routine.detail, /Last done: Sep 1, 2026/);
   assert.ok(list.sections[3].items[0].meta.includes('Snoozed until Oct 5, 2026'));

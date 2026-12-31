@@ -196,3 +196,14 @@ test('a task from an ordinary add keeps its execution key and no template, and a
   await assert.rejects(confirm(), (error) => error.code === 'ASK_CONFIRMATION_NOT_ACTIVE');
   assert.equal(calls.createUserTask.length, 1);
 });
+
+test('the review carries the form with everything entered, so one detail can be changed before the task is created (FRD v1.669)', async () => {
+  const entered = { title: 'Service the furnace', priority: 'HIGH', nextDueDate: '2027-03-01', isRecurring: true, frequency: 'ANNUALLY', estimatedCostUsd: 149.5, description: 'Use the usual company' };
+  const result = await maintenanceTaskCreateResult('u1', 'p1', 'Add a maintenance task', entered);
+  assert.equal(result.status, 'NEEDS_CONFIRMATION');
+  assert.equal(result.confirmation.fields.find((field) => field.label === 'Estimated cost').value, '$149.50');
+  const [form] = result.captureRequests;
+  assert.equal(form.captureKey, 'MAINTENANCE_TASK_INPUTS');
+  assert.equal(form.expectedContextVersion, result.contextVersion);
+  assert.deepEqual(form.currentAnswer, { ...entered, nextDueDate: { precision: 'EXACT_DATE', value: '2027-03-01' } });
+});

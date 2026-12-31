@@ -180,7 +180,7 @@ test('3B: an internal-key-like item name is never quoted, and unknown items are 
   assert.match(unknownOnly, /^None of these items has enough recorded dates to be rated yet\./);
   assert.doesNotMatch(unknownOnly, /good shape|all clear|nothing needs/i);
   const mixed = board([row('g', 'GOOD'), row('u1', 'GOOD', { needsInstallDateForPrediction: true, ageYears: null, computedReasons: [] })]).blocks[0].body;
-  assert.match(mixed, /^Nothing needs action among the 1 item with a recorded age\. 1 is not rated yet because its install or purchase date is missing\./);
+  assert.match(mixed, /^Nothing needs action among the 1 item with a recorded age\. 1 is not rated yet because its purchase date is missing\./);
 });
 
 test('3B: with nothing to act on the lead says so without claiming the unknown items are fine', () => {
