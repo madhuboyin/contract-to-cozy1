@@ -101,6 +101,8 @@ const moneyOf = (amount: { toString(): string } | null, currency: string | null)
   return value > 0 ? new Intl.NumberFormat('en-US', { style: 'currency', currency: currency ?? 'USD' }).format(value).replace(/\.00$/, '') : null;
 };
 
+const centsOf = (cents: number | null | undefined, currency: string | null) => (cents ? moneyOf(cents / 100, currency) : null);
+
 /** What was done to it, newest first, with what it cost and the invoice or photo kept with it. */
 /** Purchase entries were titled with the kind of appliance guessed from the name: "Purchased: Washer Dryer" on a washer. Here it is this item. */
 const purchaseTitle = (event: { type: string; title: string }, itemName: string) => (event.type === 'PURCHASE' && event.title.startsWith('Purchased: ') ? `Purchased: ${itemName}` : event.title);
@@ -138,6 +140,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
     select: {
       id: true, name: true, assetType: true, category: true, condition: true, brand: true, manufacturer: true, model: true, modelNumber: true, serialNo: true, serialNumber: true,
       installedOn: true, installedOnPrecision: true, purchasedOn: true, purchasedOnPrecision: true, lastServicedOn: true, expectedExpiryDate: true, insurancePolicyId: true,
+      purchaseCostCents: true, replacementCostCents: true, currency: true, notes: true,
       coverageNotRequired: true, coverageEvidenceStatus: true, room: { select: { name: true } }, property: { select: { timezone: true } },
       documents: { select: { id: true, name: true }, orderBy: { createdAt: 'desc' } },
     },
@@ -189,7 +192,9 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
       ...fact('Brand', item.brand ?? item.manufacturer), ...fact('Model', item.model ?? item.modelNumber), ...fact('Serial number', item.serialNo ?? item.serialNumber),
       ...fact('Purchased', recordedDate(item.purchasedOn, item.purchasedOnPrecision, timeZone)), ...fact('Installed', recordedDate(item.installedOn, item.installedOnPrecision, timeZone)),
       ...fact('Last serviced', item.lastServicedOn ? homeDate(item.lastServicedOn, timeZone) : null),
+      ...fact('Paid', centsOf(item.purchaseCostCents, item.currency)), ...fact('Cost to replace', centsOf(item.replacementCostCents, item.currency)),
       ...fact('Condition', item.condition === 'UNKNOWN' ? null : item.condition[0] + item.condition.slice(1).toLowerCase().replace(/_/g, ' ')),
+      ...fact('Notes', item.notes),
     ],
     missing, life,
     recalls: recalls?.map((match) => ({ id: match.id, title: match.recall.title, hazard: match.recall.hazard, confirmed: match.status === 'OPEN' })) ?? null,

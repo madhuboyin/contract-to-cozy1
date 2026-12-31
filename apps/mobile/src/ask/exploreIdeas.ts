@@ -20,6 +20,28 @@ export const SHORTCUTS: ReadonlyArray<{ message: string; label: string; icon: Ic
   { message: 'Export my home record', label: 'Export my home record', icon: 'share' },
 ];
 
+/** Looking after rooms and what is in them. Adding one is an idea of its own here; the server lists only the two lists. */
+const RECORD_IDEAS: Array<Pick<Idea, 'question' | 'operationId'> & { id: string; label: string; aliases: string[] }> = [
+  { id: 'understand-rooms', label: 'My rooms', question: 'Show my rooms', operationId: 'PROPERTY_SUMMARY', aliases: ['rooms', 'edit room', 'rename room'] },
+  { id: 'understand-inventory', label: 'My appliances and belongings', question: 'Show my home inventory', operationId: 'INVENTORY_LOOKUP', aliases: ['inventory', 'items', 'edit item'] },
+  { id: 'add-room', label: 'Add a room', question: 'Add a room to my home record.', operationId: 'ROOM_CREATE', aliases: ['new room'] },
+  { id: 'add-item', label: 'Add an item', question: 'Add an item to my home inventory.', operationId: 'INVENTORY_ITEM_CREATE', aliases: ['new item', 'add an appliance', 'add appliance'] },
+];
+export const RECORD_TITLE = 'Rooms and belongings';
+export function recordGroup(groups: IdeaGroup[]): IdeaGroup {
+  const known = groups.flatMap(group => group.prompts);
+  const prompts = RECORD_IDEAS.map(mine => {
+    const theirs = known.find(idea => idea.id === mine.id);
+    return { ...(theirs ?? { categoryId: 'UNDERSTAND' }), ...mine, aliases: [...mine.aliases, ...(theirs?.aliases ?? [])] } as Idea;
+  });
+  return { id: 'UNDERSTAND', label: RECORD_TITLE, description: 'Rooms, appliances and belongings.', prompts } as IdeaGroup;
+}
+/** Every idea once, with rooms and belongings first. */
+export const searchable = (groups: IdeaGroup[]): IdeaGroup[] => {
+  const mine = recordGroup(groups);
+  return [mine, ...groups.map(group => ({ ...group, prompts: group.prompts.filter(idea => !mine.prompts.some(m => m.id === idea.id)) }))];
+};
+
 /** Help after a home emergency. It is offered first in Explore, not at the bottom of a long list. */
 export const EMERGENCY_OPERATION_ID = 'INCIDENT_CONTINUATION';
 
@@ -54,9 +76,11 @@ export const targetRequest = (topic: Topic, starter: Starter, { launch }: AskTar
   message: launch.message,
   launchContext: { surface: 'MOBILE_ASK', operationId: launch.operationId, entityType: launch.entityType, entityId: launch.entityId, discovery: { entryId: starter.entryId, surface: 'TOPIC', topicId: topic.id } },
 });
+/** The server does not list these, so there is nothing to count them against. */
+const APP_ONLY = new Set(['add-room', 'add-item']);
 export const ideaRequest = (idea: Idea): AskRequest => ({
   message: idea.question,
-  ...(idea.operationId || idea.context ? { launchContext: { surface: 'MOBILE_ASK', ...idea.context, ...(idea.operationId ? { operationId: idea.operationId, discovery: { entryId: idea.id, surface: 'EXPLORER' } } : {}) } } : {}),
+  ...(idea.operationId || idea.context ? { launchContext: { surface: 'MOBILE_ASK', ...idea.context, ...(idea.operationId ? { operationId: idea.operationId, ...(APP_ONLY.has(idea.id) ? {} : { discovery: { entryId: idea.id, surface: 'EXPLORER' } }) } : {}) } } : {}),
 });
 
 /** When there is nothing to choose: what that means, and an idea that does lead somewhere, by the operation it asks. */

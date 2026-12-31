@@ -98,7 +98,7 @@ test('the rooms list declares the room map with each room\'s floor, item count a
   assert.equal(items[0].actions[0].operationId, 'INVENTORY_ITEM_CREATE');
   assert.equal(items[0].actions[0].label, 'Add an item');
   assert.deepEqual(items[0].actions.slice(1).map((action) => action.operationId), items[0].actions.slice(1).map(() => 'ROOM_RENAME'));
-  assert.equal(block.description, 'Select a room to see its items, open maintenance, and saved details without leaving Ask Cozy.');
+  assert.equal(block.description, 'Select a room in your home to see its items, open maintenance and saved details, or to change its name, type or floor.');
   AskPresentationBlockSchema.parse(block);
 });
 

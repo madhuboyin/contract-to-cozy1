@@ -20,8 +20,10 @@ import { correctionFieldForOutcome } from '../suggestedActions/suggestedNextActi
 import { DEFAULT_CANDIDATE_SIGNALS, DEFAULT_CANDIDATE_TRAITS, type SuggestedNextActionCandidate } from '../suggestedActions/suggestedNextActionCandidate';
 import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, HOME_EVENT_CORRECTION_FIELDS, HOME_EVENT_LINK_FIELDS, HOME_EVENT_VISIBILITY_LABELS, HomeEventCorrectionField, HomeEventCorrectionInputSchema, HomeEventVisibilityInputSchema, HouseholdInvitationInputSchema, invitationRoleCopy, isValidDateEditInput, propertySummary, readablePropertyValue, ROOM_TYPE_VALUES, RoomCreateInputSchema, RoomRenameInputSchema, WarrantyUpdateInputSchema } from '../askHandlerSupport';
 import { isRoomDeleteMessage, roomDeleteResult } from './inventoryDeleteCommands.handler';
-import { ROOM_MORE_MESSAGE } from '../support/roomDetailCommand';
-import { isRoomMoreMessage, roomDetailResult } from './roomDetailCommands.handler';
+import { ROOM_CHOICE, ROOM_EDIT_MESSAGE, ROOM_MORE_MESSAGE } from '../support/roomDetailCommand';
+import { ROOM_FLOOR_MAX, ROOM_FLOOR_MIN, ROOM_FLOOR_OPTIONS, roomFloorName } from '../support/roomFloors';
+import { isRoomEditMessage, isRoomMoreMessage, roomDetailResult } from './roomDetailCommands.handler';
+import { roomEditResult } from './roomEdit.handler';
 import { isWarrantyDeleteMessage, isWarrantyKeepMessage, warrantyRemovalResult } from './warrantyRemoval.handler';
 import { WARRANTY_DELETE_MESSAGE, WARRANTY_KEEP_MESSAGE } from '../support/warrantyRemoval';
 import { collectionDescriptor } from '../support/collectionDescriptor';
@@ -816,10 +818,6 @@ registerCapabilityHandler('warranty.update', async (envelope) => (isWarrantyDele
 
 export const roomTypeLabel = (value: string): string => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ');
 
-const ROOM_FLOOR_MIN = -5;
-
-const ROOM_FLOOR_MAX = 50;
-
 type RoomCorrectionMeta = CorrectionFieldSpec & { action: string; message: string };
 
 export const ROOM_CORRECTION_FIELDS: Record<'name' | 'type' | 'floorLevel', RoomCorrectionMeta> = {
@@ -851,7 +849,7 @@ export function roomFieldCurrent(room: { name: string; type: string | null; floo
 export function roomFieldDisplay(field: RoomCorrectionField, value: string | null): string {
   if (value === null || value === '') return 'Not recorded';
   if (field === 'type') return roomTypeLabel(value);
-  if (field === 'floorLevel') return value === '0' ? '0 (ground floor)' : Number(value) < 0 ? `${value} (below ground)` : value;
+  if (field === 'floorLevel') return /^-?\d+$/.test(value) ? roomFloorName(Number(value)) : value;
   return value;
 }
 
@@ -883,10 +881,8 @@ export function roomCorrectionNormalized(field: RoomCorrectionField, value: stri
 
 export function roomRenameItemActions(canManage: boolean) {
   if (!canManage) return undefined;
-  return [...(Object.keys(ROOM_CORRECTION_FIELDS) as RoomCorrectionField[]).map((field) => ({
-    id: field === 'name' ? 'rename-room' : `correct-room-${field}`, label: ROOM_CORRECTION_FIELDS[field].action, message: ROOM_CORRECTION_FIELDS[field].message,
-    style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'ROOM_RENAME',
-  })), { id: 'room-more', label: 'More room options', message: ROOM_MORE_MESSAGE, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'ROOM_RENAME' }];
+  return [{ id: 'edit-room', label: 'Edit room', message: ROOM_EDIT_MESSAGE, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'ROOM_RENAME' },
+    { id: 'room-more', label: 'More room options', message: ROOM_MORE_MESSAGE, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'ROOM_RENAME' }];
 }
 
 export function roomRenameConfirmation(room: { id: string; name: string }, field: RoomCorrectionField, current: string | null, proposed: string | null, version: number, expiresAt: Date) {
@@ -954,6 +950,7 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       suggestions: [],
     };
   }
+  if (isRoomEditMessage(message) && launchContext?.entityId) return roomDetailResult(userId, propertyId, launchContext, undefined, { choice: ROOM_CHOICE.EDIT_ROOM });
   const [rooms, sourceTotal] = await Promise.all([prisma.inventoryRoom.findMany({
     where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 200,
     select: { id: true, name: true, type: true, floorLevel: true, updatedAt: true },
@@ -1021,28 +1018,25 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       suggestions: [],
     };
   }
-  const current = roomFieldCurrent(selected, field);
-  // The new name comes from the confirmation card's editable field; a name
-  // quoted in the message ("rename X to Y") only pre-fills it.
-  const stated = field === 'name' ? request.newName : null;
-  // When no distinct new name was stated, leave the proposed value empty so the confirmation card opens straight into the "New room name" input instead of proposing a no-op rename.
-  const proposed = field === 'name' ? (stated && stated.toLowerCase() !== selected.name.toLowerCase() ? stated : '') : current;
-  if (field === 'name' && stated) {
-    const normalizedProposed = stated.trim().replace(/\s+/g, ' ').toLowerCase();
-    const conflict = rooms.find((room) => room.id !== selected.id && room.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedProposed);
-    if (conflict) {
-      return {
-        status: 'NEEDS_CLARIFICATION', reasonCode: 'ROOM_RENAME_DUPLICATE_NAME', contextVersion: roomContextVersion(selected),
-        ...durableFreeTextClarification('ROOM_RENAME', `A room named "${conflict.name}" already exists. What different name would you like for ${selected.name}?`),
-        blocks: [{
-          type: 'SUMMARY', id: 'room-rename-duplicate',
-          title: `A room named "${conflict.name}" already exists`,
-          body: `Choose a different name for ${selected.name}. That room name is already in use, so nothing has changed.`,
-          tone: 'CAUTION', actions: [],
-        }],
-        suggestions: [],
-      };
-    }
+  // One form for everything about the room. Only a rename that says the new name goes straight to its review.
+  if (field !== 'name' || !request.newName) return roomEditResult(propertyId, { ...selected, type: selected.type === null ? null : String(selected.type) }, launchContext?.sourceExecutionId ?? null);
+  const stated = request.newName;
+  // A new name that is the current one leaves the input empty instead of proposing a rename to itself.
+  const proposed = stated.toLowerCase() !== selected.name.toLowerCase() ? stated : '';
+  const normalizedProposed = stated.trim().replace(/\s+/g, ' ').toLowerCase();
+  const conflict = rooms.find((room) => room.id !== selected.id && room.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedProposed);
+  if (conflict) {
+    return {
+      status: 'NEEDS_CLARIFICATION', reasonCode: 'ROOM_RENAME_DUPLICATE_NAME', contextVersion: roomContextVersion(selected),
+      ...durableFreeTextClarification('ROOM_RENAME', `A room named "${conflict.name}" already exists. What different name would you like for ${selected.name}?`),
+      blocks: [{
+        type: 'SUMMARY', id: 'room-rename-duplicate',
+        title: `A room named "${conflict.name}" already exists`,
+        body: `Choose a different name for ${selected.name}. That room name is already in use, so nothing has changed.`,
+        tone: 'CAUTION', actions: [],
+      }],
+      suggestions: [],
+    };
   }
   const expiresAt = new Date(Date.now() + 30 * 60_000);
   const contextVersion = roomContextVersion(selected);
@@ -1053,8 +1047,8 @@ async function roomRenameResult(userId: string, propertyId: string, message: str
       roomRename: input, roomRenameContextVersion: contextVersion, sourceExecutionId: launchContext?.sourceExecutionId ?? null,
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'room-rename-review', title: field === 'name' ? `Review renaming ${selected.name}` : `Review the ${ROOM_CORRECTION_FIELDS[field].label} of ${selected.name}`, body: `Nothing has changed yet. ${field === 'name' ? 'Enter the new name' : 'Choose the corrected value'}, then confirm.`, tone: 'DEFAULT', actions: [] }],
-    confirmation: roomRenameConfirmation(selected, field, current, proposed, 1, expiresAt),
+    blocks: [{ type: 'SUMMARY', id: 'room-rename-review', title: `Review renaming ${selected.name}`, body: 'Nothing has changed yet. Check the new name, then confirm.', tone: 'DEFAULT', actions: [] }],
+    confirmation: roomRenameConfirmation(selected, field, selected.name, proposed, 1, expiresAt),
     suggestions: [],
   };
 }
@@ -1096,13 +1090,13 @@ function roomCreateCaptureRequest(contextVersion: string, entered?: Partial<Room
   return {
     requirementId: 'room-create-inputs', captureKey: ROOM_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: 'Add a room', question: 'Which room would you like to add?',
-    helpText: 'Floor level is optional. You’ll review everything before it’s added.',
+    helpText: 'Only the type is needed. You’ll review everything before it’s added.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'type', label: 'Room type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: ROOM_TYPE_VALUES.map((value) => ({ label: roomTypeLabel(value), value })) } },
-      { key: 'name', label: 'Room name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
-      { key: 'floorLevel', label: 'Floor level', helpText: 'Optional: 0 is the ground floor, -1 is a basement.', required: false, inputSchema: { type: 'INTEGER', min: -5, max: 50 } },
+      { key: 'name', label: 'Room name', helpText: 'Leave it blank to use the room type.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
+      { key: 'floorLevel', label: 'Floor', required: false, inputSchema: { type: 'SINGLE_SELECT', options: ROOM_FLOOR_OPTIONS.map((option) => ({ ...option })) } },
     ] },
-    currentAnswer: { type: entered?.type ?? null, name: entered?.name ?? null, floorLevel: entered?.floorLevel ?? null },
+    currentAnswer: { type: entered?.type ?? null, name: entered?.name ?? null, floorLevel: entered?.floorLevel === null || entered?.floorLevel === undefined ? null : String(entered.floorLevel) },
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null,
     expectedContextVersion: contextVersion,
   };
@@ -1159,7 +1153,7 @@ export async function roomCreateResult(userId: string, propertyId: string, suppl
       description: basementConflict ? `${basementConflict} This adds the room to your home without changing your home profile.` : 'This adds the room to your home.',
       fields: [
         { label: 'Room name', value: suppliedInput.name }, { label: 'Type', value: roomTypeLabel(suppliedInput.type) },
-        ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor level', value: roomFieldDisplay('floorLevel', String(suppliedInput.floorLevel)) }] : []),
+        ...(suppliedInput.floorLevel !== null ? [{ label: 'Floor', value: roomFieldDisplay('floorLevel', String(suppliedInput.floorLevel)) }] : []),
       ],
       editableFields: [], confirmLabel: 'Add room', consentText: 'I authorize adding this room to the shared home record.', expiresAt: expiresAt.toISOString(),
     },

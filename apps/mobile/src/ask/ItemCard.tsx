@@ -217,6 +217,17 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
         </View>
       ) : null}
 
+      <Section icon="box" title="Details">
+        {card.facts.map(fact => (
+          <View key={fact.label} accessible style={styles.pair}>
+            <Text style={[styles.small, styles.label, { color: theme.muted }]}>{fact.label}</Text>
+            <Text selectable style={[body, styles.grow]}>{fact.value}</Text>
+          </View>
+        ))}
+        {card.missing.length ? <Text style={small}>Not recorded yet: {card.missing.map((m, i) => (i ? m[0].toLowerCase() + m.slice(1) : m)).join(', ')}.</Text> : null}
+        {button(card.asks.edit)}
+      </Section>
+
       {card.life || card.advice || card.asks.repairOrReplace || card.asks.save ? (
         <Section icon="calendar" title="Age">
           {card.life ? (
@@ -286,17 +297,6 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
         {card.documents ? <Documents propertyId={propertyId} documents={card.documents} discover model={card.facts.find(f => f.label === 'Model')?.value} /> : null}
         {card.documents?.length === 0 ? <Text style={small}>No manual, receipt or photo yet.</Text> : null}
         {button(card.asks.documents)}
-      </Section>
-
-      <Section icon="box" title="Details">
-        {card.facts.map(fact => (
-          <View key={fact.label} accessible style={styles.pair}>
-            <Text style={[styles.small, styles.label, { color: theme.muted }]}>{fact.label}</Text>
-            <Text selectable style={[body, styles.grow]}>{fact.value}</Text>
-          </View>
-        ))}
-        {card.missing.length ? <Text style={small}>Not recorded yet: {card.missing.map((m, i) => (i ? m[0].toLowerCase() + m.slice(1) : m)).join(', ')}.</Text> : null}
-        {button(card.asks.edit)}
       </Section>
     </View>
   );

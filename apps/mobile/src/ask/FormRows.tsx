@@ -142,7 +142,7 @@ export function ApproxDate({ label, value, precisions, onChange, theme, disabled
         <Text style={[styles.optionText, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
       ) : (
         <View style={styles.gap}>
-          <DateField label={`${label} ${value.precision === 'RANGE' ? 'start' : 'value'}`} value={value.value ?? ''} disabled={disabled} past={past} compact={compact} grain={GRAIN[value.precision]}
+          <DateField label={value.precision === 'RANGE' ? `${label} start` : label} value={value.value ?? ''} disabled={disabled} past={past} compact={compact} grain={GRAIN[value.precision]}
             onChange={v => onChange({ ...value, value: v })} />
           {value.precision === 'RANGE' ? (
             <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} past={past} onChange={v => onChange({ ...value, rangeEnd: v })} />

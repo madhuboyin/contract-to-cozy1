@@ -1,6 +1,8 @@
 export interface DateShortcut { label: string; value: string }
 
 const GONE_BY = /\b(?:purchas|bought|paid|install|complet|done|happen|incident|loss|occur|issued|inspect|last|sold|receiv|built|observ|report)/i;
+/** Usually years back: its calendar starts at the year, not at this month. */
+export const longAgo = (label: string) => /\b(?:purchas|bought|install|built)/i.test(label);
 const TO_COME = /\b(?:due|remind|deadline|schedul|follow|target|plan|next|start by|finish by|snooz)/i;
 const RUNS_OUT = /\b(?:expir|renew|ends?|until|valid)/i;
 

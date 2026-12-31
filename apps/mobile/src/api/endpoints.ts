@@ -45,6 +45,8 @@ export interface IntakeConfig {
 /** GET /api/properties/:propertyId/inventory/rooms/:roomId/insights, as far as Ask shows it (the first 20 items). */
 export interface RoomContents {
   stats: { itemCount: number };
+  /** `facts`: its floor and saved details. An older server sends none. */
+  room?: { facts?: Array<{ label: string; value: string }> };
   items: Array<{ id: string; name: string; category: string; condition: string | null }>;
   itemsTruncated: boolean;
 }

@@ -212,8 +212,8 @@ test('floor level correction writes a numeric { floorLevel } patch in canonical 
   install(); roomModel({ floorLevel: 2 });
   const { result } = await invoke('ROOM_RENAME', roomFieldParams('floorLevel', '-1'));
   assert.deepEqual(calls.updateRoom[0][2], { floorLevel: -1 });
-  assert.equal(result.blocks[0].details.find((detail) => detail.label === 'New value').value, '-1 (below ground)');
-  assert.equal(result.blocks[0].details.find((detail) => detail.label === 'Previous value').value, '2');
+  assert.equal(result.blocks[0].details.find((detail) => detail.label === 'New value').value, 'Basement');
+  assert.equal(result.blocks[0].details.find((detail) => detail.label === 'Previous value').value, 'Third floor');
   install(); roomModel({ floorLevel: 3 });
   await invoke('ROOM_RENAME', roomFieldParams('floorLevel', '-0'));
   assert.deepEqual(calls.updateRoom[0][2], { floorLevel: 0 });
@@ -257,29 +257,51 @@ test('a proposal stored before type and floor level existed (no field) still con
 });
 
 const proposeRoom = async (message, entityId = 'room-1') => {
-  models.inventoryRoom = { count: async () => 2, findMany: async () => [{ id: 'room-1', name: 'Kitchen', type: 'KITCHEN', floorLevel: 1, updatedAt: roomUpdatedAt }, { id: 'room-2', name: 'Floor 2 office', type: 'OFFICE', floorLevel: null, updatedAt: roomUpdatedAt }] };
+  const rooms = [{ id: 'room-1', name: 'Kitchen', type: 'KITCHEN', floorLevel: 1, updatedAt: roomUpdatedAt }, { id: 'room-2', name: 'Floor 2 office', type: 'OFFICE', floorLevel: null, updatedAt: roomUpdatedAt }];
+  models.inventoryRoom = { count: async () => 2, findMany: async () => rooms, findFirst: async ({ where }) => rooms.find((room) => room.id === where.id) ?? null };
   return capabilityInvoke('ROOM_RENAME', { userId: 'u1', propertyId: 'p1', message, launchContext: { surface: 'ASK_WORKSPACE', entityType: 'INVENTORY_ROOM', entityId, operationId: 'ROOM_RENAME' } });
 };
 
-test('room propose: each field builds the matching editable field starting from the recorded value, and writes nothing', async () => {
-  const cases = [
-    ['Rename this room.', 'TEXT', 'Kitchen', undefined, undefined],
-    ['Change the type of this room.', 'SELECT', 'KITCHEN', ['KITCHEN', 'LIVING_ROOM', 'BEDROOM', 'BATHROOM', 'DINING', 'LAUNDRY', 'GARAGE', 'OFFICE', 'BASEMENT', 'OTHER'], 'Kitchen'],
-    ['Change the floor level of this room.', 'TEXT', '1', undefined, '1'],
-  ];
-  for (const [message, type, value, optionValues, currentShown] of cases) {
+const { RoomCreateAnswerSchema } = require('../../src/services/ask/support/commandInputs.ts');
+test('room edit: asking to change a room without saying to what opens one form with its name, type and floor as recorded, and writes nothing', async () => {
+  for (const message of ['Edit this room.', 'Rename this room.', 'Change the type of this room.', 'Change the floor level of this room.']) {
     const result = await proposeRoom(message);
-    assert.equal(result.status, 'NEEDS_CONFIRMATION', message);
-    const [field] = result.confirmation.editableFields;
-    assert.equal(field.type, type, message);
-    assert.equal(field.value, value, message);
-    assert.deepEqual(field.options?.map((option) => option.value), optionValues, message);
-    if (currentShown !== undefined) assert.equal(result.confirmation.fields.find((entry) => entry.label === 'Current value').value, currentShown, message);
-    assert.equal(calls.updateRoom.length, 0, 'proposing writes nothing');
+    assert.equal(result.status, 'NEEDS_CONTEXT', message);
+    assert.equal(result.reasonCode, 'ROOM_EDIT_INPUT_REQUIRED', message);
+    assert.deepEqual(result.captureRequests[0].editor.original, { name: 'Kitchen', type: 'KITCHEN', floorLevel: '1' }, message);
+    assert.equal(calls.updateRoom.length, 0, 'opening it writes nothing');
   }
-  const noFloor = await proposeRoom('Change the floor level of this room.', 'room-2');
-  assert.equal(noFloor.confirmation.fields.find((entry) => entry.label === 'Current value').value, 'Not recorded');
-  assert.equal(noFloor.confirmation.editableFields[0].value, '');
+  const floors = (await proposeRoom('Edit this room.', 'room-2')).captureRequests[0].editor;
+  assert.equal(floors.original.floorLevel, '');
+  assert.deepEqual(floors.fields[2].options.slice(0, 4).map((option) => option.label), ['Basement', 'Ground floor (first floor)', 'Second floor', 'Third floor']);
+});
+
+const editRoom = (answer) => roomDetailResult('u1', 'p1', undefined, { roomId: 'room-1', choice: 'edit-room', sourceExecutionId: 'src-1' }, answer);
+test('room edit: the review lists only what changed; a used name, a blanked value and no change stay on the form', async () => {
+  roomModel({ floorLevel: null });
+  const same = await editRoom({ name: 'Kitchen', type: 'KITCHEN', floorLevel: '' });
+  assert.equal(same.reasonCode, 'ROOM_EDIT_NO_CHANGES');
+  const blank = await editRoom({ name: 'Kitchen', type: '', floorLevel: '' });
+  assert.equal(blank.captureRequests[0].editor.errors.type, 'Choose the type.');
+  const card = await editRoom({ name: 'Main kitchen', type: 'KITCHEN', floorLevel: '0' });
+  assert.equal(card.status, 'NEEDS_CONFIRMATION');
+  assert.deepEqual(card.confirmation.fields.map((field) => [field.label, field.value]), [['Room', 'Kitchen'], ['Name', 'Kitchen → Main kitchen'], ['Floor', 'Not recorded → Ground floor (first floor)']]);
+  assert.equal(calls.updateRoom.length, 0);
+  const { result } = await invoke('ROOM_RENAME', card.parameters);
+  assert.deepEqual(calls.updateRoom.map((call) => call[2]), [{ name: 'Main kitchen', floorLevel: 0 }]);
+  assert.equal(result.reasonCode, 'ROOM_RENAMED');
+  assert.deepEqual(result.blocks[0].details.map((detail) => detail.value), ['Main kitchen', 'Ground floor (first floor)']);
+  install(); roomModel({ clash: true });
+  assert.match((await editRoom({ name: 'Chef kitchen', type: 'KITCHEN', floorLevel: '' })).captureRequests[0].editor.errors.name, /already named/);
+  install(); roomModel();
+  await assert.rejects(invoke('ROOM_RENAME', { ...card.parameters, roomDetailContextVersion: 'older' }), (error) => error.code === 'ASK_CONTEXT_VERSION_CONFLICT');
+  assert.equal(calls.updateRoom.length, 0);
+});
+
+test('Add room answer: a room left unnamed is called by its type, and a floor chosen by name is stored as its number', () => {
+  assert.deepEqual(RoomCreateAnswerSchema.parse({ type: 'LIVING_ROOM', name: ' ', floorLevel: '-1' }), { type: 'LIVING_ROOM', name: 'Living room', floorLevel: -1 });
+  assert.equal(RoomCreateAnswerSchema.safeParse({ type: 'OFFICE', floorLevel: '99' }).success, false);
+  assert.equal(RoomCreateAnswerSchema.safeParse({ type: 'OFFICE', extra: 1 }).success, false);
 });
 
 test('room propose: "rename" always means the name, even for a room called "Floor 2 office"', async () => {
@@ -289,13 +311,10 @@ test('room propose: "rename" always means the name, even for a room called "Floo
   assert.equal(result.parameters.roomRename.value, 'Studio');
 });
 
-test('room actions: a contributor gets rename, type, floor level and more options (all pinned to the operation, the first three stay inline); a viewer gets none', () => {
+test('room actions: a contributor gets one edit and more options, both pinned to the operation; a viewer gets none', () => {
   const actions = roomRenameItemActions(true);
-  assert.deepEqual(actions.map((action) => [action.id, action.message]), [
-    ['rename-room', 'Rename this room.'], ['correct-room-type', 'Change the type of this room.'], ['correct-room-floorLevel', 'Change the floor level of this room.'], ['room-more', 'More options for this room.'],
-  ]);
+  assert.deepEqual(actions.map((action) => [action.id, action.message]), [['edit-room', 'Edit this room.'], ['room-more', 'More options for this room.']]);
   assert.ok(actions.every((action) => action.operationId === 'ROOM_RENAME' && action.interactionType === 'MUTATE_RECORD'));
-  assert.equal(actions.length, 4, 'the fourth action folds behind the disclosure');
   assert.equal(roomRenameItemActions(false), undefined);
 });
 
@@ -1264,7 +1283,7 @@ const roomsAre = (list, profile = { basementConfiguration: 'UNKNOWN', foundation
 };
 const noRooms = () => roomsAre([]);
 
-test('Add room: the declared action returns the empty form (type, required name, optional floor), carries the source list, and writes nothing', async () => {
+test('Add room: the declared action returns the empty form (type, optional name and floor), carries the source list, and writes nothing', async () => {
   noRooms();
   const result = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(declaredRoomAdd));
   assert.equal(result.status, 'NEEDS_CONTEXT');
@@ -1276,7 +1295,7 @@ test('Add room: the declared action returns the empty form (type, required name,
   assert.equal(request.expectedContextVersion, result.contextVersion);
   const byKey = Object.fromEntries(request.inputSchema.fields.map((field) => [field.key, field]));
   assert.deepEqual(Object.keys(byKey), ['type', 'name', 'floorLevel']);
-  assert.equal(byKey.name.required, true, 'a name is required so a default can never silently collide');
+  assert.equal(byKey.name.required, false);
   assert.equal(byKey.floorLevel.required, false);
   assert.deepEqual(byKey.type.inputSchema.options.map((option) => option.value), ['KITCHEN', 'LIVING_ROOM', 'BEDROOM', 'BATHROOM', 'DINING', 'LAUNDRY', 'GARAGE', 'OFFICE', 'BASEMENT', 'OTHER']);
   assert.equal(calls.createRoom.length, 0);
@@ -1302,7 +1321,7 @@ test('Add room: a refresh never starts or resets a form, a message that is not a
     assert.deepEqual(typed.captureRequests[0].currentAnswer, { type: null, name: null, floorLevel: null });
   }
   const seeded = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, 'Add a room called Office on the second floor'));
-  assert.deepEqual(seeded.captureRequests[0].currentAnswer, { type: 'OFFICE', name: 'Office', floorLevel: 1 });
+  assert.deepEqual(seeded.captureRequests[0].currentAnswer, { type: 'OFFICE', name: 'Office', floorLevel: '1' });
   roomsAre([], { basementConfiguration: 'NONE', foundationType: 'SLAB' });
   const basement = await capabilityInvoke('ROOM_CREATE', roomAddEnvelope(undefined, 'Add a room called Basement'));
   assert.equal(basement.status, 'NEEDS_CONTEXT');
@@ -1326,11 +1345,11 @@ test('Add room: a valid submission builds the review card and keeps the form for
   assert.deepEqual(card.parameters.roomCreate, { type: 'OFFICE', name: 'Home office', floorLevel: 1 });
   assert.equal(card.parameters.sourceExecutionId, 'source-summary-1');
   assert.equal(card.parameters.confirmationVersion, 1);
-  assert.deepEqual(card.confirmation.fields.map((field) => [field.label, field.value]), [['Room name', 'Home office'], ['Type', 'Office'], ['Floor level', '1']]);
+  assert.deepEqual(card.confirmation.fields.map((field) => [field.label, field.value]), [['Room name', 'Home office'], ['Type', 'Office'], ['Floor', 'Second floor']]);
   assert.equal(card.confirmation.confirmLabel, 'Add room');
   assert.equal(card.captureRequests[0].currentAnswer.name, 'Home office');
   const noFloor = await roomCreateResult('u1', 'p1', { type: 'BEDROOM', name: 'Guest room', floorLevel: null }, null);
-  assert.ok(!noFloor.confirmation.fields.some((field) => field.label === 'Floor level'));
+  assert.ok(!noFloor.confirmation.fields.some((field) => field.label === 'Floor'));
 
   roomsAre([{ id: 'room-existing', name: 'Home Office' }]);
   const clash = await roomCreateResult('u1', 'p1', { type: 'OFFICE', name: 'Home office', floorLevel: null }, null);

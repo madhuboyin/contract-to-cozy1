@@ -67,7 +67,7 @@ function effectiveOperation(message) {
   return decision.stage === 'REMOTE_FALLBACK' && skill.outcome === 'RESOLVED' && skill.selectedOperationId ? skill.selectedOperationId : decision.operation.operationId;
 }
 const formOf = (result) => result?.captureRequests?.[0];
-const seedOf = (result) => Object.fromEntries(Object.entries(formOf(result)?.currentAnswer ?? {}).filter(([, value]) => value !== null && value !== undefined));
+const seedOf = (result) => Object.fromEntries(Object.entries(formOf(result)?.currentAnswer ?? {}).filter(([, value]) => value !== null && value !== undefined).map(([key, value]) => [key, key === 'floorLevel' ? Number(value) : value]));
 const askFamily = (message, surface) => capabilityInvoke(FAMILY, { userId: 'u1', propertyId: 'p1', message, ...(surface ? { launchContext: { surface } } : {}) }, { propertyAccess: { role } });
 
 // Extraction layer: the operation is already chosen, so this is what the seed builder does with the words.

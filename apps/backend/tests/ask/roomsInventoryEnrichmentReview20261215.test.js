@@ -86,7 +86,7 @@ test('RI-50: the item delete review names every linked record and what deleting 
   assert.equal(byLabel['Maintenance tasks'], '1 task, kept and unlinked');
   assert.equal(byLabel['Saved analyses'], '2 coverage or repair-or-replace analyses, deleted with the item');
   assert.match(full.description, /deleted with it/);
-  assert.match(full.description, /saved for this item are deleted with it; home-wide analyses are marked for refresh/);
+  assert.match(full.description, /saved for this item are deleted with it, and results for the whole home will update/);
   const bare = itemDeleteDisclosure({ documents: 0 });
   assert.ok(bare.fields.every((field) => field.value === 'None'));
   assert.match(bare.description, /Nothing else is linked to it/);

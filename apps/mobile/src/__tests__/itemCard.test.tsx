@@ -28,7 +28,7 @@ const empty = {
 const openTask = (n: number, state: string, timing: string) => ({ id: 't' + n, title: 'Task ' + n, state, timing, asks: [{ label: 'Complete', message: 'Complete this maintenance task.', operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: 't' + n }] });
 const entry = (n: number, over = {}) => ({ id: 'h' + n, title: 'Service ' + n, date: 'Jan 2026', repair: false, note: null, cost: null, documents: [], ...over });
 const button = (id: string, label: string, message: string) => ({ id, label, message, style: 'SECONDARY', interactionType: 'MUTATE_RECORD', operationId: 'INVENTORY_ITEM_CORRECT' });
-const list = (over = {}) => ({ type: 'GROUPED_LIST', id: 'inventory-results', title: 'Inventory', actions: [], filters: [], sections: [{ id: 's', title: 'Items', count: 1, items: [
+const list = (over = {}) => ({ type: 'GROUPED_LIST', id: 'inventory-results', title: 'Inventory', actions: [{ id: 'add-inventory-item', label: 'Add an item', message: 'Add an item to my home inventory.', style: 'PRIMARY', interactionType: 'START_WORKFLOW', operationId: 'INVENTORY_ITEM_CREATE' }], filters: [], sections: [{ id: 's', title: 'Items', count: 1, items: [
   { id: 'i1', title: 'Dishwasher', entityType: 'INVENTORY_ITEM', description: null, status: null, meta: ['Kitchen', 'Appliance', '2 documents', 'Not verified'], ...over }] }] });
 const show = async (block: unknown, onAsk = jest.fn(), home: string | null = 'home1') => {
   await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><UploadHomeContext.Provider value={home}>
@@ -210,11 +210,23 @@ describe('an item of the home', () => {
   });
 });
 
+test('an answer that is one item shows its card at once, with its details and Edit before the rest', async () => {
+  mockCard.mockResolvedValue({ ...empty, facts: [{ label: 'Cost to replace', value: '$1,199' }], asks: { ...empty.asks, edit: EDIT } });
+  const onAsk = await show({ ...list(), actions: [] });
+  await screen.findByText('$1,199');
+  const order = JSON.stringify(screen.toJSON());
+  expect(order.indexOf('Edit details')).toBeLessThan(order.indexOf('No warranty recorded.'));
+  await press('Edit details');
+  expect(onAsk).toHaveBeenCalledWith({ message: EDIT.message, launchContext: expect.objectContaining({ operationId: EDIT.operationId, entityId: 'i1' }) });
+});
+
 test('an item in a room opens in the same sheet, with a way back to the room', async () => {
-  mockRoom.mockResolvedValue({ stats: { itemCount: 1 }, itemsTruncated: false, items: [{ id: 'i1', name: 'Dishwasher', category: 'APPLIANCE', condition: 'GOOD' }] });
+  mockRoom.mockResolvedValue({ room: { facts: [{ label: 'Floor', value: 'Second floor' }] }, stats: { itemCount: 1 }, itemsTruncated: false, items: [{ id: 'i1', name: 'Dishwasher', category: 'APPLIANCE', condition: 'GOOD' }] });
   mockCard.mockResolvedValue(empty);
   await show({ type: 'GROUPED_LIST', id: 'property-rooms', title: 'Rooms', actions: [], filters: [], presentation: { pattern: 'ROOM_MAP' }, sections: [{ id: 's', title: 'Rooms', count: 1, items: [{ id: 'r1', title: 'Kitchen', entityType: 'INVENTORY_ROOM', meta: ['1 item'] }] }] });
   await press(/^Kitchen/);
+  await screen.findByText('About this room');
+  expect(screen.getByText('Second floor')).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: /^Dishwasher/ }));
   await screen.findByText('No warranty recorded.');
   expect(mockCard).toHaveBeenCalledWith('home1', 'i1', expect.anything());

@@ -297,7 +297,7 @@ export async function confirmInsurancePolicy(ctx: ConfirmCapabilityContext): Pro
       if (error instanceof Error && /does not belong to this homeowner/.test(error.message)) throw stale('Only the profile that owns this home record can add a policy.', 'ASK_CONTEXT_VERSION_CONFLICT');
       throw error;
     }
-    carrier = form.carrierName; title = 'Policy added'; description = `The ${form.carrierName} policy was recorded and coverage analysis was marked for refresh.`; reasonCode = 'INSURANCE_POLICY_ADDED';
+    carrier = form.carrierName; title = 'Policy added'; description = `The ${form.carrierName} policy was recorded. Your coverage results will update too.`; reasonCode = 'INSURANCE_POLICY_ADDED';
   } else {
     const row: PolicyRow | null = stored.policyId ? await prisma.insurancePolicy.findFirst({ where: { id: stored.policyId, propertyId, homeownerProfileId: profileId }, select: SELECT }) : null;
     if (!row) throw stale('This policy is no longer available. It may have been removed.', 'ASK_CONTEXT_VERSION_CONFLICT');
@@ -305,7 +305,7 @@ export async function confirmInsurancePolicy(ctx: ConfirmCapabilityContext): Pro
     artifactId = row.id; carrier = row.carrierName;
     if (stored.kind === 'DELETE') {
       await HomeManagementService.deleteInsurancePolicy(row.id, profileId);
-      title = 'Policy deleted'; description = `The ${row.carrierName} policy was deleted and coverage analysis was marked for refresh.`; reasonCode = 'INSURANCE_POLICY_DELETED';
+      title = 'Policy deleted'; description = `The ${row.carrierName} policy was deleted. Your coverage results will update too.`; reasonCode = 'INSURANCE_POLICY_DELETED';
     } else if (stored.kind === 'EDIT') {
       const patch: Record<string, unknown> = {};
       for (const key of ['carrierName', 'policyNumber', 'coverageType', 'premiumAmount'] as const) if (stored.patch && key in stored.patch) patch[key] = stored.patch[key];
@@ -314,7 +314,7 @@ export async function confirmInsurancePolicy(ctx: ConfirmCapabilityContext): Pro
       const merged = { ...formOf(row), ...Object.fromEntries(Object.entries(stored.patch ?? {})) } as InsurancePolicyForm;
       if (!parseInsurancePolicyAnswer(merged).success) throw Object.assign(new Error('The policy must expire after it starts and keep a premium above zero.'), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
       await HomeManagementService.updateInsurancePolicy(row.id, profileId, patch as never);
-      title = 'Policy updated'; description = `The ${merged.carrierName} policy was updated and coverage analysis was marked for refresh.`; reasonCode = 'INSURANCE_POLICY_UPDATED';
+      title = 'Policy updated'; description = `The ${merged.carrierName} policy was updated. Your coverage results will update too.`; reasonCode = 'INSURANCE_POLICY_UPDATED';
     } else throw stale('The change to make is invalid.');
   }
   const result: AskOperationResult = {

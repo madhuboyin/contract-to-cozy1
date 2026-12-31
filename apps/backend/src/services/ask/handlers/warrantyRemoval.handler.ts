@@ -146,7 +146,7 @@ export async function confirmWarrantyRemoval(ctx: ConfirmCapabilityContext): Pro
   const warranty = profile ? await prisma.warranty.findFirst({ where: { id: stored.warrantyId, propertyId, homeownerProfileId: profile.id }, select: SELECT }) : null;
   if (!warranty) throw stale('This warranty is no longer available. It may have been removed.');
   if (parameters.warrantyRemovalContextVersion !== warrantyContextVersion(warranty)) throw stale('This warranty changed while confirmation was open. Review it and try again.');
-  let removedCount = 1; let title = 'Warranty deleted'; let description = `The ${warrantyName(warranty.providerName)} was deleted and coverage analysis was marked for refresh.`;
+  let removedCount = 1; let title = 'Warranty deleted'; let description = `The ${warrantyName(warranty.providerName)} was deleted. Your coverage results will update too.`;
   if (stored.kind === 'DELETE') {
     await deleteWarranty(warranty.id, profile!.id);
   } else if (stored.kind === 'KEEP') {

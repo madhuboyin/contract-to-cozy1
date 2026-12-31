@@ -393,7 +393,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
         description: [
           rooms.count > 50
             ? 'Showing the first 50 room records. Open Rooms for the full collection.'
-            : 'Select a room to see its items, open maintenance, and saved details without leaving Ask Cozy.',
+            : `Select a room in your home to see its items, open maintenance and saved details${canManageRooms ? ', or to change its name, type or floor' : ''}.`,
           rooms.items.length && !anyFloor ? `Floors aren't recorded yet${canManageRooms ? '; open a room to set its floor' : ''}.` : null,
         ].filter(Boolean).join(' '),
         // Rooms are reachable only through an explicit focused question now (P-2 dropped the vague-overview dump this used to be embedded in), so this is always the focused presentation.

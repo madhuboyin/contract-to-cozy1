@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { dateShortcuts } from './dateShortcuts';
+import { dateShortcuts, longAgo } from './dateShortcuts';
 import { haptics } from './haptics';
 import { Icon } from './Icon';
 import { Sheet, useSheet } from './Sheet';
@@ -53,7 +53,7 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
   const pageOf = (y: number) => y - 5;
   const open = () => {
     const y = chosen ? Number(chosen[1]) : now.getFullYear();
-    setYear(y); setMonth(chosen?.[2] ? Number(chosen[2]) - 1 : now.getMonth()); setFrom(pageOf(y)); setLevel(grain);
+    setYear(y); setMonth(chosen?.[2] ? Number(chosen[2]) - 1 : now.getMonth()); setFrom(chosen || !longAgo(label) ? pageOf(y) : y - 11); setLevel(!chosen && grain === 'DAY' && longAgo(label) ? 'YEAR' : grain);
     sheet.open();
   };
   const choose = (next: string) => { haptics.choose(); onChange(next); sheet.close(); };

@@ -12,8 +12,12 @@ import { RoomInsightsService } from '../../roomInsights.service';
 import { roomContextVersion } from '../suggestedActions/domainVersions';
 import { roomDeleteResult } from './inventoryDeleteCommands.handler';
 import {
-  CHECKLIST_FREQUENCIES, ChecklistFormSchema, PROFILE_NOT_SET, ROOM_CHOICE, ROOM_DETAIL_CAPTURE_KEY, ROOM_MORE_MESSAGE, parseRoomChoice, profileChanges, profileObject, roomProfileFields,
+  CHECKLIST_FREQUENCIES, ChecklistFormSchema, PROFILE_NOT_SET, ROOM_CHOICE, ROOM_DETAIL_CAPTURE_KEY, ROOM_EDIT_MESSAGE, ROOM_MORE_MESSAGE, parseRoomChoice, profileChanges, profileObject, roomProfileFields,
 } from '../support/roomDetailCommand';
+
+import { receiptFollowUpAction } from '../support/receiptFollowUps';
+import { roomEditResult, saveRoomEdit } from './roomEdit.handler';
+import { roomAddItemCandidates } from './inventory.handler';
 
 const roomInsights = new RoomInsightsService();
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -40,21 +44,23 @@ const confirmationFor = (id: string, title: string, description: string, confirm
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
 });
 
+export const isRoomEditMessage = (message: string) => message.trim() === ROOM_EDIT_MESSAGE;
 export const isRoomMoreMessage = (message: string) => message.trim() === ROOM_MORE_MESSAGE;
 
 /** `answer` is the supplied form: the choice first, then (for profile, add and rename) the details. */
 export async function roomDetailResult(userId: string, propertyId: string, launch: Launch, stored?: Stored, answer?: Record<string, unknown>): Promise<AskOperationResult> {
   await ensurePropertyAccess(userId, propertyId);
   const roomId = stored?.roomId ?? launch?.entityId ?? '';
-  const room = roomId ? await prisma.inventoryRoom.findFirst({ where: { id: roomId, propertyId }, select: { id: true, name: true, type: true, profile: true, updatedAt: true } }) : null;
+  const room = roomId ? await prisma.inventoryRoom.findFirst({ where: { id: roomId, propertyId }, select: { id: true, name: true, type: true, floorLevel: true, profile: true, updatedAt: true } }) : null;
   if (!room) return unavailable('ROOM_DETAIL_ROOM_MISSING', 'That room is no longer available', 'Nothing changed.');
   const source = stored?.sourceExecutionId ?? launch?.sourceExecutionId ?? null;
   const base = { sourceExecutionId: source, confirmationVersion: 1, confirmationExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
   const roomVersion = roomContextVersion(room);
+  const choice = parseRoomChoice(stored?.choice ?? answer?.choice);
+  if (choice?.kind === 'EDIT_ROOM') return roomEditResult(propertyId, room, source, answer && 'name' in answer ? answer : undefined);
   const items: Array<{ id: string; title: string; status: string; frequency: string; updatedAt: Date }> = await (prisma as any).roomChecklistItem.findMany({
     where: { propertyId, roomId: room.id }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], take: 30, select: { id: true, title: true, status: true, frequency: true, updatedAt: true },
   });
-  const choice = parseRoomChoice(stored?.choice ?? answer?.choice);
 
   if (!choice) {
     const options = [
@@ -149,8 +155,23 @@ export async function confirmRoomDetail(ctx: ConfirmCapabilityContext): Promise<
   const stored = parameters.roomDetail as { kind?: string; roomId?: string; itemId?: string; set?: Record<string, string>; clear?: string[]; title?: string; frequency?: string } | undefined;
   if (!stored?.kind || !stored.roomId) return null;
   const propertyId = execution.propertyId!;
-  const room = await prisma.inventoryRoom.findFirst({ where: { id: stored.roomId, propertyId }, select: { id: true, name: true, type: true, profile: true, updatedAt: true } });
+  const room = await prisma.inventoryRoom.findFirst({ where: { id: stored.roomId, propertyId }, select: { id: true, name: true, type: true, floorLevel: true, profile: true, updatedAt: true } });
   if (!room) throw stale('This room is no longer available. It may have been deleted.');
+  if (stored.kind === 'EDIT_ROOM') {
+    const saved = await saveRoomEdit(propertyId, room, stored.set ?? {}, parameters.roomDetailContextVersion);
+    const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
+    return {
+      result: {
+        status: 'COMPLETED', reasonCode: saved.renamed ? 'ROOM_RENAMED' : 'ROOM_CORRECTED',
+        blocks: [
+          { type: 'WORKFLOW_PROGRESS', id: `room-corrected-${room.id}`, title: 'Room updated', status: 'COMPLETED', description: 'Your home record has the new details.', details: saved.details, actions: [receiptFollowUpAction('ROOMS')] },
+          ...(refresh.attemptedAndFailed ? [{ type: 'LIMITATION' as const, id: `room-refresh-failed-${room.id}`, severity: 'CAUTION' as const, title: 'Saved; view could not refresh', body: 'This room was saved. Ask "Show my rooms" to see it as it is now.' }] : []),
+        ],
+        suggestions: [], suggestedNextActionCandidates: roomAddItemCandidates({ id: room.id, name: saved.name }, { propertyId, sourceOperationId: 'ROOM_RENAME' }),
+      },
+      artifactType: 'INVENTORY_ROOM', artifactId: room.id, refreshedExecutions: refresh.refreshedExecutions,
+    };
+  }
   let title = 'Room updated'; let description = '';
   if (stored.kind === 'PROFILE') {
     if (parameters.roomDetailContextVersion !== roomContextVersion(room)) throw stale('This room changed while confirmation was open. Review it and try again.');

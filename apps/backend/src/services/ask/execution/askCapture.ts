@@ -33,7 +33,7 @@ import { radarNotificationPreferenceService } from '../../../modules/homeEventRa
 import { updateInsurancePolicy } from '../../home-management.service';
 import { areaCapturePrompt, areaCaptureStateFrom, areaCaptureSubmitResult } from '../handlers/propertySummary.handler';
 import { areaFillScope } from '../support/areaIntent';
-import { AREA_CAPTURE_MESSAGES, asInputJson, ensurePropertyAccess, enterAskPropertyTimezoneContext, expireIfSkillBindingChanged, HouseholdInvitationInputSchema, InventoryCreateInputSchema, MaintenanceCompletionWorkflowInputSchema, MaintenanceTaskWorkflowInputSchema, mapPersistedExecution, preservedExecutionHistory, propertySummary, RadarTaskAnswerSchema, RadarTaskTargetSchema, RoomCreateInputSchema, terminalStatus } from '../askHandlerSupport';
+import { AREA_CAPTURE_MESSAGES, asInputJson, ensurePropertyAccess, enterAskPropertyTimezoneContext, expireIfSkillBindingChanged, HouseholdInvitationInputSchema, InventoryCreateInputSchema, MaintenanceCompletionWorkflowInputSchema, MaintenanceTaskWorkflowInputSchema, mapPersistedExecution, preservedExecutionHistory, propertySummary, RadarTaskAnswerSchema, RadarTaskTargetSchema, terminalStatus } from '../askHandlerSupport';
 import { householdInvitationResult, householdWorkflowVersion, ROOM_CREATE_CAPTURE_KEY, roomCreateContextVersion, roomCreateResult, WARRANTY_UPDATE_CAPTURE_KEY, warrantyUpdateResult, HOME_EVENT_UPDATE_CAPTURE_KEY, homeEventUpdateResult } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_COMPLETE_DETAILS_CAPTURE_KEY, INVENTORY_CREATE_CAPTURE_KEY, inventoryCompleteDetailsResult, inventoryCreateContextVersion, inventoryEditResult, inventoryItemContextVersion, inventoryItemCreateResult } from '../handlers/inventory.handler';
 import { claimFileResult, ClaimFileWorkflowInputSchema } from '../handlers/claims.handler';
@@ -47,7 +47,7 @@ import { HOME_JOURNEY_CAPTURE_KEY, PURCHASE_DATE_CAPTURE_KEY } from '../support/
 import { ACTIVATION_CONTEXT_CAPTURE_KEY, ActivationCaptureError, isActivationContextRequirement, saveActivationContextAnswer } from '../support/activationContextCapture';
 import { HOME_PLANT_CAPTURE_KEY, MATERIAL_SPEC_CAPTURE_KEY } from '../support/homeRecordAddConstants';
 import { HomePlantAddInputSchema, MaterialSpecAddInputSchema, OwnershipCostDecisionInputSchema, OwnershipCostScenarioInputSchema, OwnershipCostScenarioRenameInputSchema, ProjectTrackerCreateInputSchema, ReserveFundContributionInputSchema } from '../support/commandInputs';
-import { RoomPlantRecommendationInputSchema } from '../support/commandInputs';
+import { RoomCreateAnswerSchema, RoomPlantRecommendationInputSchema } from '../support/commandInputs';
 import { homePlantAddResult, homePlantContextVersion, MATERIAL_SPEC_UPDATE_CAPTURE_KEY, materialSpecAddResult, materialSpecContextVersion, materialSpecUpdateResult } from '../handlers/homeRecordAdds.handler';
 import { negotiationShieldStartContextVersion, negotiationShieldStartResult } from '../handlers/negotiationShieldStart.handler';
 import { MATERIAL_SPEC_EXPORT_CAPTURE_KEY, MATERIAL_SPEC_PHOTO_CAPTURE_KEY, MaterialSpecExportAnswerSchema, MaterialSpecPhotoAnswerSchema } from '../support/materialSpecStateCommand';
@@ -835,9 +835,9 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
       (error as Error & { code?: string }).code = 'ASK_CONTEXT_VERSION_CONFLICT';
       throw error;
     }
-    const candidate = RoomCreateInputSchema.safeParse(input.answer);
+    const candidate = RoomCreateAnswerSchema.safeParse(input.answer);
     if (!candidate.success) {
-      const error = new Error('Choose a room type and enter a name of up to 80 characters; a floor level, if given, must be a whole number from -5 to 50.');
+      const error = new Error('Choose a room type. A name can be up to 80 characters.');
       (error as Error & { code?: string }).code = 'ASK_CAPTURE_VALIDATION_ERROR';
       throw error;
     }

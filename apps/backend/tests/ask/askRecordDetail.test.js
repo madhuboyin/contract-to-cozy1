@@ -86,7 +86,7 @@ test('room detail reports facts, an honest provenance (no source, no verificatio
   try {
     const detail = await sectionReader('rooms')(ctx('CONTRIBUTOR'), 'r1');
     assert.equal(detail.title, 'Kitchen');
-    assert.deepEqual(detail.facts.map((f) => [f.label, f.value]), [['Type', 'Kitchen'], ['Floor level', '0'], ['Items', '3 items'], ['Open maintenance', '1 open task']]);
+    assert.deepEqual(detail.facts.map((f) => [f.label, f.value]), [['Type', 'Kitchen'], ['Floor', 'Ground floor (first floor)'], ['Items', '3 items'], ['Open maintenance', '1 open task']]);
     assert.deepEqual(calls.items[0].where.AND[1], visibleInventoryItemWhere());
     const { provenance } = detail;
     assert.equal(provenance.source.state, 'UNAVAILABLE');

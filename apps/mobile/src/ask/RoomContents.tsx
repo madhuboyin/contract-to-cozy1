@@ -13,6 +13,7 @@ const words = (value: string) => { const text = value.toLowerCase().replace(/_/g
 export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: string; roomId: string; onOpen(item: { id: string; name: string }): void }) {
   const theme = useTheme();
   const [room, setRoom] = useState<Contents | null>(null);
+  const [facts, setFacts] = useState<Array<{ label: string; value: string }>>([]);
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   const load = useCallback((signal: AbortSignal) => {
@@ -21,7 +22,7 @@ export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: strin
       .then(items => ({ items, itemsTruncated: false, stats: { itemCount: items.length } }))
       : api.ask.roomContents(propertyId, roomId, signal);
     read
-      .then(value => { if (!signal.aborted) setRoom(value); })
+      .then((value: Contents) => { if (signal.aborted) return; setRoom(value); if (value.room?.facts) setFacts(value.room.facts); })
       .catch(() => { if (!signal.aborted) setFailed(true); });
   }, [propertyId, roomId, full]);
   const [attempt, setAttempt] = useState(0);
@@ -36,9 +37,9 @@ export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: strin
     );
   }
   if (!room) return <Skeleton label="Loading this room’s items"><BoneRows rows={3} size={36} /></Skeleton>;
-  if (!room.items.length) return <Text style={[styles.small, { color: theme.muted }]}>No items are recorded in this room yet.</Text>;
   return (
     <View style={styles.list}>
+      {room.items.length ? null : <Text style={[styles.small, { color: theme.muted }]}>No items are recorded in this room yet.</Text>}
       {room.items.map(item => (
         <Pressable key={item.id} accessibilityRole="button" accessibilityHint="Shows its warranty, tasks and details" onPress={() => onOpen(item)} style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
           <IconTile name={iconFor(item.name, 'box')} size={36} />
@@ -51,6 +52,13 @@ export function RoomContents({ propertyId, roomId, onOpen }: { propertyId: strin
       ))}
       {room.itemsTruncated ? <Text style={[styles.small, { color: theme.muted }]}>Showing the first {room.items.length} of {room.stats.itemCount} items.</Text> : null}
       {room.itemsTruncated ? <Btn theme={theme} label="Show all room items" onPress={() => { setRoom(null); setFull(true); }} /> : null}
+      {facts.length ? <Text accessibilityRole="header" style={[styles.small, styles.head, { color: theme.muted }]}>About this room</Text> : null}
+      {facts.map(fact => (
+        <View key={fact.label} accessible style={styles.fact}>
+          <Text style={[styles.small, styles.words, { color: theme.muted }]}>{fact.label}</Text>
+          <Text style={[styles.value, { color: theme.text }]}>{fact.value}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -92,6 +100,9 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pressed: { opacity: 0.6 },
   words: { flex: 1 },
+  head: { fontWeight: '700' },
+  fact: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  value: { flexShrink: 1, fontSize: 16, lineHeight: 22, textAlign: 'right' },
   name: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 19 },
 });

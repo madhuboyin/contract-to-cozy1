@@ -4,6 +4,8 @@ import { z } from 'zod';
 // so no new operation is needed. The room profile questionnaire, the room checklist and deleting a room are all reached
 // from one choice form, because a room row can carry at most four actions.
 export const ROOM_MORE_MESSAGE = 'More options for this room.';
+/** One form for the name, type and floor (FRD v1.664). */
+export const ROOM_EDIT_MESSAGE = 'Edit this room.';
 export const ROOM_DETAIL_CAPTURE_KEY = 'ROOM_DETAIL_INPUTS';
 
 const titleCase = (value: string) => value.toLowerCase().replace(/_/g, ' ').replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
@@ -42,6 +44,15 @@ export const PROFILE_NOT_SET = '__NOT_SET__';
 export const profileObject = (profile: unknown): Record<string, unknown> =>
   profile && typeof profile === 'object' && !Array.isArray(profile) ? { ...(profile as Record<string, unknown>) } : {};
 
+/** What the profile says about a room, in words. An answer the questionnaire no longer has is left out. */
+export function roomProfileFacts(roomType: string | null | undefined, profile: unknown): Array<{ label: string; value: string }> {
+  const have = profileObject(profile);
+  return roomProfileFields(roomType).flatMap((field) => {
+    const option = field.options.find((candidate) => candidate.value === have[field.key]);
+    return option ? [{ label: field.label, value: option.label }] : [];
+  });
+}
+
 /** Validates an answer against the room's questionnaire and returns only the fields that change. Unknown keys and values outside a field's options are rejected. */
 export function profileChanges(roomType: string | null | undefined, current: unknown, answer: Record<string, unknown>): { ok: true; set: Record<string, string>; clear: string[] } | { ok: false; error: string } {
   const have = profileObject(current);
@@ -65,12 +76,13 @@ export const ChecklistFormSchema = z.object({
 });
 
 /** The choice values of the "More room options" form. */
-export const ROOM_CHOICE = { PROFILE: 'profile', ADD: 'add', DELETE: 'delete-room' } as const;
-export type RoomChoice = { kind: 'PROFILE' | 'ADD' | 'DELETE' } | { kind: 'DONE' | 'REOPEN' | 'REMOVE' | 'EDIT'; itemId: string };
+export const ROOM_CHOICE = { PROFILE: 'profile', ADD: 'add', DELETE: 'delete-room', EDIT_ROOM: 'edit-room' } as const;
+export type RoomChoice = { kind: 'PROFILE' | 'ADD' | 'DELETE' | 'EDIT_ROOM' } | { kind: 'DONE' | 'REOPEN' | 'REMOVE' | 'EDIT'; itemId: string };
 export function parseRoomChoice(value: unknown): RoomChoice | null {
   if (value === ROOM_CHOICE.PROFILE) return { kind: 'PROFILE' };
   if (value === ROOM_CHOICE.ADD) return { kind: 'ADD' };
   if (value === ROOM_CHOICE.DELETE) return { kind: 'DELETE' };
+  if (value === ROOM_CHOICE.EDIT_ROOM) return { kind: 'EDIT_ROOM' };
   const match = typeof value === 'string' ? /^(done|reopen|remove|edit):(.+)$/.exec(value) : null;
   return match ? { kind: match[1].toUpperCase() as 'DONE' | 'REOPEN' | 'REMOVE' | 'EDIT', itemId: match[2] } : null;
 }

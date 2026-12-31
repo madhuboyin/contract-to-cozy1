@@ -4,6 +4,8 @@ import { APIError } from '../middleware/error.middleware';
 import { RoomType } from '@prisma/client';
 import { computeRoomHealthScore } from './roomHealthScore.service';
 import { detectCoverageGaps } from './coverageGap.service';
+import { roomProfileFacts } from './ask/support/roomDetailCommand';
+import { roomFloorName } from './ask/support/roomFloors';
 
 
 function centsToDollars(cents: number) {
@@ -41,6 +43,8 @@ export type RoomInsightsDTO = {
     name: string;
     type: RoomType | 'OTHER';
     profile: any | null;
+    /** The floor and the room's saved details, in words. */
+    facts: Array<{ label: string; value: string }>;
   };
   stats: {
     itemCount: number;
@@ -103,6 +107,7 @@ export class RoomInsightsService {
         name: room.name,
         type: (room.type as any) || 'OTHER',
         profile: (room.profile as any) ?? null,
+        facts: [...(typeof room.floorLevel === 'number' ? [{ label: 'Floor', value: roomFloorName(room.floorLevel) }] : []), ...roomProfileFacts(room.type, room.profile)],
       },
       stats: {
         itemCount: items.length,

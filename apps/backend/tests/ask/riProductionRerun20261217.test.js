@@ -98,7 +98,7 @@ test('RI-37: a type-only add of a room the home already has shows the duplicate 
     assert.equal(result.status, 'NEEDS_CONTEXT');
     assert.equal(result.blocks[0].id, 'room-create-name-used');
     assert.equal(result.blocks[0].title, 'This home already has a room named "Basement"');
-    assert.deepEqual(result.captureRequests[0].currentAnswer, { type: 'BASEMENT', name: 'Basement', floorLevel: -1 });
+    assert.deepEqual(result.captureRequests[0].currentAnswer, { type: 'BASEMENT', name: 'Basement', floorLevel: '-1' });
   });
   // A basement recorded under another name is still the home's basement.
   await withPrisma({ ...roomModels([{ id: 'r-cellar', name: 'Cellar', type: 'OTHER', floorLevel: -1, updatedAt: at }]), property: { findUnique: async () => null } }, async () => {

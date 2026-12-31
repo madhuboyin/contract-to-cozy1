@@ -20,10 +20,12 @@ export function useSheet() {
 }
 
 /** A card that rises from the bottom. Closed by its grabber, a tap outside, a swipe down, Android back or VoiceOver's escape. */
-export function Sheet({ sheet, label, page, children }: {
+export function Sheet({ sheet, label, page, top, children }: {
   sheet: ReturnType<typeof useSheet>; label: string; children: ReactNode;
   /** Which of the sheet's own screens is showing: another one starts at its top. */
   page?: string;
+  /** Stays above what scrolls. */
+  top?: ReactNode;
 }) {
   const theme = useTheme();
   const insets = useInsets();
@@ -86,6 +88,7 @@ export function Sheet({ sheet, label, page, children }: {
               <View style={[styles.grabber, { backgroundColor: theme.control }]} />
             </Pressable>
           </View>
+          {top ? <View style={styles.top}>{top}</View> : null}
           <ScrollView key={page} bounces={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
         </Animated.View>
       </View>
@@ -98,5 +101,6 @@ const styles = StyleSheet.create({
   card: { marginHorizontal: 8, borderRadius: 36, overflow: 'hidden', alignSelf: 'center', width: '96%', maxWidth: 560 },
   grabArea: { height: 32, alignItems: 'center', paddingTop: 10 },
   grabber: { width: 38, height: 5, borderRadius: 3, opacity: 0.6 },
+  top: { paddingHorizontal: 20, paddingBottom: 6 },
   content: { paddingHorizontal: 20, paddingBottom: 22, gap: 16 },
 });

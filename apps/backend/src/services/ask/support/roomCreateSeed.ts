@@ -41,7 +41,8 @@ export function roomCreateSeedFromMessage(message: string): RoomCreateSeed | nul
   }
   const explicitFloor = text.match(/\b(?:floor|level)\s*(?:number\s*)?(-?\d{1,2})\b/i);
   if (explicitFloor) {
-    const level = Number(explicitFloor[1]);
+    // "Floor 2" is the second floor, one storey up; 0 and 1 are both the ground floor.
+    const said = Number(explicitFloor[1]); const level = said > 0 ? said - 1 : said;
     if (Number.isInteger(level) && level >= -5 && level <= 50) seed.floorLevel = level;
   } else {
     for (const [pattern, level] of ORDINAL_FLOORS) if (pattern.test(text)) { seed.floorLevel = level; break; }

@@ -88,7 +88,7 @@ export function itemDeleteDisclosure(counts: ItemDeleteCounts): { description: s
   const description = [
     'This permanently removes the item from your home inventory.',
     kept ? 'Linked documents, home records, warranties, history, and tasks stay in your home record; only their link to this item is removed.' : 'No other records are affected.',
-    analyses ? 'Coverage and repair-or-replace analyses saved for this item are deleted with it; home-wide analyses are marked for refresh.' : 'Home-wide coverage analyses are marked for refresh.',
+    analyses ? 'Coverage and repair-or-replace analyses saved for this item are deleted with it, and results for the whole home will update.' : 'Coverage results for the whole home will update.',
   ].join(' ');
   return { description, fields };
 }
@@ -278,7 +278,7 @@ export async function confirmInventoryDelete(ctx: ConfirmCapabilityContext): Pro
     status: 'COMPLETED', reasonCode: kind === 'ITEM' ? 'INVENTORY_ITEM_DELETED' : 'ROOM_DELETED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `${kind.toLowerCase()}-deleted-${id}`, title: `${label} deleted`, status: 'COMPLETED',
-      description: kind === 'ITEM' ? 'The item was removed from the home inventory. Linked records were kept and unlinked; home-wide analyses were marked for refresh.' : 'The empty room was removed.',
+      description: kind === 'ITEM' ? 'The item was removed from the home inventory. Linked records were kept and unlinked.' : 'The empty room was removed.',
       details: [{ label, value: name }], actions: [receiptFollowUpAction(kind === 'ITEM' ? 'INVENTORY' : 'ROOMS')],
     }],
     suggestions: [],

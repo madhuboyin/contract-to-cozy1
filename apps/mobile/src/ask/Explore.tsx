@@ -16,7 +16,7 @@ import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
 import { plainGroups } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
-import { GROUP_ICONS, ideaRequest, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
+import { GROUP_ICONS, ideaRequest, RECORD_TITLE, recordGroup, searchable, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
 /** Where the Explore screen is: everything, one topic, one group of ideas, or choosing what a starter is about. */
 export type ExplorePage = { at: 'all' } | { at: 'topic'; id: Topic['id'] } | { at: 'group'; id: IdeaGroup['id'] } | { at: 'pick'; id: Topic['id']; starterId: string };
@@ -105,7 +105,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   back.current = goBack ?? done;
   const title = starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
   const status = topic && !starter ? indicatorText(topic.indicator) : group?.description;
-  const found = page.at === 'all' && isSearch(typed) ? searchIdeas(groups, typed) : null;
+  const found = page.at === 'all' && isSearch(typed) ? searchIdeas(searchable(groups), typed) : null;
   const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>) => (
     <Group>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
@@ -141,6 +141,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
                 <Row icon="phone" label="Call 911" detail="If anyone may be in danger" onPress={call911} danger hint={CALL_911_HINT} />
                 {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail="What to do once everyone is safe" onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
               </Group>
+              <Group title={RECORD_TITLE}>{recordGroup(groups).prompts.map(idea => <Row key={idea.id} icon={/^add/.test(idea.id) ? 'plus' : idea.id === 'understand-rooms' ? 'home' : 'box'} label={idea.label ?? idea.question} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group>
               <Group>{SHORTCUTS.map(s => <Row key={s.message} icon={s.icon} label={s.label} onPress={asks({ message: s.message })} hint="Asks this" />)}</Group>
               {home.data ? (
                 <>

@@ -287,11 +287,11 @@ const itemIcon = (item: GroupedListItem): IconName => item.meta.some(m => /^Join
 const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
 
 /** Everything about one row and what can be done with it. */
-function ItemSheet({ sheet, ...rest }: ItemSheetProps) {
+function ItemSheet({ sheet, ...rest }: Omit<ItemSheetProps, 'sheet'> & { sheet: ReturnType<typeof useSheet> }) {
   return <Sheet sheet={sheet} label={displayTitle(rest.item.title)}><ItemSheetBody sheet={sheet} {...rest} /></Sheet>;
 }
 
-type ItemSheetProps = { item: GroupedListItem; near?: string[]; sheet: ReturnType<typeof useSheet>; /** The row's own record, which says its facts and has the main button. */ children?: ReactNode } & BlockProps;
+type ItemSheetProps = { item: GroupedListItem; near?: string[]; sheet: Pick<ReturnType<typeof useSheet>, 'close'>; /** The row's own record, which says its facts and has the main button. */ children?: ReactNode } & BlockProps;
 
 /** Sends one of an item card's own questions. */
 const askOf = (ask: ItemCardAsk, sourceExecutionId: string) =>
@@ -404,6 +404,13 @@ const OPENS = /^(?:choose|select|open|view|see|show|continue)\b/i;
 const BEGINS = /^(?:start|review)\b/i;
 /** Filling in part of the home record opens a form that is reviewed before anything is saved. */
 const goesStraight = (action: { label: string; interactionType?: string | null; operationId?: string | null }) => action.operationId === 'PROPERTY_CONTEXT_AREA_CAPTURE' || OPENS.test(action.label) || (BEGINS.test(action.label) && !!action.interactionType && action.interactionType !== 'MUTATE_RECORD');
+
+/** The answer is one item someone asked to see: its card is here, not behind one more tap. */
+const inPlace = { close: (then?: () => void) => then?.() };
+function OneItem({ item, ...props }: { item: GroupedListItem } & BlockProps) {
+  const theme = useTheme();
+  return <Card theme={theme}><ItemSheetBody item={item} sheet={inPlace} {...props} /></Card>;
+}
 
 function ListRow({ item, document, first, lone, near = [], shared = [], ...props }: {
   item: GroupedListItem; first?: boolean; /** A list of files: a row opens its current record. */ document?: boolean;
@@ -600,17 +607,18 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
         </View>
       </Tap>
       {opens ? (
-        <Sheet sheet={sheet} label={inside?.name ?? displayTitle(item.title)} page={inside?.id}>
+        <Sheet sheet={sheet} label={inside?.name ?? displayTitle(item.title)} page={inside?.id} top={inside ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={'Back to ' + item.title} onPress={() => setInside(null)} style={[styles.inline, styles.back]}>
+            <Icon name="back" size={18} color={theme.brand} /><Text style={[styles.small, styles.bold, { color: theme.brand }]}>{item.title}</Text>
+          </Pressable>
+        ) : null}>
           {inside ? (
             <>
-              <Pressable accessibilityRole="button" accessibilityLabel={'Back to ' + item.title} onPress={() => setInside(null)} style={[styles.inline, styles.back]}>
-                <Icon name="back" size={18} color={theme.brand} /><Text style={[styles.small, styles.bold, { color: theme.brand }]}>{item.title}</Text>
-              </Pressable>
               <ItemSheetBody item={{ id: inside.id, title: inside.name, entityType: 'INVENTORY_ITEM', meta: [] }} sheet={sheet} {...props} />
             </>
           ) : <ItemSheetBody item={item} sheet={sheet} {...props}>
           {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: OPEN_MAINTENANCE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
-          {isRoom && !/^(no|0) items/i.test(item.countLabel ?? '') ? <RoomContents key={home + ':' + item.id} propertyId={home} roomId={item.id} onOpen={setInside} /> : null}
+          {isRoom ? <RoomContents key={home + ':' + item.id} propertyId={home} roomId={item.id} onOpen={setInside} /> : null}
           {isRoom && openWalk && item.actions?.length ? <ScanSuggestions key={home + ':' + item.id} propertyId={home} roomId={item.id} /> : null}
           {/* Someone who can only look is offered no actions here, and no scan either. */}
           {isRoom && openWalk && item.actions?.length ? <Btn theme={theme} label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} /> : null}
@@ -661,8 +669,11 @@ function RoomGrid({ stacked, lead, children }: { stacked: boolean; lead?: ReactN
 }
 
 export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
+  const home = useUploadHome();
   if (block.id === FOCUSED_ACTION_ID) return <FocusedActionBlock block={block} said={said} {...props} />;
   if (block.id === GUIDANCE_JOURNEY_LIST_ID) return <JourneyListBlock block={block} {...props} />;
+  const only = block.id === 'inventory-results' && !block.actions.length && block.sections.length === 1 && block.sections[0].count === 1 ? block.sections[0].items[0] : undefined;
+  if (only && home) return <OneItem item={only} {...props} />;
   if (block.presentation?.pattern === 'BUDGET_BREAKDOWN') return <BudgetBlock block={block} {...props} />;
   return <GenericGroupedList block={block} {...props} />;
 }

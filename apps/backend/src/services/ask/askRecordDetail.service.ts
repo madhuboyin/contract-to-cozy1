@@ -4,6 +4,7 @@ import { visibleInventoryItemWhere } from '../riskAssetApplicability';
 import { homeRecordsService } from '../homeRecords.service';
 import { listPropertyDocuments } from '../propertyDocuments/propertyDocumentInventory.service';
 import { pendingDocumentPromotionCandidates } from './handlers/documents.handler';
+import { roomFloorName } from './support/roomFloors';
 import { ROOM_CORRECTION_FIELDS } from './handlers/homeRecordWrites.handler';
 import { HOME_RECORD_ENTITY_TYPE, HOME_RECORD_MESSAGES } from './support/homeRecordStateCommand';
 import { candidateRowId } from './askRecordCollections.service';
@@ -34,7 +35,7 @@ async function readRoomDetail(context: DetailContext, roomId: string): Promise<D
   const launch = (message: string) => ({ message, entityType: 'INVENTORY_ROOM', entityId: roomId });
   return {
     title: room.name,
-    facts: [fact('Type', readable(room.type)), fact('Floor level', room.floorLevel === null ? null : String(room.floorLevel)), { label: 'Items', value: itemLabel }, { label: 'Open maintenance', value: taskLabel }],
+    facts: [fact('Type', readable(room.type)), fact('Floor', room.floorLevel === null ? null : roomFloorName(room.floorLevel)), { label: 'Items', value: itemLabel }, { label: 'Open maintenance', value: taskLabel }],
     provenance: {
       source: unavailable('Room records do not store where they came from.'),
       observed: observedAt('Last updated', room.updatedAt),

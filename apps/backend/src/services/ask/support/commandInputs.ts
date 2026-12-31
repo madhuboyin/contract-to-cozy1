@@ -183,6 +183,17 @@ export const RoomCreateInputSchema = z.object({
   floorLevel: z.number().int().min(-5).max(50).nullish().transform((value) => value ?? null),
 }).strict();
 
+/** The form's own answer: the floor chosen by name comes as text, and a room left unnamed is called by its type. What is stored to confirm is always complete. */
+export const RoomCreateAnswerSchema = z.preprocess((answer) => {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return answer;
+  const { type, name, floorLevel, ...rest } = answer as Record<string, unknown>;
+  const blank = name === undefined || name === null || (typeof name === 'string' && !name.trim());
+  return {
+    ...rest, type, name: blank && typeof type === 'string' ? type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, ' ') : name,
+    floorLevel: floorLevel === '' ? null : typeof floorLevel === 'string' && /^-?\d{1,2}$/.test(floorLevel) ? Number(floorLevel) : floorLevel,
+  };
+}, RoomCreateInputSchema);
+
 export const QuoteWorkspaceCommandInputSchema = z.object({
   serviceCategory: z.nativeEnum(ServiceCategory),
   scopeSummary: z.string().trim().min(3).max(1000),

@@ -47,6 +47,7 @@ import { confirmWarrantyRemoval } from './warrantyRemoval.handler';
 import { confirmInventoryDelete } from './inventoryDeleteCommands.handler';
 import { confirmItemDocument } from './inventoryDocumentCommands.handler';
 import { confirmRoomDetail } from './roomDetailCommands.handler';
+import { roomFloorName } from '../support/roomFloors';
 import { receiptFollowUpAction } from '../support/receiptFollowUps';
 
 const materialSpecService = new MaterialSpecService();
@@ -275,7 +276,7 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
       await markDoNothingRunsStale(execution.propertyId!);
     }
     const updated = await prisma.inventoryItem.findUniqueOrThrow({ where: { id: item.id } });
-    const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'INVENTORY_ITEM_DETAILS_COMPLETED', contextVersion: inventoryItemContextVersion(updated), blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inventory-completed-${item.id}`, title: 'Inventory details updated', status: 'COMPLETED', description: `${completion.data.corrections.length} ${completion.data.corrections.length === 1 ? 'detail was' : 'details were'} saved and dependent analyses were marked for refresh.`, details: [{ label: 'Item', value: item.name }], actions: [{ id: 'view-inventory-item', label: 'View this item', interactionType: 'START_WORKFLOW' as const, message: `Show inventory item "${item.name}"`, operationId: 'INVENTORY_LOOKUP', style: 'PRIMARY' as const }] }], suggestions: [], suggestedNextActionCandidates: inventoryMissingDetailCandidates(updated, { propertyId: execution.propertyId!, sourceOperationId: 'INVENTORY_ITEM_CORRECT' }) };
+    const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'INVENTORY_ITEM_DETAILS_COMPLETED', contextVersion: inventoryItemContextVersion(updated), blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inventory-completed-${item.id}`, title: 'Inventory details updated', status: 'COMPLETED', description: `${completion.data.corrections.length} ${completion.data.corrections.length === 1 ? 'detail was' : 'details were'} saved.`, details: [{ label: 'Item', value: item.name }], actions: [{ id: 'view-inventory-item', label: 'View this item', interactionType: 'START_WORKFLOW' as const, message: `Show inventory item "${item.name}"`, operationId: 'INVENTORY_LOOKUP', style: 'PRIMARY' as const }] }], suggestions: [], suggestedNextActionCandidates: inventoryMissingDetailCandidates(updated, { propertyId: execution.propertyId!, sourceOperationId: 'INVENTORY_ITEM_CORRECT' }) };
     const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);
     return { result, artifactType: 'INVENTORY_ITEM', artifactId: item.id, refreshedExecutions: refresh.refreshedExecutions };
   }
@@ -325,7 +326,7 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
     status: 'COMPLETED', reasonCode: 'INVENTORY_ITEM_CORRECTED', contextVersion: inventoryItemContextVersion(updated),
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `inventory-corrected-${item.id}`, title: 'Inventory record updated', status: 'COMPLETED',
-      description: 'Your inventory record was updated and related analyses will refresh.',
+      description: 'Your home record has the new details.',
       details: [{ label: 'Item', value: updated.name }, { label: 'Field', value: meta.label }, { label: 'Previous value', value: alreadyApplied ? 'Already corrected' : inventoryFieldDisplay(field, previous, dynamicOptions) }, { label: 'New value', value: inventoryFieldDisplay(field, normalized, dynamicOptions) }],
       actions: [inventoryViewItemAction(updated.name)],
     }],
@@ -578,7 +579,7 @@ async function confirmWarrantyUpdate(ctx: ConfirmCapabilityContext): Promise<Con
     status: 'COMPLETED', reasonCode: 'WARRANTY_UPDATED', contextVersion: warrantyContextVersion(updated),
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `warranty-updated-${warranty.id}`, title: 'Warranty updated', status: 'COMPLETED',
-      description: 'The warranty record was updated and dependent coverage analysis was marked for refresh.',
+      description: 'The warranty was updated. Your coverage results will update too.',
       details: [
         { label: 'Warranty', value: updated.providerName },
         ...(alreadyApplied
@@ -647,7 +648,7 @@ async function confirmRoomRename(ctx: ConfirmCapabilityContext): Promise<Confirm
     status: 'COMPLETED', reasonCode: renamed ? 'ROOM_RENAMED' : 'ROOM_CORRECTED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `room-${renamed ? 'renamed' : 'corrected'}-${room.id}`, title: renamed ? 'Room renamed' : 'Room updated', status: 'COMPLETED',
-      description: 'The room was updated and related coverage analysis will refresh.',
+      description: 'Your home record has the new details.',
       details: renamed
         ? [{ label: 'Previous name', value: alreadyApplied ? 'Already renamed' : room.name }, { label: 'New name', value: proposed }]
         : [{ label: 'Room', value: room.name }, { label: 'Field', value: meta.label }, { label: 'Previous value', value: alreadyApplied ? 'Already corrected' : roomFieldDisplay(field, previous) }, { label: 'New value', value: roomFieldDisplay(field, proposed) }],
@@ -705,8 +706,8 @@ async function confirmRoomCreate(ctx: ConfirmCapabilityContext): Promise<Confirm
     status: 'COMPLETED', reasonCode: 'ROOM_CREATED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `room-created-${roomId}`, title: alreadyAdded ? 'Room already added' : 'Room added', status: 'COMPLETED',
-      description: 'The room is now part of your home record and dependent coverage analysis was marked for refresh.',
-      details: [{ label: 'Room name', value: name }, { label: 'Type', value: roomTypeLabel(type) }, ...(floorLevel !== null ? [{ label: 'Floor level', value: String(floorLevel) }] : [])],
+      description: 'The room is now part of your home record.',
+      details: [{ label: 'Room name', value: name }, { label: 'Type', value: roomTypeLabel(type) }, ...(floorLevel !== null ? [{ label: 'Floor', value: roomFloorName(floorLevel) }] : [])],
       actions: [],
     }],
     suggestions: [],
@@ -773,7 +774,7 @@ async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promis
     status: 'COMPLETED', reasonCode: 'INVENTORY_ITEM_CREATED',
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `inventory-created-${itemId}`, title: alreadyAdded ? 'Item already added' : 'Item added', status: 'COMPLETED',
-      description: 'The item and the details you supplied are now part of your home record. Dependent coverage analysis was marked for refresh.',
+      description: 'The item and the details you supplied are now part of your home record.',
       details: [{ label: 'Item name', value: input.name }, { label: 'Category', value: inventoryCategoryLabel(input.category) }, { label: 'Room', value: input.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole-home)' : rooms.find((room) => room.id === input.roomId)?.name ?? 'Recorded room' }, ...(input.brand ? [{ label: 'Brand', value: input.brand }] : []), ...(input.model ? [{ label: 'Model', value: input.model }] : []), ...(input.condition !== 'UNKNOWN' ? [{ label: 'Condition', value: input.condition }] : []), ...(input.serialNo ? [{ label: 'Serial number', value: input.serialNo }] : []), ...(input.purchasedOn ? [{ label: 'Purchase date', value: input.purchasedOn }] : []), ...(input.lastServicedOn ? [{ label: 'Last serviced', value: input.lastServicedOn }] : []), ...(input.purchaseCostUsd !== null ? [{ label: 'Purchase cost', value: `$${input.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []), ...(input.replacementCostUsd !== null ? [{ label: 'Replacement cost', value: `$${input.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []), ...(input.notes ? [{ label: 'Notes', value: input.notes }] : [])],
       actions: [inventoryViewItemAction(input.name), createdRoomName ? inventoryAddAnotherToRoomAction(createdRoomName) : { ...inventoryAddItemAction(), label: 'Add another item', style: 'SECONDARY' as const }],
     }],

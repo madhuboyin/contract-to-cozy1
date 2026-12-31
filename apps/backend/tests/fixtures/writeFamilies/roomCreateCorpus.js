@@ -16,7 +16,7 @@ const CLEAR = [
   clear('Please add a guest room', { type: 'BEDROOM' }),
   clear('Create a room called Gym on the lower level', { name: 'Gym', floorLevel: -1 }),
   clear('Add a room called Library on the second floor', { name: 'Library', floorLevel: 1 }),
-  clear('Add a room called Craft Room on floor 2', { name: 'Craft Room', floorLevel: 2 }),
+  clear('Add a room called Craft Room on floor 2', { name: 'Craft Room', floorLevel: 1 }),
   clear('I need to add a laundry room', { type: 'LAUNDRY' }),
   clear('Add a dining room', { type: 'DINING' }),
   clear('Set up a new room called Mudroom', { name: 'Mudroom' }),
