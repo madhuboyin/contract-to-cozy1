@@ -48,6 +48,8 @@ const NAMES: Record<string, string> = {
   'protect-community-trash': 'Trash and recycling pickup',
   'tool-property-tax': 'Should I appeal my property tax?',
   'tool-sell-hold-rent': 'Should I sell, keep or rent?',
+  'save-costs': 'What my home costs',
+  'save-expenses': 'My home expenses',
 };
 
 /** Rows that would otherwise all wear the same shield. */
@@ -59,6 +61,7 @@ const ICONS: Record<string, IconName> = {
   'protect-coverage': 'search', 'protect-coverage-review': 'chat', 'protect-insurance-policies': 'document', 'protect-coverage-compare': 'compare', 'tool-claims': 'money',
   'protect-changes': 'history', 'tool-home-event-radar': 'alert', 'tool-neighborhood-change-radar': 'home', 'tool-environment-report': 'leaf', 'tool-guidance-overview': 'check',
   'protect-community-events': 'calendar', 'protect-community-alerts': 'bell', 'protect-community-trash': 'trash',
+  'save-costs': 'chart', 'save-expenses': 'receipt', 'save-opportunities': 'search', 'tool-mortgage-refinance-radar': 'compare', 'tool-property-tax': 'document',
 };
 export const ideaIcon = (id: string, label: string, fallback: IconName): IconName => ICONS[id] ?? iconFor(label, fallback);
 
@@ -114,6 +117,10 @@ const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[
     { title: 'Risks and changes', ids: ['tool-home-event-radar', 'tool-environment-report', 'tool-neighborhood-change-radar', 'protect-changes'] },
     { title: 'Local services', ids: ['protect-community-alerts', 'protect-community-events', 'protect-community-trash'] },
     { title: 'Preparedness', ids: ['tool-guidance-overview'] },
+  ],
+  SAVE: [
+    { title: 'Your home’s costs', ids: ['save-costs', 'save-expenses', 'save-opportunities'] },
+    { title: 'Bigger decisions', ids: ['tool-mortgage-refinance-radar', 'tool-property-tax'] },
   ],
 };
 export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea[] }> {

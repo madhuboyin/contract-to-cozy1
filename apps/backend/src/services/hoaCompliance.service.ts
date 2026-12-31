@@ -19,6 +19,17 @@ class HoaComplianceService {
     });
   }
 
+  /** The household's own word that this home has no HOA; null when they have not said. */
+  async noHoaConfirmedAt(propertyId: string): Promise<Date | null> {
+    const row = await prisma.property.findUnique({ where: { id: propertyId }, select: { noHoaConfirmedAt: true } });
+    return row?.noHoaConfirmedAt ?? null;
+  }
+
+  async confirmNoHoa(propertyId: string) {
+    if (await this.getAssociation(propertyId)) throw new APIError('An HOA is recorded for this home.', 409, 'HOA_RECORDED');
+    await prisma.property.update({ where: { id: propertyId }, data: { noHoaConfirmedAt: new Date() } });
+  }
+
   async upsertAssociation(propertyId: string, payload: any) {
     const data = {
       name: payload.name,
@@ -37,7 +48,11 @@ class HoaComplianceService {
     const existing = await prisma.hoaAssociation.findUnique({ where: { propertyId }, select: { id: true } });
     if (existing) return prisma.hoaAssociation.update({ where: { propertyId }, data });
     if (!data.name) throw new APIError('Enter the association name.', 400, 'HOA_NAME_REQUIRED');
-    return prisma.hoaAssociation.create({ data: { propertyId, ...data } });
+    const [created] = await prisma.$transaction([
+      prisma.hoaAssociation.create({ data: { propertyId, ...data } }),
+      prisma.property.update({ where: { id: propertyId }, data: { noHoaConfirmedAt: null }, select: { id: true } }),
+    ]);
+    return created;
   }
 
   // ── Approval Records ──────────────────────────────────────────────────────

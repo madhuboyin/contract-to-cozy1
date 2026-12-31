@@ -14,10 +14,11 @@ export const HOA_COMMAND_MESSAGES = {
   APPROVAL_EDIT: 'Change this HOA approval request.',
   APPROVAL_REMOVE: 'Remove this HOA approval request.',
   VIOLATION: 'Report an HOA violation notice.',
+  NONE: 'This home has no HOA.',
 } as const;
 export type HoaCommandKind = keyof typeof HOA_COMMAND_MESSAGES;
 export const HOA_COMMAND_ACTION_IDS = {
-  ASSOCIATION: 'hoa-association', APPROVAL_ADD: 'hoa-approval-add', APPROVAL_EDIT: 'hoa-approval-edit', APPROVAL_REMOVE: 'hoa-approval-remove', VIOLATION: 'hoa-violation-report',
+  ASSOCIATION: 'hoa-association', APPROVAL_ADD: 'hoa-approval-add', APPROVAL_EDIT: 'hoa-approval-edit', APPROVAL_REMOVE: 'hoa-approval-remove', VIOLATION: 'hoa-violation-report', NONE: 'hoa-none',
 } as const;
 export const hoaCommandKindFromMessage = (message: string): HoaCommandKind | null =>
   ((Object.entries(HOA_COMMAND_MESSAGES) as Array<[HoaCommandKind, string]>).find(([, value]) => value === message)?.[0]) ?? null;

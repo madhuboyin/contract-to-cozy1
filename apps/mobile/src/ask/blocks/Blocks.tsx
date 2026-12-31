@@ -432,7 +432,7 @@ const OPENS = /^(?:choose|select|open|view|see|show|continue)\b/i;
 /** These start or read something and change nothing yet. The same words on an action that changes a record keep their sheet. */
 const BEGINS = /^(?:start|review)\b/i;
 /** Filling in part of the home record opens a form that is reviewed before anything is saved. */
-const goesStraight = (action: { label: string; interactionType?: string | null; operationId?: string | null }) => action.operationId === 'PROPERTY_CONTEXT_AREA_CAPTURE' || OPENS.test(action.label) || (BEGINS.test(action.label) && !!action.interactionType && action.interactionType !== 'MUTATE_RECORD');
+const goesStraight = (action: { label: string; interactionType?: string | null; operationId?: string | null }) => action.operationId === 'PROPERTY_CONTEXT_AREA_CAPTURE' || action.label === 'Set up plan' || OPENS.test(action.label) || (BEGINS.test(action.label) && !!action.interactionType && action.interactionType !== 'MUTATE_RECORD');
 
 /** The answer is one item someone asked to see: its card is here, not behind one more tap. */
 const inPlace = { close: (then?: () => void) => then?.() };

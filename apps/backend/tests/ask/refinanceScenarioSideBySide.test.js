@@ -64,7 +64,7 @@ test('scenario results use bounded scan points instead of the former paragraph',
   const source = orchestratorSource.slice(start, end);
   assert.match(source, /bullets:\s*\[/);
   assert.match(source, /label: 'Monthly payment'/);
-  assert.match(source, /label: 'Break-even'/);
+  assert.match(source, /label: 'Monthly payment break-even'/);
   assert.doesNotMatch(source, /For an established home/);
   assert.match(source, /refinance-adjust-scenario', 'Change scenario assumptions'/);
   assert.match(orchestratorSource, /return \{ id, actionId: id, label, interactionType: 'START_WORKFLOW'/, 'scenario actions must reach the typed launch branch rather than execute their canned message');
@@ -102,20 +102,17 @@ test('the neutral edit instruction preserves the scenario values for the editabl
 // The strip builder is given deliberately different numbers for the canonical evaluation and the hypothetical, so a
 // value read from the wrong source cannot pass. This replaces the earlier source-shape check that the current
 // comparison "reads from result, never from scenario".
-test('the current option reads only the canonical evaluation and the scenario option only the recalculation', () => {
+test('the loan as it is sits next to the loan being tried, on the same figures', () => {
   const current = { currentRatePct: 6.875, marketRatePct: 6.125, monthlySavings: 210, lifetimeSavings: 41000, breakEvenMonths: 28 };
-  const scenario = { monthlySavings: 333, lifetimeSavings: 77000, closingCostUsd: 6400, breakEvenMonths: null };
-  const block = refinanceScenarioComparison(current, scenario, 5.5, '15-year');
+  const scenario = { monthlySavings: -463, lifetimeSavings: -119796, closingCostUsd: 6000, breakEvenMonths: null, currentMonthlyPayment: 1711, newMonthlyPayment: 2174, totalInterestRemainingCurrent: 90720, totalInterestNewLoan: 204516 };
+  const block = refinanceScenarioComparison(current, scenario, 7.21, '30-year');
   const values = (index) => Object.fromEntries(block.options[index].attributes.map((attribute) => [attribute.label, attribute.value]));
-  assert.deepEqual(values(0), {
-    'Your recorded mortgage rate': '6.875%', 'Market benchmark rate': '6.125%', 'Modeled monthly savings': '$210',
-    'Modeled lifetime savings': '$41,000', 'Estimated break-even': '28 months',
-  });
+  assert.deepEqual(values(0), { 'Interest rate': '6.875%', 'Monthly principal and interest': '$1,711', 'Interest still to pay': '$90,720' });
   assert.deepEqual(values(1), {
-    'Illustrative target rate': '5.500%', 'Illustrative target term': '15-year', 'Modeled monthly savings': '$333',
-    'Modeled lifetime savings': '$77,000', 'Modeled closing costs': '$6,400', 'Estimated break-even': 'Not reached',
+    'Interest rate': '7.21%', 'Monthly principal and interest': '$2,174', 'Interest still to pay': '$204,516', 'Closing costs': '$6,000', 'Overall, after closing costs': '$119,796 more',
   });
-  assert.equal(block.options[0].label, 'Your current comparison (unchanged)');
+  assert.equal(block.options[0].label, 'Your loan now');
+  assert.equal(block.options[1].summary, '30 years at 7.21%');
   for (const entry of block.options) {
     assert.equal(entry.badge, undefined);
     assert.equal(entry.badges, undefined);
@@ -167,4 +164,14 @@ test('the typed scenario contract accepts only the scenario envelope, led by its
   for (const [id, type] of [['refinance-scenario-details', 'TABLE'], ['refinance-scenario-assumptions', 'ASSUMPTIONS'], ['refinance-scenario-evidence', 'EVIDENCE'], ['refinance-scenario-boundary', 'BOUNDARY']]) {
     assert.equal(matchesRefinanceScenarioAnswerContract({ status: 'ANSWERED', blocks: [summary, table, { type, id }] }), true, id);
   }
+});
+
+test('the headline answers the goal they chose, and says plainly when the payment goes up', () => {
+  const { refinanceScenarioTradeoff } = require('../../src/services/ask/handlers/refinance.handler.ts');
+  const numbers = { monthlySavings: -1200, lifetimeSavings: -30000, closingCostUsd: 6000, breakEvenMonths: null, payoffDeltaMonths: -62 };
+  const of = (objective) => refinanceScenarioTradeoff({ ...numbers, objective }, 7.21, '15-year');
+  assert.equal(of('FASTER_PAYOFF').title, 'At 7.21% for 15 years, this scenario pays off your loan 5 years and 2 months sooner and raises your modeled payment by $1,200 a month');
+  assert.match(of('LOWER_TOTAL_COST').title, /costs \$30,000 more overall and raises/);
+  assert.match(of('BALANCED').title, /this scenario raises your modeled payment/);
+  assert.match(of('BALANCED').lead, /has no lower payment to earn them back/);
 });

@@ -56,3 +56,18 @@ test('the plan form needs the interval for Other, keeps it with the plan, and sa
   assert.ok(row({ billingIntervalMonths: 6 }).includes('$600 twice a year'));
   assert.ok(row(null).some((entry) => /say how often you are billed/.test(entry)));
 });
+
+test('the savings answer says what was found, or what is still needed to find anything', () => {
+  const { savingsAnswerLines, savingsRelatedItems, largestCostLines } = require('../../src/services/ask/handlers/savingsOwnership.handler.ts');
+  const plan = (key, monthlyAmount) => ({ category: { key }, account: { monthlyAmount } });
+  const lines = (over) => savingsAnswerLines({ categories: [], best: 0, available: 0, analyzed: true, ...over });
+  assert.equal(lines({}).headline, 'Add a bill to start finding savings');
+  const some = lines({ categories: [plan('HOME_INSURANCE', 154), plan('HOME_WARRANTY', null)] });
+  assert.equal(some.headline, 'No savings found so far');
+  assert.match(some.supportLine, /1 of your 4 recurring costs has a price to compare\. Add what you pay for home warranty/);
+  assert.doesNotMatch(lines({ analyzed: false, categories: [plan('HOME_INSURANCE', 154)] }).headline, /No savings/, 'nothing was compared, so nothing was ruled out');
+  assert.match(lines({ best: 240 }).headline, /about \$240 a year/);
+  for (const answer of [lines({}), some, lines({ best: 240 }), lines({ available: 2 })]) assert.ok(answer.supportLine.length <= 240);
+  assert.deepEqual(savingsRelatedItems([{ domain: 'COVERAGE', summary: 'HVAC' }])[0].meta, ['A possible cost, not a saving']);
+  assert.equal(largestCostLines([{ label: 'Home insurance', monthlyAmountCents: 15400 }], ['HOA', 'Utilities']).headline, 'Home insurance is the only cost recorded so far, about $154 a month');
+});

@@ -130,6 +130,14 @@ export async function hoaCommandResult(userId: string, propertyId: string, launc
     confirmation: confirmation(id, spec), captureRequests: supplied ? [formCapture(formKind, contextVersion, supplied, label, canonicalAssociation)] : undefined, suggestions: [],
   });
 
+  if (kind === 'NONE') {
+    if (await hoaComplianceService.getAssociation(propertyId)) return unavailable('HOA_RECORDED', 'An HOA is recorded for this home', 'Its details are in your HOA records. Nothing has changed.');
+    return review('none', sha(`hoa:NONE:${propertyId}`), {}, {
+      title: 'Record that this home has no HOA?', confirmLabel: 'This home has no HOA',
+      description: 'HOA dues will no longer be listed as missing from your ownership costs. You can add an HOA later.', fields: [{ label: 'HOA', value: 'None' }],
+    }, 'ASSOCIATION');
+  }
+
   if (kind === 'ASSOCIATION') {
     const association = await hoaComplianceService.getAssociation(propertyId) as HoaAssociationEditorRow & { id: string; updatedAt: Date } | null;
     const contextVersion = sha(`hoa:ASSOCIATION:${propertyId}:${association ? association.updatedAt?.toISOString?.() ?? association.id : 'none'}`);
@@ -227,7 +235,10 @@ async function confirmHoaCommand(ctx: ConfirmCapabilityContext): Promise<Confirm
   const propertyId = execution.propertyId;
   let title: string; let description: string; let artifactId = command.entityId;
   try {
-    if (kind === 'APPROVAL_REMOVE' || kind === 'APPROVAL_EDIT') {
+    if (kind === 'NONE') {
+      await hoaComplianceService.confirmNoHoa(propertyId);
+      artifactId = propertyId; title = 'Saved: no HOA'; description = 'HOA dues are left out of what is missing from your ownership costs.';
+    } else if (kind === 'APPROVAL_REMOVE' || kind === 'APPROVAL_EDIT') {
       const record = await loadApproval(propertyId, command.entityId);
       if (!record) throw stale('That request is no longer available.');
       if (parameters.hoaContextVersion !== approvalVersion(kind, record)) throw stale('This request changed while the confirmation was open. Review it again and try again.', 'ASK_CONTEXT_VERSION_CONFLICT');

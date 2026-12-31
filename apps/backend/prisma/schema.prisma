@@ -4469,6 +4469,8 @@ model Property {
 
   // HOA / Community Rules Compliance Tracker
   hoaAssociation     HoaAssociation?
+  // Set when the household said this home has no HOA, so dues are not asked for; cleared when an association is added.
+  noHoaConfirmedAt   DateTime?
   hoaApprovalRecords HoaApprovalRecord[]
 
   // Live Project Execution Tracker

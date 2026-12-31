@@ -40,12 +40,12 @@ const hoaCents = (cents: number) => new Intl.NumberFormat('en-US', { style: 'cur
 const hoaDate = (value: Date | string | null | undefined) => (value ? humanDate(new Date(value)) : null);
 
 export function hoaComplianceFromView(
-  view: { association: HoaAssociationView; approvals: readonly HoaApprovalView[]; violations: readonly HoaViolationView[] },
+  view: { association: HoaAssociationView; approvals: readonly HoaApprovalView[]; violations: readonly HoaViolationView[]; noHoaConfirmedAt?: Date | null },
   propertyId: string,
   now: Date = new Date(),
   canChange = false,
 ): AskOperationResult {
-  const summaryAction = (kind: Extract<HoaCommandKind, 'ASSOCIATION' | 'APPROVAL_ADD' | 'VIOLATION'>, label: string, style: 'PRIMARY' | 'SECONDARY') => ({
+  const summaryAction = (kind: Extract<HoaCommandKind, 'ASSOCIATION' | 'APPROVAL_ADD' | 'VIOLATION' | 'NONE'>, label: string, style: 'PRIMARY' | 'SECONDARY') => ({
     id: HOA_COMMAND_ACTION_IDS[kind], label, interactionType: 'START_WORKFLOW' as const, message: HOA_COMMAND_MESSAGES[kind], operationId: 'HOA_COMPLIANCE_COMMAND' as const,
     entityType: HOA_PROPERTY_ENTITY_TYPE, entityId: propertyId, style,
   });
@@ -59,11 +59,11 @@ export function hoaComplianceFromView(
     return {
       status: 'ANSWERED', reasonCode: 'HOA_COMPLIANCE_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'hoa-compliance-summary', title: 'No HOA recorded for this home',
-        body: canChange
+        type: 'SUMMARY', id: 'hoa-compliance-summary', title: view.noHoaConfirmedAt ? 'You said this home has no HOA' : 'No HOA recorded for this home',
+        body: view.noHoaConfirmedAt ? 'HOA dues are left out of your ownership costs. If that changes, add your HOA here.' : canChange
           ? 'HOA Compliance keeps your association, dues, approval requests, and violation notices in one place. Use Set up my HOA below to get started.'
           : 'HOA Compliance keeps your association, dues, approval requests, and violation notices in one place. Ask a homeowner or contributor to add your HOA details.',
-        tone: 'DEFAULT', actions: canChange ? [summaryAction('ASSOCIATION', 'Set up my HOA', 'PRIMARY')] : [],
+        tone: 'DEFAULT', actions: canChange ? view.noHoaConfirmedAt ? [summaryAction('ASSOCIATION', 'Set up my HOA', 'SECONDARY')] : [summaryAction('ASSOCIATION', 'Set up my HOA', 'PRIMARY'), summaryAction('NONE', 'I don’t have an HOA', 'SECONDARY')] : [],
       }, boundary],
       suggestions: [],
     };
@@ -154,7 +154,8 @@ async function hoaComplianceResult(propertyId: string, canChange: boolean): Prom
     hoaComplianceService.listApprovalRecords(propertyId),
     hoaComplianceService.listViolations(propertyId),
   ]);
-  return hoaComplianceFromView({ association, approvals, violations }, propertyId, new Date(), canChange);
+  const noHoaConfirmedAt = association ? null : await hoaComplianceService.noHoaConfirmedAt(propertyId);
+  return hoaComplianceFromView({ association, approvals, violations, noHoaConfirmedAt }, propertyId, new Date(), canChange);
 }
 
 registerCapabilityHandler('hoa-compliance.status', async (envelope, deps) => {

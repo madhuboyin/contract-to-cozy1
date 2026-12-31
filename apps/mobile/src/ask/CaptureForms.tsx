@@ -9,7 +9,7 @@ import { TypingContext, useJump, type FieldView, type FormPage } from '../ui/jum
 import { Icon, IconTile } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
-  activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
+  activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems, isMissing,
   AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
   offeredOptions, firstEndDay,
@@ -386,9 +386,11 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       if (typedDay || (number ? stepper || counted : s.type !== 'SHORT_TEXT' && s.type !== 'LONG_TEXT' && s.type !== 'TIME')) return null;
       const dollars = s.type === 'MONEY' ? s.currency === 'USD' : number && 'unit' in s && s.unit === 'USD';
       const label = dollars ? inDollars(field.label) : field.label;
+      // Long enough for a sentence, so it takes the full width and grows with what is typed instead of scrolling sideways.
+      const sentence = s.type === 'SHORT_TEXT' && s.maxLength >= 300 && !/e-?mail/i.test(field.label);
       const isYear = s.type === 'INTEGER' && (/\byear\b/i.test(field.label) || (('min' in s && typeof s.min === 'number' && s.min >= 1000) && ('max' in s && typeof s.max === 'number' && s.max <= 2999)));
       return <TextRow {...shared} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
-        multiline={s.type === 'LONG_TEXT'} maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
+        multiline={s.type === 'LONG_TEXT' || sentence} grows={sentence} maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
         placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : field.required ? 'Required' : 'Optional'}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
@@ -570,7 +572,8 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
   // In the order they are on the page.
   const ordered = [...(form.kind === 'fields' ? form.groups : []).flatMap(g => fields.filter(f => g.fieldKeys.includes(f.key))), ...fields];
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
-  const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
+  const waiting = (key: string) => { const field = fields.find(f => f.key === key); return !!field && isMissing(field, values[key]); };
+  const shownProblem = (key: string) => (problems[key] && (attempted || !waiting(key)) ? problems[key] : undefined);
   // Its answers go to a review of what changes, where "not sure" and blank are the same thing.
   const blankIsFine = !!sheet && (area || request.captureKey === 'INVENTORY_ITEM_COMPLETE_DETAILS');
   const control = (field: CaptureField, place: { first?: boolean; compact?: boolean; listed?: boolean } = {}) => {
@@ -602,7 +605,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
         {attempted && nothing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in at least one detail to continue.</Text> : null}
         {attempted && missing ? (
           <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>
-            {Object.values(problems).some(p => p === 'Required.') ? 'Fill in the marked details to continue.' : 'Fix the marked details to continue.'}
+            {Object.keys(problems).some(key => problems[key] && waiting(key)) ? 'Fill in the marked details to continue.' : 'Fix the marked details to continue.'}
           </Text>
         ) : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />

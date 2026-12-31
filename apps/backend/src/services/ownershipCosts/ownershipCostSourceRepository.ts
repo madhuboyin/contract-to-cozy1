@@ -18,6 +18,7 @@ type DbClient = Pick<
   | 'projectRecord'
   | 'homeReserveFund'
 > & {
+  property?: Pick<typeof prisma.property, 'findUnique'>;
   homeCapitalTimelineAnalysis?: typeof prisma.homeCapitalTimelineAnalysis;
 };
 
@@ -115,6 +116,7 @@ export async function loadOwnershipCostSourceBundle(
     projects,
     reserve,
     capitalTimeline,
+    home,
   ] = await Promise.all([
     db.propertyTaxBillRecord.findMany({
       where: { propertyId, status: 'ACTIVE', supersededById: null },
@@ -254,6 +256,9 @@ export async function loadOwnershipCostSourceBundle(
           },
         },
       })
+      : Promise.resolve(null),
+    db.property?.findUnique
+      ? db.property.findUnique({ where: { id: propertyId }, select: { noHoaConfirmedAt: true } })
       : Promise.resolve(null),
   ]);
 
@@ -513,6 +518,21 @@ export async function loadOwnershipCostSourceBundle(
       freshnessStatus: freshness(hoa.updatedAt, asOf),
       missingDependencies: hoa.duesAmountCents == null ? ['HOA dues amount'] : [],
       dedupeKey: `HOA:${hoa.id}`,
+    });
+  } else if (home?.noHoaConfirmedAt && !bundle.hoa.length) {
+    bundle.hoa.push({
+      sourceDomain: 'HOA',
+      sourceEntityType: 'Property',
+      sourceEntityId: propertyId,
+      sourceUpdatedAt: home.noHoaConfirmedAt,
+      category: 'HOA',
+      amountCents: null,
+      recurrence: 'IRREGULAR',
+      applicability: 'NOT_APPLICABLE',
+      evidenceStatus: 'HOMEOWNER_REPORTED',
+      verificationStatus: 'UNVERIFIED',
+      freshnessStatus: 'CURRENT',
+      dedupeKey: `HOA:NONE:${propertyId}`,
     });
   }
 

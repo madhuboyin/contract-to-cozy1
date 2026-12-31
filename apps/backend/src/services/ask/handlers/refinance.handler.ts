@@ -788,41 +788,34 @@ async function refinanceAnalysisWithMonitorsResult(userId: string, propertyId: s
   return { ...result, blocks };
 }
 
-// IW-PRES-016 (FRD v1.87): the hypothetical rate and term next to the canonical comparison it was run against, as a
-// two-option strip. Each option reads only its own source: the current option reads the canonical evaluation
-// (`current`), never the hypothetical, and the scenario option reads only the recalculation (`scenario`), so the
-// unchanged comparison stays exactly what the property reports. No badge, amount or leading mark: the two are
-// different questions (the market benchmark against a rate the homeowner picked), not a ranking.
+// IW-PRES-016 (FRD v1.87, reworked v1.683): the loan as it is next to the loan being tried, on the same three figures. The first option was the comparison
+// with the 30-year market benchmark, which read as "your loan" and was neither of the two loans in question. No badge or lead: not a ranking.
 export function refinanceScenarioComparison(
-  current: { currentRatePct: number; marketRatePct: number; monthlySavings: number; lifetimeSavings: number; breakEvenMonths: number | null },
-  scenario: { monthlySavings: number; lifetimeSavings: number; closingCostUsd: number; breakEvenMonths: number | null },
+  current: { currentRatePct: number },
+  scenario: Pick<RefinanceScenarioNumbers, 'monthlySavings' | 'lifetimeSavings' | 'closingCostUsd' | 'breakEvenMonths' | 'newMonthlyPayment' | 'currentMonthlyPayment' | 'totalInterestNewLoan' | 'totalInterestRemainingCurrent'>,
   targetRatePct: number,
   termLabel: string,
 ): Extract<AskPresentationBlock, { type: 'COMPARISON' }> {
-  const breakEven = (months: number | null) => (months == null ? 'Not reached' : `${months} months`);
   const attribute = (label: string, value: string) => ({ label, value, tone: 'DEFAULT' as const });
   return {
-    type: 'COMPARISON', id: 'refinance-scenario-table', title: 'Illustrative scenario vs. your current loan',
-    description: 'A hypothetical revision, not a lender quote or a saved plan. Your recorded mortgage facts are not changed by asking this, and the current comparison was not recalculated or saved.',
+    type: 'COMPARISON', id: 'refinance-scenario-table', title: 'Your loan now and the new loan',
+    description: 'An illustration, not a lender quote. Your recorded mortgage is not changed.',
     options: [{
-      id: 'current-comparison', label: 'Your current comparison (unchanged)', summary: 'The comparison this scenario was run against',
+      id: 'current-comparison', label: 'Your loan now', summary: 'If you keep it as it is',
       attributes: [
-        attribute('Your recorded mortgage rate', `${current.currentRatePct.toFixed(3)}%`),
-        attribute('Market benchmark rate', `${current.marketRatePct.toFixed(3)}%`),
-        attribute('Modeled monthly savings', money(current.monthlySavings)),
-        attribute('Modeled lifetime savings', money(current.lifetimeSavings)),
-        attribute('Estimated break-even', breakEven(current.breakEvenMonths)),
+        attribute('Interest rate', ratePct(current.currentRatePct)),
+        attribute('Monthly principal and interest', money(scenario.currentMonthlyPayment)),
+        attribute('Interest still to pay', money(scenario.totalInterestRemainingCurrent)),
       ],
       actions: [],
     }, {
-      id: 'illustrative-scenario', label: 'Illustrative scenario', summary: `A hypothetical ${termLabel} loan at ${targetRatePct.toFixed(3)}%`,
+      id: 'illustrative-scenario', label: 'New loan', summary: `${termWords(termLabel)} at ${ratePct(targetRatePct)}`,
       attributes: [
-        attribute('Illustrative target rate', `${targetRatePct.toFixed(3)}%`),
-        attribute('Illustrative target term', termLabel),
-        attribute('Modeled monthly savings', money(scenario.monthlySavings)),
-        attribute('Modeled lifetime savings', money(scenario.lifetimeSavings)),
-        attribute('Modeled closing costs', money(scenario.closingCostUsd)),
-        attribute('Estimated break-even', breakEven(scenario.breakEvenMonths)),
+        attribute('Interest rate', ratePct(targetRatePct)),
+        attribute('Monthly principal and interest', money(scenario.newMonthlyPayment)),
+        attribute('Interest still to pay', money(scenario.totalInterestNewLoan)),
+        attribute('Closing costs', money(scenario.closingCostUsd)),
+        attribute('Overall, after closing costs', scenario.lifetimeSavings >= 0 ? `${money(scenario.lifetimeSavings)} less` : `${money(Math.abs(scenario.lifetimeSavings))} more`),
       ],
       actions: [],
     }],
@@ -839,16 +832,29 @@ type RefinanceScenarioNumbers = {
   totalInterestRemainingCurrent: number; payoffDeltaMonths: number; recommendationExplanation: string; objective: string; recommendedTerm: string;
 };
 
-export function refinanceScenarioTradeoff(s: Pick<RefinanceScenarioNumbers, 'monthlySavings' | 'lifetimeSavings' | 'closingCostUsd' | 'breakEvenMonths'>, targetRatePct: number, termLabel: string): { title: string; lead: string } {
+/** "15-year" as a length of time, and a rate without the zeros a lender would not say. */
+const termWords = (termLabel: string) => termLabel.replace(/-year$/, ' years');
+const ratePct = (rate: number) => `${Number(rate.toFixed(3))}%`;
+const span = (months: number) => {
+  const years = Math.floor(months / 12); const rest = months % 12;
+  return [years ? `${years} year${years === 1 ? '' : 's'}` : null, rest ? `${rest} month${rest === 1 ? '' : 's'}` : null].filter(Boolean).join(' and ') || '0 months';
+};
+
+/** The headline answers what they said matters most, and always says what happens to the payment. */
+export function refinanceScenarioTradeoff(
+  s: Pick<RefinanceScenarioNumbers, 'monthlySavings' | 'lifetimeSavings' | 'closingCostUsd' | 'breakEvenMonths'> & Partial<Pick<RefinanceScenarioNumbers, 'objective' | 'payoffDeltaMonths'>>, targetRatePct: number, termLabel: string,
+): { title: string; lead: string } {
   const payment = s.monthlySavings > 0
     ? `lowers your modeled payment by ${money(s.monthlySavings)} a month`
     : s.monthlySavings < 0 ? `raises your modeled payment by ${money(Math.abs(s.monthlySavings))} a month` : 'leaves your modeled payment about the same';
-  const recover = s.breakEvenMonths == null
-    ? 'does not recover them within the modeled period'
-    : `recovers them in about ${s.breakEvenMonths} month${s.breakEvenMonths === 1 ? '' : 's'}`;
+  const recover = s.monthlySavings <= 0
+    ? 'has no lower payment to earn them back'
+    : s.breakEvenMonths == null ? 'does not recover them within the modeled period' : `recovers them in about ${span(s.breakEvenMonths)}`;
   const lifetime = s.lifetimeSavings >= 0 ? `${money(s.lifetimeSavings)} less` : `${money(Math.abs(s.lifetimeSavings))} more`;
+  const goal = s.objective === 'FASTER_PAYOFF' && s.payoffDeltaMonths ? `pays off your loan ${span(Math.abs(s.payoffDeltaMonths))} ${s.payoffDeltaMonths < 0 ? 'sooner' : 'later'}`
+    : s.objective === 'LOWER_TOTAL_COST' ? `costs ${lifetime} overall` : null;
   return {
-    title: `At ${targetRatePct.toFixed(3)}% for ${termLabel}, this scenario ${payment}`,
+    title: `At ${ratePct(targetRatePct)} for ${termWords(termLabel)}, this scenario ${goal ? `${goal} and ` : ''}${payment}`,
     lead: `It costs about ${money(s.closingCostUsd)} up front and ${recover}. Over the life of the loan the model shows ${lifetime} in interest after those costs.`,
   };
 }
@@ -877,7 +883,8 @@ export function refinanceScenarioAnswer(input: {
       bullets: [
         { label: 'Monthly payment', body: scenario.monthlySavings > 0 ? `${money(scenario.monthlySavings)} lower per month` : scenario.monthlySavings < 0 ? `${money(Math.abs(scenario.monthlySavings))} higher per month` : 'About the same' },
         { label: 'Up-front costs', body: `${money(scenario.closingCostUsd)} estimated cash at closing` },
-        { label: 'Break-even', body: scenario.breakEvenMonths == null ? 'Not reached in the modeled period' : `About ${scenario.breakEvenMonths} months` },
+        { label: 'Monthly payment break-even', body: scenario.monthlySavings <= 0 ? 'None: the payment doesn’t go down' : scenario.breakEvenMonths == null ? 'Not reached in the modeled period' : `About ${span(scenario.breakEvenMonths)}` },
+        { label: 'Payoff', body: scenario.payoffDeltaMonths === 0 ? 'Same time as now' : `${span(Math.abs(scenario.payoffDeltaMonths))} ${scenario.payoffDeltaMonths < 0 ? 'sooner' : 'later'} than now` },
         { label: 'Lifetime interest', body: scenario.lifetimeSavings >= 0 ? `${money(scenario.lifetimeSavings)} less after costs` : `${money(Math.abs(scenario.lifetimeSavings))} more after costs` },
       ],
       tone: 'DEFAULT',
@@ -892,10 +899,10 @@ export function refinanceScenarioAnswer(input: {
       columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Scenario' }, { key: 'context', label: 'What it means' }],
       rows: [
         { id: 'new-payment', values: { metric: 'New principal and interest', value: money(scenario.newMonthlyPayment), context: `Current estimate: ${money(scenario.currentMonthlyPayment)}` } },
-        { id: 'estimated-apr', values: { metric: 'Modeled APR', value: `${scenario.estimatedAprPct.toFixed(3)}%`, context: 'Includes modeled net upfront costs' } },
+        { id: 'estimated-apr', values: { metric: 'Modeled APR', value: ratePct(scenario.estimatedAprPct), context: 'Includes modeled net upfront costs' } },
         { id: 'cash-to-close', values: { metric: 'Estimated cash to close', value: money(scenario.cashToCloseUsd), context: 'Planning estimate, not a lender disclosure' } },
         { id: 'interest', values: { metric: 'Estimated total interest', value: money(scenario.totalInterestNewLoan), context: `Current remaining estimate: ${money(scenario.totalInterestRemainingCurrent)}` } },
-        { id: 'payoff', values: { metric: 'Payoff timing change', value: `${Math.abs(scenario.payoffDeltaMonths)} months ${scenario.payoffDeltaMonths <= 0 ? 'sooner' : 'later'}`, context: 'Compared with your current remaining term' } },
+        { id: 'payoff', values: { metric: 'Payoff timing change', value: scenario.payoffDeltaMonths === 0 ? 'No change' : `${span(Math.abs(scenario.payoffDeltaMonths))} ${scenario.payoffDeltaMonths < 0 ? 'sooner' : 'later'}`, context: 'Compared with your current remaining term' } },
         { id: 'objective', values: { metric: 'Planning objective', value: scenario.objective.replace(/_/g, ' ').toLowerCase(), context: `Recommended term: ${scenario.recommendedTerm.replace(/_/g, ' ').toLowerCase()}` } },
       ], actions: [],
     }, {
@@ -934,15 +941,15 @@ export function refinanceCanonicalAnswer(input: {
   const missedWindow = refinanceMissedWindowBlock(result.missedOpportunitySummary);
   const favorable = result.radarState === 'OPEN';
   const rows = [
-    { id: 'current-rate', values: { metric: 'Your recorded mortgage rate', value: `${result.currentRatePct.toFixed(3)}%`, meaning: 'Existing loan note rate' } },
-    { id: 'market-rate', values: { metric: 'Market benchmark rate', value: `${result.marketRatePct.toFixed(3)}%`, meaning: `National 30-year benchmark as of ${marketSnapshot.date}` } },
-    { id: 'target-rate', values: { metric: 'Modeled target scenario rate', value: `${result.marketRatePct.toFixed(3)}%`, meaning: 'Illustrative target set to the latest benchmark—not a lender quote' } },
-    { id: 'rate-gap', values: { metric: 'Rate difference', value: `${result.rateGapPct.toFixed(3)} percentage points`, meaning: result.rateGapPct > 0 ? 'Existing rate is higher' : 'Existing rate is not higher' } },
-    ...(result.triggerRatePct == null ? [] : [{ id: 'trigger-rate', values: { metric: 'Radar review threshold', value: `${result.triggerRatePct.toFixed(3)}% or lower`, meaning: result.triggerRateExplanation } }]),
+    { id: 'current-rate', values: { metric: 'Your recorded mortgage rate', value: ratePct(result.currentRatePct), meaning: 'Existing loan note rate' } },
+    { id: 'market-rate', values: { metric: 'Market benchmark rate', value: ratePct(result.marketRatePct), meaning: `National 30-year benchmark as of ${marketSnapshot.date}` } },
+    { id: 'target-rate', values: { metric: 'Modeled target scenario rate', value: ratePct(result.marketRatePct), meaning: 'Illustrative target set to the latest benchmark—not a lender quote' } },
+    { id: 'rate-gap', values: { metric: 'Rate difference', value: `${Number(result.rateGapPct.toFixed(3))} percentage points`, meaning: result.rateGapPct > 0 ? 'Existing rate is higher' : 'Existing rate is not higher' } },
+    ...(result.triggerRatePct == null ? [] : [{ id: 'trigger-rate', values: { metric: 'Radar review threshold', value: `${ratePct(result.triggerRatePct)} or lower`, meaning: result.triggerRateExplanation } }]),
     { id: 'monthly-savings', values: { metric: 'Modeled monthly savings', value: money(result.monthlySavings), meaning: 'Principal-and-interest estimate' } },
     { id: 'lifetime-savings', values: { metric: 'Modeled lifetime savings', value: money(result.lifetimeSavings), meaning: 'Interest difference after modeled closing costs' } },
     { id: 'closing-cost', values: { metric: 'Modeled closing costs', value: money(result.closingCostAssumptionUsd), meaning: 'Planning assumption' } },
-    { id: 'break-even', values: { metric: 'Estimated break-even', value: result.breakEvenMonths == null ? 'Not reached' : `${result.breakEvenMonths} months`, meaning: 'Time to recover modeled costs' } },
+    { id: 'break-even', values: { metric: 'Monthly payment break-even', value: result.breakEvenMonths == null ? 'Not reached' : `${result.breakEvenMonths} months`, meaning: result.breakEvenMonths == null ? 'The payment would not go down enough to earn back the closing costs' : 'Time for the lower payment to earn back the closing costs' } },
     { id: 'confidence', values: { metric: 'Opportunity confidence', value: result.confidenceLevel ?? 'Not qualified', meaning: 'Based on modeled savings and break-even' } },
   ];
   return {

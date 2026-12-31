@@ -45,6 +45,7 @@ const incidents = () => [
 function install({ withAssociation = true } = {}) {
   queries = [];
   prismaModule.prisma = {
+    property: { findUnique: async () => ({ noHoaConfirmedAt: null }) },
     hoaAssociation: { findFirst: async (query) => { queries.push(['association', query]); return withAssociation ? association() : null; } },
     hoaApprovalRecord: { findMany: async (query) => { queries.push(['approvals', query]); return withAssociation ? approvals() : []; } },
     incident: { findMany: async (query) => { queries.push(['incidents', query]); return withAssociation ? incidents() : []; } },

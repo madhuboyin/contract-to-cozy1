@@ -197,7 +197,7 @@ test('the page moves to the first detail that needs attention: typing starts in 
     await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
     const focused = () => at.mock.calls.filter(call => call[1] === 'focus').map(call => call[0]);
     expect(typing).toHaveBeenCalledTimes(1);
-    expect(said).toHaveBeenCalledWith('Required.', { queue: true });
+    expect(said).toHaveBeenCalledWith('Fill this in.', { queue: true });
     expect(focused()).toHaveLength(0);
     expect(screen.getAllByTestId('field-problem-mark')).toHaveLength(2);
     expect(onAct).not.toHaveBeenCalled();
@@ -482,7 +482,7 @@ test('a review is the last step, and what can be corrected is corrected together
   expect(screen.getByText('Nothing has changed yet.')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Cost'), '');
   await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
-  expect(screen.getByText('Required.')).toBeTruthy();
+  expect(screen.getByText('Fill this in.')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Cost'), '35');
   await fireEvent.changeText(screen.getByLabelText('Method'), 'Repaired');
   await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
@@ -532,4 +532,25 @@ test('an end date is held to the day after the start, in its own words, and clea
   expect(firstEndDay('expiryDate', () => '2026-12-31')).toBe('2027-01-01');
   expect(firstEndDay('expiryDate', () => undefined)).toBeUndefined();
   expect(firstEndDay('startDate', () => '2026-12-31')).toBeUndefined();
+});
+
+test('a detail left empty says what to do about it, and an amount may be typed the way it is written', async () => {
+  const { fieldProblem, isMissing } = require('../ask/capture');
+  const field = (label: string, inputSchema: unknown) => ({ key: 'k', label, required: true, inputSchema });
+  const amount = field('Amount ($)', { type: 'NUMBER', min: 0.01, max: 1000000 });
+  expect(fieldProblem(amount, '', false)).toBe('Enter an amount.');
+  expect(fieldProblem(amount, '$1,199.50', false)).toBeNull();
+  expect(isMissing(amount, '')).toBe(true);
+  expect(isMissing(amount, 'abc')).toBe(false);
+  expect(fieldProblem(field('Category', { type: 'SINGLE_SELECT', options: [] }), undefined, false)).toBe('Choose an answer.');
+  expect(fieldProblem(field('Date paid', { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'] }), { precision: 'EXACT_DATE', value: '' }, false)).toBe('Choose a date.');
+});
+
+test('a description has the full width and grows; a short name stays on its label’s line', async () => {
+  const { TextRow, RowName } = require('../ask/FormRows');
+  const { LIGHT } = require('../ui/theme');
+  const theme = LIGHT ?? require('../ui/theme').light;
+  await render(<TextRow theme={theme} first short name={<RowName theme={theme} label="What it was for" />} label="What it was for" value="New fence" onChange={() => {}} multiline grows maxLength={300} />);
+  expect(screen.getByLabelText('What it was for').props.multiline).toBe(true);
+  expect(screen.queryByText('9 / 300')).toBeNull();
 });

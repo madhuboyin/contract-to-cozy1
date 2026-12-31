@@ -1,6 +1,8 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { HOA_COMMAND_ACTION_IDS, HOA_COMMAND_MESSAGES, HOA_PROPERTY_ENTITY_TYPE } from '../support/hoaComplianceCommand';
+import { hoaComplianceService } from '../../hoaCompliance.service';
 import { parseTargetDate } from '../support/targetDate';
 import { HouseholdRole } from '@prisma/client';
 import { type AskCaptureRequest, type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
@@ -26,7 +28,7 @@ import { OWNERSHIP_COST_ACTION_IDS, OWNERSHIP_COST_COMMAND_MESSAGE } from '../su
 import { EXPENSE_ACTION_IDS, EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY, EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '../support/expenseCommand';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { SAVINGS_COMMAND_ACTION_IDS as RECURRING_ACTION_IDS, SAVINGS_COMMAND_MESSAGES as RECURRING_MESSAGES, RECURRING_ROW_ACTION_LABELS, SAVINGS_BENEFITS_SCAN_ENTITY_ID, SAVINGS_BENEFITS_SCAN_ENTITY_TYPE, recurringRowActionKinds } from '../support/savingsBenefitCommand';
-import { SAVINGS_RECURRING_ALL, SAVINGS_RECURRING_CATEGORIES, SAVINGS_RECURRING_CATEGORY_ENTITY_TYPE, formatPlanAmount, savingsRecurringRow, type SavingsRecurringCategory } from '../support/savingsRecurringSetup';
+import { SAVINGS_RECURRING_ALL, SAVINGS_RECURRING_CATEGORIES, SAVINGS_RECURRING_LABELS, SAVINGS_RECURRING_CATEGORY_ENTITY_TYPE, formatPlanAmount, savingsRecurringRow, type SavingsRecurringCategory } from '../support/savingsRecurringSetup';
 
 const homeSavingsService = new HomeSavingsService();
 
@@ -75,7 +77,8 @@ export function savingsRelatedItems(related: readonly SavingsRelatedPointer[]) {
       id: `related-${item.domain}`,
       title: domain.title,
       description: item.summary,
-      meta: ['Review this estimate separately before deciding'],
+      // What a gap could cost is not money that can be saved, and is not counted as a saving.
+      meta: [item.domain === 'COVERAGE' ? 'A possible cost, not a saving' : 'Review this estimate separately before deciding'],
       status: 'RELATED',
       href: null,
       actions: [{
@@ -107,7 +110,7 @@ export function savingsLifecycleSections(input: {
     section('benefits', 'Benefits and rebates to review', input.benefits),
     section('in-progress', 'Already in progress', input.inProgress),
     section('realized', 'Recorded realized savings', input.realized),
-    section('related', 'Related savings decisions', input.related),
+    section('related', 'Other money decisions to review', input.related),
   ].filter((entry) => entry.count > 0);
 }
 
@@ -123,6 +126,26 @@ export function savingsEmptyCategories(input: { recurring: number; benefits: num
 export const savingsEmptyCategoriesSentence = (empty: readonly string[]) => (empty.length
   ? `Nothing is recorded yet for ${empty.length === 1 ? empty[0] : `${empty.slice(0, -1).join(', ')} or ${empty[empty.length - 1]}`}.`
   : null);
+
+/**
+ * The savings answer in one line and what to do about it. A plan with no price, or none at all, is named, because until it is there nothing can be found for it.
+ * Only a home whose costs were compared is told that no saving was found.
+ */
+export function savingsAnswerLines(input: { categories: ReadonlyArray<{ category: { key: string }; account?: { monthlyAmount?: number | null } | null }>; best: number; available: number; analyzed: boolean }): { headline: string; supportLine: string } {
+  const byKey = new Map(input.categories.map((entry) => [entry.category.key, entry]));
+  const waiting = SAVINGS_RECURRING_CATEGORIES.filter((key) => byKey.get(key)?.account?.monthlyAmount == null).map((key) => SAVINGS_RECURRING_LABELS[key]);
+  const total = SAVINGS_RECURRING_CATEGORIES.length; const ready = total - waiting.length;
+  const names = waiting.map((name) => name.toLowerCase());
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  const needed = waiting.length ? `Add what you pay for ${list} to check ${waiting.length === 1 ? 'it' : 'them'} too.` : '';
+  if (input.best > 0) return { headline: `You could save about ${money(input.best)} a year`, supportLine: `That is the best single estimate, not a total.${needed ? ` ${needed}` : ''}` };
+  if (input.available > 0) return { headline: `${input.available} ${input.available === 1 ? 'way' : 'ways'} to save ${input.available === 1 ? 'is' : 'are'} ready to review`, supportLine: needed || 'Each one is an estimate to check before you decide.' };
+  if (!ready) return { headline: 'Add a bill to start finding savings', supportLine: `None of your ${total} recurring costs can be compared yet. ${needed.replace(' too.', '.')}` };
+  const compared = `${ready} of your ${total} recurring costs ${ready === 1 ? 'has' : 'have'} a price to compare`;
+  return input.analyzed
+    ? { headline: 'No savings found so far', supportLine: `${compared}.${needed ? ` ${needed}` : ''}` }
+    : { headline: 'Your costs haven’t been compared yet', supportLine: `${compared}. Check for savings below.` };
+}
 
 /** The numbers the answer is about, as tiles above the detail. Only tiles with data are shown, and fewer than two is not a row. */
 export function savingsHeadlineMetrics(input: { potentialAnnualSavings: number; availableCount: number; inProgressCount: number; realizedCount: number }): AskPresentationBlock | null {
@@ -158,7 +181,11 @@ export function savingsRecurringSetupBlock(
   const items = keys.map((key: SavingsRecurringCategory) => {
     const { hasPlan, fromRecord, ...row } = savingsRecurringRow(key, byKey.get(key) ?? null, { money: formatPlanAmount, date: (value) => humanDate(new Date(value)) ?? null });
     // A plan that lives on a linked policy or warranty record is read from there, so the row offers no edit that would change nothing.
-    if (fromRecord) return row;
+    if (fromRecord) {
+      return row.status === 'PRICE_NEEDED' && key === 'HOME_WARRANTY' ? { ...row, actions: [{
+        id: 'savings-open-warranties', label: 'Open my warranties', message: 'Show my warranties', operationId: 'WARRANTY_LOOKUP' as const, interactionType: 'CONVERSATION_CONTINUE' as const, style: 'SECONDARY' as const,
+      }] } : row;
+    }
     return {
       ...row, entityType: SAVINGS_RECURRING_CATEGORY_ENTITY_TYPE,
       actions: [{
@@ -378,6 +405,7 @@ async function savingsOpportunitiesResult(userId: string, propertyId: string, me
         : hasAnyResult
           ? 'Estimates are planning signals. Realized value counts only after a saving or benefit is recorded as received.'
           : `${savingsEmptyCategoriesSentence(emptyCategories) ?? 'Nothing is recorded yet.'} That is not the same as zero savings.`,
+    ...(utilityFocus || realizedFocus || paybackFocus || !canChangeSavings ? {} : savingsAnswerLines({ categories: homeSavings.categories as any, best: homeSavings.potentialAnnualSavings, available: availableCount, analyzed: Boolean(homeSavings.propertyContextVersion) })),
     tone: (utilityFocus ? availableCount > 0 : homeSavings.potentialAnnualSavings > 0 || availableCount > 0) ? 'POSITIVE' : 'DEFAULT',
     // Scanning for benefits is the primary owner's step; the answer offers it for the savings picture, not for a results-only question (realized, payback).
     actions: canChangeSavings && !realizedFocus && !paybackFocus ? [benefitsScanAction(benefits.summary.lastScanAt != null)] : [],
@@ -505,7 +533,7 @@ function withOwnershipCollections(result: AskOperationResult): AskOperationResul
 const MISSING_COST_HINTS: Partial<Record<OwnershipCostCategory, string>> = {
   PROPERTY_TAX: 'Add your latest property tax bill or assessment to include annual taxes.',
   INSURANCE: 'Link your homeowners policy or annual premium to include coverage costs.',
-  HOA: 'Record your monthly or quarterly HOA fee, or confirm no HOA applies.',
+  HOA: 'Add your HOA dues, or say this home has no HOA.',
   UTILITIES: 'Add recent electric, gas, water, or internet bills to track utility spend.',
   RECURRING_HOME_SERVICE: 'Track regular lawn, pest, pool, or cleaning service plans.',
   ROUTINE_MAINTENANCE: 'Complete or schedule maintenance tasks to include routine upkeep costs.',
@@ -527,6 +555,15 @@ export function ownershipCostLines(input: { monthly: string; annual: string; ann
   const year = `That’s ${input.annual} a year in ${input.cash ? 'cash spending' : 'running costs'}${basis}.`;
   const full = missing.length ? `${year} Not counted: ${names(missing)}.` : year;
   return { headline, supportLine: full.length <= 240 ? full : `${year} ${missing.length} costs are not counted.` };
+}
+
+/** The biggest cost, said as the biggest of what is recorded: "100% of costs" with five missing is not a finding about the home. */
+export function largestCostLines(included: ReadonlyArray<{ label: string; monthlyAmountCents: number | null }>, missing: readonly string[]): { headline?: string; supportLine?: string } {
+  const [top] = included;
+  if (top?.monthlyAmountCents == null) return {};
+  const amount = `about ${money(top.monthlyAmountCents / 100)} a month`;
+  const rest = missing.length ? `${missing.length} other ${missing.length === 1 ? 'cost isn’t' : 'costs aren’t'} recorded yet, so this could change.` : 'Every cost that applies to this home is recorded.';
+  return { headline: included.length === 1 ? `${top.label} is the only cost recorded so far, ${amount}` : `${top.label} is the largest of the ${included.length} costs you’ve recorded, ${amount}`, supportLine: rest };
 }
 
 const categoryReview: Record<OwnershipCostCategory, { label: string; operationId: AskOperationId; message: string }> = {
@@ -556,7 +593,11 @@ const ownershipCommandAction = (id: string, label: string, entityId: string, sty
 });
 
 /** The label of the Add action a category's correction offers, in the words Desktop's expense page uses. */
-const EXPENSE_ADD_LABELS: Record<string, string> = { UTILITIES: 'Add a utility expense', HOA: 'Add an HOA fee', PROPERTY_TAX: 'Add a property tax payment', KNOWN_REPAIR: 'Add a repair expense' };
+const EXPENSE_ADD_LABELS: Record<string, string> = { UTILITIES: 'Add a utility expense', PROPERTY_TAX: 'Add a property tax payment', KNOWN_REPAIR: 'Add a repair expense' };
+const hoaMissingActions = (propertyId: string, hasHoa: boolean) => (hasHoa ? ['ASSOCIATION'] as const : ['ASSOCIATION', 'NONE'] as const).map((kind) => ({
+  id: HOA_COMMAND_ACTION_IDS[kind], label: kind === 'NONE' ? 'I don’t have an HOA' : 'Add HOA dues', interactionType: 'MUTATE_RECORD' as const, message: HOA_COMMAND_MESSAGES[kind],
+  operationId: 'HOA_COMPLIANCE_COMMAND' as const, entityType: HOA_PROPERTY_ENTITY_TYPE, entityId: propertyId, style: kind === 'NONE' ? 'SECONDARY' as const : 'PRIMARY' as const,
+}));
 /** Asking for the expenses themselves, or to record one, rather than for the cost totals. */
 const expenseFocusPattern = /\b(?:my|our|recent|recorded)\s+expenses\b|\bexpenses?\s+(?:list|log|history|tracker)\b|\b(?:add|record|log|enter)\s+(?:an?|my|another)\s+(?:new\s+)?expense\b/i;
 
@@ -589,7 +630,7 @@ export function ownershipExpensesBlock(expenses: { rows: readonly OwnExpenseRow[
     type: 'GROUPED_LIST', id: 'ownership-cost-expenses', title: 'Expenses you recorded',
     description: expenses.rows.length
       ? `${expenses.total > expenses.rows.length ? `The newest ${expenses.rows.length} of ${expenses.total}. ` : ''}Utility, HOA, property-tax, repair and project expenses feed the totals above; expenses other household members recorded count too but are not listed here.`
-      : 'You have not recorded an expense for this home. Utility, HOA, property-tax, repair and project expenses feed the totals above.',
+      : 'None recorded yet. A bill, repair or tax payment you add here also counts in your ownership costs.',
     filters: [], sections: [{ id: 'recorded-expenses', title: 'Expenses', count: expenses.total, items }],
     // A list's own action is a workflow start; the row actions below are record changes.
     actions: canChange ? [{ ...ownershipCommandAction(EXPENSE_ACTION_IDS.ADD, 'Add an expense', '', 'PRIMARY'), interactionType: 'START_WORKFLOW' as const }] : [],
@@ -911,7 +952,10 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
       ? `${largestCategory.label} is the largest recorded category at about ${money(largestCategory.monthlyAmountCents / 100)} per month`
       : `This home’s recorded ownership costs are about ${monthly} per month`,
     body: `${annual} per year is included in ${lensLabel}.${categoryFocus && largestCategory ? ` ${largestCategory.label} represents ${costs.snapshot.annualTotalCents > 0 ? Math.round(((largestCategory.amountCents ?? 0) / costs.snapshot.annualTotalCents) * 100) : 0}% of that recorded total.` : ''} ${money(costs.evidenceSummary.confirmedAnnualCents / 100)} is supported by confirmed or observed records and ${money(costs.evidenceSummary.estimatedAnnualCents / 100)} is estimated. ${missing.length ? `${missing.length} included categor${missing.length === 1 ? 'y is' : 'ies are'} still missing and not counted as zero.` : 'No included category is currently marked missing.'}`,
-    ...(expenseFocus || categoryFocus ? {} : ownershipCostLines({
+    ...(expenseFocus ? {
+      headline: `Recurring costs from your home records: about ${monthly} a month`,
+      supportLine: `That’s ${annual} a year. These come from your policies, loan and other records, and may include expenses you recorded.`,
+    } : categoryFocus ? largestCostLines(included, missing.map((category) => category.label)) : ownershipCostLines({
       monthly, annual, annualCents: costs.snapshot.annualTotalCents, confirmedCents: costs.evidenceSummary.confirmedAnnualCents, estimatedCents: costs.evidenceSummary.estimatedAnnualCents,
       included: included.map((category) => category.label), missing: missing.map((category) => category.label), cash: lens === 'CASH_OUTFLOW',
     })),
@@ -948,6 +992,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
     tone: 'DEFAULT', actions: [],
   }, ...(expenseBlock ? [expenseBlock] : []), ownershipSummary, categoriesTable] : [ownershipSummary, categoriesTable];
 
+  const hasHoa = canChange && missing.some((category) => category.category === 'HOA') ? Boolean(await hoaComplianceService.getAssociation(propertyId).catch(() => null)) : false;
   if (missing.length) {
     blocks.push({
       type: 'GROUPED_LIST', id: 'ownership-cost-missing', title: expenseFocus ? 'Improve this estimate' : 'Information that could improve this total',
@@ -958,7 +1003,8 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
           id: category.category, entityType: 'OWNERSHIP_COST_CATEGORY', title: category.label,
           description: category.missingDependencies.length ? category.missingDependencies.join(' · ') : MISSING_COST_HINTS[category.category] ?? 'No usable current amount is recorded.',
           status: 'MISSING', meta: [],
-          actions: [{ id: `ownership-cost-review-${category.category.toLowerCase()}`, label: review.label, interactionType: 'CONVERSATION_CONTINUE', message: review.message, operationId: review.operationId, style: expenseFocus ? 'QUIET' : 'PRIMARY' },
+          // Dues repeat, so they are kept with the association; one payment recorded as an expense would count once.
+          actions: canChange && category.category === 'HOA' ? hoaMissingActions(propertyId, hasHoa) : [{ id: `ownership-cost-review-${category.category.toLowerCase()}`, label: review.label, interactionType: 'CONVERSATION_CONTINUE', message: review.message, operationId: review.operationId, style: expenseFocus ? 'QUIET' : 'PRIMARY' },
             // The correction for a category an expense feeds (FRD v1.467): record the expense here, in Ask, with that category already chosen.
             ...(canChange && EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category] ? [ownershipCommandAction(EXPENSE_ACTION_IDS.ADD, EXPENSE_ADD_LABELS[category.category], EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category]!, expenseFocus ? 'PRIMARY' : 'SECONDARY')] : [])],
         };

@@ -235,3 +235,11 @@ test('a plan that lives on a linked policy or warranty record is read from there
   assert.equal(insurance.meta[0], 'From your insurance policy record');
   assert.deepEqual(items.find((item) => item.title === 'Internet').actions.map((action) => action.label), ['Update plan'], 'an unlinked row is unchanged');
 });
+
+test('a linked warranty with no price says the price is what is missing, and opens the warranties', () => {
+  const block = savingsRecurringSetupBlock([{ category: { key: 'HOME_WARRANTY' }, status: 'NOT_SET_UP', account: { providerName: 'Choice', planName: 'Home warranty', amount: null, billingCadence: 'ANNUAL', renewalDate: null, canonicalSource: 'WARRANTY' }, topOpportunity: null }], { utilityFocus: false, canChange: true });
+  const row = block.sections[0].items.find((item) => item.title === 'Home warranty');
+  assert.equal(row.status, 'PRICE_NEEDED');
+  assert.match(row.description, /price isn’t on your warranty record yet/);
+  assert.deepEqual(row.actions.map((action) => action.operationId), ['WARRANTY_LOOKUP']);
+});

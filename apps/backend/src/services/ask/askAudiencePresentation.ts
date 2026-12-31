@@ -40,6 +40,8 @@ const ACTION_ROLE_FLOORS: Readonly<Record<string, HouseholdRole>> = Object.freez
     ['repair-replace-save-analysis', 'CONTRIBUTOR'], ['repair-replace-start-hvac-decision', 'CONTRIBUTOR'],
     // Recording, changing and deleting an expense are contributor writes (FRD v1.467).
     ...['ownership-cost-expense-add', 'ownership-cost-expense-edit', 'ownership-cost-expense-delete'].map((id): [string, HouseholdRole] => [id, 'CONTRIBUTOR']),
+    // HOA dues, and saying there is no HOA, from the missing-cost list (FRD v1.683).
+    ...['hoa-association', 'hoa-none'].map((id): [string, HouseholdRole] => [id, 'CONTRIBUTOR']),
     // Material state controls and the materials export are contributor writes, as the page's own routes (FRD v1.465).
     ...['material-spec-archive', 'material-spec-restore', 'material-spec-delete', 'material-spec-export'].map((id): [string, HouseholdRole] => [id, 'CONTRIBUTOR']),
   ],

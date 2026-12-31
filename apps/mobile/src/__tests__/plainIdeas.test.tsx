@@ -55,3 +55,10 @@ test('protecting the home is read in parts, and its rows do not all wear a shiel
   expect(parts.flatMap(p => p.prompts)).toHaveLength(ids.length);
   expect(new Set(ids.map(id => ideaIcon(id, 'Show my insurance', 'shield'))).size).toBe(ids.length);
 });
+
+test('reducing costs is read in parts, each row with its own picture', () => {
+  const ids = ['save-opportunities', 'save-costs', 'save-expenses', 'tool-mortgage-refinance-radar', 'tool-property-tax'];
+  const parts = partsOf({ id: 'SAVE', label: '', description: '', capabilityIds: ['b'], prompts: ids.map(id => idea(id, 'SAVE', id, id)) } as never);
+  expect(parts.map(p => [p.title, p.prompts.length])).toEqual([['Your home’s costs', 3], ['Bigger decisions', 2]]);
+  expect(new Set(ids.map(id => ideaIcon(id, 'cost', 'money'))).size).toBe(ids.length);
+});

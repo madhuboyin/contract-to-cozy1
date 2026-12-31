@@ -185,7 +185,10 @@ test('the answer offers the steps to a contributor and none to a viewer; ids are
   assert.deepEqual(viewer.blocks[0].actions, []);
   assert.deepEqual(rows(viewer)[0].actions, []);
   const empty = hoaComplianceFromView({ association: null, approvals: [], violations: [] }, 'prop-1', new Date(), true);
-  assert.deepEqual(empty.blocks[0].actions.map((a) => a.id), ['hoa-association']);
+  assert.deepEqual(empty.blocks[0].actions.map((a) => a.id), ['hoa-association', 'hoa-none']);
+  const none = hoaComplianceFromView({ association: null, approvals: [], violations: [], noHoaConfirmedAt: new Date() }, 'prop-1', new Date(), true);
+  assert.equal(none.blocks[0].title, 'You said this home has no HOA');
+  assert.deepEqual(none.blocks[0].actions.map((a) => a.id), ['hoa-association']);
   const applicable = (id, operationId) => isAskActionApplicable({
     action: { id, label: 'x', interactionType: 'MUTATE_RECORD', message: 'm', operationId, style: 'SECONDARY' }, operationId, propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true,
   });
@@ -195,4 +198,26 @@ test('the answer offers the steps to a contributor and none to a viewer; ids are
   const writing = source.split(/\nrouter\./).slice(1).filter((s) => /^(post|put|patch|delete)\(/.test(s));
   assert.equal(writing.length, 5);
   assert.deepEqual(writing.filter((s) => !s.includes("requireHouseholdRole('CONTRIBUTOR')")), []);
+});
+
+test('"I don\u2019t have an HOA" is reviewed, is refused when one is recorded, and takes dues off the missing list', async () => {
+  let restore = withData({ association: null });
+  try {
+    const review = await as('CONTRIBUTOR', M.NONE, launch('NONE', 'prop-1'));
+    assert.equal(review.status, 'NEEDS_CONFIRMATION');
+    assert.equal(review.confirmation.confirmLabel, 'This home has no HOA');
+    restore(); restore = withData();
+    assert.equal((await as('CONTRIBUTOR', M.NONE, launch('NONE', 'prop-1'))).reasonCode, 'HOA_RECORDED');
+  } finally { restore(); }
+
+  const { loadOwnershipCostSourceBundle } = require('../../src/services/ownershipCosts/ownershipCostSourceRepository.ts');
+  const db = (noHoaConfirmedAt, hoa = null) => new Proxy({ property: { findUnique: async () => ({ noHoaConfirmedAt }) }, hoaAssociation: { findUnique: async () => hoa } }, {
+    get: (target, name) => target[name] ?? { findMany: async () => [], findUnique: async () => null, findFirst: async () => null },
+  });
+  const now = new Date();
+  assert.deepEqual((await loadOwnershipCostSourceBundle('prop-1', now, db(null))).hoa, []);
+  const [said] = (await loadOwnershipCostSourceBundle('prop-1', now, db(now))).hoa;
+  assert.equal(said.applicability, 'NOT_APPLICABLE');
+  const dues = (await loadOwnershipCostSourceBundle('prop-1', now, db(now, { id: 'a', isActive: true, duesAmountCents: 25000, duesFrequency: 'MONTHLY', documentIds: [], updatedAt: now }))).hoa;
+  assert.deepEqual(dues.map((row) => row.amountCents), [25000], 'a recorded HOA wins over an old "no HOA"');
 });

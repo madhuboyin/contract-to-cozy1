@@ -285,11 +285,26 @@ export function approxDateProblem(date: { precision?: string; value?: string; ra
   }
 }
 
-/** Why this field's value cannot be sent, or null. A missing required value reads as "Required". */
+/** What to do about a required field left empty: a list of "Required." does not say what each one wants. */
+function missingAnswer(field: CaptureField): string {
+  const s = field.inputSchema;
+  if (s.type === 'APPROXIMATE_DATE') return 'Choose a date.';
+  if (s.type === 'TIME') return 'Enter a time.';
+  if (s.type === 'MONEY' || (NUMERIC.has(s.type) && (/\$/.test(field.label) || ('unit' in s && s.unit === 'USD')))) return 'Enter an amount.';
+  if (NUMERIC.has(s.type)) return 'Enter a number.';
+  if (s.type === 'SHORT_TEXT' || s.type === 'LONG_TEXT') return 'Fill this in.';
+  return SELECTS.has(s.type) ? 'Choose at least one.' : 'Choose an answer.';
+}
+
+/** Whether a field is only waiting for its first answer, rather than holding one that is wrong. */
+export const isMissing = (field: CaptureField, raw: unknown) => !!field.required && !(typeof raw === 'string' && raw.trim())
+  && !(isObject(raw) && str(raw.value) && !!raw.value.trim()) && wireValue(field, raw) === undefined;
+
+/** Why this field's value cannot be sent, or null. A missing required value says what to do. */
 export function fieldProblem(field: CaptureField, raw: unknown, allowNotSure: boolean): string | null {
   const s = field.inputSchema;
   if (raw === null) {
-    return allowNotSure || (s.type === 'BOOLEAN' && s.unknownLabel) ? null : field.required ? 'Required.' : null;
+    return allowNotSure || (s.type === 'BOOLEAN' && s.unknownLabel) ? null : field.required ? missingAnswer(field) : null;
   }
   if (NUMERIC.has(s.type) && str(raw) && raw.trim()) {
     const n = numberOf(raw);
@@ -303,19 +318,19 @@ export function fieldProblem(field: CaptureField, raw: unknown, allowNotSure: bo
   if ((s.type === 'SHORT_TEXT' || s.type === 'LONG_TEXT') && str(raw) && raw.trim().length > s.maxLength) return `Use at most ${s.maxLength} characters.`;
   if (s.type === 'TIME' && str(raw) && raw.trim() && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw.trim())) return 'Enter a 24-hour time such as 07:30.';
   if (s.type === 'APPROXIMATE_DATE' && isObject(raw)) {
-    if (raw.precision === 'UNKNOWN') return allowNotSure ? null : field.required ? 'Required.' : null;
+    if (raw.precision === 'UNKNOWN') return allowNotSure ? null : field.required ? missingAnswer(field) : null;
     const touched = str(raw.value) && raw.value.trim();
     if (touched || field.required) {
       const problem = approxDateProblem(raw as ApproximateDate);
-      if (problem) return touched ? problem : 'Required.';
+      if (problem) return touched ? problem : missingAnswer(field);
     }
   }
   if (SELECTS.has(s.type) && arr(raw)) {
     const max = (s as { maxItems?: number }).maxItems;
     if (max !== undefined && raw.length > max) return `Choose at most ${max}.`;
-    if (field.required && raw.length === 0) return 'Required.';
+    if (field.required && raw.length === 0) return missingAnswer(field);
   }
-  return field.required && wireValue(field, raw) === undefined ? 'Required.' : null;
+  return field.required && wireValue(field, raw) === undefined ? missingAnswer(field) : null;
 }
 
 /** The fields whose `when` matches the current answers (compared as the server compares them). */
@@ -392,7 +407,7 @@ export function needsSensitiveConsent(request: CaptureRequest): boolean {
 }
 
 export function saveLabelOf(request: CaptureRequest): string {
-  if (request.captureKey === 'REFINANCE_SCENARIO_INPUTS') return 'Run this scenario';
+  if (request.captureKey === 'REFINANCE_SCENARIO_INPUTS') return 'Compare with my loan';
   // The form itself comes next, not the review.
   if (request.captureKey === 'CAPTURE_WARRANTY_TARGET') return 'Continue';
   if (request.captureKey === 'REPAIR_REPLACE_WHAT_IF_INPUTS') return 'See the difference';

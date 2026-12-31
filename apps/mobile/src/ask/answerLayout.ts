@@ -74,7 +74,8 @@ export function tableShape(table: Of<'TABLE'>): TableShape {
   const yearly = amounts.length === 2 && amounts.some(c => /\bmonth/i.test(c.label)) ? amounts.find(c => /\b(?:annual|year)/i.test(c.label)) : undefined;
   const money = amounts.length === 1 ? amounts[0].key : yearly?.key ?? null;
   const share: Record<string, number> = {};
-  if (money && table.rows.length <= 12) {
+  // Rows that are different measures (a payment, a closing cost, a lifetime's interest) have nothing to compare: the largest would flatten the rest.
+  if (money && table.rows.length <= 12 && !/^(?:metric|fact)$/i.test(table.columns[0].label)) {
     const figures = table.rows.flatMap(r => { const v = r.values[money]?.trim() ?? ''; return /^\$[\d,]+(\.\d+)?$/.test(v) ? [[r.id, Number(v.replace(/[$,]/g, ''))] as const] : []; });
     const top = Math.max(0, ...figures.map(([, n]) => n));
     if (figures.length > 1 && top > 0) for (const [id, n] of figures) share[id] = n / top;

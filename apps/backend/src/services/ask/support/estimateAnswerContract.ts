@@ -22,6 +22,8 @@ const SETTLED = new Set(['ANSWERED', 'READY_WITH_LIMITATIONS', 'COMPLETED']);
 export function enforceEstimateAnswerContract(result: AskOperationResult, operationId: string | null): AskOperationResult {
   if (!operationId || !ESTIMATE_OPERATION_IDS.has(operationId) || !SETTLED.has(result.status)) return result;
   if (result.blocks.some((block) => block.id === 'estimate-disclosure')) return result;
+  // No rules for this location: nothing was estimated, so there is nothing to qualify.
+  if (result.reasonCode === 'PROPERTY_TAX_RULE_COVERAGE_UNAVAILABLE') return result;
   const assumptions = ESTIMATE_DISCLOSURES[operationId as AskOperationId];
   return {
     ...result,

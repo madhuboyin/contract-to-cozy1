@@ -91,7 +91,7 @@ test('the list shows the caller\'s expenses with Change and Delete, leaves a pro
   const viewer = ownershipExpensesBlock({ rows, total: 2 }, false);
   assert.deepEqual([viewer.actions, viewer.sections[0].items.flatMap((i) => i.actions)], [[], []]);
   assert.equal(ownershipExpensesBlock({ rows: [], total: 0 }, false), null);
-  assert.match(ownershipExpensesBlock({ rows: [], total: 0 }, true).description, /not recorded an expense/);
+  assert.match(ownershipExpensesBlock({ rows: [], total: 0 }, true).description, /None recorded yet/);
 });
 
 // ───────────────────────────── add ─────────────────────────────
@@ -209,7 +209,7 @@ test('a missing category an expense feeds offers Add an expense with that catego
   }
   const items = Object.fromEntries(block(result, 'ownership-cost-missing').sections[0].items.map((item) => [item.id, item.actions.map((a) => [a.id, a.label, a.entityId])]));
   assert.deepEqual(items.UTILITIES.slice(1), [[A.ADD, 'Add a utility expense', 'UTILITY']]);
-  assert.deepEqual(items.HOA.slice(1), [[A.ADD, 'Add an HOA fee', 'HOA_FEE']]);
+  assert.deepEqual(items.HOA, [['hoa-association', 'Add HOA dues', 'prop-1'], ['hoa-none', 'I don’t have an HOA', 'prop-1']], 'dues repeat, so they are not recorded as one expense');
   assert.deepEqual(items.KNOWN_REPAIR.slice(1), [[A.ADD, 'Add a repair expense', 'REPAIR_SERVICE']]);
   assert.equal(items.INSURANCE.length, 1, 'insurance is fed by policy terms, not expenses');
   assert.ok(block(result, 'ownership-cost-expenses'), 'the list is part of the answer');

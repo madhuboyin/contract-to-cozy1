@@ -334,13 +334,16 @@ async function propertyTaxAppealReadinessResult(userId: string, propertyId: stri
   const captureRequests = access.role !== HouseholdRole.VIEWER && requirement
     ? [askCaptureRequest(requirement, context.contextVersion, 'Saved to the property-tax and Property Context records', null)] : [];
   const readiness: any = await propertyTaxAppealReadinessService.evaluate(propertyId, userId, ground);
+  // What they can still do here. It is said plainly that the figures do not unlock the check.
+  const taxFigures = readiness.status !== 'NOT_COVERED' ? [] : (await propertyTaxActionBlocks(userId, propertyId, access.role !== HouseholdRole.VIEWER) as AskPresentationBlock[])
+    .filter((block) => block.type === 'SUMMARY').map((block) => ({ ...block, title: 'Keep your tax figures here', body: 'Your bill counts toward your ownership costs. Adding it doesn’t make the appeal check available for this location.' }));
   if (readiness.status === 'NOT_COVERED') return {
     status: 'READY_WITH_LIMITATIONS', reasonCode: 'PROPERTY_TAX_RULE_COVERAGE_UNAVAILABLE', contextVersion: context.contextVersion, captureRequests,
     blocks: [{
       type: 'SUMMARY', id: 'tax-readiness-not-covered', title: 'Appeal readiness is not available for this property yet',
-      body: `${readiness.reason ?? 'Cozy does not have the appeal rules for this location yet.'} There is nothing for you to set up. For now, check the current assessed value, appeal deadline, eligibility, what evidence is accepted, and which form to use with the local assessor or tax office.`,
+      body: `${readiness.reason ?? 'Cozy does not have the appeal rules for this location yet.'} Check the current assessed value, appeal deadline, eligibility, what evidence is accepted, and which form to use with the local assessor or tax office.`,
       tone: 'CAUTION', actions: [],
-    }, { type: 'BOUNDARY', id: 'tax-coverage-boundary', title: 'Verify with the official authority', body: readiness.professionalBoundary, severity: 'INFO', suggestions: [] }], suggestions: [],
+    }, ...taxFigures, { type: 'BOUNDARY', id: 'tax-coverage-boundary', title: 'Verify with the official authority', body: readiness.professionalBoundary, severity: 'INFO', suggestions: [] }], suggestions: [],
   };
   const atStake = readiness.taxAtStake;
   const blocks: AskPresentationBlock[] = [{

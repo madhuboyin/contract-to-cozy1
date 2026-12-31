@@ -116,13 +116,15 @@ export function savingsRecurringRow(
   return {
     id: `recurring-setup-${category}`, title: SAVINGS_RECURRING_LABELS[category],
     description: source
-      ? `${plan || 'Plan'}. These details come from your ${SAVINGS_SOURCE_LABELS[source]}, so they are read from there and cannot be changed here.`
+      ? account?.amount == null ? `${plan || 'Plan'}. Its price isn’t on your ${SAVINGS_SOURCE_LABELS[source]} yet. Add it there and this cost can be compared.`
+      : `${plan || 'Plan'}. These details come from your ${SAVINGS_SOURCE_LABELS[source]}, so they are read from there and cannot be changed here.`
       : account ? (plan || 'Plan saved') : 'Not set up yet. Add what you pay now and Ask will compare it.',
     meta: [
       source ? `From your ${SAVINGS_SOURCE_LABELS[source]}` : account ? 'Plan saved' : 'Not set up',
       ...(cost ? [cost] : []), ...(renews ? [`Renews ${renews}`] : []),
       ...(summary?.status === 'FOUND_SAVINGS' ? ['Possible saving found'] : []),
     ],
-    status: summary?.status ?? 'NOT_SET_UP', href: null, hasPlan: Boolean(account), fromRecord: Boolean(source),
+    // A plan on file without its price is not "not set up": the price is the one thing missing.
+    status: account && account.amount == null ? 'PRICE_NEEDED' : summary?.status ?? 'NOT_SET_UP', href: null, hasPlan: Boolean(account), fromRecord: Boolean(source),
   };
 }

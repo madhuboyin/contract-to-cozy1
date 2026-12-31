@@ -25,14 +25,16 @@ export function Choice({ label, selected, onPress, disabled, theme, multiple }: 
   );
 }
 
-export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, inputRef }: {
+export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, grows, inputRef }: {
   label: string; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
   keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad';
   placeholder?: string; maxLength?: number;
   /** In a card, whose edge is the field's edge. */
   plain?: boolean;
   /** At the end of its label's own line. */
-  end?: boolean; inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  end?: boolean;
+  /** One line to begin with, taller as more is typed. */
+  grows?: boolean; inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const own = useRef<ComponentRef<typeof TextInput>>(null);
   const typing = useContext(TypingContext);
@@ -45,7 +47,7 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
       <TextInput ref={own} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
         keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
         inputAccessoryViewID={needsDoneBar ? accessoryId : undefined}
-        style={[styles.input, multiline && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
+        style={[styles.input, multiline && (grows ? styles.growing : styles.textarea), { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
       {needsDoneBar ? (
         <InputAccessoryView nativeID={accessoryId}>
           <View style={[styles.doneBar, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
@@ -110,7 +112,7 @@ export function TextRow({ name, short, first, note, problem, view, theme, after,
         <Input {...input} theme={theme} inputRef={ref} plain end={beside} />
         {after ? <Text style={[styles.label, { color: theme.muted }]}>{after}</Text> : null}
       </View>
-      {input.multiline && input.maxLength ? <Text accessibilityLabel={`${input.value.length} of ${input.maxLength} characters`} style={[styles.note, styles.count, { color: theme.muted }]}>{input.value.length} / {input.maxLength}</Text> : null}
+      {input.multiline && input.maxLength && (!input.grows || input.value.length > input.maxLength * 0.8) ? <Text accessibilityLabel={`${input.value.length} of ${input.maxLength} characters`} style={[styles.note, styles.count, { color: theme.muted }]}>{input.value.length} / {input.maxLength}</Text> : null}
     </FormRow>
   );
 }
@@ -264,6 +266,7 @@ const styles = StyleSheet.create({
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 4 },
   doneBtn: { minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
   doneText: { fontSize: 16, fontWeight: '600' },
+  growing: { paddingTop: 11, paddingBottom: 11, textAlignVertical: 'top' },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   plain: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent', flex: 1 },
   end: { textAlign: 'right', minHeight: 52, minWidth: 60 },

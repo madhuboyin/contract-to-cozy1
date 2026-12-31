@@ -206,7 +206,7 @@ function ReviewForm({ title, fields, open, onClose, onSave, theme }: {
   // The server keeps a value it was given; it takes no blank in place of one.
   const problem = (f: EditableField) => {
     const text = normalizeEditorValue(asRow(f), values[f.key] ?? '');
-    return !text ? (f.value || !f.optional ? 'Required.' : null) : editorFieldProblem(asRow(f), text);
+    return !text ? (f.value || !f.optional ? 'Fill this in.' : null) : editorFieldProblem(asRow(f), text);
   };
   const save = () => {
     setTried(true);

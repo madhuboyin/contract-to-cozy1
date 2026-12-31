@@ -34,7 +34,8 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
   });
   const measures = block.options.length > 1 ? labels.filter(l => valuesOf(l).length > 1) : [];
   const shown = all ? measures : measures.slice(0, MEASURES_SHOWN);
-  // One measure is drawn: the first that every option has a plain amount for.
+  // One measure is drawn: the first that every option has a plain amount for. Two options have room for each, every one on its own scale.
+  const two = block.options.length === 2;
   const drawn = measures.find(label => valuesOf(label).length === block.options.length && barsFor(valuesOf(label).map(v => v.attribute.value)));
   return (
     <View style={styles.comparison} accessibilityLabel={`${block.title}, ${block.options.length} options`}>
@@ -43,7 +44,7 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
         {block.description ? <Intro text={block.description} /> : null}
         {shown.map(label => {
           const values = valuesOf(label);
-          const chart = label === drawn ? barsFor(values.map(v => v.attribute.value)) : null;
+          const chart = label === drawn || (two && values.length === 2) ? barsFor(values.map(v => v.attribute.value)) : null;
           if (values.every(v => isBlank(v.attribute.value) && v.attribute.value === values[0].attribute.value)) {
             return <View key={label} style={[styles.measure, { borderColor: theme.border }]}><Fact row theme={theme} label={label} value={values[0].attribute.value} /></View>;
           }

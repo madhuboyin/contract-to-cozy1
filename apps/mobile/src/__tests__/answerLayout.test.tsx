@@ -45,6 +45,8 @@ test('a table’s amounts, sorting column and sentence are found from its values
   expect(costs).toMatchObject({ money: 'Amount', share: { r0: 0.25, r1: 1 }, badge: null, sentence: 'Meaning' });
   const factors = tableShape(table(['Factor', 'Evidence', 'Effect'], [['Age', '11 years into an expected 12', 'Favors replacement'], ['Repairs', 'Two in three years', 'Favors replacement'], ['Condition', 'Good', 'Favors repair']]));
   expect(factors).toMatchObject({ money: null, share: {}, badge: 'Effect', sentence: 'Evidence' });
+  // A payment, a fee and a lifetime's interest are not one scale.
+  expect(tableShape(table(['Metric', 'Scenario'], [['New payment', '$2,914'], ['Total interest', '$204,511']])).share).toEqual({});
   // Two amount columns, ranges and negatives are shown as written, never as bars.
   expect(tableShape(table(['Item', 'Low', 'High'], [['Roof', '$1', '$2'], ['Deck', '$3', '$4']])).money).toBeNull();
   expect(tableShape(table(['Item', 'Cost'], [['Roof', '$8,000–$12,000'], ['Deck', '-$40']])).share).toEqual({});

@@ -133,7 +133,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // The Open Documents link was never declared, so the validator removed it from the answer and from its empty state (found in Documents D-1).
   INCIDENT_CLAIM_STATUS: new Set(['claim-file-start', 'claim-start', 'claim-submit', 'claim-under-review', 'claim-approve', 'claim-deny', 'claim-close', 'claim-checklist']),
   // Plus the row steps (FRD v1.323): save, dismiss, stop pursuing, record the outcome.
-  SAVINGS_OPPORTUNITIES: new Set(['review-all-savings', 'review-property-tax-opportunity', 'review-coverage-opportunity', 'review-refinance-opportunity', 'savings-benefit-save', 'savings-benefit-dismiss', 'savings-benefit-stop', 'savings-benefit-outcome', 'savings-benefit-applied', 'savings-benefit-switched', 'savings-benefits-scan', 'savings-recurring-plan', 'savings-recurring-check']),
+  SAVINGS_OPPORTUNITIES: new Set(['review-all-savings', 'review-property-tax-opportunity', 'review-coverage-opportunity', 'review-refinance-opportunity', 'savings-benefit-save', 'savings-benefit-dismiss', 'savings-benefit-stop', 'savings-benefit-outcome', 'savings-benefit-applied', 'savings-benefit-switched', 'savings-benefits-scan', 'savings-recurring-plan', 'savings-recurring-check', 'savings-open-warranties']),
   OWNERSHIP_COSTS: new Set([
     'ownership-cost-view-current', 'ownership-cost-view-changes', 'ownership-cost-view-forecast', 'ownership-cost-view-variability', 'ownership-cost-refresh-sources',
     'ownership-cost-review-property_tax', 'ownership-cost-review-insurance', 'ownership-cost-review-hoa', 'ownership-cost-review-utilities',
@@ -143,7 +143,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'ownership-cost-save-forecast', 'ownership-cost-create-scenario', 'ownership-cost-rename-scenario', 'ownership-cost-archive-scenario', 'ownership-cost-delete-scenario',
     'ownership-cost-record-monthly-buffer', 'ownership-cost-record-capital-reserve', 'ownership-cost-change-accept', 'ownership-cost-change-save', 'ownership-cost-change-snooze',
     'ownership-cost-change-no-action', 'ownership-cost-change-resolve', 'ownership-cost-change-dismiss', 'ownership-cost-change-reopen', 'ownership-cost-toggle-notification',
-    'ownership-cost-expense-add',
+    'ownership-cost-expense-add', 'hoa-association', 'hoa-none',
   ]),
   OWNERSHIP_COST_COMMAND: new Set(['ownership-cost-show-current']),
   INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item', 'add-missing-room']),
@@ -335,7 +335,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Create or stop a public, expiring link to explicitly selected, share-eligible Home Briefing updates (register P1 Home Briefing; owner ruling 2026-10-13). Owner only; confirmation-gated; declared-action only.
   HOME_BRIEFING_SHARE_COMMAND: new Set(['home-briefing-back', 'home-briefing-open-share']),
   // Set up or update the HOA details, add, change or remove an approval request as reported, and report a violation notice (register P2 HOA Compliance). Confirmation-gated, declared-action only; an association decision with its evidence stays on the page.
-  HOA_COMPLIANCE_STATUS: new Set(['hoa-association', 'hoa-approval-add', 'hoa-approval-edit', 'hoa-approval-remove', 'hoa-violation-report']),
+  HOA_COMPLIANCE_STATUS: new Set(['hoa-association', 'hoa-approval-add', 'hoa-approval-edit', 'hoa-approval-remove', 'hoa-violation-report', 'hoa-none']),
   HOA_COMPLIANCE_COMMAND: new Set(['hoa-back']),
   // Prepare the member's briefing, change their briefing settings, and mark an update seen, dismissed or not useful (register P1 Home Briefing). Confirmation-gated, declared-action only; the briefing is the caller's own.
   HOME_BRIEFING_VIEW: new Set(['home-briefing-generate', 'home-briefing-preferences', 'home-briefing-seen', 'home-briefing-dismiss', 'home-briefing-not-useful', 'home-briefing-share', 'home-briefing-share-revoke']),
