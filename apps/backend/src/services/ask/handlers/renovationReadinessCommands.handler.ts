@@ -218,7 +218,7 @@ export async function readinessCommandResult(userId: string, propertyId: string,
   const kind = launch.kind;
   if (readinessKindNeedsOwner(kind) && access.role !== HouseholdRole.OWNER) {
     return kind === 'HANDOFF'
-      ? blocked('ASK_OWNER_REQUIRED', 'Only an owner can create the project', 'Creating the execution project from a renovation case is an owner’s decision. Nothing has changed.')
+      ? blocked('ASK_OWNER_REQUIRED', 'Only an owner can create the project', 'Creating the project from a renovation case is an owner’s decision. Nothing has changed.')
       : blocked('ASK_OWNER_REQUIRED', 'Only an owner can acknowledge a risk', 'Accepting the risk of proceeding with an open item is an owner’s decision. Nothing has changed.');
   }
   // Confirming a jurisdiction, recording a determination and deciding an HOA reading have their own forms and checks (renovationAuthorityWrites.handler).

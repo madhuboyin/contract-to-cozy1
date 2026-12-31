@@ -44,10 +44,10 @@ export function renovationNextStep(lifecycle: string, readinessState?: string | 
     case 'PREPARING_TO_START': case 'READY_TO_START':
       return {
         title: readinessState === 'NOT_READY' ? `Resolve ${blockingItems} blocking readiness item${blockingItems === 1 ? '' : 's'}`
-          : readinessState === 'READY' ? 'Create or open the execution project' : 'Evaluate start readiness',
+          : readinessState === 'READY' ? 'Create or open the project' : 'Check if you’re ready to start',
         inAsk: true,
       };
-    case 'IN_EXECUTION': return { title: 'Manage delivery in the execution project', inAsk: true };
+    case 'IN_EXECUTION': return { title: 'Manage the work in the project', inAsk: true };
     case 'INSPECTION_AND_CLOSEOUT': case 'COMPLETED_WITH_OPEN_ITEMS': return { title: 'Finish closeout and preserve evidence', inAsk: false };
     case 'VERIFIED_COMPLETE': return { title: 'Review the completed home record', inAsk: true };
     default: return { title: 'Review this case', inAsk: false };

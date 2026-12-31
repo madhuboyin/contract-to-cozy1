@@ -30,7 +30,7 @@ const expiry = () => new Date(Date.now() + 30 * 60 * 1000).toISOString();
 const showBriefs = { id: 'property-brief-show-current', label: 'Show updated property briefs', interactionType: 'START_WORKFLOW' as const, message: 'Show my property briefs', operationId: 'PROPERTY_BRIEFS_LIST' as const, style: 'PRIMARY' as const };
 
 function prepareCapture(documents: Awaited<ReturnType<typeof listEligiblePropertyBriefDocuments>>, purpose: (typeof PROPERTY_BRIEF_PURPOSES)[number] | null = null): AskCaptureRequest {
-  return { requirementId: 'property-brief-prepare-input', captureKey: PROPERTY_BRIEF_PREPARE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM', title: 'Prepare a property brief', question: 'Who is this snapshot for, and which records should it include?', helpText: 'Purpose controls which sections are allowed. The exact frozen snapshot is available for preview before sharing.', inputSchema: { type: 'GROUP', fields: [
+  return { requirementId: 'property-brief-prepare-input', captureKey: PROPERTY_BRIEF_PREPARE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM', title: 'Prepare a property brief', question: 'Who is this brief for, and which records should it include?', helpText: 'Who it is for decides which sections can be included. You can preview exactly what they will see before you share it.', inputSchema: { type: 'GROUP', fields: [
     { key: 'purpose', label: 'Recipient purpose', required: true, inputSchema: { type: 'SINGLE_SELECT', options: PROPERTY_BRIEF_PURPOSES.map((value) => ({ value, label: PROPERTY_BRIEF_TEMPLATES[value].label })) } },
     { key: 'title', label: 'Title', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
     { key: 'selectedSections', label: 'Included sections', required: true, helpText: 'The selected purpose may restrict this list.', inputSchema: { type: 'MULTI_SELECT', options: PROPERTY_BRIEF_SECTIONS.map((value) => ({ value, label: readableCode(value) })), maxItems: PROPERTY_BRIEF_SECTIONS.length } },
@@ -40,7 +40,7 @@ function prepareCapture(documents: Awaited<ReturnType<typeof listEligiblePropert
 }
 
 function shareCapture(): AskCaptureRequest {
-  return { requirementId: 'property-brief-share-input', captureKey: PROPERTY_BRIEF_SHARE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM', title: 'Create a controlled share link', question: 'How should this exact snapshot be shared?', helpText: 'A recipient email sends an invitation. Leave it blank to receive a link you can send yourself.', inputSchema: { type: 'GROUP', fields: [
+  return { requirementId: 'property-brief-share-input', captureKey: PROPERTY_BRIEF_SHARE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM', title: 'Create a share link', question: 'How do you want to share this brief?', helpText: 'A recipient email sends an invitation. Leave it blank to receive a link you can send yourself.', inputSchema: { type: 'GROUP', fields: [
     { key: 'expiresInDays', label: 'Expires after', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [1, 3, 7, 14, 30, 90].map((value) => ({ value: String(value), label: `${value} day${value === 1 ? '' : 's'}` })) } },
     { key: 'downloadPolicy', label: 'Recipient permissions', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ value: 'VIEW_ONLY', label: 'View only' }, { value: 'ALLOW_DOWNLOAD', label: 'View and download' }] } },
     { key: 'recipientName', label: 'Recipient name', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
@@ -58,7 +58,7 @@ export async function propertyBriefCommandResult(userId: string, propertyId: str
   const actionId = launch?.actionId ?? '';
   if (!Object.values(PROPERTY_BRIEF_ACTION_IDS).includes(actionId as never)) return { status: 'NOT_APPLICABLE', reasonCode: 'PROPERTY_BRIEF_ACTION_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'property-brief-command-launch', title: 'Choose an action from a Property Brief answer', body: 'Nothing changed.', tone: 'DEFAULT', actions: [] }], suggestions: [] };
   if (actionId === PROPERTY_BRIEF_ACTION_IDS.PREPARE && !supplied) {
-    return { status: 'NEEDS_CONTEXT', reasonCode: 'PROPERTY_BRIEF_PREPARE_INPUT_REQUIRED', parameters: { propertyBriefLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'property-brief-prepare-input', title: 'Prepare a recipient snapshot', body: 'Choose the purpose and records, then review them before the snapshot is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [prepareCapture(await listEligiblePropertyBriefDocuments(propertyId, access.role), typedPurpose)], suggestions: [] };
+    return { status: 'NEEDS_CONTEXT', reasonCode: 'PROPERTY_BRIEF_PREPARE_INPUT_REQUIRED', parameters: { propertyBriefLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'property-brief-prepare-input', title: 'Prepare a property brief', body: 'Choose who it is for and what to include, then review it before it is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [prepareCapture(await listEligiblePropertyBriefDocuments(propertyId, access.role), typedPurpose)], suggestions: [] };
   }
   const targetParts = (launch?.entityId ?? '').split(':');
   const briefId = targetParts[0] ?? '';
@@ -66,7 +66,7 @@ export async function propertyBriefCommandResult(userId: string, propertyId: str
   if (actionId !== PROPERTY_BRIEF_ACTION_IDS.PREPARE && !briefId) return { status: 'NOT_APPLICABLE', reasonCode: 'PROPERTY_BRIEF_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'property-brief-required', title: 'Select a saved brief first', body: 'Open the brief preview and choose an action there. Nothing changed.', tone: 'DEFAULT', actions: [] }], suggestions: [] };
   if (actionId === PROPERTY_BRIEF_ACTION_IDS.SHARE && !supplied) {
     await getPropertyBriefPreview(propertyId, userId, briefId);
-    return { status: 'NEEDS_CONTEXT', reasonCode: 'PROPERTY_BRIEF_SHARE_INPUT_REQUIRED', parameters: { propertyBriefLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'property-brief-share-input', title: 'Share this exact snapshot', body: 'Set the expiry, permissions, and optional recipient. The link is not created until you confirm.', tone: 'CAUTION', actions: [] }], captureRequests: [shareCapture()], suggestions: [] };
+    return { status: 'NEEDS_CONTEXT', reasonCode: 'PROPERTY_BRIEF_SHARE_INPUT_REQUIRED', parameters: { propertyBriefLaunch: launch }, blocks: [{ type: 'SUMMARY', id: 'property-brief-share-input', title: 'Share this brief', body: 'Set the expiry, permissions, and optional recipient. The link is not created until you confirm.', tone: 'CAUTION', actions: [] }], captureRequests: [shareCapture()], suggestions: [] };
   }
   const command: Record<string, unknown> = { actionId, briefId };
   let title = 'Update this Property Brief?'; let description = 'Nothing changes until you confirm.'; const fields: Array<{ label: string; value: string }> = [];

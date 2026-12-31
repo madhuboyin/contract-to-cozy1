@@ -25,8 +25,8 @@ test('next steps follow the lifecycle and say which ones Ask cannot do yet', () 
   assert.deepEqual(renovationNextStep('IDEA'), { title: 'Clarify the idea and constraints', inAsk: false });
   assert.equal(renovationNextStep('APPROVALS_IN_PROGRESS').inAsk, true);
   assert.deepEqual(renovationNextStep('PREPARING_TO_START', 'NOT_READY', 2), { title: 'Resolve 2 blocking readiness items', inAsk: true });
-  assert.equal(renovationNextStep('PREPARING_TO_START', 'READY').title, 'Create or open the execution project');
-  assert.equal(renovationNextStep('PREPARING_TO_START', null).title, 'Evaluate start readiness');
+  assert.equal(renovationNextStep('PREPARING_TO_START', 'READY').title, 'Create or open the project');
+  assert.equal(renovationNextStep('PREPARING_TO_START', null).title, 'Check if you’re ready to start');
   assert.equal(renovationLifecycleLabel('APPROVALS_IN_PROGRESS'), 'Approvals in progress');
 });
 

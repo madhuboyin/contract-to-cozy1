@@ -62,8 +62,8 @@ export function propertyCompletenessProgress(
     basis: `${known} of ${total} applicable facts known across ${completeness.scopes.length} area${completeness.scopes.length === 1 ? '' : 's'}`,
     metrics: [
       metric('Missing', sum((scope) => scope.missingFactKeys.length)),
-      metric('Conflicted', sum((scope) => scope.conflictedFactKeys.length)),
-      metric('Stale', sum((scope) => scope.staleFactKeys.length)),
+      metric('Don’t match', sum((scope) => scope.conflictedFactKeys.length)),
+      metric('Out of date', sum((scope) => scope.staleFactKeys.length)),
     ],
     // The compact improvement list directly below the score owns the next actions. Keeping a second
     // three-card copy here made the same areas and capture buttons appear twice in one answer.
@@ -295,9 +295,9 @@ async function propertySummaryResult(userId: string, propertyId: string, message
 
   const completenessBody = context
     ? percent === 100 && pendingDetailCount === 0
-      ? `No pending property details were identified. What is recorded is complete and current.${documents?.needsReviewCount ? ` This counts property details only: ${documents.needsReviewCount} document${documents.needsReviewCount === 1 ? ' is' : 's are'} still waiting for review.` : ''}`
-      : `${completenessCounts.missing} missing, ${completenessCounts.conflicted} conflicted, and ${completenessCounts.stale} stale detail${pendingDetailCount === 1 ? '' : 's'} were found across ${incompleteScopes.length} area${incompleteScopes.length === 1 ? '' : 's'}. ${captureRequests.length ? 'The highest-priority detail is ready to answer below.' : 'Open the property record to review the affected areas.'}`
-    : 'Property Context details are temporarily unavailable, so Ask cannot reliably determine which details are pending.';
+      ? `Nothing is missing. What is recorded is complete and current.${documents?.needsReviewCount ? ` This counts property details only: ${documents.needsReviewCount} document${documents.needsReviewCount === 1 ? ' is' : 's are'} still waiting for review.` : ''}`
+      : `${[[completenessCounts.missing, 'missing'], [completenessCounts.conflicted, 'recorded two different ways'], [completenessCounts.stale, 'out of date']].filter(([count]) => Number(count) > 0).map(([count, words]) => `${count} ${words}`).join(', ') || 'Some details to check'}, across ${incompleteScopes.length} area${incompleteScopes.length === 1 ? '' : 's'} of your home. ${captureRequests.length ? 'The most useful one is ready to answer below.' : 'Open the property record to review the affected areas.'}`
+    : 'Ask couldn’t check your home’s details just now, so it can’t say which are missing. Try again in a moment.';
   const vagueOverview = !roomFocus && !completenessFocus && !completeRecordFocus;
   const factRows = (vagueOverview || completenessFocus) ? propertyOverviewFactRows(property, { includeOccupantCount: access.role === HouseholdRole.OWNER }) : [];
   const missingLine = vagueOverview ? propertyOverviewMissingLine(property) : null;
@@ -318,7 +318,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
       : completenessFocus
       ? percent != null
         ? `${propertyName}’s property details are ${percent}% complete`
-        : `Here is the current Living Home Record for ${propertyName}`
+        : `Here is what’s recorded for ${propertyName}`
       : completeRecordFocus
       ? `Browse ${propertyName}’s home record`
       : `Here's the short version of ${propertyName}`,
@@ -329,14 +329,14 @@ async function propertySummaryResult(userId: string, propertyId: string, message
           : 'Select a room to see its items, or add the first item to an empty room.'
         : 'Room details are temporarily unavailable for this home.'
       : completenessFocus
-      ? `${completenessBody} This percentage covers property details; the broader Living Home Record also includes rooms, systems and inventory, documents, warranties, household access and home history.`
+      ? `${completenessBody} This percentage covers property details; your home record also includes rooms, systems and inventory, documents, warranties, household access and home history.`
       : completeRecordFocus
       ? 'Choose an area to continue in this conversation. Sections that need review appear first.'
       : statusObservation ?? '',
     ...(completenessFocus ? {
       bullets: [
         { label: 'Property details', body: completenessBody },
-        { label: 'What the score covers', body: 'Property facts. Missing, conflicted, or out-of-date facts are not counted as known.' },
+        { label: 'What the score covers', body: 'Your home’s details. Ones that are missing, recorded two different ways or out of date are not counted.' },
         { label: 'Broader home record', body: 'Rooms, systems and inventory, documents, warranties, household access, and home history are tracked separately.' },
       ],
     } : {}),
@@ -441,8 +441,8 @@ async function propertySummaryResult(userId: string, propertyId: string, message
           description: completenessRowDescription(scope),
           meta: [
             scope.missingFactKeys.length ? `${scope.missingFactKeys.length} needed` : null,
-            scope.conflictedFactKeys.length ? `${scope.conflictedFactKeys.length} conflicted` : null,
-            scope.staleFactKeys.length ? `${scope.staleFactKeys.length} outdated` : null,
+            scope.conflictedFactKeys.length ? `${scope.conflictedFactKeys.length} recorded two different ways` : null,
+            scope.staleFactKeys.length ? `${scope.staleFactKeys.length} out of date` : null,
           ].filter((value): value is string => value !== null),
           status: `${scope.completenessPercent}% COMPLETE`, href: null,
           entityType: 'PROPERTY_CONTEXT_AREA',

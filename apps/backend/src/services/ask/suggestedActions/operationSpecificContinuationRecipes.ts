@@ -288,23 +288,23 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review recorded warranties', 'Show my recorded warranties', 'WARRANTY_LOOKUP', 'REVIEW_WARRANTIES', 'COVERAGE_STATUS_REVIEW_WARRANTIES'),
   ],
   INSPECTION_REPORT_REVIEW: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'INSPECTION_REVIEW_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'INSPECTION_REVIEW_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'INSPECTION_REVIEW_REVIEW_HOME_ACTIONS'),
   ],
   GUIDANCE_STEP_DECLARE: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_STEP_DECLARE_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_STEP_DECLARE_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'GUIDANCE_STEP_DECLARE_REVIEW_HOME_ACTIONS'),
   ],
   INSPECTION_FINDINGS_CHECK: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'INSPECTION_FINDINGS_CHECK_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'INSPECTION_FINDINGS_CHECK_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'INSPECTION_FINDINGS_CHECK_REVIEW_HOME_ACTIONS'),
   ],
   COVERAGE_RECORD_CHECK: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_RECORD_CHECK_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_RECORD_CHECK_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'COVERAGE_RECORD_CHECK_REVIEW_HOME_ACTIONS'),
   ],
   COVERAGE_TERM_REVIEW: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_TERM_REVIEW_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_TERM_REVIEW_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'COVERAGE_TERM_REVIEW_REVIEW_HOME_ACTIONS'),
   ],
   INVENTORY_ITEM_RECORD_LINK: [
@@ -312,11 +312,11 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review home documents', 'Show my home documents', 'DOCUMENT_LOOKUP', 'REVIEW_DOCUMENTS', 'INVENTORY_RECORD_LINK_REVIEW_DOCUMENTS'),
   ],
   MAINTENANCE_EVIDENCE_ATTACH: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'MAINTENANCE_EVIDENCE_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'MAINTENANCE_EVIDENCE_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'MAINTENANCE_EVIDENCE_REVIEW_HOME_ACTIONS'),
   ],
   COVERAGE_ANALYSIS_RUN: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_ANALYSIS_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'COVERAGE_ANALYSIS_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'COVERAGE_ANALYSIS_REVIEW_HOME_ACTIONS'),
   ],
   COVERAGE_COMMAND: [
@@ -426,23 +426,23 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review home summary', 'Show my home summary', 'PROPERTY_SUMMARY', 'REVIEW_HOME_SUMMARY', 'GUIDANCE_LIST_REVIEW_HOME'),
   ],
   GUIDANCE_JOURNEY_CONTINUE: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_CONTINUE_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_CONTINUE_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'GUIDANCE_CONTINUE_REVIEW_HOME_ACTIONS'),
   ],
   GUIDANCE_STEP_SKIP: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_SKIP_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_SKIP_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'GUIDANCE_SKIP_REVIEW_HOME_ACTIONS'),
   ],
   GUIDANCE_STEP_ACKNOWLEDGE: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_ACKNOWLEDGE_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_ACKNOWLEDGE_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'GUIDANCE_ACKNOWLEDGE_REVIEW_HOME_ACTIONS'),
   ],
   GUIDANCE_JOURNEY_DISMISS: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_DISMISS_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_DISMISS_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'GUIDANCE_DISMISS_REVIEW_HOME_ACTIONS'),
   ],
   GUIDANCE_JOURNEY_CREATE: [
-    recipe('Review guidance journeys', 'Show my guidance journeys', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_CREATED_REVIEW_JOURNEYS'),
+    recipe('Show my guided plan', 'Show my guided plan', 'GUIDANCE_JOURNEYS_LIST', 'REVIEW_GUIDANCE_JOURNEYS', 'GUIDANCE_CREATED_REVIEW_JOURNEYS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'GUIDANCE_CREATED_REVIEW_HOME_ACTIONS'),
   ],
   NEGOTIATION_SHIELD_CASES: [
@@ -641,7 +641,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review negotiation readiness', 'What should I discuss with my agent about the inspection?', 'BUYER_NEGOTIATION_READINESS', 'REVIEW_BUYER_NEGOTIATION', 'BUYER_FINDING_REVIEW_NEGOTIATION'),
   ],
   BUYER_LIFECYCLE_UPDATE: [
-    recipe('Review the buyer journey', 'What should I do next for this purchase?', 'BUYER_PLAN_STATUS', 'REVIEW_BUYER_PLAN', 'BUYER_LIFECYCLE_REVIEW_PLAN'),
+    recipe('Review my buying plan', 'What should I do next for this purchase?', 'BUYER_PLAN_STATUS', 'REVIEW_BUYER_PLAN', 'BUYER_LIFECYCLE_REVIEW_PLAN'),
     recipe('Review move readiness', 'What should I do before move-in?', 'BUYER_MOVE_STATUS', 'REVIEW_BUYER_MOVE', 'BUYER_LIFECYCLE_REVIEW_MOVE'),
   ],
   HOME_STATUS_BOARD: [

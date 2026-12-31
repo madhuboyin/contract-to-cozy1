@@ -668,10 +668,10 @@ async function ownershipForecastResult(userId: string, propertyId: string, lens:
     sections: [{ id: 'forecast-drivers', title: 'Drivers', count: forecast.drivers.length, items: forecast.drivers.map((driver) => ({ id: driver.category, entityType: 'OWNERSHIP_COST_CATEGORY', title: driver.label, description: `${driver.rateSourceLabel} Annual rate: ${(driver.lowRate * 100).toFixed(1)}% / ${(driver.baseRate * 100).toFixed(1)}% / ${(driver.highRate * 100).toFixed(1)}%. Horizon sensitivity: ${moneyFromCents(driver.sensitivityCents)}.`, status: driver.rateSource.replace(/_/g, ' '), meta: driver.knownEvents.slice(0, 3).map((event) => `${event.year}: ${event.label}`) })) }], actions: [],
   }];
   if (canChange) blocks.push({
-    type: 'GROUPED_LIST', id: 'ownership-cost-forecast-actions', title: 'Forecast actions', description: 'Save the current range or create a named scenario with a bounded category assumption.', filters: [],
+    type: 'GROUPED_LIST', id: 'ownership-cost-forecast-actions', title: 'Forecast actions', description: 'Save the current range or save a what-if with one cost changed.', filters: [],
     sections: [{ id: 'forecast-actions', title: 'Next steps', count: 2, items: [
       { id: 'save-forecast', entityType: 'OWNERSHIP_COST_FORECAST', title: forecast.forecastId ? 'Recalculate the saved forecast' : 'Save this forecast', description: `${horizonYears}-year ${lens === 'CASH_OUTFLOW' ? 'cash outflow' : 'operating expense'} range.`, meta: [], actions: [ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.SAVE_FORECAST, forecast.forecastId ? 'Recalculate' : 'Save forecast', `${lens}:${horizonYears}`, 'PRIMARY')] },
-      { id: 'create-scenario', entityType: 'OWNERSHIP_COST_SCENARIO', title: 'Save a planning scenario', description: 'Name and compare a bounded category growth or annual adjustment assumption.', meta: [], actions: [ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.CREATE_SCENARIO, 'Save a scenario', `${lens}:${horizonYears}`, 'PRIMARY')] },
+      { id: 'create-scenario', entityType: 'OWNERSHIP_COST_SCENARIO', title: 'Save a planning scenario', description: 'See what happens if one kind of cost grows faster, or changes by a set amount each year.', meta: [], actions: [ownershipCommandAction(OWNERSHIP_COST_ACTION_IDS.CREATE_SCENARIO, 'Save a scenario', `${lens}:${horizonYears}`, 'PRIMARY')] },
     ] }], actions: [],
   });
   if (scenarios.length) blocks.push({

@@ -326,7 +326,7 @@ async function confirmInspectionFindingUpdate(ctx: ConfirmCapabilityContext): Pr
     }
     artifactType = 'INSPECTION_FINDING'; artifactId = finding.id;
     const findingReasonCode = action === 'ACCEPT' ? 'INSPECTION_FINDING_ACCEPTED' : action === 'DISMISS' ? 'INSPECTION_FINDING_DISMISSED' : 'INSPECTION_FINDING_RESOLVED';
-    result = { status: 'COMPLETED', reasonCode: findingReasonCode, blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inspection-finding-updated-${finding.id}`, title: 'Inspection finding updated', status: 'COMPLETED', description: action === 'ACCEPT' ? 'The finding is now routed through Operational Work and its appropriate execution workflow.' : 'The finding and any linked work reconciliation were updated.', details: [{ label: 'System', value: finding.homeSystem }, { label: 'Action', value: String(action).toLowerCase() }], actions: [receiptFollowUpAction('INSPECTION_FINDINGS')] }], suggestions: [] };
+    result = { status: 'COMPLETED', reasonCode: findingReasonCode, blocks: [{ type: 'WORKFLOW_PROGRESS', id: `inspection-finding-updated-${finding.id}`, title: 'Inspection finding updated', status: 'COMPLETED', description: action === 'ACCEPT' ? 'It has been added to your home’s to-do work.' : 'The finding and any work linked to it are up to date.', details: [{ label: 'System', value: finding.homeSystem }, { label: 'Action', value: String(action).toLowerCase() }], actions: [receiptFollowUpAction('INSPECTION_FINDINGS')] }], suggestions: [] };
     // IW-FRESH-003 fix: previously called no reconciliation mechanism at
     // all -- see ASK_MUTATION_IMPACT_MAP's INSPECTION_FINDING_UPDATE entry.
     const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);

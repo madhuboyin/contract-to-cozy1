@@ -448,7 +448,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     captureRequests,
     blocks: [{
       type: 'SUMMARY', id: 'repair-replace-guidance', title: lifespan?.title ?? `${item.name} — ${verdictLabel}`,
-      body: `${lifespan ? `${lifespan.lead} ` : ''}${options.save ? 'Saved to this item’s record; other views will show this analysis. ' : ''}${whatIf ? `This is a what-if using ${whatIfSummary(whatIf.overrides).join(', ')}. Nothing was saved, and the item's recorded analysis is unchanged. ` : ''}${analysis.summary ?? `The canonical model currently indicates ${verdict}.`} Confidence is ${analysis.confidence.toLowerCase()}.${analysis.breakEvenMonths == null ? '' : ` Modeled break-even is about ${analysis.breakEvenMonths} months.`}`,
+      body: `${lifespan ? `${lifespan.lead} ` : ''}${options.save ? 'Saved to this item’s record; other views will show this analysis. ' : ''}${whatIf ? `This is a what-if using ${whatIfSummary(whatIf.overrides).join(', ')}. Nothing was saved, and the item's recorded analysis is unchanged. ` : ''}${analysis.summary ?? `Based on what is recorded, the best fit is ${verdict}.`} Confidence is ${analysis.confidence.toLowerCase()}.${analysis.breakEvenMonths == null ? '' : ` Modeled break-even is about ${analysis.breakEvenMonths} months.`}`,
       tone: ['REPLACE_NOW', 'REPLACE_SOON'].includes(analysis.verdict) ? 'CAUTION' : 'DEFAULT',
       // The complete canonical Repair vs Replace analysis is already rendered
       // below. Do not eject the homeowner to the legacy desktop surface. The one follow-up is a typed Ask action carrying this
@@ -587,7 +587,7 @@ async function operationalWorkUpdateResult(propertyId: string, message: string, 
   const execution = selected.executions.find((candidate) => candidate.role === 'PRIMARY');
   if (action === 'COMPLETE' && (selected.state !== 'ACCEPTED' || execution?.executionType !== 'MAINTENANCE_TASK')) return { status: 'BLOCKED', reasonCode: 'OPERATIONAL_WORK_COMPLETION_REQUIRES_DOMAIN_WORKFLOW', blocks: [{ type: 'BOUNDARY', id: 'operational-work-completion-boundary', title: 'Complete this in its linked workflow', severity: 'INFO', body: 'Quick completion is available only for accepted maintenance-backed work. Project, guidance, booking, safety, and regulated work must record evidence and completion in the linked workflow.', suggestions: [] }, { type: 'SUMMARY', id: 'operational-work-manage', title: selected.title, body: `Current state: ${String(selected.state).toLowerCase().replace(/_/g, ' ')}. No change was made.`, tone: 'CAUTION', actions: [] }], suggestions: [] };
   if (['VERIFY', 'REOPEN'].includes(action) && selected.state !== 'REPORTED_COMPLETE') return { status: 'BLOCKED', reasonCode: 'OPERATIONAL_WORK_REPORTED_COMPLETION_REQUIRED', blocks: [{ type: 'BOUNDARY', id: 'operational-work-reported-completion-boundary', title: 'There is no reported completion to review', severity: 'INFO', body: `This work is currently ${String(selected.state).toLowerCase().replace(/_/g, ' ')}. Refresh the action and choose an available next step.`, suggestions: [] }], suggestions: [] };
-  if (action === 'VERIFY' && !['LOW_CONSEQUENCE', 'MATERIAL_FINANCIAL'].includes(selected.safetyTier)) return { status: 'BLOCKED', reasonCode: 'OPERATIONAL_WORK_VERIFICATION_REQUIRES_DOMAIN_EVIDENCE', blocks: [{ type: 'BOUNDARY', id: 'operational-work-verification-evidence-boundary', title: 'Verified evidence is required', severity: 'CAUTION', body: 'This regulated or safety-sensitive completion cannot be verified from homeowner attestation alone. Add the linked domain completion record or qualifying document evidence before approval.', suggestions: [] }], suggestions: [] };
+  if (action === 'VERIFY' && !['LOW_CONSEQUENCE', 'MATERIAL_FINANCIAL'].includes(selected.safetyTier)) return { status: 'BLOCKED', reasonCode: 'OPERATIONAL_WORK_VERIFICATION_REQUIRES_DOMAIN_EVIDENCE', blocks: [{ type: 'BOUNDARY', id: 'operational-work-verification-evidence-boundary', title: 'This needs proof before it can be approved', severity: 'CAUTION', body: 'Because this work affects safety or is regulated, your word alone isn’t enough. Add a document that shows it was done, such as an invoice, permit or inspection report, then approve it.', suggestions: [] }], suggestions: [] };
   const observedResult = ['COMPLETE', 'VERIFY'].includes(action)
     ? operationalWorkCompletionObservedResult(message)
     : null;
@@ -665,7 +665,7 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
       status: 'UNAVAILABLE', reasonCode: 'HOME_CHANGE_RECONCILIATION_UNAVAILABLE',
       blocks: [{
         type: 'SUMMARY', id: 'home-change-summary-unavailable', title: 'Recent home changes are temporarily unavailable',
-        body: 'Ask could not verify recent change records against the current Home Action feed, so it will not show possibly stale or duplicate cards.',
+        body: 'Ask couldn’t check what changed recently, so it isn’t showing anything that may be out of date. Try again in a moment.',
         tone: 'CAUTION', actions: [olderHomeHistoryAction],
       }],
       suggestions: [],

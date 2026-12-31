@@ -57,7 +57,7 @@ test('the ring is the domain\'s own percent, with its own missing, conflicted an
   const total = expected.scopes.reduce((sum, scope) => sum + scope.totalFacts, 0);
   assert.equal(ring.basis, `2 of ${total} applicable facts known across ${expected.scopes.length} areas`);
   assert.deepEqual(ring.metrics.map((entry) => [entry.label, entry.value]), [
-    ['Missing', String(expected.scopes.reduce((sum, scope) => sum + scope.missingFactKeys.length, 0))], ['Conflicted', '1'], ['Stale', '1'],
+    ['Missing', String(expected.scopes.reduce((sum, scope) => sum + scope.missingFactKeys.length, 0))], ['Don’t match', '1'], ['Out of date', '1'],
   ]);
   assert.equal(ring.metrics[1].tone, 'CAUTION');
   assert.deepEqual(result.blocks.map((block) => block.id).filter((id) => id.startsWith('property-completeness')), ['property-completeness-progress', 'property-completeness']);

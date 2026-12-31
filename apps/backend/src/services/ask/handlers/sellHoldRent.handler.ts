@@ -857,7 +857,7 @@ function goalCaptureNotDirectlyRoutableResult(): AskOperationResult {
     reasonCode: 'ASK_GOAL_CAPTURE_NOT_DIRECTLY_ROUTABLE',
     blocks: [{
       type: 'BOUNDARY', id: 'sell-hold-rent-goal-capture-not-routable', title: 'This isn\'t something you can ask for directly', severity: 'INFO',
-      body: 'A sell, hold, or rent decision thread is attached automatically when Ask recognizes you mentioning a plan to sell, hold, or rent this home -- it can\'t be started directly.',
+      body: 'Tell Ask that you plan to sell, keep or rent this home and it will remember that for next time.',
       suggestions: [],
     }],
     suggestions: [],

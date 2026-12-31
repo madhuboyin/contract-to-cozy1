@@ -96,7 +96,7 @@ export function matchesInventoryAnswerContract(question: string, result: AskOper
     ) || (
       block.type === 'GROUPED_LIST'
         && block.id === INVENTORY_READ_ANSWER_BLOCK_IDS.RESULTS
-        && /recorded lifecycle dates approaching/i.test(block.title)
+        && /recorded lifecycle dates approaching|nearing the end of their expected life/i.test(block.title)
     ));
   }
 

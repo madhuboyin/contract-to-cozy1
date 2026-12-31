@@ -85,7 +85,7 @@ const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: s
     body: [
       'I can help you organize a purchase without guessing about a particular home: compare homes you add, keep scenarios and findings, review candidate documents with page citations, and estimate cash to close or monthly ownership from numbers you enter.',
       'For open-ended planning, start with your budget and financing range, the location and home features that matter to you, inspection and disclosure review, title and insurance questions, and the deadlines in your offer and contract. Confirm market, contract, legal, tax and lending details with the licensed professionals responsible for them in your area.',
-      'Use “Homes I’m considering” to add a candidate. Ask a more specific question whenever you are ready—for example, how inspections work, which costs to plan for, or how your saved homes compare.',
+      'On the website, use “Homes I’m considering” to add a home. Ask a more specific question whenever you are ready—for example, how inspections work, which costs to plan for, or how your saved homes compare.',
     ].join('\n\n'),
   },
   STEPS: {
@@ -93,7 +93,7 @@ const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: s
     body: [
       'The usual order is: set a budget and get a lender’s pre-approval; look at homes; make an offer; sign a purchase contract; then, during the contract period, the inspection, the appraisal and the lender’s underwriting; then title and escrow work; a final walkthrough; and closing, when funds move and you get the keys.',
       CHECK_WITH,
-      'You can add the homes you’re looking at with the “Homes I’m considering” button, and I’ll show what each would cost to buy and own using your numbers. When you’re under contract on one, I can follow the closing steps with you.',
+      'You can add the homes you’re looking at on the website with the “Homes I’m considering” button, and I’ll show what each would cost to buy and own using your numbers. When you’re under contract on one, I can follow the closing steps with you.',
     ].join('\n\n'),
   },
   WHAT_TO_CHECK: {
@@ -109,7 +109,7 @@ const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: s
     body: [
       'Up front: the down payment; closing costs (lender, title, escrow and recording fees, usually a few percent of the price, and they vary); prepaid items such as the first insurance and tax payments; the inspection and appraisal fees; moving; and any repairs or updates you want to do right away.',
       'Ongoing: the loan payment, property tax, homeowners insurance, any HOA fee, utilities, and maintenance and repairs.',
-      'For a specific home, add it with the “Homes I’m considering” button and I’ll lay out the purchase price, estimated cash to close and monthly cost from the numbers you enter. They are your estimates, not a lender’s, and anything you leave blank stays “not entered”. Your lender’s Loan Estimate and Closing Disclosure are the official figures.',
+      'For a specific home, add it on the website with the “Homes I’m considering” button and I’ll lay out the purchase price, estimated cash to close and monthly cost from the numbers you enter. They are your estimates, not a lender’s, and anything you leave blank stays “not entered”. Your lender’s Loan Estimate and Closing Disclosure are the official figures.',
     ].join('\n\n'),
   },
   INSPECTION: {
@@ -131,7 +131,7 @@ const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: s
     title: 'What to offer',
     body: [
       'I can’t tell you what to offer. A sensible price depends on recent comparable sales, the home’s condition, local market conditions and what fits your budget, and I don’t have or invent that market data. Your agent can prepare a comparable-sales analysis.',
-      'What I can do is show what a price would mean for you: add the home with the “Homes I’m considering” button, enter a price and your loan assumptions, and I’ll show the estimated cash to close and monthly cost. They are your numbers, not a lender’s.',
+      'What I can do is show what a price would mean for you: add the home on the website with the “Homes I’m considering” button, enter a price and your loan assumptions, and I’ll show the estimated cash to close and monthly cost. They are your numbers, not a lender’s.',
     ].join('\n\n'),
   },
 };

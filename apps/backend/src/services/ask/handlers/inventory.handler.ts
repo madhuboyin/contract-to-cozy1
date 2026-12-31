@@ -216,7 +216,7 @@ export const INVENTORY_ORDERINGS: readonly OrderingOption[] = [
   { id: 'NEWEST', label: 'Newest first', message: 'Now show them newest first', statement: 'by newest purchase first', test: /\bnewest\b|\bmost recently (?:purchased|installed|bought)\b/i },
   { id: 'UNVERIFIED', label: 'Unverified first', message: 'Now show them with the unverified first', statement: 'with unverified records first', test: /\bunverified\b.{0,20}\bfirst\b|\bnot verified first\b/i },
   // The wording avoids "end of life" and "expiry", which are the lifecycle filter's own words and would turn an order into a filter.
-  { id: 'END_OF_LIFE', label: 'Soonest end of life', message: 'Now show them by lifecycle date, soonest first', statement: 'by soonest lifecycle date', test: /\blifecycle date\b|\bsoonest lifecycle\b/i },
+  { id: 'END_OF_LIFE', label: 'Soonest end of life', message: 'Now show them by lifecycle date, soonest first', statement: 'by soonest end of life', test: /\blifecycle date\b|\bsoonest lifecycle\b/i },
   { id: 'SYSTEM', label: 'By system', message: 'Now show them grouped by system', statement: 'grouped by system', test: /\bgrouped? by (?:system|category|type)\b|\bby (?:system|category)\b/i },
 ];
 const priorInventoryOrdering = (prior: AskViewState): string => (isOrderingId(INVENTORY_ORDERINGS, prior.roomScopePhrase) ? prior.roomScopePhrase : INVENTORY_DEFAULT_ORDERING);
@@ -667,7 +667,7 @@ async function inventoryLookupCore(
         actions: [],
       }, {
         type: 'GROUPED_LIST', id: 'inventory-results',
-        title: isIncompleteInventoryRequest(message) ? 'Incomplete inventory records' : isLifecycleInventoryRequest(message) ? 'Recorded lifecycle dates approaching' : 'Inventory details',
+        title: isIncompleteInventoryRequest(message) ? 'Incomplete inventory records' : isLifecycleInventoryRequest(message) ? 'Items nearing the end of their expected life' : 'Inventory details',
         filters: inventoryFilterChips(refinement.status, refinement.category, ordering, new Set(allItems.map((item) => String(item.category)))),
         sections: [{ id: 'items', title: 'Living Home Record', count: 0, items: [] }],
         actions: [
@@ -754,7 +754,7 @@ async function inventoryLookupCore(
   const shown = matches.slice(0, MAX_RESULT_ITEMS);
   // The answer-trust contract (askInventoryIntent) keys the list title on the words of THIS question, so a chip like "Only show HVAC
   // items" is titled "Inventory details" even when a status focus carried over from the prior view; the headline states the real scope.
-  const listTitle = isIncompleteInventoryRequest(message) ? 'Incomplete inventory records' : isLifecycleInventoryRequest(message) ? 'Recorded lifecycle dates approaching' : 'Inventory details';
+  const listTitle = isIncompleteInventoryRequest(message) ? 'Incomplete inventory records' : isLifecycleInventoryRequest(message) ? 'Items nearing the end of their expected life' : 'Inventory details';
   const freshCollection = !specific && !historyFocus && (genericList || eachRoomFocus || Boolean(categoryFilter) || incompleteFocus || lifecycleFocus || Boolean(attributeFilter) || Boolean(fieldFilter));
   const collectionView = !selectedItem && (Boolean(refinement) || freshCollection);
   const activeStatus: InventoryStatusFilter = incompleteFocus ? 'INCOMPLETE' : lifecycleFocus ? 'LIFECYCLE' : 'ALL';
@@ -831,7 +831,7 @@ async function inventoryLookupCore(
             identity || 'Brand/model not recorded',
             lifecycleDate ? `Purchased ${humanDate(lifecycleDate)}` : 'Purchase date not recorded',
             // Browser run 2026-12-16: a Washer Dryer past its recorded expected life (Jan 2025) read the same as one inside it.
-            item.expectedExpiryDate ? (new Date(item.expectedExpiryDate).getTime() < Date.now() ? `Past expected life (${humanDate(item.expectedExpiryDate)})` : `Expected lifecycle date ${humanDate(item.expectedExpiryDate)}`) : null,
+            item.expectedExpiryDate ? (new Date(item.expectedExpiryDate).getTime() < Date.now() ? `Past expected life (${humanDate(item.expectedExpiryDate)})` : `Expected to last until ${humanDate(item.expectedExpiryDate)}`) : null,
             `${itemDocumentCount(item)} document${itemDocumentCount(item) === 1 ? '' : 's'}`,
             // "Verified record" on a row with most details missing read as "complete"; it is said only when the checked details are present.
             item.isVerified ? (inventoryMissingFacts(item).length ? null : 'Verified record') : 'Not verified',

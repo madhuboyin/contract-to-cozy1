@@ -79,7 +79,7 @@ async function readInventoryDetail(context: DetailContext, itemId: string): Prom
       fact('Category', readable(item.category)), fact('Condition', item.condition === 'UNKNOWN' ? null : readable(item.condition)), fact('Room', item.room?.name),
       fact('Brand', item.brand ?? item.manufacturer), fact('Model', item.model ?? item.modelNumber), presence('Serial number', item.serialNo ?? item.serialNumber),
       fact('Installed', preciseDate(item.installedOn, item.installedOnPrecision)), fact('Purchased', preciseDate(item.purchasedOn, item.purchasedOnPrecision)),
-      fact('Last serviced', day(item.lastServicedOn)), fact('Expected lifecycle date', day(item.expectedExpiryDate)),
+      fact('Last serviced', day(item.lastServicedOn)), fact('Expected to last until', day(item.expectedExpiryDate)),
       presence('Purchase cost', item.purchaseCostCents), presence('Replacement cost', item.replacementCostCents),
     ],
     provenance: {

@@ -83,7 +83,7 @@ export async function requestAskCorrection(userId: string, executionId: string, 
         }),
         resultJson: asInputJson({
           schemaVersion: ASK_RESPONSE_SCHEMA_VERSION,
-          blocks: [{ type: 'SUMMARY', id: 'ask-correction', title: 'Let’s correct that', body: input.kind === 'ENTITY' ? 'Tell me which item or record you meant. I’ll keep the selected home and check access again.' : 'Choose the home job you meant. I’ll keep this conversation and re-run the correct canonical workflow.', tone: 'DEFAULT', actions: [] }],
+          blocks: [{ type: 'SUMMARY', id: 'ask-correction', title: 'Let’s correct that', body: input.kind === 'ENTITY' ? 'Tell me which item or record you meant. I’ll keep the selected home and check access again.' : 'Choose what you meant. I’ll keep this conversation and try again.', tone: 'DEFAULT', actions: [] }],
           captureRequests: [], confirmation: null, clarification, suggestions: [], skillHandoff: null,
           // A genuinely new, separate execution row (its own correction
           // turn) -- stamps its own fresh original snapshot rather than

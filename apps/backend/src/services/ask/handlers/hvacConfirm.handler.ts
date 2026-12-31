@@ -86,7 +86,7 @@ async function confirmHvacDecisionStart(ctx: ConfirmCapabilityContext): Promise<
   let artifactId: string;
     const candidate = HvacDecisionStartInputSchema.safeParse(parameters.hvacDecisionStart);
     if (!candidate.success) {
-      const error = new Error('The decision thread settings are invalid.');
+      const error = new Error('This decision could not be read. Start it again.');
       (error as Error & { code?: string }).code = 'ASK_CONFIRMATION_NOT_ACTIVE';
       throw error;
     }
@@ -97,7 +97,7 @@ async function confirmHvacDecisionStart(ctx: ConfirmCapabilityContext): Promise<
     }
     const startSelection = await decisionThreadService.selectHvacDecisionThread(execution.propertyId, candidate.data.inventoryItemId);
     if (startSelection.kind !== 'NONE') {
-      const error = new Error('A decision thread already exists for this HVAC system.');
+      const error = new Error('This HVAC system already has an open decision.');
       (error as Error & { code?: string }).code = 'ASK_CONTEXT_VERSION_CONFLICT';
       throw error;
     }
@@ -108,7 +108,7 @@ async function confirmHvacDecisionStart(ctx: ConfirmCapabilityContext): Promise<
       status: 'COMPLETED', reasonCode: 'HVAC_DECISION_START_CREATED',
       parameters: { focusedDecisionThreadId: createdThread.id },
       blocks: [
-        decisionProgressBlock('hvac-decision-created', 'Decision thread started', createdThread, createdSnapshot, []),
+        decisionProgressBlock('hvac-decision-created', 'Decision started', createdThread, createdSnapshot, []),
         whyNowBlock('hvac-decision-why-now', createdSnapshot, []),
         ...await preferenceReferenceBlocksForSnapshot('hvac-decision-created', createdSnapshot.preferenceReferenceIds),
       ],
@@ -122,7 +122,7 @@ async function confirmHvacDecisionStart(ctx: ConfirmCapabilityContext): Promise<
     if (refresh.attemptedAndFailed) {
       result.blocks.push({
         type: 'LIMITATION', id: `hvac-decision-start-refresh-failed-${createdThread.id}`, title: 'Saved; list could not refresh',
-        body: 'The decision thread was started successfully. A result you were viewing could not refresh automatically -- ask "Should I repair or replace my HVAC?" to see its current state.',
+        body: 'The decision was started. A result you were viewing could not refresh automatically -- ask "Should I repair or replace my HVAC?" to see its current state.',
         severity: 'CAUTION',
       });
     }
@@ -147,7 +147,7 @@ async function confirmHvacDecisionScenario(ctx: ConfirmCapabilityContext): Promi
     }
     const scenarioThread = await prisma.decisionThread.findFirst({ where: { id: candidate.data.decisionThreadId, propertyId: execution.propertyId }, include: { currentRecommendationSnapshot: true } });
     if (!scenarioThread) {
-      const error = new Error('Decision thread not found.');
+      const error = new Error('That decision could not be found.');
       (error as Error & { code?: string }).code = 'ASK_CONFIRMATION_NOT_ACTIVE';
       throw error;
     }
@@ -213,7 +213,7 @@ async function confirmHvacDecisionAbandon(ctx: ConfirmCapabilityContext): Promis
     const abandonedThread = await decisionThreadService.abandonDecisionThread(candidate.data.decisionThreadId, execution.propertyId);
     result = {
       status: 'COMPLETED', reasonCode: 'HVAC_DECISION_ABANDONED',
-      blocks: [{ type: 'WORKFLOW_PROGRESS', id: `hvac-decision-abandoned-${abandonedThread.id}`, title: 'Decision abandoned', status: 'COMPLETED', description: 'The decision thread is no longer active. You can start a new one at any time.', details: [{ label: 'Thread', value: abandonedThread.title }], actions: [] }],
+      blocks: [{ type: 'WORKFLOW_PROGRESS', id: `hvac-decision-abandoned-${abandonedThread.id}`, title: 'Decision stopped', status: 'COMPLETED', description: 'It is no longer open. You can start a new one at any time.', details: [{ label: 'Decision', value: abandonedThread.title }], actions: [] }],
       confirmation: null, suggestions: [],
     };
     artifactType = command.artifactType;

@@ -888,3 +888,10 @@ Not yet seen on a phone.
 - `useFilePick` has a third purpose, `read`: one photo, with wording that says it is not kept.
 - Needs the server deployed first; on an older server the scan says it could not read the label and the form still works.
 - Not checked on a phone, or with a real label.
+
+### Picking the HVAC system, and plainer wording (2026-12-30, FRD 1.652)
+
+- "Which HVAC system?" arrives as the list `hvac-system-selection`; `ENTITY_PICKERS` in `Interactions.tsx` shows it in place of the typed-answer box. An older app shows both.
+- Homes being considered can only be added on the website, and the answer now says so. Adding one from the app is not built.
+- The rest is wording sent by the server, so it needs only the server deployed.
+- Not checked on a phone.

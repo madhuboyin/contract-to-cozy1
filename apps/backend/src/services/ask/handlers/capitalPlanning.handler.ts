@@ -422,7 +422,7 @@ export function renovationReadinessProgress(
 const READINESS_COMMAND_ACTIONS = READINESS_COMMAND_ACTION_IDS;
 const READINESS_ITEM_LABELS: Record<ReadinessCommandKind, string> = {
   REFRESH: 'Refresh readiness', ACKNOWLEDGE: 'Acknowledge the risk', REVOKE: 'Withdraw the acknowledgement', REOPEN: 'Reopen', SATISFY: 'Mark satisfied with a document',
-  HANDOFF: 'Create the execution project', GENERATE: 'Generate requirements research', SATISFY_CONDITION: 'Mark satisfied with a document', ATTACH_RECORD: 'Attach a permit or HOA record',
+  HANDOFF: 'Create the project', GENERATE: 'Generate requirements research', SATISFY_CONDITION: 'Mark satisfied with a document', ATTACH_RECORD: 'Attach a permit or HOA record',
   AUTHORITY_PROFILE: 'Confirm the jurisdiction', DETERMINE_REQUIREMENT: 'Record what was decided', REVIEW_HOA_READING: 'Review this reading', RETROACTIVE_REVIEW: 'Start a historical review',
 };
 

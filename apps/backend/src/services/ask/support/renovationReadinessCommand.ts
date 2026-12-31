@@ -19,7 +19,7 @@ export const READINESS_COMMAND_MESSAGES = {
   REVOKE: 'Withdraw the acknowledgement on this readiness item.',
   REOPEN: 'Reopen this readiness item.',
   SATISFY: 'Mark this readiness item satisfied with a document.',
-  HANDOFF: 'Create the execution project for this renovation case.',
+  HANDOFF: 'Create the project for this renovation.',
   GENERATE: 'Generate the requirements research for this renovation case.',
   SATISFY_CONDITION: 'Mark this compliance condition satisfied with a document.',
   ATTACH_RECORD: 'Attach a permit or HOA record to this renovation case.',

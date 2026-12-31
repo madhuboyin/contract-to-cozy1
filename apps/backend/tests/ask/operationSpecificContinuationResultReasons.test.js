@@ -39,6 +39,8 @@ test('source check: every reason registered for HVAC_DECISION_START is spelled i
   const source = fs.readFileSync(path.join(__dirname, '../../src/services/ask/handlers/hvacDecision.handler.ts'), 'utf8');
   const start = source.slice(source.indexOf('export async function hvacDecisionStartResult'), source.indexOf('async function hvacDecisionContinueResult'));
   const emitted = new Set([...start.matchAll(/reasonCode: '([A-Z_]+)'/g)].map((match) => match[1]));
+  // Returned through chooseHvacSystemResult, and executed in hvacSystemPicker.test.js.
+  if (start.includes("chooseHvacSystemResult('HVAC_DECISION_START'")) for (const reason of ['HVAC_DECISION_ITEM_REQUIRED', 'HVAC_DECISION_ITEM_AMBIGUOUS']) emitted.add(reason);
   emitted.add('HVAC_DECISION_THREAD_AMBIGUOUS'); // spelled in hvacDecisionThreadAmbiguousResult, which the start handler returns
   for (const reason of GATEABLE_RESULT_REASONS.HVAC_DECISION_START) assert.ok(emitted.has(reason), `${reason} is not spelled in hvacDecisionStartResult`);
 });

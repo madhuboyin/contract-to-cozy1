@@ -76,18 +76,54 @@ async function findHvacItemForMessage(propertyId: string, message: string, focus
   const matched = focusedInventoryItemId
     ? items.find((candidate) => candidate.id === focusedInventoryItemId)
     : items.find((candidate) => lower.includes(candidate.name.toLowerCase()));
-  const item = matched ?? (items.length === 1 ? items[0] : null);
+  // A system the person picked is that system or none: a pick that no longer exists is asked again, never swapped for another one.
+  const item = matched ?? (!focusedInventoryItemId && items.length === 1 ? items[0] : null);
   return { items, item };
 }
 
 type HvacLaunchContext = CreateAskExecutionRequest['launchContext'];
 
+const pickedHvacItemId = (launchContext?: HvacLaunchContext): string | null =>
+  (launchContext?.entityType === 'INVENTORY_ITEM' && launchContext.entityId ? launchContext.entityId : null);
+
+/** "Which system?" is answered by tapping one: each recorded system carries the same question, asked about that system. Nothing recorded offers adding one. */
+function chooseHvacSystemResult(operationId: AskOperationId, message: string, items: readonly { id: string; name: string }[], question: string): AskOperationResult {
+  if (!items.length) {
+    return {
+      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
+      blocks: [{ type: 'SUMMARY', id: 'hvac-decision-no-item', title: 'No HVAC system recorded', body: 'Add your heating or cooling system first, then ask again.', tone: 'CAUTION', actions: [{ ...inventoryAddItemAction(), label: 'Add HVAC system' }] }],
+      suggestions: [],
+    };
+  }
+  const asked = message.split('\nClarification:')[0].replace(/\s+/g, ' ').trim();
+  const sections = [{ id: 'items', title: 'Your HVAC systems', count: items.length, items: items.slice(0, 20).map((candidate) => ({
+    id: candidate.id, title: candidate.name, entityType: 'INVENTORY_ITEM', description: null, meta: [], status: null, href: null,
+    actions: [{
+      id: 'select-hvac-system', label: 'Choose this system', interactionType: 'CONVERSATION_CONTINUE' as const,
+      message: `${candidate.name}: ${asked}`.slice(0, 300), operationId, style: 'PRIMARY' as const,
+    }],
+  })) }];
+  return {
+    status: 'NEEDS_ENTITY', reasonCode: operationId === 'HVAC_DECISION_START' ? 'HVAC_DECISION_ITEM_AMBIGUOUS' : 'HVAC_DECISION_ITEM_REQUIRED',
+    ...durableFreeTextClarification(operationId, question),
+    // Its own list id: the shared inventory pick list shows only the inventory buttons it knows on the website, and would hide these.
+    blocks: [{
+      type: 'GROUPED_LIST', filters: [], id: 'hvac-system-selection', title: question, description: 'Choose one to continue. Nothing has changed.', sections,
+      collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections, nextPageAvailable: false }), actions: [],
+    }],
+    suggestions: [],
+  };
+}
+
 /**
  * A chip launched from a specific decision thread carries that thread as `launchContext`. Resolve it to the thread's HVAC item so the
  * destination operates on that system instead of re-resolving from the message text. `null` = no thread focus; `INACTIVE` = the
- * focused thread is no longer an active HVAC decision on this property (never substitute a different one).
+ * focused thread is no longer an active HVAC decision on this property (never substitute a different one). A system picked from the
+ * "which system?" list arrives as `INVENTORY_ITEM` and is that system.
  */
 export async function focusedHvacThreadItem(propertyId: string, launchContext?: HvacLaunchContext): Promise<{ inventoryItemId: string } | 'INACTIVE' | null> {
+  const picked = pickedHvacItemId(launchContext);
+  if (picked) return { inventoryItemId: picked };
   if (launchContext?.entityType !== 'DECISION_THREAD' || !launchContext.entityId) return null;
   const thread = await prisma.decisionThread.findFirst({
     where: {
@@ -107,21 +143,24 @@ function hvacFocusedThreadInactiveResult(): AskOperationResult {
       type: 'EMPTY_STATE',
       id: 'hvac-decision-subject-not-active',
       title: 'This decision is no longer active',
-      body: 'The selected decision thread is not active for this home. Ask will not substitute a different decision based on title or recency.',
-      actions: [],
+      body: 'It was finished or stopped. You can start a new one whenever you like.',
+      actions: [hvacStartDecisionAction('my HVAC system')],
     }],
     suggestions: [],
   };
 }
 
 export function hvacDecisionThreadAmbiguousResult(operationId: AskOperationId, candidates: { id: string; title: string; lifecycleStatus: string }[]): AskOperationResult {
-  const sections = [{ id: 'threads', title: 'Threads', count: candidates.length, items: candidates.map((candidate) => ({ id: candidate.id, title: candidate.title, description: candidate.lifecycleStatus, meta: [], status: candidate.lifecycleStatus, href: null })) }];
+  const sections = [{ id: 'threads', title: 'Open decisions', count: candidates.length, items: candidates.map((candidate) => ({
+    id: candidate.id, title: candidate.title, entityType: 'DECISION_THREAD', description: null, meta: [], status: candidate.lifecycleStatus, href: null,
+    actions: [{ id: 'continue-hvac-decision', label: 'Open this decision', interactionType: 'CONVERSATION_CONTINUE' as const, message: `Continue this HVAC decision: ${candidate.title}`.slice(0, 300), operationId: 'HVAC_DECISION_CONTINUE' as const, style: 'PRIMARY' as const }],
+  })) }];
   return {
     status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_THREAD_AMBIGUOUS',
-    ...durableFreeTextClarification(operationId, 'Multiple decision threads are active for this HVAC system. Which one should Ask continue?'),
+    ...durableFreeTextClarification(operationId, 'This HVAC system has more than one open decision. Which one do you mean?'),
     blocks: [{
-      type: 'GROUPED_LIST', filters: [], id: 'hvac-decision-thread-candidates', title: 'Active decision threads',
-      description: 'This should not normally happen; contact support if it persists.',
+      type: 'GROUPED_LIST', filters: [], id: 'hvac-decision-thread-candidates', title: 'Which decision do you mean?',
+      description: 'This system has more than one open repair-or-replace decision.',
       sections,
       collection: collectionDescriptor({ sourceTotal: candidates.length, fetchedCount: candidates.length, sections, nextPageAvailable: false }),
       actions: [],
@@ -132,22 +171,7 @@ export function hvacDecisionThreadAmbiguousResult(operationId: AskOperationId, c
 
 export async function hvacDecisionStartResult(userId: string, propertyId: string, message: string, executionId: string, focusedInventoryItemId?: string | null): Promise<AskOperationResult> {
   const { items, item } = await findHvacItemForMessage(propertyId, message, focusedInventoryItemId);
-  if (!items.length) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_START', 'No HVAC system is recorded on this property yet. What HVAC system should Ask track?'),
-      blocks: [{ type: 'SUMMARY', id: 'hvac-decision-no-item', title: 'No HVAC system recorded', body: 'Add the HVAC system to the home record first, then ask again.', tone: 'CAUTION', actions: [{ ...inventoryAddItemAction(), label: 'Add HVAC system' }] }],
-      suggestions: [],
-    };
-  }
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_AMBIGUOUS',
-      ...durableFreeTextClarification('HVAC_DECISION_START', 'Which recorded HVAC system should Ask evaluate?'),
-      blocks: [{ type: 'GROUPED_LIST', filters: [], id: 'hvac-decision-items', title: 'Choose an HVAC system', description: 'Use the exact name in your next message.', sections: [{ id: 'items', title: 'Recorded HVAC systems', count: items.length, items: items.map((candidate) => ({ id: candidate.id, title: candidate.name, description: null, meta: [], status: null, href: null })) }], actions: [] }],
-      suggestions: [],
-    };
-  }
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_START', message, items, 'Which HVAC system is this about?');
 
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'UNIQUE') {
@@ -181,9 +205,9 @@ export async function hvacDecisionStartResult(userId: string, propertyId: string
     blocks: [{ type: 'SUMMARY', id: 'hvac-decision-review', title: `Start a repair-or-replace decision for ${item.name}?`, body: 'This starts a repair-or-replace decision that you can stop and come back to. Nothing is bought and no provider is chosen.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `hvac-decision-start-${item.id}-1`, version: 1, title: `Start a repair-or-replace decision for ${item.name}?`,
-      description: 'Ask will evaluate the recorded condition, age, repair history, and warranty for this system and produce an explainable repair-or-replace recommendation you can resume across sessions.',
+      description: 'Ask looks at the condition, age, repair history and warranty you have recorded, then explains whether repairing or replacing makes more sense. You can come back to it any time.',
       fields: [{ label: 'System', value: item.name }],
-      editableFields: [], confirmLabel: 'Start decision thread', consentText: 'I authorize creating this decision thread in the shared home record.', expiresAt: expiresAt.toISOString(),
+      editableFields: [], confirmLabel: 'Start decision', consentText: 'Save this decision to the shared home record.', expiresAt: expiresAt.toISOString(),
     },
     suggestions: [],
   };
@@ -195,7 +219,7 @@ const hvacStartDecisionAction = (itemName: string) => {
   return { id: 'hvac-decision-start', label: 'Start a repair-or-replace decision', message, style: 'PRIMARY' as const, interactionType: 'START_WORKFLOW' as const, operationId: resolveAskOperation(message).operationId };
 };
 
-async function hvacDecisionContinueResult(userId: string, propertyId: string, message: string, executionId: string, focusedDecisionThreadId?: string | null): Promise<AskOperationResult> {
+async function hvacDecisionContinueResult(userId: string, propertyId: string, message: string, executionId: string, focusedDecisionThreadId?: string | null, focusedInventoryItemId?: string | null): Promise<AskOperationResult> {
   if (focusedDecisionThreadId) {
     const focusedThread = await prisma.decisionThread.findFirst({
       where: {
@@ -215,8 +239,8 @@ async function hvacDecisionContinueResult(userId: string, propertyId: string, me
           type: 'EMPTY_STATE',
           id: 'hvac-decision-subject-not-active',
           title: 'This decision is no longer active',
-          body: 'The selected decision thread is not active for this home. Ask will not substitute a different decision based on title or recency.',
-          actions: [],
+          body: 'It was finished or stopped. You can start a new one whenever you like.',
+          actions: [hvacStartDecisionAction('my HVAC system')],
         }],
         suggestions: [],
       };
@@ -232,9 +256,9 @@ async function hvacDecisionContinueResult(userId: string, propertyId: string, me
         blocks: [{
           type: 'EMPTY_STATE',
           id: 'hvac-decision-item-unavailable',
-          title: 'The decision’s HVAC record is unavailable',
-          body: 'Ask found the selected decision but could not resolve its recorded HVAC system. It will not continue against a different item.',
-          actions: [],
+          title: 'That HVAC system is no longer in your inventory',
+          body: 'The decision is still saved, but the system it was about can’t be found, so it can’t be continued.',
+          actions: [hvacStartDecisionAction('my HVAC system')],
         }],
         suggestions: [],
       };
@@ -254,20 +278,13 @@ async function hvacDecisionContinueResult(userId: string, propertyId: string, me
       suggestions: [],
     };
   }
-  const { items, item } = await findHvacItemForMessage(propertyId, message);
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_CONTINUE', 'Which HVAC decision should Ask resume?'),
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-decision-continue-empty', title: 'No matching HVAC decision found', body: 'Name the HVAC system exactly as recorded, or start a new decision.', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const { items, item } = await findHvacItemForMessage(propertyId, message, focusedInventoryItemId);
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_CONTINUE', message, items, 'Which HVAC system’s decision do you want to continue?');
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'NONE') {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_NOT_STARTED',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-decision-none', title: 'No active decision for this system yet', body: `Ask has not started a repair-or-replace decision for ${item.name}.`, actions: [hvacStartDecisionAction(item.name), inventoryViewItemAction(item.name, 'SECONDARY')] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-decision-none', title: 'No active decision for this system yet', body: `You haven’t started a repair-or-replace decision for ${item.name}.`, actions: [hvacStartDecisionAction(item.name), inventoryViewItemAction(item.name, 'SECONDARY')] }],
       suggestions: [],
     };
   }
@@ -293,21 +310,14 @@ async function hvacDecisionContinueResult(userId: string, propertyId: string, me
 export async function hvacDecisionScenarioResult(userId: string, propertyId: string, message: string, launchContext?: HvacLaunchContext): Promise<AskOperationResult> {
   const focus = await focusedHvacThreadItem(propertyId, launchContext);
   if (focus === 'INACTIVE') return hvacFocusedThreadInactiveResult();
-  const { item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_SCENARIO', 'Which HVAC decision does this quote apply to?'),
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-scenario-item-required', title: 'Which HVAC system?', body: 'Name the HVAC system exactly as recorded.', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const { items, item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_SCENARIO', message, items, 'Which HVAC system is this quote for?');
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'AMBIGUOUS') return hvacDecisionThreadAmbiguousResult('HVAC_DECISION_SCENARIO', selection.candidates);
   if (selection.kind !== 'UNIQUE') {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_NOT_STARTED',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-scenario-no-thread', title: 'No active decision to compare against', body: `Start a repair-or-replace decision for ${item.name} first.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-scenario-no-thread', title: 'No open decision to compare against', body: `Start a repair-or-replace decision for ${item.name} first.`, actions: [hvacStartDecisionAction(item.name)] }],
       suggestions: [],
     };
   }
@@ -325,7 +335,7 @@ export async function hvacDecisionScenarioResult(userId: string, propertyId: str
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_SCENARIO_QUOTE_REQUIRED',
       ...durableFreeTextClarification('HVAC_DECISION_SCENARIO', 'What was the quoted replacement amount, and from which vendor?'),
-      blocks: [{ type: 'SUMMARY', id: 'hvac-scenario-quote-required', title: 'What was the quote amount?', body: 'Ask needs the quoted amount to compare this scenario against the current recommendation, e.g. "$8,500 from Acme HVAC". This is used only to evaluate a what-if scenario; it does not change the recorded decision until you review it.', tone: 'DEFAULT', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'hvac-scenario-quote-required', title: 'What was the quote amount?', body: 'Tell Ask the amount and who quoted it, for example "$8,500 from Acme HVAC". It is only used to compare; your saved decision does not change.', tone: 'DEFAULT', actions: [] }],
       suggestions: [],
     };
   }
@@ -337,12 +347,12 @@ export async function hvacDecisionScenarioResult(userId: string, propertyId: str
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'HVAC_DECISION_SCENARIO_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { hvacDecisionScenario: { decisionThreadId: selection.thread.id, quoteAmountCents, vendorLabel }, hvacDecisionContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'hvac-scenario-review', title: `Compare a ${vendorLabel} quote?`, body: `Evaluate a $${(quoteAmountCents / 100).toFixed(2)} quote from ${vendorLabel} against the current recommendation. This does not change the recorded decision.`, tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'hvac-scenario-review', title: `Compare a ${vendorLabel} quote?`, body: `Evaluate a $${(quoteAmountCents / 100).toFixed(2)} quote from ${vendorLabel} against the current recommendation. Your saved decision does not change.`, tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `hvac-decision-scenario-${selection.thread.id}-1`, version: 1, title: `Compare this ${vendorLabel} quote?`,
-      description: 'Ask will run the registered HVAC engine against this quote as an isolated scenario. It never overwrites the recorded decision.',
+      description: 'Ask works out what this quote would mean for repairing or replacing. Your saved decision stays as it is.',
       fields: [{ label: 'Vendor', value: vendorLabel }, { label: 'Amount', value: `$${(quoteAmountCents / 100).toFixed(2)}` }],
-      editableFields: [], confirmLabel: 'Compare scenario', consentText: 'I authorize evaluating this scenario against the recorded decision.', expiresAt: expiresAt.toISOString(),
+      editableFields: [], confirmLabel: 'Compare quote', consentText: 'Compare this quote with my saved decision.', expiresAt: expiresAt.toISOString(),
     },
     suggestions: [],
   };
@@ -351,21 +361,14 @@ export async function hvacDecisionScenarioResult(userId: string, propertyId: str
 async function hvacDecisionAbandonResult(userId: string, propertyId: string, message: string, launchContext?: HvacLaunchContext): Promise<AskOperationResult> {
   const focus = await focusedHvacThreadItem(propertyId, launchContext);
   if (focus === 'INACTIVE') return hvacFocusedThreadInactiveResult();
-  const { item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_ABANDON', 'Which HVAC decision should Ask abandon?'),
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-abandon-item-required', title: 'Which HVAC system?', body: 'Name the HVAC system exactly as recorded.', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const { items, item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_ABANDON', message, items, 'Which HVAC system’s decision do you want to stop?');
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'AMBIGUOUS') return hvacDecisionThreadAmbiguousResult('HVAC_DECISION_ABANDON', selection.candidates);
   if (selection.kind !== 'UNIQUE') {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_NOT_STARTED',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-abandon-no-thread', title: 'No active decision to abandon', body: `There is no active repair-or-replace decision for ${item.name}.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-abandon-no-thread', title: 'No open decision to stop', body: `There is no active repair-or-replace decision for ${item.name}.`, actions: [inventoryViewItemAction(item.name, 'SECONDARY')] }],
       suggestions: [],
     };
   }
@@ -375,12 +378,12 @@ async function hvacDecisionAbandonResult(userId: string, propertyId: string, mes
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'HVAC_DECISION_ABANDON_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { hvacDecisionAbandon: { decisionThreadId: selection.thread.id }, hvacDecisionContextVersion: contextVersion, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'hvac-abandon-review', title: `Abandon the decision for ${item.name}?`, body: 'The decision thread and its history remain visible but no longer active. This does not change the item record.', tone: 'CAUTION', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'hvac-abandon-review', title: `Stop the decision for ${item.name}?`, body: 'You can still look back at it, but it will no longer be open. Your record of the system does not change.', tone: 'CAUTION', actions: [] }],
     confirmation: {
-      confirmationId: `hvac-decision-abandon-${selection.thread.id}-1`, version: 1, title: 'Abandon this decision?',
+      confirmationId: `hvac-decision-abandon-${selection.thread.id}-1`, version: 1, title: 'Stop this decision?',
       description: 'You can start a new decision for this system at any time.',
       fields: [{ label: 'System', value: item.name }],
-      editableFields: [], confirmLabel: 'Abandon decision', consentText: 'I authorize abandoning this decision thread.', expiresAt: expiresAt.toISOString(),
+      editableFields: [], confirmLabel: 'Stop decision', consentText: 'Stop this decision.', expiresAt: expiresAt.toISOString(),
     },
     suggestions: [],
   };
@@ -394,21 +397,14 @@ async function hvacDecisionAbandonResult(userId: string, propertyId: string, mes
 async function hvacDecisionOutcomeReportResult(userId: string, propertyId: string, message: string, launchContext?: HvacLaunchContext): Promise<AskOperationResult> {
   const focus = await focusedHvacThreadItem(propertyId, launchContext);
   if (focus === 'INACTIVE') return hvacFocusedThreadInactiveResult();
-  const { item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_OUTCOME_REPORT', 'Which HVAC decision does this outcome apply to?'),
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-report-item-required', title: 'Which HVAC system?', body: 'Name the HVAC system exactly as recorded.', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const { items, item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_OUTCOME_REPORT', message, items, 'Which HVAC system did this happen to?');
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'AMBIGUOUS') return hvacDecisionThreadAmbiguousResult('HVAC_DECISION_OUTCOME_REPORT', selection.candidates);
   if (selection.kind !== 'UNIQUE') {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_NOT_STARTED',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-report-no-thread', title: 'No active decision to record an outcome for', body: `Start a repair-or-replace decision for ${item.name} first.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-report-no-thread', title: 'No open decision to record this against', body: `Start a repair-or-replace decision for ${item.name} first.`, actions: [hvacStartDecisionAction(item.name)] }],
       suggestions: [],
     };
   }
@@ -448,21 +444,14 @@ async function hvacDecisionOutcomeReportResult(userId: string, propertyId: strin
 export async function hvacDecisionOutcomeViewResult(userId: string, propertyId: string, message: string, launchContext?: HvacLaunchContext): Promise<AskOperationResult> {
   const focus = await focusedHvacThreadItem(propertyId, launchContext);
   if (focus === 'INACTIVE') return hvacFocusedThreadInactiveResult();
-  const { item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_OUTCOME_VIEW', 'Which HVAC decision do you want the outcome for?'),
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-view-item-required', title: 'Which HVAC system?', body: 'Name the HVAC system exactly as recorded.', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const { items, item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_OUTCOME_VIEW', message, items, 'Which HVAC system do you want the result for?');
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'AMBIGUOUS') return hvacDecisionThreadAmbiguousResult('HVAC_DECISION_OUTCOME_VIEW', selection.candidates);
   if (selection.kind !== 'UNIQUE') {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_NOT_STARTED',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-view-no-thread', title: 'No active decision for this system yet', body: `Ask has not started a repair-or-replace decision for ${item.name}.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-view-no-thread', title: 'No active decision for this system yet', body: `You haven’t started a repair-or-replace decision for ${item.name}.`, actions: [hvacStartDecisionAction(item.name)] }],
       suggestions: [],
     };
   }
@@ -471,7 +460,7 @@ export async function hvacDecisionOutcomeViewResult(userId: string, propertyId: 
     return {
       status: 'ANSWERED', reasonCode: 'HVAC_DECISION_OUTCOME_NONE',
       parameters: { focusedDecisionThreadId: selection.thread.id },
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-view-empty', title: 'No outcome recorded yet', body: `Once ${item.name} is repaired or replaced, tell Ask what happened to record the outcome.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-view-empty', title: 'No result recorded yet', body: `Once ${item.name} is repaired or replaced, tell Ask what happened and it will be saved here.`, actions: [] }],
       suggestions: [],
     };
   }
@@ -487,21 +476,14 @@ export async function hvacDecisionOutcomeViewResult(userId: string, propertyId: 
 async function hvacDecisionOutcomeUnlinkResult(userId: string, propertyId: string, message: string, launchContext?: HvacLaunchContext): Promise<AskOperationResult> {
   const focus = await focusedHvacThreadItem(propertyId, launchContext);
   if (focus === 'INACTIVE') return hvacFocusedThreadInactiveResult();
-  const { item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
-  if (!item) {
-    return {
-      status: 'NEEDS_ENTITY', reasonCode: 'HVAC_DECISION_ITEM_REQUIRED',
-      ...durableFreeTextClarification('HVAC_DECISION_OUTCOME_UNLINK', "Which HVAC decision's outcome should Ask dispute?"),
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-unlink-item-required', title: 'Which HVAC system?', body: 'Name the HVAC system exactly as recorded.', actions: [] }],
-      suggestions: [],
-    };
-  }
+  const { items, item } = await findHvacItemForMessage(propertyId, message, focus?.inventoryItemId ?? null);
+  if (!item) return chooseHvacSystemResult('HVAC_DECISION_OUTCOME_UNLINK', message, items, 'Which HVAC system has the wrong result?');
   const selection = await decisionThreadService.selectHvacDecisionThread(propertyId, item.id);
   if (selection.kind === 'AMBIGUOUS') return hvacDecisionThreadAmbiguousResult('HVAC_DECISION_OUTCOME_UNLINK', selection.candidates);
   if (selection.kind !== 'UNIQUE') {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_NOT_STARTED',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-unlink-no-thread', title: 'No active decision for this system', body: `There is no active decision for ${item.name}.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-unlink-no-thread', title: 'No active decision for this system', body: `There is no active decision for ${item.name}.`, actions: [inventoryViewItemAction(item.name, 'SECONDARY')] }],
       suggestions: [],
     };
   }
@@ -510,7 +492,7 @@ async function hvacDecisionOutcomeUnlinkResult(userId: string, propertyId: strin
   if (!disputable) {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'HVAC_DECISION_OUTCOME_NONE',
-      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-unlink-empty', title: 'No outcome to dispute', body: `There is no active reported outcome for ${item.name}.`, actions: [] }],
+      blocks: [{ type: 'EMPTY_STATE', id: 'hvac-outcome-unlink-empty', title: 'No recorded result to correct', body: `Nothing has been recorded about what happened to ${item.name}.`, actions: [inventoryViewItemAction(item.name, 'SECONDARY')] }],
       suggestions: [],
     };
   }
@@ -704,9 +686,9 @@ function specialistUnavailableRedirect(propertyId: string, reason: string): AskO
     blocks: [{
       type: 'EMPTY_STATE',
       id: 'hvac-specialist-no-action',
-      title: 'No flagged HVAC repair-or-replace action to work from',
-      body: `${reason} Ask can start a durable repair-or-replace decision instead, or Home Actions can flag one.`,
-      actions: [],
+      title: 'Nothing about your HVAC is flagged right now',
+      body: `${reason} You can still work through repairing or replacing it.`,
+      actions: [hvacStartDecisionAction('my HVAC system')],
     }],
     suggestions: [],
   };
@@ -725,19 +707,19 @@ export function specialistProjectionBlocks(
     blocks.push({
       type: 'SUMMARY', id: 'hvac-specialist-recommendation', tone: 'DEFAULT',
       title: `Repair or replace: ${headline}`,
-      body: `The HVAC Specialist's current recommendation is to ${verdictLabel.toLowerCase()}${projection.confidenceLabel ? ` (${projection.confidenceLabel.toLowerCase()} confidence)` : ''}. This is the same decision thread the HVAC Specialist works from; no purchase or provider is selected.`,
+      body: `Ask’s current recommendation is to ${verdictLabel.toLowerCase()}${projection.confidenceLabel ? ` (${projection.confidenceLabel.toLowerCase()} confidence)` : ''}. Nothing is bought and no provider is chosen.`,
       actions: [],
     });
     if (projection.explanation.length) {
       blocks.push({
         type: 'ASSUMPTIONS', id: 'hvac-specialist-explanation',
-        title: 'Why the Specialist reached this',
+        title: 'Why Ask recommends this',
         items: projection.explanation.map((claim) => claim.text).slice(0, 20),
       });
     }
     if (projection.recommendationGeneratedAt && projection.recommendationEngineVersion) {
       blocks.push({
-        type: 'EVIDENCE', id: 'hvac-specialist-evidence', title: 'Recommendation basis and freshness',
+        type: 'EVIDENCE', id: 'hvac-specialist-evidence', title: 'What this is based on',
         items: [{
           label: 'HVAC recommendation',
           source: `Decision Platform engine ${projection.recommendationEngineVersion}`,
@@ -747,24 +729,24 @@ export function specialistProjectionBlocks(
     }
     blocks.push({
       type: 'LIMITATION', id: 'hvac-specialist-boundary', severity: 'INFO',
-      title: 'Decision support—not a diagnosis or provider selection',
-      body: 'This recommendation uses the recorded system context and bounded decision rules. It does not inspect the equipment, verify a quote, select a provider, authorize work, or replace advice from a qualified HVAC professional.',
+      title: 'This is not a diagnosis',
+      body: 'It uses what you have recorded about the system. It does not inspect the equipment, verify a quote, choose a provider or authorize work, and it does not replace advice from a qualified HVAC professional.',
     });
   } else if (projection.phase === 'NEEDS_CONTEXT' || projection.phase === 'NEEDS_DOCUMENT') {
     blocks.push({
       type: 'SUMMARY', id: 'hvac-specialist-needs-input', tone: 'CAUTION',
-      title: `The HVAC Specialist needs more information for ${headline}`,
-      body: 'Reply in Ask with the requested fact. The same run will continue.',
+      title: `Ask needs a little more about ${headline}`,
+      body: 'Reply with the details below and Ask will carry on from here.',
       actions: [],
     });
     if (projection.outstanding.length) {
       blocks.push({
         type: 'GROUPED_LIST', filters: [], id: 'hvac-specialist-outstanding',
-        title: 'Still needed', description: 'The Specialist needs these before it can continue.',
+        title: 'Still needed', description: 'Ask needs these before it can continue.',
         sections: [{
-          id: 'outstanding', title: 'Outstanding items', count: projection.outstanding.length,
+          id: 'outstanding', title: 'Details needed', count: projection.outstanding.length,
           items: projection.outstanding.map((item) => ({
-            id: item.key, title: item.label, description: item.kind === 'DOCUMENT' ? 'Document' : 'Fact',
+            id: item.key, title: item.label, description: item.kind === 'DOCUMENT' ? 'Document' : 'Detail',
             meta: [], status: null, href: null,
           })),
         }],
@@ -774,14 +756,14 @@ export function specialistProjectionBlocks(
   } else if (projection.phase === 'ABSTAINED') {
     blocks.push({
       type: 'LIMITATION', id: 'hvac-specialist-abstained', severity: 'CAUTION',
-      title: `The HVAC Specialist did not reach a recommendation for ${headline}`,
+      title: `Ask couldn’t reach a recommendation for ${headline}`,
       body: `The review stopped without a recommendation${projection.abstentionReason ? ` (${projection.abstentionReason.replace(/_/g, ' ').toLowerCase()})` : ''}. Your decision is unchanged.`,
     });
   } else {
     blocks.push({
       type: 'SUMMARY', id: 'hvac-specialist-working', tone: 'DEFAULT',
-      title: `The HVAC Specialist is reviewing ${headline}`,
-      body: 'The bounded review is still in progress. Check back shortly.',
+      title: `Ask is still reviewing ${headline}`,
+      body: 'This is still in progress. Check back shortly.',
       actions: [],
     });
   }
@@ -819,7 +801,7 @@ export async function hvacSpecialistEngageResult(
       blocks: [{
         type: 'SUMMARY', id: 'hvac-specialist-feed-unavailable', tone: 'CAUTION',
         title: 'Home Actions are temporarily unavailable',
-        body: 'Ask could not load the action feed needed to engage the HVAC Specialist. It will not substitute a raw recommendation.',
+        body: 'Ask couldn’t load what is flagged for this home, so it can’t give a reliable recommendation yet. Try again in a moment.',
         actions: [],
       }],
       suggestions: [],
@@ -839,7 +821,7 @@ export async function hvacSpecialistEngageResult(
     : null;
   if (!action) {
     if (focusedActionId) {
-      return specialistUnavailableRedirect(propertyId, 'The referenced Home Action is not a currently delivered HVAC repair-or-replace action.');
+      return specialistUnavailableRedirect(propertyId, 'That HVAC suggestion is no longer active.');
     }
     if (hvacActions.length === 1) {
       action = hvacActions[0];
@@ -873,13 +855,17 @@ export async function hvacSpecialistEngageResult(
           blocks: [{
             type: 'GROUPED_LIST', filters: [], id: 'hvac-specialist-action-candidates',
             title: 'Which HVAC decision do you mean?',
-            description: 'More than one HVAC repair-or-replace action is on your Home feed. Name the system in your next message.',
+            description: 'More than one HVAC system is flagged. Choose one to continue.',
             sections: [{
-              id: 'candidates', title: 'Flagged HVAC actions', count: hvacActions.length,
+              id: 'candidates', title: 'Flagged HVAC systems', count: hvacActions.length,
               items: hvacActions.map((candidate) => ({
                 id: candidate.id, title: candidate.presentation?.headline ?? candidate.recommendedAction,
-                description: candidate.signal, meta: [], status: null,
+                entityType: 'HOME_ACTION', description: candidate.signal, meta: [], status: null,
                 href: null,
+                actions: [{
+                  id: 'select-hvac-system', label: 'Choose this system', interactionType: 'CONVERSATION_CONTINUE' as const, operationId: 'HVAC_SPECIALIST_ENGAGE' as const, style: 'PRIMARY' as const,
+                  message: `Help me decide: ${candidate.presentation?.headline ?? candidate.recommendedAction}`.slice(0, 300),
+                }],
               })),
             }],
             actions: [],
@@ -888,13 +874,13 @@ export async function hvacSpecialistEngageResult(
         };
       }
     } else {
-      return specialistUnavailableRedirect(propertyId, 'No HVAC repair-or-replace action is on your Home feed right now.');
+      return specialistUnavailableRedirect(propertyId, 'Ask has not flagged your HVAC for repair or replacement.');
     }
   }
 
   const inventoryItemId = action.decisionLineage?.primaryEntityId;
   if (!inventoryItemId) {
-    return specialistUnavailableRedirect(propertyId, 'The flagged HVAC action has no resolvable system record yet.');
+    return specialistUnavailableRedirect(propertyId, 'The flagged HVAC suggestion is not linked to a recorded system yet.');
   }
   const headline = action.presentation?.headline ?? action.recommendedAction;
   const origin: HvacSpecialistHomeActionOrigin = {
@@ -992,15 +978,15 @@ export async function hvacSpecialistEngageResult(
     return await runOperation();
   } catch (error) {
     if (error instanceof AgentRuntimeAuthorizationError) {
-      return specialistUnavailableRedirect(propertyId, 'The HVAC Specialist could not authorize this property.');
+      return specialistUnavailableRedirect(propertyId, 'Ask could not check your access to this home’s HVAC decision.');
     }
     if (error instanceof AgentRuntimeDisabledError) {
       return {
         status: 'READY_WITH_LIMITATIONS', reasonCode: 'HVAC_SPECIALIST_DISABLED',
         blocks: [{
           type: 'LIMITATION', id: 'hvac-specialist-disabled', severity: 'INFO',
-          title: 'The HVAC Specialist is not available right now',
-          body: 'The bounded HVAC Specialist is currently turned off. The repair-or-replace decision is still available from Home Actions or by starting a decision here.',
+          title: 'This guided review isn’t available right now',
+          body: 'You can still ask “Should I repair or replace my HVAC system?” and Ask will work through it with you.',
         }],
         suggestions: [],
       };
@@ -1011,7 +997,7 @@ export async function hvacSpecialistEngageResult(
         blocks: [{
           type: 'LIMITATION', id: 'hvac-specialist-conflict', severity: 'CAUTION',
           title: 'This HVAC decision was updated elsewhere',
-          body: 'The Specialist run changed while Ask was reading it. Ask again to see the current state.',
+          body: 'Something changed while Ask was reading it. Ask again to see where it stands.',
         }],
         suggestions: [],
       };
@@ -1021,8 +1007,8 @@ export async function hvacSpecialistEngageResult(
         status: 'READY_WITH_LIMITATIONS', reasonCode: 'HVAC_SPECIALIST_STATE_INVALID',
         blocks: [{
           type: 'LIMITATION', id: 'hvac-specialist-state', severity: 'CAUTION',
-          title: 'The HVAC Specialist could not continue from here',
-          body: error.message,
+          title: 'Ask couldn’t continue this HVAC review',
+          body: 'Nothing has changed. Ask again to pick up where it stands now.',
         }],
         suggestions: [],
       };
@@ -1031,7 +1017,7 @@ export async function hvacSpecialistEngageResult(
   }
 }
 
-registerCapabilityHandler('decision-platform.hvac.start', async (envelope) => hvacDecisionStartResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.executionId));
+registerCapabilityHandler('decision-platform.hvac.start', async (envelope) => hvacDecisionStartResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.executionId, pickedHvacItemId(envelope.launchContext)));
 
 // Passthrough category (FRD §16): receives the whole launchContext object
 // rather than a derived field; confirmation is self-managed inside the
@@ -1045,6 +1031,7 @@ registerCapabilityHandler('decision-platform.hvac.continue', async (envelope) =>
   envelope.message,
   envelope.executionId,
   envelope.launchContext?.entityType === 'DECISION_THREAD' ? envelope.launchContext.entityId : null,
+  pickedHvacItemId(envelope.launchContext),
 ));
 
 registerCapabilityHandler('decision-platform.hvac.scenario', async (envelope) => hvacDecisionScenarioResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.launchContext));

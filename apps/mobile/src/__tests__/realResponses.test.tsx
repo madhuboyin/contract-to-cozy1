@@ -87,6 +87,15 @@ test('an entity question answered by a list is answered from its row buttons, no
   }) });
 });
 
+test('"Which HVAC system?" is a list to pick from, with no typed-answer box beside it', async () => {
+  const raw = structuredClone(fixtures.entitySelection);
+  raw.blocks[0].id = 'hvac-system-selection';
+  const { onAsk } = await show(raw);
+  expect(screen.queryByPlaceholderText('Type your answer')).toBeNull();
+  await fireEvent.press(screen.getAllByHintText('Choose')[0]);
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ entityType: 'INVENTORY_ITEM', entityId: 'inv-1' }) }));
+});
+
 test('a confirmation: shown for review, confirmed with its version; the workflow button behind it waits', async () => {
   const { answer, onAct } = await show(fixtures.needsConfirmation);
   expect(answer.unsupported.pendingKinds).toEqual([]);

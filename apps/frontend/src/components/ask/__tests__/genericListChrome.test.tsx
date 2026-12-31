@@ -35,4 +35,11 @@ describe('generic list chrome', () => {
     expect(screen.getByRole('heading', { level: 4, name: 'Open' }).closest('div.sr-only')).toBeNull();
     expect(screen.getByRole('heading', { level: 4, name: 'Closed' }).closest('div.sr-only')).toBeNull();
   });
+
+  it('shows the choose button on every row of the "which HVAC system?" list', () => {
+    const action = { id: 'select-hvac-system', label: 'Choose this system', interactionType: 'CONVERSATION_CONTINUE' as const, message: 'Furnace: repair or replace', operationId: 'HVAC_DECISION_START', style: 'PRIMARY' as const };
+    const row = (id: string, title: string) => ({ id, title, entityType: 'INVENTORY_ITEM', meta: [], actions: [action] });
+    view(list({ id: 'hvac-system-selection', title: 'Which HVAC system is this about?', listDensity: undefined, sections: [{ id: 'items', title: 'Your HVAC systems', count: 2, items: [row('a', 'Upstairs furnace'), row('b', 'Basement furnace')] }] }));
+    expect(screen.getAllByRole('button', { name: /Choose this system/ })).toHaveLength(2);
+  });
 });

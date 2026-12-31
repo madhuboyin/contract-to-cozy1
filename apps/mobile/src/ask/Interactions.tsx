@@ -42,7 +42,7 @@ type EditableField = AskConfirmation['editableFields'][number];
 
 // Same rule as the web ConfirmationCard: these actions need an explicit tick before the button works.
 const EXPLICIT_CONSENT = /\b(?:delete|remove|cancel|file\s+claim|submit\s+claim|invite|share|export|abandon|revoke|stop\s+project|dispute|appeal|book)\b/i;
-const ENTITY_PICKERS = new Set(['inventory-entity-selection', 'warranty-selection', 'room-selection']);
+const ENTITY_PICKERS = new Set(['inventory-entity-selection', 'warranty-selection', 'room-selection', 'hvac-system-selection']);
 
 const expired = (iso: string) => Date.parse(iso) <= Date.now();
 

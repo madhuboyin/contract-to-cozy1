@@ -92,7 +92,7 @@ export async function createAskNotificationContinuation(input: AskNotificationCo
       id: 'monitor-trigger-details',
       title: 'What changed and what to do next',
       status: 'PENDING',
-      description: 'This result was created from a governed monitor signal. Review the recorded details before taking action.',
+      description: 'Something you asked to be told about has changed. Check the details before you act.',
       details: input.details,
       actions: [domainAction],
     },

@@ -29,14 +29,19 @@ test('the operation is registered as a read that needs no property, scoped to th
   assert.equal(def.messageRoutable, true);
 });
 
-test('no homes: an honest empty state that assumes nothing, with no action that writes', async () => {
+test('no homes: an honest empty state that assumes nothing, with a next question and no action that writes', async () => {
   await withHomes([], async (calls) => {
     const result = await candidateHomesReviewResult('u1', 'show my candidate homes');
     assert.equal(result.reasonCode, 'CANDIDATE_HOMES_NONE');
     assert.equal(result.blocks[0].type, 'EMPTY_STATE');
-    assert.deepEqual(result.blocks[0].actions, []);
+    assert.deepEqual(result.blocks[0].actions.map((action) => action.operationId), ['BUYER_GUIDANCE'], 'a question that works before any home is added, and nothing that writes');
+    const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator.ts');
+    const { attachAskAuthoritativeSourceEvidence, completedAskAuthoritativeSourceEvidence } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
+    const verified = attachAskAuthoritativeSourceEvidence(structuredClone(result), [completedAskAuthoritativeSourceEvidence('CANDIDATE_HOMES_REVIEW')]);
+    assert.equal(validateAskAnswerTrust({ question: 'show my candidate homes', operationId: 'CANDIDATE_HOMES_REVIEW', result: verified, propertyId: null }).result.blocks[0].actions.length, 1, 'the button survives the allowlist');
     assert.match(result.blocks[0].body, /Nothing is assumed/);
     assert.match(result.blocks[0].body, /Homes I’m considering/, 'it says where to add a home');
+    assert.match(result.blocks[0].body, /On the website/, 'the app has no such button, so the answer says where it is');
     assert.deepEqual(calls, [['u1', 'ACTIVE']], 'read for this person, active homes only');
   });
 });

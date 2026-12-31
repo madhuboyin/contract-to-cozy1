@@ -27,7 +27,7 @@ export function isBuyerIntro(message: string): boolean {
 
 const BODY = [
   'Happy to help you think it through. You don’t need a home in your account to start.',
-  'Use the “Homes I’m considering” button next to the message box to add the homes you’re looking at. Then I can compare them side by side and show what each would cost to buy and own, using the numbers you enter. They’re your numbers, not a lender’s, and a blank stays “not entered”.',
+  'On the website, use the “Homes I’m considering” button next to the message box to add the homes you’re looking at. Then I can compare them side by side and show what each would cost to buy and own, using the numbers you enter. They’re your numbers, not a lender’s, and a blank stays “not entered”.',
   'I don’t rank or describe homes or neighborhoods by who lives there. I can work from price, monthly cost, size, age and condition, commute times you give me, public services, environmental conditions and documented findings.',
   'When you’re under contract on one, you can move it to your homes and I’ll follow the closing steps with you.',
 ].join('\n\n');
