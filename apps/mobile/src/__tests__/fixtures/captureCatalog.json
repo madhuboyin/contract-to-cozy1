@@ -461,16 +461,20 @@
       "type": "SINGLE_SELECT",
       "options": [
        {
-        "label": "Central AC",
-        "value": "CENTRAL_AC"
+        "value": "CENTRAL_AC",
+        "label": "Central AC"
        },
        {
-        "label": "Window AC",
-        "value": "WINDOW_AC"
+        "value": "WINDOW_AC",
+        "label": "Window AC"
        },
        {
-        "label": "Unknown",
-        "value": "UNKNOWN"
+        "value": "NONE",
+        "label": "No cooling"
+       },
+       {
+        "value": "UNKNOWN",
+        "label": "Unknown"
        }
       ]
      }
@@ -497,6 +501,10 @@
        {
         "value": "SHARED",
         "label": "Responsibility is shared"
+       },
+       {
+        "value": "NOT_APPLICABLE",
+        "label": "Doesn’t apply"
        },
        {
         "value": "UNKNOWN",
@@ -1315,6 +1323,10 @@
         "label": "Responsibility is shared"
        },
        {
+        "value": "NOT_APPLICABLE",
+        "label": "Doesn’t apply"
+       },
+       {
         "value": "UNKNOWN",
         "label": "I’m not sure"
        }
@@ -1356,6 +1368,10 @@
      "label": "Responsibility is shared"
     },
     {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
+    },
+    {
      "value": "UNKNOWN",
      "label": "I’m not sure"
     }
@@ -1387,6 +1403,10 @@
     {
      "value": "SHARED",
      "label": "Responsibility is shared"
+    },
+    {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
     },
     {
      "value": "UNKNOWN",
@@ -1422,6 +1442,10 @@
      "label": "Responsibility is shared"
     },
     {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
+    },
+    {
      "value": "UNKNOWN",
      "label": "I’m not sure"
     }
@@ -1453,6 +1477,10 @@
     {
      "value": "SHARED",
      "label": "Responsibility is shared"
+    },
+    {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
     },
     {
      "value": "UNKNOWN",
@@ -1488,6 +1516,10 @@
      "label": "Responsibility is shared"
     },
     {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
+    },
+    {
      "value": "UNKNOWN",
      "label": "I’m not sure"
     }
@@ -1519,6 +1551,10 @@
     {
      "value": "SHARED",
      "label": "Responsibility is shared"
+    },
+    {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
     },
     {
      "value": "UNKNOWN",
@@ -1554,6 +1590,10 @@
      "label": "Responsibility is shared"
     },
     {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
+    },
+    {
      "value": "UNKNOWN",
      "label": "I’m not sure"
     }
@@ -1585,6 +1625,10 @@
     {
      "value": "SHARED",
      "label": "Responsibility is shared"
+    },
+    {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
     },
     {
      "value": "UNKNOWN",
@@ -1620,6 +1664,10 @@
      "label": "Responsibility is shared"
     },
     {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
+    },
+    {
      "value": "UNKNOWN",
      "label": "I’m not sure"
     }
@@ -1651,6 +1699,10 @@
     {
      "value": "SHARED",
      "label": "Responsibility is shared"
+    },
+    {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
     },
     {
      "value": "UNKNOWN",
@@ -1686,6 +1738,10 @@
      "label": "Responsibility is shared"
     },
     {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
+    },
+    {
      "value": "UNKNOWN",
      "label": "I’m not sure"
     }
@@ -1717,6 +1773,10 @@
     {
      "value": "SHARED",
      "label": "Responsibility is shared"
+    },
+    {
+     "value": "NOT_APPLICABLE",
+     "label": "Doesn’t apply"
     },
     {
      "value": "UNKNOWN",
@@ -1800,6 +1860,10 @@
         "label": "Responsibility is shared"
        },
        {
+        "value": "NOT_APPLICABLE",
+        "label": "Doesn’t apply"
+       },
+       {
         "value": "UNKNOWN",
         "label": "I’m not sure"
        }
@@ -1861,6 +1925,10 @@
        {
         "value": "SHARED",
         "label": "Responsibility is shared"
+       },
+       {
+        "value": "NOT_APPLICABLE",
+        "label": "Doesn’t apply"
        },
        {
         "value": "UNKNOWN",
@@ -2266,16 +2334,20 @@
    "type": "SINGLE_SELECT",
    "options": [
     {
-     "label": "Central AC",
-     "value": "CENTRAL_AC"
+     "value": "CENTRAL_AC",
+     "label": "Central AC"
     },
     {
-     "label": "Window AC",
-     "value": "WINDOW_AC"
+     "value": "WINDOW_AC",
+     "label": "Window AC"
     },
     {
-     "label": "Unknown",
-     "value": "UNKNOWN"
+     "value": "NONE",
+     "label": "No cooling"
+    },
+    {
+     "value": "UNKNOWN",
+     "label": "Unknown"
     }
    ]
   }

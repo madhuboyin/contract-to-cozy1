@@ -325,7 +325,7 @@ export const AREA_FORM = 'PROPERTY_AREA_BATCH';
 /** The questions about who looks after what, when there are enough of them to answer at once. Every one offers the same people. */
 export function sharedChoice(fields: CaptureField[]): { keys: string[]; options: Option[] } | null {
   const who = fields.filter(f => f.inputSchema.type === 'SINGLE_SELECT' && ['OWNER', 'ASSOCIATION'].every(v => (f.inputSchema as { options: Option[] }).options.some(o => o.value === v)));
-  return who.length < 4 ? null : { keys: who.map(f => f.key), options: (who[0].inputSchema as { options: Option[] }).options.filter(o => o.value !== 'UNKNOWN') };
+  return who.length < 4 ? null : { keys: who.map(f => f.key), options: (who[0].inputSchema as { options: Option[] }).options.filter(o => o.value !== 'UNKNOWN' && o.value !== 'NOT_APPLICABLE') };
 }
 
 /** The answer object the capture route takes, from the active fields only. */

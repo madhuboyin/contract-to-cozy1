@@ -10,7 +10,7 @@ jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemA
 
 afterEach(() => jest.restoreAllMocks());
 const yesNo = { type: 'BOOLEAN', trueLabel: 'Yes', falseLabel: 'No' };
-const who = { type: 'SINGLE_SELECT', options: [['OWNER', 'I am responsible'], ['ASSOCIATION', 'My HOA or association'], ['LANDLORD', 'My landlord'], ['SHARED', 'Responsibility is shared'], ['UNKNOWN', 'I’m not sure']].map(([value, label]) => ({ value, label })) };
+const who = { type: 'SINGLE_SELECT', options: [['OWNER', 'I am responsible'], ['ASSOCIATION', 'My HOA or association'], ['LANDLORD', 'My landlord'], ['SHARED', 'Responsibility is shared'], ['NOT_APPLICABLE', 'Doesn’t apply'], ['UNKNOWN', 'I’m not sure']].map(([value, label]) => ({ value, label })) };
 const field = (key: string, label: string, inputSchema: unknown, over = {}) => ({ key, label, required: false, inputSchema, ...over });
 const area = (fields: unknown[], over = {}) => ({
   requirementId: 'area-batch-x', captureKey: 'PROPERTY_AREA_BATCH', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Safety details', question: 'Add the missing safety details.',
@@ -47,6 +47,7 @@ test('one press fills in who handles what, and leaves what was answered by hand'
   const fields = ['Roof', 'Plumbing', 'Snow and ice', 'Pest control'].map((label, i) => field(`r${i}`, label, who));
   expect(sharedChoice(fields.slice(1) as CaptureField[])).toBeNull();
   const onAct = await draw(area(fields, { currentAnswer: { r0: 'LANDLORD' } }));
+  expect(screen.queryByRole('radio', { name: 'Doesn’t apply' })).toBeNull();
   await fireEvent.press(screen.getByRole('radio', { name: 'My HOA or association' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'I am responsible' }));
   await press('Continue to review');

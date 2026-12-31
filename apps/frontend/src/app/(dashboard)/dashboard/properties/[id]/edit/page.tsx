@@ -190,6 +190,7 @@ const RESPONSIBLE_PARTY_LABELS: Record<ResponsibleParty, string> = {
   ASSOCIATION: 'Association',
   LANDLORD: 'Landlord',
   SHARED: 'Shared',
+  NOT_APPLICABLE: 'Doesn’t apply',
   UNKNOWN: 'Not sure',
 };
 
@@ -245,6 +246,7 @@ const SYSTEM_ENUM_DISPLAY_MAP: Record<string, string> = {
   UNKNOWN: "Unknown / Not Sure",
   CENTRAL_AC: "Central Air Conditioning",
   WINDOW_AC: "Window / Portable AC",
+  NONE: "No cooling",
   TANK: "Tank Water Heater",
   TANKLESS: "Tankless (On-Demand)",
   SOLAR: "Solar Water Heater",

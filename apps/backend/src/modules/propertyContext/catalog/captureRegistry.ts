@@ -51,7 +51,9 @@ const responsibilitySchema: ScalarCaptureInputSchema = {
           ? 'My landlord'
           : value === 'SHARED'
             ? 'Responsibility is shared'
-            : 'I’m not sure',
+            : value === 'NOT_APPLICABLE'
+              ? 'Doesn’t apply'
+              : 'I’m not sure',
   })),
 };
 /** A year something already happened. Read when it is needed, so a server left running over New Year allows the new one. */
@@ -87,7 +89,7 @@ const inputSchemas: Record<string, CaptureInputSchema> = {
   },
   'exterior.lotSizeSqFt': nonNegativeDecimal('sq ft'),
   'systems.heatingType': enumSchema(Object.values(HeatingType)),
-  'systems.coolingType': enumSchema(Object.values(CoolingType)),
+  'systems.coolingType': { type: 'SINGLE_SELECT', options: Object.values(CoolingType).map((value) => ({ value, label: value === 'NONE' ? 'No cooling' : humanize(value.toLowerCase()) })) },
   'systems.waterHeaterType': enumSchema(Object.values(WaterHeaterType)),
   'systems.hvacInstallYear': pastYear(),
   'systems.waterHeaterInstallYear': pastYear(),

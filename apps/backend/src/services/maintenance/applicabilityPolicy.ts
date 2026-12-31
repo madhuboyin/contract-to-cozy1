@@ -165,7 +165,7 @@ function evaluatePresence(
     const heating = facts.read<string>('systems.heatingType');
     const cooling = facts.read<string>('systems.coolingType');
     const installed = facts.read<string[]>('systems.installedItemTypes');
-    if (!heating && !cooling && !installed?.some((type) => ['HVAC', 'FURNACE', 'AIR_CONDITIONER'].includes(type))) {
+    if (!heating && (!cooling || cooling === 'NONE') && !installed?.some((type) => ['HVAC', 'FURNACE', 'AIR_CONDITIONER'].includes(type))) {
       return facts.decision('UNKNOWN', ['HVAC_PRESENCE_UNKNOWN']);
     }
   }
@@ -189,6 +189,7 @@ function evaluateResponsibility(
   if (party === undefined || party === 'UNKNOWN') return facts.decision('UNKNOWN', ['RESPONSIBILITY_UNKNOWN']);
   if (party === 'ASSOCIATION') return facts.decision('NOT_APPLICABLE', ['ASSOCIATION_RESPONSIBLE']);
   if (party === 'LANDLORD') return facts.decision('NOT_APPLICABLE', ['LANDLORD_RESPONSIBLE']);
+  if (party === 'NOT_APPLICABLE') return facts.decision('NOT_APPLICABLE', ['NOT_PART_OF_HOME']);
   return null;
 }
 

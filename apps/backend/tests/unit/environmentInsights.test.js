@@ -110,6 +110,15 @@ test('combines multiple heavy-rain forecast days into one stable rolling prepara
   assert.match(rain[0].summary, /2\.6 inches.*across 2 days/i);
 });
 
+test('heat at a home with no cooling is about where to cool down, not about a cooling system', () => {
+  const input = sections();
+  input.weather.data.tenDayForecast.push({ date: '2026-07-14', tempMaxF: 99, tempMinF: 76, precipitationSumIn: 0, weatherCode: 1 });
+  const insight = deriveEnvironmentInsights({ ...property, coolingType: 'NONE' }, input).find((entry) => entry.category === 'heat');
+  assert.match(insight.homeImplication, /no cooling/);
+  assert.deepEqual(insight.actions.map((action) => action.label), ['Prepare for the heat']);
+  assert.doesNotMatch(JSON.stringify(insight), /condenser|HVAC|Cooling system/);
+});
+
 test('turns owner work into coordination steps when exterior responsibility is managed elsewhere', () => {
   const input = sections();
   input.weather.data.tenDayForecast.push({

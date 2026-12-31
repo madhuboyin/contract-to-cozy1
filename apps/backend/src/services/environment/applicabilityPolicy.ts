@@ -20,7 +20,7 @@ export function evaluateEnvironmentApplicability(context: PropertyContextSnapsho
   const installed = hvacFacts.read<string[]>('systems.installedItemTypes');
   const hasHvac = Boolean(
     heatingType
-    || coolingType
+    || (coolingType && coolingType !== 'NONE')
     || installed?.some((type) => ['HVAC', 'FURNACE', 'AIR_CONDITIONER'].includes(type)),
   );
   let hvacFilterMaintenance: FeatureDecision;
@@ -36,6 +36,8 @@ export function evaluateEnvironmentApplicability(context: PropertyContextSnapsho
       hvacFilterMaintenance = hvacFacts.decision('NOT_APPLICABLE', ['ASSOCIATION_RESPONSIBLE']);
     } else if (responsibility === 'LANDLORD') {
       hvacFilterMaintenance = hvacFacts.decision('NOT_APPLICABLE', ['LANDLORD_RESPONSIBLE']);
+    } else if (responsibility === 'NOT_APPLICABLE') {
+      hvacFilterMaintenance = hvacFacts.decision('NOT_APPLICABLE', ['NOT_PART_OF_HOME']);
     } else {
       hvacFilterMaintenance = hvacFacts.decision('APPLICABLE', ['HVAC_FILTER_MAINTENANCE_APPLICABLE']);
     }

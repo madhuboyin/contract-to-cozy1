@@ -112,7 +112,7 @@ export function composeBuyerInspectionModules(context: PropertyContextSnapshot) 
   const systemScopes: SpecialistScope[] = [
     ...(known(context, 'structure.roofType') ? ['ROOF' as const] : []),
     ...(known(context, 'structure.electricalPanelAgeYears') !== undefined ? ['ELECTRICAL' as const] : []),
-    ...(known(context, 'systems.heatingType') || known(context, 'systems.coolingType') ? ['HVAC' as const] : []),
+    ...(known(context, 'systems.heatingType') || (known(context, 'systems.coolingType') ?? 'NONE') !== 'NONE' ? ['HVAC' as const] : []),
     ...(Array.isArray(installedTypes) && installedTypes.includes('CHIMNEY') ? ['CHIMNEY' as const] : []),
   ];
 

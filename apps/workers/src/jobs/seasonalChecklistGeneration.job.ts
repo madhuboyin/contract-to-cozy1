@@ -78,7 +78,7 @@ function installedItemTypes(items: Array<{ category: string; name: string; tags:
   for (const item of items) {
     const text = `${item.category} ${item.name} ${item.tags.join(' ')}`.toUpperCase();
     result.add(item.category);
-    if (/\b(AIR CONDITION|CENTRAL AC|WINDOW AC|HVAC_AC)\b/.test(text)) result.add('AIR_CONDITIONER');
+    if (/\b(AIR CONDITION(?:ERS?|ING)?|CENTRAL AC|WINDOW AC|HVAC_AC)\b/.test(text)) result.add('AIR_CONDITIONER');
     if (/\bFURNACE\b/.test(text)) result.add('FURNACE');
     if (/\b(WATER HEATER|BOILER)\b/.test(text)) result.add('WATER_HEATER');
     if (/\b(FIREPLACE|CHIMNEY)\b/.test(text)) result.add('CHIMNEY');
@@ -117,9 +117,9 @@ export function buildSeasonalPropertyContext(property: any, now: Date = new Date
   add('exterior.hasPoolOrSpa', exterior?.hasPoolOrSpa);
   add('exterior.hasIrrigation', exterior?.hasIrrigation);
   add('exterior.hasOutdoorFaucets', exterior?.hasOutdoorFaucets);
-  add('systems.hasCooling', property.coolingType && property.coolingType !== 'UNKNOWN'
+  add('systems.hasCooling', types.includes('AIR_CONDITIONER') || (property.coolingType && !['UNKNOWN', 'NONE'].includes(property.coolingType))
     ? true
-    : types.includes('AIR_CONDITIONER') ? true : null);
+    : property.coolingType === 'NONE' ? false : null);
   add('systems.installedItemTypes', types);
   add('safety.hasSmokeDetectors', property.hasSmokeDetectors);
   add('safety.hasCoDetectors', property.hasCoDetectors);

@@ -28,7 +28,7 @@ export interface ProjectComplianceDecisions {
   diyExecution: FeatureDecision;
 }
 
-type ResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'UNKNOWN';
+type ResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'NOT_APPLICABLE' | 'UNKNOWN';
 
 const PROJECT_RESPONSIBILITY_KEYS = [
   'responsibility.roof',
@@ -103,7 +103,8 @@ export function evaluateProjectComplianceContext(
       ? []
       : PROJECT_RESPONSIBILITY_KEYS;
   const parties = responsibilityKeys.map((key) => responsibilityFacts.read<ResponsibleParty>(key));
-  const knownParties = parties.filter((party): party is Exclude<ResponsibleParty, 'UNKNOWN'> => Boolean(party && party !== 'UNKNOWN'));
+  // A part the home does not have has nobody responsible for it: a project may be what adds it, so it says nothing either way.
+  const knownParties = parties.filter((party): party is Exclude<ResponsibleParty, 'UNKNOWN' | 'NOT_APPLICABLE'> => Boolean(party && party !== 'UNKNOWN' && party !== 'NOT_APPLICABLE'));
   const hasUnknownParty = parties.some((party) => !party || party === 'UNKNOWN');
   const workIsScoped = hasWorkDescriptor(work);
   const unresolvedResponsibilityScope = hasUnresolvedResponsibilityScope(work);

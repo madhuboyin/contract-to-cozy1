@@ -45,13 +45,13 @@ const PropertyResponsibilityInputSchema = z.object({
     'DRIVEWAY_WALKWAYS', 'DECK_PATIO_BALCONY', 'PLUMBING', 'HVAC',
     'COMMON_SAFETY', 'SNOW_ICE', 'PEST_CONTROL', 'SHARED_SYSTEMS',
   ]),
-  party: z.enum(['OWNER', 'ASSOCIATION', 'LANDLORD', 'SHARED', 'UNKNOWN']),
+  party: z.enum(['OWNER', 'ASSOCIATION', 'LANDLORD', 'SHARED', 'NOT_APPLICABLE', 'UNKNOWN']),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
 const HeatingTypeEnum = z.enum(['HVAC', 'FURNACE', 'HEAT_PUMP', 'RADIATORS', 'UNKNOWN']);
 
-const CoolingTypeEnum = z.enum(['CENTRAL_AC', 'WINDOW_AC', 'UNKNOWN']);
+const CoolingTypeEnum = z.enum(['CENTRAL_AC', 'WINDOW_AC', 'NONE', 'UNKNOWN']);
 
 const WaterHeaterTypeEnum = z.enum(['TANK', 'TANKLESS', 'HEAT_PUMP', 'SOLAR', 'UNKNOWN']);
 

@@ -401,7 +401,8 @@ export function deriveEnvironmentInsights(
       const insightId = `heat-${first.date}`;
       const last = heatDays[heatDays.length - 1];
       const hvacAge = property.hvacInstallYear ? new Date().getFullYear() - property.hvacInstallYear : null;
-      const olderHvac = hvacAge !== null && hvacAge >= 15;
+      const noCooling = property.coolingType === 'NONE';
+      const olderHvac = !noCooling && hvacAge !== null && hvacAge >= 15;
       const filterCompletedAt = property.hvacFilterLastCompletedDate ? new Date(property.hvacFilterLastCompletedDate) : null;
       const filterDaysAgo = filterCompletedAt && !Number.isNaN(filterCompletedAt.getTime())
         ? Math.max(0, Math.floor((Date.now() - filterCompletedAt.getTime()) / 86_400_000))
@@ -415,6 +416,8 @@ export function deriveEnvironmentInsights(
             : `The HVAC filter was last checked ${filterDaysAgo} days ago; inspect it before the heat arrives and replace it if dirty.`;
       const baseImplication = olderHvac
         ? `The recorded cooling system is approximately ${hvacAge} years old. Sustained heat may increase strain and the chance of reduced performance.`
+        : noCooling
+          ? 'This home has no cooling, so indoor temperatures can climb with the heat. Decide now where everyone can go to cool down.'
         : property.coolingType && property.coolingType !== 'UNKNOWN'
           ? `This home uses ${property.coolingType.toLowerCase().replace('_', ' ')} cooling. Sustained heat can increase system demand, energy use, and indoor humidity.`
           : 'No cooling-system type is recorded for this home, so confirm there is a safe plan for keeping indoor temperatures down.';
@@ -433,11 +436,11 @@ export function deriveEnvironmentInsights(
         timeframe: heatDays.length > 1 ? `${dayLabel(first.date)} – ${dayLabel(last.date)}` : dayLabel(first.date),
         effectiveFrom: first.date,
         effectiveTo: last.date,
-        affectedSystems: ['Cooling system', 'Electrical', 'Indoor air'],
-        recommendedActions: [filterAction, 'Keep outdoor condenser areas clear.', 'Use shades and avoid peak-hour heat-generating activities.'],
+        affectedSystems: noCooling ? ['Indoor air'] : ['Cooling system', 'Electrical', 'Indoor air'],
+        recommendedActions: noCooling ? ['Find a cooled place nearby you can go to.', 'Use shades and avoid peak-hour heat-generating activities.'] : [filterAction, 'Keep outdoor condenser areas clear.', 'Use shades and avoid peak-hour heat-generating activities.'],
         actions: [
-          { label: 'Prepare the cooling system', href: preparationHref(property.id, insightId), kind: 'primary' },
-          { label: 'Find an HVAC professional', href: providersHref(property.id), kind: 'secondary' },
+          { label: noCooling ? 'Prepare for the heat' : 'Prepare the cooling system', href: preparationHref(property.id, insightId), kind: 'primary' },
+          ...(noCooling ? [] : [{ label: 'Find an HVAC professional', href: providersHref(property.id), kind: 'secondary' as const }]),
         ],
         source: filterDaysAgo !== null
           ? `Open-Meteo forecast${recentHeat.sentence ? ' and recent history' : ''}, property profile, and maintenance history`
@@ -591,6 +594,7 @@ export function deriveEnvironmentQuestions(
           options: [
             { label: 'Central air', value: 'CENTRAL_AC' },
             { label: 'Window units', value: 'WINDOW_AC' },
+            { label: 'No cooling', value: 'NONE' },
             { label: 'Not sure', value: 'UNKNOWN' },
           ],
         });

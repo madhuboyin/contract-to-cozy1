@@ -24,6 +24,7 @@ const PLANT_OUTDOOR_REASON_LABELS: Record<string, string> = {
   NO_PRIVATE_OUTDOOR_SPACE: 'this home is recorded as having no private outdoor space',
   ASSOCIATION_RESPONSIBLE: 'the association is recorded as responsible for landscaping',
   LANDLORD_RESPONSIBLE: 'the landlord is recorded as responsible for landscaping',
+  NOT_PART_OF_HOME: 'landscaping is recorded as not part of this home',
   OUTDOOR_SPACE_UNKNOWN: 'the home does not yet say whether it has private outdoor space',
   OUTDOOR_SPACE_CONFLICT: 'the home\'s records disagree about private outdoor space',
   LANDSCAPING_RESPONSIBILITY_UNKNOWN: 'the home does not yet say who is responsible for landscaping',

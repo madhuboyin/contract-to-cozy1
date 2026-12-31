@@ -55,5 +55,6 @@ export function evaluatePlantAdvisorApplicability(
   }
   if (responsibility === 'ASSOCIATION') return facts.decision('NOT_APPLICABLE', ['ASSOCIATION_RESPONSIBLE']);
   if (responsibility === 'LANDLORD') return facts.decision('NOT_APPLICABLE', ['LANDLORD_RESPONSIBLE']);
+  if (responsibility === 'NOT_APPLICABLE') return facts.decision('NOT_APPLICABLE', ['NOT_PART_OF_HOME']);
   return facts.decision('APPLICABLE', ['PRIVATE_OUTDOOR_SPACE_CONFIRMED']);
 }

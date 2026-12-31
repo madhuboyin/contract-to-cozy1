@@ -243,6 +243,8 @@ enum ResponsibleParty {
   ASSOCIATION
   LANDLORD
   SHARED
+  /// The home has no such part.
+  NOT_APPLICABLE
   UNKNOWN
 }
 
@@ -293,6 +295,8 @@ enum HeatingType {
 enum CoolingType {
   CENTRAL_AC
   WINDOW_AC
+  /// The home has no cooling. Not the same as UNKNOWN.
+  NONE
   UNKNOWN
 }
 

@@ -29,7 +29,7 @@ export type RadarResponsibilityScope =
   | 'SNOW_ICE'
   | 'PEST_CONTROL'
   | 'SHARED_SYSTEMS';
-export type RadarResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'UNKNOWN';
+export type RadarResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'NOT_APPLICABLE' | 'UNKNOWN';
 
 export interface RadarImpactEventInput {
   eventType: string;
@@ -418,6 +418,9 @@ function computeWeatherHeatWave(
       'high',
       'HVAC',
     ));
+  } else if (coolingType === 'NONE') {
+    // For everyone at home, whoever looks after the heating.
+    actions.push(action('VERIFY_COOLING', 'Confirm that a safe cooling option is available before the heat wave', 'high'));
   } else if (hvacAge !== null && hvacAge > 12) {
     score += 0.1;
     drivers.push(driver(
@@ -450,7 +453,9 @@ function computeWeatherHeatWave(
   ));
   return {
     matchScore: clamp(score),
-    impactSummary: hvacAge !== null && hvacAge > 12
+    impactSummary: coolingType === 'NONE'
+      ? 'Heat wave alert. This home has no cooling, so plan where everyone can go to cool down.'
+      : hvacAge !== null && hvacAge > 12
       ? `Heat wave alert. Your ${hvacAge}-year-old HVAC may struggle — service recommended.`
       : 'Heat wave detected in your area. Ensure cooling systems are working and minimize heat gain.',
     drivers,
@@ -797,6 +802,7 @@ function normalizeParty(value: string | undefined): RadarResponsibleParty {
     || value === 'ASSOCIATION'
     || value === 'LANDLORD'
     || value === 'SHARED'
+    || value === 'NOT_APPLICABLE'
     ? value
     : 'UNKNOWN';
 }
@@ -811,11 +817,13 @@ function applyResponsibilityDecisions(
 } {
   const byScope = new Map(property.responsibilities.map((entry) => [entry.scope, entry.party]));
   const decisions = new Map<RadarResponsibilityScope, RadarResponsibilityDecision>();
-  const applied = actions.map((candidate) => {
-    if (!candidate.responsibilityScope) return candidate;
+  const applied = actions.flatMap((candidate): RadarRecommendedAction[] => {
+    if (!candidate.responsibilityScope) return [candidate];
     const scope = candidate.responsibilityScope;
     const party = normalizeParty(byScope.get(scope));
     evidence.record(`responsibility.${scope}`, party);
+    // The home has no such part, so there is nothing to do about it.
+    if (party === 'NOT_APPLICABLE') return [];
     const decision = party === 'OWNER'
       ? 'owner_action' as const
       : party === 'UNKNOWN'
@@ -824,22 +832,22 @@ function applyResponsibilityDecisions(
     decisions.set(scope, { scope, party, decision });
     if (party === 'UNKNOWN') {
       evidence.markMissing(`responsibility.${scope}`, 'RESPONSIBILITY_UNKNOWN');
-      return { ...candidate, responsibleParty: party, applicability: 'verify_responsibility' as const };
+      return [{ ...candidate, responsibleParty: party, applicability: 'verify_responsibility' as const }];
     }
     if (party === 'ASSOCIATION' || party === 'LANDLORD') {
       const label = candidate.label.charAt(0).toLowerCase() + candidate.label.slice(1);
-      return {
+      return [{
         ...candidate,
         label: `Contact your ${party === 'ASSOCIATION' ? 'association' : 'landlord'} to ${label}`,
         responsibleParty: party,
         applicability: 'coordinate' as const,
-      };
+      }];
     }
-    return {
+    return [{
       ...candidate,
       responsibleParty: party,
       applicability: party === 'OWNER' ? 'owner_action' as const : 'coordinate' as const,
-    };
+    }];
   });
   return {
     actions: applied,

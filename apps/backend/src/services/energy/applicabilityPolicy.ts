@@ -34,9 +34,10 @@ export function evaluateEnergyApplicability(context: PropertyContextSnapshot): E
   const heating = hvacFacts.read<string>('systems.heatingType');
   const cooling = hvacFacts.read<string>('systems.coolingType');
   const hasCooling = hvacFacts.read<boolean>('systems.hasCooling');
-  const hvacRecommendations = heating || cooling || hasCooling === true
+  const hvacRecommendations = heating || (cooling && cooling !== 'NONE') || hasCooling === true
     ? hvacFacts.decision('APPLICABLE', ['HVAC_PRESENT'])
-    : heating === undefined && cooling === undefined && hasCooling === undefined
+    // Without cooling, the home may still have heating that is not recorded.
+    : heating === undefined && (cooling === 'NONE' || (cooling === undefined && hasCooling === undefined))
       ? hvacFacts.unknown('HVAC_PRESENCE_UNKNOWN')
       : hvacFacts.decision('NOT_APPLICABLE', ['HVAC_NOT_PRESENT']);
 

@@ -235,6 +235,7 @@ function evaluateResponsibility(
   }
   if (party === 'ASSOCIATION') return facts.decision('NOT_APPLICABLE', ['ASSOCIATION_RESPONSIBLE']);
   if (party === 'LANDLORD') return facts.decision('NOT_APPLICABLE', ['LANDLORD_RESPONSIBLE']);
+  if (party === 'NOT_APPLICABLE') return facts.decision('NOT_APPLICABLE', ['NOT_PART_OF_HOME']);
   return null;
 }
 

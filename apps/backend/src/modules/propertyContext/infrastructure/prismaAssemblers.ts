@@ -288,7 +288,7 @@ function normalizeInstalledItemType(item: { category: string; name: string; tags
   const text = `${item.category} ${item.name} ${item.tags.join(' ')}`.toUpperCase();
   const types = new Set<string>([item.category]);
   const patterns: Array<[RegExp, string]> = [
-    [/\b(AIR CONDITION|CENTRAL AC|WINDOW AC|HVAC_AC)\b/, 'AIR_CONDITIONER'],
+    [/\b(AIR CONDITION(?:ERS?|ING)?|CENTRAL AC|WINDOW AC|HVAC_AC)\b/, 'AIR_CONDITIONER'],
     [/\bFURNACE\b/, 'FURNACE'],
     [/\b(WATER HEATER|BOILER)\b/, 'WATER_HEATER'],
     [/\b(FIREPLACE|CHIMNEY)\b/, 'CHIMNEY'],
@@ -328,8 +328,9 @@ export const systemsAssembler: PropertyContextAssembler = {
     ]);
     if (!property) return [];
     const installedItemTypes = [...new Set(property.inventoryItems.flatMap(normalizeInstalledItemType))].sort();
-    const hasCoolingFromProfile = property.coolingType && property.coolingType !== 'UNKNOWN' ? true : null;
-    const hasCooling = hasCoolingFromProfile ?? (installedItemTypes.includes('AIR_CONDITIONER') ? true : null);
+    // A recorded air conditioner outweighs an answer of "no cooling".
+    const hasCooling = installedItemTypes.includes('AIR_CONDITIONER') || (property.coolingType && !['UNKNOWN', 'NONE'].includes(property.coolingType)) ? true
+      : property.coolingType === 'NONE' ? false : null;
     const values: Record<string, unknown> = {
       'systems.hasCooling': hasCooling,
       'systems.heatingType': property.heatingType === 'UNKNOWN' ? null : property.heatingType,

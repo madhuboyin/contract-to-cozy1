@@ -83,7 +83,7 @@ function personalizedCopy(
 
   if (trigger === 'heat') {
     const directLightPlants = relevantPlants.filter(plant => plant.lightLevel === 'BRIGHT_DIRECT').map(plant => plant.name);
-    const coolingContext = home.coolingType && home.coolingType !== 'UNKNOWN'
+    const coolingContext = home.coolingType && home.coolingType !== 'UNKNOWN' && home.coolingType !== 'NONE'
       ? `Because this home uses ${home.coolingType.toLowerCase().replace(/_/g, ' ')} cooling, monitor how sustained operation changes room temperature and humidity. `
       : '';
     return {

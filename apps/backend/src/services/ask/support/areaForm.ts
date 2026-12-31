@@ -28,7 +28,7 @@ const SECTIONS: Record<PropertyAreaCaptureScope, Array<{ id: string; title: stri
     { id: 'lot', title: 'Lot and driveway', facts: ['exterior.lotSizeSqFt', 'exterior.hasDriveway', 'exterior.hasDrainageIssues'] },
   ],
   RESPONSIBILITY: [{
-    id: 'who', title: 'Who takes care of what', description: 'Leave out anything your home doesn’t have.',
+    id: 'who', title: 'Who takes care of what', description: 'Choose “Doesn’t apply” for anything your home doesn’t have.',
     facts: ['responsibility.roof', 'responsibility.buildingExterior', 'responsibility.plumbing', 'responsibility.hvac', 'responsibility.landscaping', 'responsibility.treesShrubs', 'responsibility.drivewayWalkways', 'responsibility.deckPatioBalcony', 'responsibility.snowIce', 'responsibility.pestControl', 'responsibility.commonSafety', 'responsibility.sharedSystems'],
   }],
   SYSTEMS: [

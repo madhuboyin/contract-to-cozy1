@@ -88,7 +88,7 @@ function enumDraft<T extends string>(value: unknown, allowed: readonly T[], fall
 }
 
 const HEATING_OPTIONS = ['UNKNOWN', 'HVAC', 'FURNACE', 'HEAT_PUMP', 'RADIATORS'] as const;
-const COOLING_OPTIONS = ['UNKNOWN', 'CENTRAL_AC', 'WINDOW_AC'] as const;
+const COOLING_OPTIONS = ['UNKNOWN', 'CENTRAL_AC', 'WINDOW_AC', 'NONE'] as const;
 const ROOF_OPTIONS = ['UNKNOWN', 'SHINGLE', 'TILE', 'FLAT', 'METAL'] as const;
 const FOUNDATION_OPTIONS = ['UNKNOWN', 'BASEMENT', 'CRAWL_SPACE', 'SLAB', 'PIER_AND_BEAM', 'RAISED', 'MIXED', 'OTHER'] as const;
 
@@ -100,6 +100,7 @@ const HOME_FEATURE_LABELS: Record<string, string> = {
   RADIATORS: 'Radiators / radiant',
   CENTRAL_AC: 'Central air conditioning',
   WINDOW_AC: 'Window air conditioning',
+  NONE: 'No cooling',
   SHINGLE: 'Shingle',
   TILE: 'Tile',
   FLAT: 'Flat',

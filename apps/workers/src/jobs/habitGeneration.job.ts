@@ -56,7 +56,7 @@ function installedItemTypes(items: Array<{ category: string; name: string; tags:
   for (const item of items) {
     const text = `${item.category} ${item.name} ${item.tags.join(' ')}`.toUpperCase();
     result.add(item.category);
-    if (/\b(AIR CONDITION|CENTRAL AC|WINDOW AC|HVAC_AC)\b/.test(text)) result.add('AIR_CONDITIONER');
+    if (/\b(AIR CONDITION(?:ERS?|ING)?|CENTRAL AC|WINDOW AC|HVAC_AC)\b/.test(text)) result.add('AIR_CONDITIONER');
     if (/\bFURNACE\b/.test(text)) result.add('FURNACE');
     if (/\b(WATER HEATER|BOILER)\b/.test(text)) result.add('WATER_HEATER');
     if (/\bDISHWASHER\b/.test(text)) result.add('DISHWASHER');

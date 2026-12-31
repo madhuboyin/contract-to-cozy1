@@ -22,7 +22,7 @@ export interface ProtectionContextDecisions {
   incidentNotifications: FeatureDecision;
 }
 
-type ResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'UNKNOWN';
+type ResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'NOT_APPLICABLE' | 'UNKNOWN';
 
 function responsibilityDecision(context: PropertyContextSnapshot, key: string): FeatureDecision {
   const facts = new PropertyContextDecisionBuilder(context);
@@ -31,6 +31,7 @@ function responsibilityDecision(context: PropertyContextSnapshot, key: string): 
   if (party === 'OWNER' || party === 'SHARED') {
     return facts.decision('APPLICABLE', [party === 'SHARED' ? 'SHARED_RESPONSIBILITY' : 'OWNER_RESPONSIBILITY']);
   }
+  if (party === 'NOT_APPLICABLE') return facts.decision('NOT_APPLICABLE', ['NOT_PART_OF_HOME']);
   return facts.decision('NOT_APPLICABLE', [party === 'ASSOCIATION' ? 'ASSOCIATION_RESPONSIBILITY' : 'LANDLORD_RESPONSIBILITY']);
 }
 

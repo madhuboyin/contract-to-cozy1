@@ -52,6 +52,7 @@ export const RESPONSIBLE_PARTY_OPTIONS: readonly ResponsibleParty[] = [
   'ASSOCIATION',
   'LANDLORD',
   'SHARED',
+  'NOT_APPLICABLE',
   'UNKNOWN',
 ];
 
@@ -66,7 +67,7 @@ export const OUTDOOR_SPACE_TYPE_OPTIONS: readonly OutdoorSpaceType[] = [
 ];
 
 export type ResponsibilityParties = Record<PropertyResponsibilityScope, ResponsibleParty>;
-export type ResponsibilityPreset = Exclude<ResponsibleParty, 'UNKNOWN'> | 'CUSTOM' | 'UNKNOWN';
+export type ResponsibilityPreset = Exclude<ResponsibleParty, 'UNKNOWN' | 'NOT_APPLICABLE'> | 'CUSTOM' | 'UNKNOWN';
 
 export function defaultResponsibilityParties(party: ResponsibleParty = 'OWNER'): ResponsibilityParties {
   return Object.fromEntries(RESPONSIBILITY_SCOPES.map((scope) => [scope, party])) as ResponsibilityParties;
@@ -78,7 +79,7 @@ export function getResponsibilityPreset(
   const parties = RESPONSIBILITY_SCOPES.map((scope) => responsibilities?.[scope] ?? 'UNKNOWN');
   const first = parties[0];
   if (parties.every((party) => party === 'UNKNOWN')) return 'UNKNOWN';
-  if (first !== 'UNKNOWN' && parties.every((party) => party === first)) return first;
+  if (first !== 'UNKNOWN' && first !== 'NOT_APPLICABLE' && parties.every((party) => party === first)) return first;
   return 'CUSTOM';
 }
 

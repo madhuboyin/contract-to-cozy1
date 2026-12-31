@@ -62,3 +62,10 @@ test('worker adapter preserves unknown instead of treating absent exterior profi
   assert.equal(decision.status, 'UNKNOWN');
   assert.ok(decision.missingFactKeys.includes('exterior.hasPoolOrSpa'));
 });
+
+test('no cooling is a known no, unless an air conditioner is recorded', () => {
+  const cooling = (coolingType, inventoryItems = []) => buildSeasonalPropertyContext({ id: 'p', coolingType, exteriorProfile: null, responsibilities: [], inventoryItems, maintenanceTasks: [] }, NOW).facts['systems.hasCooling'].value;
+  assert.equal(cooling('NONE'), false);
+  assert.equal(cooling('UNKNOWN'), null);
+  assert.equal(cooling('NONE', [{ category: 'HVAC', name: 'Air conditioner', tags: [] }]), true);
+});

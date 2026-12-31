@@ -140,6 +140,7 @@ const RESPONSIBLE_PARTY_LABELS: Record<ResponsibleParty, string> = {
   ASSOCIATION: "Association",
   LANDLORD: "Landlord",
   SHARED: "Shared",
+  NOT_APPLICABLE: "Doesn’t apply",
   UNKNOWN: "Not sure",
 };
 

@@ -180,7 +180,7 @@ export type InventoryItem = {
   provenanceLabel?: string | null;
   isInferred?: boolean;
   responsibilityScope?: string | null;
-  responsibleParty?: 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'UNKNOWN' | null;
+  responsibleParty?: 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'NOT_APPLICABLE' | 'UNKNOWN' | null;
   coverageState?: InventoryCoverageState;
   coverageStateLabel?: string;
   coverageStateDetail?: string;
@@ -863,7 +863,7 @@ export type PropertyResponsibilityScope =
   | 'ROOF' | 'BUILDING_EXTERIOR' | 'LANDSCAPING' | 'TREES_SHRUBS'
   | 'DRIVEWAY_WALKWAYS' | 'DECK_PATIO_BALCONY' | 'PLUMBING' | 'HVAC'
   | 'COMMON_SAFETY' | 'SNOW_ICE' | 'PEST_CONTROL' | 'SHARED_SYSTEMS';
-export type ResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'UNKNOWN';
+export type ResponsibleParty = 'OWNER' | 'ASSOCIATION' | 'LANDLORD' | 'SHARED' | 'NOT_APPLICABLE' | 'UNKNOWN';
 export type BasementConfiguration = 'NONE' | 'UNFINISHED' | 'FINISHED' | 'UNKNOWN';
 
 export interface PropertyResponsibilityInput {
@@ -898,6 +898,7 @@ export type HeatingType = keyof typeof HeatingTypes;
 export const CoolingTypes = {
   CENTRAL_AC: 'CENTRAL_AC',
   WINDOW_AC: 'WINDOW_AC',
+  NONE: 'NONE',
   UNKNOWN: 'UNKNOWN',
 } as const;
 export type CoolingType = keyof typeof CoolingTypes;
