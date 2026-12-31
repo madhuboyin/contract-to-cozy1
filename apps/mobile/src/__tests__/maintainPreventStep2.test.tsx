@@ -10,6 +10,10 @@ const due = { precision: 'EXACT_DATE', value: '2027-01-15' };
 test('a repeating task shows the dates that follow its due date', () => {
   expect(laterDates('2027-01-15', 'QUARTERLY')).toEqual(['2027-04-15', '2027-07-15', '2027-10-15']);
   expect(laterDates('2026-12-28', 'WEEKLY', 2)).toEqual(['2027-01-04', '2027-01-11']);
+  // A short month gives its last day, and the months after it go back to the day chosen (FRD v1.681).
+  expect(laterDates('2027-01-31', 'MONTHLY')).toEqual(['2027-02-28', '2027-03-31', '2027-04-30']);
+  expect(laterDates('2027-08-31', 'QUARTERLY')).toEqual(['2027-11-30', '2028-02-29', '2028-05-31']);
+  expect(laterDates('2028-02-29', 'ANNUALLY', 4)).toEqual(['2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29']);
   expect(repeatsLine({ isRecurring: true, frequency: 'ANNUALLY', nextDueDate: due })).toBe('Then Jan 15, 2028 · Jan 15, 2029 · Jan 15, 2030');
   expect(repeatsLine({ isRecurring: true, frequency: 'MONTHLY' })).toMatch(/Choose a due date/);
   expect(repeatsLine({ isRecurring: false, frequency: 'MONTHLY', nextDueDate: due })).toBeNull();

@@ -14,7 +14,7 @@ const { confirmCapabilityInvoke } = require('../../src/services/ask/confirmCapab
 const { getAskDomainCommandByOperation } = require('../../src/services/ask/askDomainCommandRegistry.ts');
 const { maintenanceTaskCreateResult } = require('../../src/services/ask/handlers/maintenance.handler.ts');
 const { isAskActionApplicable } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
-const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
+const { AskPresentationBlockSchema, AskCaptureRequestSchema } = require('../../src/productFramework/ask/ask.contract.ts');
 const { MAINTENANCE_FORECAST_ADD_ACTION: ADD } = require('../../src/services/ask/support/maintenanceForecastAdd.ts');
 
 const real = { prisma: prismaModule.prisma, access: propertyAccess.resolvePropertyAccess, list: forecast.listForecast, reconcile: forecast.reconcileForecast, create: PropertyMaintenanceTaskService.createUserTask };
@@ -79,4 +79,34 @@ test('a need that is gone adds nothing, and an item that is gone is asked for ag
   assert.match(again.blocks[0].body, /no longer recorded/);
   assert.equal(again.captureRequests[0].currentAnswer.inventoryItemId, undefined);
   assert.equal(again.captureRequests[0].currentAnswer.title, 'Filter Change');
+});
+
+test('the task stays tied to its forecast when it is renamed in the form, through the review to the saved task', async () => {
+  const opened = await add();
+  assert.equal(opened.parameters.maintenanceForecastRule, 'HVAC_FILTER_CHANGE');
+  const review = await maintenanceTaskCreateResult('u1', 'p1', ADD.message, { title: 'Swap the furnace filter', priority: 'MEDIUM', isRecurring: false, inventoryItemId: 'i1' }, null, { forecastRule: opened.parameters.maintenanceForecastRule });
+  await confirmCapabilityInvoke('MAINTENANCE_TASK_CREATE', { userId: 'u1', execution: { id: 'e1', propertyId: 'p1' }, parameters: review.parameters, access: { role }, command: getAskDomainCommandByOperation('MAINTENANCE_TASK_CREATE') });
+  assert.equal(created[0].title, 'Swap the furnace filter');
+  assert.equal(created[0].forecastRule, 'HVAC_FILTER_CHANGE');
+  tasks = [{ title: 'Swap the furnace filter', forecastRule: 'HVAC_FILTER_CHANGE', inventoryItemId: 'i1' }];
+  assert.equal((await list()).actions, undefined, 'not offered twice');
+  tasks = [{ title: 'Filter Change for Furnace', forecastRule: 'HVAC_TUNE_UP', inventoryItemId: 'i1' }];
+  assert.equal((await list()).actions.length, 1, 'the saved rule decides over the title');
+});
+
+test('a home with hundreds of items offers all of them, and an unreadable list is said so', async () => {
+  items = [...Array.from({ length: 450 }, (_, n) => ({ id: `n${n}`, name: `Appliance ${n}`, room: null })), items[0]];
+  let asked; const read = prismaModule.prisma.inventoryItem.findMany;
+  const swap = (findMany) => { const models = prismaModule.prisma; prismaModule.prisma = new Proxy({}, { get: (_t, model) => (model === 'inventoryItem' ? { findMany } : models[model]) }); };
+  swap(async (args) => { asked = args; return read(args); });
+  const [form] = (await add()).captureRequests;
+  AskCaptureRequestSchema.parse(form);
+  assert.equal(asked.take, undefined);
+  assert.equal(form.inputSchema.fields.find((field) => field.key === 'inventoryItemId').inputSchema.options.length, 451);
+  assert.equal(form.currentAnswer.inventoryItemId, 'i1');
+  swap(async () => { throw new Error('down'); });
+  const failed = await add();
+  assert.match(failed.blocks[0].body, /could not be loaded/);
+  assert.doesNotMatch(failed.blocks[0].body, /no longer recorded/);
+  assert.equal(failed.captureRequests[0].inputSchema.fields.some((field) => field.key === 'inventoryItemId'), false);
 });

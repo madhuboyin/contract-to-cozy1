@@ -23,7 +23,7 @@ import { skillContextProviderKey } from '../../skills/context/skillContextProvid
 import { loadCanonicalMaintenanceTaskSet, type MaintenanceTaskContext, type MaintenanceTaskContextTask } from '../../skills/context/maintenanceTaskContext.provider';
 import type { SeasonalChecklistContext } from '../../skills/context/seasonalChecklistContext.provider';
 import { MAINTENANCE_TASK_CONTEXT_PROVIDER, SEASONAL_CHECKLIST_CONTEXT_PROVIDER } from '../../skills/maintenance/skill.manifest';
-import { collapseForecastPredictions, listForecast, reconcileForecast, type ForecastObligationDTO } from '../../maintenancePrediction.service';
+import { collapseForecastPredictions, forecastRuleOf, listForecast, reconcileForecast, type ForecastObligationDTO } from '../../maintenancePrediction.service';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { calendarAwareTimeZone, humanDate } from '../askFormatting';
@@ -339,7 +339,8 @@ export async function maintenanceTaskCreateResult(
   // A recommended-task template this add starts from (Maintenance Setup, inside Ask). `prefill` opens the form with the template's values; the id
   // is carried through the form and the confirmation so the write links the task to its template.
   // A forecast opens the form the same way, with no template to link.
-  template?: { id?: string; prefill?: Partial<MaintenanceTaskWorkflowInput> } | null,
+  // `forecastRule` is carried the same way, so the task stays tied to its forecast whatever it is renamed.
+  template?: { id?: string; forecastRule?: string | null; prefill?: Partial<MaintenanceTaskWorkflowInput> } | null,
   // The journey step this task is created for (compliance task step). Re-read here and again at the confirmation; the task is linked to it only if it still fits.
   journeyStepId?: string | null,
   // Server-owned values for a typed launch whose homeowner-facing message should stay conversational.
@@ -359,11 +360,12 @@ export async function maintenanceTaskCreateResult(
     };
   }
 
-  const [property, workflowVersion, items] = await Promise.all([
+  const [property, workflowVersion, recordedItems] = await Promise.all([
     prisma.property.findUnique({ where: { id: propertyId }, select: { timezone: true } }),
     maintenanceWorkflowVersion(propertyId),
     taskItemOptions(propertyId),
   ]);
+  const items = recordedItems ?? [];
   const stepBinding = journeyStepId ? await resolveGuidanceStepBinding(propertyId, journeyStepId, { toolKey: MAINTENANCE_STEP_TOOL_KEY, stepKeys: MAINTENANCE_LINKABLE_STEP_KEYS }) : null;
   const linkedStepId = stepBinding?.ok ? journeyStepId! : null;
   const stepLabel = linkedStepId ? (await prisma.guidanceJourneyStep.findFirst({ where: { id: linkedStepId }, select: { label: true } }))?.label ?? 'Guided journey step' : null;
@@ -379,10 +381,11 @@ export async function maintenanceTaskCreateResult(
     const currentAnswer = Object.fromEntries(Object.entries(candidate).filter(([key, value]) => value !== undefined && !(key === 'inventoryItemId' && itemGone)));
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'MAINTENANCE_TASK_INPUT_REQUIRED', contextVersion: workflowVersion,
-      parameters: { maintenanceWorkflowVersion: workflowVersion, sourceExecutionId: sourceExecutionId ?? null, maintenanceTemplateId: template?.id ?? null, maintenanceGuidanceStepId: linkedStepId },
+      parameters: { maintenanceWorkflowVersion: workflowVersion, sourceExecutionId: sourceExecutionId ?? null, maintenanceTemplateId: template?.id ?? null, maintenanceForecastRule: template?.forecastRule ?? null, maintenanceGuidanceStepId: linkedStepId },
       blocks: [{
         type: 'SUMMARY', id: 'maintenance-create-input', title: template?.id ? 'Review the recommended task' : template ? 'Review the expected maintenance' : 'Add the task details',
-        body: itemGone ? 'The item you chose is no longer recorded for this home. Choose another, or leave it blank.' : 'Nothing has been created yet. Add the minimum useful details, then review the task before it is saved.',
+        body: !recordedItems ? 'Your recorded items could not be loaded just now, so this task is not linked to one yet. Ask again in a moment to choose it, or add the task without it.'
+          : itemGone ? 'The item you chose is no longer recorded for this home. Choose another, or leave it blank.' : 'Nothing has been created yet. Add the minimum useful details, then review the task before it is saved.',
         tone: 'DEFAULT', actions: [],
       }],
       captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, currentAnswer, items)],
@@ -405,6 +408,7 @@ export async function maintenanceTaskCreateResult(
       inventoryItemId: taskItem?.value ?? null,
       maintenanceWorkflowVersion: workflowVersion,
       maintenanceTemplateId: template?.id ?? null,
+      maintenanceForecastRule: template?.forecastRule ?? null,
       maintenanceGuidanceStepId: linkedStepId,
       sourceExecutionId: sourceExecutionId ?? null,
       confirmationVersion,
@@ -1536,7 +1540,7 @@ registerCapabilityHandler('maintenance.create', async (envelope) => {
       suggestions: [],
     };
     const property = await prisma.property.findUnique({ where: { id: envelope.propertyId! }, select: { timezone: true } });
-    return maintenanceTaskCreateResult(envelope.userId, envelope.propertyId!, envelope.message, undefined, sourceExecutionId, { prefill: forecastTaskPrefill(need, localDateKey(new Date(), safeTimezone(property?.timezone))) });
+    return maintenanceTaskCreateResult(envelope.userId, envelope.propertyId!, envelope.message, undefined, sourceExecutionId, { forecastRule: forecastRuleOf(need.taskName), prefill: forecastTaskPrefill(need, localDateKey(new Date(), safeTimezone(property?.timezone))) });
   }
   if (!fromTemplate) {
     const recurring = homeBasicsRoutineId === HOME_BASICS_ROUTINE_RECURRING_ID;

@@ -1,5 +1,6 @@
 // apps/backend/src/services/PropertyMaintenanceTask.service.ts
-import { generateForecast, isForecastTaskTitle } from './maintenancePrediction.service';
+import { addCalendarMonths, scheduleDay } from '../utils/calendarMonths';
+import { forecastRuleForTitle, generateForecast } from './maintenancePrediction.service';
 import { reportLinkedTaskCompletion } from './maintenanceTaskJourneyOperations';
 import {
     PropertyMaintenanceTask,
@@ -168,6 +169,8 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
         canonicalWorkItemId?: string;
         /** Stable caller-owned key used to make workflow creation idempotent. */
         actionKey?: string;
+        /** The forecast rule the task was added for. */
+        forecastRule?: string;
       }
     ): Promise<PropertyMaintenanceTask> {
       // Verify property access (CONTRIBUTOR+ required to create tasks)
@@ -267,6 +270,7 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
           isRecurring: data.isRecurring ?? false,
           frequency: data.isRecurring ? data.frequency ?? null : null,
           nextDueDate: data.nextDueDate ? new Date(data.nextDueDate) : null,
+          forecastRule: data.inventoryItemId ? data.forecastRule ?? forecastRuleForTitle(data.title) : null,
         },
       });
 
@@ -598,7 +602,7 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
      * both mutation paths write identical completion data.
      */
     private static buildStatusUpdateData(
-      task: Pick<PropertyMaintenanceTask, 'actionKey' | 'isRecurring' | 'frequency' | 'nextDueDate' | 'completionMetadata'>,
+      task: Pick<PropertyMaintenanceTask, 'actionKey' | 'isRecurring' | 'frequency' | 'nextDueDate' | 'completionMetadata'> & { recurrenceDay?: number | null },
       status: MaintenanceTaskStatus,
       userId: string,
       actualCost?: number,
@@ -660,7 +664,10 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
       }
 
       if (task.isRecurring && task.frequency) {
-        updateData.nextDueDate = this.calculateNextDueDate(task.frequency, task.nextDueDate, updateData.lastCompletedDate as Date);
+        updateData.nextDueDate = this.calculateNextDueDate(task.frequency, task.nextDueDate, updateData.lastCompletedDate as Date, task.recurrenceDay);
+        // Only the last days of a month can be too many for the next one.
+        const day = scheduleDay(task.nextDueDate ?? updateData.lastCompletedDate as Date, task.recurrenceDay);
+        updateData.recurrenceDay = day > 28 ? day : null;
       }
 
       return updateData;
@@ -815,7 +822,7 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
       await this.syncTaskWorkItem(userId, updatedTask, wasCompleted, isNowCompleted);
 
       // Finishing (or reopening) what the forecast expects moves its next date; the forecast page reads stored rows, so they are refreshed now.
-      if (wasCompleted !== isNowCompleted && task.inventoryItemId && isForecastTaskTitle(updatedTask.title)) {
+      if (wasCompleted !== isNowCompleted && task.inventoryItemId && (updatedTask.forecastRule || forecastRuleForTitle(updatedTask.title))) {
         void generateForecast(task.propertyId).catch((err) => logger.warn({ err, taskId: task.id }, 'Forecast not refreshed after a task changed; the next read refreshes it'));
       }
 
@@ -1337,6 +1344,9 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
 
       const updateData = {
         ...(data.title !== undefined && { title: data.title }),
+        // A task that the forecast knew by its name is still the same work under another one.
+        ...(data.title !== undefined && !existingTask.forecastRule && existingTask.inventoryItemId && forecastRuleForTitle(existingTask.title)
+          ? { forecastRule: forecastRuleForTitle(existingTask.title) } : {}),
         ...(data.description !== undefined && { description: data.description }),
         ...(data.priority !== undefined && { priority: data.priority }),
         ...statusUpdateData,
@@ -1350,6 +1360,8 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
           data.isRecurring !== false && { frequency: data.frequency }),
         ...(data.nextDueDate !== undefined && {
           nextDueDate: data.nextDueDate ? new Date(data.nextDueDate) : null,
+          // Another day was chosen, so the schedule keeps to that one.
+          ...((data.nextDueDate ? new Date(data.nextDueDate).getTime() : null) !== (existingTask.nextDueDate?.getTime() ?? null) ? { recurrenceDay: null } : {}),
           // A changed occurrence must not inherit reminder suppression from
           // the previous schedule.
           snoozedUntil: null,
@@ -1603,20 +1615,22 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
       frequency: RecurrenceFrequency,
       previousDueAt: Date | null = null,
       completedAt = new Date(),
+      rememberedDay: number | null = null,
     ): Date {
       // Advance from the prior occurrence to preserve the homeowner's cadence.
       // A late completion skips elapsed windows until the next future one,
       // rather than drifting every recurrence relative to the completion day.
       let next = new Date(previousDueAt ?? completedAt);
+      const day = scheduleDay(next, rememberedDay);
       do {
         switch (frequency) {
-          case 'DAILY': next.setDate(next.getDate() + 1); break;
-          case 'WEEKLY': next.setDate(next.getDate() + 7); break;
-          case 'MONTHLY': next.setMonth(next.getMonth() + 1); break;
-          case 'QUARTERLY': next.setMonth(next.getMonth() + 3); break;
-          case 'SEMI_ANNUALLY': next.setMonth(next.getMonth() + 6); break;
-          case 'ANNUALLY': next.setFullYear(next.getFullYear() + 1); break;
-          default: next.setMonth(next.getMonth() + 1);
+          case 'DAILY': next.setUTCDate(next.getUTCDate() + 1); break;
+          case 'WEEKLY': next.setUTCDate(next.getUTCDate() + 7); break;
+          case 'MONTHLY': next = addCalendarMonths(next, 1, day); break;
+          case 'QUARTERLY': next = addCalendarMonths(next, 3, day); break;
+          case 'SEMI_ANNUALLY': next = addCalendarMonths(next, 6, day); break;
+          case 'ANNUALLY': next = addCalendarMonths(next, 12, day); break;
+          default: next = addCalendarMonths(next, 1, day);
         }
       } while (next <= completedAt);
       return next;

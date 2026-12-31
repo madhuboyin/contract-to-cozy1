@@ -109,13 +109,20 @@ test('every block and the boundary survive the answer-trust validator, and nothi
 
 test('condition phrasing routes here; maintenance due, next actions, repair-or-replace and the inventory list do not', () => {
   const route = (message) => resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId;
-  for (const message of ['Show my status board', 'Which of my appliances need attention?', 'How are my home systems holding up?', 'What is the condition of my appliances?']) {
+  for (const message of ['Show my status board', 'Which of my appliances need attention?', 'How are my home systems holding up?', 'What is the condition of my appliances?',
+    'Which appliances need attention?', 'What appliances need attention?', 'Which appliances are in poor condition?', 'Which appliances should I worry about?', 'Which systems are failing?',
+    'Are my appliances in good shape?', 'Are any of my systems failing?', 'Do any of my appliances need attention?', 'Which of my home systems need attention?', 'How are my appliances doing?']) {
     assert.equal(route(message), 'HOME_STATUS_BOARD', message);
   }
   assert.equal(route('What maintenance is due?'), 'MAINTENANCE_STATUS');
   assert.equal(route('What should I do next for my home?'), 'HOME_ACTIONS');
   assert.equal(route('Should I repair or replace my dishwasher?'), 'REPLACEMENT_GUIDANCE');
-  assert.equal(route('Show my appliances'), 'INVENTORY_LOOKUP');
+  // The record reader lists them, with their edit actions (actionEnrichmentRows.test.js).
+  assert.equal(route('Show my appliances'), 'DATA_POINT_READ');
+  // A count, or a question about one recorded detail, is still not about condition.
+  assert.equal(route('How many appliances do I have?'), 'DATA_POINT_READ');
+  assert.equal(route('Which appliances have no warranty?'), 'INVENTORY_LOOKUP');
+  for (const message of ['Which appliances need a warranty?', 'Which appliances are older than 10 years?', 'Which appliances need a purchase date?']) assert.notEqual(route(message), 'HOME_STATUS_BOARD', message);
 });
 
 test('the operation is fully registered: its own skill, the bridge, and the card launch', () => {

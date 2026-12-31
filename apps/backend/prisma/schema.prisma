@@ -4037,7 +4037,12 @@ model PropertyMaintenanceTask {
   isRecurring       Boolean              @default(false)
   frequency         RecurrenceFrequency?
   nextDueDate       DateTime?
+  // The day of the month a repeating task keeps to, remembered while a shorter month moves it earlier (Jan 31, Feb 28, Mar 31).
+  recurrenceDay     Int?
   lastCompletedDate DateTime?
+
+  // The forecast rule this task is for (MAINTENANCE_RULES id), kept when the task is renamed.
+  forecastRule String?
 
   // WKR-001: idempotency stamp for the maintenance-reminders worker job.
   // Records which nextDueDate a reminder notification has already been sent

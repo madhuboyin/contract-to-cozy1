@@ -81,3 +81,12 @@ test('one that came due again after the last time, and was missed, stays', () =>
   const row = (id, date) => ({ id, predictedDate: new Date(`${date}T12:00:00`) });
   assert.deepEqual(settledByCompletion([row('covered', '2026-07-01'), row('missed', '2026-09-01'), row('current', '2027-03-01'), row('replaced', '2027-02-10')], new Date('2026-06-01T15:00:00'), 3, [new Date('2027-03-01T12:00:00')], now), ['covered', 'replaced']);
 });
+
+test('finishing a renamed task counts for the need it was added for, and only that one', async () => {
+  await reconcileForecast('p1');
+  tasks = [{ inventoryItemId: 'i1', title: 'Swap the furnace filter', forecastRule: 'HVAC_FILTER_CHANGE', status: 'COMPLETED', lastCompletedDate: ago(0) }];
+  const list = await reconcileForecast('p1');
+  assert.equal(list.some((row) => row.id === 'late-filter'), false);
+  assert.ok(of(list, 'Filter Change').every((row) => daysUntil(row) > 85));
+  assert.ok(list.some((row) => row.id === 'late-tune'));
+});

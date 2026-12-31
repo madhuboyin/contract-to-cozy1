@@ -33,6 +33,7 @@
  * See: HomeBuyerTaskService, PropertyMaintenanceTaskService
  */
 
+import { addCalendarMonths } from '../utils/calendarMonths';
 import {
   Checklist,
   ChecklistItem,
@@ -389,13 +390,13 @@ export class ChecklistService {
       const now = new Date();
       switch (frequency) {
         case 'MONTHLY':
-          return new Date(now.setMonth(now.getMonth() + 1));
+          return addCalendarMonths(now, 1);
         case 'QUARTERLY':
-          return new Date(now.setMonth(now.getMonth() + 3));
+          return addCalendarMonths(now, 3);
         case 'SEMI_ANNUALLY':
-          return new Date(now.setMonth(now.getMonth() + 6));
+          return addCalendarMonths(now, 6);
         case 'ANNUALLY':
-          return new Date(now.setFullYear(now.getFullYear() + 1));
+          return addCalendarMonths(now, 12);
         default:
           return null;
       }

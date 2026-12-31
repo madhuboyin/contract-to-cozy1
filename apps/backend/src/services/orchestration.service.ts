@@ -19,6 +19,7 @@
  * 4. That function routes to correct service based on user segment
  */
 
+import { addCalendarMonths } from '../utils/calendarMonths';
 import { prisma } from '../lib/prisma';
 import { ServiceCategory, BookingStatus, Prisma, SignalSourceType, SignalTriggerType } from '@prisma/client';
 import { OrchestrationSuppressionService, SuppressionSource } from './orchestrationSuppression.service';
@@ -1506,9 +1507,7 @@ export async function createTaskFromOrchestration(
       nextDueDate = new Date(action.nextDueDate);
     } else {
       // Default: 1 month
-      const next = new Date();
-      next.setMonth(next.getMonth() + 1);
-      nextDueDate = next;
+      nextDueDate = addCalendarMonths(new Date(), 1);
     }
 
   // Route to segment-specific service

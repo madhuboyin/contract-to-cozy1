@@ -1,5 +1,6 @@
 // apps/backend/src/services/homeHabitCoach/homeHabitCoachService.ts
 
+import { addCalendarMonths } from '../../utils/calendarMonths';
 import { HabitAssignmentStatus, HabitCadence, Prisma, RecurrenceFrequency } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { APIError } from '../../middleware/error.middleware';
@@ -27,11 +28,11 @@ function fallbackDueDateForCadence(frequency: RecurrenceFrequency | null): Date 
   switch (frequency) {
     case 'DAILY': return new Date(now.setDate(now.getDate() + 1));
     case 'WEEKLY': return new Date(now.setDate(now.getDate() + 7));
-    case 'QUARTERLY': return new Date(now.setMonth(now.getMonth() + 3));
-    case 'ANNUALLY': return new Date(now.setFullYear(now.getFullYear() + 1));
+    case 'QUARTERLY': return addCalendarMonths(now, 3);
+    case 'ANNUALLY': return addCalendarMonths(now, 12);
     case 'MONTHLY':
     default:
-      return new Date(now.setMonth(now.getMonth() + 1));
+      return addCalendarMonths(now, 1);
   }
 }
 

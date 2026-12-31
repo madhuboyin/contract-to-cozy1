@@ -191,6 +191,7 @@ async function confirmMaintenanceTaskCreate(ctx: ConfirmCapabilityContext): Prom
           frequency: candidate.data.isRecurring ? candidate.data.frequency : undefined,
           nextDueDate: candidate.data.nextDueDate,
           ...(inventoryItemId ? { inventoryItemId } : {}),
+          ...(typeof parameters.maintenanceForecastRule === 'string' ? { forecastRule: parameters.maintenanceForecastRule } : {}),
           ...(templateId ? { templateId, serviceCategory: template?.serviceCategory ?? undefined } : { actionKey }),
         });
       } catch (error) {

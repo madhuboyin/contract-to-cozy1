@@ -2,7 +2,7 @@ import { MaintenanceTaskPriority, RecurrenceFrequency } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import { logger } from '../../../lib/logger';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
-import { taskNamesNeed, type ForecastObligationDTO } from '../../maintenancePrediction.service';
+import { taskMeetsNeed, type ForecastObligationDTO } from '../../maintenancePrediction.service';
 import type { MaintenanceTaskWorkflowInput } from './commandInputs';
 
 /** One forecast need. Its row opens to its details in the app, whether or not there is something to press. */
@@ -31,11 +31,11 @@ export function forecastTaskPrefill(need: ForecastObligationDTO, today: string):
   };
 }
 
-type OpenTask = { title: string; inventoryItemId: string | null };
+type OpenTask = { title: string; forecastRule?: string | null; inventoryItemId: string | null };
 
-/** A need already has a task when an open task for the same item starts with the need's own name, which is what the form suggests. */
+/** A need already has a task when an open one for the same item was made for it, whatever it is called now. */
 export const forecastHasTask = (need: Pick<ForecastObligationDTO, 'taskName' | 'inventoryItem'>, tasks: OpenTask[]) => Boolean(need.inventoryItem)
-  && tasks.some((task) => task.inventoryItemId === need.inventoryItem!.id && taskNamesNeed(task.title, need.taskName));
+  && tasks.some((task) => task.inventoryItemId === need.inventoryItem!.id && taskMeetsNeed(task, need.taskName));
 
 /** Null when they could not be read: then nothing is offered, so the same task is never added twice by mistake. */
 export async function openTasksForItems(propertyId: string): Promise<OpenTask[] | null> {
@@ -46,7 +46,7 @@ export async function openTasksForItems(propertyId: string): Promise<OpenTask[] 
         // A finished repeating task comes back by itself, so it still covers the need.
         OR: [{ status: { notIn: ['COMPLETED', 'CANCELLED'] } }, { status: 'COMPLETED', isRecurring: true, frequency: { not: null }, nextDueDate: { not: null }, seasonalChecklistItemId: null }],
       },
-      select: { title: true, inventoryItemId: true },
+      select: { title: true, forecastRule: true, inventoryItemId: true },
     });
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Forecast rows shown without "Add to maintenance"');
@@ -54,15 +54,15 @@ export async function openTasksForItems(propertyId: string): Promise<OpenTask[] 
   }
 }
 
-/** The recorded items a task can be for, each with its room. Empty when they could not be read: the form is then asked without it. */
-export async function taskItemOptions(propertyId: string): Promise<Array<{ label: string; value: string }>> {
+/** Every recorded item a task can be for, each with its room; the app's list is searched. Null when they could not be read, which is not the same as having none. */
+export async function taskItemOptions(propertyId: string): Promise<Array<{ label: string; value: string }> | null> {
   try {
     const items = await prisma.inventoryItem.findMany({
-      where: { propertyId, ...visibleInventoryItemWhere() }, select: { id: true, name: true, room: { select: { name: true } } }, orderBy: { name: 'asc' }, take: 200,
+      where: { propertyId, ...visibleInventoryItemWhere() }, select: { id: true, name: true, room: { select: { name: true } } }, orderBy: { name: 'asc' },
     });
     return items.map((item) => ({ label: item.room?.name ? `${item.name} (${item.room.name})` : item.name, value: item.id }));
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Task form shown without the item choice');
-    return [];
+    return null;
   }
 }

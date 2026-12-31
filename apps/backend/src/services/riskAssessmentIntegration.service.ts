@@ -12,6 +12,7 @@
  * - Idempotent via actionKey
  */
 
+import { addCalendarMonths } from '../utils/calendarMonths';
 import { ServiceCategory } from '@prisma/client';
 import { PropertyMaintenanceTaskService } from './PropertyMaintenanceTask.service';
 import { prisma } from '../lib/prisma';
@@ -136,16 +137,16 @@ function calculateDueDateFromPriority(priority: string): Date {
       return new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     case 'HIGH':
       // 1 month
-      return new Date(now.setMonth(now.getMonth() + 1));
+      return addCalendarMonths(now, 1);
     case 'MEDIUM':
       // 3 months
-      return new Date(now.setMonth(now.getMonth() + 3));
+      return addCalendarMonths(now, 3);
     case 'LOW':
       // 6 months
-      return new Date(now.setMonth(now.getMonth() + 6));
+      return addCalendarMonths(now, 6);
     default:
       // Default to 3 months
-      return new Date(now.setMonth(now.getMonth() + 3));
+      return addCalendarMonths(now, 3);
   }
 }
 

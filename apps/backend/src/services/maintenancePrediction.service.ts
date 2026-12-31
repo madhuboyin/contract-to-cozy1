@@ -11,11 +11,14 @@ import { APIError } from '../middleware/error.middleware';
 import { incrementStreak, StreakUpdateResult } from './gamification.service';
 import { mapInventoryToServiceCategory } from '../utils/inventoryServiceCategory.util';
 import { logger } from '../lib/logger';
+import { addCalendarMonths as addMonths } from '../utils/calendarMonths';
 import { cameAround } from './recurringTaskReturn.service';
 
 type RuleGroupKey = 'HVAC' | 'WATER_HEATER' | 'ROOF';
 
 type RuleDefinition = {
+  /** Saved on the tasks made for it. Never change or reuse one. */
+  id: string;
   taskName: string;
   intervalMonths: number;
   basePriority: number;
@@ -35,11 +38,13 @@ type ForecastCandidate = {
 export const MAINTENANCE_RULES: Record<RuleGroupKey, RuleDefinition[]> = {
   HVAC: [
     {
+      id: 'HVAC_FILTER_CHANGE',
       taskName: 'Filter Change',
       intervalMonths: 3,
       basePriority: 3,
     },
     {
+      id: 'HVAC_TUNE_UP',
       taskName: 'Professional Tune-up',
       intervalMonths: 12,
       basePriority: 4,
@@ -48,6 +53,7 @@ export const MAINTENANCE_RULES: Record<RuleGroupKey, RuleDefinition[]> = {
   ],
   WATER_HEATER: [
     {
+      id: 'WATER_HEATER_FLUSH',
       taskName: 'Tank Flush',
       intervalMonths: 12,
       basePriority: 3,
@@ -55,11 +61,13 @@ export const MAINTENANCE_RULES: Record<RuleGroupKey, RuleDefinition[]> = {
   ],
   ROOF: [
     {
+      id: 'ROOF_GUTTER_CLEANING',
       taskName: 'Gutter Cleaning',
       intervalMonths: 6,
       basePriority: 3,
     },
     {
+      id: 'ROOF_VISUAL_INSPECTION',
       taskName: 'Visual Inspection',
       intervalMonths: 12,
       basePriority: 4,
@@ -173,12 +181,6 @@ function getAssetAgeYears(
 
 function clampPriority(priority: number): number {
   return Math.min(5, Math.max(1, Math.round(priority)));
-}
-
-function addMonths(base: Date, months: number): Date {
-  const next = new Date(base);
-  next.setMonth(next.getMonth() + months);
-  return next;
 }
 
 function normalizeToMidday(date: Date): Date {
@@ -335,13 +337,19 @@ function toForecastDTO(prediction: MaintenancePredictionWithItem): ForecastPredi
 
 /** A task is for a forecast need when it starts with the need's own name, which is what "Add to maintenance" suggests. */
 export const taskNamesNeed = (title: string, taskName: string) => title.trim().toLowerCase().startsWith(taskName.trim().toLowerCase());
-/** Whether finishing a task with this title can change the forecast. */
-export const isForecastTaskTitle = (title: string) => Object.values(MAINTENANCE_RULES).flat().some((rule) => taskNamesNeed(title, rule.taskName));
+const RULES = Object.values(MAINTENANCE_RULES).flat();
+/** The rule a forecast need comes from, by the need's own name. */
+export const forecastRuleOf = (taskName: string) => RULES.find((rule) => rule.taskName.toLowerCase() === taskName.trim().toLowerCase())?.id ?? null;
+/** The rule a task is for, going by its title: for tasks saved before the rule was kept, and for ones typed in by hand. */
+export const forecastRuleForTitle = (title: string) => RULES.find((rule) => taskNamesNeed(title, rule.taskName))?.id ?? null;
+/** Whether a task is the work a forecast need asks for. The saved rule decides; its title only when there is none. */
+export const taskMeetsNeed = (task: { title: string; forecastRule?: string | null }, taskName: string) =>
+  (task.forecastRule ? task.forecastRule === forecastRuleOf(taskName) : taskNamesNeed(task.title, taskName));
 
-type DoneTask = { inventoryItemId: string | null; title: string; lastCompletedDate: Date | null };
+type DoneTask = { inventoryItemId: string | null; title: string; forecastRule?: string | null; lastCompletedDate: Date | null };
 /** When this need was last done, from the item's finished tasks. A task opened again no longer counts. */
 export function lastDoneAt(tasks: DoneTask[], inventoryItemId: string, taskName: string): Date | null {
-  return tasks.reduce<Date | null>((latest, task) => (task.inventoryItemId === inventoryItemId && task.lastCompletedDate && taskNamesNeed(task.title, taskName)
+  return tasks.reduce<Date | null>((latest, task) => (task.inventoryItemId === inventoryItemId && task.lastCompletedDate && taskMeetsNeed(task, taskName)
     && (!latest || task.lastCompletedDate > latest) ? task.lastCompletedDate : latest), null);
 }
 
@@ -376,16 +384,19 @@ export function buildRuleDates(
 
   const dates: Date[] = [];
   const seed = doneAt && (!baseDate || doneAt > baseDate) ? doneAt : baseDate ?? now;
+  // Counted from where the schedule starts, so a short month moves one date and not every later one.
+  let step = 1;
   let cursor = addMonths(seed, rule.intervalMonths);
+  const later = () => { step += 1; cursor = addMonths(seed, rule.intervalMonths * step); };
 
   // Ensure at least one near-term suggestion if base date was long ago.
   while (cursor <= now) {
-    cursor = addMonths(cursor, rule.intervalMonths);
+    later();
   }
 
   while (cursor <= windowEnd) {
     dates.push(normalizeToMidday(cursor));
-    cursor = addMonths(cursor, rule.intervalMonths);
+    later();
   }
 
   return dates;
@@ -478,7 +489,7 @@ async function generateForecastInternal(propertyId: string): Promise<ForecastGen
   const candidates: ForecastCandidate[] = [];
   const doneTasks = eligibleItemIds.length ? (await prisma.propertyMaintenanceTask.findMany({
     where: { propertyId, inventoryItemId: { in: eligibleItemIds }, lastCompletedDate: { not: null } },
-    select: { inventoryItemId: true, title: true, lastCompletedDate: true, status: true, completionMetadata: true },
+    select: { inventoryItemId: true, title: true, forecastRule: true, lastCompletedDate: true, status: true, completionMetadata: true },
   })).filter((task) => task.status === 'COMPLETED' || cameAround(task)) : [];
   const doneNeeds: Array<{ inventoryItemId: string; rule: RuleDefinition; doneAt: Date; dates: Date[] }> = [];
 
