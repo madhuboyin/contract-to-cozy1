@@ -266,6 +266,11 @@ const GroupedListItemSchema = z.object({
   needsInfo: z.boolean().optional(),
   // Longer text revealed on demand (a seasonal task's "how to do it"). Additive: a renderer that does not know it ignores it.
   detail: z.string().trim().min(1).max(1200).nullable().optional(),
+  // A routine task's written general steps and where they stop (support/maintenanceHowTo.ts, FRD 1.653). Additive, like `detail`.
+  howTo: z.object({
+    steps: z.array(z.object({ label: z.string().trim().min(1).max(80), body: z.string().trim().min(1).max(400) })).min(1).max(6),
+    boundary: z.string().trim().min(1).max(400),
+  }).nullable().optional(),
 });
 
 // IW-PRES-022: the server declares which shared pattern a grouped list uses. The client uses it only when the

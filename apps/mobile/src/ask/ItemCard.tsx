@@ -8,6 +8,7 @@ import { Icon, iconTint, type IconName } from '../ui/Icon';
 import { Bone, Skeleton } from '../ui/Skeleton';
 import { toneColor, useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
+import { HowToSteps } from './HowToSteps';
 import { fileWords } from './rowText';
 
 export type ItemCardState =
@@ -264,6 +265,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
         {card.tasks ? <Shown items={card.tasks.all} first={TASKS_SHOWN} what="tasks">{task => (
           <Entry key={task.id} title={task.title} line={task.timing} opens
             color={task.state === 'OVERDUE' ? toneColor(theme, 'CRITICAL') : task.state === 'DUE_SOON' ? toneColor(theme, 'CAUTION') : theme.muted}>
+            {task.howTo ? <HowToSteps howTo={task.howTo} /> : null}
             {button({ label: 'Ask how to approach this task', operationId: 'GROUNDED_GUIDANCE', entityType: 'MAINTENANCE_TASK', entityId: task.id,
               message: 'What should I know before doing “' + task.title + '” for my ' + card.name + '? Explain when to call a professional.' })}
             <View style={styles.asks}>{task.asks.map(ask => <View key={ask.label}>{button(ask)}</View>)}</View>

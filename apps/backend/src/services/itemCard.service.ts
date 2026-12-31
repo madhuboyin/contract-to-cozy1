@@ -17,6 +17,7 @@ import { readItemLifecycle } from './itemLifecycle';
 import { isGenericApplianceRepairReplaceEligible } from './repairReplaceEligibility';
 import { visibleInventoryItemWhere } from './riskAssetApplicability';
 import { formatAskMaintenanceTitle } from './ask/askMaintenancePresentation';
+import { maintenanceHowTo, type MaintenanceHowTo } from './ask/support/maintenanceHowTo';
 import { homeDate, openTaskStatus, stateOf, type OpenTaskStatus } from './roomTaskStatus.service';
 
 /** A question or change Ask already handles, about this item. The app sends it as it is. */
@@ -24,7 +25,7 @@ export interface ItemCardAsk { label: string; message: string; operationId: stri
 
 type CardDocument = { kind: 'record' | 'legacy'; id: string; title: string };
 /** One open task and what can be done with it. */
-export interface ItemCardTask { id: string; title: string; state: ReturnType<typeof stateOf>; timing: string; asks: ItemCardAsk[] }
+export interface ItemCardTask { id: string; title: string; state: ReturnType<typeof stateOf>; timing: string; asks: ItemCardAsk[]; howTo: MaintenanceHowTo | null }
 /** `documents` null: they could not be read. */
 export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: CardDocument[] | null }
 
@@ -203,6 +204,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
             { label: 'Complete', message: 'Complete this maintenance task.', operationId: 'MAINTENANCE_TASK_COMPLETE', ...target },
             { label: 'Reschedule', message: 'Reschedule this maintenance task.', operationId: 'MAINTENANCE_TASK_UPDATE', ...target },
           ] : [],
+          howTo: maintenanceHowTo(task.title),
         };
       }),
     },

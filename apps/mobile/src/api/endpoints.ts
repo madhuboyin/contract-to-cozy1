@@ -58,10 +58,11 @@ export interface OpenTaskStatus {
 }
 export interface RoomTaskStatus extends OpenTaskStatus { roomId: string }
 
+export interface HowTo { steps: Array<{ label: string; body: string }>; boundary: string }
 /** Something Ask can do about this item, sent as it is. */
 export interface ItemCardAsk { label: string; message: string; operationId: string; entityType?: 'INVENTORY_ITEM' | 'MAINTENANCE_TASK'; entityId?: string }
 export interface ItemCardDocument { kind: 'record' | 'legacy'; id: string; title: string }
-export interface ItemCardTask { id: string; title: string; state: 'OVERDUE' | 'DUE_SOON' | 'NO_DATE' | 'LATER'; timing: string; asks: ItemCardAsk[] }
+export interface ItemCardTask { id: string; title: string; state: 'OVERDUE' | 'DUE_SOON' | 'NO_DATE' | 'LATER'; timing: string; asks: ItemCardAsk[]; /** Written general steps, when its title is plainly a routine job. An older server does not send it. */ howTo?: HowTo | null }
 /** `documents` null: they could not be read. */
 export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: ItemCardDocument[] | null }
 

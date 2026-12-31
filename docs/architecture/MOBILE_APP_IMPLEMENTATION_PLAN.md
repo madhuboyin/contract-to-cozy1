@@ -895,3 +895,9 @@ Not yet seen on a phone.
 - Homes being considered can only be added on the website, and the answer now says so. Adding one from the app is not built.
 - The rest is wording sent by the server, so it needs only the server deployed.
 - Not checked on a phone.
+
+### How to approach a routine task (2026-12-30, FRD 1.653)
+
+- `HowToSteps.tsx` shows a task's `howTo` in its sheet and in an item card's "To do". Older servers do not send it and nothing shows.
+- The text is the authored general-guidance catalog, whose safety and editorial reviews are still pending; the app says "General guidance", never "reviewed".
+- Not checked on a phone.

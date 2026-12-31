@@ -236,6 +236,40 @@ test('a task opens the appliance linked by its ID in the selected home', async (
   expect(mockCard).toHaveBeenCalledWith('home1', 'dryer-2', expect.anything());
 });
 
+const HOW_TO = { steps: [{ label: 'Clear visible debris', body: 'Remove leaves.' }, { label: 'Prioritize ladder safety', body: 'Avoid unsafe ladder work.' }], boundary: 'Work at height needs a professional.' };
+
+test('a routine task opens to its written guidance, closed at first, with where to stop', async () => {
+  mockTaskItem.mockResolvedValue(null);
+  await show({ type: 'GROUPED_LIST', id: 'maintenance-groups', title: 'Maintenance', actions: [], filters: [], sections: [
+    { id: 'later', title: 'Later', count: 2, items: [{ id: 't1', title: 'Clean gutters', entityType: 'MAINTENANCE_TASK', meta: [], howTo: HOW_TO }, { id: 't2', title: 'Re-caulk tub', entityType: 'MAINTENANCE_TASK', meta: [] }] },
+  ] });
+  expect(screen.queryByText('How to approach it')).toBeNull();
+  await press(/^Clean gutters/);
+  expect(screen.queryByText('Remove leaves.')).toBeNull();
+  await press('How to approach it, 2 things to know');
+  expect(screen.getByLabelText('1 of 2. Clear visible debris. Remove leaves.')).toBeTruthy();
+  expect(screen.getByText(/Work at height needs a professional/)).toBeTruthy();
+  expect(screen.getByText(/maker’s instructions come first/)).toBeTruthy();
+});
+
+test('a task without written guidance says nothing about it', async () => {
+  mockTaskItem.mockResolvedValue(null);
+  await show({ type: 'GROUPED_LIST', id: 'maintenance-groups', title: 'Maintenance', actions: [], filters: [], sections: [
+    { id: 'later', title: 'Later', count: 1, items: [{ id: 't2', title: 'Re-caulk tub', entityType: 'MAINTENANCE_TASK', meta: [] }] },
+  ] });
+  await press(/^Re-caulk tub/);
+  expect(screen.queryByText('How to approach it')).toBeNull();
+});
+
+test('an item card task carries the same guidance', async () => {
+  mockCard.mockResolvedValue({ ...empty, tasks: { ...empty.tasks, later: 1, all: [{ ...openTask(1, 'LATER', 'Due Jun 1, 2027'), howTo: HOW_TO }] } });
+  await show(list());
+  await press(/^Dishwasher/);
+  await fireEvent.press(await screen.findByRole('button', { name: /^Task 1/ }));
+  await press('How to approach it, 2 things to know');
+  expect(screen.getByText('Clear visible debris')).toBeTruthy();
+});
+
 test('manual suggestions are tentative and dismissing one keeps the record', async () => {
   mockCard.mockResolvedValue({ ...empty, facts: [{ label: 'Model', value: 'ABC123' }],
     documents: [{ kind: 'record', id: 'd1', title: 'ABC123_manual.pdf' }] });

@@ -3,6 +3,7 @@
 // re-exports the names below so existing imports keep working.
 import { MAINTENANCE_STEP_TOOL_KEY, MAINTENANCE_LINKABLE_STEP_KEYS } from '../../maintenanceTaskJourneyOperations';
 import { resolveGuidanceStepBinding } from '../../guidanceEngine/guidanceStepBinding';
+import { maintenanceHowTo } from '../support/maintenanceHowTo';
 import { launchedGuidanceStepId } from '../support/guidanceStepBinding';
 import { HouseholdRole, MaintenanceTaskPriority, MaintenanceTaskStatus, RecurrenceFrequency, ServiceCategory } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1093,6 +1094,7 @@ export function buildMaintenanceStatusResult(input: {
   const recordItem = (task: typeof tasks[number], kind: 'OPEN' | 'COMPLETED' | 'CANCELLED') => {
     const overdue = kind === 'OPEN' && task.nextDueDate && task.nextDueDate < now;
     const cost = kind === 'COMPLETED' ? maintenanceMoney(task.actualCost) : maintenanceMoney(task.estimatedCost);
+    const howTo = kind === 'OPEN' ? maintenanceHowTo(task.title) : null;
     return {
       id: task.id,
       title: formatAskMaintenanceTitle(task.title),
@@ -1115,6 +1117,7 @@ export function buildMaintenanceStatusResult(input: {
       // back as launchContext, which launchMaintenanceTaskId resolves to
       // this exact task (bypassing free-text fuzzy matching entirely).
       entityType: kind === 'OPEN' ? 'MAINTENANCE_TASK' : null,
+      ...(howTo ? { howTo } : {}),
       // MAINT-008: "Why is this important?" is a read-only grounded
       // continuation, not a mutation -- available to a VIEWER too, unlike
       // Complete/Reschedule. Left unforced (no MUTATE_RECORD-style

@@ -110,6 +110,8 @@ test('the maintenance answer declares shelves, groups open tasks by timing, and 
   assert.equal(filter.amountLabel, 'Est. $25');
   assert.deepEqual(filter.actions.map((action) => action.id), ['why-important', 'complete', 'reschedule', 'remove']);
   assert.equal(list.sections[1].items[0].tone, 'CAUTION');
+  assert.equal(filter.howTo.steps[0].label, 'Check monthly in peak seasons');
+  assert.ok(!('howTo' in list.sections[3].items[0]), 'no written guidance for this job, so none is shown');
   assert.equal(list.sections[3].items[0].timingLabel, 'No due date');
   for (const block of result.blocks) AskPresentationBlockSchema.parse(block);
 });
@@ -132,6 +134,7 @@ test('completed history keeps its own section with done dates, and no chips appe
   const history = await invoke('What maintenance did I complete?');
   const completed = history.blocks.find((block) => block.id === 'maintenance-groups').sections.find((section) => section.id === 'completed');
   assert.match(completed.items[0].timingLabel, /^Done /);
+  assert.ok(!('howTo' in completed.items[0]));
   assert.equal(completed.items[0].amountLabel, 'Spent $140');
   install([]);
   const empty = await invoke('What maintenance is pending?');

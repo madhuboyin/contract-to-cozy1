@@ -15,6 +15,7 @@ import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { Btn, PickRow } from '../Interactions';
+import { HowToSteps } from '../HowToSteps';
 import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
 import { RoomContents, ScanSuggestions } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
@@ -349,6 +350,7 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
       {home && item.entityType === 'MAINTENANCE_TASK' && (!props.propertyId || home === props.propertyId) ? (
         <TaskItem key={home + ':' + item.id} home={home} taskId={item.id} before={run => sheet.close(run)} {...props} />
       ) : null}
+      {item.howTo ? <HowToSteps howTo={item.howTo} /> : null}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       <View style={styles.sheetActions}>
         {ordered.slice(0, few ? undefined : 1).map(button(false))}

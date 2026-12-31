@@ -45,6 +45,7 @@ test('gathers one item: cover in force first, dates only as exact as recorded, t
   assert.deepEqual(card.tasks.tasks.map((x) => x.timing), ['Was due Dec 1, 2026']);
   assert.deepEqual(card.tasks.all.map((x) => [x.id, x.state, x.asks.map((a) => [a.operationId, a.entityId])]), [
     ['t', 'OVERDUE', [['MAINTENANCE_TASK_COMPLETE', 't'], ['MAINTENANCE_TASK_UPDATE', 't']]], ['far', 'LATER', [['MAINTENANCE_TASK_COMPLETE', 'far'], ['MAINTENANCE_TASK_UPDATE', 'far']]]]);
+  assert.deepEqual(card.tasks.all.map((x) => x.howTo), [null, null], 'a title that does not name one routine job gets no steps');
   assert.deepEqual([card.history.items.length, card.history.more], [7, 0], 'all of it, not the first few');
   assert.deepEqual(card.history.items[0], { id: 'h0', title: 'Event 0', date: 'Aug 2025', repair: true, note: 'New pump.', cost: '$240', documents: [{ kind: 'legacy', id: 'inv', title: 'invoice.pdf' }] });
   assert.deepEqual(card.recalls, [{ id: 'r', title: 'Cord', hazard: 'Fire', confirmed: false }]);
