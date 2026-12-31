@@ -351,7 +351,7 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
   return (
     <>
       <View style={styles.sheetHead}>
-        {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} height={60} width={76} /></View> : <IconTile name={itemIcon(item)} size={54} />}
+        {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} kind={item.meta?.[0]} height={60} width={76} /></View> : <IconTile name={itemIcon(item)} size={54} />}
         <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
       {item.description && !(card && /^Missing: /.test(item.description)) ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
@@ -592,7 +592,7 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
     <>
       <Tap accessibilityRole={opens ? 'button' : undefined} accessibilityLabel={[item.title, count, due?.text].filter(Boolean).join(', ')} accessibilityHint={isRoom ? 'Shows what’s inside' : opens ? 'Shows what you can do' : undefined}
         disabled={!opens} onPress={() => { setInside(null); sheet.open(); }} style={({ pressed }) => [styles.tile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface }, lift(theme), pressed && styles.pressed]}>
-        <View style={styles.tileArt}><RoomArt name={item.title} /></View>
+        <View style={styles.tileArt}><RoomArt name={item.title} kind={item.meta?.[0]} /></View>
         <View style={styles.tileWords}>
           <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
           {count ? <Text style={[styles.small, { color: theme.muted }]}>{count}</Text> : null}

@@ -488,3 +488,10 @@ test('a review is the last step, and what can be corrected is corrected together
   await fireEvent.press(screen.getByRole('button', { name: 'Back to review' }));
   expect(onAct).toHaveBeenCalledWith('confirm/edit', { confirmationVersion: 2, edits: { method: 'Repaired', costCents: '35' } });
 });
+
+test('a form that could not go on says why inside the form, until something is changed', async () => {
+  await render(<CaptureCard form={formOf('captureGroup')} notice="Choose a room for this item." onAct={jest.fn()} onCheckAgain={jest.fn()} />);
+  expect(screen.getByText('Choose a room for this item.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Yes' }));
+  expect(screen.queryByText('Choose a room for this item.')).toBeNull();
+});

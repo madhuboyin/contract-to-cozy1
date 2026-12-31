@@ -326,8 +326,8 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
     blocks: [{
       type: 'WORKFLOW_PROGRESS', id: `inventory-corrected-${item.id}`, title: 'Inventory record updated', status: 'COMPLETED',
       description: 'Your inventory record was updated and related analyses will refresh.',
-      details: [{ label: 'Item', value: item.name }, { label: 'Field', value: meta.label }, { label: 'Previous value', value: alreadyApplied ? 'Already corrected' : inventoryFieldDisplay(field, previous, dynamicOptions) }, { label: 'New value', value: inventoryFieldDisplay(field, normalized, dynamicOptions) }],
-      actions: [inventoryViewItemAction(item.name)],
+      details: [{ label: 'Item', value: updated.name }, { label: 'Field', value: meta.label }, { label: 'Previous value', value: alreadyApplied ? 'Already corrected' : inventoryFieldDisplay(field, previous, dynamicOptions) }, { label: 'New value', value: inventoryFieldDisplay(field, normalized, dynamicOptions) }],
+      actions: [inventoryViewItemAction(updated.name)],
     }],
     suggestions: [],
     // After a correction, offer the details this same item is still missing (the field just corrected is no longer missing).

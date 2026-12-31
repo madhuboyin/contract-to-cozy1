@@ -192,6 +192,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
     );
   }
   const { card } = state;
+  const installed = card.facts.find(f => f.label === 'Installed')?.value;
   const repair = card.history?.items.find(event => event.repair && event.cost);
   const coverage = card.warranties?.find(w => w.status === 'ACTIVE' || w.status === 'EXPIRING');
   // Advice on paying for a new one is for something near the end of its life, or repaired already; not for a two-year-old washer.
@@ -227,7 +228,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
                 </View>
               ) : null}
             </>
-          ) : <Text style={small}>Its purchase date isn’t recorded, so we can’t tell its age.</Text>}
+          ) : <Text style={small}>{installed ? `Installed ${installed}. Add its purchase date to see its age.` : 'Its purchase date isn’t recorded, so we can’t tell its age.'}</Text>}
           {card.advice ? (
             <View accessible>
               <Text style={[body, styles.bold]}>{card.advice.verdict}</Text>

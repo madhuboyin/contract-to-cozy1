@@ -1476,7 +1476,7 @@ test('Add item: a valid submission builds the review card and keeps the form; th
   assert.equal(card.captureRequests[0].currentAnswer.name, 'Bosch dishwasher');
   const whole = await inventoryItemCreateResult('u1', 'p1', itemInput({ name: 'Furnace', category: 'HVAC', roomId: 'NONE', brand: null }), null);
   assert.equal(whole.status, 'NEEDS_CONFIRMATION');
-  assert.equal(whole.confirmation.fields.find((field) => field.label === 'Room').value, 'No room (whole-home)');
+  assert.equal(whole.confirmation.fields.find((field) => field.label === 'Room').value, 'No room (whole home)');
 
   const blockers = [
     [itemInput({ roomId: 'NONE' }), 'INVENTORY_ROOM_REQUIRED'],
@@ -2064,4 +2064,19 @@ test('warranty conflict: the review removes only the requester\'s own conflictin
     const none = await wLaunch('Keep this warranty and remove the conflicting ones.', 'w-1');
     assert.equal(none.reasonCode, 'WARRANTY_NOT_IN_CONFLICT');
   } finally { homeManagement.deleteWarranty = originalDelete; homeManagement.resolveWarrantyConflict = originalResolve; }
+});
+
+test('"No room" is not offered for an item that needs one, and the edit form says so before any review', async () => {
+  itemLinkModels();
+  const original = InventoryService.prototype.listItems;
+  InventoryService.prototype.listItems = async () => [{ ...proposeItem, category: 'APPLIANCE', roomId: 'room-9' }];
+  try {
+    const prompt = await capabilityInvoke('INVENTORY_ITEM_CORRECT', { userId: 'u1', propertyId: 'p1', message: 'Correct the room of this inventory item.', launchContext: { surface: 'ASK_WORKSPACE', entityType: 'INVENTORY_ITEM', entityId: 'item-1', operationId: 'INVENTORY_ITEM_CORRECT' } });
+    assert.deepEqual(prompt.confirmation.editableFields[0].options.map((option) => option.value), ['room-9']);
+  } finally { InventoryService.prototype.listItems = original; }
+  itemModels();
+  const form = (await inventoryItemCreateResult('u1', 'p1', undefined, null)).captureRequests[0];
+  const none = form.inputSchema.fields.find((field) => field.key === 'roomId').inputSchema.options.find((option) => option.value === 'NONE');
+  assert.equal(none.notFor.field, 'category');
+  assert.ok(none.notFor.values.includes('APPLIANCE') && !none.notFor.values.includes('HVAC'));
 });

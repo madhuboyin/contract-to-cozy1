@@ -186,13 +186,16 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 <Interaction answer={answer} work={work} homes={homes} step={steps.current.get(turn.id)}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                   onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
-                {answer.captures.map(form => (
+                {answer.captures.map(form => {
+                  const blocked = answer.confirmation ? undefined : main.find(b => b.type === 'SUMMARY' && b.tone === 'CAUTION' && /-blocked$/.test(b.id ?? ''));
+                  return (
                   // A refreshed record (new context version, or problems from the last save) or a new review starts the form from the server's values.
                   <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}:${answer.confirmation ? answer.confirmation.expiresAt : ''}`}
-                    form={form} work={work} sheet={answer.confirmation ? 'beside' : arrived && turn.id === latestAnswerId ? 'open' : 'closed'}
+                    form={form} work={work} notice={blocked?.type === 'SUMMARY' ? blocked.body : undefined} sheet={answer.confirmation ? 'beside' : arrived && turn.id === latestAnswerId ? 'open' : 'closed'}
                     onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                     onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
-                ))}
+                  );
+                })}
                 <UpdateNotice {...answer.unsupported} />
                 {notes.length ? <Reveal live={arrived} order={groups.length}><AboutAnswer notes={notes} {...shared} /></Reveal> : null}
                 {text ? <ShareAnswer text={text} /> : null}

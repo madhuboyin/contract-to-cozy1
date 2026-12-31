@@ -10,6 +10,8 @@ export type CorrectionFieldKind = 'DATE' | 'TEXT' | 'TEXTAREA' | 'SELECT' | 'MON
 export interface CorrectionOption {
   readonly label: string;
   readonly value: string;
+  /** Not a choice while another field of the same form holds one of `values`; `why` is said if it was already chosen. */
+  readonly notFor?: { readonly field: string; readonly values: string[]; readonly why: string };
 }
 
 export interface CorrectionFieldSpec {

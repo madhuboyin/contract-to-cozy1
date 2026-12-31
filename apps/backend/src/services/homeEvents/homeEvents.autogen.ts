@@ -1,7 +1,6 @@
 // apps/backend/src/services/homeEvents/homeEvents.autogen.ts
 import { prisma } from '../../lib/prisma';
 import {
-  formatMajorApplianceType,
   inferMajorApplianceType,
   PROPERTY_APPLIANCE_SOURCE_HASH_PREFIX,
 } from '../majorAppliance.util';
@@ -193,9 +192,7 @@ export class HomeEventsAutoGen {
     const semanticIdempotencyKey = applianceType
       ? `purchase:${args.propertyId}:appliance:${applianceType}:${purchaseDateKey}`
       : `inventoryItem:${args.itemId}:created`;
-    const purchaseTitle = applianceType
-      ? `Purchased: ${formatMajorApplianceType(applianceType)}`
-      : `Purchased: ${args.name}`;
+    const purchaseTitle = `Purchased: ${args.name}`;
 
     // Convert cents -> decimal string
     const amount =

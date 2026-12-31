@@ -30,10 +30,6 @@ const ART: Art[] = [
     <Rect x={50} y={22} width={46} height={28} rx={3} fill={c.roof} /><Rect x={54} y={26} width={38} height={20} fill={c.skyBottom} />
     <Path d="M73 50v6" stroke={c.roof} strokeWidth={5} /><Path d="M106 56V38l-8-10" stroke={c.nearHill} strokeWidth={4} fill="none" />
     <Path d="M88 32l10-8 6 10z" fill={c.window} /></> },
-  { match: /basement|attic|utility|cellar|stair|crawl/, tint: 2, draw: c => <>
-    <Path d="M14 80V66h16V54h16V42h16V30h16V18h14v62z" fill={c.wallShade} /><Path d="M14 66h16M30 54h16M46 42h16M62 30h16" stroke={c.wall} strokeWidth={4} />
-    <Rect x={98} y={34} width={28} height={46} rx={10} fill={c.roof} /><Rect x={106} y={58} width={12} height={10} rx={2} fill={c.window} />
-    <Path d="M106 34V20M118 34V20" stroke={c.door} strokeWidth={4} /></> },
   { match: /garage|carport|workshop/, tint: 5, draw: c => <>
     <Path d="M12 80V34l59-20 59 20v46z" fill={c.wall} /><Path d="M8 36l63-22 63 22" fill="none" stroke={c.roof} strokeWidth={6} />
     <Rect x={28} y={42} width={86} height={38} fill={c.wallShade} /><Path d="M40 66l8-14h46l8 14h6v14H34V66z" fill={c.door} />
@@ -49,16 +45,21 @@ const ART: Art[] = [
   { match: /yard|patio|deck|porch|garden|outdoor|exterior/, tint: 2, draw: c => <>
     <Path d="M0 84V66c30-14 80-14 142 0v18z" fill={c.nearHill} /><Rect x={29} y={42} width={6} height={28} fill={c.door} /><Circle cx={32} cy={32} r={20} fill={c.roof} />
     <Path d="M74 52h48M78 64h40M82 52v24M114 52v24" stroke={c.door} strokeWidth={5} /></> },
+  // Where a room is, not what it is for: only when nothing above says more ("Basement laundry").
+  { match: /utility|basement|attic|cellar|stair|crawl/, tint: 2, draw: c => <>
+    <Path d="M14 80V66h16V54h16V42h16V30h16V18h14v62z" fill={c.wallShade} /><Path d="M14 66h16M30 54h16M46 42h16M62 30h16" stroke={c.wall} strokeWidth={4} />
+    <Rect x={98} y={34} width={28} height={46} rx={10} fill={c.roof} /><Rect x={106} y={58} width={12} height={10} rx={2} fill={c.window} />
+    <Path d="M106 34V20M118 34V20" stroke={c.door} strokeWidth={4} /></> },
 ];
 const OTHER: Art = { match: /./, tint: 4, draw: c => <>
   <Rect x={24} y={14} width={44} height={44} rx={3} fill={c.wall} /><Rect x={29} y={19} width={34} height={34} fill={c.skyTop} /><Path d="M46 19v34M29 36h34" stroke={c.wall} strokeWidth={3} />
   <Path d="M100 60c-14-10-14-30-6-38 6 8 8 22 6 38zM100 60c4-16 10-24 22-26 0 14-8 24-22 26z" fill={c.nearHill} /><Path d="M88 60h24l-4 22H92z" fill={c.door} /></> };
 
-/** A drawing of the kind of room its name says it is. */
-export function RoomArt({ name, height = 106, width = 142 }: { name: string; height?: number; /** Of the drawing; it keeps its shape. */ width?: number }) {
+/** A drawing of the kind of room it is recorded as, or else of what its name says. */
+export function RoomArt({ name, kind, height = 106, width = 142 }: { name: string; /** Its recorded type, in words. */ kind?: string; height?: number; /** Of the drawing; it keeps its shape. */ width?: number }) {
   const theme = useTheme();
-  const words = name.toLowerCase();
-  const art = ART.find(a => a.match.test(words)) ?? OTHER;
+  const drawing = (words?: string) => ART.find(a => a.match.test((words ?? '').toLowerCase()));
+  const art = drawing(kind) ?? drawing(name) ?? OTHER;
   return (
     <View style={[styles.wrap, { height, backgroundColor: theme.tints[art.tint].bg }]}>
       <Svg width={width} height={(width * 84) / 142} viewBox="0 0 142 84">{art.draw(theme.scene)}</Svg>

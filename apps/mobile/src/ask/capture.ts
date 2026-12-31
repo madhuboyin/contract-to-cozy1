@@ -31,7 +31,9 @@ export const DATE_PRECISIONS: Array<{ value: DatePrecision; label: string }> = [
   { value: 'UNKNOWN', label: 'I’m not sure' },
 ];
 
-type Option = { label: string; value: string };
+/** Not a choice while another field holds one of `values`; `why` is said if it was already chosen. */
+export interface NotFor { field: string; values: string[]; why: string }
+export type Option = { label: string; value: string; notFor?: NotFor };
 /** Which choices fit which answer to another field. `older` are choices only a form that narrows can offer. */
 export interface Narrowing { by: string; suits: Record<string, string[]>; older: Option[] }
 export type FieldSchema =
@@ -114,7 +116,14 @@ export type ApproximateDate = { precision: DatePrecision; value?: string; rangeE
 
 const NUMERIC = new Set(['INTEGER', 'DECIMAL', 'NUMBER', 'MONEY']);
 const SELECTS = new Set(['MULTI_SELECT', 'DOCUMENT_MULTI_SELECT']);
-const options = (v: unknown): v is Option[] => arr(v) && v.every(o => isObject(o) && str(o.label) && str(o.value));
+const options = (v: unknown): v is Option[] => arr(v) && v.every(o => isObject(o) && str(o.label) && str(o.value) && (o.notFor === undefined || (isObject(o.notFor) && str(o.notFor.field) && arr(o.notFor.values) && str(o.notFor.why))));
+
+/** The choices that go with the rest of the form, and why the one it holds is not among them. */
+export function offeredOptions(list: Option[], value: unknown, valueOf: (field: string) => unknown): { options: Option[]; problem: string | null } {
+  const out = (o: Option) => !!o.notFor && o.notFor.values.includes(String(valueOf(o.notFor.field) ?? ''));
+  if (!list.some(out)) return { options: list, problem: null };
+  return { options: list.filter(o => !out(o)), problem: list.find(o => o.value === value && out(o))?.notFor!.why ?? null };
+}
 const optionalNum = (v: unknown) => v === undefined || num(v);
 
 function validSchema(s: unknown): s is FieldSchema {
@@ -223,7 +232,12 @@ export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
 // ---- Field rules ----
 
 /** What was typed as a number. "2,400" is 2400; a comma anywhere else is not a number. */
-const numberOf = (text: string) => Number(/^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(text.trim()) ? text.replace(/,/g, '') : text.trim());
+const numberOf = (text: string) => Number(amountText(text));
+/** An amount as people write it, "$1,199", without what a number does not have. */
+const amountText = (raw: string) => {
+  const text = raw.trim().replace(/^\$\s*/, '');
+  return /^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(text) ? text.replace(/,/g, '') : text;
+};
 
 /** The value as the server will receive it; `undefined` means "leave this field out". */
 export function wireValue(field: CaptureField, raw: unknown): unknown {
@@ -310,13 +324,19 @@ export function activeFields(fields: CaptureField[], values: Values): CaptureFie
     const other = byKey.get(field.when.fieldKey);
     const actual = other ? wireValue(other, values[field.when.fieldKey]) : values[field.when.fieldKey];
     return field.when.operator === 'EQUALS' ? actual === field.when.value : actual !== field.when.value;
+  }).map(field => {
+    const s = field.inputSchema;
+    if (s.type !== 'SINGLE_SELECT') return field;
+    const { options: list } = offeredOptions(s.options, undefined, key => values[key]);
+    return list === s.options ? field : { ...field, inputSchema: { ...s, options: list } };
   });
 }
 
 export function formProblems(fields: CaptureField[], values: Values, allowNotSure: boolean): Record<string, string> {
   const out: Record<string, string> = {};
   for (const field of activeFields(fields, values)) {
-    const problem = fieldProblem(field, values[field.key], allowNotSure);
+    const s = fields.find(f => f.key === field.key)?.inputSchema;
+    const problem = (s?.type === 'SINGLE_SELECT' ? offeredOptions(s.options, values[field.key], key => values[key]).problem : null) ?? fieldProblem(field, values[field.key], allowNotSure);
     if (problem) out[field.key] = problem;
   }
   return out;
@@ -396,7 +416,10 @@ export function titleWithout(title: string, name: string): string {
 export function normalizeEditorValue(field: EditorField, raw: string): string {
   const text = raw.trim();
   if (field.kind === 'APPROX_DATE') return text.split('|').map(p => p.trim()).filter(Boolean).length >= 2 ? text : '';
-  if (field.kind === 'MONEY' && /^\d{1,8}(?:\.\d{1,2})?$/.test(text)) return Number(text).toFixed(2);
+  if (field.kind === 'MONEY') {
+    const amount = amountText(text);
+    return /^\d{1,8}(?:\.\d{1,2})?$/.test(amount) ? Number(amount).toFixed(2) : text;
+  }
   return text;
 }
 
@@ -433,7 +456,7 @@ export function editorState(form: Extract<CaptureForm, { kind: 'editor' }>, valu
   const problems: Record<string, string> = {};
   for (const f of editor.fields) {
     if (!shown.has(f.key)) continue;
-    const p = editorFieldProblem(f, normalized[f.key]);
+    const p = offeredOptions(f.options ?? [], normalized[f.key], key => normalized[key]).problem ?? editorFieldProblem(f, normalized[f.key]);
     if (p) problems[f.key] = p;
   }
   const adding = (editor.mode ?? (form.request.captureKey === 'HOA_ASSOCIATION' && !editor.original.name ? 'add' : 'edit')) === 'add';

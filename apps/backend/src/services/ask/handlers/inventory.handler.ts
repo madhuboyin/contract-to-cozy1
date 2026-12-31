@@ -33,7 +33,7 @@ import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofSummary } from '../support/pro
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, homeEventEditItemActions, INVENTORY_CATEGORY_VALUES, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, isValidDateEditInput, MAX_RESULT_ITEMS } from '../askHandlerSupport';
 import { captureAbout } from '../support/captureAbout';
-import { INVENTORY_ADD_MESSAGE, INVENTORY_ADD_ROLE_NOTE, inventoryAddItemAction, inventoryAddItemToRoomRowAction, inventoryShowAllAction } from './inventoryAskActions';
+import { INVENTORY_ADD_MESSAGE, INVENTORY_ADD_ROLE_NOTE, inventoryAddItemAction, inventoryAddItemHereAction, inventoryAddItemToRoomRowAction, inventoryShowAllAction } from './inventoryAskActions';
 import { rowsNamedBy } from '../support/domainHelpers';
 import { INVENTORY_VALUE_QUESTION, isIncompleteInventoryRequest, isLifecycleInventoryRequest } from '../askInventoryIntent';
 import { type AskViewState } from '../support/executionState';
@@ -683,7 +683,7 @@ async function inventoryLookupCore(
     const recoveryActions = access.role === HouseholdRole.VIEWER
       ? [inventoryShowAllAction()]
       : recorded
-        ? [inventoryAddItemAction()]
+        ? [roomScopeLabel ? inventoryAddItemHereAction(roomScopeLabel) : inventoryAddItemAction()]
         : [{
             id: 'add-missing-room', label: `Add ${roomScope}`.slice(0, 80), interactionType: 'START_WORKFLOW' as const,
             message: `Add a room called ${roomScope}`, operationId: 'ROOM_CREATE' as const, style: 'PRIMARY' as const,
@@ -746,8 +746,11 @@ async function inventoryLookupCore(
     };
   }
 
-  // A refined list stays a list even at one row, so its chips (and the way back) never disappear.
-  const selectedItem = !refinement && !fieldFilter && matches.length === 1 ? matches[0] : null;
+  // A refined list stays a list even at one row, so its chips (and the way back) never disappear. So does a request for the whole inventory or for
+  // what a room holds: with one item it opened that item, and the way to add the second was gone (review 2026-12-31).
+  const roomContents = Boolean(roomScope) && !specific && !roomlessTokens(tokens, roomScope!).length;
+  const wantsCollection = (genericList || eachRoomFocus || roomContents) && !targetItemId && !quotedName && !attributeFilter && !lifecycleFocus && !incompleteFocus && !historyFocus && !roomMismatchItem;
+  const selectedItem = !refinement && !fieldFilter && !wantsCollection && matches.length === 1 ? matches[0] : null;
   // Keep simple item lookups clean and scannable (the item card already offers Complete this item and inline detail without dumping an unrequested lifecycle form).
   const captureRequests: AskCaptureRequest[] = [];
 
@@ -767,7 +770,7 @@ async function inventoryLookupCore(
         : /\b(?:do|does)\s+(?:we|i)\s+already\s+have\b/i.test(message)
         ? `Yes — ${selectedItem.name} is recorded${selectedItem.room?.name ? ` in the ${selectedItem.room.name}` : ' as a whole-home item'}`
         : (itemLeadFact(selectedItem, message)?.title ?? `Your ${selectedItem.name}`))
-      : `${matches.length} items match`,
+      : `${matches.length} ${matches.length === 1 ? 'item matches' : 'items match'}`,
     body: selectedItem
       ? `${roomMismatchItem ? `${selectedItem.name} is on your home record, but its saved location does not match ${roomScopeLabel}. ` : (itemLeadFact(selectedItem, message)?.sentence ?? '')}${inventoryMissingFacts(selectedItem).length ? `Not added yet: ${inventoryMissingFacts(selectedItem).join(', ')}. Adding them helps Cozy track age, warranty, and coverage.` : 'All core details are saved for this item.'}`
       : `${fieldFilter === 'NO_SERIAL' ? (matches.length === allItems.length ? `None of your ${allItems.length} items has a serial number yet. ` : `${matches.length} of your ${allItems.length} items don’t have a serial number yet. `) + 'You can scan the rating plate anytime from the + button. ' : ''}${shown.length === matches.length ? '' : `Showing the first ${shown.length}.`}${attributeOutcome ? unjudgedSentence(attributeOutcome) : ''}`.trim() || 'Open any item to see its details.',
@@ -846,7 +849,7 @@ async function inventoryLookupCore(
     // record; keep the collection-level add affordance for list answers only.
     actions: selectedItem || specific
       ? []
-      : [...(access.role !== HouseholdRole.VIEWER ? [inventoryAddItemAction()] : [])],
+      : [...(access.role !== HouseholdRole.VIEWER ? [roomContents && shown[0]?.room?.name ? inventoryAddItemHereAction(shown[0].room.name) : inventoryAddItemAction()] : [])],
   }];
   // Presentation Quality 2A: the whole filtered set was read; at most MAX_RESULT_ITEMS are delivered and this handler has no
   // continuation, so a larger set is truncated with no next page (the list shows "Showing X of Y", not a Next control).
@@ -1016,7 +1019,7 @@ function inventoryCompletionCaptureRequest(item: Record<string, unknown> & { id:
     classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM',
     title: `Complete ${item.name} details`, about: captureAbout(item),
     question: 'Add the missing details you know. Leave optional fields blank when you are not sure.',
-    helpText: 'Age is calculated from the install date. Warranty and insurance coverage are reviewed separately so linked records and evidence keep their existing safeguards.',
+    helpText: 'Age is worked out from the purchase date. Warranty and insurance coverage are reviewed separately so linked records and evidence keep their existing safeguards.',
     inputSchema: { type: 'GROUP', fields: fields.map((field) => {
       const meta = INVENTORY_CORRECTION_FIELDS[field];
       const inputSchema = meta.kind === 'DATE'
@@ -1045,7 +1048,7 @@ type InventoryEditorItem = Record<string, unknown> & {
 };
 
 async function inventoryEditorDescriptor(item: InventoryEditorItem): Promise<RecordEditorDescriptor> {
-  const roomOptions = await inventoryRoomLinkOptions(item.propertyId);
+  const roomOptions = (await inventoryRoomLinkOptions(item.propertyId)).filter((option) => option.value !== INVENTORY_CORRECTION_NO_ROOM_VALUE);
   const fields = (Object.keys(INVENTORY_CORRECTION_FIELDS) as InventoryCorrectionField[]).map((field): RecordEditorField => {
     const meta = INVENTORY_CORRECTION_FIELDS[field];
     const section = ['name', 'category', 'roomId', 'condition'].includes(field) ? 'identity'
@@ -1057,7 +1060,7 @@ async function inventoryEditorDescriptor(item: InventoryEditorItem): Promise<Rec
       section,
       required: field === 'name' || field === 'category' || field === 'roomId',
       ...(meta.max ? { maxLength: meta.max } : {}),
-      ...(meta.kind === 'SELECT' ? { options: field === 'roomId' ? roomOptions : meta.options } : {}),
+      ...(meta.kind === 'SELECT' ? { options: field === 'roomId' ? [noRoomOption(), ...roomOptions] : meta.options } : {}),
     };
   });
   const original = Object.fromEntries(fields.map((field) => {
@@ -1109,6 +1112,10 @@ export async function inventoryEditResult(userId: string, propertyId: string, it
     if (!value || errors[field.key]) continue;
     const problem = await inventoryFieldValueError(propertyId, field.key as InventoryCorrectionField, value);
     if (problem) errors[field.key] = problem;
+  }
+  // The category and the room together, as the writer will judge them: said on the room now, not as a failure after the review.
+  if (!errors.category && !errors.roomId && ROOM_REQUIRED_CATEGORIES.has(values.category ?? '') && (!values.roomId || values.roomId === INVENTORY_CORRECTION_NO_ROOM_VALUE)) {
+    errors.roomId = ROOM_NEEDED;
   }
   if (Object.keys(errors).length) return { status: 'NEEDS_CONTEXT', reasonCode: 'INVENTORY_ITEM_EDIT_INVALID', contextVersion: descriptor.version, parameters: { inventoryCompletionItemId: item.id, inventoryEditAll: true, sourceExecutionId: sourceExecutionId ?? null }, blocks: [{ ...editorBlock, id: 'inventory-edit-invalid', title: 'Check the highlighted fields', body: 'Nothing has been saved. Fix the highlighted fields, then review again.', tone: 'CAUTION' }], captureRequests: [await inventoryEditCaptureRequest(item as unknown as Record<string, unknown> & typeof item, values, errors)], suggestions: [] };
   const changes = diffEditorValues(descriptor.fields, descriptor.original, values);
@@ -1234,9 +1241,14 @@ export function statedDestinationRoomId(message: string, options: readonly Corre
   return matches.length === 1 ? String(matches[0].value) : null;
 }
 
-export async function inventoryRoomLinkOptions(propertyId: string): Promise<CorrectionOption[]> {
+const ROOM_NEEDED = 'Appliances and belongings need a room. Choose where it is.';
+/** "No room" is a choice only for what may be recorded without one: a client leaves it out for these categories. */
+const noRoomOption = () => ({ label: 'No room (whole home)', value: INVENTORY_CORRECTION_NO_ROOM_VALUE, notFor: { field: 'category', values: [...ROOM_REQUIRED_CATEGORIES], why: ROOM_NEEDED } });
+
+/** `category`: of the item being changed. One that needs a room is not offered "No room", which could only be refused. */
+export async function inventoryRoomLinkOptions(propertyId: string, category?: string | null): Promise<CorrectionOption[]> {
   const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 50, select: { id: true, name: true } });
-  return [{ label: 'No room', value: INVENTORY_CORRECTION_NO_ROOM_VALUE }, ...rooms.map((room) => ({ label: room.name, value: room.id }))];
+  return [...(category && ROOM_REQUIRED_CATEGORIES.has(category) ? [] : [{ label: 'No room (whole home)', value: INVENTORY_CORRECTION_NO_ROOM_VALUE }]), ...rooms.map((room) => ({ label: room.name, value: room.id }))];
 }
 
 // Why this item cannot take this category/room correction (the same combined-state rules inventoryService.updateItem
@@ -1550,7 +1562,7 @@ async function inventoryItemCorrectResult(userId: string, propertyId: string, me
   }
   const current = inventoryFieldCurrent(selected, field);
   const isRoomLink = field === INVENTORY_ROOM_LINK_FIELD;
-  const dynamicOptions = isRoomLink ? await inventoryRoomLinkOptions(propertyId) : undefined;
+  const dynamicOptions = isRoomLink ? await inventoryRoomLinkOptions(propertyId, String(selected.category)) : undefined;
   if (isRoomLink && /\b(?:upstairs|downstairs)\b/i.test(message)) {
     const floorWord = /\bdownstairs\b/i.test(message) ? 'downstairs' : 'upstairs';
     return {
@@ -1692,7 +1704,7 @@ function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id
     inputSchema: { type: 'GROUP', fields: [
       { key: 'name', label: 'Item name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
       { key: 'category', label: 'Category', required: true, inputSchema: { type: 'SINGLE_SELECT', options: INVENTORY_CATEGORY_VALUES.map((value) => ({ label: inventoryCategoryLabel(value), value })) } },
-      { key: 'roomId', label: 'Room', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [...rooms.map((room) => ({ label: room.name, value: room.id })), { label: 'No room (whole-home)', value: INVENTORY_NO_ROOM_VALUE }] } },
+      { key: 'roomId', label: 'Room', required: true, ...(rooms.length ? {} : { helpText: 'This home has no rooms yet. Appliances and belongings need one: add a room first, then this item.' }), inputSchema: { type: 'SINGLE_SELECT', options: [...rooms.map((room) => ({ label: room.name, value: room.id })), noRoomOption()] } },
       { key: 'brand', label: 'Brand', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
       { key: 'model', label: 'Model', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
       { key: 'condition', label: 'Condition', helpText: 'Optional.', required: false, inputSchema: { type: 'SINGLE_SELECT', options: ['NEW', 'GOOD', 'FAIR', 'POOR', 'UNKNOWN'].map((value) => ({ label: value === 'UNKNOWN' ? 'Not sure' : value.toLowerCase().replace(/^./, (letter) => letter.toUpperCase()), value })) } },
@@ -1785,7 +1797,7 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
       captureRequests: [inventoryCreateCaptureRequest(contextVersion, rooms, suppliedInput)], suggestions: [],
     };
   }
-  const roomName = suppliedInput.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole-home)' : rooms.find((room) => room.id === suppliedInput.roomId)?.name ?? '';
+  const roomName = suppliedInput.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole home)' : rooms.find((room) => room.id === suppliedInput.roomId)?.name ?? '';
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const duplicates = await inventoryDuplicateCandidates(propertyId, suppliedInput);
   const sameSerial = duplicates.some((duplicate) => duplicate.reason === 'SAME_SERIAL');

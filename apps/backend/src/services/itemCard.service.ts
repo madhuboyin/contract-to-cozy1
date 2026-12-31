@@ -102,7 +102,10 @@ const moneyOf = (amount: { toString(): string } | null, currency: string | null)
 };
 
 /** What was done to it, newest first, with what it cost and the invoice or photo kept with it. */
-async function readHistory(input: { userId: string; propertyId: string; itemId: string; role: HouseholdRole; timeZone: string; taskIds?: string[]; after?: string }): Promise<ItemCardHistory> {
+/** Purchase entries were titled with the kind of appliance guessed from the name: "Purchased: Washer Dryer" on a washer. Here it is this item. */
+const purchaseTitle = (event: { type: string; title: string }, itemName: string) => (event.type === 'PURCHASE' && event.title.startsWith('Purchased: ') ? `Purchased: ${itemName}` : event.title);
+
+async function readHistory(input: { userId: string; propertyId: string; itemId: string; role: HouseholdRole; timeZone: string; taskIds?: string[]; after?: string; itemName: string }): Promise<ItemCardHistory> {
   const { propertyId, itemId, role, timeZone } = input;
   const { events, more, next } = await readItemHistory({ ...input, take: HISTORY_PAGE });
   const records = await linkedRecordsByEntity({ propertyId, entityType: 'HOME_EVENT', entityIds: events.map((event) => event.id), role }).catch((error: unknown) => {
@@ -111,7 +114,7 @@ async function readHistory(input: { userId: string; propertyId: string; itemId: 
   });
   return {
     items: events.map((event) => ({
-      id: event.id, title: event.title, date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR',
+      id: event.id, title: purchaseTitle(event, input.itemName), date: recordedDate(event.occurredAt, event.datePrecision, timeZone)!, repair: event.type === 'REPAIR',
       note: event.summary?.trim() || null, cost: moneyOf(event.amount, event.currency),
       documents: records && [
         ...(records.get(event.id) ?? []).map((record) => ({ kind: 'record' as const, id: record.recordId, title: record.title })),
@@ -124,9 +127,9 @@ async function readHistory(input: { userId: string; propertyId: string; itemId: 
 
 /** The entries older than the ones a card, or an earlier page, already has. */
 export async function getItemCardHistory(userId: string, propertyId: string, itemId: string, role: HouseholdRole, after: string): Promise<ItemCardHistory> {
-  const item = await prisma.inventoryItem.findFirst({ where: { AND: [{ id: itemId, propertyId }, visibleInventoryItemWhere()] }, select: { property: { select: { timezone: true } } } });
+  const item = await prisma.inventoryItem.findFirst({ where: { AND: [{ id: itemId, propertyId }, visibleInventoryItemWhere()] }, select: { name: true, property: { select: { timezone: true } } } });
   if (!item) throw new APIError('Inventory item not found', 404, 'ITEM_NOT_FOUND');
-  return readHistory({ userId, propertyId, itemId, role, timeZone: safeTimezone(item.property.timezone), after });
+  return readHistory({ userId, propertyId, itemId, role, timeZone: safeTimezone(item.property.timezone), after, itemName: item.name });
 }
 
 export async function getItemCard(userId: string, propertyId: string, itemId: string, role: HouseholdRole, now = new Date()): Promise<ItemCard> {
@@ -158,7 +161,7 @@ export async function getItemCard(userId: string, propertyId: string, itemId: st
     })),
     itemTasks,
     // Without its tasks some of the history would be missing with nothing to show for it.
-    itemTasks.then((tasks) => tasks && part('history', readHistory({ userId, propertyId, itemId, role, timeZone, taskIds: tasks.map((task) => task.id) }))),
+    itemTasks.then((tasks) => tasks && part('history', readHistory({ userId, propertyId, itemId, role, timeZone, taskIds: tasks.map((task) => task.id), itemName: item.name }))),
     part('documents', linkedRecordsByEntity({ propertyId, entityType: 'INVENTORY_ITEM', entityIds: [itemId], role }).then((byItem) => byItem.get(itemId) ?? [])),
     // The last saved answer that still matches the item's facts, for the person whose analysis it is (as replaceRepairAnalysis.getLatestForItem).
     // Heating and cooling have their own decision, so a general analysis of one is never shown as advice.

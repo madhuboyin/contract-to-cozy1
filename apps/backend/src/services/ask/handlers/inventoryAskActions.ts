@@ -5,6 +5,9 @@
 // declared launch by this message plus operationId INVENTORY_ITEM_CREATE.
 export const INVENTORY_ADD_MESSAGE = 'Add an item to my home inventory.';
 
+/** Beside what one room holds: the form opens with that room chosen (the same grammar as "Add another item to the ..."). */
+export const inventoryAddItemHereAction = (roomName: string) => ({ ...inventoryAddItemAction(), message: `Add an item to the ${roomName}` });
+
 export const inventoryAddItemAction = () => ({ id: 'add-inventory-item', label: 'Add an item', interactionType: 'START_WORKFLOW' as const, message: INVENTORY_ADD_MESSAGE, operationId: 'INVENTORY_ITEM_CREATE', style: 'PRIMARY' as const });
 
 // Opens one item's record inline. The lookup resolves the item by exact name, the same way the other item actions do.

@@ -11,6 +11,7 @@ import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
   AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
+  offeredOptions,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
 import type { IntakeKind } from '../intake/useIntake';
@@ -39,6 +40,8 @@ export interface CaptureCardProps {
    * sheet, opened from its card; `beside`: it corrects a review shown with it, so leaving it leaves the review. Left out: on the page.
    */
   sheet?: 'open' | 'closed' | 'beside';
+  /** Why what was sent could not go on. The answer says it too, but the form covers the answer. */
+  notice?: string;
 }
 
 /** A question with a short answer stays in the conversation; anything longer gets the screen to itself. */
@@ -444,7 +447,7 @@ export function More({ fields, open, onToggle, theme, children }: { fields: Arra
   );
 }
 
-function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
+function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
   const theme = useTheme();
   const { request } = form;
   const [values, setValues] = useState<Values>(form.initial);
@@ -471,7 +474,9 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const missing = Object.keys(problems).length > 0;
   const consentNeeded = needsSensitiveConsent(request);
   const nothing = area && !missing && !Object.values(buildAnswer(form, values)).some(v => !(Array.isArray(v) && !v.length));
-  const submit = (answer: Record<string, unknown>) => onAct('captures', captureBody(request, answer, consentNeeded ? consent : undefined));
+  /** What the notice is about: it goes once something is changed. */
+  const [sent, setSent] = useState<Values>(form.initial);
+  const submit = (answer: Record<string, unknown>) => { setSent(values); onAct('captures', captureBody(request, answer, consentNeeded ? consent : undefined)); };
   const save = () => {
     setAttempted(true);
     if (busy || uploading > 0) return;
@@ -516,6 +521,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   return (
     <Shell sheet={sheet} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={!sameValues(values, form.initial)} busy={busy} onAct={onAct}
       status={<>
+        {notice && !busy && sameValues(values, sent) ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{notice}</Text> : null}
         {attempted && nothing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in at least one detail to continue.</Text> : null}
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
@@ -614,7 +620,8 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   /** What a label said goes into its fields, shown even when they were waiting out of sight. */
   const fillIn = (read: Record<string, string>) => { setValues(c => ({ ...c, ...read })); if (Object.keys(read).some(key => away.has(key))) setMore(true); };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
-  const draw = (f: EditorField, first: boolean, half?: boolean) => {
+  const draw = (field: EditorField, first: boolean, half?: boolean) => {
+    const f = field.options ? { ...field, options: offeredOptions(field.options, undefined, key => state.normalized[key]).options } : field;
     // Something settled already is said in a line, not as a page of choices nobody can press.
     if (f.disabledReason && f.kind === 'SELECT') return (
       <FormRow key={f.key} first={first} view={fieldRef(f.key)} theme={theme} note={state.adding ? null : f.disabledReason}>

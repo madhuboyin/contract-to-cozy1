@@ -222,3 +222,22 @@ test('a stored inventory condition becomes a labelled row state; Unknown shows n
   assert.equal(inventoryConditionStateCode('UNKNOWN'), undefined);
   assert.equal(inventoryConditionStateCode(null), undefined);
 });
+
+// ---- Review 2026-12-31: one item is still a list, and a room's own answer adds to that room ----
+test('the whole inventory, or what a room holds, stays a list with a way to add when it has one item', async () => {
+  await withInventory(['Kitchen', 'Guest bedroom'], async () => {
+    const saved = InventoryService.prototype.listItems;
+    InventoryService.prototype.listItems = async () => [inventoryItem('fridge', 'Refrigerator', 'Kitchen')];
+    try {
+      const listOf = async (message) => (await lookup(message)).blocks.find((block) => block.id === 'inventory-results');
+      const all = await listOf('Show my home inventory');
+      assert.deepEqual(all.actions.map((action) => [action.label, action.message]), [['Add an item', 'Add an item to my home inventory.']]);
+      const room = await listOf('What is in the kitchen?');
+      assert.deepEqual(room.actions.map((action) => action.message), ['Add an item to the Kitchen']);
+      const one = await lookup('Show inventory item "Refrigerator"');
+      assert.equal(one.blocks.find((block) => block.id === 'inventory-results').actions.length, 0, 'asking for one item still opens that item');
+    } finally { InventoryService.prototype.listItems = saved; }
+    const empty = await lookup('Show everything in the guest bedroom.');
+    assert.ok(JSON.stringify(empty.blocks).includes('Add an item to the Guest bedroom'));
+  });
+});

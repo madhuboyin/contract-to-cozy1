@@ -576,7 +576,7 @@ const governedFields = (result: AskOperationResult) => ({
 
 /**
  * The cancel receipt names what was not done. A room or item delete review runs under the rename/correct command, whose own copy says
- * "Room not renamed" (browser run 2026-12-16), so a pending delete names the delete instead.
+ * "Room unchanged" (browser run 2026-12-16), so a pending delete names the delete instead.
  */
 export function cancellationCopy(base: { title: string; body: string }, parametersJson: unknown): { title: string; body: string } {
   const parameters = parametersJson && typeof parametersJson === 'object' && !Array.isArray(parametersJson) ? parametersJson as Record<string, unknown> : {};

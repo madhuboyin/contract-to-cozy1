@@ -1464,7 +1464,7 @@ export const AskCaptureRequestSchema = z.object({
     sections: z.array(z.object({ id: z.string(), title: z.string(), collapsed: z.boolean().optional() })),
     fields: z.array(z.object({
       key: z.string(), label: z.string(), shortLabel: z.string().optional(), kind: z.enum(['TEXT', 'TEXTAREA', 'SELECT', 'DATE', 'MONEY', 'APPROX_DATE']), section: z.string(), required: z.boolean(),
-      maxLength: z.number().optional(), options: z.array(z.object({ label: z.string(), value: z.string() })).optional(), helpText: z.string().optional(), placeholder: z.string().optional(), inputType: z.enum(['email', 'tel']).optional(), pastDateNote: z.string().optional(), emptyLabel: z.string().optional(), disabledReason: z.string().optional(), visibleWhen: z.object({ field: z.string(), in: z.array(z.string()) }).optional(),
+      maxLength: z.number().optional(), options: z.array(z.object({ label: z.string(), value: z.string(), notFor: z.object({ field: z.string(), values: z.array(z.string()), why: z.string() }).optional() })).optional(), helpText: z.string().optional(), placeholder: z.string().optional(), inputType: z.enum(['email', 'tel']).optional(), pastDateNote: z.string().optional(), emptyLabel: z.string().optional(), disabledReason: z.string().optional(), visibleWhen: z.object({ field: z.string(), in: z.array(z.string()) }).optional(),
     })),
     original: z.record(z.string(), z.string()),
     // Per-field problems from the last submit (field-level and cross-field), shown on the field and as a summary.
