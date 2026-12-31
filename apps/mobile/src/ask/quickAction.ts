@@ -5,6 +5,8 @@ import type { AskRequest, DecodedAnswer } from './decode';
 /** Done and Snooze: one tap, with a moment to take it back before anything is sent. */
 export type QuickKind = 'done' | 'snooze';
 
+/** Marking a maintenance task done, in the words the server reads. */
+export const COMPLETE_TASK_MESSAGE = 'Complete this maintenance task.';
 /** Snoozing a maintenance task's reminders, in the words the server reads (no date in it, so its due date is not touched). */
 export const SNOOZE_TASK_MESSAGE = 'Snooze reminders for this maintenance task for one week.';
 export const SNOOZE_CAPTURE_KEY = 'WORK_ITEM_SNOOZE';
@@ -16,7 +18,7 @@ export function quickKind(request: AskRequest): QuickKind | null {
   const launch = request.launchContext;
   if (!launch?.entityId) return null;
   const is = (operationId: string, entityType: string, message: string) => launch.operationId === operationId && launch.entityType === entityType && request.message.trim() === message;
-  if (is('MAINTENANCE_TASK_COMPLETE', 'MAINTENANCE_TASK', 'Complete this maintenance task.')) return 'done';
+  if (is('MAINTENANCE_TASK_COMPLETE', 'MAINTENANCE_TASK', COMPLETE_TASK_MESSAGE)) return 'done';
   if (is('MAINTENANCE_TASK_UPDATE', 'MAINTENANCE_TASK', SNOOZE_TASK_MESSAGE) || is('HOME_WORK_ITEM_COMMAND', 'OPERATIONAL_WORK_ITEM', 'Snooze this work item.')) return 'snooze';
   return null;
 }

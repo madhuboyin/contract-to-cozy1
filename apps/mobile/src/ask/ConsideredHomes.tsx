@@ -6,6 +6,7 @@ import { api } from '../services';
 import { didNotLoad, LoadFailed } from '../ui/controls';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
+import { IconTile } from '../ui/Icon';
 import { TypingContext, useJump } from '../ui/jumpTo';
 import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
@@ -146,13 +147,21 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
         : !list.data ? <Skeleton label="Loading your homes"><BoneRows rows={3} /></Skeleton>
           : homes.length ? (
             <Group>{homes.map(home => <Row key={home.id} icon="home" label={home.label} detail={homeLine(home)} hint="Opens its details to change" onPress={() => start(home)} />)}</Group>
-          ) : <Text style={[styles.body, { color: theme.text }]}>Add the homes you might buy. With two or more, Cozy can compare them side by side and show what each would cost to buy and own, using your numbers.</Text>}
+          ) : (
+            <View style={[styles.empty, { backgroundColor: theme.surface }]}>
+              <IconTile name="compare" size={54} />
+              <Text accessibilityRole="header" style={[styles.emptyTitle, { color: theme.text }]}>Compare before you buy</Text>
+              <Text style={[styles.body, { color: theme.muted }]}>Add the homes you might buy. With two or more, Cozy can compare them side by side and show what each would cost to buy and own, using your numbers.</Text>
+            </View>
+          )}
     </FormSheet>
   );
 }
 
 const styles = StyleSheet.create({
   gap: { gap: 8 },
+  empty: { borderRadius: 28, padding: 20, gap: 12 },
+  emptyTitle: { ...HEADING, fontSize: 21, lineHeight: 28 },
   groups: { gap: 18 },
   heading: { ...HEADING, fontSize: 16 },
   body: { fontSize: 16, lineHeight: 23 },

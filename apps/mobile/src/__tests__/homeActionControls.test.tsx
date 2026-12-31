@@ -152,3 +152,15 @@ test('an action that is no longer on the list says so', async () => {
   await press('Acknowledge');
   expect(screen.getByText('This is no longer on your list.')).toBeTruthy();
 });
+
+test('work that is a maintenance task is marked done from its card, as that task; the review is second', async () => {
+  const block = JSON.parse(JSON.stringify(fixtures.wave2BBlocks.blocks.find(b => b.type === 'PRIORITY_LIST')));
+  block.items = [{ ...block.items[0], doneTaskId: 'task-9', inlineLaunch: { label: 'Why this work?', message: 'What should I do next?', operationId: 'HOME_ACTIONS' } }];
+  const onAsk = jest.fn();
+  await render(<BlockView block={block} onAsk={onAsk} executionId="e" pendingUnsupported={false} />);
+  expect(screen.getByRole('button', { name: 'See what to do' })).toBeTruthy();
+  await press('Mark done');
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({
+    message: 'Complete this maintenance task.', launchContext: expect.objectContaining({ operationId: 'MAINTENANCE_TASK_COMPLETE', entityType: 'MAINTENANCE_TASK', entityId: 'task-9' }),
+  }));
+});

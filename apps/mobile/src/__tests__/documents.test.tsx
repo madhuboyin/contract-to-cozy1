@@ -45,10 +45,10 @@ const show = async (raw: unknown) => {
   return { answer, onAsk };
 };
 
-test('a Home Record row opens its current record inline, and a file the app could not fetch leaves the app only when asked', async () => {
+test('a Home Record row opens its current record in a sheet, and a file the app could not fetch leaves the app only when asked', async () => {
   mockApi.homeRecords.get.mockResolvedValue(record());
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Homeowners policy 2026, / }));
   expect(mockApi.homeRecords.get).toHaveBeenCalledWith('home-1', 'rec-1');
   expect(await screen.findByText('Insurance policy')).toBeTruthy();
   expect(screen.getByText('policy.pdf · 240.0 KB')).toBeTruthy();
@@ -63,11 +63,7 @@ test('a Home Record row opens its current record inline, and a file the app coul
   await fireEvent.press(await screen.findByRole('button', { name: 'Open outside the app' }));
   await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://files.test/signed'));
   expect(mockApi.homeRecords.registerDownload).toHaveBeenCalledWith('home-1', 'rec-1', 'ver-2');
-  // The row's own state control still dispatches as before.
-  await fireEvent.press(screen.getByRole('button', { name: 'More for Homeowners policy 2026' }));
   expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Close details for Homeowners_policy_2026.pdf' }));
-  expect(screen.queryByRole('button', { name: 'Open the file' })).toBeNull();
 });
 
 test('a legacy document reads through the document route and opens its signed file', async () => {
@@ -76,7 +72,7 @@ test('a legacy document reads through the document route and opens its signed fi
     verificationStatus: 'UNVERIFIED', verifiedAt: null, createdAt: '2024-02-02T00:00:00.000Z', updatedAt: null, fileSignedUrl: 'https://files.test/legacy',
   });
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Flood policy declaration' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Flood policy declaration, / }));
   expect(mockApi.documents.legacy).toHaveBeenCalledWith('home-1', 'doc-1');
   await fireEvent.press(await screen.findByRole('button', { name: 'Open the file' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Open outside the app' }));
@@ -95,7 +91,7 @@ test('a removed record and a lost home are told apart by the 404’s code', asyn
 
   mockApi.homeRecords.get.mockRejectedValueOnce(new ApiError('nf', 404, 'PROPERTY_RECORD_NOT_FOUND'));
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Homeowners policy 2026, / }));
   expect(await screen.findByText(/removed, or is no longer visible to you/)).toBeTruthy();
 });
 
@@ -145,7 +141,7 @@ test('a PDF is read inside the app from a private copy that goes away afterwards
   mockApi.homeRecords.get.mockResolvedValue(record());
   mockMedia.fetch.mockResolvedValue('file:///cache/Previews/1/document.pdf');
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Homeowners policy 2026, / }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Open the file' }));
   const viewer = await screen.findByTestId('file-preview');
   expect(mockMedia.fetch).toHaveBeenCalledWith('https://files.test/signed', 'document.pdf');
@@ -163,7 +159,7 @@ test('a PDF is read inside the app from a private copy that goes away afterwards
 test('a kind the app cannot show goes to the phone’s viewer without being copied', async () => {
   mockApi.homeRecords.get.mockResolvedValue(record({ currentVersion: { ...record().currentVersion, mimeType: 'text/csv', originalFileName: 'costs.csv' } }));
   await show(fixtures.documentLookup);
-  await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
+  await fireEvent.press(screen.getByRole('button', { name: /^Homeowners policy 2026, / }));
   // It says so before it is pressed.
   expect(await screen.findByRole('button', { name: 'Open outside the app' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Open the file' })).toBeNull();

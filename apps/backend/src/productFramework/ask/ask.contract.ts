@@ -337,6 +337,8 @@ const GroupedListPresentationSchema = z.discriminatedUnion('pattern', [
 // path. `active` reflects the currently-applied filter so the UI can show
 // which chip is selected.
 const GroupedListFilterSchema = z.object({
+  // How many the filter would show, when the producer knows it (FRD v1.662).
+  count: z.number().int().nonnegative().optional(),
   id: z.string().trim().min(1).max(60),
   label: z.string().trim().min(1).max(80),
   message: z.string().trim().min(1).max(300),
@@ -947,6 +949,8 @@ const PriorityListItemSchema = z.object({
       label: z.string().trim().min(1).max(80),
     })).max(2),
   }).nullable().default(null),
+  // The open maintenance task this action is, when the person may mark it done here (FRD v1.662). It is completed as that task.
+  doneTaskId: z.string().max(160).nullable().optional(),
   watchState: z.string().nullable(),
   suppressed: z.boolean(),
   completed: z.boolean(),

@@ -99,7 +99,7 @@ test('generic analysis: a canonical current REPAIR still counts, with its spend,
   assert.equal(b.repairSpendCentsLast30Months, 30000);
   assert.ok(b.failureProbability > baseline.data.inputsSnapshot.assumptions.failureProbability);
   assert.equal('repairsLast24m' in b || 'repairSpendLast24mCents' in b, false, 'the 24-month names are gone');
-  assert.ok(withRepair.data.decisionTrace.some((t) => t.label === 'Repair history frequency' && /1 repair event\(s\) in the last 30 months/.test(t.detail)));
+  assert.ok(withRepair.data.decisionTrace.some((t) => t.label === 'Repair history frequency' && /1 repair recorded in the last 30 months/.test(t.detail)));
 });
 
 test('generic analysis: a repair whose title says "replace" does not trigger a replace-now signal on its own', async () => {

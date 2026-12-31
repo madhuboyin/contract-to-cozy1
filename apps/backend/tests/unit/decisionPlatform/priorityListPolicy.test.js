@@ -285,3 +285,17 @@ test('semantic tone is server-owned: red only for safety-emergency weather, gree
   assert.equal(toneFor('COVERAGE_REVIEW'), 'PLANNING');
   assert.equal(toneFor('GENERIC_ACTION'), 'NEUTRAL');
 });
+
+test('accepted maintenance work names the task that may be marked done, only in Ask and only for someone who may change it', () => {
+  const action = rankedAction({ workItem: { id: 'work-1', state: 'ACCEPTED' } });
+  Object.assign(action, { source: { kind: 'MAINTENANCE', entityId: 'task-1' }, feedbackControls: ['SNOOZE', 'COMPLETE'] });
+  action.presentation.variant = 'ACCEPTED_WORK';
+  const view = (channel, options) => buildPriorityListView({ propertyId: 'p', generatedAt: '2026-12-31T00:00:00.000Z', actions: [action] }, channel, options);
+  assert.equal(view('ASK').items[0].doneTaskId, 'task-1');
+  assert.equal(view('ASK', { includeControls: false }).items[0].doneTaskId, undefined);
+  assert.equal(view('CONCIERGE_HOME').items[0].doneTaskId, undefined);
+  const parsed = AskPresentationBlockSchema.parse({ type: 'PRIORITY_LIST', id: 'x', title: 'x', ...view('ASK') });
+  assert.equal(parsed.items[0].doneTaskId, 'task-1');
+  action.feedbackControls = ['SNOOZE'];
+  assert.equal(view('ASK').items[0].doneTaskId, undefined);
+});

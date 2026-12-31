@@ -24,7 +24,8 @@ export function HomeScene({ height, state, small }: { height: number; state?: st
         </Defs>
         <Rect width={390} height={320} fill="url(#sky)" />
         {c.stars ? STARS.map(([x, y]) => <Circle key={x} cx={x} cy={y} r={1.6} fill={c.sun} opacity={0.9} />) : null}
-        <Circle cx={330} cy={small ? 84 : 24} r={small ? 17 : 22} fill={c.sun} />
+        {/* Low beside the house: the sky above it is where the home's name is, which can be as wide as the screen. */}
+        <Circle cx={small ? 360 : 354} cy={small ? 141 : 84} r={small ? 16 : 18} fill={c.sun} />
         <Path d="M0 172C70 116 150 136 220 162S340 126 390 152V320H0z" fill={c.farHill} />
         <Path d="M0 226C90 196 200 210 390 204V320H0z" fill={c.nearHill} />
         <G transform={small ? 'translate(191 108) scale(0.9)' : 'translate(158 46) scale(1.32)'}>

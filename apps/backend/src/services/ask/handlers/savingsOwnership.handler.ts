@@ -501,6 +501,34 @@ function withOwnershipCollections(result: AskOperationResult): AskOperationResul
   };
 }
 
+/** What would put a missing cost into the total, in the words the website uses for it. */
+const MISSING_COST_HINTS: Partial<Record<OwnershipCostCategory, string>> = {
+  PROPERTY_TAX: 'Add your latest property tax bill or assessment to include annual taxes.',
+  INSURANCE: 'Link your homeowners policy or annual premium to include coverage costs.',
+  HOA: 'Record your monthly or quarterly HOA fee, or confirm no HOA applies.',
+  UTILITIES: 'Add recent electric, gas, water, or internet bills to track utility spend.',
+  RECURRING_HOME_SERVICE: 'Track regular lawn, pest, pool, or cleaning service plans.',
+  ROUTINE_MAINTENANCE: 'Complete or schedule maintenance tasks to include routine upkeep costs.',
+};
+
+/**
+ * The same totals in one plain line each. A total that leaves costs out names them: "$154 per month" that was only the insurance read as
+ * what the home costs (phone check 2026-12-31). The title and body stay as they are; the website reads its figures from their words.
+ */
+export function ownershipCostLines(input: { monthly: string; annual: string; annualCents: number; confirmedCents: number; estimatedCents: number; included: string[]; missing: string[]; cash: boolean }): { headline: string; supportLine: string } {
+  const { included, missing } = input;
+  const lower = (label: string) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
+  const names = (labels: string[]) => { const all = labels.map(lower); return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]; };
+  if (!included.length) return { headline: 'No costs are recorded for this home yet', supportLine: missing.length ? `Add ${missing.length === 1 ? 'one' : 'any'} of these to start your total: ${names(missing)}.`.slice(0, 240) : 'Add a home expense to start your total.' };
+  const headline = !missing.length ? `Your home costs about ${input.monthly} per month`
+    : included.length === 1 ? `${included[0]} is about ${input.monthly} per month. ${missing.length} other ${missing.length === 1 ? 'cost isn’t' : 'costs aren’t'} recorded yet`
+      : `The ${included.length} costs you’ve recorded are about ${input.monthly} per month. ${missing.length} more ${missing.length === 1 ? 'isn’t' : 'aren’t'} recorded yet`;
+  const basis = input.confirmedCents === input.annualCents ? ', from confirmed records' : input.estimatedCents === input.annualCents ? ', all estimated' : '';
+  const year = `That’s ${input.annual} a year in ${input.cash ? 'cash spending' : 'running costs'}${basis}.`;
+  const full = missing.length ? `${year} Not counted: ${names(missing)}.` : year;
+  return { headline, supportLine: full.length <= 240 ? full : `${year} ${missing.length} costs are not counted.` };
+}
+
 const categoryReview: Record<OwnershipCostCategory, { label: string; operationId: AskOperationId; message: string }> = {
   PROPERTY_TAX: { label: 'Review property tax', operationId: 'PROPERTY_TAX_APPEAL_READINESS', message: 'Review my property tax details and appeal readiness' },
   INSURANCE: { label: 'Review insurance', operationId: 'COVERAGE_GAPS', message: 'Review my insurance coverage and premium' },
@@ -883,6 +911,10 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
       ? `${largestCategory.label} is the largest recorded category at about ${money(largestCategory.monthlyAmountCents / 100)} per month`
       : `This home’s recorded ownership costs are about ${monthly} per month`,
     body: `${annual} per year is included in ${lensLabel}.${categoryFocus && largestCategory ? ` ${largestCategory.label} represents ${costs.snapshot.annualTotalCents > 0 ? Math.round(((largestCategory.amountCents ?? 0) / costs.snapshot.annualTotalCents) * 100) : 0}% of that recorded total.` : ''} ${money(costs.evidenceSummary.confirmedAnnualCents / 100)} is supported by confirmed or observed records and ${money(costs.evidenceSummary.estimatedAnnualCents / 100)} is estimated. ${missing.length ? `${missing.length} included categor${missing.length === 1 ? 'y is' : 'ies are'} still missing and not counted as zero.` : 'No included category is currently marked missing.'}`,
+    ...(expenseFocus || categoryFocus ? {} : ownershipCostLines({
+      monthly, annual, annualCents: costs.snapshot.annualTotalCents, confirmedCents: costs.evidenceSummary.confirmedAnnualCents, estimatedCents: costs.evidenceSummary.estimatedAnnualCents,
+      included: included.map((category) => category.label), missing: missing.map((category) => category.label), cash: lens === 'CASH_OUTFLOW',
+    })),
     tone: coverageLimited ? 'CAUTION' : 'DEFAULT',
     // This answer already contains the current canonical ownership-cost
     // review. Do not duplicate it with a desktop navigation CTA.
@@ -924,7 +956,7 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
         const review = categoryReview[category.category];
         return {
           id: category.category, entityType: 'OWNERSHIP_COST_CATEGORY', title: category.label,
-          description: category.missingDependencies.length ? category.missingDependencies.join(' · ') : 'No usable current amount is recorded.',
+          description: category.missingDependencies.length ? category.missingDependencies.join(' · ') : MISSING_COST_HINTS[category.category] ?? 'No usable current amount is recorded.',
           status: 'MISSING', meta: [],
           actions: [{ id: `ownership-cost-review-${category.category.toLowerCase()}`, label: review.label, interactionType: 'CONVERSATION_CONTINUE', message: review.message, operationId: review.operationId, style: expenseFocus ? 'QUIET' : 'PRIMARY' },
             // The correction for a category an expense feeds (FRD v1.467): record the expense here, in Ask, with that category already chosen.

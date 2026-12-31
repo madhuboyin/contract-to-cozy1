@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ItemCard as Card, ItemCardAsk, ItemCardDocument, ItemCardHistory } from '../api/endpoints';
 import { ApiError } from '../api/errors';
-import { DocumentDetailCard } from '../documents/DocumentViews';
+import { DocumentDetail } from '../documents/DocumentViews';
 import { api } from '../services';
 import { Icon, iconTint, type IconName } from '../ui/Icon';
 import { Bone, Skeleton } from '../ui/Skeleton';
@@ -136,7 +136,7 @@ function Documents({ propertyId, documents, discover, model }: { propertyId: str
           <Btn theme={theme} label="Dismiss manual suggestion" kind="quiet" onPress={() => setDismissed(ids => [...ids, document.id])} />
         </View>
       ) : null}
-      {doc === document.id ? <DocumentDetailCard propertyId={propertyId} doc={document} onClose={() => setDoc(null)} /> : null}
+      {doc === document.id ? <View style={[styles.record, { backgroundColor: theme.subtle }]}><DocumentDetail propertyId={propertyId} doc={document} /></View> : null}
     </View>
   ));
 }
@@ -194,6 +194,8 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
   const { card } = state;
   const repair = card.history?.items.find(event => event.repair && event.cost);
   const coverage = card.warranties?.find(w => w.status === 'ACTIVE' || w.status === 'EXPIRING');
+  // Advice on paying for a new one is for something near the end of its life, or repaired already; not for a two-year-old washer.
+  const nearing = !!repair || !!card.advice || !card.life || card.life.past || card.life.share === null || card.life.share >= 0.7;
   const button = (ask: ItemCardAsk | null, primary = false) => (ask ? <Btn theme={theme} label={ask.label} kind={primary ? 'primary' : undefined} disabled={busy} onPress={() => onAsk(ask)} /> : null);
   const unread = (what: string) => <Text style={small}>We couldn’t read {what} just now.</Text>;
   return (
@@ -233,7 +235,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
               <Text style={small}>Worked out {card.advice.asOf}</Text>
             </View>
           ) : null}
-          {card.asks.repairOrReplace || card.asks.save ? (
+          {(card.asks.repairOrReplace || card.asks.save) && nearing ? (
             <View style={styles.stack}>
               <Text style={[body, styles.bold]}>Before you budget</Text>
               {repair ? <Text style={body}>Recorded repair · {repair.cost} · {repair.date}</Text> : null}
@@ -300,6 +302,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
 }
 
 const styles = StyleSheet.create({
+  record: { borderRadius: 22, padding: 16, marginTop: 6 },
   stack: { gap: 16 },
   section: { gap: 10, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
   alert: { gap: 10, padding: 14, borderWidth: 1.5, borderRadius: 20 },

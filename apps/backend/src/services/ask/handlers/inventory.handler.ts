@@ -1058,7 +1058,6 @@ async function inventoryEditorDescriptor(item: InventoryEditorItem): Promise<Rec
       required: field === 'name' || field === 'category' || field === 'roomId',
       ...(meta.max ? { maxLength: meta.max } : {}),
       ...(meta.kind === 'SELECT' ? { options: field === 'roomId' ? roomOptions : meta.options } : {}),
-      ...(field === 'roomId' ? { emptyLabel: 'No room (whole-home)' } : {}),
     };
   });
   const original = Object.fromEntries(fields.map((field) => {

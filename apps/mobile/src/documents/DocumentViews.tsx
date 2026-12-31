@@ -1,10 +1,8 @@
 import { Bone, Skeleton } from '../ui/Skeleton';
-import { fileWords } from '../ask/rowText';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../services';
-import { Icon } from '../ui/Icon';
-import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
+import { useTheme, type Theme } from '../ui/theme';
 import {
   fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, opensInApp, readyExports, shareLink, shareLinkOf, sharedExports, viewDocumentFile,
   type DetailOutcome, type DocumentRef, type Preview,
@@ -35,10 +33,10 @@ function Fact({ label, value, theme }: { label: string; value: string; theme: Th
 }
 
 /**
- * The read-only detail of one document row, read fresh through its canonical route (web PropertyRecordAskDetail /
+ * The read-only detail of one document, for its row's sheet, read fresh through its canonical route (web PropertyRecordAskDetail /
  * DocumentDetail), with "Open the file", shown in the app when it can be; versions and review stay with Home Records.
  */
-export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: string; doc: DocumentRef; onClose(): void }) {
+export function DocumentDetail({ propertyId, doc }: { propertyId: string; doc: DocumentRef }) {
   const theme = useTheme();
   const [outcome, setOutcome] = useState<DetailOutcome | null>(null);
   const [opening, setOpening] = useState(false);
@@ -75,19 +73,9 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
   };
 
   const detail = outcome?.kind === 'loaded' ? outcome.detail : null;
-  const title = detail ? (detail.kind === 'record' ? detail.record.title : detail.document.name) : doc.title;
   const file = detail ? fileOf(detail) : null;
   return (
-    <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.subtle }]} accessibilityLiveRegion="polite">
-      <View style={styles.head}>
-        <View style={styles.fill}>
-          <Text style={[styles.eyebrow, { color: theme.brand }]}>{doc.kind === 'record' ? 'Home record' : 'Document'}</Text>
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{fileWords(title)}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Close details for ${doc.title}`} onPress={onClose} style={styles.close}>
-          <Icon name="close" color={theme.text} />
-        </Pressable>
-      </View>
+    <View style={styles.detail} accessibilityLiveRegion="polite">
       {!outcome ? <Skeleton label="Loading the current record"><Bone width="58%" /><Bone width="82%" /><Bone width="46%" /></Skeleton> : null}
       {outcome?.kind === 'gone' ? (
         <Text accessibilityRole="alert" style={[styles.small, { color: theme.caution }]}>
@@ -188,11 +176,7 @@ export function ExportDownloads({ answer }: { answer: DecodedAnswer }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  card: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 8, marginTop: 6 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  close: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { fontSize: 12, fontWeight: '700' },
-  title: { ...HEADING, fontSize: 17, lineHeight: 23 },
+  detail: { gap: 14 },
   small: { fontSize: 14, lineHeight: 20 },
   bold: { fontWeight: '600' },
   facts: { gap: 6 },

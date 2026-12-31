@@ -19,6 +19,8 @@ export function rowDetails(item: GroupedListItem, near: string[] = []): string[]
   // Record states arrive as codes ("OVERDUE", "IN_PROGRESS"); anything else is already worded.
   const status = item.status && /^[A-Z]+(_[A-Z]+)*$/.test(item.status)
     ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
+  // A task on a list of open tasks is pending; the word tells no row from another.
+  const plain = status === 'Pending' && item.entityType === 'MAINTENANCE_TASK';
   // "Overdue" beside "Was due Aug 26" says it twice.
   const said = status === 'Overdue' && item.timingLabel?.startsWith('Was due');
   const seen = new Set([item.title, item.description, ...near].map(t => (t ?? '').trim().toLowerCase()));
@@ -30,7 +32,7 @@ export function rowDetails(item: GroupedListItem, near: string[] = []): string[]
   const late = status === 'Overdue' && due.some(isLate);
   // "0% complete" under "0 of 11 complete" says it twice.
   const counted = /^\d+% complete$/i.test(status ?? '') && /^\d+ of \d+ complete\b/.test(item.description ?? '');
-  return [...due, said || late || counted ? null : status, ...labels, ...facts.filter(fact => !due.includes(fact))].filter((fact): fact is string => {
+  return [...due, said || late || counted || plain ? null : status, ...labels, ...facts.filter(fact => !due.includes(fact))].filter((fact): fact is string => {
     const key = fact?.trim().toLowerCase();
     // "Unknown" says nothing a person can use, and the list around the row already says where it is.
     if (!key || NOTHING_NEW.has(key) || seen.has(key)) return false;

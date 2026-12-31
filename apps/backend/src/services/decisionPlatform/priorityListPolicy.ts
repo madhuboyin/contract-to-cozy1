@@ -146,6 +146,8 @@ export interface PriorityListItemView {
     source: { label: string; observedAt: string | null; freshness: string } | null;
     controls: Array<{ command: 'ACKNOWLEDGE' | 'DEFER' | 'SNOOZE'; label: string }>;
   } | null;
+  /** The open maintenance task behind the action, for someone who may mark it done. */
+  doneTaskId?: string | null;
   watchState: string | null;
   suppressed: boolean;
   completed: boolean;
@@ -274,6 +276,9 @@ export function buildPriorityListView(
                 : action.presentation?.detailLabel ?? 'Review details',
           }
         : null,
+      ...(channel === 'ASK' && options.includeControls !== false && !state.unavailable && !state.completed
+        && action.workItem && action.source.kind === 'MAINTENANCE' && action.presentation?.variant === 'ACCEPTED_WORK' && action.feedbackControls.includes('COMPLETE')
+        ? { doneTaskId: action.source.entityId } : {}),
       watchState: cta ? null : action.recommendationResponse.safeNextAction,
       ...state,
     };

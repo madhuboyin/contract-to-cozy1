@@ -414,7 +414,7 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
   const lifespan = lifespanLead(message, item, verdict);
   const verdictLabel = verdict.charAt(0).toUpperCase() + verdict.slice(1);
   const rows = [
-    { id: 'repair', values: { path: 'Estimated next repair', amount: analysis.estimatedNextRepairCostCents == null ? 'Not available' : money(analysis.estimatedNextRepairCostCents / 100), meaning: 'Modeled from category defaults, condition, and repair history' } },
+    { id: 'repair', values: { path: 'Estimated next repair', amount: analysis.estimatedNextRepairCostCents == null ? 'Not available' : money(analysis.estimatedNextRepairCostCents / 100), meaning: 'What repairs usually cost for this kind of item, given its condition and past repairs' } },
     { id: 'replace', values: { path: 'Estimated replacement', amount: analysis.estimatedReplacementCostCents == null ? 'Not available' : money(analysis.estimatedReplacementCostCents / 100), meaning: 'Planning estimate (not a contractor or retailer quote)' } },
     { id: 'risk', values: { path: 'Annual repair risk', amount: analysis.expectedAnnualRepairRiskCents == null ? 'Not available' : money(analysis.expectedAnnualRepairRiskCents / 100), meaning: 'Estimated yearly repair cost' } },
   ];
@@ -430,8 +430,8 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     return {
       id: `factor-${index}`,
       values: {
-        factor: factor.label,
-        evidence: factor.detail || 'Not available',
+        factor: FACTOR_NAMES[factor.label] ?? factor.label,
+        evidence: plainCounts(factor.detail || 'Not available'),
         effect: effect === 'FAVORS_REPLACEMENT'
         ? 'Favors replacement'
         : effect === 'FAVORS_REPAIR'
@@ -480,6 +480,15 @@ export async function replacementGuidanceResult(userId: string, propertyId: stri
     suggestions: [],
   };
 }
+
+/** The analysis keeps its own names for what it weighed (older saved ones are read by them); a person reads these. */
+const FACTOR_NAMES: Record<string, string> = {
+  'Item profile analyzed': 'Condition', 'Age and lifespan baseline': 'Age', 'Remaining useful life': 'Years left', 'Repair history frequency': 'Recent repairs',
+  'Repair spend pressure': 'Money spent on repairs', 'Failure probability estimate': 'Chance it breaks down', 'Next repair estimate': 'Next repair',
+  'Replacement estimate': 'Cost of a new one', 'Expected annual repair risk': 'Repairs in a typical year', 'Break-even outlook': 'Paying for itself',
+};
+/** An analysis saved before FRD v1.662 still says "12 year(s)". */
+export const plainCounts = (text: string) => text.replace(/\b(\d+(?:\.\d+)?) ([a-z]+(?: [a-z]+)?)\(s\)/gi, (_, value: string, noun: string) => `${value} ${noun}${Number(value) === 1 ? '' : 's'}`);
 
 function whatIfCapture(contextVersion: string, item: { id: string; name: string; brand?: string | null; room?: { name: string } | null }, entered?: Record<string, unknown>, prior?: { estimatedNextRepairCostCents?: number | null; estimatedReplacementCostCents?: number | null; remainingYears?: number | null } | null): AskCaptureRequest {
   const money = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 10_000_000 } });

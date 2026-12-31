@@ -81,15 +81,28 @@ test('the chosen filter lights up at once beside the ones it combines with, and 
   const onRefine = jest.fn();
   const show = (turn: object) => <Thread turns={[{ ...result.current.turns[0], ...turn }]} onAsk={jest.fn()} onRefine={onRefine} onCheckAgain={jest.fn()} onRetry={jest.fn()} />;
   const view = await render(show({}));
-  await fireEvent.press(screen.getByRole('button', { name: 'HVAC' }));
+  // The second way to narrow is one button; its choices are in a sheet.
+  expect(screen.queryByRole('radio', { name: 'HVAC' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'All categories' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'HVAC' }));
+  await act(async () => { await new Promise(done => setTimeout(done, 600)); });
   expect(onRefine).toHaveBeenCalledWith(result.current.turns[0].id, HVAC);
   await view.rerender(show({ refining: 'Only HVAC' }));
   const state = (name: string) => screen.getByRole('button', { name }).props.accessibilityState;
   expect(state('HVAC').selected).toBe(true);
   expect(state('All items').selected).toBe(true);
-  expect(state('All categories').selected).toBe(false);
+  expect(screen.queryByRole('button', { name: 'All categories' })).toBeNull();
   expect(state('Missing details').disabled).toBe(true);
   await view.rerender(show({ refineFailed: true }));
   expect(screen.getByText(/couldn’t be updated/)).toBeTruthy();
-  expect(state('All categories').selected).toBe(true);
+  expect(state('All categories').selected).toBe(false);
+});
+
+test('a filter keeps the count its list came with', async () => {
+  const counted = [['status-all', 'All open', 14], ['status-overdue', 'Overdue', 3]].map(([id, label, count]) => ({ id, label, count, message: label, active: id === 'status-overdue' }));
+  mockApi.ask.createExecution.mockReset().mockResolvedValueOnce({ status: 201, data: answer('e1', 'My tasks', ['Clean gutters', 'Test alarms'], counted, 'maintenance-results') });
+  const hook = await renderHook(() => useConversation('A', 'user-1'));
+  await act(async () => { await hook.result.current.send('My tasks'); });
+  await render(<Thread turns={hook.result.current.turns} onAsk={jest.fn()} onRefine={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} />);
+  expect(screen.getByRole('button', { name: 'All open, 14' })).toBeTruthy();
 });

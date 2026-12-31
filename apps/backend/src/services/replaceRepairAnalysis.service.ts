@@ -498,6 +498,7 @@ export class ReplaceRepairService {
     };
 
     const humanEnum = (value: string) => value.toLowerCase().replace(/_/g, ' ');
+    const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? '' : 's'}`;
     const decisionTrace: DecisionTraceItem[] = [
       {
         label: 'Item profile analyzed',
@@ -509,32 +510,32 @@ export class ReplaceRepairService {
         label: 'Age and lifespan baseline',
         detail:
           ageYears !== undefined
-            ? `Estimated age ${ageYears} year(s) against default lifespan ${defaults.lifespanYears} year(s).`
-            : `Age unavailable; used category default lifespan ${defaults.lifespanYears} year(s).`,
+            ? `About ${count(ageYears, 'year')} old. This kind usually lasts about ${count(defaults.lifespanYears, 'year')}.`
+            : `Its age isn’t recorded. This kind usually lasts about ${count(defaults.lifespanYears, 'year')}.`,
         impact: ageYears !== undefined && remainingYears <= 3 ? 'NEGATIVE' : 'NEUTRAL',
         recommendationEffect: ageYears !== undefined && remainingYears <= 3 ? 'FAVORS_REPLACEMENT' : 'NEUTRAL',
       },
       {
         label: 'Remaining useful life',
-        detail: `Estimated remaining years: ${remainingYears}.`,
+        detail: remainingYears > 0 ? `About ${count(remainingYears, 'year')} left.` : 'It is at or past its usual life.',
         impact: remainingYears <= 3 ? 'NEGATIVE' : remainingYears >= 6 ? 'POSITIVE' : 'NEUTRAL',
         recommendationEffect: remainingYears <= 3 ? 'FAVORS_REPLACEMENT' : remainingYears >= 6 ? 'FAVORS_REPAIR' : 'NEUTRAL',
       },
       {
         label: 'Repair history frequency',
-        detail: `${repairEventCountLast30Months} repair event(s) in the last ${REPAIR_HISTORY_LOOKBACK_MONTHS} months.`,
+        detail: `${repairEventCountLast30Months ? count(repairEventCountLast30Months, 'repair') : 'No repairs'} recorded in the last ${REPAIR_HISTORY_LOOKBACK_MONTHS} months.`,
         impact: repairEventCountLast30Months >= 2 ? 'NEGATIVE' : repairEventCountLast30Months === 0 ? 'POSITIVE' : 'NEUTRAL',
         recommendationEffect: repairEventCountLast30Months >= 2 ? 'FAVORS_REPLACEMENT' : repairEventCountLast30Months === 0 ? 'FAVORS_REPAIR' : 'NEUTRAL',
       },
       {
         label: 'Repair spend pressure',
-        detail: `Recent repair spend: ${formatUsdFromCents(repairSpendCentsLast30Months)} (${(repairSpendRatio * 100).toFixed(0)}% of replacement).`,
+        detail: `${formatUsdFromCents(repairSpendCentsLast30Months)} spent on recent repairs, ${(repairSpendRatio * 100).toFixed(0)}% of the cost of a new one.`,
         impact: repairSpendRatio >= 0.25 ? 'NEGATIVE' : repairSpendRatio <= 0.1 ? 'POSITIVE' : 'NEUTRAL',
         recommendationEffect: repairSpendRatio >= 0.25 ? 'FAVORS_REPLACEMENT' : repairSpendRatio <= 0.1 ? 'FAVORS_REPAIR' : 'NEUTRAL',
       },
       {
         label: 'Failure probability estimate',
-        detail: `Estimated annual failure probability ${(failureProb * 100).toFixed(0)}% after age/condition/usage adjustments.`,
+        detail: `About a ${(failureProb * 100).toFixed(0)}% chance it fails in the next year, given its age, condition and use.`,
         impact: failureProb >= 0.58 ? 'NEGATIVE' : failureProb <= 0.22 ? 'POSITIVE' : 'NEUTRAL',
         recommendationEffect: failureProb >= 0.58 ? 'FAVORS_REPLACEMENT' : failureProb <= 0.22 ? 'FAVORS_REPAIR' : 'NEUTRAL',
       },
@@ -560,8 +561,8 @@ export class ReplaceRepairService {
         label: 'Break-even outlook',
         detail:
           breakEvenMonths !== null
-            ? `Estimated break-even: ${breakEvenMonths} month(s) if replacement reduces annual repair risk.`
-            : 'Break-even could not be reliably estimated from current assumptions.',
+            ? `A new one could pay for itself in about ${count(breakEvenMonths, 'month')} through fewer repairs.`
+            : 'We couldn’t work out when a new one would pay for itself.',
         impact:
           breakEvenMonths !== null ? (breakEvenMonths <= 36 ? 'POSITIVE' : breakEvenMonths <= 72 ? 'NEUTRAL' : 'NEGATIVE') : 'NEUTRAL',
         recommendationEffect:

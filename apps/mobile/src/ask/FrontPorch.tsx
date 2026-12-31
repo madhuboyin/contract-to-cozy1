@@ -37,11 +37,11 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
   return (list?.items ?? []).filter(i => !i.suppressed && !i.completed && !i.unavailable && !i.stale && i.consumerPriority !== 'NO_ACTION');
 }
 
-/** The server's own name for the step ("Review recall"), when it only offers to look; pressing it asks about the step and does nothing else. */
-const buttonFor = (label?: string, subject?: string) => {
-  if (label && label.length <= 48 && /^(?:review|check)\b/i.test(label)) return label;
-  return subject && subject.length <= 48 ? 'Review ' + subject : 'See what to do';
-};
+/** As much as one line of half a card holds. The card has already said what it is about. */
+const ONE_LINE = 17;
+/** The server's own name for the step ("Review recall"), when it only offers to look and is short; pressing it asks about the step and does nothing else. */
+const buttonFor = (label?: string, subject?: string) =>
+  [label && /^(?:review|check)\b/i.test(label) ? label : null, subject ? 'Review ' + subject : null].find(name => name && name.length <= ONE_LINE) ?? 'See what to do';
 // These signals compare the first two priorities. Never infer a deadline or a hazard from rank alone.
 const reasons = new Map([
   ['SAFETY_FLOOR', 'Safety comes first.'],
@@ -184,7 +184,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           <>
             <View style={styles.words}>
               <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{heading}</Text>
-              {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>Start with {top.title}</Text> : null}
+              {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>First: {top.title}</Text> : null}
               {reason ? <Text style={[styles.body, { color: theme.muted }]}>{reason}</Text> : null}
               {Number.isFinite(deadline) ? (
                 <Text style={[styles.small, { color: theme.muted }]}>{dueWord(top.deadlineAt!)} {new Date(deadline).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</Text>

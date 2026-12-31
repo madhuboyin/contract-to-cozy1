@@ -205,6 +205,7 @@ type Shape25 = {
   "label": string;
   "message": string;
   "active": false | true;
+  "count"?: undefined | number;
 };
 type Shape26 = {
   "pattern": "CHOICE_GRID";
@@ -674,6 +675,7 @@ type Shape88 = {
   "unavailable": false | true;
   "stale": false | true;
   "rawPriority"?: undefined | "NOW" | "SOON" | "PLAN" | "CONSIDER";
+  "doneTaskId"?: undefined | null | string;
 };
 type Shape89 = {
   "id": string;
@@ -1568,6 +1570,7 @@ type Shape191 = {
   "dependencyRefs"?: undefined | Array<string>;
   "inlineLaunch"?: undefined | null | Shape189;
   "presentation"?: undefined | null | Shape190;
+  "doneTaskId"?: undefined | null | string;
 };
 type Shape192 = {
   "type": "PRIORITY_LIST";

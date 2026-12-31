@@ -1225,6 +1225,9 @@ export function buildMaintenanceStatusResult(input: {
         ...(missingPurchaseDate && canManage ? [{ id: 'add-purchase-date', label: 'Add purchase date', interactionType: 'START_WORKFLOW' as const, message: PURCHASE_DATE_SET_MESSAGE, operationId: 'PROPERTY_PURCHASE_DATE_SET', style: 'SECONDARY' as const }] : []),
       ],
   }];
+  // What each filter would show, so choosing one does not make the counts disappear. A named period changes what they would show: no counts then.
+  const isUrgent = (task: typeof active[number]) => ['URGENT', 'HIGH'].includes(task.priority);
+  const filterCount = (records: number) => (timeframe ? {} : { count: records });
   if (!creationFocus) blocks.push({
     type: 'GROUPED_LIST',
     // ASK_COZY_INTERACTION_MODEL_UI_FRD §7 (ACT-001 FILTER_RESULT): declared
@@ -1240,12 +1243,12 @@ export function buildMaintenanceStatusResult(input: {
     // offered only when there is a domain/date/room scope actually worth
     // clearing (otherwise it would be redundant with "All open").
     filters: [
-      { id: 'all', label: 'All open', message: 'Now show all open maintenance tasks', active: !overdueOnly && !dueSoonOnly && !highPriorityOnly && !(showCompleted && !showOpen) },
-      { id: 'overdue', label: 'Overdue', message: 'Only show overdue tasks', active: overdueOnly },
-      { id: 'due-soon', label: 'Due soon', message: 'Only show tasks due soon', active: dueSoonOnly },
-      { id: 'urgent', label: 'Urgent', message: 'Only show urgent tasks', active: highPriorityOnly },
+      { id: 'all', label: 'All open', message: 'Now show all open maintenance tasks', ...filterCount(active.length), active: !overdueOnly && !dueSoonOnly && !highPriorityOnly && !(showCompleted && !showOpen) },
+      { id: 'overdue', label: 'Overdue', message: 'Only show overdue tasks', ...filterCount(active.filter((task) => task.nextDueDate && task.nextDueDate < now).length), active: overdueOnly },
+      { id: 'due-soon', label: 'Due soon', message: 'Only show tasks due soon', ...filterCount(active.filter((task) => task.nextDueDate && task.nextDueDate >= now && task.nextDueDate <= dueSoonBoundary).length), active: dueSoonOnly },
+      { id: 'urgent', label: 'Urgent', message: 'Only show urgent tasks', ...filterCount(active.filter(isUrgent).length), active: highPriorityOnly },
       // The service history: what has been completed, newest first, reachable without typing.
-      { id: 'completed', label: 'Completed', message: 'Only show completed maintenance tasks', active: showCompleted && !showOpen },
+      { id: 'completed', label: 'Completed', message: 'Only show completed maintenance tasks', ...filterCount(completed.length), active: showCompleted && !showOpen },
       // External review [P2]: a room-only result (no domain/date scope)
       // used to omit this chip entirely, even though a real filter (room)
       // was active and worth clearing.

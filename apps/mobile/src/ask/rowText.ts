@@ -61,6 +61,19 @@ export function splitChips<F extends { label: string }>(filters: F[]): { narrow:
   return order.length > 1 ? { narrow: filters.filter(f => !order.includes(f)), order } : { narrow: filters, order: [] };
 }
 
+/**
+ * Separate ways to narrow one list, told apart by their "all" choice ("status-all", "type-all"). The first stays a strip; each other one
+ * becomes a menu that starts with its "all".
+ */
+export function splitGroups<F extends { id: string }>(filters: F[]): { strip: F[]; menus: F[][] } {
+  const kindOf = (id: string) => id.split('-')[0];
+  const kinds = filters.filter(f => /^[a-z]+-all$/.test(f.id) && f.id !== 'clear-all').map(f => kindOf(f.id));
+  if (kinds.length < 2) return { strip: filters, menus: [] };
+  const others = kinds.slice(1);
+  const menus = others.map(kind => filters.filter(f => kindOf(f.id) === kind).sort((a, b) => Number(b.id === kind + '-all') - Number(a.id === kind + '-all')));
+  return { strip: filters.filter(f => !others.includes(kindOf(f.id))), menus };
+}
+
 /** A section of label and value pairs ("Balance", "$312,000"), which reads as figures and not as records. */
 export function isFacts(items: Array<{ description?: string | null; meta: string[]; status?: string | null; actions?: unknown[]; warnings?: string[] }>): boolean {
   if (items.length < 2) return false;
