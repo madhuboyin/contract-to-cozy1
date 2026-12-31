@@ -26,6 +26,8 @@ const FIELD_HEAVY_REVIEW_MIN_FIELDS = 6;
 const FORM_FIRST_CAPTURE_KEYS = new Set(['ROOM_CREATE_INPUTS', 'INVENTORY_ITEM_CREATE_INPUTS']);
 /** The add-item form's "no room" choice (backend INVENTORY_NO_ROOM_VALUE); it is not a room to carry into a label scan. */
 const INVENTORY_NO_ROOM_VALUE = 'NONE';
+/** Its "Add a new room" choice (backend INVENTORY_NEW_ROOM_VALUE), not a recorded room either. */
+const INVENTORY_NEW_ROOM_VALUE = 'NEW_ROOM';
 /** What a label scan started from the add-item form carries: the room picked and the name typed, either of which may be missing. */
 export type AskLabelScanPreset = { roomId: string | null; name: string | null };
 
@@ -1049,7 +1051,7 @@ export function InlineCaptureCard({
           {/* Scanning was only in the message bar and never reached this form (owner report 2026-12-28). The scan reads the label into its own draft item,
               so the form steps aside: the room picked and any name typed go with it, and this form is cancelled so only one item is proposed. */}
           {onScanLabel && <button type="button" disabled={saving || cancelling} data-ask-scan-label="" onClick={(event) => {
-            const roomId = typeof values.roomId === 'string' && values.roomId && values.roomId !== INVENTORY_NO_ROOM_VALUE ? values.roomId : null;
+            const roomId = typeof values.roomId === 'string' && values.roomId && values.roomId !== INVENTORY_NO_ROOM_VALUE && values.roomId !== INVENTORY_NEW_ROOM_VALUE ? values.roomId : null;
             const name = typeof values.name === 'string' && values.name.trim() ? values.name.trim() : null;
             onScanLabel(event.currentTarget, { roomId, name });
             window.localStorage.removeItem(captureDraftStorageKey(executionId, request.requirementId));
@@ -1125,7 +1127,7 @@ export function InlineCaptureCard({
           </>}
         </div> : compactInventoryCreate ? (() => {
           const fieldByKey = new Map(activeGroupFields.map((field) => [field.key, field]));
-          const optionalFields = activeGroupFields.filter((field) => !field.required);
+          const optionalFields = activeGroupFields.filter((field) => !field.required && field.key !== 'newRoomName');
           const filledOptionalCount = optionalFields.filter((field) => values[field.key] !== null && values[field.key] !== undefined && values[field.key] !== '').length;
           const inventoryPlaceholder: Record<string, string> = {
             name: 'e.g., Bosch dishwasher, LG washer',
@@ -1158,7 +1160,7 @@ export function InlineCaptureCard({
           };
           const roomField = fieldByKey.get('roomId');
           const roomSelectAs = roomField?.inputSchema.type === 'SINGLE_SELECT' && roomField.inputSchema.options.length > 7 ? 'dropdown' : 'chips';
-          const placedKeys = new Set(['name', 'category', 'roomId', 'brand', 'model', 'serialNo', 'condition', 'purchasedOn', 'lastServicedOn', 'purchaseCostUsd', 'replacementCostUsd', 'notes']);
+          const placedKeys = new Set(['name', 'category', 'roomId', 'newRoomType', 'newRoomName', 'brand', 'model', 'serialNo', 'condition', 'purchasedOn', 'installedOn', 'lastServicedOn', 'purchaseCostUsd', 'replacementCostUsd', 'notes']);
           const extraRequired = activeGroupFields.filter((field) => field.required && !placedKeys.has(field.key));
           const extraOptional = optionalFields.filter((field) => !placedKeys.has(field.key));
           return <div className="space-y-3.5 md:col-span-2">
@@ -1167,6 +1169,12 @@ export function InlineCaptureCard({
               <div>{renderInventoryField('category', { selectAs: 'dropdown' })}</div>
             </div>
             {roomField && <div>{renderInventoryField('roomId', { selectAs: roomSelectAs })}</div>}
+            {fieldByKey.has('newRoomType') && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>{renderInventoryField('newRoomType', { selectAs: 'dropdown' })}</div>
+                <div>{renderInventoryField('newRoomName')}</div>
+              </div>
+            )}
             {extraRequired.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {extraRequired.map((field) => renderInventoryField(field.key))}
@@ -1189,6 +1197,7 @@ export function InlineCaptureCard({
                   )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>{renderInventoryField('purchasedOn', { hideHelpText: true })}</div>
+                    {fieldByKey.has('installedOn') && <div>{renderInventoryField('installedOn', { hideHelpText: true })}</div>}
                     <div>{renderInventoryField('lastServicedOn', { hideHelpText: true })}</div>
                     <div>{renderInventoryField('purchaseCostUsd', { hideHelpText: true })}</div>
                     <div>{renderInventoryField('replacementCostUsd', { hideHelpText: true })}</div>

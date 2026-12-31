@@ -33,6 +33,9 @@ import { capitalCategoryDefault } from '../../homeCapitalTimeline.service';
 import { PROFILE_ROOF_MESSAGE_PATTERN, profileRoofSummary } from '../support/profileRoof';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { durableFreeTextClarification, ensurePropertyAccess, exactEntityMatch, homeEventEditItemActions, INVENTORY_CATEGORY_VALUES, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, isValidDateEditInput, MAX_RESULT_ITEMS } from '../askHandlerSupport';
+import { INVENTORY_NEW_ROOM_VALUE, roomNameFromType } from '../support/commandInputs';
+import { ROOM_TYPE_VALUES } from '../support/capture';
+import { basementProfileConflict, roomNameKey } from '../../inventoryRoomRules';
 import { captureAbout } from '../support/captureAbout';
 import { INVENTORY_ADD_MESSAGE, INVENTORY_ADD_ROLE_NOTE, inventoryAddItemAction, inventoryAddItemHereAction, inventoryAddItemToRoomRowAction, inventoryShowAllAction } from './inventoryAskActions';
 import { rowsNamedBy } from '../support/domainHelpers';
@@ -1254,7 +1257,7 @@ const noRoomOption = () => ({ label: 'No room (whole home)', value: INVENTORY_CO
 
 /** `category`: of the item being changed. One that needs a room is not offered "No room", which could only be refused. */
 export async function inventoryRoomLinkOptions(propertyId: string, category?: string | null): Promise<CorrectionOption[]> {
-  const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 50, select: { id: true, name: true } });
+  const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } });
   return [...(category && ROOM_REQUIRED_CATEGORIES.has(category) ? [] : [{ label: 'No room (whole home)', value: INVENTORY_CORRECTION_NO_ROOM_VALUE }]), ...rooms.map((room) => ({ label: room.name, value: room.id }))];
 }
 
@@ -1696,7 +1699,7 @@ export function inventoryCreateSeedFromMessage(message: string, rooms: Array<{ i
 
 
 export async function inventoryCreateRooms(propertyId: string): Promise<Array<{ id: string; name: string }>> {
-  return prisma.inventoryRoom.findMany({ where: { propertyId }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 50 });
+  return prisma.inventoryRoom.findMany({ where: { propertyId }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
 }
 
 // The room options are part of the form, so the version changes when the room list does.
@@ -1706,6 +1709,15 @@ export async function inventoryCreateContextVersion(propertyId: string): Promise
   return inventoryCreateVersionFor(propertyId, await inventoryCreateRooms(propertyId));
 }
 
+/** After a few rooms, or before a long list of them, where it would be out of sight. */
+function createRoomOptions(rooms: Array<{ id: string; name: string }>) {
+  const recorded = rooms.map((room) => ({ label: room.name, value: room.id }));
+  const added = { label: 'Add a new room', value: INVENTORY_NEW_ROOM_VALUE };
+  return rooms.length > 8 ? [added, ...recorded, noRoomOption()] : [...recorded, added, noRoomOption()];
+}
+
+const inNewRoom = { fieldKey: 'roomId', operator: 'EQUALS' as const, value: INVENTORY_NEW_ROOM_VALUE };
+
 function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id: string; name: string }>, entered?: Partial<InventoryCreateInput>): AskCaptureRequest {
   return {
     requirementId: 'inventory-create-inputs', captureKey: INVENTORY_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
@@ -1714,18 +1726,21 @@ function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id
     inputSchema: { type: 'GROUP', fields: [
       { key: 'name', label: 'Item name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
       { key: 'category', label: 'Category', required: true, inputSchema: { type: 'SINGLE_SELECT', options: INVENTORY_CATEGORY_VALUES.map((value) => ({ label: inventoryCategoryLabel(value), value })) } },
-      { key: 'roomId', label: 'Room', required: true, ...(rooms.length ? {} : { helpText: 'This home has no rooms yet. Appliances and belongings need one: add a room first, then this item.' }), inputSchema: { type: 'SINGLE_SELECT', options: [...rooms.map((room) => ({ label: room.name, value: room.id })), noRoomOption()] } },
+      { key: 'roomId', label: 'Room', required: true, ...(rooms.length ? {} : { helpText: 'This home has no rooms yet. Appliances and belongings need one, so add it here.' }), inputSchema: { type: 'SINGLE_SELECT', options: createRoomOptions(rooms) } },
+      { key: 'newRoomType', label: 'New room type', required: true, when: inNewRoom, inputSchema: { type: 'SINGLE_SELECT', options: ROOM_TYPE_VALUES.map((value) => ({ label: roomNameFromType(value), value })) } },
+      { key: 'newRoomName', label: 'New room name', helpText: 'Leave it blank to use the room type.', required: false, when: inNewRoom, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
       { key: 'brand', label: 'Brand', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
       { key: 'model', label: 'Model', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
       { key: 'condition', label: 'Condition', helpText: 'Optional.', required: false, inputSchema: { type: 'SINGLE_SELECT', options: ['NEW', 'GOOD', 'FAIR', 'POOR', 'UNKNOWN'].map((value) => ({ label: value === 'UNKNOWN' ? 'Not sure' : value.toLowerCase().replace(/^./, (letter) => letter.toUpperCase()), value })) } },
       { key: 'serialNo', label: 'Serial number', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
       { key: 'purchasedOn', label: 'Purchase date', helpText: 'Optional. A month or a year is fine.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: [...KNOWN_PRECISIONS], allowFuture: false } },
+      { key: 'installedOn', label: 'Installation date', helpText: 'Optional. A month or a year is fine.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: [...KNOWN_PRECISIONS], allowFuture: false } },
       { key: 'lastServicedOn', label: 'Last serviced date', helpText: 'Optional.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
       { key: 'purchaseCostUsd', label: 'Purchase cost', helpText: 'Optional.', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
       { key: 'replacementCostUsd', label: 'Replacement cost', helpText: 'Optional.', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
       { key: 'notes', label: 'Notes', helpText: 'Optional purchase, condition, service or warranty notes.', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
     ] },
-    currentAnswer: { name: entered?.name ?? null, category: entered?.category ?? null, roomId: entered?.roomId ?? null, brand: entered?.brand ?? null, model: entered?.model ?? null, condition: entered?.condition ?? null, serialNo: entered?.serialNo ?? null, purchasedOn: itemDateAnswer(entered?.purchasedOn), lastServicedOn: entered?.lastServicedOn ? { precision: 'EXACT_DATE', value: entered.lastServicedOn } : null, purchaseCostUsd: entered?.purchaseCostUsd ?? null, replacementCostUsd: entered?.replacementCostUsd ?? null, notes: entered?.notes ?? null },
+    currentAnswer: { name: entered?.name ?? null, category: entered?.category ?? null, roomId: entered?.roomId ?? null, newRoomType: entered?.newRoomType ?? null, newRoomName: entered?.newRoomName ?? null, brand: entered?.brand ?? null, model: entered?.model ?? null, condition: entered?.condition ?? null, serialNo: entered?.serialNo ?? null, purchasedOn: itemDateAnswer(entered?.purchasedOn), installedOn: itemDateAnswer(entered?.installedOn), lastServicedOn: entered?.lastServicedOn ? { precision: 'EXACT_DATE', value: entered.lastServicedOn } : null, purchaseCostUsd: entered?.purchaseCostUsd ?? null, replacementCostUsd: entered?.replacementCostUsd ?? null, notes: entered?.notes ?? null },
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null,
     expectedContextVersion: contextVersion,
   };
@@ -1734,11 +1749,14 @@ function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id
 // The writer's own rules, checked before the review card so a doomed request is corrected up front instead of failing
 // at confirm. Returns the reason the item cannot be added, or null.
 export async function inventoryCreateBlocker(propertyId: string, input: InventoryCreateInput, rooms: Array<{ id: string; name: string }>): Promise<{ code: string; title: string; body: string } | null> {
-  if (input.roomId !== INVENTORY_NO_ROOM_VALUE && !rooms.some((room) => room.id === input.roomId)) {
-    return { code: 'INVENTORY_ROOM_UNKNOWN', title: 'That room is not in this home', body: 'Choose one of the recorded rooms, or "No room". Nothing has been added.' };
+  if (input.roomId === INVENTORY_NEW_ROOM_VALUE) {
+    const same = rooms.find((room) => roomNameKey(room.name) === roomNameKey(input.newRoomName ?? ''));
+    if (same) return { code: 'ROOM_NAME_ALREADY_USED', title: `This home already has a room named "${same.name}"`, body: `Choose "${same.name}" from the rooms, or give the new room a different name. Nothing has been added.` };
+  } else if (input.roomId !== INVENTORY_NO_ROOM_VALUE && !rooms.some((room) => room.id === input.roomId)) {
+    return { code: 'INVENTORY_ROOM_UNKNOWN', title: 'That room is not in this home', body: 'Choose one of the recorded rooms, "Add a new room", or "No room". Nothing has been added.' };
   }
   if (ROOM_REQUIRED_CATEGORIES.has(input.category) && input.roomId === INVENTORY_NO_ROOM_VALUE) {
-    return { code: 'INVENTORY_ROOM_REQUIRED', title: 'Choose a room for this item', body: rooms.length ? 'Appliances and belongings need a room; only whole-home systems can be recorded without one. Nothing has been added.' : 'Appliances and belongings need a room and this home has none yet. Add a room first (Show my rooms), then add the item. Nothing has been added.' };
+    return { code: 'INVENTORY_ROOM_REQUIRED', title: 'Choose a room for this item', body: rooms.length ? 'Appliances and belongings need a room; only whole-home systems can be recorded without one. Nothing has been added.' : 'Appliances and belongings need a room and this home has none yet. Choose "Add a new room" to add one with this item. Nothing has been added.' };
   }
   if (input.category === 'APPLIANCE' && isWaterHeaterInventoryName(input.name)) {
     return { code: 'INVENTORY_WATER_HEATER_CATEGORY', title: 'Water heaters are plumbing systems', body: 'Choose the Plumbing category for a water heater. Nothing has been added.' };
@@ -1784,10 +1802,12 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
   const contextVersion = inventoryCreateVersionFor(propertyId, rooms);
   if (!suppliedInput) {
     const roomId = initialRoomId && rooms.some((room) => room.id === initialRoomId) ? initialRoomId : initialSeed?.entered.roomId;
-    const entered = { ...initialSeed?.entered, ...(roomId ? { roomId } : {}) };
+    // A room that was named but isn't recorded is already typed in, should it be a new one.
+    const named = initialSeed?.unresolvedRoomName?.slice(0, 80).replace(/^\w/, (letter) => letter.toUpperCase());
+    const entered = { ...initialSeed?.entered, ...(roomId ? { roomId } : {}), ...(named ? { newRoomName: named } : {}) };
     const needsItemName = !entered.name;
     const body = initialSeed?.unresolvedRoomName
-      ? `I couldn't find a recorded room named "${initialSeed.unresolvedRoomName}". Choose one of this home's rooms; the item details I could identify are kept below.`
+      ? `I couldn't find a recorded room named "${initialSeed.unresolvedRoomName}". Choose one of this home's rooms, or "Add a new room"; the item details I could identify are kept below.`
       : needsItemName
         ? 'Tell me the specific item to record. The room I could identify is kept below.'
         : 'Review the details I could identify, complete anything missing, then continue to confirmation.';
@@ -1807,7 +1827,10 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
       captureRequests: [inventoryCreateCaptureRequest(contextVersion, rooms, suppliedInput)], suggestions: [],
     };
   }
-  const roomName = suppliedInput.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole home)' : rooms.find((room) => room.id === suppliedInput.roomId)?.name ?? '';
+  const newRoom = suppliedInput.roomId === INVENTORY_NEW_ROOM_VALUE && suppliedInput.newRoomType ? { type: suppliedInput.newRoomType, name: suppliedInput.newRoomName ?? roomNameFromType(suppliedInput.newRoomType) } : null;
+  // As when a room is added by itself: a basement the home profile rules out is allowed, and the review says so.
+  const basementConflict = newRoom ? await basementProfileConflict(propertyId, newRoom) : null;
+  const roomName = newRoom ? `${newRoom.name} (new room)` : suppliedInput.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole home)' : rooms.find((room) => room.id === suppliedInput.roomId)?.name ?? '';
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const duplicates = await inventoryDuplicateCandidates(propertyId, suppliedInput);
   const sameSerial = duplicates.some((duplicate) => duplicate.reason === 'SAME_SERIAL');
@@ -1827,26 +1850,29 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_CREATE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { inventoryCreate: suppliedInput, inventoryCreateContextVersion: contextVersion, sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
-    blocks: [{ type: 'SUMMARY', id: 'inventory-create-review', title: 'Review this item', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] }, ...duplicateBlocks],
+    blocks: [{ type: 'SUMMARY', id: 'inventory-create-review', title: newRoom ? 'Review this item and its new room' : 'Review this item', body: 'You entered these details. Nothing is added until you confirm.', tone: 'DEFAULT', actions: [] },
+      ...(basementConflict ? [{ type: 'SUMMARY' as const, id: 'inventory-create-basement-profile', title: 'Your home profile says there is no basement', body: `${basementConflict} You can still add this room if the profile is wrong.`, tone: 'CAUTION' as const, actions: [] }] : []), ...duplicateBlocks],
     confirmation: {
       // Browser run 2026-12-14 (RI-10): the id covers every proposed field, so a changed room or brand is a new proposal
       // (the review card then clears its consent), not the same one re-shown.
       confirmationId: `inventory-create-${createHash('sha256').update(`${propertyId}:${JSON.stringify(Object.entries(suppliedInput).sort(([a], [b]) => a.localeCompare(b)))}`).digest('hex').slice(0, 12)}-1`, version: 1,
       title: `Add "${suppliedInput.name}" to your inventory?`,
-      description: duplicateWarning ? `${duplicateWarning} Adding creates a separate record.` : 'Add this item to your home inventory.',
+      description: [basementConflict, duplicateWarning ? `${duplicateWarning} Adding creates a separate record.` : newRoom ? null : 'Add this item to your home inventory.', newRoom ? `This adds the room "${newRoom.name}" and puts the item in it.` : null].filter(Boolean).join(' '),
       fields: [
         { label: 'Item name', value: suppliedInput.name }, { label: 'Category', value: inventoryCategoryLabel(suppliedInput.category) }, { label: 'Room', value: roomName },
+        ...(newRoom && newRoom.name !== roomNameFromType(newRoom.type) ? [{ label: 'New room type', value: roomNameFromType(newRoom.type) }] : []),
         ...(suppliedInput.brand ? [{ label: 'Brand', value: suppliedInput.brand }] : []),
         ...(suppliedInput.model ? [{ label: 'Model', value: suppliedInput.model }] : []),
         ...(suppliedInput.condition && suppliedInput.condition !== 'UNKNOWN' ? [{ label: 'Condition', value: suppliedInput.condition.toLowerCase().replace(/^./, (letter) => letter.toUpperCase()) }] : []),
         ...(suppliedInput.serialNo ? [{ label: 'Serial number', value: suppliedInput.serialNo }] : []),
         ...(suppliedInput.purchasedOn ? [{ label: 'Purchase date', value: itemDateWords(suppliedInput.purchasedOn) }] : []),
+        ...(suppliedInput.installedOn ? [{ label: 'Installation date', value: itemDateWords(suppliedInput.installedOn) }] : []),
         ...(suppliedInput.lastServicedOn ? [{ label: 'Last serviced', value: suppliedInput.lastServicedOn }] : []),
         ...(suppliedInput.purchaseCostUsd != null ? [{ label: 'Purchase cost', value: `$${suppliedInput.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
         ...(suppliedInput.replacementCostUsd != null ? [{ label: 'Replacement cost', value: `$${suppliedInput.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
         ...(suppliedInput.notes ? [{ label: 'Notes', value: suppliedInput.notes }] : []),
       ],
-      editableFields: [], confirmLabel: 'Add item', consentText: 'Yes, add this item to my home inventory.', expiresAt: expiresAt.toISOString(),
+      editableFields: [], confirmLabel: newRoom ? 'Add room and item' : 'Add item', consentText: newRoom ? 'Yes, add this room and this item to my home record.' : 'Yes, add this item to my home inventory.', expiresAt: expiresAt.toISOString(),
     },
     // Kept so the entry can be changed and resubmitted before confirming.
     captureRequests: [inventoryCreateCaptureRequest(contextVersion, rooms, suppliedInput)],

@@ -1429,9 +1429,9 @@ test('Add item: the declared action returns one upfront form with required ident
   assert.equal(request.classification, 'WORKFLOW_INPUT');
   assert.equal(request.expectedContextVersion, result.contextVersion);
   const byKey = Object.fromEntries(request.inputSchema.fields.map((field) => [field.key, field]));
-  assert.deepEqual(Object.keys(byKey), ['name', 'category', 'roomId', 'brand', 'model', 'condition', 'serialNo', 'purchasedOn', 'lastServicedOn', 'purchaseCostUsd', 'replacementCostUsd', 'notes']);
+  assert.deepEqual(Object.keys(byKey), ['name', 'category', 'roomId', 'newRoomType', 'newRoomName', 'brand', 'model', 'condition', 'serialNo', 'purchasedOn', 'installedOn', 'lastServicedOn', 'purchaseCostUsd', 'replacementCostUsd', 'notes']);
   assert.deepEqual([byKey.name.required, byKey.category.required, byKey.roomId.required, byKey.brand.required, byKey.notes.required], [true, true, true, false, false]);
-  assert.deepEqual(byKey.roomId.inputSchema.options.map((option) => option.value), [ROOM_KITCHEN.id, 'NONE']);
+  assert.deepEqual(byKey.roomId.inputSchema.options.map((option) => option.value), [ROOM_KITCHEN.id, 'NEW_ROOM', 'NONE']);
   assert.equal(byKey.category.inputSchema.options.length, 14);
   assert.equal(request.currentAnswer.roomId, null);
   const fromRoom = await capabilityInvoke('INVENTORY_ITEM_CREATE', itemAddEnvelope({ ...declaredItemAdd, entityType: 'INVENTORY_ROOM', entityId: ROOM_KITCHEN.id }));
@@ -1515,7 +1515,7 @@ test('Add item: a valid submission builds the review card and keeps the form; th
   assert.equal(dup.blocks.find((block) => block.id === 'inventory-create-possible-duplicate').title, 'This item may already be recorded');
   assert.match(dup.confirmation.description, /Adding creates a separate record/);
   itemModels({ rooms: [] });
-  assert.match((await inventoryItemCreateResult('u1', 'p1', itemInput({ roomId: 'NONE' }), null)).blocks[0].body, /Add a room first/);
+  assert.match((await inventoryItemCreateResult('u1', 'p1', itemInput({ roomId: 'NONE' }), null)).blocks[0].body, /Choose "Add a new room"/);
   accessRole = 'VIEWER';
   assert.equal((await inventoryItemCreateResult('u1', 'p1', itemInput(), null)).status, 'BLOCKED');
 });

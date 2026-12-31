@@ -495,3 +495,29 @@ test('a form that could not go on says why inside the form, until something is c
   await fireEvent.press(screen.getByRole('radio', { name: 'Yes' }));
   expect(screen.queryByText('Choose a room for this item.')).toBeNull();
 });
+
+test('adding an item in a home with no rooms: the new room is described in the form and what was typed stays', async () => {
+  const onAct = jest.fn();
+  const o = (label: string, value: string) => ({ label, value });
+  const when = { fieldKey: 'roomId', operator: 'EQUALS', value: 'NEW_ROOM' };
+  const form = decodeCaptureRequest({
+    requirementId: 'inventory-create-inputs', captureKey: 'INVENTORY_ITEM_CREATE_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Add an item', question: 'Which item?', helpText: null,
+    allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null, expectedContextVersion: 'v1',
+    inputSchema: { type: 'GROUP', fields: [
+      { key: 'name', label: 'Item name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
+      { key: 'category', label: 'Category', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [o('Appliance', 'APPLIANCE')] } },
+      { key: 'roomId', label: 'Room', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [o('Add a new room', 'NEW_ROOM'), { ...o('No room (whole home)', 'NONE'), notFor: { field: 'category', values: ['APPLIANCE'], why: 'Needs a room.' } }] } },
+      { key: 'newRoomType', label: 'New room type', required: true, when, inputSchema: { type: 'SINGLE_SELECT', options: [o('Kitchen', 'KITCHEN'), o('Office', 'OFFICE')] } },
+      { key: 'newRoomName', label: 'New room name', required: false, when, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
+    ] },
+    currentAnswer: { name: 'Fridge', category: 'APPLIANCE', roomId: null, newRoomType: null, newRoomName: null },
+  })!;
+  await render(<CaptureCard form={form} onAct={onAct} onCheckAgain={jest.fn()} />);
+  expect(screen.queryByText('New room type *')).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'No room (whole home)' })).toBeNull();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Add a new room' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Kitchen' }));
+  if (form.kind !== 'fields') throw new Error('expected fields');
+  await fireEvent.press(screen.getByRole('button', { name: saveLabelOf(form.request) }));
+  expect(onAct.mock.calls[0][1].answer).toMatchObject({ name: 'Fridge', category: 'APPLIANCE', roomId: 'NEW_ROOM', newRoomType: 'KITCHEN' });
+});

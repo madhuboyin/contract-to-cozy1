@@ -1,7 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
-import { isItemDateField, isItemDateText, itemDatePatch, itemDateText } from '../support/itemDates';
+import { isItemDateField, isItemDateText, itemDatePatch, itemDateWords, itemDateText } from '../support/itemDates';
 import { findRoomNameClash } from '../../inventoryRoomRules';
 import { PROPERTY_AREA_CAPTURE_FEATURE, PROPERTY_AREA_CAPTURE_OPERATION } from '../../../modules/propertyContext/catalog/featureRequirementRegistry';
 import { getFactDefinition } from '../../../modules/propertyContext/catalog/factCatalog';
@@ -26,6 +26,7 @@ import { markRiskPremiumOptimizerStale } from '../../riskPremiumOptimizer.servic
 import { humanDate } from '../askFormatting';
 import { AreaCaptureAnswerSchema, areaCaptureError, areaCaptureStateFrom, areaEffectiveSkip } from '../handlers/propertySummary.handler';
 import { areaCaptureProgress, otherAreasWithAskableFacts, areaFormTitle, areaLabel, areaEditBlock, areaProgressBlock, asInputJson, captureEventResult, ensurePropertyAccess, HOME_EVENT_CORRECTION_FIELDS, HOME_EVENT_LINK_FIELDS, HOME_EVENT_VISIBILITY_LABELS, HomeEventCorrectionInputSchema, HomeEventVisibilityInputSchema, HouseholdInvitationInputSchema, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, InvitableHouseholdRole, invitationRoleCopy, mapPersistedExecution, preservedExecutionHistory, propertySummary, RoomCreateInputSchema, RoomRenameInputSchema, WarrantyUpdateInputSchema, HomeEventUpdateInputSchema } from '../askHandlerSupport';
+import { INVENTORY_NEW_ROOM_VALUE } from '../support/commandInputs';
 import { homeEventContextVersion, homeEventCorrectionBlocker, homeEventCorrectionConfirmation, homeEventCorrectionValueError, homeEventFieldCurrent, homeEventFieldPatch, homeEventLinkOptions, homeEventsServiceForCapture, homeEventVisibilityBlocker, homeEventVisibilityConfirmation, householdService, householdWorkflowVersion, ROOM_CORRECTION_FIELDS, roomContextVersion, roomCorrectionNormalized, roomCorrectionValueError, roomFieldCurrent, roomFieldDisplay, roomRenameConfirmation, roomTypeLabel, warrantyContextVersion } from '../handlers/homeRecordWrites.handler';
 import { warrantyExpiryReminderCandidates } from '../handlers/warranties.handler';
 import { homeEventFollowUpCandidates } from '../handlers/homeRecordWrites.handler';
@@ -744,6 +745,8 @@ async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promis
     where: { propertyId, name: input.name, category: input.category, createdAt: { gte: execution.createdAt } },
     select: { id: true },
   });
+  // Written with the item, so neither is left without the other.
+  const newRoom = input.roomId === INVENTORY_NEW_ROOM_VALUE && input.newRoomType && input.newRoomName ? { type: input.newRoomType, name: input.newRoomName } : null;
   let itemId: string;
   let alreadyAdded = false;
   if (earlier) {
@@ -755,9 +758,10 @@ async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promis
     try {
       const created = await inventoryService.createItem(propertyId, {
         name: input.name, category: input.category,
-        roomId: input.roomId === INVENTORY_NO_ROOM_VALUE ? null : input.roomId,
+        roomId: input.roomId === INVENTORY_NO_ROOM_VALUE || newRoom ? null : input.roomId,
+        ...(newRoom ? { newRoom } : {}),
         brand: input.brand, model: input.model, condition: input.condition,
-        serialNo: input.serialNo, ...(input.purchasedOn ? itemDatePatch('purchasedOn', input.purchasedOn) : { purchasedOn: null }), lastServicedOn: input.lastServicedOn,
+        serialNo: input.serialNo, ...(input.purchasedOn ? itemDatePatch('purchasedOn', input.purchasedOn) : { purchasedOn: null }), ...(input.installedOn ? itemDatePatch('installedOn', input.installedOn) : {}), lastServicedOn: input.lastServicedOn,
         purchaseCostCents: input.purchaseCostUsd === null ? null : Math.round(input.purchaseCostUsd * 100),
         replacementCostCents: input.replacementCostUsd === null ? null : Math.round(input.replacementCostUsd * 100),
         notes: input.notes,
@@ -772,13 +776,13 @@ async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promis
     await markRiskPremiumOptimizerStale(propertyId);
     await markDoNothingRunsStale(propertyId);
   }
-  const createdRoomName = input.roomId === INVENTORY_NO_ROOM_VALUE ? null : rooms.find((room) => room.id === input.roomId)?.name ?? null;
+  const createdRoomName = newRoom ? newRoom.name : input.roomId === INVENTORY_NO_ROOM_VALUE ? null : rooms.find((room) => room.id === input.roomId)?.name ?? null;
   const result: AskOperationResult = {
     status: 'COMPLETED', reasonCode: 'INVENTORY_ITEM_CREATED',
     blocks: [{
-      type: 'WORKFLOW_PROGRESS', id: `inventory-created-${itemId}`, title: alreadyAdded ? 'Item already added' : 'Item added', status: 'COMPLETED',
-      description: 'The item and the details you supplied are now part of your home record.',
-      details: [{ label: 'Item name', value: input.name }, { label: 'Category', value: inventoryCategoryLabel(input.category) }, { label: 'Room', value: input.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole-home)' : rooms.find((room) => room.id === input.roomId)?.name ?? 'Recorded room' }, ...(input.brand ? [{ label: 'Brand', value: input.brand }] : []), ...(input.model ? [{ label: 'Model', value: input.model }] : []), ...(input.condition !== 'UNKNOWN' ? [{ label: 'Condition', value: input.condition }] : []), ...(input.serialNo ? [{ label: 'Serial number', value: input.serialNo }] : []), ...(input.purchasedOn ? [{ label: 'Purchase date', value: input.purchasedOn }] : []), ...(input.lastServicedOn ? [{ label: 'Last serviced', value: input.lastServicedOn }] : []), ...(input.purchaseCostUsd !== null ? [{ label: 'Purchase cost', value: `$${input.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []), ...(input.replacementCostUsd !== null ? [{ label: 'Replacement cost', value: `$${input.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []), ...(input.notes ? [{ label: 'Notes', value: input.notes }] : [])],
+      type: 'WORKFLOW_PROGRESS', id: `inventory-created-${itemId}`, title: alreadyAdded ? 'Item already added' : newRoom ? 'Room and item added' : 'Item added', status: 'COMPLETED',
+      description: newRoom ? `${newRoom.name} and this item are now part of your home record.` : 'The item and the details you supplied are now part of your home record.',
+      details: [{ label: 'Item name', value: input.name }, { label: 'Category', value: inventoryCategoryLabel(input.category) }, { label: 'Room', value: input.roomId === INVENTORY_NO_ROOM_VALUE ? 'No room (whole-home)' : createdRoomName ?? 'Recorded room' }, ...(input.brand ? [{ label: 'Brand', value: input.brand }] : []), ...(input.model ? [{ label: 'Model', value: input.model }] : []), ...(input.condition !== 'UNKNOWN' ? [{ label: 'Condition', value: input.condition }] : []), ...(input.serialNo ? [{ label: 'Serial number', value: input.serialNo }] : []), ...(input.purchasedOn ? [{ label: 'Purchase date', value: itemDateWords(input.purchasedOn) }] : []), ...(input.installedOn ? [{ label: 'Installation date', value: itemDateWords(input.installedOn) }] : []), ...(input.lastServicedOn ? [{ label: 'Last serviced', value: input.lastServicedOn }] : []), ...(input.purchaseCostUsd !== null ? [{ label: 'Purchase cost', value: `$${input.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []), ...(input.replacementCostUsd !== null ? [{ label: 'Replacement cost', value: `$${input.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []), ...(input.notes ? [{ label: 'Notes', value: input.notes }] : [])],
       actions: [inventoryViewItemAction(input.name), createdRoomName ? inventoryAddAnotherToRoomAction(createdRoomName) : { ...inventoryAddItemAction(), label: 'Add another item', style: 'SECONDARY' as const }],
     }],
     // The item the homeowner just created is the exact target of the next details to add; typed candidates name it, so a chip can never

@@ -22,8 +22,8 @@ export interface EventAddOptions {
 /** The property's own rooms and visible inventory items, as the live choices for the two link fields (capped like every inline picker). */
 export async function loadEventAddOptions(propertyId: string): Promise<EventAddOptions> {
   const [rooms, items] = await Promise.all([
-    prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 50, select: { id: true, name: true } }),
-    prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, orderBy: { name: 'asc' }, take: 50, select: { id: true, name: true, roomId: true } }),
+    prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } }),
+    prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, orderBy: { name: 'asc' }, select: { id: true, name: true, roomId: true } }),
   ]);
   return { rooms, items };
 }

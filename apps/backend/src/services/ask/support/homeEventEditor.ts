@@ -63,8 +63,8 @@ const dateHelp = (precision: string): string | undefined => precision === 'MONTH
 /** Live, property-scoped options for the two link fields, always including what the event currently links to. */
 async function linkOptions(propertyId: string, row: HomeEventEditorRow) {
   const [rooms, items] = await Promise.all([
-    prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 50, select: { id: true, name: true } }),
-    prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, orderBy: { name: 'asc' }, take: 50, select: { id: true, name: true } }),
+    prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } }),
+    prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
   const withCurrent = async <T extends { id: string; name: string }>(list: T[], id: string | null, load: () => Promise<{ id: string; name: string } | null>) => {
     if (!id || list.some((entry) => entry.id === id)) return list;

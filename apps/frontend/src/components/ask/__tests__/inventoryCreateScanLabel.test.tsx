@@ -45,3 +45,19 @@ it('shows no scan button where scanning is not available', () => {
   expect(screen.queryByRole('button', { name: 'Scan the label instead' })).toBeNull();
   expect(screen.getByText(/Enter the name, category, and room — you’ll review before saving\./)).toBeInTheDocument();
 });
+
+it('shows the new room beside the room choice, and does not carry it into a scan as a recorded room', () => {
+  const onScanLabel = jest.fn();
+  const request = addItemRequest({ roomId: 'NEW_ROOM' }) as unknown as { inputSchema: { fields: unknown[] } };
+  const when = { fieldKey: 'roomId', operator: 'EQUALS', value: 'NEW_ROOM' };
+  request.inputSchema.fields.push(
+    { key: 'newRoomType', label: 'New room type', required: true, when, inputSchema: { type: 'SINGLE_SELECT', options: [{ label: 'Kitchen', value: 'KITCHEN' }] } },
+    { key: 'newRoomName', label: 'New room name', required: false, when, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
+    { key: 'brand', label: 'Brand', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
+  );
+  render(<InlineCaptureCard executionId="add-4" request={request as unknown as AskCaptureRequest} onCompleted={jest.fn()} onScanLabel={onScanLabel} />);
+  expect(screen.getByText(/New room type/)).toBeInTheDocument();
+  expect(screen.getByText(/New room name/).closest('details')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the label instead' }));
+  expect(onScanLabel).toHaveBeenCalledWith(expect.any(HTMLButtonElement), { roomId: null, name: null });
+});

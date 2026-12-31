@@ -128,8 +128,8 @@ const storedOrAnsweredDate = z.union([
   z.object({ precision: z.literal('EXACT_DATE'), value: dayString }).strict().transform((value) => value.value),
 ]).nullish().transform((value) => value ?? null);
 
-/** A purchase date at the precision it is known: a plain day, or the editor's text (`MONTH|2021-05`) for anything wider. */
-const purchaseDate = z.union([
+/** A purchase or install date at the precision it is known: a plain day, or the editor's text (`MONTH|2021-05`) for anything wider. */
+const knownItemDate = z.union([
   dayString,
   z.string().refine((text) => isItemDateText(text) && itemDateError(text) === null, { message: 'Enter a valid date.' }),
   z.object({ precision: z.enum(['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE', 'UNKNOWN']), value: z.string().max(10).optional(), rangeEnd: z.string().max(10).optional() }).strict()
@@ -138,20 +138,34 @@ const purchaseDate = z.union([
     .transform((text) => (text.startsWith('EXACT_DATE|') ? text.slice('EXACT_DATE|'.length) : text)),
 ]).nullish().transform((value) => value || null);
 
+/** The add-item form's own room choice: a room that is made together with the item, only when both are confirmed. */
+export const INVENTORY_NEW_ROOM_VALUE = 'NEW_ROOM';
+/** What a room of this type is called when nobody named it. */
+export const roomNameFromType = (type: string): string => type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, ' ');
+
 export const InventoryCreateInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.enum(INVENTORY_CATEGORY_VALUES),
   roomId: z.string().min(1).max(64),
+  newRoomType: z.enum(ROOM_TYPE_VALUES).nullish(),
+  newRoomName: optionalShortText(80),
   brand: optionalShortText(80),
   model: optionalShortText(80),
   condition: z.nativeEnum(InventoryItemCondition).nullish().transform((value) => value ?? InventoryItemCondition.UNKNOWN),
   serialNo: optionalShortText(160),
-  purchasedOn: purchaseDate,
+  purchasedOn: knownItemDate,
+  installedOn: knownItemDate,
   lastServicedOn: storedOrAnsweredDate,
   purchaseCostUsd: z.number().min(0).max(10_000_000).nullish().transform((value) => value ?? null),
   replacementCostUsd: z.number().min(0).max(10_000_000).nullish().transform((value) => value ?? null),
   notes: optionalShortText(2000),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (value.roomId === INVENTORY_NEW_ROOM_VALUE && !value.newRoomType) context.addIssue({ code: z.ZodIssueCode.custom, path: ['newRoomType'], message: 'Choose what kind of room it is.' });
+}).transform((value) => {
+  // Details typed for a new room and then left for a recorded one are not kept.
+  const newRoomType = value.roomId === INVENTORY_NEW_ROOM_VALUE ? value.newRoomType ?? null : null;
+  return { ...value, newRoomType, newRoomName: newRoomType ? value.newRoomName?.replace(/\s+/g, ' ') ?? roomNameFromType(newRoomType) : null };
+});
 
 export const HouseholdInvitationInputSchema = z.object({
   email: z.string().trim().email().transform((value) => value.toLowerCase()),
@@ -200,7 +214,7 @@ export const RoomCreateAnswerSchema = z.preprocess((answer) => {
   const { type, name, floorLevel, ...rest } = answer as Record<string, unknown>;
   const blank = name === undefined || name === null || (typeof name === 'string' && !name.trim());
   return {
-    ...rest, type, name: blank && typeof type === 'string' ? type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, ' ') : name,
+    ...rest, type, name: blank && typeof type === 'string' ? roomNameFromType(type) : name,
     floorLevel: floorLevel === '' ? null : typeof floorLevel === 'string' && /^-?\d{1,2}$/.test(floorLevel) ? Number(floorLevel) : floorLevel,
   };
 }, RoomCreateInputSchema);

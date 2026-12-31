@@ -258,6 +258,16 @@ export class InventoryService {
     }
   }
 
+  /** A new room inside another write's transaction. Its name was checked first; the unique index settles a race. */
+  private async createRoomWith(tx: Prisma.TransactionClient, propertyId: string, room: { type: any; name: string }) {
+    try {
+      return await tx.inventoryRoom.create({ data: { propertyId, type: room.type, name: room.name }, select: { id: true } });
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new APIError(`A room named "${room.name}" already exists in this home.`, 409, 'ROOM_ALREADY_EXISTS');
+      throw e;
+    }
+  }
+
   async updateRoom(propertyId: string, roomId: string, patch: any) {
     const room = await prisma.inventoryRoom.findFirst({
       where: { id: roomId, propertyId },
@@ -389,12 +399,17 @@ export class InventoryService {
     if (String(data.category) === 'APPLIANCE' && isWaterHeaterInventoryName(data.name)) {
       throw new APIError('Water heaters are plumbing systems. Choose the PLUMBING category.', 400, 'WATER_HEATER_CATEGORY_MISMATCH');
     }
-    if (ROOM_REQUIRED_CATEGORIES.has(String(data.category)) && !data.roomId) {
+    // A room made together with this item: { type, name }. Both are written, or neither.
+    const newRoom: { type: any; name: string } | null = data.newRoom ? { type: data.newRoom.type, name: normalizeRoomName(String(data.newRoom.name)) } : null;
+    if (ROOM_REQUIRED_CATEGORIES.has(String(data.category)) && !data.roomId && !newRoom) {
       throw new APIError(
         'Choose a room for appliances and belongings. Whole-home systems do not require a room.',
         400,
         'ROOM_REQUIRED',
       );
+    }
+    if (newRoom && await findRoomNameClash(propertyId, newRoom.name)) {
+      throw new APIError(`A room named "${newRoom.name}" already exists in this home.`, 409, 'ROOM_ALREADY_EXISTS');
     }
     await this.assertRoomBelongs(propertyId, data.roomId);
     await this.assertWarrantyBelongs(propertyId, data.itemWarrantyId);
@@ -438,6 +453,7 @@ export class InventoryService {
     const changedAt = new Date();
     const sourceRevision = `created:${crypto.randomUUID()}`;
     const created = await prisma.$transaction(async (tx) => {
+      const roomId = newRoom ? (await this.createRoomWith(tx, propertyId, newRoom)).id : data.roomId || null;
       const item = await tx.inventoryItem.create({
         data: {
           propertyId,
@@ -447,7 +463,7 @@ export class InventoryService {
           isVerified: true,
           verificationSource: 'USER_REPORTED',
 
-          roomId: data.roomId || null,
+          roomId,
           insurancePolicyId: data.insurancePolicyId || null,
           assetType: data.assetType || null,
           efficiencyRating: data.efficiencyRating || null,
@@ -466,6 +482,8 @@ export class InventoryService {
           currency: data.currency || 'USD',
 
           installedOn: data.installedOn ? new Date(data.installedOn) : null,
+          installedOnPrecision: data.installedOnPrecision ?? null,
+          installedOnRangeEnd: data.installedOnRangeEnd ?? null,
           purchasedOn: data.purchasedOn ? new Date(data.purchasedOn) : null,
           purchasedOnPrecision: data.purchasedOnPrecision ?? null,
           purchasedOnRangeEnd: data.purchasedOnRangeEnd ?? null,
