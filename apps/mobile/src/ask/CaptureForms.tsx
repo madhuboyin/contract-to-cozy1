@@ -385,7 +385,7 @@ function Consent({ request, value, onChange, theme, disabled }: {
 }
 
 /** The optional fields that can wait, behind one line that says what they are. */
-function More({ fields, open, onToggle, theme, children }: { fields: Array<{ label: string }>; open: boolean; onToggle(): void; theme: Theme; children: ReactNode }) {
+export function More({ fields, open, onToggle, theme, children }: { fields: Array<{ label: string }>; open: boolean; onToggle(): void; theme: Theme; children: ReactNode }) {
   if (!fields.length) return null;
   return (
     <>

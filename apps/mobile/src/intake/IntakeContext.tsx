@@ -7,3 +7,6 @@ export const IntakeContext = createContext<((kind?: IntakeKind) => void) | null>
 export const WalkContext = createContext<((roomId?: string) => void) | null>(null);
 export const useOpenWalk = () => useContext(WalkContext);
 export const useOpenIntake = () => useContext(IntakeContext);
+/** Opens the list of homes someone might buy. Absent (null) where it is not mounted. */
+export const ConsideredContext = createContext<(() => void) | null>(null);
+export const useOpenConsidered = () => useContext(ConsideredContext);

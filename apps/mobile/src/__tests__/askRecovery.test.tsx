@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { review } from './fixtures/intake';
 
 const mockStore = new Map<string, string>();
+jest.mock('../ask/ConsideredHomes', () => ({ ConsideredHomes: () => null }));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (k: string) => mockStore.get(k) ?? null,
   setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); },

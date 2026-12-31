@@ -6,7 +6,7 @@ import { dueWord } from '../due';
 import { CALL_911_HINT, call911 } from '../../ui/call911';
 import { DocumentDetailCard } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
-import { useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
+import { useOpenConsidered, useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
 import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
 } from '../journeys';
@@ -16,6 +16,7 @@ import { haptics } from '../../ui/haptics';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { Btn, PickRow } from '../Interactions';
 import { HowToSteps } from '../HowToSteps';
+import { mentionsHomes } from '../buyerHomes';
 import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
 import { RoomContents, ScanSuggestions } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
@@ -260,9 +261,17 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
           <Text style={[styles.body, { color: theme.text }]}>{bullet.body}</Text>
         </View>
       ))}
+      <OpenConsidered said={block.body} />
       <Actions actions={block.actions} raised={panel} {...props} />
     </View>
   );
+}
+
+/** An answer that says where to add the homes someone might buy also opens it. */
+function OpenConsidered({ said }: { said: string }) {
+  const theme = useTheme();
+  const open = useOpenConsidered();
+  return open && mentionsHomes(said) ? <Btn theme={theme} kind="primary" label="Homes I’m considering" hint="Add a home, or change one" onPress={open} /> : null;
 }
 
 const KIND_ICON: Record<string, IconName> = {
@@ -922,6 +931,7 @@ export function EmptyStateBlock({ block, ...props }: { block: Block<'EMPTY_STATE
       <IconTile name={iconFor(block.title, 'home')} size={54} />
       <Heading theme={theme}>{block.title}</Heading>
       <Text style={[styles.body, { color: theme.muted }]}>{block.body}</Text>
+      <OpenConsidered said={block.body} />
       <Actions actions={block.actions} {...props} />
     </Card>
   );

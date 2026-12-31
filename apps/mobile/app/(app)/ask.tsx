@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Composer } from '../../src/ask/Composer';
+import { ConsideredHomes } from '../../src/ask/ConsideredHomes';
 import { FrontPorch } from '../../src/ask/FrontPorch';
 import { QuickMarks, useQuickAction } from '../../src/ask/quickAction';
 import { QuickToast } from '../../src/ask/QuickToast';
@@ -13,7 +14,7 @@ import { UploadHomeContext } from '../../src/ask/UploadHome';
 import { ReadInPlaceContext } from '../../src/ask/journeys';
 import { useConversation } from '../../src/ask/useConversation';
 import { useAuth } from '../../src/auth/AuthProvider';
-import { IntakeContext, WalkContext } from '../../src/intake/IntakeContext';
+import { ConsideredContext, IntakeContext, WalkContext } from '../../src/intake/IntakeContext';
 import { IntakeSheet } from '../../src/intake/IntakeSheet';
 import { useLabelWalk, WalkSheet } from '../../src/intake/WalkSheet';
 import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
@@ -68,6 +69,7 @@ export default function Ask() {
   const [intake, setIntake] = useState<IntakeKind | null | undefined>(undefined);
   // The walk-around label scan: undefined when closed; the room it was opened from, or null.
   const [walkIn, setWalkIn] = useState<string | null | undefined>(undefined);
+  const [considered, setConsidered] = useState(false);
   const labels = useLabelWalk(homes.selected?.id ?? null, accountId);
   // The kept file a recovery notice reopens, and the operation that notice is about.
   const [resume, setResume] = useState<{ recordId: string; operationId: string } | null>(null);
@@ -101,6 +103,7 @@ export default function Ask() {
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
           <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
           <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
+          <ConsideredContext.Provider value={() => setConsidered(true)}>
           {porch ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} state={home.state} insets={covered}
               onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} onUnder={setUnder} />
@@ -117,6 +120,7 @@ export default function Ask() {
             held={recovery.held}
             focusId={destination.focus}
           />}
+          </ConsideredContext.Provider>
           </WalkContext.Provider>
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
@@ -170,6 +174,7 @@ export default function Ask() {
           onAttach={file => void conversation.attach(file)}
           onAddToHome={() => setIntake(null)}
           onScanLabels={() => setWalkIn(null)}
+          onConsidered={() => setConsidered(true)}
           labelsWaiting={labels.state.items.filter(i => i.stage !== 'added').length}
           uploading={conversation.uploading}
           attached={conversation.attached}
@@ -197,6 +202,7 @@ export default function Ask() {
         onAsk={question => void send(question)}
       />
       <WalkSheet open={walkIn !== undefined} propertyId={home.id} startIn={walkIn ?? null} walk={labels.walk} state={labels.state} onClose={() => setWalkIn(undefined)} onAsk={question => void send(question)} />
+      <ConsideredHomes key={accountId} open={considered} accountId={accountId} online={online} onClose={() => setConsidered(false)} onAsk={question => void send(question)} />
       <SessionDrawer
         visible={drawer}
         propertyId={home.id}

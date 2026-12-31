@@ -23,6 +23,7 @@ let mockBlur: (() => void) | undefined;
 jest.mock('expo-router', () => ({ router: { push() {} }, Redirect: () => null, useFocusEffect: (e: () => () => void) => { mockBlur = e(); } }));
 jest.mock('expo-speech-recognition', () => ({ ExpoSpeechRecognitionModule: { requestPermissionsAsync: async () => ({ granted: true }), isRecognitionAvailable: () => true, start() {}, stop() {}, abort: () => mockVoice.abort(),
   addListener: (name: string, l: (e: unknown) => void) => { if (name === 'result') mockVoice.hear = l; return { remove() {} }; } } }));
+jest.mock('../ask/ConsideredHomes', () => ({ ConsideredHomes: () => null }));
 jest.mock('../intake/IntakeSheet', () => ({ IntakeSheet: () => null }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'u1', firstName: 'Sam', lastName: 'Lee' } }) }));
 type Home = { id: string; name: string };

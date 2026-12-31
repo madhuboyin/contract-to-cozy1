@@ -41,7 +41,7 @@ test('no homes: an honest empty state that assumes nothing, with a next question
     assert.equal(validateAskAnswerTrust({ question: 'show my candidate homes', operationId: 'CANDIDATE_HOMES_REVIEW', result: verified, propertyId: null }).result.blocks[0].actions.length, 1, 'the button survives the allowlist');
     assert.match(result.blocks[0].body, /Nothing is assumed/);
     assert.match(result.blocks[0].body, /Homes I’m considering/, 'it says where to add a home');
-    assert.match(result.blocks[0].body, /On the website/, 'the app has no such button, so the answer says where it is');
+    assert.match(result.blocks[0].body, /\+ menu beside the message box/, 'the same place in the app and on the website');
     assert.deepEqual(calls, [['u1', 'ACTIVE']], 'read for this person, active homes only');
   });
 });

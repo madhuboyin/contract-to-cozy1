@@ -901,3 +901,9 @@ Not yet seen on a phone.
 - `HowToSteps.tsx` shows a task's `howTo` in its sheet and in an item card's "To do". Older servers do not send it and nothing shows.
 - The text is the authored general-guidance catalog, whose safety and editorial reviews are still pending; the app says "General guidance", never "reviewed".
 - Not checked on a phone.
+
+### Homes I'm considering (2026-12-30, FRD 1.654)
+
+- `ConsideredHomes.tsx` (list and form in one `FormSheet`) and `buyerHomes.ts` (the website's form rules). Opened through `ConsideredContext` and the + menu.
+- This replaces the 1.652 note that a home can only be added on the website. Removing one, scenarios, choosing what to compare and "Under contract?" are still website only.
+- Not checked on a phone.

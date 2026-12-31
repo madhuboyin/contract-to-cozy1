@@ -1,3 +1,4 @@
+import type { ConsideredHome, HomeBody } from '../ask/buyerHomes';
 import type { Http } from './http';
 import type { UploadForm } from './multipart';
 import type { EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
@@ -189,6 +190,10 @@ export function createEndpoints(http: Http) {
         })).data,
     },
     ask: {
+      /** The homes someone might buy (askCandidates.controller): their own list, tied to no home record. */
+      consideredHomes: async (signal?: AbortSignal) => (await get<{ candidates: ConsideredHome[] }>('/api/ask/candidates', signal)).candidates,
+      addConsideredHome: async (body: HomeBody) => (await http.request<ConsideredHome>('/api/ask/candidates', { method: 'POST', body })).data,
+      changeConsideredHome: async (id: string, body: HomeBody) => (await http.request<ConsideredHome>(`/api/ask/candidates/${enc(id)}`, { method: 'PATCH', body })).data,
       /** Marks it read and says what it is about now, after checking current access. */
       openNotification: async (notificationId: string) =>
         (await http.request<AskNotificationOpenResult>(`/api/ask/notifications/${enc(notificationId)}/open`, { method: 'POST' })).data,
