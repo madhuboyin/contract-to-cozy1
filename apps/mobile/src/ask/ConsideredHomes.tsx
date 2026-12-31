@@ -6,7 +6,7 @@ import { api } from '../services';
 import { didNotLoad, LoadFailed } from '../ui/controls';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
-import { useJump } from '../ui/jumpTo';
+import { TypingContext, useJump } from '../ui/jumpTo';
 import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, useTheme } from '../ui/theme';
@@ -42,7 +42,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
   const alive = useRef(true);
   const asking = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; if (asking.current) clearTimeout(asking.current); }; }, []);
-  const { page, fieldRef, jumpTo } = useJump();
+  const { page, fieldRef, inputRef, jumpTo } = useJump();
 
   const original = useMemo(() => homeValues(editing ?? null), [editing]);
   const read = readHome(values);
@@ -75,7 +75,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
     if (running.current || editing === undefined) return;
     setAttempted(true);
     const wrong = HOME_FIELDS.find(f => read.problems[f.key]);
-    if (wrong) { if (waits(wrong)) setMore(true); return jumpTo(wrong.key); }
+    if (wrong) { if (waits(wrong)) setMore(true); return jumpTo(wrong.key, read.problems[wrong.key]); }
     const body = editing ? homeChanges(editing, read.body) : read.body;
     if (editing && !Object.keys(body).length) return back(null);
     if (!online) return setProblem('You’re offline. What you entered is kept here; save it once you’re connected.');
@@ -101,11 +101,11 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
   const draw = (field: HomeField, first: boolean) => {
     const value = values[field.key] ?? '';
     return (
-      <TextRow key={field.key} first={first} theme={theme} view={fieldRef(field.key)} short={field.label.length <= NAME_FITS} label={field.label} value={value} disabled={busy || !!unsure}
+      <TypingContext.Provider key={field.key} value={inputRef(field.key)}><TextRow first={first} theme={theme} view={fieldRef(field.key)} short={field.label.length <= NAME_FITS} label={field.label} value={value} disabled={busy || !!unsure}
         name={<RowName theme={theme} label={field.label} required={field.required} changed={!!editing && value.trim() !== original[field.key]} />}
         note={field.note} problem={attempted ? read.problems[field.key] : null} multiline={field.key === 'notes'} maxLength={field.key === 'notes' ? 2000 : field.key === 'label' ? 120 : 300}
         keyboard={field.kind === 'text' ? 'default' : field.kind === 'whole' ? 'number-pad' : 'decimal-pad'} placeholder={field.required ? 'Required' : 'Optional'}
-        onChange={text => setValues(v => ({ ...v, [field.key]: text }))} />
+        onChange={text => setValues(v => ({ ...v, [field.key]: text }))} /></TypingContext.Provider>
     );
   };
   const lay = (fields: HomeField[]) => <FormCard theme={theme}>{fields.map((f, i) => draw(f, i === 0))}</FormCard>;

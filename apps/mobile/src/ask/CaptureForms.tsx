@@ -4,7 +4,7 @@ import { Alert, Linking, Pressable, StyleSheet, Switch, Text, useWindowDimension
 import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
-import { useJump, type FieldView, type FormPage } from '../ui/jumpTo';
+import { TypingContext, useJump, type FieldView, type FormPage } from '../ui/jumpTo';
 import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
@@ -448,7 +448,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [consent, setConsent] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [uploading, setUploading] = useState(0);
-  const { page, fieldRef, jumpTo } = useJump();
+  const { page, fieldRef, inputRef, jumpTo } = useJump();
   const twoAcross = useTwoAcross();
   const [more, setMore] = useState(false);
   const area = request.captureKey === AREA_FORM;
@@ -475,7 +475,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
     if (missing) {
       const first = ordered.find(f => problems[f.key])?.key;
       if (first && away.has(first)) setMore(true);
-      return jumpTo(first);
+      return jumpTo(first, first && problems[first]);
     }
     if (consentNeeded && !consent) return;
     if (nothing) return;
@@ -491,9 +491,9 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const blankIsFine = !!sheet && (area || request.captureKey === 'INVENTORY_ITEM_COMPLETE_DETAILS');
   const control = (field: CaptureField, place: { first?: boolean; compact?: boolean; listed?: boolean } = {}) => {
     const { compact } = place;
-    return <FieldControl key={field.key} card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
+    return <TypingContext.Provider key={field.key} value={inputRef(field.key)}><FieldControl card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
       problem={shownProblem(field.key)} stepper={!!live} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
-      values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />;
+      values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} /></TypingContext.Provider>;
   };
   const lay = (list: CaptureField[]) => {
     const laid = choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure && !blankIsFine).flatMap((run, i) => {
@@ -578,7 +578,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const [values, setValues] = useState<Record<string, string>>(form.initial);
   const [attempted, setAttempted] = useState(false);
   const [consent, setConsent] = useState(false);
-  const { page, fieldRef, jumpTo } = useJump();
+  const { page, fieldRef, inputRef, jumpTo } = useJump();
   const twoAcross = useTwoAcross();
   const state = useMemo(() => editorState(form, values), [form, values]);
   const away = useMemo(() => editorTucked(editor, form.initial), [editor, form.initial]);
@@ -598,7 +598,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
     setAttempted(true);
     if (busy || !dirty || blockers > 0 || (consentNeeded && !consent)) {
       const first = inOrder.find(f => state.problems[f.key]);
-      if (first) { if (away.has(first.key)) setMore(true); jumpTo(first.key); }
+      if (first) { if (away.has(first.key)) setMore(true); jumpTo(first.key, state.problems[first.key]); }
       return;
     }
     onAct('captures', captureBody(request, editorAnswer(form, state.normalized), consentNeeded ? consent : undefined));
@@ -624,8 +624,8 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         </View>
       </FormRow>
     );
-    return <EditorRow key={f.key} field={f} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
-      changed={!state.adding && state.changed.has(f.key)} onChange={v => setValues(c => ({ ...c, [f.key]: v }))} />;
+    return <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
+      changed={!state.adding && state.changed.has(f.key)} onChange={v => setValues(c => ({ ...c, [f.key]: v }))} /></TypingContext.Provider>;
   };
   const lay = (list: EditorField[]) => (list.length ? (
     <FormCard theme={theme}>

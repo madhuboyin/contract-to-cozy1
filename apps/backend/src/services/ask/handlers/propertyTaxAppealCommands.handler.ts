@@ -137,7 +137,7 @@ function formCapture(kind: AppealFormKind, contextVersion: string, entered: Appe
     requirementId: `property-tax-appeal-${kind.toLowerCase()}-inputs`, captureKey: APPEAL_FORM_CAPTURE_KEYS[kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: spec.title, question: spec.question, helpText: spec.helpText,
     inputSchema: { type: 'GROUP', fields: spec.fields } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this step; nothing is saved until you confirm',
+    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this step; nothing is saved until you confirm',
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

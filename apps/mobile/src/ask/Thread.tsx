@@ -173,7 +173,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
                     {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} {...shared} />
-                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} {...shared} onRetry={() => onRetry(turn.question)} />}
+                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} {...shared} retryable={answer.raw.correctionCapabilities?.retryResponse === true} onRetry={() => onRetry(turn.question)} />}
                   </Reveal>
                 ))}
                 {activeHome && answer.property?.id === activeHome && answer.blocks.some(b => b.id === 'image-observations') ? (

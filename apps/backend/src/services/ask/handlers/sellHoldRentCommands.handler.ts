@@ -86,7 +86,7 @@ function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; v
       ...EDITABLE_KEYS.map(numberField),
       { key: 'resetAll', label: 'Reset saved assumptions', helpText: 'Choose reset only when you want all seven inputs to return to model defaults.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Keep these assumptions', value: 'NO' }, { label: 'Reset all to model defaults', value: 'YES' }] } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: { ...seed, resetAll: entered?.resetAll ?? 'NO' }, allowNotSure: false, sensitivity: 'FINANCIAL',
+    currentAnswer: { ...seed, resetAll: entered?.resetAll ?? 'NO' }, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Saved only as Sell / Hold / Rent scenario assumptions after confirmation',
     confirmationText: 'I’m ready to review these planning assumptions. They won’t change my Home Record.', expectedContextVersion: contextVersion,
   };

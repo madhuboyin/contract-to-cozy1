@@ -59,7 +59,7 @@ function formCapture(kind: HoaFormKind, contextVersion: string, entered: HoaForm
       requirementId: 'hoa-association-inputs', captureKey: HOA_FORM_CAPTURE_KEYS.ASSOCIATION, classification: 'WORKFLOW_INPUT', state: canonicalAssociation ? 'KNOWN' : 'UNKNOWN',
       title: canonicalAssociation ? 'Update HOA details' : 'Set up HOA details', question: canonicalAssociation ? 'Change any HOA details in one place.' : 'Add the association, contact, and dues details you know.',
       helpText: 'You will review only what changed before anything is saved.', inputSchema: editorToGroupSchema(descriptor), currentAnswer: initial,
-      allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: null, confirmationText: null, expectedContextVersion: contextVersion, presentation: 'FORM',
+      allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: null, confirmationText: null, expectedContextVersion: contextVersion, presentation: 'FORM',
       editor: {
         recordLabel: descriptor.recordLabel, sections: descriptor.sections.map((section) => ({ ...section })),
         fields: descriptor.fields.map((field) => ({ ...field, options: field.options?.map((option) => ({ ...option })) })),
@@ -102,7 +102,7 @@ function formCapture(kind: HoaFormKind, contextVersion: string, entered: HoaForm
   return {
     requirementId: `hoa-${kind.toLowerCase().replace('_', '-')}-inputs`, captureKey: HOA_FORM_CAPTURE_KEYS[kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: spec.title, question: spec.question, helpText: spec.help, inputSchema: { type: 'GROUP', fields: spec.fields } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
+    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

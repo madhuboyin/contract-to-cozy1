@@ -45,7 +45,7 @@ function formCapture(contextVersion: string, entered: Record<string, unknown> = 
       area('livingAreaSqFt', 'Living area (sq ft)', 1_000_000), area('lotSizeSqFt', 'Lot size (sq ft)', 10_000_000),
       { key: 'condition', label: 'Condition', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 300 } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: entered, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
+    currentAnswer: entered, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

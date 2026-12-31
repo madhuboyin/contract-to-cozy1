@@ -76,7 +76,7 @@ function formCapture(kind: EvidenceKind, contextVersion: string, decisions: read
     question: 'What does the record say, and where can it be seen?',
     helpText: 'Enter only what the source shows. Saving it counts it as confirmed, and it replaces the evidence you saved earlier for this. Cozy does not read the link or the document and nothing is filed.',
     inputSchema: { type: 'GROUP', fields } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: Object.fromEntries(Object.entries(entered).filter(([, v]) => v !== null && v !== undefined && v !== '')), allowNotSure: false, sensitivity: 'FINANCIAL',
+    currentAnswer: Object.fromEntries(Object.entries(entered).filter(([, v]) => v !== null && v !== undefined && v !== '')), allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

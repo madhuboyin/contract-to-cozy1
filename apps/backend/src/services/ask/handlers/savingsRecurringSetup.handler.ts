@@ -96,7 +96,7 @@ function planCapture(category: SavingsRecurringCategory, contextVersion: string,
       ...(allowed.rateType ? [{ key: 'rateType', label: 'Rate type', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: SAVINGS_RATE_TYPES.map((value) => ({ label: value === 'FIXED' ? 'Fixed' : 'Variable', value })) } }] : []),
       ...(allowed.usageKwh ? [number('usageKwh', 'Monthly usage (kWh)', false, 'Optional.')] : []),
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this plan; nothing is saved until you confirm',
+    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this plan; nothing is saved until you confirm',
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

@@ -97,7 +97,7 @@ function decisionCapture(comparison: ComparisonRow, contextVersion: string, ente
         inputSchema: { type: 'SINGLE_SELECT', options: alternatives.map((option) => ({ label: `${option.label}${option.carrierName ? ` (${option.carrierName})` : ''}`, value: option.id })) } }] : []),
       { key: 'rationale', label: 'Why', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean(entered), allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Records your decision after confirmation', confirmationText: null,
+    currentAnswer: clean(entered), allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Records your decision after confirmation', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }
@@ -130,7 +130,7 @@ function quoteCapture(sources: Awaited<ReturnType<typeof quoteSources>>, context
       { key: 'sourcePage', label: 'Page of the document', required: false, inputSchema: { type: 'NUMBER', min: 1, max: 10_000 } },
       { key: 'checked', label: 'I checked these values against the document', required: false, inputSchema: { type: 'SINGLE_SELECT', options: [{ label: 'Yes, I checked them', value: 'YES' }, { label: 'Not yet', value: 'NO' }] } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Adds the option to the comparison after confirmation', confirmationText: null,
+    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Adds the option to the comparison after confirmation', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

@@ -71,7 +71,7 @@ async function itemRunVersion(propertyId: string, item: ItemRow): Promise<string
 function itemFormCapture(contextVersion: string, item: ItemRow, entered?: Record<string, unknown>): AskCaptureRequest {
   const number = (key: string, label: string, max: number, helpText?: string) => ({ key, label, required: false, ...(helpText ? { helpText } : {}), inputSchema: { type: 'NUMBER' as const, min: 0, max } });
   return {
-    requirementId: 'coverage-item-analysis-inputs', captureKey: COVERAGE_ITEM_ANALYSIS_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'coverage-item-analysis-inputs', captureKey: COVERAGE_ITEM_ANALYSIS_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: `Is coverage worth it for ${item.name}?`, about: captureAbout(item), question: 'What would the coverage cost, and how do you feel about surprise repairs?',
     helpText: 'Enter what you know; anything left blank comes from your home records. This compares costs and does not buy or change anything. You will review it before it runs.',
     inputSchema: { type: 'GROUP', fields: [

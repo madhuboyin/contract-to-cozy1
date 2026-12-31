@@ -110,7 +110,7 @@ function refinanceScenarioForm(contextVersion: string, seed: RefinanceScenarioCa
           { value: 'LOWER_TOTAL_COST', label: 'Reduce total interest and costs' },
         ] } },
       ] },
-      currentAnswer: seed, allowNotSure: false, sensitivity: 'FINANCIAL',
+      currentAnswer: seed, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'NOTHING',
       destinationLabel: 'Used only for this hypothetical comparison; your mortgage record stays unchanged', confirmationText: null,
       expectedContextVersion: contextVersion,
     }],
@@ -262,7 +262,7 @@ function lenderBriefForm(comparison: SavedComparison, supplied: Record<string, u
       ...REFINANCE_BRIEF_ACKNOWLEDGEMENTS.map(({ key, label }) => ({ key, label, required: true, inputSchema: { type: 'BOOLEAN' as const } })),
     ] } as AskCaptureRequest['inputSchema'],
     currentAnswer: Object.keys(supplied).length ? supplied : { figuresVerified: false, sameLoanRequestConfirmed: false, manualSharingUnderstood: false },
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Shown only in this conversation after you submit; nothing is sent or added to the refinance record', confirmationText: null, expectedContextVersion: version,
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'NOTHING', destinationLabel: 'Shown only in this conversation after you submit; nothing is sent or added to the refinance record', confirmationText: null, expectedContextVersion: version,
   };
   return { status: 'NEEDS_CONTEXT', reasonCode: 'REFINANCE_LENDER_BRIEF_INPUT_REQUIRED', contextVersion: version, parameters: { refinanceBriefLaunch: { comparisonId: comparison.id } },
     blocks: [{ type: 'SUMMARY', id: 'refinance-lender-brief-form', title: caution ?? 'Review before the brief is shown', body: caution ? 'Nothing has been shown.' : 'The brief carries only the lender you choose; competitor lender names are excluded.', tone: caution ? 'CAUTION' : 'DEFAULT', actions: [] }], captureRequests: [capture], suggestions: [] };
@@ -1021,7 +1021,7 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
         title: 'Complete mortgage details', question: 'Add only the current-loan details needed to compare refinancing options.',
         helpText: 'These values are stored in this home’s Financing Profile and are not sent to an LLM.',
         inputSchema: { type: 'GROUP', fields },
-        currentAnswer: {}, allowNotSure: false, sensitivity: 'FINANCIAL',
+        currentAnswer: {}, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'NOW',
         destinationLabel: 'Saved to this home’s Financing Profile',
         confirmationText: 'I confirm these mortgage details are accurate enough to save to this home’s Financing Profile.',
         expectedContextVersion: financialContext.contextVersion,

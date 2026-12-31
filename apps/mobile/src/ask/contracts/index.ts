@@ -1999,6 +1999,7 @@ type Shape246 = {
   "expectedContextVersion": string;
   "about"?: undefined | Shape241;
   "currentAnswer"?: unknown;
+  "saves"?: undefined | "NOW" | "NOTHING" | "AFTER_REVIEW";
   "fallbackHref"?: undefined | null | string;
   "presentation"?: undefined | "CONVERSATIONAL" | "FORM";
   "skippable"?: undefined | false | true;
@@ -2018,6 +2019,7 @@ type Shape247 = {
   "expectedContextVersion": string;
   "about"?: undefined | Shape241;
   "currentAnswer"?: unknown;
+  "saves"?: undefined | "NOW" | "NOTHING" | "AFTER_REVIEW";
   "destinationLabel"?: undefined | null | string;
   "fallbackHref"?: undefined | null | string;
   "confirmationText"?: undefined | null | string;

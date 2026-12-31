@@ -23,12 +23,13 @@ import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../R
 import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter } from '../instantFilters';
 import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
-import { offersCommand, reminderAt, reminderWords, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
+import { morningOf, offersCommand, reminderAt, reminderChoices, reminderWords, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
 import { RoomArt } from '../../ui/RoomArt';
 import { Sheet, useSheet } from '../../ui/Sheet';
 import { DoneMark } from '../../ui/DoneMark';
 import { Tap } from '../../ui/Tap';
+import { DateField } from '../../ui/DateField';
 import { HOLD_MS, HOLD_SPOKEN_MS, SNOOZE_TASK_MESSAGE, useQuickMark } from '../quickAction';
 import { isLate, rowDetails, sharedDetails } from '../rowDetails';
 import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
@@ -1186,10 +1187,10 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
   );
 }
 
-export function BlockView({ block, panel, counted, later, said, ...props }: { block: SupportedBlock; onRetry?: () => void; panel?: boolean; counted?: boolean; later?: boolean; said?: string[] } & BlockProps) {
+export function BlockView({ block, panel, counted, later, said, retryable, ...props }: { block: SupportedBlock; onRetry?: () => void; /** The question can be asked again (`correctionCapabilities.retryResponse`). */ retryable?: boolean; panel?: boolean; counted?: boolean; later?: boolean; said?: string[] } & BlockProps) {
   switch (block.type) {
-    // A saved answer this version can't draw: the server says when asking again would replace it ("Trying again creates…").
-    case 'SUMMARY': return block.id === 'ask-schema-fallback' && /\btrying again\b/i.test(block.body) ? <RetryCard {...props} />
+    // A saved answer this version can't draw. Whether asking again would replace it is the server's to say.
+    case 'SUMMARY': return block.id === 'ask-schema-fallback' && retryable ? <RetryCard {...props} />
       : <SummaryBlock block={block} panel={panel} counted={counted} later={later} {...props} />;
     case 'GROUPED_LIST': return <GroupedListBlock block={block} said={said} {...props} />;
     case 'EVIDENCE': return <EvidenceBlock block={block} {...props} />;
@@ -1660,10 +1661,10 @@ function useHomeActionCommands(propertyId: string, item: PriorityItem) {
     const leaving = AppState.addEventListener('change', next => { if (next === 'background') flush(); });
     return () => { alive.current = false; leaving.remove(); flush(); };
   }, []);
-  const run = async (command: HomeActionCommand) => {
+  const run = async (command: HomeActionCommand, when?: string) => {
     if (inFlight.current || pending.current || settled) return;
     if (command === 'ACKNOWLEDGE') return send(command);
-    const at = reminderAt(windowEnd);
+    const at = when ?? reminderAt(windowEnd);
     const mine = { timer: setTimeout(flush, HOLD_MS), send: () => void send(command, at) };
     pending.current = mine;
     setOutcome(null);
@@ -1675,6 +1676,9 @@ function useHomeActionCommands(propertyId: string, item: PriorityItem) {
   };
   return {
     controls: (item.presentation?.controls ?? []).filter(c => offersCommand(c.command, windowEnd)), run, disabled: saving || settled || held !== null, failed: outcome?.kind === 'failed',
+    windowEnd,
+    /** Being sent, or about to be: its review would be cut short by it. */
+    waiting: saving || held !== null,
     undo: held ? undo : null,
     /** Set aside, or gone: opening its review would only say it is no longer active. */
     away: outcome?.kind === 'reminder' || outcome?.kind === 'gone',
@@ -1704,23 +1708,38 @@ function PrioritySteps({ item, ask, commands, raised, before, ...props }: Priori
   const theme = useTheme();
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const disabled = commands.disabled || !!props.busy;
+  const reviewBusy = props.busy || commands.waiting;
+  const [choosing, setChoosing] = useState<HomeActionCommand | null>(null);
+  const times = choosing ? reminderChoices(commands.windowEnd) : null;
+  const remind = (at: string) => { const command = choosing; setChoosing(null); if (command) void commands.run(command, at); };
+  const step = (label: string, press: () => void, expanded?: boolean) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, ...(expanded === undefined ? {} : { expanded }) }} disabled={disabled} onPress={press}
+      style={({ pressed }) => [styles.action, styles.compact, { backgroundColor: raised ? theme.surface : theme.tint, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+      <Text style={[styles.compactText, { color: theme.onTint }]}>{label}</Text>
+    </Pressable>
+  );
   return (
     <View style={styles.actions}>
       {commands.away ? null : item.inlineLaunch ? (
-        <ActionButton primary label={item.inlineLaunch.label} busy={props.busy} onAsk={props.onAsk} before={before}
+        <ActionButton primary label={item.inlineLaunch.label} busy={reviewBusy} onAsk={props.onAsk} before={before}
           support={ask(item.inlineLaunch.message, { entityType: 'HOME_ACTION', entityId: item.homeActionId, operationId: item.inlineLaunch.operationId, actionId: item.homeActionId })} />
       ) : item.cta ? (
-        <ActionButton primary label={item.cta.label} support={actionSupport(item.cta, context)} busy={props.busy} onAsk={props.onAsk} before={before} />
+        <ActionButton primary label={item.cta.label} support={actionSupport(item.cta, context)} busy={reviewBusy} onAsk={props.onAsk} before={before} />
       ) : null}
       {commands.controls.length && !commands.away && !commands.undo ? (
         <View style={styles.wrap}>
-          {commands.controls.map(control => (
-            <Pressable key={control.command} accessibilityRole="button" accessibilityLabel={control.label} accessibilityState={{ disabled }}
-              disabled={disabled} onPress={() => void commands.run(control.command)}
-              style={({ pressed }) => [styles.action, styles.compact, { backgroundColor: raised ? theme.surface : theme.tint, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
-              <Text style={[styles.compactText, { color: theme.onTint }]}>{control.label}</Text>
-            </Pressable>
-          ))}
+          {commands.controls.map(control => {
+            const reminder = control.command !== 'ACKNOWLEDGE';
+            // The server's words name one day; here the day is chosen next.
+            return step(reminder ? 'Remind me later' : control.label, () => (reminder ? setChoosing(c => (c ? null : control.command)) : void commands.run(control.command)), reminder ? choosing !== null : undefined);
+          })}
+        </View>
+      ) : null}
+      {times && !commands.away && !commands.waiting && !disabled ? (
+        <View accessibilityLabel="When to remind you" style={styles.times}>
+          <Text style={[styles.small, { color: theme.text }]}>When should we remind you?</Text>
+          <View style={styles.wrap}>{times.quick.map(t => step(t.label, () => remind(t.at)))}</View>
+          {times.days ? <DateField label="Reminder date" value="" min={times.days.min} max={times.days.max} onChange={day => { if (day) remind(morningOf(day)); }} /> : null}
         </View>
       ) : null}
       <CommandResult commands={commands} />
@@ -2037,6 +2056,7 @@ const styles = StyleSheet.create({
   temperature: { ...HEADING, fontSize: 56, lineHeight: 72, letterSpacing: -1.5 },
   nowDetails: { paddingBottom: 14 },
   count: { fontVariant: ['tabular-nums'] },
+  times: { gap: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   compact: { alignSelf: 'flex-start', minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, paddingVertical: 8 },
   reminder: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

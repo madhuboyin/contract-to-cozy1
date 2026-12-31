@@ -154,22 +154,25 @@ test('a form that has just arrived opens by itself; one question stays on the pa
   expect(screen.queryByRole('button', { name: 'Open the form' })).toBeNull();
 });
 
-test('a what-if that says nothing is saved asks for no consent to save', () => {
+test('a what-if the server says saves nothing asks for no consent to save', () => {
   const what = (over: object) => decodeCaptureRequest({
     requirementId: 'r', captureKey: 'REPAIR_REPLACE_WHAT_IF_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Try different numbers for Dryer', question: 'Which numbers would you like to change?',
     helpText: 'This is a what-if: nothing is saved.', inputSchema: { type: 'GROUP', fields: [{ key: 'a', label: 'Next repair cost ($)', required: false, inputSchema: { type: 'NUMBER' } }] },
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used for this what-if only; nothing is saved', confirmationText: null, expectedContextVersion: 'v1', ...over,
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'NOTHING', destinationLabel: 'Used for this what-if only', confirmationText: null, expectedContextVersion: 'v1', ...over,
   })!.request;
   expect(needsSensitiveConsent(what({}))).toBe(false);
   expect(saveLabelOf(what({}))).toBe('See the difference');
   // One that is saved still asks.
-  expect(needsSensitiveConsent(what({ helpText: null, destinationLabel: 'Saved to your financing profile' }))).toBe(true);
+  expect(needsSensitiveConsent(what({ saves: 'NOW' }))).toBe(true);
 });
 
-test('pressing the main button goes to the first detail that needs attention', async () => {
+test('the page moves to the first detail that needs attention: typing starts in a text field, and any other control is pointed out', async () => {
+  /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+  const typing = (require('@react-native/jest-preset/jest/MockNativeMethods').default.focus as jest.Mock).mockClear();
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined).mockClear();
   const at = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined).mockClear();
   const onAct = jest.fn();
-  const fields = ['Name', 'Provider', 'Amount'].map((label, i) => ({ key: label.toLowerCase(), label, required: i > 0, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } }));
+  const fields = ['Name', 'Provider', 'Covered'].map((label, i) => ({ key: label.toLowerCase(), label, required: i > 0, inputSchema: i < 2 ? { type: 'SHORT_TEXT', maxLength: 80 } : { type: 'BOOLEAN', trueLabel: 'Yes', falseLabel: 'No' } }));
   const form = decodeCaptureRequest({
     requirementId: 'r', captureKey: 'K', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Check a quote', question: 'q', helpText: null, inputSchema: { type: 'GROUP', fields },
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null, expectedContextVersion: 'v1',
@@ -180,12 +183,16 @@ test('pressing the main button goes to the first detail that needs attention', a
     await act(async () => { jest.advanceTimersByTime(500); });
     await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
     const focused = () => at.mock.calls.filter(call => call[1] === 'focus').map(call => call[0]);
-    expect(focused()).toHaveLength(1);
+    expect(typing).toHaveBeenCalledTimes(1);
+    expect(said).toHaveBeenCalledWith('Required.', { queue: true });
+    expect(focused()).toHaveLength(0);
+    expect(screen.getAllByTestId('field-problem-mark')).toHaveLength(2);
     expect(onAct).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByLabelText('Provider'), 'Acme');
     await fireEvent.press(screen.getByRole('button', { name: 'Continue to review' }));
-    expect(focused()).toHaveLength(2);
-    expect(focused()[1]).not.toBe(focused()[0]);
+    expect(typing).toHaveBeenCalledTimes(1);
+    expect(focused()).toHaveLength(1);
+    expect(screen.getAllByTestId('field-problem-mark')).toHaveLength(1);
   } finally { jest.useRealTimers(); }
 });
 

@@ -60,7 +60,7 @@ async function loadOption(propertyId: string, entityId: string | null): Promise<
 function formCapture(contextVersion: string, entered: Record<string, unknown>): AskCaptureRequest {
   const goalOptions = RENOVATION_GOALS.map((goal) => ({ label: goal.label, value: goal.id }));
   return {
-    requirementId: 'renovation-explore-inputs', captureKey: RENOVATION_EXPLORE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'renovation-explore-inputs', captureKey: RENOVATION_EXPLORE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: 'Explore upgrade ideas', question: 'What would you like your home to do better?',
     helpText: 'Choose a main goal, and a second if you have one. Cozy suggests a short list of ideas that fit this home. Nothing becomes a renovation plan until you choose one. You will review this before anything is saved.',
     inputSchema: { type: 'GROUP', fields: [

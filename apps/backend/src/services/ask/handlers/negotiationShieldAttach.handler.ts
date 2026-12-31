@@ -96,7 +96,7 @@ function captureRequest(scenario: NegotiationEditScenario, title: string, contex
       } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: { ...(entered?.documentType ? { documentType: entered.documentType } : {}), ...(entered?.recordId ? { recordIds: [entered.recordId] } : {}) },
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this change; nothing is attached until you confirm', confirmationText: null,
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this change; nothing is attached until you confirm', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

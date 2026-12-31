@@ -23,6 +23,35 @@ export function reminderAt(windowEnd: string | null | undefined, now = Date.now(
   return new Date(Math.max(now + HOUR, Number.isNaN(end) ? tomorrow : Math.min(tomorrow, end - HOUR))).toISOString();
 }
 
+const MORNING = 9;
+const DAYS_AHEAD = 365;
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Nine in the morning, `by` days from now, where the person is. */
+const morning = (now: number, by: number) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + by, MORNING); };
+/** Nine in the morning of a chosen "YYYY-MM-DD". */
+export const morningOf = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, MORNING).toISOString(); };
+
+export interface ReminderChoices { quick: Array<{ label: string; at: string }>; /** The days a reminder can be set for; null when none is left. */ days: { min: string; max: string } | null }
+
+/** The times to offer: only those at least an hour before the action's window closes. */
+export function reminderChoices(windowEnd: string | null | undefined, now = Date.now()): ReminderChoices {
+  const end = windowEnd ? Date.parse(windowEnd) : Number.NaN;
+  const last = Number.isNaN(end) ? Infinity : end - HOUR;
+  const first = Date.parse(reminderAt(windowEnd, now));
+  const quick = [{ label: now + 24 * HOUR <= last ? 'Tomorrow' : reminderWords(new Date(first).toISOString(), now).replace(/^./, c => c.toUpperCase()), at: new Date(first).toISOString() }];
+  const day = new Date(now).getDay();
+  // From Friday on, this weekend is tomorrow or already here.
+  const soon = day >= 1 && day <= 4;
+  const saturday = morning(now, soon ? 6 - day : day === 0 ? 6 : 13 - day);
+  if (saturday.getTime() <= last) quick.push({ label: soon ? 'This weekend' : 'Next weekend', at: saturday.toISOString() });
+  let latest = DAYS_AHEAD - 1;
+  if (last !== Infinity) {
+    latest = Math.min(latest, Math.floor((last - now) / (24 * HOUR)) + 1);
+    while (latest > 0 && morning(now, latest).getTime() > last) latest -= 1;
+  }
+  return { quick, days: latest >= 1 ? { min: dayKey(morning(now, 1)), max: dayKey(morning(now, latest)) } : null };
+}
+
 /** When a reminder comes, as people say it: "tomorrow at 4:10 PM". */
 export function reminderWords(at: string, now = Date.now()): string {
   const when = new Date(at);

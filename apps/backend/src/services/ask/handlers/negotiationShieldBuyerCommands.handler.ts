@@ -92,7 +92,7 @@ async function loadEvidenceOptions(propertyId: string, caseId: string): Promise<
 }
 
 function formCapture(kind: BuyerNegotiationKind, contextVersion: string, finding: FindingRow, entered?: Record<string, unknown>, evidence: EvidenceOption[] = []): AskCaptureRequest {
-  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, confirmationText: null, expectedContextVersion: contextVersion };
+  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, saves: 'AFTER_REVIEW' as const, confirmationText: null, expectedContextVersion: contextVersion };
   const clean = (value?: Record<string, unknown>) => Object.fromEntries(Object.entries(value ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''));
   const select = (key: string, label: string, values: readonly string[], labels: Record<string, string>, required = true) =>
     ({ key, label, required, inputSchema: { type: 'SINGLE_SELECT' as const, options: values.map((value) => ({ label: labels[value] ?? value, value })) } });

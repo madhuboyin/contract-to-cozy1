@@ -92,8 +92,11 @@ function previewKind(detail: DocumentDetail): { kind: Preview['kind']; name: str
   return image && name ? { kind: 'image', name: `photo.${image[1]}` } : null;
 }
 
-/** Opens a Home Record's or a legacy document's file: in the app when it can be shown there, else in the phone's viewer. */
-export async function viewDocumentFile(api: DocumentApi, propertyId: string, detail: DocumentDetail): Promise<Preview | string | null> {
+/** Whether the app can show this file itself. */
+export const opensInApp = (detail: DocumentDetail) => previewKind(detail) !== null;
+
+/** Shows a file in the app. `UNREACHED`: it could not be fetched, so the person chooses what happens next. A file the app can't show goes to the phone's viewer. */
+export async function viewDocumentFile(api: DocumentApi, propertyId: string, detail: DocumentDetail): Promise<Preview | string | null | 'UNREACHED'> {
   const file = fileOf(detail);
   const shown = previewKind(detail);
   if (!('reason' in file) && shown) {
@@ -102,6 +105,7 @@ export async function viewDocumentFile(api: DocumentApi, propertyId: string, det
       if (detail.kind === 'record' && file.versionId) void api.registerDownload(propertyId, detail.record.id, file.versionId).catch(() => undefined);
       return { uri, kind: shown.kind, title: fileWords(detail.kind === 'record' ? detail.record.title : detail.document.name) };
     }
+    return 'UNREACHED';
   }
   return openDocumentFile(api, propertyId, detail);
 }

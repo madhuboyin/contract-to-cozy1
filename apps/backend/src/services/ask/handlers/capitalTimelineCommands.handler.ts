@@ -77,7 +77,7 @@ function formCapture(items: Array<{ id: string; name: string | null; category: s
       { key: 'remainingYears', label: 'Years left', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100 } },
       { key: 'note', label: 'Note', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 500 } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean(entered), allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Saves the adjustment after confirmation', confirmationText: null,
+    currentAnswer: clean(entered), allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Saves the adjustment after confirmation', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

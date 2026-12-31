@@ -93,7 +93,7 @@ function outcomeCapture(family: SavingsFamily, contextVersion: string, title: st
       text('evidenceNote', 'What backs it', 'For example an award letter, a bill or a confirmation. Needed when you received it.'),
       text('denialReason', 'Why it was denied'), text('closureReason', 'Why you are closing it'),
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this record; nothing is saved until you confirm',
+    currentAnswer: clean, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this record; nothing is saved until you confirm',
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

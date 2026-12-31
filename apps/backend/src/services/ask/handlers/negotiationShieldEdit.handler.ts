@@ -82,7 +82,7 @@ function captureRequest(scenario: NegotiationEditScenario, title: string, contex
       key: field.key, label: field.label, ...(field.help ? { helpText: field.help } : {}), required: false, inputSchema: fieldInput(field),
     })) } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: currentAnswerFor(scenario, values),
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null,
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

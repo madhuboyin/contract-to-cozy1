@@ -34,7 +34,7 @@ function balanceCapture(prefillDollars?: number | null): AskCaptureRequest {
     inputSchema: { type: 'GROUP', fields: [
       { key: 'targetDollars', label: 'Balance now ($)', required: true, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000 } },
       { key: 'note', label: 'Note', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 500 } },
-    ] }, currentAnswer: prefillDollars != null ? { targetDollars: prefillDollars } : {}, allowNotSure: false, sensitivity: 'FINANCIAL',
+    ] }, currentAnswer: prefillDollars != null ? { targetDollars: prefillDollars } : {}, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Logs a self-reported balance correction after confirmation', confirmationText: null, expectedContextVersion: 'reserve-fund-live',
   };
 }
@@ -46,7 +46,7 @@ function allocationCapture(expense: string, suggestedCents: number, chosenCents?
     helpText: 'Your amount becomes the plan for this expense and later recalculations keep it. Nothing is saved until you confirm.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'monthlyDollars', label: 'Monthly amount ($)', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 1_000_000 } },
-    ] }, currentAnswer: chosenCents != null && chosenCents > 0 ? { monthlyDollars: chosenCents / 100 } : {}, allowNotSure: false, sensitivity: 'FINANCIAL',
+    ] }, currentAnswer: chosenCents != null && chosenCents > 0 ? { monthlyDollars: chosenCents / 100 } : {}, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Prepares the funding confirmation; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: 'reserve-fund-live',
   };
 }
@@ -69,7 +69,7 @@ function contributionCapture(prefill?: ReserveFundContributionMessage | null): A
       { key: 'amountDollars', label: 'Amount ($)', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 100_000_000 } },
       { key: 'occurredAt', label: 'Date', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
       { key: 'note', label: 'Note', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 500 } },
-    ] }, currentAnswer: { type, direction: type === 'WITHDRAWAL' ? 'DECREASE' : 'INCREASE', ...(prefill?.amountDollars ? { amountDollars: prefill.amountDollars } : {}) }, allowNotSure: false, sensitivity: 'FINANCIAL',
+    ] }, currentAnswer: { type, direction: type === 'WITHDRAWAL' ? 'DECREASE' : 'INCREASE', ...(prefill?.amountDollars ? { amountDollars: prefill.amountDollars } : {}) }, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Adds a self-reported Reserve Fund ledger entry after confirmation', confirmationText: null,
     expectedContextVersion: 'reserve-fund-live',
   };

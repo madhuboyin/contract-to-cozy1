@@ -97,7 +97,7 @@ function formCapture(contextVersion: string, current: Record<string, unknown>, e
       { id: 'additional-costs', title: 'Additional loans and costs', description: 'Add a second mortgage or PMI only when they apply.', fieldKeys: ['hasSecondMortgage', 'secondBalance', 'hasPMI'] },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: Object.fromEntries(Object.entries(seed).filter(([, v]) => v !== null && v !== undefined && v !== '')),
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
     confirmationText: 'I’m ready to review changes to these recorded financial details.', expectedContextVersion: contextVersion,
   };
 }

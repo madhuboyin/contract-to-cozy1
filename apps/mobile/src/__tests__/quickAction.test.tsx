@@ -181,10 +181,10 @@ test('danger leads with calling 911; an ordinary boundary offers no call', async
 
 test('a saved answer that cannot be drawn can be asked again, unless the server says not to', async () => {
   const onRetry = jest.fn();
-  const fallback = (body: string) => ({ type: 'SUMMARY', id: 'ask-schema-fallback', title: 'This saved response can’t be displayed', body, tone: 'CAUTION', chips: [], actions: [] });
-  const { rerender } = await render(<BlockView block={fallback('Trying again creates a fresh answer.')} {...block} onRetry={onRetry} />);
+  const fallback = (body = 'This saved response isn’t compatible.') => ({ type: 'SUMMARY', id: 'ask-schema-fallback', title: 'This saved response can’t be displayed', body, tone: 'CAUTION', chips: [], actions: [] });
+  const { rerender } = await render(<BlockView block={fallback()} {...block} retryable onRetry={onRetry} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(onRetry).toHaveBeenCalled();
-  await rerender(<BlockView block={fallback('This was a change you made. It is not repeated.')} {...block} onRetry={onRetry} />);
+  await rerender(<BlockView block={fallback('Trying again would repeat a change you made.')} {...block} onRetry={onRetry} />);
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });

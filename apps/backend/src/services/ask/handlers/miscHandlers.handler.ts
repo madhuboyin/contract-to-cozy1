@@ -493,7 +493,7 @@ function whatIfCapture(contextVersion: string, item: { id: string; name: string;
       { key: 'expectedRemainingYears', label: 'Years of life left', required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 40 } },
       money('cashBufferUsd', 'Cash you have set aside for this ($)'), levels('riskTolerance', 'How much repair risk you will accept'), levels('usageIntensity', 'How hard it is used'),
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: entered ?? whatIfPrefill(prior), allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used for this what-if only; nothing is saved', confirmationText: null, expectedContextVersion: contextVersion,
+    currentAnswer: entered ?? whatIfPrefill(prior), allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'NOTHING', destinationLabel: 'Used for this what-if only; nothing is saved', confirmationText: null, expectedContextVersion: contextVersion,
   };
 }
 

@@ -6,7 +6,7 @@ import { api } from '../services';
 import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
-  fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, readyExports, shareLink, shareLinkOf, sharedExports, viewDocumentFile,
+  fieldLabel, fileOf, formatBytes, formatDay, loadDocument, openDocumentFile, openExport, opensInApp, readyExports, shareLink, shareLinkOf, sharedExports, viewDocumentFile,
   type DetailOutcome, type DocumentRef, type Preview,
 } from './documents';
 import { FilePreview } from './FilePreview';
@@ -44,6 +44,8 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  /** The app could not fetch the file: try again, or let another app open it. */
+  const [stuck, setStuck] = useState(false);
   const running = useRef(false);
   const closePreview = () => { if (preview) void nativeMedia.remove(preview.uri); setPreview(null); };
   useEffect(() => {
@@ -53,12 +55,18 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
     return () => { active = false; };
   }, [propertyId, doc.kind, doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = async (outside = false) => {
+  const open = async (outside = false, again = false) => {
     if (running.current || outcome?.kind !== 'loaded') return;
     running.current = true;
     setOpening(true); setProblem(null);
     try {
-      const opened = await (outside ? openDocumentFile : viewDocumentFile)(documentApi(), propertyId, outcome.detail);
+      // The link to the file is short-lived, so another try starts from a fresh one.
+      const fresh = again ? await loadDocument(documentApi(), propertyId, doc) : outcome;
+      if (fresh.kind !== 'loaded') { if (fresh.kind !== 'failed') { setStuck(false); setOutcome(fresh); } return; }
+      if (again) setOutcome(fresh);
+      const opened = await (outside ? openDocumentFile : viewDocumentFile)(documentApi(), propertyId, fresh.detail);
+      setStuck(opened === 'UNREACHED');
+      if (opened === 'UNREACHED') return;
       if (opened && typeof opened !== 'string') setPreview(opened); else setProblem(opened);
     } finally {
       running.current = false;
@@ -117,7 +125,15 @@ export function DocumentDetailCard({ propertyId, doc, onClose }: { propertyId: s
         </>
       ) : null}
       {file && 'reason' in file ? <Text style={[styles.small, { color: theme.muted }]}>{file.reason}</Text> : null}
-      {file && 'url' in file ? <Btn theme={theme} primary label={opening ? 'Opening…' : 'Open the file'} disabled={opening} hint="Shows the document" onPress={() => void open()} /> : null}
+      {file && 'url' in file && stuck ? (
+        <>
+          <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>We couldn’t load this file. Check your connection and try again, or open it outside the app.</Text>
+          <Btn theme={theme} primary label={opening ? 'Opening…' : 'Try again'} disabled={opening} hint="Shows the document" onPress={() => void open(false, true)} />
+          <Btn theme={theme} label="Open outside the app" disabled={opening} hint="Leaves this app" onPress={() => void open(true, true)} />
+        </>
+      ) : file && 'url' in file && detail ? (
+        <Btn theme={theme} primary label={opening ? 'Opening…' : opensInApp(detail) ? 'Open the file' : 'Open outside the app'} disabled={opening} hint={opensInApp(detail) ? 'Shows the document' : 'Leaves this app'} onPress={() => void open()} />
+      ) : null}
       {problem ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{problem}</Text> : null}
       {preview ? <FilePreview file={preview} onClose={closePreview} onOutside={() => { closePreview(); void open(true); }} /> : null}
     </View>

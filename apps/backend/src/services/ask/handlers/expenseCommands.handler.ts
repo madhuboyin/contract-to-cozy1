@@ -40,7 +40,7 @@ const ownExpense = (profileId: string, propertyId: string, expenseId: string): P
 function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Partial<ExpenseForm>): AskCaptureRequest {
   const answer = Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value !== undefined && value !== ''));
   return {
-    requirementId: 'ownership-cost-expense-inputs', captureKey: EXPENSE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'ownership-cost-expense-inputs', captureKey: EXPENSE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: kind === 'ADD' ? 'Record an expense' : 'Change this expense', question: kind === 'ADD' ? 'What did you spend?' : 'What should change?',
     helpText: kind === 'ADD' ? 'An expense you record counts toward this home’s ownership costs. Nothing is saved until you confirm.' : 'Change only what is wrong; you will review the changes before they are saved.',
     inputSchema: { type: 'GROUP', fields: [

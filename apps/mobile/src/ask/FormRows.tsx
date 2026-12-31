@@ -1,7 +1,7 @@
-import { useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useContext, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { haptics } from '../ui/haptics';
-import type { FieldView } from '../ui/jumpTo';
+import { TypingContext, type FieldView, type TypedField } from '../ui/jumpTo';
 import { DateField, type DateGrain } from '../ui/DateField';
 import { Icon } from '../ui/Icon';
 import { TOUCH, useTheme, type Theme } from '../ui/theme';
@@ -34,8 +34,12 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
   /** At the end of its label's own line. */
   end?: boolean; inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
+  const own = useRef<ComponentRef<typeof TextInput>>(null);
+  const typing = useContext(TypingContext);
+  useImperativeHandle<TypedField | null, TypedField | null>(inputRef, () => own.current, []);
+  useImperativeHandle<TypedField | null, TypedField | null>(typing, () => (disabled ? null : own.current), [typing, disabled]);
   return (
-    <TextInput ref={inputRef} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
+    <TextInput ref={own} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
       keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
       style={[styles.input, multiline && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
   );
@@ -70,6 +74,7 @@ export function FormRow({ first, name, line, children, note, problem, view, them
 }) {
   return (
     <View ref={view} collapsable={false} style={first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }}>
+      {problem ? <View testID="field-problem-mark" style={[styles.wrong, { backgroundColor: theme.critical }]} /> : null}
       {line ? children : onPress ? (
         <Pressable accessible={false} onPress={onPress} style={styles.inline}>{name}{children}</Pressable>
       ) : <View style={styles.stacked}>{name}{children}</View>}
@@ -200,6 +205,7 @@ const styles = StyleSheet.create({
   value: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   valueUnder: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { fontSize: 14, lineHeight: 20 },
+  wrong: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
   under: { paddingHorizontal: 14, paddingBottom: 10 },
   gap: { gap: 8 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

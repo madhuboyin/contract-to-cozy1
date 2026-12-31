@@ -31,10 +31,12 @@ export function monthWeeks(year: number, month: number): Array<Array<number | nu
 }
 
 /** A date chosen from a calendar and kept as YYYY-MM-DD (or YYYY-MM, YYYY), which is what the server reads. */
-export function DateField({ label, value, onChange, grain = 'DAY', disabled, past, compact, row }: {
+export function DateField({ label, value, onChange, grain = 'DAY', disabled, past, min, max, compact, row }: {
   label: string; value: string; onChange(value: string): void; grain?: DateGrain; disabled?: boolean;
   /** The form takes no day later than today. */
   past?: boolean;
+  /** The first and last day that can be chosen, as YYYY-MM-DD. */
+  min?: string; max?: string;
   /** It shares its line with another date. */
   compact?: boolean;
   /** One line of a card: this name on the left, the date on the right. */
@@ -62,9 +64,10 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
   };
   const title = level === 'YEAR' ? `${from}–${from + 11}` : level === 'MONTH' ? String(year) : `${MONTHS[month]} ${year}`;
   const unit = level === 'YEAR' ? 'years' : level === 'MONTH' ? 'year' : 'month';
-  const cell = (key: string, text: string, spoken: string, on: boolean, today: boolean, press: () => void, wide?: boolean) => (
-    <Pressable key={key} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ selected: on }} onPress={press}
-      style={({ pressed }) => [wide ? styles.wide : styles.day, { backgroundColor: on ? theme.brand : pressed ? theme.subtle : 'transparent', borderColor: today && !on ? theme.brand : 'transparent' }]}>
+  const outside = (day: string) => (!!min && day < min) || (!!max && day > max);
+  const cell = (key: string, text: string, spoken: string, on: boolean, today: boolean, press: () => void, wide?: boolean, off = false) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ selected: on, disabled: off }} disabled={off} onPress={press}
+      style={({ pressed }) => [wide ? styles.wide : styles.day, { backgroundColor: on ? theme.brand : pressed ? theme.subtle : 'transparent', borderColor: today && !on ? theme.brand : 'transparent', opacity: off ? 0.35 : 1 }]}>
       <Text maxFontSizeMultiplier={1.5} style={[styles.dayText, { color: on ? theme.brandText : theme.text }]}>{text}</Text>
     </Pressable>
   );
@@ -81,7 +84,7 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{label}</Text>
         {grain === 'DAY' ? (
           <View style={styles.shortcuts}>
-            {dateShortcuts(label, past, now).map(s => (
+            {dateShortcuts(label, past, now).filter(s => !outside(s.value)).map(s => (
               <Pressable key={s.label} accessibilityRole="button" accessibilityLabel={`${s.label}, ${dateWords(s.value)}`} onPress={() => choose(s.value)}
                 style={({ pressed }) => [styles.shortcut, { backgroundColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}>
                 <Text style={[styles.shortcutText, { color: theme.onTint }]}>{s.label}</Text>
@@ -109,7 +112,7 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
                   if (!d) return <View key={i} style={styles.slot} />;
                   const iso = `${year}-${pad(month + 1)}-${pad(d)}`;
                   const today = d === now.getDate() && month === now.getMonth() && year === now.getFullYear();
-                  return <View key={i} style={styles.slot}>{cell(iso, String(d), dateWords(iso), iso === value, today, () => choose(iso))}</View>;
+                  return <View key={i} style={styles.slot}>{cell(iso, String(d), dateWords(iso), iso === value, today, () => choose(iso), false, outside(iso))}</View>;
                 })}
               </View>
             ))}

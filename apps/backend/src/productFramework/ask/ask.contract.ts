@@ -1439,6 +1439,9 @@ export const AskCaptureRequestSchema = z.object({
   currentAnswer: z.unknown().optional(),
   allowNotSure: z.boolean(),
   sensitivity: z.enum(['STANDARD', 'FINANCIAL', 'SECURITY']),
+  // What sending the form does: nothing is kept (a what-if), a review comes before saving, or it is saved at once. A client asks for
+  // consent on a FINANCIAL form unless it is one of the first two, so every FINANCIAL form says it.
+  saves: z.enum(['NOTHING', 'AFTER_REVIEW', 'NOW']).optional(),
   destinationLabel: z.string().nullable().default(null),
   fallbackHref: z.string().startsWith('/').nullable().optional(),
   confirmationText: z.string().nullable().default(null),

@@ -65,7 +65,7 @@ function captureRequest(contextVersion: string, entered?: RenovationCaseStartInp
       name: entered.name, caseType: entered.caseType, objective: entered.objective, responsibilityContext: entered.responsibilityContext,
       spaces: entered.spacesAffected.join(', '), targetBudget: entered.targetBudgetDollars, targetStartDate: entered.targetStartDate, targetEndDate: entered.targetEndDate,
     }).filter(([, value]) => value !== null && value !== undefined && value !== '')) : { responsibilityContext: 'UNKNOWN' },
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this case; nothing is saved until you confirm', confirmationText: null,
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this case; nothing is saved until you confirm', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

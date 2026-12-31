@@ -102,7 +102,7 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Rec
       ? 'This records the permit as you know it. The official status comes from the permitting authority and is not set here. You will review it before it is saved.'
       : `Change only what is wrong; a blank keeps what is recorded.${apiSourced ? ' This permit came from public records, so only where it stands and the notes can be changed.' : ''}`,
     inputSchema: { type: 'GROUP', fields } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: clean(entered), allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
+    currentAnswer: clean(entered), allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this change; nothing is saved until you confirm',
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

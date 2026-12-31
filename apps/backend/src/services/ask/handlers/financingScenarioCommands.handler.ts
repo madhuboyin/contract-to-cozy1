@@ -43,7 +43,7 @@ function formCapture(kind: 'SAVE' | 'CHOOSE', contextVersion: string, current: R
     ]
     : [{ key: 'option', label: 'Way to pay', required: true, inputSchema: { type: 'SINGLE_SELECT', options: FINANCING_OPTIONS.map((value) => ({ label: FINANCING_OPTION_LABELS[value], value })) } }];
   return {
-    requirementId: 'financing-scenario-inputs', captureKey: FINANCING_SCENARIO_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'financing-scenario-inputs', captureKey: FINANCING_SCENARIO_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: kind === 'SAVE' ? 'Save this comparison' : 'Which way to pay are you leaning toward?',
     question: kind === 'SAVE' ? 'What should it be called?' : 'Choose one; you can change it later.',
     helpText: 'Nothing is saved until you confirm. This records your own preference and does not apply for anything.',

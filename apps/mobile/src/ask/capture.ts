@@ -89,6 +89,8 @@ export interface CaptureRequest {
   helpText: string | null;
   allowNotSure: boolean;
   sensitivity: 'STANDARD' | 'FINANCIAL' | 'SECURITY';
+  /** What sending the form does: `NOTHING` is kept (a what-if), a review comes first, or it is saved at once. An older server does not say. */
+  saves?: 'NOTHING' | 'AFTER_REVIEW' | 'NOW';
   confirmationText: string | null;
   /** Where the answer goes, in the server's words. */
   destinationLabel: string | null;
@@ -169,6 +171,7 @@ export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
     about: isObject(raw.about) && str(raw.about.name) && raw.about.name.trim() ? { name: raw.about.name, ...(str(raw.about.detail) ? { detail: raw.about.detail } : {}), ...(str(raw.about.itemId) && raw.about.itemId ? { itemId: raw.about.itemId } : {}) } : null,
     allowNotSure: raw.allowNotSure,
     sensitivity,
+    saves: raw.saves === 'NOTHING' || raw.saves === 'AFTER_REVIEW' || raw.saves === 'NOW' ? raw.saves : undefined,
     confirmationText: str(raw.confirmationText) ? raw.confirmationText : null,
     destinationLabel: str(raw.destinationLabel) ? raw.destinationLabel : null,
     expectedContextVersion: raw.expectedContextVersion,
@@ -341,16 +344,12 @@ export function buildAnswer(form: Extract<CaptureForm, { kind: 'fields' | 'selec
 }
 
 /**
- * The form saves nothing: either a review with its own agreement and Confirm comes next, or it is a what-if that is never saved. The server asks
- * for no tick here, and asking to save what the form says it won't is a contradiction.
+ * Financial and security details need an explicit tick before they are saved. A financial form that saves nothing itself asks for none: it is a
+ * what-if, or a review with its own agreement comes next. The server says which (`saves`); if it doesn't, the tick is asked for.
  */
-const savesNothing = (r: CaptureRequest) => r.sensitivity === 'FINANCIAL' && r.classification === 'WORKFLOW_INPUT' && !r.confirmationText
-  && /\b(?:until you confirm|after confirmation|nothing is saved)\b/i.test(`${r.helpText ?? ''} ${r.destinationLabel ?? ''}`);
-
-/** Financial and security details need an explicit tick before they are saved (web), except a refinance what-if. */
 export function needsSensitiveConsent(request: CaptureRequest): boolean {
-  if (savesNothing(request)) return false;
-  return (request.sensitivity === 'FINANCIAL' || request.sensitivity === 'SECURITY') && request.captureKey !== 'REFINANCE_SCENARIO_INPUTS';
+  if (request.sensitivity === 'SECURITY') return true;
+  return request.sensitivity === 'FINANCIAL' && request.saves !== 'NOTHING' && request.saves !== 'AFTER_REVIEW';
 }
 
 export function saveLabelOf(request: CaptureRequest): string {

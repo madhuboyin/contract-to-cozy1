@@ -51,10 +51,11 @@ test('a row that only starts or reviews something does so when pressed; one that
 });
 
 test('a money form asks for agreement once: at the review when there is one, otherwise on the form', () => {
-  const form = (over: object) => ({ sensitivity: 'FINANCIAL', classification: 'WORKFLOW_INPUT', captureKey: 'RESERVE', confirmationText: null, helpText: 'Nothing is saved until you confirm.', destinationLabel: null, ...over }) as unknown as CaptureRequest;
-  expect(needsSensitiveConsent(form({}))).toBe(false);
-  expect(needsSensitiveConsent(form({ helpText: null, destinationLabel: 'Adds a ledger entry after confirmation' }))).toBe(false);
-  for (const over of [{ helpText: 'Stored in the Financing Profile.' }, { classification: 'REQUIRED_CALCULATION' }, { sensitivity: 'SECURITY' }, { confirmationText: 'I agree to share this.' }]) expect(needsSensitiveConsent(form(over))).toBe(true);
+  const form = (over: object) => ({ sensitivity: 'FINANCIAL', classification: 'WORKFLOW_INPUT', captureKey: 'RESERVE', confirmationText: null, helpText: null, destinationLabel: null, ...over }) as unknown as CaptureRequest;
+  // The server says what sending does; no wording changes it.
+  for (const saves of ['NOTHING', 'AFTER_REVIEW']) expect(needsSensitiveConsent(form({ saves }))).toBe(false);
+  expect(needsSensitiveConsent(form({ helpText: 'Nothing is saved until you confirm.' }))).toBe(true);
+  for (const over of [{}, { saves: 'NOW' }, { sensitivity: 'SECURITY', saves: 'AFTER_REVIEW' }]) expect(needsSensitiveConsent(form(over))).toBe(true);
 });
 
 test('a document is found by its file name, and the rest are searched by asking', async () => {

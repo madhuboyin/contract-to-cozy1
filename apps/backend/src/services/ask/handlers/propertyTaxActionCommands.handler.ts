@@ -57,7 +57,7 @@ const money = (value: number) => `$${value.toLocaleString('en-US', { maximumFrac
 function recordFormCapture(contextVersion: string, entered: Record<string, unknown>): AskCaptureRequest {
   const num = (key: string, label: string, max: number) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max } });
   return {
-    requirementId: 'property-tax-record-inputs', captureKey: PROPERTY_TAX_ACTION_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'property-tax-record-inputs', captureKey: PROPERTY_TAX_ACTION_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: 'Your property tax figures', question: 'What do your tax papers say?',
     helpText: 'Enter what you know from your assessment notice or tax bill; at least one figure besides the year. They are saved as figures you reported, not verified by Cozy. Nothing is saved until you confirm.',
     inputSchema: { type: 'GROUP', fields: [
@@ -74,7 +74,7 @@ function recordFormCapture(contextVersion: string, entered: Record<string, unkno
 
 function formCapture(contextVersion: string, entered: Record<string, unknown>, title: string): AskCaptureRequest {
   return {
-    requirementId: 'property-tax-action-inputs', captureKey: PROPERTY_TAX_ACTION_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'property-tax-action-inputs', captureKey: PROPERTY_TAX_ACTION_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: `Your decision: ${title}`, question: 'Where does this step stand?',
     helpText: 'This records your decision in Cozy. Cozy does not apply for an exemption or file a correction; do that on the official site first. A completed step needs the confirmation reference you were given. Nothing is saved until you confirm.',
     inputSchema: { type: 'GROUP', fields: [

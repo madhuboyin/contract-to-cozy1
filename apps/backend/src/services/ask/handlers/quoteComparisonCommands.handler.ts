@@ -148,7 +148,7 @@ async function importableRecords(propertyId: string, role: HouseholdRole): Promi
 }
 
 function formCapture(kind: QuoteFormKind, contextVersion: string, entered?: Record<string, unknown>, quote?: QuoteRow, records: ImportableRecord[] = [], choiceRequired = false): AskCaptureRequest {
-  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, confirmationText: null, expectedContextVersion: contextVersion };
+  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, saves: 'AFTER_REVIEW' as const, confirmationText: null, expectedContextVersion: contextVersion };
   const text = (key: string, label: string, max: number, required = false) => ({ key, label, required, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: max } });
   const clean = (value?: Record<string, unknown>) => Object.fromEntries(Object.entries(value ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''));
   if (kind === 'IMPORT') {

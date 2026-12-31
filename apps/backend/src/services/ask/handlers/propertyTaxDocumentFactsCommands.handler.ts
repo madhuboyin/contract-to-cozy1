@@ -69,7 +69,7 @@ function formCapture(options: DocumentOption[], contextVersion: string, entered:
       money('billAmount', 'Bill amount'), ratio('effectiveTaxRate', 'Effective tax rate'), text('exemptions', 'Exemptions (separate with commas)', 500),
       { key: 'affirmed', label: DOCUMENT_FACTS_AFFIRMATION, required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Yes, I affirm this', value: 'YES' }] } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
-    currentAnswer: Object.fromEntries(Object.entries(entered).filter(([, v]) => v !== null && v !== undefined && v !== '')), allowNotSure: false, sensitivity: 'FINANCIAL',
+    currentAnswer: Object.fromEntries(Object.entries(entered).filter(([, v]) => v !== null && v !== undefined && v !== '')), allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: contextVersion,
   };
 }

@@ -45,7 +45,7 @@ const show = async (raw: unknown) => {
   return { answer, onAsk };
 };
 
-test('a Home Record row opens its current record inline, and a file the app could not fetch goes to the phone’s viewer', async () => {
+test('a Home Record row opens its current record inline, and a file the app could not fetch leaves the app only when asked', async () => {
   mockApi.homeRecords.get.mockResolvedValue(record());
   await show(fixtures.documentLookup);
   await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
@@ -53,7 +53,15 @@ test('a Home Record row opens its current record inline, and a file the app coul
   expect(await screen.findByText('Insurance policy')).toBeTruthy();
   expect(screen.getByText('policy.pdf · 240.0 KB')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Open the file' }));
-  expect(openURL).toHaveBeenCalledWith('https://files.test/signed');
+  expect(await screen.findByText(/couldn’t load this file/)).toBeTruthy();
+  expect(openURL).not.toHaveBeenCalled();
+  // Another try reads the record again: the link to its file is short-lived.
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(mockMedia.fetch).toHaveBeenCalledTimes(2));
+  expect(mockApi.homeRecords.get).toHaveBeenCalledTimes(2);
+  expect(openURL).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open outside the app' }));
+  await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://files.test/signed'));
   expect(mockApi.homeRecords.registerDownload).toHaveBeenCalledWith('home-1', 'rec-1', 'ver-2');
   // The row's own state control still dispatches as before.
   await fireEvent.press(screen.getByRole('button', { name: 'More for Homeowners policy 2026' }));
@@ -71,7 +79,8 @@ test('a legacy document reads through the document route and opens its signed fi
   await fireEvent.press(screen.getByRole('button', { name: 'Flood policy declaration' }));
   expect(mockApi.documents.legacy).toHaveBeenCalledWith('home-1', 'doc-1');
   await fireEvent.press(await screen.findByRole('button', { name: 'Open the file' }));
-  expect(openURL).toHaveBeenCalledWith('https://files.test/legacy');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open outside the app' }));
+  await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://files.test/legacy'));
   expect(mockApi.homeRecords.registerDownload).not.toHaveBeenCalled();
 });
 
@@ -155,7 +164,10 @@ test('a kind the app cannot show goes to the phone’s viewer without being copi
   mockApi.homeRecords.get.mockResolvedValue(record({ currentVersion: { ...record().currentVersion, mimeType: 'text/csv', originalFileName: 'costs.csv' } }));
   await show(fixtures.documentLookup);
   await fireEvent.press(screen.getByRole('button', { name: 'Homeowners policy 2026' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Open the file' }));
+  // It says so before it is pressed.
+  expect(await screen.findByRole('button', { name: 'Open outside the app' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Open the file' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Open outside the app' }));
   expect(mockMedia.fetch).not.toHaveBeenCalled();
   expect(openURL).toHaveBeenCalledWith('https://files.test/signed');
 });

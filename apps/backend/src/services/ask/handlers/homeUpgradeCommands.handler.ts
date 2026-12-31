@@ -59,7 +59,7 @@ export const upgradeCommandContextVersion = (scenario: ScenarioRow) =>
   sha(`home-upgrade:${scenario.id}:${scenario.updatedAt.toISOString()}:${scenario.status}:${scenario.decisionStatus}:${scenario.isArchived}`);
 
 function formCapture(kind: 'DECIDE' | 'RENAME', contextVersion: string, scenario: ScenarioRow, entered?: Record<string, unknown>): AskCaptureRequest {
-  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, confirmationText: null, expectedContextVersion: contextVersion };
+  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, saves: 'AFTER_REVIEW' as const, confirmationText: null, expectedContextVersion: contextVersion };
   const clean = (value?: Record<string, unknown>) => Object.fromEntries(Object.entries(value ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''));
   if (kind === 'RENAME') {
     return { ...base, requirementId: 'home-upgrade-rename-inputs', captureKey: UPGRADE_FORM_CAPTURE_KEYS.RENAME, title: `Rename ${scenario.name}`, question: 'What should this option be called?',

@@ -90,7 +90,7 @@ const recordVersion = (record: PriceRecord) => priceCommandContextVersion([recor
 const SOURCE_LABELS: Record<string, string> = { MANUAL: 'Entered by hand', NEGOTIATION_SHIELD: 'A negotiation review', QUOTE_COMPARISON: 'A quote comparison', SERVICE_PRICE_RADAR: 'A price check' };
 
 function formCapture(kind: PriceFormKind, contextVersion: string, entered?: Record<string, unknown>, vendor?: string | null): AskCaptureRequest {
-  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, confirmationText: null, expectedContextVersion: contextVersion };
+  const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, saves: 'AFTER_REVIEW' as const, confirmationText: null, expectedContextVersion: contextVersion };
   const clean = (value?: Record<string, unknown>) => Object.fromEntries(Object.entries(value ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''));
   if (kind === 'FINALIZE') {
     return { ...base, requirementId: 'price-finalization-finalize-inputs', captureKey: PRICE_FORM_CAPTURE_KEYS.FINALIZE, title: 'Finalize the accepted price',

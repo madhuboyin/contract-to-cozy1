@@ -148,7 +148,7 @@ function captureRequest(scenario: NegotiationStartScenario, contextVersion: stri
       ...spec.fields.map((field) => ({ key: field.key, label: field.label, ...(field.help ? { helpText: field.help } : {}), required: false, inputSchema: fieldInput(field) })),
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: currentAnswerFor(scenario, entered),
-    allowNotSure: false, sensitivity: 'FINANCIAL', destinationLabel: 'Used to prepare this review; nothing is saved until you confirm', confirmationText: null,
+    allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this review; nothing is saved until you confirm', confirmationText: null,
     expectedContextVersion: contextVersion,
   };
 }

@@ -103,7 +103,7 @@ function formCapture(actionId: PermitExtraActionId, contextVersion: string, ente
   ];
   const title = actionId === IDS.FLAG_RESOLVE ? 'Close out this flag' : actionId === IDS.OFFICIAL_STATUS ? 'Record the official status' : actionId === IDS.FLAG_ADD ? 'Record work you may not have a permit for' : actionId === IDS.INSPECTION_ADD ? 'Add an inspection step' : 'Update this inspection step';
   return {
-    requirementId: `permit-extra-${actionId}-inputs`, captureKey: PERMIT_EXTRA_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', title,
+    requirementId: `permit-extra-${actionId}-inputs`, captureKey: PERMIT_EXTRA_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', title,
     question: actionId === IDS.FLAG_RESOLVE ? 'What have you found, and what shows it?' : actionId === IDS.OFFICIAL_STATUS ? 'What does the permitting office’s record say?' : actionId === IDS.FLAG_ADD ? 'What work was done?' : actionId === IDS.INSPECTION_ADD ? 'What inspection does this permit need?' : 'What changed?',
     helpText: actionId === IDS.FLAG_RESOLVE || actionId === IDS.OFFICIAL_STATUS
       ? 'This needs proof, not a guess: pick the record from this home that shows it. It does not file or send anything to the permitting office. You will review it before it is saved.'

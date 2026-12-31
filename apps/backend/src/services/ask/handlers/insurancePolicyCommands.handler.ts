@@ -172,7 +172,7 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Par
   const answer = Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value !== undefined && value !== '' && value !== 0)
     .map(([key, value]) => ((key === 'startDate' || key === 'expiryDate') && typeof value === 'string' ? [key, { precision: 'EXACT_DATE', value: value.slice(0, 10) }] : [key, value])));
   return {
-    requirementId: 'insurance-policy-inputs', captureKey: INSURANCE_POLICY_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL',
+    requirementId: 'insurance-policy-inputs', captureKey: INSURANCE_POLICY_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     title: kind === 'ADD' ? 'Add an insurance policy' : 'Change this insurance policy', question: kind === 'ADD' ? 'What does the policy say?' : 'What should change?',
     helpText: kind === 'ADD' ? 'Nothing is saved until you review and confirm.' : 'Change only what is wrong; you will review the changes before they are saved.',
     inputSchema: { type: 'GROUP', fields: [
