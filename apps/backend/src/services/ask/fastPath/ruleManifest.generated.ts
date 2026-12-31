@@ -2268,7 +2268,7 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "HOME_STATUS_BOARD",
   "confidence": 0.96,
   "order": 167,
-  "hash": "73aefad4c77500f4",
+  "hash": "124986926c3c933b",
   "condition": "homeStatusBoardPattern.test(message) && !explicitCapabilityPattern.test(message)",
   "references": [
    "askOperationRegistry.ts:explicitCapabilityPattern",

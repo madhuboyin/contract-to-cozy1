@@ -21,7 +21,8 @@ import { ApproxDate, Choice, EditorRow, FormCard, FormRow, inDollars, Input, NAM
 import { DateField, dateWords } from '../ui/DateField';
 import { fillsFromLabel, LabelFill } from './LabelFill';
 import { isNews } from './answerLayout';
-import { choiceRuns, editorTucked, named, runs, saysNothingNew, tucked } from './formLayout';
+import { repeatsLine } from './repeats';
+import { choiceRuns, editorTucked, IN_VIEW, named, runs, saysNothingNew, tucked } from './formLayout';
 import { Btn, isBusy, Panel, PickRow, WorkStatus, type TurnWork } from './Interactions';
 import { useFilePick } from '../media/PageReview';
 import type { PickSource } from '../media/pick';
@@ -460,7 +461,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
   const [more, setMore] = useState(false);
   const area = request.captureKey === AREA_FORM;
   // Every detail of an area is optional, and each is worth seeing.
-  const away = useMemo(() => (sheet && !area ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form, area]);
+  const away = useMemo(() => (sheet && !area ? tucked(form.fields, form.initial, IN_VIEW[request.captureKey]) : new Set<string>()), [sheet, form, area]);
   const together = area ? sharedChoice(form.fields) : null;
   const [everyone, setEveryone] = useState<string | null>(null);
   const forAll = (who: string) => {
@@ -515,6 +516,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
   const grouped = form.kind === 'fields' && form.groups.length > 0;
   const inGroups = new Set(grouped ? form.groups.flatMap(g => g.fieldKeys) : []);
   const loose = fields.filter(f => !inGroups.has(f.key));
+  const repeats = request.captureKey === 'MAINTENANCE_TASK_INPUTS' ? repeatsLine(values) : null;
   const extra = [...ordered.filter(f => inGroups.has(f.key)), ...loose].filter((f, i, all) => away.has(f.key) && all.indexOf(f) === i);
   const picks = form.kind === 'select-create' && form.options.length > 0;
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
@@ -573,6 +575,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
         );
       }) : null}
       {lay(loose.filter(f => !away.has(f.key)))}
+      {repeats ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: theme.muted }]}>{repeats}</Text> : null}
       <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{lay(extra)}</More>
       {live && !sameValues(values, form.initial) ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
       {consentNeeded && !picks && !sheet ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}

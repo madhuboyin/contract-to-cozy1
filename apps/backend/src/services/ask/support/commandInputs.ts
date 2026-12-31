@@ -29,6 +29,8 @@ export const MaintenanceTaskWorkflowInputSchema = z.object({
   estimatedCostUsd: z.number().min(0).max(10_000_000).optional(),
   isRecurring: z.boolean().default(false),
   frequency: z.nativeEnum(RecurrenceFrequency).optional(),
+  /** The recorded item the task is for. Checked against the home's own items before the review and again when it is saved. */
+  inventoryItemId: z.string().trim().min(1).max(80).optional(),
 }).strict().superRefine((value, context) => {
   if (value.isRecurring && !value.frequency) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['frequency'], message: 'Choose how often this task repeats.' });

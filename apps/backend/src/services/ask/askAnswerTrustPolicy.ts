@@ -184,6 +184,8 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   SELL_HOLD_RENT_ANALYSIS: new Set(['sell-hold-rent-horizon-5', 'sell-hold-rent-horizon-10', 'sell-hold-rent-edit-assumptions', 'sell-hold-rent-start-plan', 'sell-hold-rent-stop-plan', 'financing-profile-update']),
   SELL_HOLD_RENT_COMMAND: new Set(['sell-hold-rent-back']),
   // The review's declared actions (each opens a confirmation) and its way back to the list.
+  // FRD v1.670: a forecast need opens the task form with its details filled in.
+  MAINTENANCE_FORECAST: new Set(['maintenance-forecast-add']),
   HOME_HABITS: new Set(['generate-home-habits', 'habit-adopt', 'habit-complete', 'habit-snooze', 'habit-skip', 'habit-dismiss', 'habits-back-to-list', 'habits-review-first', 'habits-show-maintenance', 'home-habit-coach-settings']),
   HOME_HABIT_UPDATE: new Set(['habits-back-to-list']),
   PLANT_CARE_OUTLOOK: new Set(['find-plants-for-room', 'add-home-plant']),

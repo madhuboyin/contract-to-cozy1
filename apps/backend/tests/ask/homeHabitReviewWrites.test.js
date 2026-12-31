@@ -170,7 +170,7 @@ test('a viewer sees the review but no actions; a missing habit is a boundary, no
   exists = true;
   live = baseHabit({ linkedMaintenanceTaskId: 't1', routineAdherence: { nextDueDate: '2026-10-01T00:00:00.000Z', lastCompletedDate: null } });
   const routine = (await review()).blocks[0];
-  assert.deepEqual(routine.actions.map((action) => action.id), ['habits-back-to-list']);
+  assert.deepEqual(routine.actions.map((action) => [action.id, action.style]), [['habits-show-maintenance', 'PRIMARY'], ['habits-back-to-list', 'SECONDARY']]);
   assert.ok(routine.notes.some((note) => note.id === 'routine'));
   assert.equal(routine.main.facts.find((fact) => fact.label === 'Next due').value, 'Oct 1, 2026');
 });

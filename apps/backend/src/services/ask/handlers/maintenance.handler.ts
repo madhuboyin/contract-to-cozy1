@@ -10,6 +10,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { maintenanceTaskVersion } from '../suggestedActions/domainVersions';
 import { PURCHASE_DATE_SET_MESSAGE } from '../support/homeSettingsConstants';
 import { MAINTENANCE_TEMPLATE_ADD_ACTION, MAINTENANCE_TEMPLATE_ENTITY_TYPE, MAINTENANCE_TEMPLATES_BROWSE_ACTION } from '../support/maintenanceTemplateConstants';
+import { forecastHasTask, forecastTaskPrefill, MAINTENANCE_FORECAST_ADD_ACTION, MAINTENANCE_FORECAST_ENTITY_TYPE, openTasksForItems, taskItemOptions } from '../support/maintenanceForecastAdd';
 import { MaintenanceService } from '../../maintenance.service';
 import { staleSuggestedActionResult } from '../suggestedActions/staleSuggestedActionResult';
 import { resolveTypedActionTarget } from '../suggestedActions/typedTarget';
@@ -22,7 +23,7 @@ import { skillContextProviderKey } from '../../skills/context/skillContextProvid
 import { loadCanonicalMaintenanceTaskSet, type MaintenanceTaskContext, type MaintenanceTaskContextTask } from '../../skills/context/maintenanceTaskContext.provider';
 import type { SeasonalChecklistContext } from '../../skills/context/seasonalChecklistContext.provider';
 import { MAINTENANCE_TASK_CONTEXT_PROVIDER, SEASONAL_CHECKLIST_CONTEXT_PROVIDER } from '../../skills/maintenance/skill.manifest';
-import { collapseForecastPredictions, reconcileForecast, type ForecastObligationDTO } from '../../maintenancePrediction.service';
+import { collapseForecastPredictions, listForecast, reconcileForecast, type ForecastObligationDTO } from '../../maintenancePrediction.service';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { calendarAwareTimeZone, humanDate } from '../askFormatting';
@@ -299,7 +300,7 @@ function extractMaintenanceTaskInput(message: string, now: Date, timeZone: strin
 }
 
 /** The task form. Beside the review it holds what was entered, so a mistake is changed there and not typed again from the start (FRD v1.669). */
-function maintenanceTaskCaptureRequest(workflowVersion: string, currentAnswer: Record<string, unknown>): NonNullable<AskOperationResult['captureRequests']>[number] {
+function maintenanceTaskCaptureRequest(workflowVersion: string, currentAnswer: Record<string, unknown>, items: Array<{ label: string; value: string }>): NonNullable<AskOperationResult['captureRequests']>[number] {
   return {
     requirementId: `maintenance-task-${workflowVersion.slice(0, 20)}`,
     captureKey: 'MAINTENANCE_TASK_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
@@ -311,15 +312,16 @@ function maintenanceTaskCaptureRequest(workflowVersion: string, currentAnswer: R
         { label: 'Low', value: MaintenanceTaskPriority.LOW }, { label: 'Medium', value: MaintenanceTaskPriority.MEDIUM },
         { label: 'High', value: MaintenanceTaskPriority.HIGH }, { label: 'Urgent', value: MaintenanceTaskPriority.URGENT },
       ] } },
-      { key: 'nextDueDate', label: 'Due date', prompt: 'When is it due?', helpText: 'Optional', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
-      { key: 'isRecurring', label: 'Does this repeat?', prompt: 'Does it repeat?', required: true, inputSchema: { type: 'BOOLEAN', trueLabel: 'Recurring', falseLabel: 'One-time' } },
-      { key: 'frequency', label: 'Repeat', prompt: 'How often?', required: true, when: { fieldKey: 'isRecurring', operator: 'EQUALS', value: true }, inputSchema: { type: 'SINGLE_SELECT', options: [
+      { key: 'isRecurring', label: 'Does this repeat?', prompt: 'Does it repeat?', required: true, inputSchema: { type: 'BOOLEAN', trueLabel: 'Yes', falseLabel: 'No' } },
+      { key: 'frequency', label: 'How often', prompt: 'How often?', required: true, when: { fieldKey: 'isRecurring', operator: 'EQUALS', value: true }, inputSchema: { type: 'SINGLE_SELECT', options: [
         { label: 'Daily', value: RecurrenceFrequency.DAILY }, { label: 'Weekly', value: RecurrenceFrequency.WEEKLY },
         { label: 'Monthly', value: RecurrenceFrequency.MONTHLY }, { label: 'Quarterly', value: RecurrenceFrequency.QUARTERLY },
         { label: 'Twice a year', value: RecurrenceFrequency.SEMI_ANNUALLY }, { label: 'Annually', value: RecurrenceFrequency.ANNUALLY },
       ] } },
+      { key: 'nextDueDate', label: 'Due date', prompt: 'When is it due?', helpText: 'Optional', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
       { key: 'estimatedCostUsd', label: 'Estimated cost', prompt: 'Roughly what will it cost?', helpText: 'Optional', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
-      { key: 'description', label: 'Notes', prompt: 'Anything to note about it?', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 1000 } },
+      ...(items.length ? [{ key: 'inventoryItemId', label: 'For', prompt: 'Is it for a recorded item?', helpText: 'Optional', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: items } }] : []),
+      { key: 'description', label: 'Notes', prompt: 'Anything to note about it?', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 1000 } },
     ] },
     currentAnswer: typeof currentAnswer.nextDueDate === 'string' ? { ...currentAnswer, nextDueDate: { precision: 'EXACT_DATE', value: currentAnswer.nextDueDate } } : currentAnswer,
     allowNotSure: false, sensitivity: 'STANDARD',
@@ -336,7 +338,8 @@ export async function maintenanceTaskCreateResult(
   sourceExecutionId?: string | null,
   // A recommended-task template this add starts from (Maintenance Setup, inside Ask). `prefill` opens the form with the template's values; the id
   // is carried through the form and the confirmation so the write links the task to its template.
-  template?: { id: string; prefill?: Partial<MaintenanceTaskWorkflowInput> } | null,
+  // A forecast opens the form the same way, with no template to link.
+  template?: { id?: string; prefill?: Partial<MaintenanceTaskWorkflowInput> } | null,
   // The journey step this task is created for (compliance task step). Re-read here and again at the confirmation; the task is linked to it only if it still fits.
   journeyStepId?: string | null,
   // Server-owned values for a typed launch whose homeowner-facing message should stay conversational.
@@ -356,9 +359,10 @@ export async function maintenanceTaskCreateResult(
     };
   }
 
-  const [property, workflowVersion] = await Promise.all([
+  const [property, workflowVersion, items] = await Promise.all([
     prisma.property.findUnique({ where: { id: propertyId }, select: { timezone: true } }),
     maintenanceWorkflowVersion(propertyId),
+    taskItemOptions(propertyId),
   ]);
   const stepBinding = journeyStepId ? await resolveGuidanceStepBinding(propertyId, journeyStepId, { toolKey: MAINTENANCE_STEP_TOOL_KEY, stepKeys: MAINTENANCE_LINKABLE_STEP_KEYS }) : null;
   const linkedStepId = stepBinding?.ok ? journeyStepId! : null;
@@ -368,17 +372,20 @@ export async function maintenanceTaskCreateResult(
   const candidate = suppliedInput ?? templatePrefill ?? (launchPrefill ? { ...extractedInput, ...launchPrefill } : extractedInput);
   const parsed = MaintenanceTaskWorkflowInputSchema.safeParse(candidate);
   // A template opens the form with its values even when they would already pass, so the due date and cost can be set before review.
-  if (!parsed.success || templatePrefill) {
-    const currentAnswer = Object.fromEntries(Object.entries(candidate).filter(([, value]) => value !== undefined));
+  const taskItem = parsed.success && parsed.data.inventoryItemId ? items.find((item) => item.value === parsed.data.inventoryItemId) ?? null : null;
+  // An item that is no longer recorded is asked again, never dropped without a word.
+  const itemGone = parsed.success && Boolean(parsed.data.inventoryItemId) && !taskItem;
+  if (!parsed.success || templatePrefill || itemGone) {
+    const currentAnswer = Object.fromEntries(Object.entries(candidate).filter(([key, value]) => value !== undefined && !(key === 'inventoryItemId' && itemGone)));
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'MAINTENANCE_TASK_INPUT_REQUIRED', contextVersion: workflowVersion,
       parameters: { maintenanceWorkflowVersion: workflowVersion, sourceExecutionId: sourceExecutionId ?? null, maintenanceTemplateId: template?.id ?? null, maintenanceGuidanceStepId: linkedStepId },
       blocks: [{
-        type: 'SUMMARY', id: 'maintenance-create-input', title: template ? 'Review the recommended task' : 'Add the task details',
-        body: 'Nothing has been created yet. Add the minimum useful details, then review the task before it is saved.',
+        type: 'SUMMARY', id: 'maintenance-create-input', title: template?.id ? 'Review the recommended task' : template ? 'Review the expected maintenance' : 'Add the task details',
+        body: itemGone ? 'The item you chose is no longer recorded for this home. Choose another, or leave it blank.' : 'Nothing has been created yet. Add the minimum useful details, then review the task before it is saved.',
         tone: 'DEFAULT', actions: [],
       }],
-      captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, currentAnswer)],
+      captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, currentAnswer, items)],
       suggestions: [],
     };
   }
@@ -395,6 +402,7 @@ export async function maintenanceTaskCreateResult(
       maintenanceEstimatedCostUsd: parsed.data.estimatedCostUsd ?? null,
       maintenanceIsRecurring: parsed.data.isRecurring,
       maintenanceFrequency: parsed.data.frequency ?? null,
+      inventoryItemId: taskItem?.value ?? null,
       maintenanceWorkflowVersion: workflowVersion,
       maintenanceTemplateId: template?.id ?? null,
       maintenanceGuidanceStepId: linkedStepId,
@@ -414,6 +422,7 @@ export async function maintenanceTaskCreateResult(
       description: 'Add this task to your home’s maintenance schedule.',
       fields: [
         { label: 'Task', value: parsed.data.title },
+        ...(taskItem ? [{ label: 'For', value: taskItem.label }] : []),
         { label: 'Priority', value: parsed.data.priority.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) },
         { label: 'Due', value: parsed.data.nextDueDate ? (humanDate(new Date(`${parsed.data.nextDueDate}T12:00:00Z`)) ?? parsed.data.nextDueDate) : 'Not scheduled' },
         ...(parsed.data.estimatedCostUsd != null ? [{ label: 'Estimated cost', value: maintenanceMoney(parsed.data.estimatedCostUsd) ?? 'Not recorded' }] : []),
@@ -426,7 +435,7 @@ export async function maintenanceTaskCreateResult(
       consentText: 'Yes, add this maintenance task.',
       expiresAt: expiresAt.toISOString(),
     },
-    captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value != null)))],
+    captureRequests: [maintenanceTaskCaptureRequest(workflowVersion, Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value != null)), items)],
     suggestions: [],
   };
 }
@@ -1380,11 +1389,8 @@ export function forecastSetupRecoveryCandidates(propertyId: string): SuggestedNe
   }];
 }
 
-/** One forecast need. Its row opens to its details in the app, whether or not there is something to press. */
-export const MAINTENANCE_FORECAST_ENTITY_TYPE = 'MAINTENANCE_FORECAST';
-
 async function maintenanceForecastResult(userId: string, propertyId: string): Promise<AskOperationResult> {
-  await ensurePropertyAccess(userId, propertyId);
+  const access = await ensurePropertyAccess(userId, propertyId);
 
   // Reconcile on every authoritative read. Generation is deterministic and
   // in-flight deduplicated, and is also the owner of historical duplicate
@@ -1410,6 +1416,8 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
   }
 
   const obligations = collapseForecastPredictions(predictions);
+  const openTasks = await openTasksForItems(propertyId);
+  const canAdd = access.role !== HouseholdRole.VIEWER && openTasks !== null;
   const now = new Date();
   const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
   const isPastDue = (prediction: ForecastObligationDTO) => prediction.status === 'OVERDUE' || prediction.predictedDate < now;
@@ -1427,6 +1435,7 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     : prediction.occurrenceCount > 1 ? `${prediction.occurrenceCount} forecast dates` : 'One forecast date';
   const item = (prediction: ForecastObligationDTO) => {
     const overdue = isPastDue(prediction);
+    const hasTask = forecastHasTask(prediction, openTasks ?? []);
     return {
     id: prediction.id,
     title: prediction.taskName,
@@ -1434,6 +1443,7 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     description: prediction.reasoning ?? null,
     meta: [
       prediction.inventoryItem?.name ?? null,
+      hasTask ? 'Already in your tasks' : null,
       cadence(prediction),
       prediction.occurrenceCount > 1 ? `${prediction.occurrenceCount - 1} later forecast date${prediction.occurrenceCount === 2 ? '' : 's'}` : null,
       MAINTENANCE_FORECAST_PRIORITY_LABELS[prediction.priority] ?? `Priority ${prediction.priority}`,
@@ -1443,6 +1453,10 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     status: overdue ? 'OVERDUE' : prediction.status,
     tone: overdue ? 'CRITICAL' as const : prediction.predictedDate <= inDays(30) ? 'CAUTION' as const : 'DEFAULT' as const,
     href: null,
+    ...(canAdd && !hasTask ? { actions: [{
+      id: MAINTENANCE_FORECAST_ADD_ACTION.id, label: MAINTENANCE_FORECAST_ADD_ACTION.label, message: MAINTENANCE_FORECAST_ADD_ACTION.message,
+      style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'MAINTENANCE_TASK_CREATE' as const,
+    }] } : {}),
   }; };
   const sections = groups.map((group) => ({
     id: group.id,
@@ -1457,8 +1471,8 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     title: `${obligations.length} maintenance need${obligations.length === 1 ? '' : 's'} may be coming up`,
     headline: `${obligations.length} maintenance need${obligations.length === 1 ? '' : 's'} may be coming up`,
     supportLine: overdueCount
-      ? `${overdueCount} ${overdueCount === 1 ? 'is' : 'are'} already overdue; each recurring need is shown once.`
-      : `Next: ${obligations.find((prediction) => !isPastDue(prediction))?.taskName ?? obligations[0].taskName} around ${humanDate((obligations.find((prediction) => !isPastDue(prediction)) ?? obligations[0]).predictedDate)}; recurring needs are shown once.`,
+      ? `${overdueCount} ${overdueCount === 1 ? 'is' : 'are'} already overdue.`
+      : `Next: ${obligations.find((prediction) => !isPastDue(prediction))?.taskName ?? obligations[0].taskName} around ${humanDate((obligations.find((prediction) => !isPastDue(prediction)) ?? obligations[0]).predictedDate)}.`,
     body: 'Based on the verified systems recorded for this home.',
     chips: [
       ...(overdueCount ? [{ label: `${overdueCount} overdue`, tone: 'CRITICAL' as const }] : []),
@@ -1471,7 +1485,7 @@ async function maintenanceForecastResult(userId: string, propertyId: string): Pr
     type: 'GROUPED_LIST', filters: [],
     id: 'maintenance-forecast-items',
     title: 'Upcoming maintenance',
-    description: 'One card per system and maintenance need, grouped by its next expected date.',
+    description: 'Each need is listed once, at its next expected date.',
     sections,
     collection: collectionDescriptor({
       sourceTotal: obligations.length,
@@ -1511,6 +1525,19 @@ registerCapabilityHandler('maintenance.create', async (envelope) => {
   const homeBasicsRoutineId = envelope.launchContext?.entityType === HOME_BASICS_ROUTINE_ENTITY_TYPE
     ? envelope.launchContext.entityId
     : null;
+  // "Add to maintenance" on a forecast row: read again for this home, so the form starts from what is expected now.
+  if (envelope.launchContext?.operationId === 'MAINTENANCE_TASK_CREATE' && envelope.launchContext.surface !== 'ASK_REFRESH'
+    && envelope.launchContext.entityType === MAINTENANCE_FORECAST_ENTITY_TYPE && envelope.message === MAINTENANCE_FORECAST_ADD_ACTION.message) {
+    await ensurePropertyAccess(envelope.userId, envelope.propertyId!);
+    const need = collapseForecastPredictions(await listForecast(envelope.propertyId!)).find((candidate) => candidate.id === envelope.launchContext!.entityId);
+    if (!need) return {
+      status: 'NOT_APPLICABLE', reasonCode: 'MAINTENANCE_FORECAST_NEED_UNAVAILABLE',
+      blocks: [{ type: 'SUMMARY', id: 'maintenance-forecast-need-unavailable', title: 'That maintenance is no longer expected', body: 'The forecast changed since you opened it. Nothing was added.', tone: 'CAUTION', actions: [] }],
+      suggestions: [],
+    };
+    const property = await prisma.property.findUnique({ where: { id: envelope.propertyId! }, select: { timezone: true } });
+    return maintenanceTaskCreateResult(envelope.userId, envelope.propertyId!, envelope.message, undefined, sourceExecutionId, { prefill: forecastTaskPrefill(need, localDateKey(new Date(), safeTimezone(property?.timezone))) });
+  }
   if (!fromTemplate) {
     const recurring = homeBasicsRoutineId === HOME_BASICS_ROUTINE_RECURRING_ID;
     const launchPrefill = homeBasicsRoutineId === HOME_BASICS_ROUTINE_ONE_TIME_ID || recurring ? {

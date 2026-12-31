@@ -105,7 +105,7 @@ test('maintenanceForecastResult renders a GROUPED_LIST with priority/date meta a
   assert.match(body, /MAINTENANCE_FORECAST_PRIORITY_LABELS\[prediction\.priority\]/);
   assert.match(body, /title: 'Upcoming maintenance'/);
   assert.match(body, /initialVisibleCount: 6/);
-  assert.match(body, /each recurring need is shown once/);
+  assert.doesNotMatch(body, /shown once/);
 });
 
 test('recurring forecast dates collapse to one obligation per inventory item and task', () => {

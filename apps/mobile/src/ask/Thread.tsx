@@ -155,7 +155,14 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const work: TurnWork | undefined = inFlight ? turn.work
               : held?.has(`action:${answer.executionId}`) ? { state: 'held' } : online ? turn.work : { state: 'offline' };
             const stopped = stoppedLine(answer);
-            if (stopped) return <Text accessibilityLiveRegion="polite" style={[styles.stopped, { color: theme.muted }]}>{stopped}</Text>;
+            // Asked from Explore: the way back to that page, kept through what follows until something else is asked from there.
+            const from = turn.id === latestAnswerId ? askedFrom(activeHome, turns.map(t => t.question)) : null;
+            const wayBack = from ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${from}`} accessibilityHint="Opens Explore where you left it" onPress={() => setExplore({ at: 'all' })} style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}>
+                <Icon name="back" size={18} color={theme.brand} /><Text style={[styles.buttonText, { color: theme.brand }]}>Back to {from}</Text>
+              </Pressable>
+            ) : null;
+            if (stopped) return <><Text accessibilityLiveRegion="polite" style={[styles.stopped, { color: theme.muted }]}>{stopped}</Text>{wayBack}</>;
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
             const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
               onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
@@ -169,8 +176,6 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             const text = shareText(answer);
-            // Asked from Explore: the way back to that page, until something else is asked.
-            const from = turn.id === latestAnswerId ? askedFrom(activeHome, turn.question) : null;
             // The review that follows a form is its last step.
             const step = answer.captures.map(stepOf).find(Boolean);
             if (step) steps.current.set(turn.id, step.of);
@@ -208,11 +213,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 {turn.id === latestAnswerId && answer.followUps.length ? (
                   <Reveal live={arrived} order={groups.length + 1}><AskNext followUps={answer.followUps} disabled={busy} onAsk={onAsk} /></Reveal>
                 ) : null}
-                {from ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${from}`} accessibilityHint="Opens Explore where you left it" onPress={() => setExplore({ at: 'all' })} style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}>
-                    <Icon name="back" size={18} color={theme.brand} /><Text style={[styles.buttonText, { color: theme.brand }]}>Back to {from}</Text>
-                  </Pressable>
-                ) : null}
+                {wayBack}
               </Pressable>
               </JustNowContext.Provider>
             );

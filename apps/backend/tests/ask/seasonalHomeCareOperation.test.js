@@ -92,7 +92,8 @@ test('the offered next steps follow who the caller is and whether this season\'s
   assert.deepEqual(summaryActions(noChecklist), ['seasonal-add-tasks']);
   assert.deepEqual(nextActions(noChecklist), ['seasonal-walkthrough', 'seasonal-update-home-details']);
   const firstGeneralItem = noChecklist.blocks.find((block) => block.id === 'seasonal-home-care-tasks').sections[0].items[0];
-  assert.deepEqual(firstGeneralItem.actions.map((action) => action.label), ['Set up checklist to manage']);
+  assert.equal(firstGeneralItem.actions.length, 1);
+  assert.match(firstGeneralItem.actions[0].label, /^Review (?:winter|spring|summer|fall) checklist$/);
   assert.equal(firstGeneralItem.actions[0].entityType, 'SEASONAL_PLAN');
   assert.deepEqual(nextActions(await run(OWNED, next, { role: 'CONTRIBUTOR' })), ['seasonal-walkthrough', 'seasonal-update-home-details'], 'only the owner may set it up');
   assert.deepEqual(nextActions(await run({ ...OWNED, climateSetting: { climateRegion: 'COLD', autoGenerateChecklists: false } }, next)), ['seasonal-walkthrough', 'seasonal-update-home-details'], 'automatic checklists off');

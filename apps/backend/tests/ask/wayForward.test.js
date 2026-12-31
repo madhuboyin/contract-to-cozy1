@@ -19,7 +19,7 @@ test('a request that could not be carried out gets one button to the list it bel
     ['HOME_DIGITAL_WILL_CREATE', 'Show my home continuity plan'], ['PROJECT_TRACKER_COMMAND', 'Show my projects'],
     ['INVENTORY_ITEM_CORRECT', 'Show my home inventory'], ['RESERVE_FUND_COMMAND', 'Show my capital reserve plan'],
     ['HOME_EVENT_RADAR_TASK', 'Show my home event radar'], ['HOME_EVENT_CORRECT', 'Show my home timeline'],
-    ['ROOM_PLANT_RECOMMENDATIONS', 'Show my plant care outlook'], ['ROOM_RENAME', 'Show my rooms'],
+    ['ROOM_PLANT_RECOMMENDATIONS', 'See plant care'], ['ROOM_RENAME', 'Show my rooms'],
   ];
   for (const [operationId, label] of cases) assert.equal(only(withWayForward(gone(), operationId, 'Do it')).label, label, operationId);
 });

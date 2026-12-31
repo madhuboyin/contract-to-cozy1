@@ -144,13 +144,12 @@ export function homeHabitsFromView(view: HomeHabitsView, propertyId: string, now
       }],
     };
   };
-  const group = (id: string, groupTitle: string, caption: string, records: any[], urgent = false) => records.length
-    ? [{ id, title: groupTitle, caption, count: records.length, items: records.map((habit) => row(habit, urgent)) }]
+  const group = (id: string, groupTitle: string, caption: string, records: any[], urgent: (habit: any) => boolean = () => false) => records.length
+    ? [{ id, title: groupTitle, caption, count: records.length, items: records.map((habit) => row(habit, urgent(habit))) }]
     : [];
   const sections = [
-    ...group('home-habits-start', 'Start with these', 'Their suggested date has already passed.', start, true),
-    ...group('home-habits-up-next', 'Up next', 'In the order the coach ranks them, each with why it was suggested.', later),
-    ...group('home-habits-routine', 'In your maintenance routine', 'Tracked as recurring maintenance tasks.', adopted),
+    ...group('home-habits-routine', 'My routine', 'Tracked with your maintenance tasks.', adopted),
+    ...group('home-habits-suggested', 'Suggested for me', start.length ? 'The ones past their suggested date come first.' : 'The most useful for this home come first.', [...start, ...later], isPast),
     ...group('home-habits-snoozed', 'Snoozed', 'They come back on their own when the snooze ends.', snoozed),
   ];
   const focusSentence = upNext.length
@@ -269,7 +268,8 @@ export async function homeHabitReviewResult(userId: string, propertyId: string, 
   const habitAction = (action: HabitAction, index: number) => ({
     id: `habit-${action.toLowerCase()}`, label: HABIT_ACTION_LABELS[action], interactionType: 'START_WORKFLOW' as const,
     message: HABIT_ACTION_MESSAGES[action], operationId: 'HOME_HABIT_UPDATE', entityType: HOME_HABIT_ENTITY_TYPE, entityId: habit.id,
-    style: (index === 0 ? 'PRIMARY' : 'SECONDARY') as 'PRIMARY' | 'SECONDARY',
+    // One thing to do next stands out, doing it now comes second, and putting it off stays quiet.
+    style: (index === 0 ? 'PRIMARY' : action === 'COMPLETE' ? 'SECONDARY' : 'QUIET') as 'PRIMARY' | 'SECONDARY' | 'QUIET',
   });
   const notes = [
     ...(habit.linkedMaintenanceTaskId
@@ -289,7 +289,7 @@ export async function homeHabitReviewResult(userId: string, propertyId: string, 
       tip: template.tipText ? { title: 'Before you start', body: String(template.tipText) } : null,
       main: { title: 'What it involves', body: String(template.description || template.shortDescription || reason), facts },
       history, notes,
-      actions: [...allowed.map(habitAction), habitsBackAction()],
+      actions: [...allowed.map(habitAction), ...(habit.linkedMaintenanceTaskId ? [{ ...showMaintenanceAction(), style: 'PRIMARY' as const }] : []), habitsBackAction()],
     }],
     suggestions: [],
   };

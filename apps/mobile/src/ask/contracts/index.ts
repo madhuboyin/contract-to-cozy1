@@ -3405,6 +3405,9 @@ type Shape428 = {
   "rooms": number;
   "items": number;
   "materials": number;
+  "openTasks"?: undefined | number;
+  "habits"?: undefined | number;
+  "plants"?: undefined | number;
 };
 type Shape429 = {
   "propertyId": string;

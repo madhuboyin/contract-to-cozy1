@@ -78,13 +78,19 @@ export function plainGroups(groups: IdeaGroup[]): IdeaGroup[] {
   }).filter(group => group.prompts.length);
 }
 
-/** What "Understand your home" is asked about, in the order it is looked for. An idea in none of these is listed after them. */
+/** What a longer group is asked about, in the order it is looked for. An idea in none of these is listed after them. */
 const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[] }>>> = {
   UNDERSTAND: [
     { title: 'Your property', ids: ['understand-summary', 'understand-completeness'] },
     { title: 'Rooms and belongings', ids: ['understand-rooms', 'understand-inventory', 'understand-material-specs'] },
     { title: 'History and risks', ids: ['tool-home-timeline', 'tool-home-risk-replay', 'tool-environment-report'] },
     { title: 'Prepare and share', ids: ['understand-continuity-plan', 'tool-property-brief'] },
+  ],
+  MAINTAIN: [
+    { title: 'Needs your attention', ids: ['maintain-attention', 'tool-maintenance', 'maintain-due', 'maintain-forecast', 'maintain-create-task'] },
+    { title: 'Seasonal care', ids: ['maintain-seasonal', 'maintain-next-season'] },
+    { title: 'Build your routine', ids: ['tool-home-habit-coach', 'tool-plant-advisor', 'maintain-diy', 'maintain-diy-start'] },
+    { title: 'Equipment health', ids: ['tool-status-board', 'tool-oracle'] },
   ],
 };
 export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea[] }> {
@@ -101,6 +107,10 @@ export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): 
   const said = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : 'None yet');
   if (id === 'understand-rooms') return said(counts.rooms, 'room', 'rooms');
   if (id === 'understand-inventory') return said(counts.items, 'item', 'items');
+  // Left out by a server that doesn't count these yet.
+  if (id === 'tool-maintenance' && counts.openTasks !== undefined) return counts.openTasks ? `${counts.openTasks} open` : 'None open';
+  if (id === 'tool-home-habit-coach' && counts.habits !== undefined) return said(counts.habits, 'habit', 'habits');
+  if (id === 'tool-plant-advisor' && counts.plants !== undefined) return said(counts.plants, 'plant', 'plants');
   if (id === 'understand-material-specs') return said(counts.materials, 'recorded', 'recorded');
   return undefined;
 }

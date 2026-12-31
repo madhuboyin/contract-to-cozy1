@@ -38,6 +38,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
   MAINTENANCE_FORECAST: [
     recipe('Review pending maintenance', 'What maintenance is pending?', 'MAINTENANCE_STATUS', 'REVIEW_MAINTENANCE_STATUS', 'FORECAST_RELATED_MAINTENANCE'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'FORECAST_RELATED_HOME_ACTIONS'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'FORECAST_REVIEW_SYSTEMS'),
   ],
   MAINTENANCE_BUDGET_FORECAST: [
     recipe('Review the maintenance forecast', 'What maintenance might be coming up?', 'MAINTENANCE_FORECAST', 'REVIEW_MAINTENANCE_FORECAST', 'BUDGET_FORECAST_REVIEW_MAINTENANCE'),
@@ -195,14 +196,14 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
   ],
   PLANT_CARE_OUTLOOK: [
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'PLANT_CARE_REVIEW_HOME_ACTIONS'),
-    recipe('Review home inventory', 'Show my home inventory', 'INVENTORY_LOOKUP', 'REVIEW_HOME_INVENTORY', 'PLANT_CARE_REVIEW_INVENTORY'),
+    recipe('See my home habits', 'Show my home habits', 'HOME_HABITS', 'REVIEW_HOME_HABITS', 'PLANT_CARE_REVIEW_HABITS'),
   ],
   ROOM_PLANT_RECOMMENDATIONS: [
-    recipe('Review plant care', 'Show my plant care outlook', 'PLANT_CARE_OUTLOOK', 'REVIEW_PLANT_CARE', 'PLANT_RECOMMENDATIONS_REVIEW_CARE'),
+    recipe('Review plant care', 'What care do my plants need?', 'PLANT_CARE_OUTLOOK', 'REVIEW_PLANT_CARE', 'PLANT_RECOMMENDATIONS_REVIEW_CARE'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'PLANT_RECOMMENDATIONS_REVIEW_HOME_ACTIONS'),
   ],
   HOME_PLANT_ADD: [
-    recipe('Review plant care', 'Show my plant care outlook', 'PLANT_CARE_OUTLOOK', 'REVIEW_PLANT_CARE', 'PLANT_ADDED_REVIEW_CARE'),
+    recipe('Review plant care', 'What care do my plants need?', 'PLANT_CARE_OUTLOOK', 'REVIEW_PLANT_CARE', 'PLANT_ADDED_REVIEW_CARE'),
     recipe('Review home inventory', 'Show my home inventory', 'INVENTORY_LOOKUP', 'REVIEW_HOME_INVENTORY', 'PLANT_ADDED_REVIEW_INVENTORY'),
   ],
   HOME_HABIT_UPDATE: [
@@ -650,7 +651,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review replacement guidance', 'Should I repair or replace a major home system?', 'REPLACEMENT_GUIDANCE', 'REVIEW_REPLACEMENT', 'STATUS_BOARD_REVIEW_REPLACEMENT'),
   ],
   STATUS_BOARD_COMMAND: [
-    recipe('Review the status board', 'Show my status board', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'STATUS_BOARD_UPDATED_REVIEW_BOARD'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'STATUS_BOARD_UPDATED_REVIEW_BOARD'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'STATUS_BOARD_UPDATED_REVIEW_ACTIONS'),
   ],
   HOME_TIMELINE_EVENTS: [
@@ -710,7 +711,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'HOME_WORK_ITEM_UPDATED_REVIEW_ACTIONS'),
   ],
   PROPERTY_SUMMARY: [
-    recipe('Review the status board', 'Show my status board', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'PROPERTY_SUMMARY_REVIEW_STATUS'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'PROPERTY_SUMMARY_REVIEW_STATUS'),
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'PROPERTY_SUMMARY_REVIEW_ACTIONS'),
   ],
   HOME_DEADLINE_MONITOR: [
@@ -718,7 +719,8 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review pending maintenance', 'What maintenance is pending?', 'MAINTENANCE_STATUS', 'REVIEW_MAINTENANCE_STATUS', 'HOME_DEADLINE_REVIEW_MAINTENANCE'),
   ],
   APPLIANCE_FAILURE_RISK: [
-    recipe('Review the status board', 'Show my status board', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'APPLIANCE_RISK_REVIEW_STATUS'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'APPLIANCE_RISK_REVIEW_STATUS'),
+    recipe('See maintenance to expect soon', 'What maintenance is coming up for my home?', 'MAINTENANCE_FORECAST', 'REVIEW_MAINTENANCE_FORECAST', 'APPLIANCE_RISK_REVIEW_FORECAST'),
     recipe('Review the maintenance budget', 'Show my budget planner', 'MAINTENANCE_BUDGET_FORECAST', 'REVIEW_MAINTENANCE_BUDGET', 'APPLIANCE_RISK_REVIEW_BUDGET'),
   ],
   BREAK_EVEN_ANALYSIS: [
@@ -731,7 +733,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
   ],
   CAPTURE_FACT_CONFIRM: [
     recipe('Review home summary', 'Show my home summary', 'PROPERTY_SUMMARY', 'REVIEW_HOME_SUMMARY', 'FACT_CAPTURED_REVIEW_SUMMARY'),
-    recipe('Review the status board', 'Show my status board', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'FACT_CAPTURED_REVIEW_STATUS'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'FACT_CAPTURED_REVIEW_STATUS'),
   ],
   DO_NOTHING_SCENARIO_COMMAND: [
     recipe('Review the do-nothing simulation', 'Show my do-nothing simulation', 'DO_NOTHING_SIMULATION', 'REVIEW_DO_NOTHING_SIMULATION', 'DO_NOTHING_SCENARIO_REVIEW_SIMULATION'),
@@ -765,7 +767,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review recorded warranties', 'Show my recorded warranties', 'WARRANTY_LOOKUP', 'REVIEW_WARRANTIES', 'DATA_POINT_REVIEW_WARRANTIES'),
   ],
   HOME_BASICS_GUIDE: [
-    recipe('Review the status board', 'Show my status board', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'HOME_BASICS_REVIEW_STATUS'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'HOME_BASICS_REVIEW_STATUS'),
     recipe('Review pending maintenance', 'What maintenance is pending?', 'MAINTENANCE_STATUS', 'REVIEW_MAINTENANCE_STATUS', 'HOME_BASICS_REVIEW_MAINTENANCE'),
   ],
   HOME_DIGITAL_WILL: [
@@ -845,7 +847,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
   ],
   PROPERTY_CONTEXT_AREA_CAPTURE: [
     recipe('Review home summary', 'Show my home summary', 'PROPERTY_SUMMARY', 'REVIEW_HOME_SUMMARY', 'PROPERTY_CONTEXT_REVIEW_SUMMARY'),
-    recipe('Review the status board', 'Show my status board', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'PROPERTY_CONTEXT_REVIEW_STATUS'),
+    recipe('Check my systems and appliances', 'How are my systems and appliances doing?', 'HOME_STATUS_BOARD', 'REVIEW_STATUS_BOARD', 'PROPERTY_CONTEXT_REVIEW_STATUS'),
   ],
   PROPERTY_PURCHASE_DATE_SET: [
     recipe('Review home summary', 'Show my home summary', 'PROPERTY_SUMMARY', 'REVIEW_HOME_SUMMARY', 'PURCHASE_DATE_REVIEW_SUMMARY'),

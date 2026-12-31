@@ -226,7 +226,9 @@ test('the typed status board contract matches each block id to its type, so a kn
 test('hidden items: the board offers them only when some exist, and the declared action lists just those with their way back', async () => {
   const none = await capabilityInvoke('HOME_STATUS_BOARD', { userId: 'u1', propertyId: 'p1', message: 'Show my status board' });
   assert.ok(!none.blocks[0].actions.some((a) => a.id === 'status-board-hidden'));
-  assert.deepEqual(countArgs.where, { propertyId: 'p1', status: { is: { isHidden: true } } });
+  assert.equal(countArgs.where.propertyId, 'p1');
+  assert.deepEqual(countArgs.where.status, { is: { isHidden: true } });
+  assert.match(JSON.stringify(countArgs.where.inventoryItem), /BASEMENT_FLOOD_RISK/, 'a risk is not counted as equipment');
 
   hiddenCount = 2;
   const some = await capabilityInvoke('HOME_STATUS_BOARD', { userId: 'u1', propertyId: 'p1', message: 'Show my status board' });

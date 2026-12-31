@@ -348,7 +348,7 @@ export function environmentReportFromView(
       id: ENVIRONMENT_REPORT_ACTION_IDS.OPEN_PLANT_CARE,
       label: 'Review plant care for this weather',
       interactionType: 'START_WORKFLOW',
-      message: 'Show my plant care outlook',
+      message: 'What care do my plants need?',
       operationId: 'PLANT_CARE_OUTLOOK',
       style: 'SECONDARY',
     });
@@ -502,7 +502,7 @@ export function environmentReportFromView(
         id: ENVIRONMENT_REPORT_ACTION_IDS.OPEN_PLANT_CARE,
         label: 'Review plant care for this weather',
         interactionType: 'CONVERSATION_CONTINUE' as const,
-        message: 'Show my plant care outlook',
+        message: 'What care do my plants need?',
         operationId: 'PLANT_CARE_OUTLOOK',
         style: 'SECONDARY' as const,
       },

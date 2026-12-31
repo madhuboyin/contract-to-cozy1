@@ -76,7 +76,7 @@ export async function loadAskDiscoveryIndicators(
   return { HOME_CARE: homeCare, DIY_PROJECTS: diy, HOME_RECORD: homeRecord };
 }
 
-export type HomeRecordCounts = { rooms: number; items: number; materials: number };
+export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number };
 
 /** How many rooms, items and materials the home's lists hold, counted as those lists count them. Null, never zero, when it can't be read. */
 export async function loadHomeRecordCounts(propertyId: string): Promise<HomeRecordCounts | null> {
@@ -86,7 +86,14 @@ export async function loadHomeRecordCounts(propertyId: string): Promise<HomeReco
       prisma.inventoryItem.count({ where: { propertyId, ...visibleInventoryItemWhere() } }),
       prisma.materialSpec.count({ where: { propertyId } }),
     ]);
-    return { rooms, items, materials };
+    // What is being looked after. One that can't be read is left out, so it is never shown as none and never hides the others.
+    const known = async (count: () => Promise<number>) => { try { return await count(); } catch { return undefined; } };
+    const [openTasks, habits, plants] = await Promise.all([
+      known(() => prisma.propertyMaintenanceTask.count({ where: { propertyId, status: { notIn: ['COMPLETED', 'CANCELLED'] } } })),
+      known(() => prisma.propertyHabit.count({ where: { propertyId, status: { in: ['ACTIVE', 'SNOOZED'] } } })),
+      known(() => prisma.homePlant.count({ where: { propertyId, isActive: true } })),
+    ]);
+    return { rooms, items, materials, openTasks, habits, plants };
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Explore record counts omitted');
     return null;

@@ -75,9 +75,9 @@ function resume(first: ExplorePage, propertyId: string) {
   return first.at === 'all' || placeOf(first) === placeOf(left.page) ? left : null;
 }
 
-/** The page a question was asked from, while it is still the last one asked from Explore. */
-export const askedFrom = (propertyId: string | null | undefined, question: string) =>
-  (left && propertyId === left.propertyId && question === left.asked && Date.now() - left.at <= LEFT_FOR_MS ? left.title : null);
+/** The page these questions started from, while its question is still the last one asked from Explore. What follows it (a review, a form, a cancel) keeps the way back. */
+export const askedFrom = (propertyId: string | null | undefined, questions: string[]) =>
+  (left && propertyId === left.propertyId && questions.includes(left.asked) && Date.now() - left.at <= LEFT_FOR_MS ? left.title : null);
 
 const placeOf = (page: ExplorePage) => page.at + ('id' in page ? page.id : '');
 
@@ -97,6 +97,8 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const topics = inOrder(home.data?.discoveryTopics);
   const groups = plainGroups(home.data?.capabilityGroups ?? []);
   const counts = home.data?.recordCounts;
+  // The same number the Home care topic shows.
+  const attention = indicatorText(topics.find(t => t.id === 'HOME_CARE')?.indicator ?? null) ?? undefined;
   const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);
   const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; left = { propertyId, page, places: { ...places.current }, typed, at: Date.now(), asked: request.message, title: topic?.label ?? group?.label ?? 'Explore' }; onClose(); onAsk(request); };
   const done = () => { forgetExplorePlace(); onClose(); };
@@ -114,7 +116,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>, title?: string) => (
     <Group title={title}>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
-      return <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
+      return <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
     })}</Group>
   );
   const unread = home.isPending

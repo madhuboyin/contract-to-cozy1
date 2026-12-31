@@ -17,10 +17,10 @@ const isEmpty = (field: CaptureField, value: unknown) => {
 const ASKED_AT_ONCE = 3;
 
 /** The optional fields that wait behind "Additional details": never one that already says something, and a follow-up stays with its question. */
-export function tucked(all: CaptureField[], initial: Values): Set<string> {
+export function tucked(all: CaptureField[], initial: Values, inView: readonly string[] = []): Set<string> {
   // Many questions with the same answers are one short list, which is read as a whole.
   const listed = new Set(runs(all, () => false, answers).flatMap(run => (run.kind === 'list' ? run.fields.map(f => f.key) : [])));
-  let waiting = all.filter(f => !f.required && !f.when && !listed.has(f.key) && isEmpty(f, initial[f.key]));
+  let waiting = all.filter(f => !f.required && !f.when && !inView.includes(f.key) && !listed.has(f.key) && isEmpty(f, initial[f.key]));
   if (!all.some(f => f.required)) waiting = waiting.slice(Math.max(0, ASKED_AT_ONCE - all.filter(f => !f.when && !waiting.includes(f)).length));
   const away = new Set(waiting.map(f => f.key));
   for (const f of all) if (f.when && !f.required && away.has(f.when.fieldKey) && isEmpty(f, initial[f.key])) away.add(f.key);
@@ -30,8 +30,10 @@ export function tucked(all: CaptureField[], initial: Values): Set<string> {
 }
 
 /** What a thing being added is known by, so these stay in view though none has to be filled in. The rest waits. */
-const IN_VIEW: Record<string, string[]> = {
+export const IN_VIEW: Record<string, string[]> = {
   MATERIAL_SPEC_INPUTS: ['roomId', 'manufacturer', 'productName', 'colorCode', 'finish', 'surface'],
+  /** When it is due says as much about a repeating task as how often. */
+  MAINTENANCE_TASK_INPUTS: ['nextDueDate'],
   CAPTURE_EVENT_ADD: ['summary', 'amount', 'providerName', 'inventoryItemId', 'roomId', 'visibility'],
 };
 

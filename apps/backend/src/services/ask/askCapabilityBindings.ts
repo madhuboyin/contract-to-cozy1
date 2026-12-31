@@ -52,13 +52,13 @@ export const CARD_ENTRY_BINDINGS = {
   // FRD v1.50: backed by a new operation reading the same getPastHazardExposure the Home Risk Replay page reads.
   'home-risk-replay': { operationId: 'PAST_HAZARD_EXPOSURE', message: 'Show my home risk replay' },
   // FRD v1.51: backed by a new operation reading the same listBoard the Status Board page reads.
-  'status-board': { operationId: 'HOME_STATUS_BOARD', message: 'Show my status board' },
+  'status-board': { operationId: 'HOME_STATUS_BOARD', message: 'How are my systems and appliances doing?' },
   // FRD v1.53: backed by a new operation reading the same listActiveHabits the Home Habit Coach page reads.
   'home-habit-coach': { operationId: 'HOME_HABITS', message: 'Show my home habits' },
   // FRD v1.54: backed by a new operation reading the same getByProperty the Home Continuity Plan page reads.
   'home-digital-will': { operationId: 'HOME_DIGITAL_WILL', message: 'Show my home continuity plan' },
   // FRD v1.55: backed by a new operation reading the same getOutlook Plant Advisor's Care tab reads.
-  'plant-advisor': { operationId: 'PLANT_CARE_OUTLOOK', message: 'Show my plant care outlook' },
+  'plant-advisor': { operationId: 'PLANT_CARE_OUTLOOK', message: 'What care do my plants need?' },
   // These tools said "not available inside Ask yet" although Ask operations already read the same canonical sources. Each card now opens
   // that read inline; the page stays one tap away for anything the read does not cover.
   permits: { operationId: 'PERMIT_TRACKER_STATUS', message: 'Show my permits' },
@@ -97,7 +97,7 @@ export const CARD_ENTRY_BINDINGS = {
   'do-nothing-simulator': { operationId: 'DO_NOTHING_SIMULATION', message: 'Show my do-nothing simulation' },
   // FRD v1.70 (product option A): the calculated parts of two Gemini-backed tools, without the model call. The AI
   // recommendations stay on each page behind a labelled link.
-  oracle: { operationId: 'APPLIANCE_FAILURE_RISK', message: 'Show my appliance oracle' },
+  oracle: { operationId: 'APPLIANCE_FAILURE_RISK', message: 'Which appliances are most likely to fail next?' },
   budget: { operationId: 'MAINTENANCE_BUDGET_FORECAST', message: 'Show my budget planner' },
   'environment-report': { operationId: 'ENVIRONMENT_REPORT', message: 'Show my environment report' },
 } as const satisfies Record<string, { operationId: AskOperationId; message: string }>;

@@ -26,7 +26,7 @@ const database = prisma as any;
 
 export interface StatusBoardCommandLaunch { kind: StatusBoardCommandKind; entityId: string; sourceExecutionId: string | null }
 
-const backToBoard = { id: 'status-board-back', label: 'Back to the status board', interactionType: 'START_WORKFLOW' as const, message: 'Show my status board', operationId: 'HOME_STATUS_BOARD' as const, style: 'PRIMARY' as const };
+const backToBoard = { id: 'status-board-back', label: 'Back to the status board', interactionType: 'START_WORKFLOW' as const, message: 'How are my systems and appliances doing?', operationId: 'HOME_STATUS_BOARD' as const, style: 'PRIMARY' as const };
 
 const permissionBlocked = (): AskOperationResult => ({
   status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED',

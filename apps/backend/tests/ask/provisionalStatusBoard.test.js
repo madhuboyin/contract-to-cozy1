@@ -26,11 +26,11 @@ const BOARD = () => view([item('a', 'ACTION_NEEDED'), item('m', 'MONITOR'), item
 
 test('HOME_STATUS_BOARD is on the allowlist and started only for plain board questions', () => {
   assert.ok('HOME_STATUS_BOARD' in GROUNDED_READ_CHECKS); assert.equal(isProvisionalReadOperation('HOME_STATUS_BOARD'), true);
-  for (const m of ['Show my status board', 'How are my appliances doing?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'HOME_STATUS_BOARD', m); }
+  for (const m of ['Show my status board', 'How are my systems and appliances doing?', 'How are my appliances doing?']) { const d = resolveAskRoutingCascade(m, { localRoutingEnabled: true }); assert.equal(d.stage, 'DETERMINISTIC', m); assert.equal(d.operation.operationId, 'HOME_STATUS_BOARD', m); }
 });
 test('the real board answers are delivered', async () => {
   statusBoard.listBoard = async () => BOARD();
-  for (const q of ['Show my status board', 'How are my appliances doing?', 'Which appliances need attention?']) { const a = await invoke(q); const c = gate(q, a); assert.equal(c.semantic.outcome, 'PASS', `${q}: ${JSON.stringify(c.semantic)}`); }
+  for (const q of ['Show my status board', 'How are my systems and appliances doing?', 'How are my appliances doing?', 'Which appliances need attention?']) { const a = await invoke(q); const c = gate(q, a); assert.equal(c.semantic.outcome, 'PASS', `${q}: ${JSON.stringify(c.semantic)}`); }
   statusBoard.listBoard = async () => view([]); assert.equal(gate('Show my status board', await invoke('Show my status board')).semantic.outcome, 'PASS', 'an empty board is an honest answer');
 });
 test('a mismatched answer is withheld', async () => {

@@ -322,7 +322,7 @@ test('both operations are fully registered: own skills, the owner floor, the bri
 test('the full answer checker, with answer relevance on, keeps the lifespan answer and its purchase-date capture (FRD v1.78)', async () => {
   const { validateAskAnswerTrustPipeline } = require('../../src/services/ask/askAnswerTrustValidator.ts');
   const { attachAskAuthoritativeSourceEvidence, completedAskAuthoritativeSourceEvidence } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
-  for (const question of ['Show my appliance oracle', 'Which appliances are likely to fail soon?', 'How old are my appliances?']) {
+  for (const question of ['Show my appliance oracle', 'Which appliances are most likely to fail next?', 'Which appliances are likely to fail soon?', 'How old are my appliances?']) {
     const result = await invoke('APPLIANCE_FAILURE_RISK', question);
     const checked = validateAskAnswerTrustPipeline({
       question, operationId: 'APPLIANCE_FAILURE_RISK', propertyId: 'p1', semanticEnabled: true,

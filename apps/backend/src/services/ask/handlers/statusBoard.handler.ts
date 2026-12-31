@@ -1,6 +1,7 @@
 import type { AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { prisma } from '../../../lib/prisma';
 import { listBoard } from '../../homeStatusBoard.service';
+import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { completedYears } from '../../itemLifecycle';
 import { listBoardQuerySchema } from '../../../validators/homeStatusBoard.validators';
 import type { AskOperationResult } from '../askOperationRegistry';
@@ -135,7 +136,7 @@ export function statusBoardFromView(view: StatusBoardView, propertyId: string, c
         ? 'The Status Board tracks appliances and systems recorded in Inventory. If you have recorded some, refresh the board to bring them in; otherwise add them there to see their condition here.'
         : 'The Status Board tracks appliances and systems recorded in Inventory. Add them there to see their condition here.',
     tone: !hidden.only && count('ACTION_NEEDED') ? 'CAUTION' : 'DEFAULT',
-    actions: hidden.only ? [{ id: 'status-board-back-to-board', label: 'Back to the status board', interactionType: 'START_WORKFLOW' as const, message: 'Show my status board', operationId: 'HOME_STATUS_BOARD' as const, style: 'PRIMARY' as const }] : [
+    actions: hidden.only ? [{ id: 'status-board-back-to-board', label: 'Back to the status board', interactionType: 'START_WORKFLOW' as const, message: 'How are my systems and appliances doing?', operationId: 'HOME_STATUS_BOARD' as const, style: 'PRIMARY' as const }] : [
       ...(hidden.count ? [{ id: STATUS_BOARD_HIDDEN_ACTION_ID, label: `Show hidden items (${hidden.count})`, interactionType: 'START_WORKFLOW' as const, message: STATUS_BOARD_HIDDEN_MESSAGE, operationId: 'HOME_STATUS_BOARD' as const, style: 'SECONDARY' as const }] : []),
       ...(canChange ? [{
       id: STATUS_BOARD_COMMAND_ACTION_IDS.REFRESH, label: 'Refresh the board', interactionType: 'START_WORKFLOW' as const, message: STATUS_BOARD_COMMAND_MESSAGES.REFRESH,
@@ -205,7 +206,7 @@ async function homeStatusBoardResult(userId: string, propertyId: string, canChan
   const view = await listBoard(propertyId, listBoardQuerySchema.parse({ limit: String(STATUS_BOARD_ASK_LIMIT), ...(hiddenOnly ? { includeHidden: 'true' } : {}) }), userId, { readOnly: true });
   if (hiddenOnly) return statusBoardFromView(view, propertyId, canChange, { only: true });
   // The board leaves hidden items out, so the way back to them is offered only when there are some.
-  const count = await prisma.homeItem.count({ where: { propertyId, status: { is: { isHidden: true } } } });
+  const count = await prisma.homeItem.count({ where: { propertyId, inventoryItem: { is: visibleInventoryItemWhere() }, status: { is: { isHidden: true } } } });
   return statusBoardFromView(view, propertyId, canChange, { count });
 }
 

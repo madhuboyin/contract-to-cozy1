@@ -73,23 +73,23 @@ test('the operation reads listActiveHabits with the page\'s own options and neve
   assert.equal(generated, false);
 });
 
-test('habits keep the coach\'s ranked order, split into up next, in your routine and snoozed', () => {
+test('habits keep the coach\'s ranked order, split into my routine, suggested and snoozed', () => {
   const result = homeHabitsFromView(view(), 'p1', NOW);
   assert.equal(result.status, 'ANSWERED');
   assert.equal(result.reasonCode, 'HOME_HABITS_OVERDUE');
   assert.equal(result.blocks[0].title, '3 habits to work on, 1 past their suggested date');
   assert.match(result.blocks[0].body, /1 already in your maintenance routine; 1 snoozed/);
   const list = result.blocks.find((block) => block.id === 'home-habits-items');
-  // Habits past their suggested date lead; the rest follow in the coach's order, then the routine and snoozed ones.
+  // What is already looked after comes first; among the suggestions, those past their date lead.
   assert.deepEqual(list.sections.map((section) => [section.title, section.items.map((row) => row.id)]), [
-    ['Start with these', ['due']],
-    ['Up next', ['next', 'woke']],
-    ['In your maintenance routine', ['routine']],
+    ['My routine', ['routine']],
+    ['Suggested for me', ['due', 'next', 'woke']],
     ['Snoozed', ['snoozed']],
   ]);
   assert.deepEqual(list.sections.flatMap((section) => section.items.map((row) => row.countLabel)), ['1', '2', '3', '4', '5'], 'numbered across groups');
-  assert.equal(list.sections[0].items[0].tone, 'CAUTION');
-  const [due] = list.sections[0].items;
+  assert.equal(list.sections[1].items[0].tone, 'CAUTION');
+  assert.equal(list.sections[1].items[1].tone, 'DEFAULT');
+  const [due] = list.sections[1].items;
   assert.equal(due.title, 'Habit due');
   assert.equal(due.description, 'Why due');
   assert.deepEqual(due.meta, ['Monthly', 'Easy', 'About 10 min', 'Suggested for Sep 20, 2026']);
@@ -97,11 +97,11 @@ test('habits keep the coach\'s ranked order, split into up next, in your routine
   assert.match(due.detail, /How often: Monthly/);
   // The review opens inside Ask (see homeHabitReviewWrites.test.js); a row never links to the desktop page.
   assert.equal(due.href, undefined);
-  const [routine] = list.sections[2].items;
+  const [routine] = list.sections[0].items;
   assert.equal(routine.status, 'In your maintenance routine');
   assert.ok(routine.meta.includes('Next due Oct 1, 2026'), routine.meta.join('|'));
   assert.match(routine.detail, /Last done: Sep 1, 2026/);
-  assert.ok(list.sections[3].items[0].meta.includes('Snoozed until Oct 5, 2026'));
+  assert.ok(list.sections[2].items[0].meta.includes('Snoozed until Oct 5, 2026'));
   const next = result.blocks.find((block) => block.id === 'home-habits-next');
   assert.deepEqual(next.actions.map((action) => [action.id, action.operationId, action.entityId ?? null]), [['habits-review-first', 'HOME_HABITS', 'due'], ['habits-show-maintenance', 'MAINTENANCE_STATUS', null]]);
   assert.equal(JSON.stringify(result).includes('/tools/home-habit-coach'), false);

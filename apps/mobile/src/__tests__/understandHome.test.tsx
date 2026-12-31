@@ -111,10 +111,13 @@ test('an answer asked from Explore leads back to its page, until something else 
   await press(/History|tool-home-timeline|My home’s history/);
   const question = onAsk.mock.calls[0][0].message;
   const answer = { executionId: 'x', status: 'ANSWERED', blocks: [], captures: [], followUps: [], unsupported: { blockTypes: [], pendingKinds: [] }, confirmation: null, clarification: null, property: { id: 'p1', label: 'Main' }, raw: {} };
-  const thread = (asked: string) => inApp(<Thread turns={[{ id: '1', question: asked, state: 'answer', answer }]} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} />);
+  const thread = (...asked: string[]) => inApp(<Thread turns={asked.map((q, i) => ({ id: String(i), question: q, state: 'answer' as const, answer }))} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} />);
   await view.rerender(thread('Something else'));
   expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
   await view.rerender(thread(question));
+  // A follow-up keeps the way back, on the latest answer only.
+  await view.rerender(thread(question, 'Add this one'));
+  expect(screen.getAllByRole('button', { name: 'Back to Understand your home' })).toHaveLength(1);
   await press('Back to Understand your home');
   await waitFor(() => expect(screen.getByText('History and risks')).toBeTruthy());
 });

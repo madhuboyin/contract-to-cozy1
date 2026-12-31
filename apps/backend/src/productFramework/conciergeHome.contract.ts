@@ -207,7 +207,8 @@ export const ConciergeHomeViewSchema = z.object({
   capabilityGroups: z.array(ConciergeHomeCapabilityGroupSchema),
   discoveryTopics: z.array(AskDiscoveryTopicSchema),
   /** How much the home record holds. Absent or null when it could not be read, which is not the same as none. */
-  recordCounts: z.object({ rooms: z.number().int().nonnegative(), items: z.number().int().nonnegative(), materials: z.number().int().nonnegative() }).nullable().optional(),
+  recordCounts: z.object({ rooms: z.number().int().nonnegative(), items: z.number().int().nonnegative(), materials: z.number().int().nonnegative(),
+    openTasks: z.number().int().nonnegative().optional(), habits: z.number().int().nonnegative().optional(), plants: z.number().int().nonnegative().optional() }).nullable().optional(),
   featuredPrompts: z.array(ConciergeHomeFeaturedPromptSchema),
   suggestedQuestions: z.array(z.string()),
 });

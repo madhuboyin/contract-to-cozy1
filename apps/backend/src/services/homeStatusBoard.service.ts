@@ -767,7 +767,8 @@ export async function listBoard(propertyId: string, query: ListBoardQuery, userI
   const { q, groupBy, condition, categoryKey, pinnedOnly, includeHidden, page, limit } = query;
 
   // Build where clause
-  const where: Prisma.HomeItemWhereInput = { propertyId };
+  // Rows made before risks such as basement flooding stopped being items are still stored; they are not equipment (FRD v1.670).
+  const where: Prisma.HomeItemWhereInput = { propertyId, inventoryItem: { is: visibleInventoryItemWhere() } };
 
   if (categoryKey) where.categoryKey = categoryKey;
 

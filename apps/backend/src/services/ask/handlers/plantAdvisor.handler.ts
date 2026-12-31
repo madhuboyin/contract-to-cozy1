@@ -54,7 +54,8 @@ export function plantCareOutlookFromView(view: PlantCareOutlookView, propertyId:
       body: canAdd
         ? 'Plant care follows the forecast for the plants you add. Add an indoor plant to start.'
         : 'Plant care follows the forecast for the plants a household member adds.',
-      tone: 'DEFAULT', actions: advisorActions,
+      // With nothing recorded yet, the first thing to do is record one.
+      tone: 'DEFAULT', actions: [...addActions, ...advisorActions.filter((action) => action.id === PLANT_RECOMMENDATIONS_ACTION_ID).map((action) => ({ ...action, style: 'SECONDARY' as const }))],
     });
   } else {
     const counts = [
