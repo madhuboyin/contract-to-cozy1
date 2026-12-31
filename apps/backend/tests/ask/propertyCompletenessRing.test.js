@@ -55,7 +55,7 @@ test('the ring is the domain\'s own percent, with its own missing, conflicted an
   assert.ok(ring, 'the ring is declared');
   assert.equal(ring.percent, expected.completenessPercent);
   const total = expected.scopes.reduce((sum, scope) => sum + scope.totalFacts, 0);
-  assert.equal(ring.basis, `2 of ${total} applicable facts known across ${expected.scopes.length} areas`);
+  assert.equal(ring.basis, `2 of ${total} details filled in across ${expected.scopes.length} areas`);
   assert.deepEqual(ring.metrics.map((entry) => [entry.label, entry.value]), [
     ['Missing', String(expected.scopes.reduce((sum, scope) => sum + scope.missingFactKeys.length, 0))], ['Don’t match', '1'], ['Out of date', '1'],
   ]);
@@ -83,7 +83,7 @@ test('a measurable 100% result keeps the ring as the calm completion state', () 
   const ring = propertyCompletenessProgress({ completenessPercent: 100, scopes: [{ scope: 'CORE', totalFacts: 2, knownFacts: 2, completenessPercent: 100, missingFactKeys: [], conflictedFactKeys: [], staleFactKeys: [] }] }, [], 'p1', true);
   assert.equal(ring.percent, 100);
   assert.equal(ring.title, 'Property details completeness');
-  assert.match(ring.description, /not your rooms, items or documents/);
+  assert.deepEqual(ring.metrics, [], 'nothing left to do is not three zeros');
   assert.deepEqual(ring.nextSteps, []);
 });
 

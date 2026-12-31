@@ -1,3 +1,4 @@
+import type { ConciergeHomeView } from './contracts';
 import type { Idea, IdeaGroup } from './exploreIdeas';
 
 /** What an idea does, in a homeowner's words. The server's own name for it (often a tool's name) still finds it in a search. */
@@ -75,4 +76,31 @@ export function plainGroups(groups: IdeaGroup[]): IdeaGroup[] {
     const prompts = [...here].sort((a, b) => Number(group.id === 'PROTECT' ? !a.moved : a.moved) - Number(group.id === 'PROTECT' ? !b.moved : b.moved)).map(p => p.idea);
     return { ...group, description: ABOUT[group.id] ?? group.description, prompts };
   }).filter(group => group.prompts.length);
+}
+
+/** What "Understand your home" is asked about, in the order it is looked for. An idea in none of these is listed after them. */
+const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[] }>>> = {
+  UNDERSTAND: [
+    { title: 'Your property', ids: ['understand-summary', 'understand-completeness'] },
+    { title: 'Rooms and belongings', ids: ['understand-rooms', 'understand-inventory', 'understand-material-specs'] },
+    { title: 'History and risks', ids: ['tool-home-timeline', 'tool-home-risk-replay', 'tool-environment-report'] },
+    { title: 'Prepare and share', ids: ['understand-continuity-plan', 'tool-property-brief'] },
+  ],
+};
+export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea[] }> {
+  const parts = PARTS[group.id];
+  if (!parts) return [{ prompts: group.prompts }];
+  const placed = parts.map(({ title, ids }) => ({ title, prompts: ids.flatMap(id => group.prompts.filter(idea => idea.id === id)) })).filter(p => p.prompts.length);
+  const rest = group.prompts.filter(idea => !parts.some(p => p.ids.includes(idea.id)));
+  return [...placed, ...(rest.length ? [{ title: placed.length ? 'More' : undefined, prompts: rest }] : [])];
+}
+
+/** How many the home's own list holds. Nothing is said when it isn't known. */
+export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): string | undefined {
+  if (!counts) return undefined;
+  const said = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : 'None yet');
+  if (id === 'understand-rooms') return said(counts.rooms, 'room', 'rooms');
+  if (id === 'understand-inventory') return said(counts.items, 'item', 'items');
+  if (id === 'understand-material-specs') return said(counts.materials, 'recorded', 'recorded');
+  return undefined;
 }

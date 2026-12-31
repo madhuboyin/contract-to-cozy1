@@ -96,7 +96,7 @@ test('material: the declared action opens step one (the type only) as an add-mod
   assert.deepEqual([step2.mode, step2.saveLabel], ['add', 'Continue to review']);
   assert.match(step2.fields.find((field) => field.key === 'category').disabledReason, /Chosen in the previous step/);
   assert.deepEqual(step2.fields.find((field) => field.key === 'roomId').options.map((option) => option.label), ['Kitchen', 'Den']);
-  assert.equal(step2.fields.find((field) => field.key === 'roomId').emptyLabel, 'Whole home');
+  assert.equal(step2.fields.find((field) => field.key === 'roomId').emptyLabel, 'Whole home, or not sure');
   assert.deepEqual(step2.sections.map((section) => section.title), ['Material', 'Product', 'Match details', 'Purchase and notes']);
   assert.equal(calls.createSpec.length, 0);
 });
@@ -125,7 +125,7 @@ test('material: a valid category-specific entry becomes a review card of what wa
   const answer = { ...blank, category: 'PAINT', label: 'Kitchen wall paint', roomId: 'room-kitchen', manufacturer: 'Sherwin-Williams', colorCode: 'SW 7036', purchaseDate: '2026-05-01' };
   const card = await materialSpecAddResult('u1', 'p1', answer, 'source-1');
   assert.equal(card.status, 'NEEDS_CONFIRMATION');
-  assert.deepEqual(card.confirmation.fields.map((field) => [field.label, field.value]), [['Name', 'Kitchen wall paint'], ['Type', 'Paint'], ['Where', 'Kitchen'], ['Brand', 'Sherwin-Williams'], ['Colour code', 'SW 7036'], ['Purchase date', '2026-05-01']]);
+  assert.deepEqual(card.confirmation.fields.map((field) => [field.label, field.value]), [['Name', 'Kitchen wall paint'], ['Type', 'Paint'], ['Where', 'Kitchen'], ['Brand', 'Sherwin-Williams'], ['Color code', 'SW 7036'], ['Purchase date', '2026-05-01']]);
   assert.equal(card.parameters.materialSpecAdd.purchaseDate, '2026-05-01');
   assert.equal(card.captureRequests[0].currentAnswer.roomId, 'room-kitchen');
   const gone = await materialSpecAddResult('u1', 'p1', { ...answer, roomId: 'room-removed' }, null);

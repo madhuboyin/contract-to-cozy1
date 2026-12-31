@@ -66,8 +66,9 @@ test('an emergency is numbered steps with a call for help, and its advice is not
 });
 
 test('dates are said in words, and a month is laid out in whole weeks', () => {
-  expect(dateWords('2028-03-01')).toBe('March 1, 2028');
-  expect(dateWords('2028-03')).toBe('March 2028');
+  expect(dateWords('2028-03-01')).toBe('Mar 1, 2028');
+  expect(dateWords('2028-03-01', true)).toBe('March 1, 2028');
+  expect(dateWords('2028-03')).toBe('Mar 2028');
   expect(dateWords('soon')).toBe('soon');
   const weeks = monthWeeks(2028, 1);
   expect(weeks.flat().filter(Boolean)).toHaveLength(29);

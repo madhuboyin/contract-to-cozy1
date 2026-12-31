@@ -1,3 +1,4 @@
+import { formatDay } from '../../documents/documents';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../services';
@@ -241,7 +242,7 @@ export function PreferenceReferenceBlock({ block, ...props }: { block: Block<'PR
         <Pill label={lowerCode(block.visibility)} color={theme.info} />
       </View>
       <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
-      {block.expiresAt ? <Text style={[styles.small, { color: theme.muted }]}>Expires {new Date(block.expiresAt).toLocaleDateString()} unless reconfirmed.</Text> : null}
+      {block.expiresAt ? <Text style={[styles.small, { color: theme.muted }]}>Expires {formatDay(block.expiresAt)} unless reconfirmed.</Text> : null}
       {question ? (
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!props.busy }} disabled={props.busy}
           onPress={() => props.onAsk({ message: question, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })}
@@ -300,7 +301,7 @@ export function OutcomeSummaryBlock({ block }: { block: Block<'OUTCOME_SUMMARY'>
             <Text style={[styles.small, { color: theme.muted }]}>{lowerCode(entry.relationshipType)}</Text>
             {entry.reviewStatus === 'DISPUTED' ? <Pill label="Disputed" color={theme.critical} /> : null}
           </View>
-          <Text style={[styles.body, { color: theme.text }]}>{entry.sourceLabel} · {new Date(entry.occurredAt).toLocaleDateString()}</Text>
+          <Text style={[styles.body, { color: theme.text }]}>{entry.sourceLabel} · {formatDay(entry.occurredAt)}</Text>
           {entry.observedCostLabel ? <Text style={[styles.small, { color: theme.text }]}>Cost observed: {entry.observedCostLabel}</Text> : null}
           {entry.note ? <Text style={[styles.small, { color: theme.muted }]}>{entry.note}</Text> : null}
         </View>

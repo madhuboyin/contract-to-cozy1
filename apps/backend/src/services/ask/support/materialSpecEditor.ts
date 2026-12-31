@@ -102,17 +102,17 @@ export function materialEditorFields(category: string | null, rooms: ReadonlyArr
   const fields: RecordEditorField[] = [
     typeField,
     { key: 'label', label: 'Name', kind: 'TEXT', section: 'material', required: true, maxLength: 120, helpText: 'For example: Kitchen wall paint' },
-    { key: 'roomId', label: 'Where', kind: 'SELECT', section: 'material', required: false, emptyLabel: 'Whole home', options: rooms.map((room) => ({ label: room.name, value: room.id })) },
+    { key: 'roomId', label: 'Where', kind: 'SELECT', section: 'material', required: false, emptyLabel: opts.mode === 'add' ? 'Whole home, or not sure' : 'Whole home', options: rooms.map((room) => ({ label: room.name, value: room.id })) },
     { key: 'manufacturer', label: 'Brand', kind: 'TEXT', section: 'product', required: false, maxLength: 120 },
     { key: 'productName', label: 'Product', kind: 'TEXT', section: 'product', required: false, maxLength: 120 },
     { key: 'sku', label: 'SKU or part number', kind: 'TEXT', section: 'product', required: false, maxLength: 120 },
   ];
-  if (has('colorCode')) fields.push({ key: 'colorCode', label: category === 'PAINT' ? 'Colour code' : 'Colour', kind: 'TEXT', section: 'match', required: false, maxLength: 60, helpText: category === 'PAINT' ? 'The code on the can makes it easy to match later.' : undefined });
+  if (has('colorCode')) fields.push({ key: 'colorCode', label: category === 'PAINT' ? 'Color code' : 'Color', kind: 'TEXT', section: 'match', required: false, maxLength: 60, helpText: category === 'PAINT' ? 'The code on the can makes it easy to match later.' : undefined });
   if (has('finish')) fields.push({ key: 'finish', label: 'Finish', kind: 'TEXT', section: 'match', required: false, maxLength: 60 });
   if (has('surface')) fields.push({ key: 'surface', label: 'Surface', kind: 'SELECT', section: 'match', required: false, emptyLabel: 'Not specified', options: SURFACE_OPTIONS });
   if (has('dimensions')) fields.push({ key: 'dimensions', label: 'Size', kind: 'TEXT', section: 'match', required: false, maxLength: 120 });
   if (has('material')) fields.push({ key: 'material', label: 'Material', kind: 'TEXT', section: 'match', required: false, maxLength: 120 });
-  if (has('lotBatch')) fields.push({ key: 'lotBatch', label: 'Lot or batch', kind: 'TEXT', section: 'match', required: false, maxLength: 120, helpText: 'Needed to match colour across purchases.' });
+  if (has('lotBatch')) fields.push({ key: 'lotBatch', label: 'Lot or batch', kind: 'TEXT', section: 'match', required: false, maxLength: 120, helpText: 'Needed to match color across purchases.' });
   fields.push(
     { key: 'supplier', label: 'Supplier', kind: 'TEXT', section: 'purchase', required: false, maxLength: 120 },
     { key: 'purchaseDate', label: 'Purchase date', kind: 'DATE', section: 'purchase', required: false },

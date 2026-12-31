@@ -46,13 +46,13 @@ export function changeDateHeading(block: ChangeSummary, now = new Date()): strin
   if (daysAgo === 0) return 'Today';
   if (daysAgo === 1) return 'Yesterday';
   const year = due ? date.getUTCFullYear() : date.getFullYear();
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: year === now.getFullYear() ? undefined : 'numeric', ...(due ? { timeZone: 'UTC' } : {}) });
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: year === now.getFullYear() ? undefined : 'numeric', ...(due ? { timeZone: 'UTC' } : {}) });
 }
 
 /** The full date shown in an opened change. */
 export function changeDateFull(block: ChangeSummary): string {
   const date = changeDate(block);
-  return block.dateLabel === 'Due' ? date.toLocaleDateString(undefined, { timeZone: 'UTC' }) : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', ...(block.dateLabel === 'Due' ? { timeZone: 'UTC' } : {}) });
 }
 
 /** A due row's badge reads its status from the summary; any other row shows its materiality. */

@@ -5,19 +5,13 @@ import { prisma } from '../../../lib/prisma';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { correctionDateString, correctionMoneyFromDollars } from '../askCorrectionFields';
 import { diffEditorValues, readEditorAnswer, type RecordEditorDescriptor, type RecordEditorErrors, type RecordEditorField } from '../recordEditor/recordEditor.contract';
-import { HOME_EVENT_IMPORTANCE_OPTIONS, HOME_EVENT_TYPE_OPTIONS } from './homeEventCorrection';
+import { HOME_EVENT_IMPORTANCE_HELP, HOME_EVENT_IMPORTANCE_OPTIONS, HOME_EVENT_TYPE_OPTIONS, HOME_EVENT_VISIBILITY_OPTIONS } from './homeEventCorrection';
 
 export const HOME_EVENT_EDITOR_SECTIONS = [
   { id: 'event', title: 'Event' },
   { id: 'details', title: 'Details' },
   { id: 'links', title: 'Links' },
 ] as const;
-
-const VISIBILITY_OPTIONS = [
-  { label: 'Private (only you)', value: 'PRIVATE' },
-  { label: 'Household', value: 'HOUSEHOLD' },
-  { label: 'Resale pack', value: 'RESALE_PACK' },
-];
 
 const GUIDED_PLAN_TYPE = 'VERIFIED_RESOLUTION';
 
@@ -102,12 +96,12 @@ export async function homeEventEditorFields(propertyId: string, row: HomeEventEd
       key: 'occurredAt', label: 'Date', kind: 'DATE', section: 'event', required: true,
       ...(isRange ? { disabledReason: 'This event is recorded as a date range; editing a range is not supported here yet.' } : dateHelp(row.datePrecision) ? { helpText: dateHelp(row.datePrecision) } : {}),
     },
-    { key: 'importance', label: 'Importance', kind: 'SELECT', section: 'event', required: true, options: HOME_EVENT_IMPORTANCE_OPTIONS },
+    { key: 'importance', label: 'Importance', kind: 'SELECT', section: 'event', required: true, options: HOME_EVENT_IMPORTANCE_OPTIONS, helpText: HOME_EVENT_IMPORTANCE_HELP },
     { key: 'summary', label: 'Summary', kind: 'TEXTAREA', section: 'details', required: false, maxLength: 500 },
     { key: 'amount', label: 'Amount (USD)', kind: 'MONEY', section: 'details', required: false },
     {
       key: 'visibility', label: 'Visibility', kind: 'SELECT', section: 'details', required: true,
-      options: creator || row.visibility === 'PRIVATE' ? VISIBILITY_OPTIONS : VISIBILITY_OPTIONS.filter((option) => option.value !== 'PRIVATE'),
+      options: creator || row.visibility === 'PRIVATE' ? HOME_EVENT_VISIBILITY_OPTIONS : HOME_EVENT_VISIBILITY_OPTIONS.filter((option) => option.value !== 'PRIVATE'),
       ...(creator || row.visibility === 'PRIVATE' ? {} : { helpText: 'Only the person who added this event can make it private.' }),
     },
     { key: 'roomId', label: 'Room', kind: 'SELECT', section: 'links', required: false, options: links.rooms, emptyLabel: 'No room' },

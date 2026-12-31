@@ -1141,8 +1141,8 @@ test('Add event: the declared action returns the shared editor under its own cap
   assert.equal(request.expectedContextVersion, result.contextVersion);
   const { editor } = request;
   assert.deepEqual([editor.mode, editor.saveLabel], ['add', 'Continue to review']);
-  assert.deepEqual(editor.sections.map((section) => [section.title, Boolean(section.collapsed)]), [['Event', false], ['Details', false], ['More details', true]]);
-  assert.deepEqual(editor.fields.map((field) => field.key), ['title', 'type', 'occurredAt', 'summary', 'amount', 'providerName', 'importance', 'visibility', 'roomId', 'inventoryItemId']);
+  assert.deepEqual(editor.sections.map((section) => [section.title, Boolean(section.collapsed)]), [['Event', false], ['Details', false], ['Where, and who can see it', true]]);
+  assert.deepEqual(editor.fields.map((field) => field.key), ['title', 'type', 'occurredAt', 'summary', 'amount', 'providerName', 'inventoryItemId', 'roomId', 'visibility', 'importance']);
   const byKey = Object.fromEntries(editor.fields.map((field) => [field.key, field]));
   assert.deepEqual([byKey.occurredAt.kind, byKey.occurredAt.required, byKey.summary.label, byKey.amount.label, byKey.providerName.label], ['APPROX_DATE', true, 'What happened?', 'Amount (USD)', 'Provider or contractor']);
   assert.ok(byKey.amount.visibleWhen.in.includes('REPAIR') && !byKey.amount.visibleWhen.in.includes('NOTE'), 'an amount is asked only for events that can have one');

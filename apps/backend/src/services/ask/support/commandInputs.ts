@@ -1,4 +1,5 @@
 // Ask handler support: commandInputs. Moved out of askHandlerSupport.ts unchanged (FRD v1.110); that file re-exports these modules.
+import { isItemDateText, itemDateError, itemDateFromAnswer } from './itemDates';
 import { HouseholdRole, InventoryItemCategory, InventoryItemCondition, MaintenanceTaskPriority, MaterialCategory, MaterialSurface, PlantGoalType, PlantLightLevel, PlantMaintenanceLevel, RecurrenceFrequency, ServiceCategory } from '@prisma/client';
 import { z } from 'zod';
 import { optionalText } from './inputPrimitives';
@@ -127,6 +128,16 @@ const storedOrAnsweredDate = z.union([
   z.object({ precision: z.literal('EXACT_DATE'), value: dayString }).strict().transform((value) => value.value),
 ]).nullish().transform((value) => value ?? null);
 
+/** A purchase date at the precision it is known: a plain day, or the editor's text (`MONTH|2021-05`) for anything wider. */
+const purchaseDate = z.union([
+  dayString,
+  z.string().refine((text) => isItemDateText(text) && itemDateError(text) === null, { message: 'Enter a valid date.' }),
+  z.object({ precision: z.enum(['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE', 'UNKNOWN']), value: z.string().max(10).optional(), rangeEnd: z.string().max(10).optional() }).strict()
+    .transform((value) => itemDateFromAnswer(value))
+    .refine((text) => !text || itemDateError(text) === null, { message: 'Enter a valid date.' })
+    .transform((text) => (text.startsWith('EXACT_DATE|') ? text.slice('EXACT_DATE|'.length) : text)),
+]).nullish().transform((value) => value || null);
+
 export const InventoryCreateInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.enum(INVENTORY_CATEGORY_VALUES),
@@ -135,7 +146,7 @@ export const InventoryCreateInputSchema = z.object({
   model: optionalShortText(80),
   condition: z.nativeEnum(InventoryItemCondition).nullish().transform((value) => value ?? InventoryItemCondition.UNKNOWN),
   serialNo: optionalShortText(160),
-  purchasedOn: storedOrAnsweredDate,
+  purchasedOn: purchaseDate,
   lastServicedOn: storedOrAnsweredDate,
   purchaseCostUsd: z.number().min(0).max(10_000_000).nullish().transform((value) => value ?? null),
   replacementCostUsd: z.number().min(0).max(10_000_000).nullish().transform((value) => value ?? null),

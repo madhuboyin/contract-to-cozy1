@@ -65,12 +65,11 @@ test('optional county metadata does not lower completeness or appear as missing'
   install(facts);
   const result = await invoke();
   assert.match(result.blocks[0].title, /property details are 100% complete/);
-  assert.deepEqual(result.blocks[0].bullets.map((bullet) => bullet.label), ['Property details', 'What the score covers', 'Broader home record']);
-  assert.match(result.blocks[0].bullets[0].body, /Nothing is missing/);
-  assert.match(result.blocks[0].bullets[2].body, /rooms, systems and inventory/i);
+  assert.equal(result.blocks[0].bullets, undefined, 'said once, in the summary');
+  assert.match(result.blocks[0].body, /Nothing is missing.*rooms, items, documents and warranties are kept separately/);
   const progress = result.blocks.find((block) => block.id === 'property-completeness-progress');
   assert.equal(progress.percent, 100);
-  assert.deepEqual(progress.metrics.map((metric) => [metric.label, metric.value]), [['Missing', '0'], ['Don’t match', '0'], ['Out of date', '0']]);
+  assert.deepEqual(progress.metrics.map((metric) => [metric.label, metric.value]), []);
   assert.deepEqual(progress.nextSteps, []);
   assert.ok(result.blocks.some((block) => block.id === 'property-summary-facts'));
   assert.ok(result.blocks.findIndex((block) => block.id === 'property-completeness-progress') < result.blocks.findIndex((block) => block.id === 'property-summary-facts'));

@@ -161,9 +161,9 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   DO_NOTHING_SIMULATION_RUN: new Set(),
   SERVICE_PRICE_CHECK_RUN: new Set(['service-price-check-negotiate']),
   INVENTORY_ITEM_CREATE: new Set(['open-rooms', 'view-inventory-item', 'add-inventory-item', 'add-inventory-item-to-room']),
-  PROPERTY_CONTEXT_AREA_CAPTURE: new Set(['continue-area-capture', ...PROPERTY_AREA_CAPTURE_SCOPES.map((scope) => `next-area-capture-${scope.toLowerCase()}`)]),
+  PROPERTY_CONTEXT_AREA_CAPTURE: new Set(['continue-area-capture', ...PROPERTY_AREA_CAPTURE_SCOPES.flatMap((scope) => [`next-area-capture-${scope.toLowerCase()}`, `edit-area-${scope.toLowerCase()}`])]),
   // Every action id PROPERTY_SUMMARY actually emits: the contributor-only inline add workflow actions (Ask links to no desktop page).
-  PROPERTY_SUMMARY: new Set(['add-warranty', 'add-timeline-event', 'add-room', 'add-inventory-item']),
+  PROPERTY_SUMMARY: new Set(['add-warranty', 'add-timeline-event', 'add-room', 'add-inventory-item', 'items-missing-details', ...PROPERTY_AREA_CAPTURE_SCOPES.map((scope) => `edit-area-${scope.toLowerCase()}`)]),
   CAPTURE_EVENT_CONFIRM: new Set(['open-timeline', 'open-home-timeline']),
   // Typed warranty add (FRD 1.605): when the named item is not recorded, the whole-home plan form is still offered.
   CAPTURE_WARRANTY_CONFIRM: new Set(['warranty-home-plan-instead']),

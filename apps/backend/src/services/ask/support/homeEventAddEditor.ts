@@ -3,7 +3,7 @@
 import { prisma } from '../../../lib/prisma';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { type RecordEditorField, type RecordEditorSection } from '../recordEditor/recordEditor.contract';
-import { HOME_EVENT_IMPORTANCE_OPTIONS, HOME_EVENT_TYPE_OPTIONS } from './homeEventCorrection';
+import { HOME_EVENT_IMPORTANCE_HELP, HOME_EVENT_IMPORTANCE_OPTIONS, HOME_EVENT_TYPE_OPTIONS, HOME_EVENT_VISIBILITY_OPTIONS } from './homeEventCorrection';
 
 export const EVENT_AMOUNT_TYPES = ['PURCHASE', 'REPAIR', 'MAINTENANCE', 'CLAIM', 'IMPROVEMENT', 'VALUE_UPDATE'];
 export const EVENT_PROVIDER_TYPES = ['PURCHASE', 'REPAIR', 'MAINTENANCE', 'CLAIM', 'IMPROVEMENT', 'INSPECTION'];
@@ -11,25 +11,19 @@ export const EVENT_PROVIDER_TYPES = ['PURCHASE', 'REPAIR', 'MAINTENANCE', 'CLAIM
 export const EVENT_ADD_EDITOR_SECTIONS: readonly RecordEditorSection[] = [
   { id: 'event', title: 'Event' },
   { id: 'details', title: 'Details' },
-  { id: 'more', title: 'More details', collapsed: true },
-];
-
-const VISIBILITY_OPTIONS = [
-  { label: 'Household', value: 'HOUSEHOLD' },
-  { label: 'Private (only you)', value: 'PRIVATE' },
-  { label: 'Resale pack', value: 'RESALE_PACK' },
+  { id: 'more', title: 'Where, and who can see it', collapsed: true },
 ];
 
 export interface EventAddOptions {
   rooms: ReadonlyArray<{ id: string; name: string }>;
-  items: ReadonlyArray<{ id: string; name: string }>;
+  items: ReadonlyArray<{ id: string; name: string; roomId?: string | null }>;
 }
 
 /** The property's own rooms and visible inventory items, as the live choices for the two link fields (capped like every inline picker). */
 export async function loadEventAddOptions(propertyId: string): Promise<EventAddOptions> {
   const [rooms, items] = await Promise.all([
     prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 50, select: { id: true, name: true } }),
-    prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, orderBy: { name: 'asc' }, take: 50, select: { id: true, name: true } }),
+    prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, orderBy: { name: 'asc' }, take: 50, select: { id: true, name: true, roomId: true } }),
   ]);
   return { rooms, items };
 }
@@ -46,10 +40,14 @@ export function eventAddEditorFields(options: EventAddOptions = { rooms: [], ite
     { key: 'summary', label: 'What happened?', kind: 'TEXTAREA', section: 'details', required: false, maxLength: 500 },
     { key: 'amount', label: 'Amount (USD)', kind: 'MONEY', section: 'details', required: false, visibleWhen: { field: 'type', in: EVENT_AMOUNT_TYPES } },
     { key: 'providerName', label: 'Provider or contractor', kind: 'TEXT', section: 'details', required: false, maxLength: 160, visibleWhen: { field: 'type', in: EVENT_PROVIDER_TYPES } },
-    { key: 'importance', label: 'Importance', kind: 'SELECT', section: 'more', required: true, options: HOME_EVENT_IMPORTANCE_OPTIONS },
-    { key: 'visibility', label: 'Who can see it', kind: 'SELECT', section: 'more', required: true, options: VISIBILITY_OPTIONS },
+    {
+      key: 'inventoryItemId', label: 'Item', kind: 'SELECT', section: 'more', required: false, emptyLabel: 'No item',
+      // An item is somewhere already: choosing it suggests its room.
+      options: options.items.map((item) => ({ label: item.name, value: item.id, ...(item.roomId && options.rooms.some((room) => room.id === item.roomId) ? { fills: { field: 'roomId', value: item.roomId } } : {}) })),
+    },
     { key: 'roomId', label: 'Room', kind: 'SELECT', section: 'more', required: false, emptyLabel: 'No room', options: options.rooms.map((room) => ({ label: room.name, value: room.id })) },
-    { key: 'inventoryItemId', label: 'Inventory item', kind: 'SELECT', section: 'more', required: false, emptyLabel: 'No item', options: options.items.map((item) => ({ label: item.name, value: item.id })) },
+    { key: 'visibility', label: 'Who can see it', kind: 'SELECT', section: 'more', required: true, options: HOME_EVENT_VISIBILITY_OPTIONS },
+    { key: 'importance', label: 'Importance', kind: 'SELECT', section: 'more', required: true, options: HOME_EVENT_IMPORTANCE_OPTIONS, helpText: HOME_EVENT_IMPORTANCE_HELP },
   ];
 }
 

@@ -226,6 +226,10 @@ export function createEndpoints(http: Http) {
       roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
       homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),
+      /** Says a recorded event is right (web reviewHomeTimelineEvent). Sending it twice leaves the same result. */
+      confirmEvent: async (propertyId: string, eventId: string) => {
+        await http.request(`/api/properties/${enc(propertyId)}/home-events/${enc(eventId)}/confirmation`, { method: 'POST', body: { status: 'HOMEOWNER_CONFIRMED', reason: 'Confirmed by homeowner in Ask Cozy timeline review.' } });
+      },
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
       repairWhatIf: async (propertyId: string, itemId: string, answer: Record<string, unknown>, signal: AbortSignal) =>

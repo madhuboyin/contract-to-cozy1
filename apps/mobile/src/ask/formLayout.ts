@@ -29,14 +29,21 @@ export function tucked(all: CaptureField[], initial: Values): Set<string> {
   return away.size >= WORTH_TUCKING ? away : new Set();
 }
 
+/** What a thing being added is known by, so these stay in view though none has to be filled in. The rest waits. */
+const IN_VIEW: Record<string, string[]> = {
+  MATERIAL_SPEC_INPUTS: ['roomId', 'manufacturer', 'productName', 'colorCode', 'finish', 'surface'],
+  CAPTURE_EVENT_ADD: ['summary', 'amount', 'providerName', 'inventoryItemId', 'roomId', 'visibility'],
+};
+
 /** The same for a record being added or edited. A section the server keeps closed waits as a whole, defaults included. */
-export function editorTucked(editor: RecordEditorSpec, initial: Record<string, string>): Set<string> {
+export function editorTucked(editor: RecordEditorSpec, initial: Record<string, string>, captureKey = ''): Set<string> {
+  const inView = editor.mode === 'add' ? IN_VIEW[captureKey] ?? [] : [];
   const closed = new Set(editor.sections.filter(s => s.collapsed).map(s => s.id));
   const says = (f: EditorField) => {
     const value = initial[f.key] ?? '';
     return !!value && !(f.kind === 'APPROX_DATE' && !value.split('|')[1]) && !(f.kind === 'SELECT' && /^(?:none|unknown)$/i.test(f.options?.find(o => o.value === value)?.label ?? ''));
   };
-  const waits = editor.fields.filter(f => !editor.errors?.[f.key] && (f.required ? closed.has(f.section) && says(f) : closed.has(f.section) || !says(f)));
+  const waits = editor.fields.filter(f => !editor.errors?.[f.key] && !inView.includes(f.key) && (f.required ? closed.has(f.section) && says(f) : closed.has(f.section) || !says(f)));
   const quiet = waits.filter(f => !closed.has(f.section));
   return new Set((waits.length >= WORTH_TUCKING ? waits : waits.filter(f => !quiet.includes(f))).map(f => f.key));
 }

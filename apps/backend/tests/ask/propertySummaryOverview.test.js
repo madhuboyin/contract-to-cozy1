@@ -108,9 +108,9 @@ test('propertyOverviewFactRows exposes only recorded canonical facts in a scanna
 });
 
 test('propertyOverviewStatusObservation is one priority-ordered sentence, never alarming over routine incompleteness', () => {
-  assert.equal(propertyOverviewStatusObservation(0), 'Nothing in the current record suggests an urgent issue.');
-  assert.equal(propertyOverviewStatusObservation(1), '1 home detail still needs review, but nothing in the current record suggests an urgent issue.');
-  assert.equal(propertyOverviewStatusObservation(3), '3 home details still need review, but nothing in the current record suggests an urgent issue.');
+  assert.equal(propertyOverviewStatusObservation(0), 'Here is what your home record says.');
+  assert.equal(propertyOverviewStatusObservation(1), '1 home detail still needs review.');
+  assert.equal(propertyOverviewStatusObservation(3), '3 home details still need review.');
 });
 
 test('a vague overview question: a headline naming the home, a scannable facts table, one status observation, no generic CTA', async () => {
@@ -119,7 +119,7 @@ test('a vague overview question: a headline naming the home, a scannable facts t
   const result = await invoke();
   const summary = summaryOf(result);
   const pending = pendingCountOf(facts);
-  assert.equal(summary.title, "Here's the short version of 94 Ashford Dr, Town");
+  assert.equal(summary.title, '94 Ashford Dr, Town at a glance');
   assert.equal(summary.body, propertyOverviewStatusObservation(pending));
   // Routine incompleteness never reads as an alarm in the vague overview, even though the status enum still reflects it honestly.
   assert.equal(summary.tone, 'DEFAULT');
@@ -184,14 +184,16 @@ test('the real handler: an owner sees the occupant count, a viewer does not, and
   install({}, FULL, 'OWNER');
   const owner = (await invoke()).blocks.find((block) => block.id === 'property-summary-facts');
   assert.ok(owner.rows.some((row) => row.id === 'occupants'));
-  assert.equal(owner.description, 'Recorded high-level facts from this home’s current record.');
+  assert.equal(owner.description, undefined);
+  assert.deepEqual(owner.actions.map((action) => action.label), ['Edit home details']);
   install({}, FULL, 'VIEWER');
   const viewer = (await invoke()).blocks.find((block) => block.id === 'property-summary-facts');
   assert.ok(!viewer.rows.some((row) => row.id === 'occupants'));
   assert.ok(viewer.rows.some((row) => row.id === 'occupancy'));
+  assert.deepEqual(viewer.actions, []);
   install({}, { ...FULL, bedrooms: null, bathrooms: null }, 'OWNER');
   const sparse = (await invoke()).blocks.find((block) => block.id === 'property-summary-facts');
-  assert.equal(sparse.description, 'Recorded high-level facts from this home’s current record. Not recorded yet: bedrooms, bathrooms.');
+  assert.equal(sparse.description, 'Not recorded yet: bedrooms, bathrooms.');
   AskPresentationBlockSchema.parse(sparse);
 });
 

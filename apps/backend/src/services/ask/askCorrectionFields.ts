@@ -11,6 +11,8 @@ export interface CorrectionOption {
   readonly label: string;
   readonly value: string;
   /** Not a choice while another field of the same form holds one of `values`; `why` is said if it was already chosen. */
+  /** Choosing it also fills this other field, while that one is still empty. */
+  readonly fills?: { readonly field: string; readonly value: string };
   readonly notFor?: { readonly field: string; readonly values: string[]; readonly why: string };
 }
 

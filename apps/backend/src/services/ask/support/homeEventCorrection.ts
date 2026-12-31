@@ -87,3 +87,9 @@ export const HOME_EVENT_LINK_FIELDS = new Set<HomeEventCorrectionField>(['roomId
 export const HOME_EVENT_VISIBILITY_LABELS: Record<string, string> = {
   PRIVATE: 'Private (only you)', HOUSEHOLD: 'Household (everyone with access to this home)', RESALE_PACK: 'Resale pack (shared with buyers and listing agents)',
 };
+
+/** The same choices on the add and edit forms, each saying who that is. */
+export const HOME_EVENT_VISIBILITY_OPTIONS: readonly CorrectionOption[] = [
+  { label: 'Everyone in my household', value: 'HOUSEHOLD' }, { label: 'Only me', value: 'PRIVATE' }, { label: 'Household, and reports for buyers', value: 'RESALE_PACK' },
+];
+export const HOME_EVENT_IMPORTANCE_HELP = 'A highlight is marked on your timeline.';

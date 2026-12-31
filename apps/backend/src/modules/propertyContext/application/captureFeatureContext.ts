@@ -375,6 +375,8 @@ export async function capturePropertyContextAreaBatch(propertyId: string, userId
   expectedContextVersion: string;
   idempotencyKey: string;
   captures: PropertyContextAreaBatchItem[];
+  /** The form was opened to change what is recorded, so known facts were asked about too. */
+  edit?: boolean;
 }) {
   const access = await resolvePropertyAccess(userId, propertyId);
   if (!access || ROLE_RANK[access.role] < ROLE_RANK.CONTRIBUTOR) throw new PropertyContextAccessDeniedError();
@@ -382,7 +384,7 @@ export async function capturePropertyContextAreaBatch(propertyId: string, userId
   const normalized: Array<{ factKey: string; value: unknown; state: string }> = [];
   for (const item of input.captures) {
     const evaluation = await evaluateFeatureContext(propertyId, userId, {
-      featureKey: 'PROPERTY_RECORD_SUMMARY', operationKey: 'CAPTURE_AREA', operationInput: { scope: input.scope, skipFactKeys: [...steered] },
+      featureKey: 'PROPERTY_RECORD_SUMMARY', operationKey: 'CAPTURE_AREA', operationInput: { scope: input.scope, skipFactKeys: [...steered], ...(input.edit ? { edit: true } : {}) },
     });
     if (evaluation.contextVersion !== input.expectedContextVersion) throw new PropertyContextVersionConflictError(evaluation);
     const active = evaluation.requirements[0];

@@ -28,7 +28,7 @@ import { getSkillDefinition } from '../../skills/skillRegistry';
 import { focusedHomeActionCategory, focusedHomeActionQuestion } from '../askFocusedGuidance';
 import { buildAskDiscoveryTopics } from '../askDiscoveryTopics';
 import { buildAskExplorerGroups } from '../askExplorerRegistry';
-import { countActionsByTiming, loadAskDiscoveryIndicators } from '../askDiscoveryIndicators';
+import { countActionsByTiming, loadAskDiscoveryIndicators, loadHomeRecordCounts } from '../askDiscoveryIndicators';
 import { lifecyclePromptsFor } from '../askLifecyclePromptPolicy';
 import {
   dashboardSectionRepresentativeActions,
@@ -66,6 +66,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
   const feedPromise = getHomeActionFeed(propertyId, userId);
   // Explore with Cozy indicators: each is read from its owning domain and omitted, never defaulted, when it cannot be (this never rejects).
   const discoveryIndicatorsPromise = loadAskDiscoveryIndicators({ userId, propertyId, feed: feedPromise });
+  const recordCountsPromise = loadHomeRecordCounts(propertyId);
   const priorityListPromise = (async (): Promise<ConciergeHomeView['priorityList']> => {
     try {
       const feed = await feedPromise;
@@ -266,7 +267,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
     }
   })();
 
-  const [priorityList, changes, decisions, inventoryDecisionCandidate, journeyContext, homeContinuity, discoveryIndicators] = await Promise.all([
+  const [priorityList, changes, decisions, inventoryDecisionCandidate, journeyContext, homeContinuity, discoveryIndicators, recordCounts] = await Promise.all([
     priorityListPromise,
     changesPromise,
     decisionsPromise,
@@ -274,6 +275,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
     journeyContextPromise,
     homeContinuityPromise,
     discoveryIndicatorsPromise,
+    recordCountsPromise,
   ]);
   const audienceDiscoveryActive = controls.audienceDiscoveryEnabled && controls.audiencePolicyEnabled;
   const discoveryOperatingMode = audienceDiscoveryActive && journeyContext.state === 'AVAILABLE'
@@ -415,6 +417,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
     landingSpotlight,
     capabilityGroups: audienceCapabilityGroups,
     discoveryTopics,
+    recordCounts,
     featuredPrompts,
     suggestedQuestions: featuredPrompts.map((prompt) => prompt.question),
   };

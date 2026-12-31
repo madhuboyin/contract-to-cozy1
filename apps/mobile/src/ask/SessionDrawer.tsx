@@ -1,3 +1,4 @@
+import { formatDay } from '../documents/documents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../ui/motion';
 import { Alert, Modal, Platform, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -208,7 +209,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
                     <View style={styles.words}>
                       <Text numberOfLines={2} style={[styles.name, { color: theme.text }]}>{item.title}</Text>
                       <Text style={[styles.small, { color: theme.muted }]}>
-                        {section.title === 'Today' || section.title === 'Yesterday' ? '' : new Date(item.lastActiveAt).toLocaleDateString() + ' · '}{item.executionCount} {item.executionCount === 1 ? 'question' : 'questions'}
+                        {section.title === 'Today' || section.title === 'Yesterday' ? '' : formatDay(item.lastActiveAt) + ' · '}{item.executionCount} {item.executionCount === 1 ? 'question' : 'questions'}
                       </Text>
                     </View>
                   </Pressable>

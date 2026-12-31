@@ -1,3 +1,4 @@
+import { isItemDateField, isItemDateText, itemDateAnswer, itemDateError, itemDateFromAnswer, itemDatePatch, itemDateText, itemDateWords } from '../support/itemDates';
 import { logger } from '../../../lib/logger';
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
@@ -832,7 +833,7 @@ async function inventoryLookupCore(
             inventoryCategoryLabel(item.category),
             fieldFilter === 'WITHOUT_WARRANTY' ? 'No warranty linked' : fieldFilter === 'WITH_WARRANTY' ? 'Warranty linked' : fieldFilter === 'NO_SERIAL' ? 'Serial number not recorded' : null,
             identity || 'Brand/model not recorded',
-            lifecycleDate ? `Purchased ${humanDate(lifecycleDate)}` : 'Purchase date not recorded',
+            lifecycleDate ? `Purchased ${itemDateWords(itemDateText(item, 'purchasedOn'))}` : 'Purchase date not recorded',
             // Browser run 2026-12-16: a Washer Dryer past its recorded expected life (Jan 2025) read the same as one inside it.
             item.expectedExpiryDate ? (new Date(item.expectedExpiryDate).getTime() < Date.now() ? `Past expected life (${humanDate(item.expectedExpiryDate)})` : `Expected to last until ${humanDate(item.expectedExpiryDate)}`) : null,
             `${itemDocumentCount(item)} document${itemDocumentCount(item) === 1 ? '' : 's'}`,
@@ -1023,7 +1024,7 @@ function inventoryCompletionCaptureRequest(item: Record<string, unknown> & { id:
     inputSchema: { type: 'GROUP', fields: fields.map((field) => {
       const meta = INVENTORY_CORRECTION_FIELDS[field];
       const inputSchema = meta.kind === 'DATE'
-        ? { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'] as Array<'EXACT_DATE'> }
+        ? { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: isItemDateField(field) ? [...KNOWN_PRECISIONS] : ['EXACT_DATE' as const], ...(isItemDateField(field) ? { allowFuture: false } : {}) }
         : meta.kind === 'MONEY'
           ? { type: 'DECIMAL' as const, min: 0, max: MAX_INVENTORY_MONEY_DOLLARS, unit: 'USD' }
           : meta.kind === 'SELECT'
@@ -1037,6 +1038,9 @@ function inventoryCompletionCaptureRequest(item: Record<string, unknown> & { id:
     confirmationText: null, expectedContextVersion: contextVersion,
   };
 }
+
+/** How exactly a purchase or install date can be given: few people remember the day. */
+const KNOWN_PRECISIONS = ['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE'] as const;
 
 type InventoryEditorItem = Record<string, unknown> & {
   id: string;
@@ -1056,7 +1060,7 @@ async function inventoryEditorDescriptor(item: InventoryEditorItem): Promise<Rec
     return {
       key: field,
       label: meta.label.replace(/^./, (letter) => letter.toUpperCase()),
-      kind: meta.kind,
+      kind: isItemDateField(field) ? 'APPROX_DATE' : meta.kind,
       section,
       required: field === 'name' || field === 'category' || field === 'roomId',
       ...(meta.max ? { maxLength: meta.max } : {}),
@@ -1065,7 +1069,7 @@ async function inventoryEditorDescriptor(item: InventoryEditorItem): Promise<Rec
   });
   const original = Object.fromEntries(fields.map((field) => {
     const key = field.key as InventoryCorrectionField;
-    const value = key === 'roomId' ? (item.roomId ? String(item.roomId) : INVENTORY_CORRECTION_NO_ROOM_VALUE) : inventoryFieldCurrent(item, key) ?? '';
+    const value = key === 'roomId' ? (item.roomId ? String(item.roomId) : INVENTORY_CORRECTION_NO_ROOM_VALUE) : isItemDateField(key) ? itemDateText(item, key) : inventoryFieldCurrent(item, key) ?? '';
     return [key, value];
   }));
   return {
@@ -1126,7 +1130,7 @@ export async function inventoryEditResult(userId: string, propertyId: string, it
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INVENTORY_ITEM_EDIT_CONFIRMATION_REQUIRED', contextVersion: descriptor.version,
     parameters: { inventoryCompletion: { itemId: item.id, corrections }, inventoryCorrectionContextVersion: descriptor.version, sourceExecutionId: sourceExecutionId ?? null, confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
     blocks: [{ type: 'SUMMARY', id: 'inventory-edit-review', title: `Review ${changes.length === 1 ? 'this change' : `these ${changes.length} changes`}`, body: 'No inventory record has changed yet. Only what you changed is listed.', tone: 'DEFAULT', actions: [] }],
-    confirmation: { confirmationId: `inventory-edit-${item.id}-1`, version: 1, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to ${item.name}?`, description: 'This updates the item in your home record.', fields: [{ label: 'Item', value: item.name }, ...changes.map((change) => ({ label: change.label, value: `${change.before} → ${change.after}` }))], editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the shared home inventory record.', expiresAt: expiresAt.toISOString() },
+    confirmation: { confirmationId: `inventory-edit-${item.id}-1`, version: 1, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to ${item.name}?`, description: 'This updates the item in your home record.', fields: [{ label: 'Item', value: item.name }, ...changes.map((change) => ({ label: change.label, value: isItemDateField(change.key) ? `${itemDateWords(descriptor.original[change.key])} → ${itemDateWords(values[change.key])}` : `${change.before} → ${change.after}` }))], editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the shared home inventory record.', expiresAt: expiresAt.toISOString() },
     captureRequests: [await inventoryEditCaptureRequest(item as unknown as Record<string, unknown> & typeof item, values)], suggestions: [],
   };
 }
@@ -1147,8 +1151,10 @@ export async function inventoryCompleteDetailsResult(userId: string, propertyId:
     const raw = answer[field];
     if (raw == null || raw === '') continue;
     let value: string;
-    if (INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' && typeof raw === 'object' && !Array.isArray(raw)) value = String((raw as { value?: unknown }).value ?? '');
+    if (isItemDateField(field)) value = itemDateFromAnswer(raw);
+    else if (INVENTORY_CORRECTION_FIELDS[field].kind === 'DATE' && typeof raw === 'object' && !Array.isArray(raw)) value = String((raw as { value?: unknown }).value ?? '');
     else value = String(raw);
+    if (!value) continue;
     const invalid = await inventoryFieldValueError(propertyId, field, value);
     if (invalid) throw Object.assign(new Error(`${INVENTORY_CORRECTION_FIELDS[field].label}: ${invalid}`), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     corrections.push({ field, value: inventoryFieldNormalized(field, value) });
@@ -1222,6 +1228,7 @@ export async function inventoryFieldValueError(propertyId: string, field: Invent
   }
   if (typeof value !== 'string' || !value.trim()) return `Enter the corrected ${meta.label} before confirming.`;
   const text = value.trim();
+  if (isItemDateField(field) && isItemDateText(text)) return itemDateError(text);
   if (meta.kind === 'DATE') return isValidDateEditInput(text) ? null : 'Enter a valid date.';
   if (meta.kind === 'SELECT') return meta.options.some((option) => option.value === text) ? null : `Choose one of the listed ${meta.label} values.`;
   if (meta.kind === 'MONEY') {
@@ -1311,6 +1318,7 @@ export function inventoryFieldNormalized(field: InventoryCorrectionField, value:
 export function inventoryFieldPatch(field: InventoryCorrectionField, normalized: string): Record<string, unknown> {
   if (INVENTORY_CORRECTION_FIELDS[field].kind === 'MONEY') return { [field]: Math.round(Number(normalized) * 100) };
   if (field === INVENTORY_ROOM_LINK_FIELD) return { roomId: normalized === INVENTORY_CORRECTION_NO_ROOM_VALUE ? null : normalized };
+  if (isItemDateField(field) && isItemDateText(normalized)) return itemDatePatch(field, normalized);
   return { [field]: normalized };
 }
 
@@ -1333,6 +1341,7 @@ export function inventoryFieldDisplay(field: InventoryCorrectionField, value: st
   const meta = INVENTORY_CORRECTION_FIELDS[field];
   if (meta.kind === 'MONEY') return `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   if (meta.kind === 'SELECT') return (dynamicOptions ?? meta.options).find((option) => option.value === value)?.label ?? value;
+  if (isItemDateField(field) && isItemDateText(value)) return itemDateWords(value);
   return value;
 }
 
@@ -1471,8 +1480,9 @@ export function itemLeadFact(item: { name: string; room?: { name: string } | nul
   if (/\bwhen did (?:i|we) (?:buy|purchase|get)\b|\bhow long ago did (?:i|we) (?:buy|purchase|get)\b/i.test(message)) {
     if (!item.purchasedOn) return { title: `No purchase date is recorded for ${item.name}`, sentence: `${item.name} has no purchase date recorded. ` };
     const years = Math.floor((now.getTime() - item.purchasedOn.getTime()) / (365.25 * 86_400_000));
-    const when = humanDate(item.purchasedOn) ?? item.purchasedOn.toISOString().slice(0, 10);
-    return { title: `You bought ${item.name} on ${when}`, sentence: `${item.name} was purchased ${when}${years >= 1 ? `, about ${years} ${years === 1 ? 'year' : 'years'} ago` : ''}. ` };
+    const when = itemDateWords(itemDateText(item, 'purchasedOn'));
+    const exact = itemDateText(item, 'purchasedOn').startsWith('EXACT_DATE');
+    return { title: `You bought ${item.name} ${exact ? 'on' : itemDateText(item, 'purchasedOn').startsWith('RANGE') ? 'between' : 'in'} ${when}`, sentence: `${item.name} was purchased ${when}${years >= 1 ? `, about ${years} ${years === 1 ? 'year' : 'years'} ago` : ''}. ` };
   }
   return null;
 }
@@ -1709,13 +1719,13 @@ function inventoryCreateCaptureRequest(contextVersion: string, rooms: Array<{ id
       { key: 'model', label: 'Model', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 80 } },
       { key: 'condition', label: 'Condition', helpText: 'Optional.', required: false, inputSchema: { type: 'SINGLE_SELECT', options: ['NEW', 'GOOD', 'FAIR', 'POOR', 'UNKNOWN'].map((value) => ({ label: value === 'UNKNOWN' ? 'Not sure' : value.toLowerCase().replace(/^./, (letter) => letter.toUpperCase()), value })) } },
       { key: 'serialNo', label: 'Serial number', helpText: 'Optional.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
-      { key: 'purchasedOn', label: 'Purchase date', helpText: 'Optional.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
+      { key: 'purchasedOn', label: 'Purchase date', helpText: 'Optional. A month or a year is fine.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: [...KNOWN_PRECISIONS], allowFuture: false } },
       { key: 'lastServicedOn', label: 'Last serviced date', helpText: 'Optional.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
       { key: 'purchaseCostUsd', label: 'Purchase cost', helpText: 'Optional.', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
       { key: 'replacementCostUsd', label: 'Replacement cost', helpText: 'Optional.', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 10_000_000, unit: 'USD' } },
       { key: 'notes', label: 'Notes', helpText: 'Optional purchase, condition, service or warranty notes.', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
     ] },
-    currentAnswer: { name: entered?.name ?? null, category: entered?.category ?? null, roomId: entered?.roomId ?? null, brand: entered?.brand ?? null, model: entered?.model ?? null, condition: entered?.condition ?? null, serialNo: entered?.serialNo ?? null, purchasedOn: entered?.purchasedOn ? { precision: 'EXACT_DATE', value: entered.purchasedOn } : null, lastServicedOn: entered?.lastServicedOn ? { precision: 'EXACT_DATE', value: entered.lastServicedOn } : null, purchaseCostUsd: entered?.purchaseCostUsd ?? null, replacementCostUsd: entered?.replacementCostUsd ?? null, notes: entered?.notes ?? null },
+    currentAnswer: { name: entered?.name ?? null, category: entered?.category ?? null, roomId: entered?.roomId ?? null, brand: entered?.brand ?? null, model: entered?.model ?? null, condition: entered?.condition ?? null, serialNo: entered?.serialNo ?? null, purchasedOn: itemDateAnswer(entered?.purchasedOn), lastServicedOn: entered?.lastServicedOn ? { precision: 'EXACT_DATE', value: entered.lastServicedOn } : null, purchaseCostUsd: entered?.purchaseCostUsd ?? null, replacementCostUsd: entered?.replacementCostUsd ?? null, notes: entered?.notes ?? null },
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: null, confirmationText: null,
     expectedContextVersion: contextVersion,
   };
@@ -1830,7 +1840,7 @@ export async function inventoryItemCreateResult(userId: string, propertyId: stri
         ...(suppliedInput.model ? [{ label: 'Model', value: suppliedInput.model }] : []),
         ...(suppliedInput.condition && suppliedInput.condition !== 'UNKNOWN' ? [{ label: 'Condition', value: suppliedInput.condition.toLowerCase().replace(/^./, (letter) => letter.toUpperCase()) }] : []),
         ...(suppliedInput.serialNo ? [{ label: 'Serial number', value: suppliedInput.serialNo }] : []),
-        ...(suppliedInput.purchasedOn ? [{ label: 'Purchase date', value: suppliedInput.purchasedOn }] : []),
+        ...(suppliedInput.purchasedOn ? [{ label: 'Purchase date', value: itemDateWords(suppliedInput.purchasedOn) }] : []),
         ...(suppliedInput.lastServicedOn ? [{ label: 'Last serviced', value: suppliedInput.lastServicedOn }] : []),
         ...(suppliedInput.purchaseCostUsd != null ? [{ label: 'Purchase cost', value: `$${suppliedInput.purchaseCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),
         ...(suppliedInput.replacementCostUsd != null ? [{ label: 'Replacement cost', value: `$${suppliedInput.replacementCostUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}` }] : []),

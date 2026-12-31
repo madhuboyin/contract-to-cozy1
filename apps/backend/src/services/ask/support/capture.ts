@@ -73,6 +73,32 @@ export const AREA_CAPTURE_MESSAGES: Record<PropertyAreaCaptureScope, string> = {
   SAFETY: 'Fill in the missing safety details.',
 };
 
+/** Opens the same form with what is recorded already filled in, to change it. */
+export const AREA_EDIT_MESSAGES: Record<PropertyAreaCaptureScope, string> = {
+  CORE: 'Edit my home details.',
+  LOCATION: 'Edit my location details.',
+  STRUCTURE: 'Edit my structure details.',
+  EXTERIOR: 'Edit my exterior details.',
+  RESPONSIBILITY: 'Edit my maintenance responsibility details.',
+  SYSTEMS: 'Edit my home systems details.',
+  SAFETY: 'Edit my safety details.',
+};
+
+export const areaEditActionId = (scope: string): string => `edit-area-${scope.toLowerCase()}`;
+export const areaEditAction = (scope: PropertyAreaCaptureScope, label: string) => ({
+  id: areaEditActionId(scope), label, message: AREA_EDIT_MESSAGES[scope], interactionType: 'START_WORKFLOW' as const, operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE', style: 'SECONDARY' as const,
+});
+
+/** With an edit form, and after it is saved: what it covers, and the way to the other areas. */
+export function areaEditBlock(scope: PropertyAreaCaptureScope, saved: boolean): AskPresentationBlock {
+  return {
+    type: 'SUMMARY', id: 'area-edit', tone: 'DEFAULT',
+    title: saved ? 'Anything else to change?' : `Edit ${areaFormTitle(scope).toLowerCase()}`,
+    body: saved ? 'Choose another part of your home, or carry on asking.' : 'Nothing changes until you review it and save.',
+    actions: PROPERTY_AREA_CAPTURE_SCOPES.filter((other) => other !== scope).map((other) => areaEditAction(other, areaLabel(other))),
+  };
+}
+
 // Phase 3 write slice 4: correct an InventoryRoom -- its name (the original rename), and its type and floor level. The
 // operation keeps the ROOM_RENAME id so nothing already registered has to move; the input's `field` says which one. The room
 // id is stable across a correction, so an open inline detail stays valid.

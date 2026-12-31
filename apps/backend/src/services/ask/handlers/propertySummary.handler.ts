@@ -19,8 +19,8 @@ import { getPropertyContext } from '../../../modules/propertyContext/application
 import { getPropertyRecordOverview } from '../../propertyRecordOverview.service';
 import { humanDate } from '../askFormatting';
 import { floodAtAddress, floodNote } from '../../environment/addressFloodZone.service';
-import { areaFormFields, type AreaHome, NOT_BEFORE_THE_HOME, areaOf, areaSensitivity, areaValueDisplay, readAreaAnswers, type AreaRequirement } from '../support/areaForm';
-import { answerableUnmetFacts, areaFormTitle, AREA_CAPTURE_MESSAGES, areaCaptureProgress, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
+import { areaFormFields, type AreaHome, NOT_BEFORE_THE_HOME, areaOf, areaSensitivity, areaValueDisplay, readAreaAnswers, readAreaChanges, recordedAreaAnswers, recordedAreaValue, type AreaRequirement } from '../support/areaForm';
+import { answerableUnmetFacts, areaFormTitle, AREA_CAPTURE_MESSAGES, areaCaptureProgress, areaEditAction, areaEditBlock, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
 import { ROOM_ADD_MESSAGE, roomRenameItemActions } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_ADD_MESSAGE } from '../handlers/inventory.handler';
 import { INVENTORY_ADD_ROLE_NOTE, inventoryAddItemToRoomRowAction } from '../handlers/inventoryAskActions';
@@ -59,14 +59,14 @@ export function propertyCompletenessProgress(
   const metric = (label: string, value: number) => ({ label, value: String(value), tone: value ? 'CAUTION' as const : 'DEFAULT' as const });
   return {
     type: 'PROGRESS', id: 'property-completeness-progress', title: 'Property details completeness',
-    description: 'This covers facts about the home itself, not your rooms, items or documents. Missing, conflicting or out-of-date facts are not counted.',
     percent: completeness.completenessPercent,
-    basis: `${known} of ${total} applicable facts known across ${completeness.scopes.length} area${completeness.scopes.length === 1 ? '' : 's'}`,
+    basis: `${known} of ${total} details filled in across ${completeness.scopes.length} area${completeness.scopes.length === 1 ? '' : 's'}`,
+    // Only what there is to do: three zeros say nothing.
     metrics: [
       metric('Missing', sum((scope) => scope.missingFactKeys.length)),
       metric('Don’t match', sum((scope) => scope.conflictedFactKeys.length)),
       metric('Out of date', sum((scope) => scope.staleFactKeys.length)),
-    ],
+    ].filter((entry) => entry.value !== '0'),
     // The compact improvement list directly below the score owns the next actions. Keeping a second
     // three-card copy here made the same areas and capture buttons appear twice in one answer.
     nextSteps: [],
@@ -147,10 +147,9 @@ export function propertyOverviewStatusObservation(pendingDetailCount: number, ov
   if (overdueTaskCount > 0) {
     return `${overdueTaskCount} maintenance task${overdueTaskCount === 1 ? ' is' : 's are'} overdue. Ask “What needs my attention at home?” to see what to do first.${pendingDetailCount > 0 ? ` ${pendingDetailCount} home detail${pendingDetailCount === 1 ? ' also needs' : 's also need'} review.` : ''}`;
   }
-  if (pendingDetailCount > 0) {
-    return `${pendingDetailCount} home detail${pendingDetailCount === 1 ? '' : 's'} still need${pendingDetailCount === 1 ? 's' : ''} review, but nothing in the current record suggests an urgent issue.`;
-  }
-  return 'Nothing in the current record suggests an urgent issue.';
+  // What the record doesn't show is never offered as reassurance: this answer has not looked for problems.
+  if (pendingDetailCount > 0) return `${pendingDetailCount} home detail${pendingDetailCount === 1 ? '' : 's'} still need${pendingDetailCount === 1 ? 's' : ''} review.`;
+  return 'Here is what your home record says.';
 }
 
 /** The deliberate workspace request. A normal summary stays concise; explicit browse language opens the current record index. */
@@ -324,7 +323,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
         : `Here is what’s recorded for ${propertyName}`
       : completeRecordFocus
       ? `Browse ${propertyName}’s home record`
-      : `Here's the short version of ${propertyName}`,
+      : `${propertyName} at a glance`,
     body: roomFocus
       ? rooms
         ? access.role === HouseholdRole.VIEWER
@@ -332,22 +331,16 @@ async function propertySummaryResult(userId: string, propertyId: string, message
           : 'Select a room to see its items, or add the first item to an empty room.'
         : 'Room details are temporarily unavailable for this home.'
       : completenessFocus
-      ? `${completenessBody} This percentage covers property details; your home record also includes rooms, systems and inventory, documents, warranties, household access and home history.`
+      ? `${completenessBody} This is about the home itself. Your rooms, items, documents and warranties are kept separately.`
       : completeRecordFocus
       ? 'Choose an area to continue in this conversation. Sections that need review appear first.'
       : statusObservation ?? '',
-    ...(completenessFocus ? {
-      bullets: [
-        { label: 'Property details', body: completenessBody },
-        { label: 'What the score covers', body: 'Your home’s details. Ones that are missing, recorded two different ways or out of date are not counted.' },
-        { label: 'Broader home record', body: 'Rooms, systems and inventory, documents, warranties, household access, and home history are tracked separately.' },
-      ],
-    } : {}),
     tone: roomFocus ? (rooms ? 'DEFAULT' : 'CAUTION') : (completenessFocus || completeRecordFocus) && degradedSections.length ? 'CAUTION' : 'DEFAULT',
     // Browsing the record answers first (FRD v1.1 §1.2): how much is recorded, how complete it is, and what needs the homeowner, in two lines.
     ...(completeRecordFocus ? recordOverviewLines({ percent, counts: recordAreaCounts, pendingDetails: completenessCounts.missing + completenessCounts.conflicted + completenessCounts.stale, documentsNeedingReview: documents?.needsReviewCount ?? 0 }) : {}),
     // Ask links to no desktop property page (owner decision 2026-10-10); missing details are added through the area capture rows below.
-    actions: [],
+    // The home itself can be complete while its items are not, so that is the next thing to look at.
+    actions: completenessFocus && inventory?.totalCount ? [{ id: 'items-missing-details', label: 'See items missing details', message: 'Only show items with missing details', operationId: 'INVENTORY_LOOKUP', style: 'SECONDARY' as const }] : [],
   }];
 
   if (completenessFocus) {
@@ -423,8 +416,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
 
   if (completenessFocus && incompleteScopes.length) {
     blocks.push({
-      type: 'GROUPED_LIST', filters: [], id: 'property-completeness', title: 'Areas that can improve', listDensity: 'DENSE',
-      description: 'Add missing or outdated details to make your home record more useful.',
+      type: 'GROUPED_LIST', filters: [], id: 'property-completeness', title: 'Areas to fill in', listDensity: 'DENSE',
       sections: [{
         id: 'incomplete-scopes', title: 'Home details', count: incompleteScopes.length,
         ...(incompleteScopes.length > 3 ? { initialVisibleCount: 3 } : {}),
@@ -448,12 +440,12 @@ async function propertySummaryResult(userId: string, propertyId: string, message
 
   if ((vagueOverview || completenessFocus) && factRows.length > 0) {
     blocks.push({
-      type: 'TABLE', id: 'property-summary-facts', title: 'Home record summary',
-      description: ['Recorded high-level facts from this home’s current record.', vagueOverview ? missingLine : null].filter(Boolean).join(' '),
+      type: 'TABLE', id: 'property-summary-facts', title: 'Home details',
+      ...(vagueOverview && missingLine ? { description: missingLine } : {}),
       preferredPresentation: 'TABLE',
       columns: [{ key: 'detail', label: 'Detail' }, { key: 'recordedValue', label: 'Recorded value' }],
       rows: factRows,
-      actions: [],
+      actions: canImproveContext ? [areaEditAction('CORE', 'Edit home details')] : [],
     });
   }
 
@@ -526,12 +518,14 @@ const AreaCaptureStateSchema = z.object({
   excludedFactKeys: z.array(z.string().max(120)).max(AREA_CAPTURE_MAX_SKIPPED).default([]),
   sourceExecutionId: z.string().nullable().default(null),
   batch: z.array(AreaBatchEntrySchema).max(30).optional(),
+  // The form holds what is recorded, to change it, not only what is missing.
+  edit: z.boolean().default(false),
   areaCapture: z.object({ later: z.array(z.string().max(120)).max(AREA_CAPTURE_MAX_SKIPPED).default([]) }).optional().catch(undefined),
 });
 
-export function areaCaptureStateFrom(parametersJson: unknown): { scope: PropertyAreaCaptureScope; skipFactKeys: string[]; excludedFactKeys: string[]; sourceExecutionId: string | null; batch: z.infer<typeof AreaBatchEntrySchema>[]; laterFactKeys: string[] } | null {
+export function areaCaptureStateFrom(parametersJson: unknown): { scope: PropertyAreaCaptureScope; skipFactKeys: string[]; excludedFactKeys: string[]; sourceExecutionId: string | null; batch: z.infer<typeof AreaBatchEntrySchema>[]; edit: boolean; laterFactKeys: string[] } | null {
   const parsed = AreaCaptureStateSchema.safeParse(parametersJson);
-  return parsed.success ? { scope: parsed.data.areaScope, skipFactKeys: parsed.data.skipFactKeys, excludedFactKeys: parsed.data.excludedFactKeys, sourceExecutionId: parsed.data.sourceExecutionId, batch: parsed.data.batch ?? [], laterFactKeys: parsed.data.areaCapture?.later ?? [] } : null;
+  return parsed.success ? { scope: parsed.data.areaScope, skipFactKeys: parsed.data.skipFactKeys, excludedFactKeys: parsed.data.excludedFactKeys, sourceExecutionId: parsed.data.sourceExecutionId, batch: parsed.data.batch ?? [], edit: parsed.data.edit, laterFactKeys: parsed.data.areaCapture?.later ?? [] } : null;
 }
 
 /** The facts the question-choosing evaluator must leave out: the user's skips plus the server-owned exclusions. Every site that reproduces the question must use this. */
@@ -568,14 +562,14 @@ export function areaCaptureError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
 }
 
-async function areaBatchRequirements(propertyId: string, userId: string, scope: PropertyAreaCaptureScope, skip: Set<string>, excluded: ReadonlySet<string>) {
+async function areaBatchRequirements(propertyId: string, userId: string, scope: PropertyAreaCaptureScope, skip: Set<string>, excluded: ReadonlySet<string>, edit = false) {
   const requirements: Array<Awaited<ReturnType<typeof evaluateFeatureContext>>['requirements'][number]> = [];
   const steered = new Set(areaEffectiveSkip(skip, excluded));
   let contextVersion = '';
   for (let guard = 0; guard < AREA_CAPTURE_MAX_SKIPPED; guard += 1) {
     const evaluation = await evaluateFeatureContext(propertyId, userId, {
       featureKey: PROPERTY_AREA_CAPTURE_FEATURE, operationKey: PROPERTY_AREA_CAPTURE_OPERATION,
-      operationInput: { scope, skipFactKeys: [...steered] },
+      operationInput: { scope, skipFactKeys: [...steered], ...(edit ? { edit: true } : {}) },
     });
     contextVersion ||= evaluation.contextVersion;
     if (evaluation.contextVersion !== contextVersion) throw areaCaptureError('ASK_CONTEXT_VERSION_CONFLICT', 'The home record changed while the area form was being prepared. Start again from the area.');
@@ -605,16 +599,16 @@ async function areaHome(propertyId: string, requirements: AreaRequirement[]): Pr
   return { notes: note ? { 'location.inFloodZone': note } : {}, yearBuilt: property?.yearBuilt ?? null };
 }
 
-function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, home: AreaHome, currentAnswer?: Record<string, unknown>): AskCaptureRequest {
+function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, home: AreaHome, currentAnswer?: Record<string, unknown>, edit = false): AskCaptureRequest {
   return {
     requirementId: `area-batch-${scope.toLowerCase()}`, captureKey: AREA_BATCH_CAPTURE_KEY,
     classification: 'WORKFLOW_INPUT',
     state: requirements.some((entry) => entry.state === 'CONFLICTED') ? 'CONFLICTED' : requirements.some((entry) => entry.state === 'STALE') ? 'STALE' : 'UNKNOWN',
-    title: areaFormTitle(scope), question: `Add the missing ${areaLabel(scope).toLowerCase()} details.`.replace('details details', 'details'),
-    helpText: 'Fill in what you know and leave the rest blank. You will review everything once before anything is saved.',
-    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements, home) }, allowNotSure: true,
+    title: edit ? `Edit ${areaFormTitle(scope).toLowerCase()}` : areaFormTitle(scope), question: edit ? 'Change anything that’s different now.' : `Add the missing ${areaLabel(scope).toLowerCase()} details.`.replace('details details', 'details'),
+    helpText: edit ? 'You will review only what changed before anything is saved.' : 'Fill in what you know and leave the rest blank. You will review everything once before anything is saved.',
+    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements, home) }, allowNotSure: !edit,
     // What was entered comes back with the review, so going back to the form never means starting over.
-    ...(currentAnswer ? { currentAnswer } : {}),
+    ...(currentAnswer ?? edit ? { currentAnswer: currentAnswer ?? recordedAreaAnswers(requirements) } : {}),
     sensitivity: areaSensitivity(scope, requirements),
     destinationLabel: 'Used to update this area of your home record after one review', confirmationText: null,
     expectedContextVersion: contextVersion, presentation: 'FORM', skippable: false,
@@ -623,14 +617,14 @@ function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaReq
 
 export async function areaCapturePrompt(
   userId: string, propertyId: string, scope: PropertyAreaCaptureScope, skip: Set<string>, sourceExecutionId: string | null, notice?: string,
-  excluded: ReadonlySet<string> = new Set(),
+  excluded: ReadonlySet<string> = new Set(), edit = false,
 ): Promise<AskOperationResult> {
   const [batchResult, progress] = await Promise.all([
-    areaBatchRequirements(propertyId, userId, scope, skip, excluded),
+    areaBatchRequirements(propertyId, userId, scope, skip, excluded, edit),
     areaCaptureProgress(userId, propertyId, scope, skip, excluded),
   ]);
   const batch = batchResult.requirements.map((requirement, index) => ({ slot: `c${index}`, requirementId: requirement.requirementId, captureKey: requirement.capture.captureKey, factKeys: requirement.capture.factKeys }));
-  const parameters = { areaScope: scope, skipFactKeys: [...skip], ...(excluded.size ? { excludedFactKeys: [...excluded] } : {}), sourceExecutionId, batch };
+  const parameters = { areaScope: scope, skipFactKeys: [...skip], ...(excluded.size ? { excludedFactKeys: [...excluded] } : {}), sourceExecutionId, batch, ...(edit ? { edit } : {}) };
   const noticeBlock: AskPresentationBlock[] = notice ? [{ type: 'SUMMARY', id: 'area-capture-notice', title: notice, body: 'Nothing was saved. You can come back to it any time.', tone: 'DEFAULT', actions: [] }] : [];
   if (!batchResult.requirements.length) {
     return {
@@ -638,23 +632,23 @@ export async function areaCapturePrompt(
       blocks: [...noticeBlock, areaProgressBlock(propertyId, scope, progress, true, false, await otherAreasWithAskableFacts(userId, propertyId, scope))], suggestions: [],
     };
   }
-  const request = areaBatchRequest(scope, batchResult.requirements, batchResult.contextVersion, await areaHome(propertyId, batchResult.requirements));
+  const request = areaBatchRequest(scope, batchResult.requirements, batchResult.contextVersion, await areaHome(propertyId, batchResult.requirements), undefined, edit);
   return {
     status: 'NEEDS_CONTEXT', reasonCode: 'AREA_CAPTURE_INPUT_REQUIRED', contextVersion: batchResult.contextVersion, parameters,
-    blocks: [...noticeBlock, areaProgressBlock(propertyId, scope, progress, false, false)], captureRequests: [request], suggestions: [],
+    blocks: [...noticeBlock, edit ? areaEditBlock(scope, false) : areaProgressBlock(propertyId, scope, progress, false, false)], captureRequests: [request], suggestions: [],
   };
 }
 
 export async function areaCaptureSubmitResult(
   userId: string, propertyId: string, scope: PropertyAreaCaptureScope, skip: Set<string>, sourceExecutionId: string | null,
   submitted: { requirementId: string; captureKey: string; answer: Record<string, unknown>; expectedContextVersion: string; sensitiveDataConfirmed: boolean },
-  excluded: ReadonlySet<string> = new Set(), declaredBatch: z.infer<typeof AreaBatchEntrySchema>[] = [],
+  excluded: ReadonlySet<string> = new Set(), declaredBatch: z.infer<typeof AreaBatchEntrySchema>[] = [], edit = false,
 ): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) throw areaCaptureError('ASK_PERMISSION_REQUIRED', 'A contributor or owner is required to add home details.');
   if (submitted.captureKey === AREA_BATCH_CAPTURE_KEY) {
     if (submitted.requirementId !== `area-batch-${scope.toLowerCase()}` || !declaredBatch.length) throw areaCaptureError('ASK_CAPTURE_NOT_ACTIVE', 'This area form is no longer active. Start again from the area.');
-    const current = await areaBatchRequirements(propertyId, userId, scope, skip, excluded);
+    const current = await areaBatchRequirements(propertyId, userId, scope, skip, excluded, edit);
     if (current.contextVersion !== submitted.expectedContextVersion) throw areaCaptureError('ASK_CONTEXT_VERSION_CONFLICT', 'The home record changed while this area form was open. Start again from the area.');
     const currentBatch = current.requirements.map((requirement, index) => ({ slot: `c${index}`, requirementId: requirement.requirementId, captureKey: requirement.capture.captureKey, factKeys: requirement.capture.factKeys }));
     if (JSON.stringify(currentBatch) !== JSON.stringify(declaredBatch)) throw areaCaptureError('ASK_CAPTURE_NOT_ACTIVE', 'The details needed for this area changed. Start again from the area.');
@@ -663,12 +657,13 @@ export async function areaCaptureSubmitResult(
     }
     const allowedInputKeys = new Set(current.requirements.map((_requirement, index) => `c${index}__value`));
     if (Object.keys(submitted.answer).some((key) => !allowedInputKeys.has(key))) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'The area form contains fields that are no longer valid. Start again from the area.');
-    const read = readAreaAnswers(current.requirements, submitted.answer);
-    if (!read.answered.length) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'Answer at least one detail to continue.');
+    const read = edit ? readAreaChanges(current.requirements, submitted.answer) : readAreaAnswers(current.requirements, submitted.answer);
+    if (!read.answered.length) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', edit ? 'Nothing has changed yet. Change a detail to continue.' : 'Answer at least one detail to continue.');
     const home = await areaHome(propertyId, current.requirements);
     const captures: Array<{ slot: string; requirementId: string; captureKey: string; answer: Record<string, unknown>; factKeys: string[] }> = [];
     const rows: Array<{ label: string; value: string }> = [];
     const areas = new Set<string>();
+    const recorded = (factKey: string) => recordedAreaValue(current.requirements, factKey);
     read.answered.forEach(({ requirement, index, title, schema, value: sent, factKey: asked }) => {
       if (home.yearBuilt && typeof sent === 'number' && sent < home.yearBuilt && NOT_BEFORE_THE_HOME.has(asked)) {
         throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', `${title}: this home was built in ${home.yearBuilt}, so enter ${home.yearBuilt} or later.`);
@@ -677,7 +672,7 @@ export async function areaCaptureSubmitResult(
       const answer = { value: sent };
       try {
         normalizeAnswers(definition, answer, requirement.capture.allowNotSure).forEach(({ factKey, value }) => {
-          rows.push({ label: title, value: areaValueDisplay(schema, value) });
+          rows.push({ label: title, value: edit ? `${recorded(asked) == null ? 'Not recorded' : areaValueDisplay(schema, recorded(asked))} → ${areaValueDisplay(schema, value)}` : areaValueDisplay(schema, value) });
           areas.add(areaLabel(areaOf(factKey)));
         });
       } catch (error) {
@@ -691,19 +686,19 @@ export async function areaCaptureSubmitResult(
     return {
       status: 'NEEDS_CONFIRMATION', reasonCode: 'AREA_CAPTURE_CONFIRMATION_REQUIRED', contextVersion: current.contextVersion,
       parameters: {
-        areaScope: scope, skipFactKeys: [...skip], ...(excluded.size ? { excludedFactKeys: [...excluded] } : {}), sourceExecutionId, batch: declaredBatch,
+        areaScope: scope, skipFactKeys: [...skip], ...(excluded.size ? { excludedFactKeys: [...excluded] } : {}), sourceExecutionId, batch: declaredBatch, ...(edit ? { edit } : {}),
         areaCapture: { scope, expectedContextVersion: current.contextVersion, captures, rows, areas: [...areas], unanswered: read.unanswered, later: read.later },
         confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
       },
-      blocks: [areaProgressBlock(propertyId, scope, await areaCaptureProgress(userId, propertyId, scope, skip, excluded), false, false)],
+      blocks: [edit ? areaEditBlock(scope, false) : areaProgressBlock(propertyId, scope, await areaCaptureProgress(userId, propertyId, scope, skip, excluded), false, false)],
       confirmation: {
         confirmationId: `area-batch-${createHash('sha256').update(`${propertyId}:${scope}:${current.contextVersion}`).digest('hex').slice(0, 12)}-1`, version: 1,
-        title: `Save ${areaFormTitle(scope).toLowerCase()} to your home record?`,
+        title: edit ? `Save ${rows.length === 1 ? 'this change' : `these ${rows.length} changes`} to your home record?` : `Save ${areaFormTitle(scope).toLowerCase()} to your home record?`,
         description: 'These are saved together to the shared home record only after you confirm.',
-        fields: [{ label: 'Property', value: propertyName }, ...rows, ...(read.leftBlank.length ? [{ label: 'Left blank for now', value: read.leftBlank.join(', ') }] : [])],
-        editableFields: [], confirmLabel: 'Save area details', consentText: 'I authorize saving these details to the shared home record.', expiresAt: expiresAt.toISOString(),
+        fields: [{ label: 'Property', value: propertyName }, ...rows, ...(read.leftBlank.length ? [{ label: edit ? 'Left blank, so not changed' : 'Left blank for now', value: read.leftBlank.join(', ') }] : [])],
+        editableFields: [], confirmLabel: edit ? 'Save changes' : 'Save area details', consentText: 'I authorize saving these details to the shared home record.', expiresAt: expiresAt.toISOString(),
       },
-      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, home, submitted.answer)], suggestions: [],
+      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, home, submitted.answer, edit)], suggestions: [],
     };
   }
   const evaluation = await evaluateFeatureContext(propertyId, userId, { featureKey: PROPERTY_AREA_CAPTURE_FEATURE, operationKey: PROPERTY_AREA_CAPTURE_OPERATION, operationInput: { scope, skipFactKeys: areaEffectiveSkip(skip, excluded) } });

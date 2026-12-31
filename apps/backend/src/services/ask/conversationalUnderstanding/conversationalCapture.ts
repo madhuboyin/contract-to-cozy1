@@ -558,7 +558,7 @@ export function buildUserAddedEventConfirmation(
   if (entered.providerName) fields.push({ label: 'Provider or contractor', value: entered.providerName });
   if (entered.summary) fields.push({ label: 'What happened', value: entered.summary });
   if (entered.importance !== 'NORMAL') fields.push({ label: 'Importance', value: HOME_EVENT_IMPORTANCE_OPTIONS.find((option) => option.value === entered.importance)?.label ?? entered.importance });
-  if (entered.visibility !== 'HOUSEHOLD') fields.push({ label: 'Who can see it', value: entered.visibility === 'PRIVATE' ? 'Only you' : 'Household and resale pack' });
+  if (entered.visibility !== 'HOUSEHOLD') fields.push({ label: 'Who can see it', value: entered.visibility === 'PRIVATE' ? 'Only you' : 'Household, and reports for buyers' });
   if (entered.roomId) fields.push({ label: 'Room', value: options?.rooms.find((room) => room.id === entered.roomId)?.name ?? 'A room in this home' });
   if (entered.inventoryItemId) fields.push({ label: 'Inventory item', value: options?.items.find((item) => item.id === entered.inventoryItemId)?.name ?? 'An item in this home' });
   const title = 'Add this to your home timeline?';

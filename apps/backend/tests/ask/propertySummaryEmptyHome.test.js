@@ -82,7 +82,7 @@ for (const role of ['VIEWER', 'CONTRIBUTOR']) {
     assert.equal(isPropertyCompletenessRequest(message), false, 'a different focus from the completeness message');
     const result = await run(message, role);
     assert.ok(['ANSWERED', 'READY_WITH_LIMITATIONS'].includes(result.status), result.status);
-    assert.match(result.blocks[0].title, /^Here's the short version of 1 Main St, Austin$/);
+    assert.match(result.blocks[0].title, /^1 Main St, Austin at a glance$/);
     assert.ok(result.blocks.some((block) => block.id === 'property-summary-evidence'), 'record freshness evidence is present');
   });
 }

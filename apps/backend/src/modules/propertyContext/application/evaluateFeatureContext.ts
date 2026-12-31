@@ -251,6 +251,7 @@ async function evaluateFeatureContextInternal(
   // Area-capture contracts only: leave out facts that do not apply to this property and facts skipped this session. A
   // skipped fact is not treated as known; it is simply not the next question.
   const skipFactKeys = contract.areaCapture ? skipFactKeysFrom(input.operationInput) : new Set<string>();
+  const editing = contract.areaCapture === true && input.operationInput?.edit === true;
   const selectable = (requirement: FactRequirementDefinition): boolean => !contract.areaCapture
     || (!skipFactKeys.has(requirement.factKey) && isFactApplicable(getFactDefinition(requirement.factKey), context.facts));
   const required = (await Promise.all(contract.required
@@ -272,7 +273,8 @@ async function evaluateFeatureContextInternal(
   const enhancements = (await Promise.all(contract.enhancements
     .filter(selectable)
     .sort((left, right) => left.priority - right.priority)
-    .map((requirement) => evaluateRequirement(contractKey, requirement, context, input.operationInput))))
+    // Editing an area asks about what is already recorded too, with its value filled in.
+    .map((requirement) => evaluateRequirement(contractKey, editing ? { ...requirement, alwaysCapture: true } : requirement, context, input.operationInput))))
     .filter((value): value is EvaluatedContextRequirement => Boolean(value));
   const canWrite = Boolean(access && ROLE_RANK[access.role] >= ROLE_RANK.CONTRIBUTOR);
   const notApplicable = Boolean(contract.notApplicableWhen && conditionMatches(contract.notApplicableWhen, context));

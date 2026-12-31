@@ -467,6 +467,8 @@ export class InventoryService {
 
           installedOn: data.installedOn ? new Date(data.installedOn) : null,
           purchasedOn: data.purchasedOn ? new Date(data.purchasedOn) : null,
+          purchasedOnPrecision: data.purchasedOnPrecision ?? null,
+          purchasedOnRangeEnd: data.purchasedOnRangeEnd ?? null,
           lastServicedOn: data.lastServicedOn ? new Date(data.lastServicedOn) : null,
 
           // Barcode/recall fields
@@ -560,6 +562,8 @@ export class InventoryService {
         name: true,
         roomId: true,
         isVerified: true,
+        purchasedOn: true,
+        installedOn: true,
       },
     });
     
@@ -647,6 +651,14 @@ export class InventoryService {
       updateData.lastServicedOn = patch.lastServicedOn ? new Date(patch.lastServicedOn) : null;
     }
   
+    // A different day saved without saying how exactly it is known is a plain day: "2021" must not stay on it.
+    for (const field of ['purchasedOn', 'installedOn'] as const) {
+      if (field in patch && !(`${field}Precision` in patch) && (existing[field]?.getTime() ?? null) !== (updateData[field]?.getTime() ?? null)) {
+        updateData[`${field}Precision`] = null;
+        updateData[`${field}RangeEnd`] = null;
+      }
+    }
+
     delete updateData.itemWarrantyId;
     if ('insurancePolicyId' in patch) updateData.insurancePolicyId = patch.insurancePolicyId || null;
     if ('roomId' in patch) updateData.roomId = patch.roomId || null;

@@ -8,6 +8,7 @@
 // A value that cannot be computed now (an error, no access) is omitted: the indicator is null and the topic and its starters are unaffected.
 // Every value returned here was computed during this request, so its freshness is CURRENT; anything else is omitted rather than labelled.
 import { logger } from '../../lib/logger';
+import { prisma } from '../../lib/prisma';
 import { getContextCompleteness } from '../../modules/propertyContext/application/getContextCompleteness';
 import { getPropertyContext } from '../../modules/propertyContext/application/getPropertyContext';
 import type { AskDiscoveryTopic, AskDiscoveryTopicId } from '../../productFramework/conciergeHome.contract';
@@ -15,6 +16,7 @@ import { diyService } from '../diy.service';
 import { derivePriorityListItemState } from '../decisionPlatform/priorityListPolicy';
 import { getSuppressedHomeActionIds } from '../decisionPlatform/homeActionUsefulnessFeedback.service';
 import type { RankedHomeAction } from '../homeActions.service';
+import { visibleInventoryItemWhere } from '../riskAssetApplicability';
 import { PROPERTY_RECORD_CONTEXT_SCOPES } from '../propertyRecordOverview.service';
 
 export type AskDiscoveryIndicator = NonNullable<AskDiscoveryTopic['indicator']>;
@@ -72,4 +74,21 @@ export async function loadAskDiscoveryIndicators(
     }),
   ]);
   return { HOME_CARE: homeCare, DIY_PROJECTS: diy, HOME_RECORD: homeRecord };
+}
+
+export type HomeRecordCounts = { rooms: number; items: number; materials: number };
+
+/** How many rooms, items and materials the home's lists hold, counted as those lists count them. Null, never zero, when it can't be read. */
+export async function loadHomeRecordCounts(propertyId: string): Promise<HomeRecordCounts | null> {
+  try {
+    const [rooms, items, materials] = await Promise.all([
+      prisma.inventoryRoom.count({ where: { propertyId } }),
+      prisma.inventoryItem.count({ where: { propertyId, ...visibleInventoryItemWhere() } }),
+      prisma.materialSpec.count({ where: { propertyId } }),
+    ]);
+    return { rooms, items, materials };
+  } catch (error) {
+    logger.warn({ err: error, propertyId }, 'Explore record counts omitted');
+    return null;
+  }
 }

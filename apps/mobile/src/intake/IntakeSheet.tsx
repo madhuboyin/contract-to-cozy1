@@ -1,3 +1,4 @@
+import { formatDay } from '../documents/documents';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -343,7 +344,7 @@ function Provenance({ view, onOriginal, theme }: { view: AskIntakeView; onOrigin
   const { original, reader, pageAndRegion } = view.provenance;
   return (
     <Disclosure theme={theme} title="Where this came from">
-      <Note theme={theme} tone="text">Original: {original.fileName} · {formatBytes(original.sizeBytes)} · added {new Date(original.uploadedAt).toLocaleDateString()}</Note>
+      <Note theme={theme} tone="text">Original: {original.fileName} · {formatBytes(original.sizeBytes)} · added {formatDay(original.uploadedAt)}</Note>
       <Note theme={theme} tone="text">Checks: {original.contentChecks}</Note>
       <Note theme={theme} tone="text">Read by: {reader.status === 'AVAILABLE' ? reader.value.name : reader.reason}</Note>
       <Note theme={theme} tone="text">Page and place: {pageAndRegion.status === 'NOT_RECORDED' ? pageAndRegion.reason : `Recorded for ${pageAndRegion.value.located} of ${pageAndRegion.value.total} details`}</Note>

@@ -32,7 +32,7 @@ import { getProfile, upsertProfile } from '../../financing.service';
 import { radarNotificationPreferenceService } from '../../../modules/homeEventRadar/services/radarNotificationPreference.service';
 import { updateInsurancePolicy } from '../../home-management.service';
 import { areaCapturePrompt, areaCaptureStateFrom, areaCaptureSubmitResult } from '../handlers/propertySummary.handler';
-import { areaFillScope } from '../support/areaIntent';
+import { areaEditScope, areaFillScope } from '../support/areaIntent';
 import { AREA_CAPTURE_MESSAGES, asInputJson, ensurePropertyAccess, enterAskPropertyTimezoneContext, expireIfSkillBindingChanged, HouseholdInvitationInputSchema, InventoryCreateInputSchema, MaintenanceCompletionWorkflowInputSchema, MaintenanceTaskWorkflowInputSchema, mapPersistedExecution, preservedExecutionHistory, propertySummary, RadarTaskAnswerSchema, RadarTaskTargetSchema, terminalStatus } from '../askHandlerSupport';
 import { householdInvitationResult, householdWorkflowVersion, ROOM_CREATE_CAPTURE_KEY, roomCreateContextVersion, roomCreateResult, WARRANTY_UPDATE_CAPTURE_KEY, warrantyUpdateResult, HOME_EVENT_UPDATE_CAPTURE_KEY, homeEventUpdateResult } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_COMPLETE_DETAILS_CAPTURE_KEY, INVENTORY_CREATE_CAPTURE_KEY, inventoryCompleteDetailsResult, inventoryCreateContextVersion, inventoryEditResult, inventoryItemContextVersion, inventoryItemCreateResult } from '../handlers/inventory.handler';
@@ -2501,7 +2501,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     result = await areaCaptureSubmitResult(userId, execution.propertyId, state.scope, new Set(state.skipFactKeys), state.sourceExecutionId, {
       requirementId: input.requirementId, captureKey: input.captureKey, answer: input.answer,
       expectedContextVersion: input.expectedContextVersion, sensitiveDataConfirmed: input.sensitiveDataConfirmed === true,
-    }, new Set(state.excludedFactKeys), state.batch);
+    }, new Set(state.excludedFactKeys), state.batch, state.edit);
     captureId = input.idempotencyKey;
     capturedContextVersion = input.expectedContextVersion;
     canonicalOwner = 'PropertyContext';
@@ -2905,7 +2905,8 @@ registerCapabilityHandler('property-context.area-capture', async (envelope) => {
   // outcome -> area mapping. Message text never decides it, and an unknown typed outcome is not routable (no fallback to the message).
   // The legacy message-routed launch (the Property Summary rows) keeps its existing behavior.
   const typedOutcome = launch?.outcomeKey ?? null;
-  const scope = typedOutcome ? areaScopeForOutcome(typedOutcome) : areaScopeForMessage(envelope.message);
+  const editScope = typedOutcome ? null : areaEditScope(envelope.message);
+  const scope = typedOutcome ? areaScopeForOutcome(typedOutcome) : editScope ?? areaScopeForMessage(envelope.message);
   const entityMatches = !launch?.entityType || launch.entityType !== 'PROPERTY_CONTEXT_AREA' || launch.entityId === scope;
   const declaredStart = launch?.operationId === 'PROPERTY_CONTEXT_AREA_CAPTURE' && launch.surface !== 'ASK_REFRESH' && scope !== null && entityMatches;
   // The same words typed, or a row command whose action metadata was dropped by an older client: opens the form, which saves nothing
@@ -2947,7 +2948,7 @@ registerCapabilityHandler('property-context.area-capture', async (envelope) => {
       }
     }
     const sourceId = launch?.sourceExecutionId ?? null;
-    if (sourceId) {
+    if (sourceId && !editScope) {
       const source = await prisma.askExecution.findFirst({ where: { id: sourceId, userId: envelope.userId, propertyId: envelope.propertyId!, operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE' }, select: { parametersJson: true } });
       const inherited = source ? areaCaptureStateFrom(source.parametersJson) : null;
       if (inherited && inherited.scope === scope) {
@@ -2956,13 +2957,13 @@ registerCapabilityHandler('property-context.area-capture', async (envelope) => {
         if (!typedOutcome) excluded = new Set(inherited.excludedFactKeys);
       }
     }
-    return areaCapturePrompt(envelope.userId, envelope.propertyId!, scope, skip, sourceId, undefined, excluded);
+    return areaCapturePrompt(envelope.userId, envelope.propertyId!, scope, skip, sourceId, undefined, excluded, Boolean(editScope));
   }
   // A refresh of this execution re-asks with ITS OWN stored skips (never reset, never client-supplied); anything else is not routable.
   if (launch?.surface === 'ASK_REFRESH') {
     const own = await prisma.askExecution.findFirst({ where: { id: envelope.executionId, userId: envelope.userId }, select: { parametersJson: true } });
     const state = own ? areaCaptureStateFrom(own.parametersJson) : null;
-    if (state) return areaCapturePrompt(envelope.userId, envelope.propertyId!, state.scope, new Set(state.skipFactKeys), state.sourceExecutionId, undefined, new Set(state.excludedFactKeys));
+    if (state) return areaCapturePrompt(envelope.userId, envelope.propertyId!, state.scope, new Set(state.skipFactKeys), state.sourceExecutionId, undefined, new Set(state.excludedFactKeys), state.edit);
   }
   return notRoutable();
 });

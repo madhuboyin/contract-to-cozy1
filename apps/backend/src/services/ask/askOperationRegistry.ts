@@ -1,6 +1,6 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
 import { ROOM_SUMMARY_PATTERN } from './support/roomSummaryIntent';
-import { areaFillScope } from './support/areaIntent';
+import { areaEditScope, areaFillScope } from './support/areaIntent';
 import { isPurchaseDateRequest } from './support/purchaseDateSeed';
 import { isHabitUpdateRequest } from './support/habitUpdateSeed';
 import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roomRenameSeed';
@@ -2109,7 +2109,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
     return resolved('MATERIAL_SPEC_ADD', 0.96, 'DET_MATERIAL_SPEC_ADD_01');
   }
   // Names one area of the home record, so it comes before the generic "add ..." of an inventory item.
-  if (areaFillScope(message)) {
+  if (areaFillScope(message) || areaEditScope(message)) {
     return resolved('PROPERTY_CONTEXT_AREA_CAPTURE', 1, 'DET_PROPERTY_CONTEXT_AREA_CAPTURE_01');
   }
   if ((inventoryCreatePattern.test(message) || conversationalInventoryCreatePattern.test(message)) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {

@@ -935,13 +935,16 @@ export const FAST_PATH_RULE_MANIFEST: readonly FastPathRuleManifestEntry[] = [
   "operationId": "PROPERTY_CONTEXT_AREA_CAPTURE",
   "confidence": 1,
   "order": 71,
-  "hash": "a785de305eefc698",
-  "condition": "areaFillScope(message)",
+  "hash": "b88d91878aea38fd",
+  "condition": "areaFillScope(message) || areaEditScope(message)",
   "references": [
    "support/areaIntent.ts:AREAS",
    "support/areaIntent.ts:ASKS",
+   "support/areaIntent.ts:EDITS",
+   "support/areaIntent.ts:EDIT_PATTERNS",
    "support/areaIntent.ts:PATTERNS",
    "support/areaIntent.ts:REST",
+   "support/areaIntent.ts:areaEditScope",
    "support/areaIntent.ts:areaFillScope"
   ]
  },

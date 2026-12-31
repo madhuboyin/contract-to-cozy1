@@ -797,6 +797,8 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   };
   const total = finding ? visible.reduce((n, s) => n + s.items.filter(matches).length, 0) : 0;
   const unseen = visible.reduce((n, s) => n + Math.max(0, s.count - s.items.length), 0);
+  // Narrowed to nothing: the way out is here, not only at the end of a strip that scrolls.
+  const clear = !held && !finding ? narrow.find(f => /^clear (?:all )?filters?$/i.test(f.label) || /(?:^|-)clear-all$/.test(f.id)) : undefined;
   const firstUp = !finding && lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
   return (
     <View style={styles.list}>
@@ -901,6 +903,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           </View>
         );
       })}
+      {clear ? <View style={styles.inset}><Btn theme={theme} label="Clear filters" disabled={off} onPress={() => refine(clear.message)} /></View> : null}
       <Actions actions={block.actions} {...props} />
       </View>
     </View>
@@ -1302,6 +1305,8 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   const amount = block.columns.find(c => c.key === money);
   const kind = block.columns.find(c => c.key === badge);
   const facts = rest.filter(c => c !== amount && c !== kind);
+  // A name and what is recorded for it: a heading like "Recorded value" says nothing, and would be said on every row.
+  const plain = block.columns.length === 2 && facts.length === 1 && !sentence && /^(?:recorded )?(?:value|details?|answer)$/i.test(facts[0].label) ? facts[0] : null;
   const rows = all ? block.rows : block.rows.slice(0, TABLE_SHOWN);
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
   return (
@@ -1309,7 +1314,11 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Intro text={block.description} /> : null}
       <View>
-        {rows.map((row, i) => {
+        {plain ? rows.map((row, i) => (
+          <View key={row.id} style={[styles.factLine, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+            <Fact row theme={theme} label={readable(row.values[lead.key] ?? '—')} value={readable(row.values[plain.key] ?? 'Not recorded')} />
+          </View>
+        )) : rows.map((row, i) => {
           const value = amount && row.values[amount.key];
           const sort = kind && row.values[kind.key];
           const shown = facts.filter(c => row.values[c.key]);
@@ -1356,27 +1365,85 @@ export function formatRecordedDate(date: string, precision?: string | null): str
   return new Intl.DateTimeFormat('en-US', { ...(PRECISION[precision ?? 'DAY'] ?? PRECISION.DAY), timeZone: 'UTC' }).format(time);
 }
 
+type TimelineItem = Block<'TIMELINE'>['items'][number];
+const CONFIRMED = 'Confirmed by you';
+/** Somebody has already said it is right, or a document has. */
+const isSettled = (status?: string | null) => /^(?:homeowner confirmed|evidence verified|confirmed by you)$/i.test(status ?? '');
+
+/** One event. With its record here, pressing it opens what is known about it and what can be done; without, its actions are under it. */
+function TimelineRow({ item, ...props }: { item: TimelineItem } & BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const home = useUploadHome();
+  const [confirm, setConfirm] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const status = confirm === 'done' ? CONFIRMED : item.status;
+  const details = [item.date ? formatRecordedDate(item.date, item.datePrecision) : null, item.category?.label, status].filter(Boolean);
+  const spoken = [item.label, ...details, item.description].filter(Boolean).join(', ');
+  const detail = item.detail;
+  const words = (
+    <>
+      {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
+      <Text style={[styles.rowTitle, { color: theme.text }]}>{item.label}</Text>
+      {item.description ? <Text numberOfLines={detail ? 2 : undefined} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+      {item.meta?.length ? <Text style={[styles.small, { color: theme.muted }]}>{item.meta.join(' · ')}</Text> : null}
+    </>
+  );
+  const asks = !!detail?.canReviewVerification && !!home && !isSettled(item.status);
+  const send = async () => {
+    setConfirm('busy');
+    try { await api.ask.confirmEvent(home!, item.id); haptics.done(); setConfirm('done'); } catch { setConfirm('failed'); }
+  };
+  const shown = (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
+  const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
+  return (
+    <View style={[styles.timelineItem, { borderColor: theme.border }]}>
+      <View style={[styles.timelineDot, { backgroundColor: theme.brand, borderColor: theme.surface }]} />
+      {detail ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Shows what is recorded" onPress={sheet.open} style={({ pressed }) => [styles.eventRow, pressed && styles.pressed]}>
+          <View style={styles.grow}>{words}</View>
+          <Icon name="next" size={18} color={theme.muted} />
+        </Pressable>
+      ) : <View accessible accessibilityLabel={spoken}>{words}</View>}
+      {detail ? (
+        <Sheet sheet={sheet} label={item.label}>
+          <Text accessibilityRole="header" style={[styles.sheetTitle, styles.sheetAlone, { color: theme.text }]}>{item.label}</Text>
+          {item.description ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
+          <View>
+            {detail.facts.map((fact, i) => (
+              <View key={fact.label} style={[styles.factLine, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+                <Fact row theme={theme} label={fact.label} value={fact.label === 'Verification' && confirm === 'done' ? CONFIRMED : fact.value} />
+              </View>
+            ))}
+          </View>
+          {detail.evidence.length ? (
+            <View style={styles.tight}>
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.muted }]}>Evidence</Text>
+              {detail.evidence.map((e, i) => <Text key={i} style={[styles.small, { color: theme.text }]}>{[e.label, e.meta].filter(Boolean).join(' · ')}</Text>)}
+            </View>
+          ) : null}
+          {asks && confirm !== 'done' ? <Text style={[styles.small, { color: theme.muted }]}>Nobody has confirmed this event yet. If it’s right, say so. If something is wrong, edit it.</Text> : null}
+          {confirm === 'failed' ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>That wasn’t saved. Try again, or edit the event instead.</Text> : null}
+          {confirm === 'done' ? <Text accessibilityLiveRegion="polite" style={[styles.small, styles.bold, { color: theme.positive }]}>Confirmed. Thank you.</Text> : null}
+          <View style={styles.sheetActions}>
+            {asks && confirm !== 'done' ? <Btn theme={theme} wide kind="primary" label={confirm === 'busy' ? 'Saving…' : 'Yes, this is right'} disabled={confirm === 'busy' || !!props.busy} onPress={() => void send()} /> : null}
+            {shown.map(action => (
+              <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, { id: item.id, entityType: item.entityType }, context)}
+                busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
+            ))}
+          </View>
+        </Sheet>
+      ) : <ItemActions actions={item.actions} item={{ id: item.id, entityType: item.entityType }} {...props} />}
+    </View>
+  );
+}
+
 export function TimelineBlock({ block, ...props }: { block: Block<'TIMELINE'> } & BlockProps) {
   const theme = useTheme();
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Intro text={block.description} /> : null}
-      {block.items.map(item => {
-        const details = [item.date ? formatRecordedDate(item.date, item.datePrecision) : null, item.category?.label, item.status].filter(Boolean);
-        return (
-          <View key={item.id} style={[styles.timelineItem, { borderColor: theme.border }]}>
-            <View style={[styles.timelineDot, { backgroundColor: theme.brand, borderColor: theme.surface }]} />
-            <View accessible accessibilityLabel={[item.label, ...details, item.description].filter(Boolean).join(', ')}>
-              {details.length ? <Text style={[styles.small, { color: theme.muted }]}>{details.join(' · ')}</Text> : null}
-              <Text style={[styles.rowTitle, { color: theme.text }]}>{item.label}</Text>
-              {item.description ? <Text style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
-              {item.meta?.length ? <Text style={[styles.small, { color: theme.muted }]}>{item.meta.join(' · ')}</Text> : null}
-            </View>
-            <ItemActions actions={item.actions} item={{ id: item.id, entityType: item.entityType }} {...props} />
-          </View>
-        );
-      })}
+      {block.items.map(item => <TimelineRow key={item.id} item={item} {...props} />)}
       {!block.items.length ? <Text style={[styles.small, { color: theme.muted }]}>Nothing recorded yet.</Text> : null}
       <Actions actions={block.actions} {...props} />
     </Card>
@@ -2024,6 +2091,7 @@ const styles = StyleSheet.create({
   emergencyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   emergencyBody: { padding: 18, gap: 16 },
   doneHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: TOUCH },
   factLine: { paddingVertical: 12, gap: 2 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowMore: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', marginRight: -10 },

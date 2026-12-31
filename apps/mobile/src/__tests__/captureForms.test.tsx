@@ -73,10 +73,10 @@ test('a group form shows its follow-up questions only when they apply, and saves
 test('financial details need the tick before an existing record is picked or a new one is saved', async () => {
   const onAct = jest.fn();
   await render(<CaptureCard form={formOf('captureSelectCreate')} onAct={onAct} onCheckAgain={jest.fn()} />);
-  const existing = screen.getByRole('button', { name: 'AHS home plan · Ends March 1, 2027' });
+  const existing = screen.getByRole('button', { name: 'AHS home plan · Ends Mar 1, 2027' });
   expect(existing.props.accessibilityState.disabled).toBe(true);
   await fireEvent(screen.getByLabelText('I confirm this warranty can be saved to the home record.'), 'valueChange', true);
-  await fireEvent.press(screen.getByRole('button', { name: 'AHS home plan · Ends March 1, 2027' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'AHS home plan · Ends Mar 1, 2027' }));
   expect(onAct).toHaveBeenCalledWith('captures', expect.objectContaining({
     captureKey: 'WARRANTY_SELECT_OR_CREATE', answer: { mode: 'SELECT', entityId: 'war-1' }, sensitiveDataConfirmed: true,
   }));

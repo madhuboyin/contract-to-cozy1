@@ -1,6 +1,6 @@
 import { useUploadHome } from './UploadHome';
 import { PhotoPlan } from './PhotoPlan';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ExportDownloads } from '../documents/DocumentViews';
 import type { ExecutionAction } from '../api/endpoints';
@@ -20,6 +20,8 @@ import { stepOf } from './capture';
 import { Interaction, isBusy, type TurnWork } from './Interactions';
 import { Thinking } from './Thinking';
 import type { Turn } from './useConversation';
+import { askedFrom, ExploreScreen, type ExplorePage } from './Explore';
+import { Icon } from '../ui/Icon';
 
 interface Props {
   turns: Turn[];
@@ -48,6 +50,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   const theme = useTheme();
   const activeHome = useUploadHome();
   const online = useOnline();
+  const [explore, setExplore] = useState<ExplorePage | null>(null);
   const list = useRef<FlatList<Turn>>(null);
   const top = useRef(insets.top);
   top.current = insets.top;
@@ -101,6 +104,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
   const latestAnswerId = [...turns].reverse().find(t => t.state === 'answer')?.id;
   return (
+    <>
     <FlatList
       key={opened.current}
       ref={list}
@@ -165,6 +169,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             const text = shareText(answer);
+            // Asked from Explore: the way back to that page, until something else is asked.
+            const from = turn.id === latestAnswerId ? askedFrom(activeHome, turn.question) : null;
             // The review that follows a form is its last step.
             const step = answer.captures.map(stepOf).find(Boolean);
             if (step) steps.current.set(turn.id, step.of);
@@ -202,6 +208,11 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 {turn.id === latestAnswerId && answer.followUps.length ? (
                   <Reveal live={arrived} order={groups.length + 1}><AskNext followUps={answer.followUps} disabled={busy} onAsk={onAsk} /></Reveal>
                 ) : null}
+                {from ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${from}`} accessibilityHint="Opens Explore where you left it" onPress={() => setExplore({ at: 'all' })} style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}>
+                    <Icon name="back" size={18} color={theme.brand} /><Text style={[styles.buttonText, { color: theme.brand }]}>Back to {from}</Text>
+                  </Pressable>
+                ) : null}
               </Pressable>
               </JustNowContext.Provider>
             );
@@ -209,6 +220,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
         </View>
       )}
     />
+    {activeHome ? <ExploreScreen start={explore} propertyId={activeHome} onAsk={onAsk} onClose={() => setExplore(null)} /> : null}
+    </>
   );
 }
 
@@ -219,6 +232,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 22 },
   stopped: { fontSize: 15, lineHeight: 21, paddingHorizontal: 4 },
   gap: { gap: 14 },
+  back: { minHeight: TOUCH, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   button: { minHeight: TOUCH, alignSelf: 'flex-start', borderRadius: TOUCH / 2, paddingHorizontal: 18, justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
 });

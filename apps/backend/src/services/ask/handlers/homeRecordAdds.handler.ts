@@ -134,7 +134,7 @@ export async function materialSpecAddResult(userId: string, propertyId: string, 
     confirmation: {
       confirmationId: `material-spec-${sha(`${propertyId}:${supplied.category}:${supplied.label}`).slice(0, 12)}-1`, version: 1,
       title: `Record "${supplied.label}"?`,
-      description: 'This adds the material to the home\'s Material Specs, the same record the Material Specs page edits, so you can match it later.',
+      description: 'It is kept with your home\'s paint colors and materials, so you can match it later.',
       fields: [
         { label: 'Name', value: supplied.label }, { label: 'Type', value: MATERIAL_CATEGORY_LABELS[supplied.category] ?? supplied.category }, { label: 'Where', value: roomName(roomList, supplied.roomId) },
         ...shown.filter((change) => !['category', 'label', 'roomId'].includes(change.key)).map((change) => ({ label: change.label, value: change.after })),
@@ -280,7 +280,7 @@ export async function materialSpecUpdateResult(
     blocks: [{ type: 'SUMMARY', id: 'material-spec-update-review', title: `Review ${changes.length === 1 ? 'this change' : `these ${changes.length} changes`}`, body: 'No material has changed yet. Only what you changed is listed.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `material-spec-update-${spec.id}-1`, version: 1, title: `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to "${spec.label}"?`,
-      description: 'This updates the material in the home\'s Material Specs, the same record the Material Specs page edits.',
+      description: 'Only what is listed here changes.',
       fields: [{ label: 'Material', value: spec.label }, ...changes.map((change) => ({ label: change.label, value: `${change.before} \u2192 ${change.after}` }))],
       editableFields: [], confirmLabel: 'Save changes', consentText: 'I authorize these changes to the shared home record.', expiresAt: expiresAt.toISOString(),
     },

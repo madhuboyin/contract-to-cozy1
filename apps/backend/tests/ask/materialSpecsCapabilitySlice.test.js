@@ -87,7 +87,7 @@ test('materials are grouped by category with product, room, colour, finish, supp
   ]);
   const [dining, trim] = list.sections[0].items;
   assert.equal(dining.description, 'Sherwin-Williams · Alabaster');
-  assert.deepEqual(dining.meta, ['Dining room', 'Colour SW 7008', 'Finish Eggshell', 'Supplier Local paint store']);
+  assert.deepEqual(dining.meta, ['Dining room', 'Color SW 7008', 'Finish Eggshell', 'Supplier Local paint store']);
   assert.equal(dining.status, 'AS_BUILT', 'the canonical lifecycle key; the client shows the friendly label');
   assert.equal(dining.entityType, 'MATERIAL_SPEC');
   assert.equal(dining.href, undefined);

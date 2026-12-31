@@ -14,7 +14,7 @@ import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
-import { plainGroups } from './plainIdeas';
+import { countOf, partsOf, plainGroups } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
 import { GROUP_ICONS, ideaRequest, RECORD_TITLE, recordGroup, searchable, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
@@ -66,7 +66,7 @@ export function ExploreScreen({ start, propertyId, onAsk, onClose, onGone }: { s
  * Where Explore was when a question was asked from it, so opening it again carries on from there. Kept for this run of the app only, and
  * dropped when Explore is closed without asking, or after a while.
  */
-let left: { propertyId: string; page: ExplorePage; places: Record<string, number>; typed: string; at: number } | null = null;
+let left: { propertyId: string; page: ExplorePage; places: Record<string, number>; typed: string; at: number; /** The question that was asked, and the name of the page it was on. */ asked: string; title: string } | null = null;
 const LEFT_FOR_MS = 30 * 60_000;
 export const forgetExplorePlace = () => { left = null; };
 function resume(first: ExplorePage, propertyId: string) {
@@ -74,6 +74,10 @@ function resume(first: ExplorePage, propertyId: string) {
   // A topic opened by name is that topic; only the way in to everything carries on from the last page.
   return first.at === 'all' || placeOf(first) === placeOf(left.page) ? left : null;
 }
+
+/** The page a question was asked from, while it is still the last one asked from Explore. */
+export const askedFrom = (propertyId: string | null | undefined, question: string) =>
+  (left && propertyId === left.propertyId && question === left.asked && Date.now() - left.at <= LEFT_FOR_MS ? left.title : null);
 
 const placeOf = (page: ExplorePage) => page.at + ('id' in page ? page.id : '');
 
@@ -92,8 +96,9 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 0 });
   const topics = inOrder(home.data?.discoveryTopics);
   const groups = plainGroups(home.data?.capabilityGroups ?? []);
+  const counts = home.data?.recordCounts;
   const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);
-  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; left = { propertyId, page, places: { ...places.current }, typed, at: Date.now() }; onClose(); onAsk(request); };
+  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; left = { propertyId, page, places: { ...places.current }, typed, at: Date.now(), asked: request.message, title: topic?.label ?? group?.label ?? 'Explore' }; onClose(); onAsk(request); };
   const done = () => { forgetExplorePlace(); onClose(); };
   // Offline a question can't be asked, so its row is not a button.
   const asks = (request: AskRequest) => (online ? () => ask(request) : undefined);
@@ -106,10 +111,10 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const title = starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
   const status = topic && !starter ? indicatorText(topic.indicator) : group?.description;
   const found = page.at === 'all' && isSearch(typed) ? searchIdeas(searchable(groups), typed) : null;
-  const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>) => (
-    <Group>{items.map(({ idea, from }) => {
+  const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>, title?: string) => (
+    <Group title={title}>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
-      return <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
+      return <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
     })}</Group>
   );
   const unread = home.isPending
@@ -141,7 +146,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
                 <Row icon="phone" label="Call 911" detail="If anyone may be in danger" onPress={call911} danger hint={CALL_911_HINT} />
                 {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail="What to do once everyone is safe" onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
               </Group>
-              <Group title={RECORD_TITLE}>{recordGroup(groups).prompts.map(idea => <Row key={idea.id} icon={/^add/.test(idea.id) ? 'plus' : idea.id === 'understand-rooms' ? 'home' : 'box'} label={idea.label ?? idea.question} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group>
+              <Group title={RECORD_TITLE}>{recordGroup(groups).prompts.map(idea => <Row key={idea.id} icon={/^add/.test(idea.id) ? 'plus' : idea.id === 'understand-rooms' ? 'home' : 'box'} label={idea.label ?? idea.question} detail={countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group>
               <Group>{SHORTCUTS.map(s => <Row key={s.message} icon={s.icon} label={s.label} onPress={asks({ message: s.message })} hint="Asks this" />)}</Group>
               {home.data ? (
                 <>
@@ -162,7 +167,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
               <Group><Row icon="explore" label="More ideas" onPress={() => setPage({ at: 'all' })} /></Group>
             </>
           )
-          : group ? ideas(group.prompts.map(idea => ({ idea }))) : unread}
+          : group ? partsOf(group).map(part => <View key={part.title ?? 'all'}>{ideas(part.prompts.map(idea => ({ idea })), part.title)}</View>) : unread}
       </ScrollView>
     </SafeAreaView>
   );

@@ -57,6 +57,15 @@ const PATHS = {
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   chat: 'M4 5h16v11H10l-4 4v-4H4z',
   explore: circle(12, 12, 9) + 'M15.5 8.5l-2 5-5 2 2-5z',
+  paint: box(4, 4, 13, 5, 1.5) + 'M17 6h3v5h-8v3M10.5 14h3v6h-3z',
+  grid: box(4, 4, 16, 16, 1.5) + 'M4 12h16M12 4v16',
+  planks: box(4, 4, 16, 16, 1.5) + 'M4 9.3h16M4 14.6h16M10 4v5.3M15 9.3v5.3M8 14.6V20',
+  counter: 'M3 8h18v3H3zM5 11v9h14v-9M12 11v9',
+  cabinet: box(5, 3, 14, 18, 1) + 'M12 3v18M10 11v2M14 11v2',
+  trim: 'M4 7h16M4 11h16M4 17h16',
+  siding: box(4, 4, 16, 16, 1) + 'M4 8h16M4 12h16M4 16h16',
+  door: 'M6 21V3h12v18M4 21h16M14.5 12h.01',
+  waves: 'M3 8c3-4 6 4 9 0s6 4 9 0M3 15c3-4 6 4 9 0s6 4 9 0',
   compare: 'M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z',
 } as const;
 

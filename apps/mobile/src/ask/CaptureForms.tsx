@@ -1,3 +1,4 @@
+import { MaterialTypes } from './MaterialTypes';
 import { nudged, WhatIfResult } from './WhatIfResult';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
@@ -545,7 +546,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
         <View style={styles.gap}>
           <Text style={[styles.label, { color: theme.muted }]}>{form.selectLabel}</Text>
           {form.options.map(o => (
-            <PickRow key={o.id} theme={theme} label={o.label} detail={o.description?.replace(/\b\d{4}-\d{2}-\d{2}\b/g, dateWords)} disabled={busy || (consentNeeded && !consent)}
+            <PickRow key={o.id} theme={theme} label={o.label} detail={o.description?.replace(/\b\d{4}-\d{2}-\d{2}\b/g, day => dateWords(day))} disabled={busy || (consentNeeded && !consent)}
               onPress={() => submit({ mode: 'SELECT', entityId: o.id })} />
           ))}
           <Text style={[styles.label, { color: theme.muted }]}>{form.createLabel}</Text>
@@ -580,6 +581,12 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
 }
 
 const WORTH_HEADINGS = 7;
+/** What a choice says about another field, unless the person has already answered that one themselves. */
+function suggested(field: EditorField, now: Record<string, string>, value: string): Record<string, string> {
+  const fills = field.options?.find(o => o.value === value)?.fills;
+  const before = field.options?.find(o => o.value === now[field.key])?.fills;
+  return fills && (!now[fills.field] || (before?.field === fills.field && before.value === now[fills.field])) ? { [fills.field]: fills.value } : {};
+}
 /** One existing record edited as a whole (web RecordEditor): what it holds, what changed, and a save of the full record. */
 function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
   const theme = useTheme();
@@ -590,7 +597,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const { page, fieldRef, inputRef, jumpTo } = useJump();
   const twoAcross = useTwoAcross();
   const state = useMemo(() => editorState(form, values), [form, values]);
-  const away = useMemo(() => editorTucked(editor, form.initial), [editor, form.initial]);
+  const away = useMemo(() => editorTucked(editor, form.initial, request.captureKey), [editor, form.initial, request.captureKey]);
   const [more, setMore] = useState(false);
   // The next step of the same form asks other things: it starts clean, not marked as if it had already been tried.
   const step = editor.fields.map(f => f.key).join();
@@ -621,6 +628,11 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const fillIn = (read: Record<string, string>) => { setValues(c => ({ ...c, ...read })); if (Object.keys(read).some(key => away.has(key))) setMore(true); };
   const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   const draw = (field: EditorField, first: boolean, half?: boolean) => {
+    if (request.captureKey === 'MATERIAL_SPEC_INPUTS' && field.key === 'category' && !field.disabledReason) return (
+      <FormRow key={field.key} first={first} view={fieldRef(field.key)} theme={theme} problem={problemOf(field)}>
+        <MaterialTypes options={field.options ?? []} value={values.category ?? ''} disabled={busy} onChange={v => setValues(c => ({ ...c, category: v }))} />
+      </FormRow>
+    );
     const f = field.options ? { ...field, options: offeredOptions(field.options, undefined, key => state.normalized[key]).options } : field;
     // Something settled already is said in a line, not as a page of choices nobody can press.
     if (f.disabledReason && f.kind === 'SELECT') return (
@@ -635,7 +647,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       </FormRow>
     );
     return <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
-      changed={!state.adding && state.changed.has(f.key)} onChange={v => setValues(c => ({ ...c, [f.key]: v }))} /></TypingContext.Provider>;
+      changed={!state.adding && state.changed.has(f.key)} onChange={v => setValues(c => ({ ...c, [f.key]: v, ...suggested(field, c, v) }))} /></TypingContext.Provider>;
   };
   const lay = (list: EditorField[]) => (list.length ? (
     <FormCard theme={theme}>

@@ -125,6 +125,40 @@ export function readAreaAnswers(requirements: AreaRequirement[], answer: Record<
   };
 }
 
+const recordedOf = (requirement: AreaRequirement): unknown => {
+  const value = (requirement.currentAnswer as { value?: unknown } | null | undefined)?.value ?? null;
+  return value === 'UNKNOWN' ? null : value;
+};
+/** What is recorded for one fact an edit form asks about, or null. */
+export const recordedAreaValue = (requirements: AreaRequirement[], factKey: string): unknown => {
+  const found = requirements.find((entry) => scalar(entry).factKey === factKey);
+  return found ? recordedOf(found) : null;
+};
+/** The edit form as it opens: every recorded value in place. */
+export const recordedAreaAnswers = (requirements: AreaRequirement[]): Record<string, unknown> =>
+  Object.fromEntries(requirements.map((requirement, index) => [slotted(index), recordedOf(requirement)]));
+
+const sameValue = (left: unknown, right: unknown) => {
+  const key = (value: unknown) => (Array.isArray(value) ? JSON.stringify([...value].map(String).sort()) : value === null || value === undefined ? '' : String(value));
+  return key(left) === key(right);
+};
+
+/** A sent edit form as what changed. A recorded value can be replaced but not blanked here, so an emptied one keeps its value. */
+export function readAreaChanges(requirements: AreaRequirement[], answer: Record<string, unknown>) {
+  const read = readAreaAnswers(requirements, answer);
+  const answered = read.answered.filter((entry) => entry.value !== null && !sameValue(entry.value, recordedOf(entry.requirement)));
+  return {
+    answered,
+    unanswered: requirements.map((requirement) => scalar(requirement).factKey).filter((factKey) => !answered.some((entry) => entry.factKey === factKey)),
+    leftBlank: requirements.filter((requirement) => {
+      const { factKey, title } = scalar(requirement);
+      const emptied = read.leftBlank.includes(title) || read.answered.some((entry) => entry.factKey === factKey && entry.value === null);
+      return emptied && recordedOf(requirement) !== null;
+    }).map((requirement) => scalar(requirement).title),
+    later: [] as string[],
+  };
+}
+
 /** Units the label already says. */
 const SAID_BY_LABEL = new Set(['year', 'bedrooms', 'bathrooms']);
 

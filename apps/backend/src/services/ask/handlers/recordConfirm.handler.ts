@@ -1,6 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { isItemDateField, isItemDateText, itemDatePatch, itemDateText } from '../support/itemDates';
 import { findRoomNameClash } from '../../inventoryRoomRules';
 import { PROPERTY_AREA_CAPTURE_FEATURE, PROPERTY_AREA_CAPTURE_OPERATION } from '../../../modules/propertyContext/catalog/featureRequirementRegistry';
 import { getFactDefinition } from '../../../modules/propertyContext/catalog/factCatalog';
@@ -24,7 +25,7 @@ import { markReplaceRepairStale } from '../../replaceRepairAnalysis.service';
 import { markRiskPremiumOptimizerStale } from '../../riskPremiumOptimizer.service';
 import { humanDate } from '../askFormatting';
 import { AreaCaptureAnswerSchema, areaCaptureError, areaCaptureStateFrom, areaEffectiveSkip } from '../handlers/propertySummary.handler';
-import { areaCaptureProgress, otherAreasWithAskableFacts, areaFormTitle, areaLabel, areaProgressBlock, asInputJson, captureEventResult, ensurePropertyAccess, HOME_EVENT_CORRECTION_FIELDS, HOME_EVENT_LINK_FIELDS, HOME_EVENT_VISIBILITY_LABELS, HomeEventCorrectionInputSchema, HomeEventVisibilityInputSchema, HouseholdInvitationInputSchema, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, InvitableHouseholdRole, invitationRoleCopy, mapPersistedExecution, preservedExecutionHistory, propertySummary, RoomCreateInputSchema, RoomRenameInputSchema, WarrantyUpdateInputSchema, HomeEventUpdateInputSchema } from '../askHandlerSupport';
+import { areaCaptureProgress, otherAreasWithAskableFacts, areaFormTitle, areaLabel, areaEditBlock, areaProgressBlock, asInputJson, captureEventResult, ensurePropertyAccess, HOME_EVENT_CORRECTION_FIELDS, HOME_EVENT_LINK_FIELDS, HOME_EVENT_VISIBILITY_LABELS, HomeEventCorrectionInputSchema, HomeEventVisibilityInputSchema, HouseholdInvitationInputSchema, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, InvitableHouseholdRole, invitationRoleCopy, mapPersistedExecution, preservedExecutionHistory, propertySummary, RoomCreateInputSchema, RoomRenameInputSchema, WarrantyUpdateInputSchema, HomeEventUpdateInputSchema } from '../askHandlerSupport';
 import { homeEventContextVersion, homeEventCorrectionBlocker, homeEventCorrectionConfirmation, homeEventCorrectionValueError, homeEventFieldCurrent, homeEventFieldPatch, homeEventLinkOptions, homeEventsServiceForCapture, homeEventVisibilityBlocker, homeEventVisibilityConfirmation, householdService, householdWorkflowVersion, ROOM_CORRECTION_FIELDS, roomContextVersion, roomCorrectionNormalized, roomCorrectionValueError, roomFieldCurrent, roomFieldDisplay, roomRenameConfirmation, roomTypeLabel, warrantyContextVersion } from '../handlers/homeRecordWrites.handler';
 import { warrantyExpiryReminderCandidates } from '../handlers/warranties.handler';
 import { homeEventFollowUpCandidates } from '../handlers/homeRecordWrites.handler';
@@ -254,8 +255,10 @@ async function confirmInventoryItemCorrect(ctx: ConfirmCapabilityContext): Promi
       if (invalid || (correction.value === null && ['name', 'category', 'roomId'].includes(correction.field))) throw Object.assign(new Error(invalid ?? 'This required detail cannot be cleared.'), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
       const normalized = correction.value === null ? null : inventoryFieldNormalized(correction.field, correction.value);
       const expected = correction.field === INVENTORY_ROOM_LINK_FIELD && normalized === INVENTORY_CORRECTION_NO_ROOM_VALUE ? null : normalized;
-      if (inventoryFieldCurrent(item, correction.field) !== expected) alreadyApplied = false;
-      Object.assign(patch, normalized === null ? { [correction.field]: null } : inventoryFieldPatch(correction.field, normalized));
+      // A date is compared at the precision it was given: "2021" is not the same as January 1, 2021.
+      const current = isItemDateField(correction.field) && isItemDateText(expected) ? itemDateText(item, correction.field) : inventoryFieldCurrent(item, correction.field);
+      if (current !== expected) alreadyApplied = false;
+      Object.assign(patch, normalized === null ? (isItemDateField(correction.field) ? itemDatePatch(correction.field, null) : { [correction.field]: null }) : inventoryFieldPatch(correction.field, normalized));
       normalizedCorrections.push({ field: correction.field, normalized });
     }
     // Cross-field rules must see the complete proposed record. For example,
@@ -754,7 +757,7 @@ async function confirmInventoryItemCreate(ctx: ConfirmCapabilityContext): Promis
         name: input.name, category: input.category,
         roomId: input.roomId === INVENTORY_NO_ROOM_VALUE ? null : input.roomId,
         brand: input.brand, model: input.model, condition: input.condition,
-        serialNo: input.serialNo, purchasedOn: input.purchasedOn, lastServicedOn: input.lastServicedOn,
+        serialNo: input.serialNo, ...(input.purchasedOn ? itemDatePatch('purchasedOn', input.purchasedOn) : { purchasedOn: null }), lastServicedOn: input.lastServicedOn,
         purchaseCostCents: input.purchaseCostUsd === null ? null : Math.round(input.purchaseCostUsd * 100),
         replacementCostCents: input.replacementCostUsd === null ? null : Math.round(input.replacementCostUsd * 100),
         notes: input.notes,
@@ -817,7 +820,7 @@ async function confirmPropertyAreaCapture(ctx: ConfirmCapabilityContext): Promis
     const capture = 'captures' in stored
       ? await capturePropertyContextAreaBatch(propertyId, userId, {
           scope: stored.scope, skipFactKeys: areaEffectiveSkip(new Set([...state.skipFactKeys, ...stored.unanswered]), new Set(state.excludedFactKeys)),
-          expectedContextVersion: stored.expectedContextVersion, idempotencyKey, captures: stored.captures,
+          expectedContextVersion: stored.expectedContextVersion, idempotencyKey, captures: stored.captures, ...(state.edit ? { edit: true } : {}),
         })
       : await captureFeatureContext(propertyId, userId, {
           requirementId: stored.requirementId, captureKey: stored.captureKey,
@@ -842,12 +845,12 @@ async function confirmPropertyAreaCapture(ctx: ConfirmCapabilityContext): Promis
   const result: AskOperationResult = {
     status: 'COMPLETED', reasonCode: 'AREA_CAPTURE_SAVED',
     blocks: [{
-      type: 'WORKFLOW_PROGRESS', id: `area-capture-saved-${'captures' in stored ? stored.scope.toLowerCase() : stored.requirementId}`, title: alreadyApplied ? 'Already saved' : `${areaFormTitle(state.scope)} saved`, status: 'COMPLETED',
-      description: alreadyApplied ? 'These details were already saved by this conversation; nothing was written again.' : 'The reviewed area details are now part of your home record.',
+      type: 'WORKFLOW_PROGRESS', id: `area-capture-saved-${'captures' in stored ? stored.scope.toLowerCase() : stored.requirementId}`, title: alreadyApplied ? 'Already saved' : state.edit ? 'Changes saved' : `${areaFormTitle(state.scope)} saved`, status: 'COMPLETED',
+      description: alreadyApplied ? 'These details were already saved by this conversation; nothing was written again.' : state.edit ? 'Your home record has the new details.' : 'The reviewed area details are now part of your home record.',
       details: [...stored.rows, ...('captures' in stored ? [] : [{ label: 'Areas updated', value: (writtenAreas.length ? writtenAreas : stored.areas).join(', ') }])],
       actions: [],
     },
-    areaProgressBlock(propertyId, state.scope, progress, progress.askable.length === 0, true, progress.askable.length === 0 ? await otherAreasWithAskableFacts(userId, propertyId, state.scope) : [])],
+    state.edit ? areaEditBlock(state.scope, true) : areaProgressBlock(propertyId, state.scope, progress, progress.askable.length === 0, true, progress.askable.length === 0 ? await otherAreasWithAskableFacts(userId, propertyId, state.scope) : [])],
     suggestions: [],
   };
   const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);

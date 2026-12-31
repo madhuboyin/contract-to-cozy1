@@ -135,7 +135,7 @@ export function materialSpecsFromView(view: MaterialSpecListView, propertyId: st
         description: [spec.manufacturer, spec.productName].filter(Boolean).join(' · ') || null,
         meta: [
           spec.room?.name ?? (spec.scopeLevel === 'PROPERTY' ? 'Whole home' : null),
-          spec.colorCode ? `Colour ${spec.colorCode}` : null,
+          spec.colorCode ? `Color ${spec.colorCode}` : null,
           spec.finish ? `Finish ${spec.finish}` : null,
           spec.supplier ? `Supplier ${spec.supplier}` : null,
           spec.supplierDiscontinued ? 'Discontinued' : null,

@@ -75,7 +75,7 @@ test('CP-05: the home summary never says nothing is urgent while maintenance is 
   const { propertyOverviewStatusObservation } = require('../../src/services/ask/handlers/propertySummary.handler.ts');
   assert.match(propertyOverviewStatusObservation(3, 21), /^21 maintenance tasks are overdue\./);
   assert.doesNotMatch(propertyOverviewStatusObservation(0, 1), /nothing in the current record suggests an urgent issue/i);
-  assert.equal(propertyOverviewStatusObservation(0, 0), 'Nothing in the current record suggests an urgent issue.');
+  assert.equal(propertyOverviewStatusObservation(0, 0), 'Here is what your home record says.');
 });
 
 test('CP-02: "and estimate what it may cost" is its own part, so the declined-composition note can name it', () => {

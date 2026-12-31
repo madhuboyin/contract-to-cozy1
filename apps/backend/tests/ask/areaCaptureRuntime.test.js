@@ -431,3 +431,43 @@ test('asking in words to fill in an area opens that area; questions and other re
   }
   assert.equal(captureCalls.length, 0);
 });
+
+// Home review 2026-12-30: what was already recorded could be read but not changed from the app.
+const EDIT = 'Edit my home systems details.';
+const known = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { key, state: 'KNOWN', value }]));
+const openEdit = () => capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope({ surface: 'MOBILE_ASK', operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE', sourceExecutionId: 'summary-1' }, EDIT));
+const submitEdit = (prompt, answer) => areaCaptureSubmitResult('u1', 'p1', 'SYSTEMS', new Set(), 'summary-1', {
+  requirementId: prompt.captureRequests[0].requirementId, captureKey: prompt.captureRequests[0].captureKey, answer, expectedContextVersion: prompt.contextVersion, sensitiveDataConfirmed: false,
+}, new Set(), prompt.parameters.batch, true);
+
+test('editing an area opens with what is recorded, reviews only what changed, and saves only that', async () => {
+  facts = known({ 'systems.heatingType': 'FURNACE', 'systems.hasSolar': false });
+  const prompt = await openEdit();
+  assert.equal(prompt.status, 'NEEDS_CONTEXT');
+  assert.equal(prompt.parameters.edit, true);
+  const [request] = prompt.captureRequests;
+  assert.equal(request.title, 'Edit home systems details');
+  const slotFor = (factKey) => `${prompt.parameters.batch.find((entry) => entry.factKeys[0] === factKey).slot}__value`;
+  assert.equal(request.currentAnswer[slotFor('systems.heatingType')], 'FURNACE');
+  assert.equal(request.currentAnswer[slotFor('systems.hasSolar')], false);
+  assert.equal(await codeOf(submitEdit(prompt, request.currentAnswer)), 'ASK_CAPTURE_VALIDATION_ERROR', 'an untouched form saves nothing');
+  const card = await submitEdit(prompt, { ...request.currentAnswer, [slotFor('systems.hasSolar')]: true, [slotFor('systems.heatingType')]: null });
+  assert.equal(card.status, 'NEEDS_CONFIRMATION');
+  AskConfirmationSchema.parse(card.confirmation);
+  assert.deepEqual(card.parameters.areaCapture.captures.map((entry) => entry.factKeys), [['systems.hasSolar']]);
+  assert.ok(card.confirmation.fields.some((field) => /→/.test(field.value)), 'the review shows before and after');
+  assert.match(card.confirmation.fields.find((field) => field.label === 'Left blank, so not changed').value, /./, 'an emptied detail is said to be kept');
+  const saved = await confirm(card.parameters);
+  assert.equal(saved.result.status, 'COMPLETED');
+  assert.equal(saved.result.blocks[1].id, 'area-edit');
+  assert.equal(saved.result.blocks[1].actions.length, PROPERTY_AREA_CAPTURE_SCOPES.length - 1);
+});
+
+test('every edit message opens its own area, typed or pressed', async () => {
+  const { AREA_EDIT_MESSAGES } = require('../../src/services/ask/support/capture.ts');
+  for (const scope of PROPERTY_AREA_CAPTURE_SCOPES) {
+    assert.equal(resolveAskOperation(AREA_EDIT_MESSAGES[scope]).operationId, 'PROPERTY_CONTEXT_AREA_CAPTURE', scope);
+    const result = await capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope(undefined, AREA_EDIT_MESSAGES[scope]));
+    assert.equal(result.parameters.areaScope, scope);
+  }
+});

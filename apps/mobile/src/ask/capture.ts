@@ -33,7 +33,7 @@ export const DATE_PRECISIONS: Array<{ value: DatePrecision; label: string }> = [
 
 /** Not a choice while another field holds one of `values`; `why` is said if it was already chosen. */
 export interface NotFor { field: string; values: string[]; why: string }
-export type Option = { label: string; value: string; notFor?: NotFor };
+export type Option = { label: string; value: string; notFor?: NotFor; /** Choosing it also fills this field, while that one is still empty. */ fills?: { field: string; value: string } };
 /** Which choices fit which answer to another field. `older` are choices only a form that narrows can offer. */
 export interface Narrowing { by: string; suits: Record<string, string[]>; older: Option[] }
 export type FieldSchema =
@@ -116,7 +116,8 @@ export type ApproximateDate = { precision: DatePrecision; value?: string; rangeE
 
 const NUMERIC = new Set(['INTEGER', 'DECIMAL', 'NUMBER', 'MONEY']);
 const SELECTS = new Set(['MULTI_SELECT', 'DOCUMENT_MULTI_SELECT']);
-const options = (v: unknown): v is Option[] => arr(v) && v.every(o => isObject(o) && str(o.label) && str(o.value) && (o.notFor === undefined || (isObject(o.notFor) && str(o.notFor.field) && arr(o.notFor.values) && str(o.notFor.why))));
+const options = (v: unknown): v is Option[] => arr(v) && v.every(o => isObject(o) && str(o.label) && str(o.value) && (o.notFor === undefined || (isObject(o.notFor) && str(o.notFor.field) && arr(o.notFor.values) && str(o.notFor.why)))
+  && (o.fills === undefined || (isObject(o.fills) && str(o.fills.field) && str(o.fills.value))));
 
 /** The choices that go with the rest of the form, and why the one it holds is not among them. */
 export function offeredOptions(list: Option[], value: unknown, valueOf: (field: string) => unknown): { options: Option[]; problem: string | null } {

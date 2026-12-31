@@ -12,12 +12,13 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** "2028-03-01" as "March 1, 2028". A value that is not a date is shown as it is, for the form's own check. */
-export function dateWords(value: string): string {
+/** "2028-03-01" as "Mar 1, 2028", or in full to be read aloud. A value that is not a date is shown as it is, for the form's own check. */
+export function dateWords(value: string, full = false): string {
   const [, y, m, d] = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(value) ?? [];
   if (!y) return value;
   if (!m) return y;
-  const month = MONTHS[Number(m) - 1];
+  const name = MONTHS[Number(m) - 1];
+  const month = full ? name : name?.slice(0, 3);
   return !month ? value : d ? `${month} ${Number(d)}, ${y}` : `${month} ${y}`;
 }
 
@@ -73,11 +74,11 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
   );
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value ? dateWords(value) : 'No date chosen' }}
+      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value ? dateWords(value, true) : 'No date chosen' }}
         accessibilityHint="Opens a calendar" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={open}
         style={({ pressed }) => [row ? styles.row : styles.field, row ? null : { borderColor: theme.control, backgroundColor: theme.surface }, { opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
         {row ?? <Icon name="calendar" size={20} color={theme.brand} />}
-        <Text style={[row ? styles.end : styles.value, { color: value ? theme.text : theme.muted }]}>{value ? (compact || row ? dateWords(value).replace(/^(\p{L}{3})\p{L}+/u, '$1') : dateWords(value)) : compact || row ? 'Choose' : grain === 'YEAR' ? 'Choose a year' : grain === 'MONTH' ? 'Choose a month' : 'Choose a date'}</Text>
+        <Text style={[row ? styles.end : styles.value, { color: value ? theme.text : theme.muted }]}>{value ? dateWords(value) : compact || row ? 'Choose' : grain === 'YEAR' ? 'Choose a year' : grain === 'MONTH' ? 'Choose a month' : 'Choose a date'}</Text>
         {row ? <Icon name="calendar" size={18} color={theme.muted} /> : compact ? null : <Icon name="down" size={16} color={theme.muted} />}
       </Pressable>
       <Sheet sheet={sheet} label={label}>
@@ -85,7 +86,7 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
         {grain === 'DAY' ? (
           <View style={styles.shortcuts}>
             {dateShortcuts(label, past, now).filter(s => !outside(s.value)).map(s => (
-              <Pressable key={s.label} accessibilityRole="button" accessibilityLabel={`${s.label}, ${dateWords(s.value)}`} onPress={() => choose(s.value)}
+              <Pressable key={s.label} accessibilityRole="button" accessibilityLabel={`${s.label}, ${dateWords(s.value, true)}`} onPress={() => choose(s.value)}
                 style={({ pressed }) => [styles.shortcut, { backgroundColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}>
                 <Text style={[styles.shortcutText, { color: theme.onTint }]}>{s.label}</Text>
               </Pressable>
@@ -112,7 +113,7 @@ export function DateField({ label, value, onChange, grain = 'DAY', disabled, pas
                   if (!d) return <View key={i} style={styles.slot} />;
                   const iso = `${year}-${pad(month + 1)}-${pad(d)}`;
                   const today = d === now.getDate() && month === now.getMonth() && year === now.getFullYear();
-                  return <View key={i} style={styles.slot}>{cell(iso, String(d), dateWords(iso), iso === value, today, () => choose(iso), false, outside(iso))}</View>;
+                  return <View key={i} style={styles.slot}>{cell(iso, String(d), dateWords(iso, true), iso === value, today, () => choose(iso), false, outside(iso))}</View>;
                 })}
               </View>
             ))}
