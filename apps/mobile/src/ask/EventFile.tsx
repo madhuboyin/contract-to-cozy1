@@ -14,9 +14,10 @@ import { Btn } from './Interactions';
 
 /** The server recognises the attach step by these words (web EVIDENCE_ATTACH_MESSAGE). */
 export const EVENT_FILE_MESSAGE = 'Attach evidence to this home timeline entry.';
+export const WARRANTY_FILE_MESSAGE = 'Attach this document to this warranty.';
 
-/** A receipt, photo or PDF for one timeline event. The file is sent here; it is attached only once the review that follows is confirmed. */
-export function EventFile({ propertyId, onUploaded, disabled, theme }: { propertyId: string; onUploaded(documentId: string): void; disabled?: boolean; theme: Theme }) {
+/** A receipt, photo or PDF for one record: a timeline event, or a warranty. The file is sent here; it is attached only once the review that follows is confirmed. */
+export function EventFile({ propertyId, onUploaded, disabled, theme, label = 'Add a receipt or photo' }: { label?: string; propertyId: string; onUploaded(documentId: string): void; disabled?: boolean; theme: Theme }) {
   const [menu, setMenu] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<{ text: string; settings?: boolean } | null>(null);
@@ -56,7 +57,7 @@ export function EventFile({ propertyId, onUploaded, disabled, theme }: { propert
           <ActivityIndicator color={theme.brand} />
           <Text style={[styles.note, { color: theme.text }]}>Uploading the file…</Text>
         </View>
-      ) : <Btn theme={theme} wide label="Add a receipt or photo" hint="You review it before it is attached." disabled={disabled} onPress={() => setMenu(m => !m)} />}
+      ) : <Btn theme={theme} wide label={label} hint="You review it before it is attached." disabled={disabled} onPress={() => setMenu(m => !m)} />}
       {menu && !sending ? (
         <View style={styles.row}>
           <Btn theme={theme} label="Take a photo" disabled={disabled} onPress={() => choose('camera')} />

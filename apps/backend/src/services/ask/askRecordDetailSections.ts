@@ -403,7 +403,7 @@ async function readCoverageDetail(context: DetailContext, policyId: string): Pro
       related: { state: 'UNAVAILABLE', records: [], reason: 'No canonical reader lists the items or claims linked to a policy here.' },
       history: NO_HISTORY('insurance policies'),
     },
-    corrections: [noCommand('coverage-policy-edit', 'Correct this policy', 'No Ask command edits an insurance policy record. Coverage reviews and comparisons are separate Ask commands and do not change it.')],
+    corrections: [unavailableRoute('coverage-policy-edit', 'Correct this policy', 'COVERAGE_COMMAND', 'A policy is edited from “Show my insurance policies” in Ask, by the person who recorded it; it cannot be opened from the Record yet.')],
   };
 }
 

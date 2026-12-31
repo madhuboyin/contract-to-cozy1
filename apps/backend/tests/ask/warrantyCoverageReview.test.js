@@ -83,21 +83,21 @@ test('the item-targeted form names the appliance and offers no whole-home plan c
   assert.ok(!category.inputSchema.options.some((option) => option.value === 'HOME_WARRANTY_PLAN'));
 });
 
-test('property-level Record home warranty plan offers only the whole-home plan, prefilled, and the server rejects any other category', () => {
+test('a home warranty plan is not asked for its type, and the server rejects any other category', () => {
   const { warrantyAddScope, warrantyCategoryAllowedForScope } = require('../../src/services/ask/conversationalUnderstanding/conversationalCapture');
   const plain = warrantyAddCaptureRequest('ctx');
-  assert.equal(plain.title, 'Record home warranty plan');
-  const options = plain.inputSchema.fields.find((field) => field.key === 'category').inputSchema.options;
-  assert.deepEqual(options.map((option) => option.value), ['HOME_WARRANTY_PLAN']);
-  assert.equal(plain.currentAnswer.category, 'HOME_WARRANTY_PLAN');
+  assert.equal(plain.title, 'Add your home warranty plan');
+  assert.ok(!plain.inputSchema.fields.some((field) => field.key === 'category') && !('category' in plain.currentAnswer), 'the only type is not asked');
   const stored = { captureOrigin: USER_ADD_ORIGIN };
   assert.equal(warrantyAddScope(stored), 'HOME_PLAN');
   const answer = (category) => ({ providerName: 'Acme', category, startDate: '2026-01-01', expiryDate: '2027-01-01' });
   assert.equal(editCaptureWarrantyCandidate(stored, 'm', 'ctx', answer('APPLIANCE'), new Date('2026-06-01')), null, 'a hand-built non-plan category is rejected');
   const ok = editCaptureWarrantyCandidate(stored, 'm', 'ctx', answer('HOME_WARRANTY_PLAN'), new Date('2026-06-01'));
   assert.equal(ok.status, 'NEEDS_CONFIRMATION');
-  // The post-review edit form stays constrained.
-  assert.deepEqual(ok.captureRequests[0].inputSchema.fields.find((field) => field.key === 'category').inputSchema.options.map((o) => o.value), ['HOME_WARRANTY_PLAN']);
+  const { category: _asked, ...form } = answer('HOME_WARRANTY_PLAN');
+  const sent = editCaptureWarrantyCandidate(stored, 'm', 'ctx', form, new Date('2026-06-01'));
+  assert.equal(sent.parameters.category, 'HOME_WARRANTY_PLAN', 'the server fills it in');
+  assert.ok(!sent.captureRequests[0].inputSchema.fields.some((field) => field.key === 'category'));
   // Item scope is the mirror image; an extracted candidate (no USER_ADD origin) is unconstrained.
   const itemStored = { captureOrigin: USER_ADD_ORIGIN, inventoryItemId: 'item-1' };
   assert.equal(warrantyAddScope(itemStored), 'ITEM');

@@ -62,13 +62,26 @@ test('no item named: the whole-home plan form, pre-filled with what was stated',
   const result = await invoke(message);
   assert.equal(result.status, 'NEEDS_CONTEXT');
   const [capture] = result.captureRequests;
-  assert.equal(capture.title, 'Record home warranty plan');
+  assert.equal(capture.title, 'Add your home warranty plan');
   assert.equal(capture.currentAnswer.providerName, 'Acme');
-  assert.equal(capture.currentAnswer.category, 'HOME_WARRANTY_PLAN');
+  assert.ok(!capture.inputSchema.fields.some((f) => f.key === 'category'), 'a plan has one type, so it is not asked');
   assert.deepEqual(capture.currentAnswer.expiryDate, { precision: 'EXACT_DATE', value: '2027-12-31' });
   assert.equal(capture.currentAnswer.startDate, null);
   assert.ok(trusted(message, result).blocks.length > 0);
 }));
+
+test('nothing named: asks what it covers, with the whole home first; with no items recorded the plan form opens', async () => {
+  await withHome([...items, { id: 'd2', name: 'Dishwasher', room: { name: 'Bar' } }], 'OWNER', async () => {
+    const result = trusted('Add a warranty from Sears', await invoke('Add a warranty from Sears'));
+    assert.equal(result.reasonCode, 'WARRANTY_ADD_TARGET_REQUIRED');
+    assert.equal(result.captureRequests[0].captureKey, 'CAPTURE_WARRANTY_TARGET');
+    assert.deepEqual(result.captureRequests[0].inputSchema.fields[0].inputSchema.options.map((o) => o.label), ['My whole home (a home warranty plan)', 'Basement furnace', 'Attic furnace', 'Dishwasher (Kitchen)', 'Dishwasher (Bar)']);
+    assert.deepEqual(result.parameters.warrantySeed, { providerName: 'Sears' });
+    const plan = await invoke('Record a home warranty plan.');
+    assert.equal(plan.reasonCode, 'WARRANTY_ADD_INPUT_REQUIRED');
+  });
+  await withHome([], 'OWNER', async () => assert.equal((await invoke('Add a warranty')).captureRequests[0].title, 'Add your home warranty plan'));
+});
 
 test('one matching item: that item\'s form; several: asks which; none: says so and offers the home plan', () => withHome(items, 'OWNER', async () => {
   const one = await invoke('Add a warranty for my dishwasher');
@@ -112,6 +125,6 @@ test('prod path: the home-plan offer survives executeOperation, which stamps no 
   const [action] = result.blocks[0].actions;
   assert.equal(action?.id, 'warranty-home-plan-instead');
   assert.equal(action.operationId, 'CAPTURE_WARRANTY_CONFIRM');
-  assert.equal(action.message, 'Record a warranty in my home record.');
+  assert.equal(action.message, 'Record a home warranty plan.');
   }); } finally { for (const [key, value] of Object.entries(saved)) { try { prisma[key] = value; } catch {} } }
 });

@@ -352,7 +352,8 @@ function warrantyEditCaptureRequest(parameters: Record<string, unknown>, context
     // ahead of today; past dates are allowed too) and a $-prefixed USD cost. Same keys as before, so the edit path is unchanged.
     inputSchema: { type: 'GROUP', fields: [
       { key: 'providerName', label: 'Provider', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
-      { key: 'category', label: 'Coverage type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: WARRANTY_CATEGORY_OPTIONS.filter((option) => warrantyCategoryAllowedForScope(scope, option.value)) } },
+      // A home plan has one possible type, so there is nothing to ask.
+      ...(scope === 'HOME_PLAN' ? [] : [{ key: 'category', label: 'Coverage type', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: WARRANTY_CATEGORY_OPTIONS.filter((option) => warrantyCategoryAllowedForScope(scope, option.value)) } }]),
       { key: 'policyNumber', label: 'Policy number', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
       { key: 'coverageDetails', label: 'Coverage details', helpText: 'What is and is not covered, claim limits, deductibles.', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
       { key: 'startDate', label: startDateApproximate ? 'Start date (estimated)' : 'Start date', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
@@ -361,7 +362,7 @@ function warrantyEditCaptureRequest(parameters: Record<string, unknown>, context
     ] },
     currentAnswer: {
       providerName: parameters.providerName,
-      category: parameters.category,
+      ...(scope === 'HOME_PLAN' ? {} : { category: parameters.category }),
       policyNumber: parameters.policyNumber ?? null,
       coverageDetails: parameters.coverageDetails ?? null,
       cost: parameters.cost ?? null,
@@ -395,6 +396,22 @@ export function warrantyCategoryForInventoryCategory(category: string | null | u
   }
 }
 
+export const WARRANTY_TARGET_CAPTURE_KEY = 'CAPTURE_WARRANTY_TARGET';
+export const WARRANTY_WHOLE_HOME = 'WHOLE_HOME';
+/** The first question of an add that names nothing: a warranty is for one thing in the home, or a plan for all of it. */
+export function warrantyTargetCaptureRequest(contextVersion: string, items: ReadonlyArray<{ id: string; name: string; room?: { name: string } | null }>): AskCaptureRequest {
+  const repeated = (name: string) => items.filter((item) => item.name.trim().toLowerCase() === name.trim().toLowerCase()).length > 1;
+  return {
+    requirementId: 'capture-warranty-target', captureKey: WARRANTY_TARGET_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
+    title: 'Add a warranty', question: 'What does it cover?', helpText: 'If it covers something that isn’t listed, add that item to your home first.',
+    inputSchema: { type: 'GROUP', fields: [{ key: 'target', label: 'What it covers', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [
+      { label: 'My whole home (a home warranty plan)', value: WARRANTY_WHOLE_HOME },
+      ...items.map((item) => ({ label: repeated(item.name) && item.room?.name ? `${item.name} (${item.room.name})` : item.name, value: item.id })),
+    ] } }] },
+    currentAnswer: {}, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to open the right form; nothing is saved yet', confirmationText: null, expectedContextVersion: contextVersion,
+  };
+}
+
 export function warrantyAddCaptureRequest(contextVersion: string, target?: { itemId: string; itemName: string; itemCategory?: string | null; brand?: string | null; room?: { name: string } | null }, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): AskCaptureRequest {
   // The coverage-type list is constrained by scope inside warrantyEditCaptureRequest (item: no whole-home plan; property: whole-home plan only).
   const base = warrantyEditCaptureRequest({ captureOrigin: USER_ADD_ORIGIN, ...(target ? { inventoryItemId: target.itemId } : {}) }, contextVersion);
@@ -404,15 +421,15 @@ export function warrantyAddCaptureRequest(contextVersion: string, target?: { ite
     classification: 'WORKFLOW_INPUT',
     state: 'UNKNOWN',
     // Prod re-run 2026-12-15: the form shows its title, not its question, so the item is named in the title.
-    title: target ? `Record warranty for ${target.itemName}` : 'Record home warranty plan',
+    title: target ? `Record warranty for ${target.itemName}` : 'Add your home warranty plan',
     ...(target ? { about: captureAbout({ name: target.itemName, brand: target.brand, room: target.room }) } : {}),
     question: target ? `Which warranty covers your ${target.itemName}?` : 'Which home warranty plan would you like to record?',
     helpText: target
       ? `This warranty is recorded for ${target.itemName}. Only the provider, coverage type and dates are required. You will review everything before it is saved.`
-      : 'This records a whole-home plan. For coverage on one appliance or system, start Record warranty from that item. Only the provider and dates are required. You will review everything before it is saved.',
+      : 'One plan for the whole home. Only the provider and dates are required. You will review everything before it is saved.',
     // A typed add (FRD 1.605) pre-fills only what the person stated; everything else stays blank.
     currentAnswer: {
-      providerName: seed?.providerName ?? null, category: target ? warrantyCategoryForInventoryCategory(target.itemCategory) : 'HOME_WARRANTY_PLAN', policyNumber: null, coverageDetails: null, cost: null,
+      providerName: seed?.providerName ?? null, ...(target ? { category: warrantyCategoryForInventoryCategory(target.itemCategory) } : {}), policyNumber: null, coverageDetails: null, cost: null,
       startDate: seed?.startDate ? { precision: 'EXACT_DATE', value: seed.startDate } : null, expiryDate: seed?.expiryDate ? { precision: 'EXACT_DATE', value: seed.expiryDate } : null,
     },
     destinationLabel: 'Used to prepare this warranty; nothing is saved until you confirm',
@@ -1238,7 +1255,9 @@ export function editCaptureWarrantyCandidate(
   now: Date,
 ): AskOperationResult | null {
   const parameters = asParameterRecord(storedParameters);
-  const parsedAnswer = WARRANTY_EDIT_ANSWER_SCHEMA.safeParse(answer);
+  // The form does not ask a home plan for its type; it has only one.
+  const homePlan = warrantyAddScope(parameters) === 'HOME_PLAN';
+  const parsedAnswer = WARRANTY_EDIT_ANSWER_SCHEMA.safeParse(homePlan && answer && typeof answer === 'object' && !('category' in answer) ? { ...answer, category: 'HOME_WARRANTY_PLAN' } : answer);
   if (!parsedAnswer.success) return null;
   // Server-side twin of the form restriction (a hand-built submission cannot pick a category the add scope does not allow).
   if (!warrantyCategoryAllowedForScope(warrantyAddScope(parameters), parsedAnswer.data.category)) return null;

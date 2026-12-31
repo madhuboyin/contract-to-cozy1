@@ -57,8 +57,8 @@ export function nonHomePolicyKind(message: string): string | null {
   return message.match(/\b(auto|car|vehicle|life|health|pet|travel|boat|motorcycle)\s+(?:insurance\s+)?polic(?:y|ies)\b/i)?.[1]?.toLowerCase() ?? null;
 }
 
-export function insurancePolicySeedFromMessage(message: string): Partial<InsurancePolicyForm> {
-  const seed: Partial<InsurancePolicyForm> = {};
+export function insurancePolicySeedFromMessage(message: string): InsurancePolicyEntry {
+  const seed: InsurancePolicyEntry = {};
   const rawCarrier = message.match(/\b(?:add|record|save|enter|create)\s+(?:my\s+)?(.+?)\s+(?:homeowners?|homeowner|renters?|flood|insurance)\s+polic(?:y|ies)\b/i)?.[1]
     ?? message.match(/\b(?:edit|update|change|correct|delete|remove)\s+(?:my\s+|the\s+)?(.+?)\s+(?:homeowners?\s+|insurance\s+)?polic(?:y|ies)\b/i)?.[1];
   // "Add an auto insurance policy from Geico": the company follows "from", "with" or "through" (browser run 2026-12-16).
@@ -71,9 +71,14 @@ export function insurancePolicySeedFromMessage(message: string): Partial<Insuran
   if (number) seed.policyNumber = number;
   const deductible = message.match(/\bdeductible\b.{0,20}?\$\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
   if (deductible) seed.deductible = Number(deductible.replace(/,/g, ''));
-  const premium = /\bdeductible\b/i.test(message) && !/\bpremium\b/i.test(message) ? undefined
+  const percent = message.match(/\b(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|percent)\s+deductible\b|\bdeductible\b[^$%]{0,20}?\b(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|percent)/i);
+  if (percent) seed.deductiblePercent = Number(percent[1] ?? percent[2]);
+  const premium = /\bdeductible\b/i.test(message) && !percent && !/\bpremium\b/i.test(message) ? undefined
     : (message.match(/\bpremium\b.{0,20}?\$\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1] ?? message.match(/\$\s*([\d,]+(?:\.\d{1,2})?)\s*(?:per\s+year|a\s+year|annually|annual)?/i)?.[1]);
-  if (premium) seed.premiumAmount = Number(premium.replace(/,/g, ''));
+  if (premium) {
+    seed.premiumAmount = Number(premium.replace(/,/g, ''));
+    if (/\$\s*[\d,.]+\d\s*(?:(?:per|a|each|every)\s+month|\/\s*mo(?:nth)?\b|monthly)|\bmonthly\s+premium\b/i.test(message)) seed.premiumPeriod = 'MONTH';
+  }
   const expiryText = message.match(/\b(?:expir(?:e|es|ing|ation)|expiry|ends?)\b.{0,20}?((?:20\d{2}-\d{2}-\d{2})|(?:[A-Za-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2}))/i)?.[1];
   const expiryDate = expiryText ? isoDate(expiryText) : undefined;
   if (expiryDate) seed.expiryDate = expiryDate;
@@ -101,6 +106,7 @@ export const insurancePoliciesOtherIntentPattern = /\b(?:compar(?:e|ison)|switch
 
 const exactDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const dateAnswer = z.union([exactDate, z.object({ precision: z.literal('EXACT_DATE'), value: exactDate }).strict().transform((value) => value.value)]);
+const optionalNumber = (min: number, max: number) => z.union([z.literal(''), z.null(), z.coerce.number().min(min).max(max)]).optional();
 export const InsurancePolicyFormSchema = z.object({
   carrierName: z.string().trim().min(1).max(120),
   policyNumber: z.string().trim().min(1).max(60),
@@ -109,26 +115,83 @@ export const InsurancePolicyFormSchema = z.object({
   startDate: dateAnswer,
   expiryDate: dateAnswer,
   // Browser run 2026-12-16: "What is my deductible?" had no way to record it. Optional; blank means not recorded.
-  deductible: z.union([z.literal(''), z.null(), z.coerce.number().min(0).max(10_000_000)]).optional(),
+  deductible: optionalNumber(0, 10_000_000),
+  // A bill often gives the premium by the month; the record keeps the year.
+  premiumPeriod: z.enum(['YEAR', 'MONTH']).optional(),
+  // The deductible is a dollar amount or a share of the dwelling limit. Left out (a stored form): a percentage, when there is one, is what it is.
+  deductibleKind: z.enum(['AMOUNT', 'PERCENT']).optional(),
+  deductiblePercent: optionalNumber(0.01, 100),
+  windHailPercent: optionalNumber(0.01, 100),
+  dwellingLimit: optionalNumber(1, 100_000_000),
+  personalPropertyLimit: optionalNumber(0, 100_000_000),
+  liabilityLimit: optionalNumber(0, 100_000_000),
 });
-export type InsurancePolicyForm = { carrierName: string; policyNumber: string; coverageType: string; premiumAmount: number; startDate: string; expiryDate: string; deductible?: number | null };
+/** `deductible` is dollars. With a percentage it is worked out from the dwelling limit, and stays empty until that limit is recorded. */
+export type InsurancePolicyForm = {
+  carrierName: string; policyNumber: string; coverageType: string; premiumAmount: number; startDate: string; expiryDate: string; deductible?: number | null;
+  deductiblePercent?: number | null; windHailPercent?: number | null; dwellingLimit?: number | null; personalPropertyLimit?: number | null; liabilityLimit?: number | null;
+};
+/** What fills the form in: some of the policy, and how the premium was said. */
+export type InsurancePolicyEntry = Partial<InsurancePolicyForm> & { premiumPeriod?: 'YEAR' | 'MONTH' };
+/** Common answers; anything else can be typed. */
+export const INSURANCE_COVERAGE_TYPES = ['Homeowner', 'Condo', 'Renters', 'Landlord', 'Flood', 'Earthquake', 'Umbrella'];
 
 const validDay = (day: string) => { const date = new Date(`${day}T00:00:00.000Z`); return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day; };
 
-export function parseInsurancePolicyAnswer(answer: unknown): { success: true; data: InsurancePolicyForm } | { success: false; reason: 'INVALID' | 'DATE_ORDER' } {
+export function parseInsurancePolicyAnswer(answer: unknown): { success: true; data: InsurancePolicyForm; /** As entered, when it was by the month. */ monthlyPremium?: number } | { success: false; reason: 'INVALID' | 'DATE_ORDER' } {
   const parsed = InsurancePolicyFormSchema.safeParse(answer);
   if (!parsed.success) return { success: false, reason: 'INVALID' };
   const { startDate, expiryDate } = parsed.data as { startDate: string; expiryDate: string };
   if (!validDay(startDate) || !validDay(expiryDate)) return { success: false, reason: 'INVALID' };
   if (expiryDate <= startDate) return { success: false, reason: 'DATE_ORDER' };
-  const deductible = typeof parsed.data.deductible === 'number' ? Math.round(parsed.data.deductible * 100) / 100 : null;
-  return { success: true, data: { carrierName: parsed.data.carrierName, policyNumber: parsed.data.policyNumber, coverageType: parsed.data.coverageType || 'Homeowner', premiumAmount: Math.round(parsed.data.premiumAmount * 100) / 100, startDate, expiryDate, deductible } };
+  const cents = (value: number) => Math.round(value * 100) / 100;
+  const given = (value: number | '' | null | undefined) => (typeof value === 'number' ? cents(value) : null);
+  const monthly = parsed.data.premiumPeriod === 'MONTH';
+  const dwellingLimit = given(parsed.data.dwellingLimit);
+  const deductiblePercent = parsed.data.deductibleKind === 'AMOUNT' ? null : given(parsed.data.deductiblePercent);
+  const deductible = deductiblePercent != null ? (dwellingLimit != null ? cents(dwellingLimit * deductiblePercent / 100) : null)
+    : parsed.data.deductibleKind === 'PERCENT' ? null : given(parsed.data.deductible);
+  return { success: true, data: { carrierName: parsed.data.carrierName, policyNumber: parsed.data.policyNumber, coverageType: parsed.data.coverageType || 'Homeowner', premiumAmount: cents(parsed.data.premiumAmount * (monthly ? 12 : 1)), startDate, expiryDate, deductible,
+    deductiblePercent, windHailPercent: given(parsed.data.windHailPercent), dwellingLimit, personalPropertyLimit: given(parsed.data.personalPropertyLimit), liabilityLimit: given(parsed.data.liabilityLimit) },
+    ...(monthly ? { monthlyPremium: cents(parsed.data.premiumAmount) } : {}) };
 }
 
 export { maskedPolicyNumber };
 export const money = (value: number): string => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const dayWords = (day: string): string => humanDate(new Date(`${day}T00:00:00.000Z`)) ?? day;
+
+/** The deductible as the policy states it. Null when it is not recorded. */
+export function deductibleWords(form: Pick<InsurancePolicyForm, 'deductible' | 'deductiblePercent'>): string | null {
+  if (form.deductiblePercent != null) return `${form.deductiblePercent}% of the dwelling limit${form.deductible != null ? ` (${money(form.deductible)})` : ''}`;
+  return form.deductible != null ? money(form.deductible) : null;
+}
+const NONE = 'Not recorded';
+const amountOr = (value: number | null | undefined) => (value != null ? money(value) : NONE);
+/** The limits and the separate wind deductible, for a review and for the policy's row. */
+export const insurancePolicyTermLines = (form: InsurancePolicyForm): Array<{ field: keyof InsurancePolicyForm; label: string; value: string }> => [
+  ...(form.windHailPercent != null ? [{ field: 'windHailPercent' as const, label: 'Wind and hail deductible', value: `${form.windHailPercent}% of the dwelling limit` }] : []),
+  ...(form.dwellingLimit != null ? [{ field: 'dwellingLimit' as const, label: 'Dwelling limit', value: money(form.dwellingLimit) }] : []),
+  ...(form.personalPropertyLimit != null ? [{ field: 'personalPropertyLimit' as const, label: 'Belongings limit', value: money(form.personalPropertyLimit) }] : []),
+  ...(form.liabilityLimit != null ? [{ field: 'liabilityLimit' as const, label: 'Liability limit', value: money(form.liabilityLimit) }] : []),
+];
+
+export type PolicyTermFactValue = { amount: number } | { text: string } | null;
+/** The form as the facts a policy term keeps: what a coverage review and a comparison read. */
+export function insurancePolicyTermFacts(form: InsurancePolicyForm): Record<string, PolicyTermFactValue> {
+  const amount = (value: number | null | undefined): PolicyTermFactValue => (value != null ? { amount: value } : null);
+  const share = (value: number | null | undefined): PolicyTermFactValue => (value != null ? { text: `${value}%` } : null);
+  return {
+    ANNUAL_PREMIUM: amount(form.premiumAmount), POLICY_FORM: form.coverageType ? { text: form.coverageType } : null, ALL_PERIL_DEDUCTIBLE: amount(form.deductible),
+    ALL_PERIL_DEDUCTIBLE_PERCENT: share(form.deductiblePercent), WIND_HAIL_DEDUCTIBLE_PERCENT: share(form.windHailPercent),
+    DWELLING_LIMIT: amount(form.dwellingLimit), PERSONAL_PROPERTY_LIMIT: amount(form.personalPropertyLimit), LIABILITY_LIMIT: amount(form.liabilityLimit),
+  };
+}
+/** Only what an edit changed, so a fact nobody touched keeps its source. */
+export function changedPolicyTermFacts(before: InsurancePolicyForm, after: InsurancePolicyForm): Record<string, PolicyTermFactValue> {
+  const old = insurancePolicyTermFacts(before);
+  return Object.fromEntries(Object.entries(insurancePolicyTermFacts(after)).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(old[key])));
+}
 
 export interface InsurancePolicyChange { field: keyof InsurancePolicyForm; label: string; before: string; after: string }
 /** What an edit changes, for the review. Empty when the form matches what is recorded. The policy number is shown masked on both sides. */
@@ -140,7 +203,12 @@ export function insurancePolicyChanges(before: InsurancePolicyForm, after: Insur
   if (before.premiumAmount !== after.premiumAmount) changes.push({ field: 'premiumAmount', label: 'Annual premium', before: money(before.premiumAmount), after: money(after.premiumAmount) });
   if (before.startDate !== after.startDate) changes.push({ field: 'startDate', label: 'Starts', before: dayWords(before.startDate), after: dayWords(after.startDate) });
   if (before.expiryDate !== after.expiryDate) changes.push({ field: 'expiryDate', label: 'Expires', before: dayWords(before.expiryDate), after: dayWords(after.expiryDate) });
-  if ((before.deductible ?? null) !== (after.deductible ?? null)) changes.push({ field: 'deductible', label: 'Deductible', before: before.deductible != null ? money(before.deductible) : 'Not recorded', after: after.deductible != null ? money(after.deductible) : 'Not recorded' });
+  if (deductibleWords(before) !== deductibleWords(after)) changes.push({ field: 'deductible', label: 'Deductible', before: deductibleWords(before) ?? NONE, after: deductibleWords(after) ?? NONE });
+  const share = (value: number | null | undefined) => (value != null ? `${value}% of the dwelling limit` : NONE);
+  if ((before.windHailPercent ?? null) !== (after.windHailPercent ?? null)) changes.push({ field: 'windHailPercent', label: 'Wind and hail deductible', before: share(before.windHailPercent), after: share(after.windHailPercent) });
+  for (const [field, label] of [['dwellingLimit', 'Dwelling limit'], ['personalPropertyLimit', 'Belongings limit'], ['liabilityLimit', 'Liability limit']] as const) {
+    if ((before[field] ?? null) !== (after[field] ?? null)) changes.push({ field, label, before: amountOr(before[field]), after: amountOr(after[field]) });
+  }
   return changes;
 }
 

@@ -5,7 +5,7 @@
 // policy, contact an insurer or bind coverage. Adding a quote (FRD v1.366) goes through addCoverageComparisonOption, the route's own call, from a Home Record
 // the owner picks. Not here: adding another verified policy term, and the property-level coverage analysis run and simulation.
 import { confirmInsurancePolicy, insurancePolicyCommandResult } from './insurancePolicyCommands.handler';
-import { insurancePolicyKindFromTypedMessage } from '../support/insurancePolicyCommand';
+import { insurancePolicyKindFromTypedMessage, maskedPolicyNumber, money as dollars } from '../support/insurancePolicyCommand';
 import { createHash } from 'node:crypto';
 import { HouseholdRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
@@ -16,7 +16,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { addCoverageComparisonOption, getOrCreateCoverageComparison } from '../../coverageComparison.service';
+import { addCoverageComparisonOption, currentCoverageBaseline, getOrCreateCoverageComparison } from '../../coverageComparison.service';
 import { listPropertyDocuments } from '../../propertyDocuments/propertyDocumentInventory.service';
 import { humanDate } from '../askFormatting';
 import { getOrCreateCoverageReview } from '../../coverageReview.service';
@@ -182,8 +182,26 @@ export async function coverageCommandResult(userId: string, propertyId: string, 
       {});
   }
   if (kind === 'START') {
-    const contextVersion = sha(`coverage-start:${propertyId}`);
-    return confirm(contextVersion, 'Start a coverage comparison?', 'This opens a comparison against your verified current policy so quotes or other policy terms can be lined up with it. It does not contact an insurer or change your policy.', 'Start comparison', [], {});
+    const current = await currentCoverageBaseline(propertyId, userId);
+    if (!current) {
+      const none = unavailable('COVERAGE_BASELINE_REQUIRED', 'A comparison needs your current policy first', 'Quotes are lined up against a policy whose details are confirmed, and this home has none yet. Add your policy, or confirm the details waiting on it, then start again. Nothing has changed.');
+      return { ...none, blocks: none.blocks.map((block) => (block.type === 'SUMMARY' ? { ...block, actions: [{ id: 'insurance-policies-show', label: 'Show my insurance policies', interactionType: 'START_WORKFLOW' as const, message: 'Show my insurance policies', operationId: 'COVERAGE_GAPS' as const, style: 'PRIMARY' as const }] } : block)) };
+    }
+    const contextVersion = sha(`coverage-start:${propertyId}:${current.id}:${current.updatedAt.toISOString()}`);
+    const amount = (value: number | null) => (value != null ? dollars(value) : 'Not recorded');
+    const deductible = current.deductiblePercent ? `${current.deductiblePercent} of the dwelling limit${current.deductible != null ? ` (${dollars(current.deductible)})` : ''}` : amount(current.deductible);
+    const missing = [current.deductible, current.dwellingLimit, current.personalPropertyLimit, current.liabilityLimit].some((value) => value == null);
+    return confirm(contextVersion, `Compare quotes with your ${current.carrierName} policy?`,
+      `This is the policy each quote is lined up against. ${missing ? 'What isn’t recorded can’t be compared, so edit the policy first if you have its declarations page. ' : ''}Starting does not contact an insurer or change your policy.`, 'Start comparison', [
+        { label: 'Current policy', value: `${current.carrierName}, ${maskedPolicyNumber(current.policyNumber)}` },
+        { label: 'Coverage type', value: current.policyForm ?? 'Not recorded' },
+        { label: 'Annual premium', value: amount(current.annualPremium) },
+        { label: 'Deductible', value: deductible },
+        { label: 'Dwelling limit', value: amount(current.dwellingLimit) },
+        { label: 'Belongings limit', value: amount(current.personalPropertyLimit) },
+        { label: 'Liability limit', value: amount(current.liabilityLimit) },
+        { label: 'Expires', value: humanDate(current.termEnd) ?? 'Not recorded' },
+      ], {});
   }
   if (kind === 'REVIEW') {
     const contextVersion = sha(`coverage-review:${propertyId}`);

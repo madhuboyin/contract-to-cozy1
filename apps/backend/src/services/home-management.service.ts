@@ -1,5 +1,6 @@
 // apps/backend/src/services/home-management.service.ts
 
+import { policyFactValue, saveHomeownerPolicyTerms, type HomeownerPolicyTerms, type PolicyTermFactValues } from './insurancePolicyTerms.service';
 import { PrismaClient, Prisma, Document, DocumentType } from '@prisma/client';
 import { 
   CreateWarrantyDTO, UpdateWarrantyDTO, Warranty, 
@@ -508,6 +509,8 @@ export async function createInsurancePolicy(
   homeownerProfileId: string, 
   data: CreateInsurancePolicyDTO,
   confirmedByUserId?: string,
+  /** Terms beyond the premium, type and deductible (limits, a percentage deductible), as confirmed facts. */
+  termFacts: PolicyTermFactValues = {},
 ): Promise<InsurancePolicy> {
   try {
     const rawPolicy = await prisma.$transaction(async (tx) => {
@@ -585,6 +588,11 @@ export async function createInsurancePolicy(
               }]
             : []),
         ];
+        const recorded = new Set(facts.map((fact) => fact.factKey));
+        for (const [factKey, value] of Object.entries(termFacts)) {
+          if (value === null || recorded.has(factKey)) continue;
+          facts.push({ factKey, ...policyFactValue(value), extractionMethod: 'HOMEOWNER_ENTRY', confirmationStatus: 'CONFIRMED', confirmedByUserId: confirmedByUserId ?? profile?.userId, confirmedAt, effectiveFrom: new Date(data.startDate), effectiveTo: new Date(data.expiryDate) });
+        }
         const term = await tx.insurancePolicyTerm.create({
           data: {
             insurancePolicyId: policy.id,
@@ -649,7 +657,9 @@ export async function listInsurancePolicies(
 export async function updateInsurancePolicy(
   policyId: string, 
   homeownerProfileId: string, 
-  data: UpdateInsurancePolicyDTO
+  data: UpdateInsurancePolicyDTO,
+  /** The terms this edit changed. A coverage review and a comparison read these, not the policy row. */
+  terms?: HomeownerPolicyTerms,
 ): Promise<InsurancePolicy> {
   if (data.propertyId) {
     const ownedProperty = await prisma.property.findFirst({
@@ -660,15 +670,24 @@ export async function updateInsurancePolicy(
       throw new Error('The selected property does not belong to this homeowner.');
     }
   }
-  const rawUpdatedPolicy = await prisma.insurancePolicy.update({
+  const write = async (client: Prisma.TransactionClient) => client.insurancePolicy.update({
     where: { id: policyId, homeownerProfileId },
     data: {
       ...data,
+      // An edit of only the terms still makes this a newer version of the policy.
+      ...(terms ? { updatedAt: new Date() } : {}),
       ...(data.startDate && { startDate: new Date(data.startDate) }),
       ...(data.expiryDate && { expiryDate: new Date(data.expiryDate) }),
     } as Prisma.InsurancePolicyUpdateInput,
     include: { documents: true }
   });
+  const rawUpdatedPolicy = terms
+    ? await prisma.$transaction(async (tx) => {
+      const policy = await write(tx);
+      await saveHomeownerPolicyTerms(tx, policy, terms);
+      return policy;
+    })
+    : await write(prisma);
   
   if (rawUpdatedPolicy.propertyId) {
     await markCoverageAnalysisStale(rawUpdatedPolicy.propertyId);

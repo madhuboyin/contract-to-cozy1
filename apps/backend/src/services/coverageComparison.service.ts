@@ -223,6 +223,63 @@ async function refreshComparisonStatus(comparisonId: string) {
 }
 
 /**
+ * A policy was edited: comparisons still being worked on are lined up against what it says now. A new quote is always measured against the current terms,
+ * so without this the "current policy" shown beside it kept the old ones. A comparison with a decision stays as it was decided.
+ */
+export async function refreshOpenComparisonsForPolicy(insurancePolicyId: string): Promise<void> {
+  const open = await prisma.coverageComparison.findMany({
+    where: { status: 'DRAFT', decisions: { none: {} }, baselinePolicyTerm: { insurancePolicyId } },
+    select: {
+      id: true,
+      baselinePolicyTerm: { select: { insurancePolicy: { select: { carrierName: true } }, facts: { where: { confirmationStatus: 'CONFIRMED' }, orderBy: { factKey: 'asc' } } } },
+      options: { select: { id: true, optionType: true, normalizedFactsJson: true } },
+    },
+  });
+  for (const comparison of open) {
+    const facts = normalizeStoredFacts(comparison.baselinePolicyTerm.facts);
+    await prisma.$transaction(comparison.options.map((option) => {
+      if (option.optionType === 'CURRENT_POLICY') {
+        return prisma.coverageComparisonOption.update({
+          where: { id: option.id },
+          data: {
+            carrierName: comparison.baselinePolicyTerm.insurancePolicy.carrierName, annualPremium: annualPremiumFromFacts(facts), normalizedFactsJson: facts as unknown as Prisma.InputJsonValue,
+            sourceEvidenceJson: facts.map((fact) => ({ factKey: fact.factKey, sourceFactId: fact.sourceFactId, sourceDocumentId: fact.sourceDocumentId, sourcePage: fact.sourcePage })) as Prisma.InputJsonValue,
+          },
+        });
+      }
+      const result = evaluateCoverageEquivalence(facts, (option.normalizedFactsJson ?? []) as unknown as NormalizedCoverageFact[]);
+      return prisma.coverageComparisonOption.update({
+        where: { id: option.id },
+        data: { equivalenceStatus: result.equivalenceStatus, materialUnknownsJson: result.materialUnknowns as Prisma.InputJsonValue, tradeoffsJson: result.tradeoffs as unknown as Prisma.InputJsonValue },
+      });
+    }));
+    await refreshComparisonStatus(comparison.id);
+  }
+}
+
+/** What a comparison would be made against, read before one is started. Null when no policy has verified terms. */
+export async function currentCoverageBaseline(propertyId: string, userId: string) {
+  await authorizeProperty(propertyId, userId, COVERAGE_ROLE_FLOORS.READ);
+  const term = await prisma.insurancePolicyTerm.findFirst({
+    where: { propertyId, verificationStatus: 'VERIFIED' },
+    orderBy: [{ termStart: 'desc' }, { createdAt: 'desc' }],
+    select: {
+      id: true, updatedAt: true, termEnd: true, insurancePolicy: { select: { carrierName: true, policyNumber: true } },
+      facts: { where: { confirmationStatus: 'CONFIRMED' }, select: { factKey: true, amountValue: true, textValue: true } },
+    },
+  });
+  if (!term) return null;
+  const facts = new Map(term.facts.map((fact) => [fact.factKey, fact]));
+  const amount = (key: string) => decimalNumber(facts.get(key)?.amountValue);
+  return {
+    id: term.id, updatedAt: term.updatedAt, termEnd: term.termEnd, carrierName: term.insurancePolicy.carrierName, policyNumber: term.insurancePolicy.policyNumber,
+    policyForm: facts.get('POLICY_FORM')?.textValue ?? null, annualPremium: amount('ANNUAL_PREMIUM'), deductible: amount('ALL_PERIL_DEDUCTIBLE'),
+    deductiblePercent: facts.get('ALL_PERIL_DEDUCTIBLE_PERCENT')?.textValue ?? null, dwellingLimit: amount('DWELLING_LIMIT'),
+    personalPropertyLimit: amount('PERSONAL_PROPERTY_LIMIT'), liabilityLimit: amount('LIABILITY_LIMIT'),
+  };
+}
+
+/**
  * Read-only: the current comparison workspace, or NOT_STARTED when none exists yet for the verified baseline. It never creates a comparison and never
  * back-fills its guidance links, so a page view (any role) leaves no trace. Starting one is the explicit getOrCreateCoverageComparison.
  */

@@ -25,7 +25,7 @@ import { assertCoverageConflictFree } from '../../coverageConflict.service';
 import { captureFeatureContext } from '../../../modules/propertyContext/application/captureFeatureContext';
 import { capturePropertyFact } from '../../../modules/propertyContext/application/capturePropertyFact';
 import { PropertyContextAccessDeniedError } from '../../../modules/propertyContext/application/getPropertyContext';
-import { buildUserAddedEventConfirmation, editCaptureEventCandidate, editCaptureFactCandidate, editCaptureWarrantyCandidate, warrantyDateOrderProblem, EVENT_ADD_CAPTURE_KEY } from '../conversationalUnderstanding/conversationalCapture';
+import { buildUserAddedEventConfirmation, editCaptureEventCandidate, editCaptureFactCandidate, editCaptureWarrantyCandidate, WARRANTY_TARGET_CAPTURE_KEY, WARRANTY_WHOLE_HOME, warrantyDateOrderProblem, EVENT_ADD_CAPTURE_KEY } from '../conversationalUnderstanding/conversationalCapture';
 import { buildAskNextActionsBlock, NEXT_ACTION_CONTEXT_PREFIX, NEXT_ACTION_FACT_QUESTIONS, NEXT_ACTION_MISSING_FACT_CAPTURE_KEY, nextActionContextOperation } from '../askNextActions';
 import { getFinancialContextDecisions } from '../../financialContext/context';
 import { getProfile, upsertProfile } from '../../financing.service';
@@ -34,7 +34,7 @@ import { updateInsurancePolicy } from '../../home-management.service';
 import { areaCapturePrompt, areaCaptureStateFrom, areaCaptureSubmitResult } from '../handlers/propertySummary.handler';
 import { areaEditScope, areaFillScope } from '../support/areaIntent';
 import { AREA_CAPTURE_MESSAGES, asInputJson, ensurePropertyAccess, enterAskPropertyTimezoneContext, expireIfSkillBindingChanged, HouseholdInvitationInputSchema, InventoryCreateInputSchema, MaintenanceCompletionWorkflowInputSchema, MaintenanceTaskWorkflowInputSchema, mapPersistedExecution, preservedExecutionHistory, propertySummary, RadarTaskAnswerSchema, RadarTaskTargetSchema, terminalStatus } from '../askHandlerSupport';
-import { householdInvitationResult, householdWorkflowVersion, ROOM_CREATE_CAPTURE_KEY, roomCreateContextVersion, roomCreateResult, WARRANTY_UPDATE_CAPTURE_KEY, warrantyUpdateResult, HOME_EVENT_UPDATE_CAPTURE_KEY, homeEventUpdateResult } from '../handlers/homeRecordWrites.handler';
+import { householdInvitationResult, householdWorkflowVersion, ROOM_CREATE_CAPTURE_KEY, roomCreateContextVersion, roomCreateResult, WARRANTY_UPDATE_CAPTURE_KEY, warrantyAddResult, warrantyUpdateResult, HOME_EVENT_UPDATE_CAPTURE_KEY, homeEventUpdateResult } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_COMPLETE_DETAILS_CAPTURE_KEY, INVENTORY_CREATE_CAPTURE_KEY, inventoryCompleteDetailsResult, inventoryCreateContextVersion, inventoryEditResult, inventoryItemContextVersion, inventoryItemCreateResult } from '../handlers/inventory.handler';
 import { claimFileResult, ClaimFileWorkflowInputSchema } from '../handlers/claims.handler';
 import { RADAR_PREFERENCES_CAPTURE_KEY, RADAR_TASK_CAPTURE_KEY, radarCaptureError, radarPreferencesBodyFromAnswer, radarPreferencesContextVersion, radarPreferencesFormResult, radarTaskContextVersion, radarTaskFormResult } from '../handlers/homeEventRadar.handler';
@@ -1684,7 +1684,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const policyLaunch = storedParameters.insurancePolicyLaunch && typeof storedParameters.insurancePolicyLaunch === 'object' && !Array.isArray(storedParameters.insurancePolicyLaunch)
       ? storedParameters.insurancePolicyLaunch as { kind?: unknown; entityId?: unknown; sourceExecutionId?: unknown } : null;
     if (!policyLaunch || (policyLaunch.kind !== 'ADD' && policyLaunch.kind !== 'EDIT')) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
-    if (!parseInsurancePolicyAnswer(input.answer).success) throw Object.assign(new Error('Enter the company, a policy number, an annual premium above zero and dates where the policy expires after it starts.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    if (!parseInsurancePolicyAnswer(input.answer).success) throw Object.assign(new Error('Enter the company, a policy number, a premium above zero and dates where the policy expires after it starts. A percentage deductible is above 0 and up to 100.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     result = await insurancePolicyCommandResult(userId, execution.propertyId, {
       kind: policyLaunch.kind, entityId: typeof policyLaunch.entityId === 'string' ? policyLaunch.entityId : null, sourceExecutionId: typeof policyLaunch.sourceExecutionId === 'string' ? policyLaunch.sourceExecutionId : null,
     }, input.answer as Record<string, unknown>);
@@ -2577,6 +2577,19 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     captureId = input.idempotencyKey;
     capturedContextVersion = currentVersion;
     canonicalOwner = 'HouseholdInviteWorkflow';
+  } else if (execution.operationId === 'CAPTURE_WARRANTY_CONFIRM' && input.captureKey === WARRANTY_TARGET_CAPTURE_KEY) {
+    // What the warranty covers: the answer only opens that form. The item is read again there, never taken from the client.
+    const stored = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson) ? execution.parametersJson as Record<string, unknown> : {};
+    if (stored.warrantyTargetPending !== true) throw Object.assign(new Error('This question was already answered. Start again to add a warranty.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+    if (execution.contextVersion !== input.expectedContextVersion) throw Object.assign(new Error('This changed since the form was opened. Start again to add a warranty.'), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
+    const target = input.answer && typeof input.answer === 'object' && !Array.isArray(input.answer) ? (input.answer as { target?: unknown }).target : null;
+    if (typeof target !== 'string' || !target) throw Object.assign(new Error('Choose what the warranty covers.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    const wholeHome = target === WARRANTY_WHOLE_HOME;
+    result = await warrantyAddResult(userId, execution.propertyId, typeof stored.sourceExecutionId === 'string' ? stored.sourceExecutionId : null, wholeHome ? null : target,
+      stored.warrantySeed && typeof stored.warrantySeed === 'object' ? stored.warrantySeed as { providerName?: string; startDate?: string; expiryDate?: string } : undefined, wholeHome);
+    captureId = input.idempotencyKey;
+    capturedContextVersion = result.contextVersion ?? input.expectedContextVersion;
+    canonicalOwner = 'AskCaptureCandidateEdit';
   } else if (execution.operationId === 'CAPTURE_FACT_CONFIRM' || execution.operationId === 'CAPTURE_EVENT_CONFIRM' || execution.operationId === 'CAPTURE_WARRANTY_CONFIRM') {
     // Ask Cozy Stage 3, Phase 3 edit-before-confirm (FRD §22's own line:
     // "candidate payload is editable via the existing captureRequests/

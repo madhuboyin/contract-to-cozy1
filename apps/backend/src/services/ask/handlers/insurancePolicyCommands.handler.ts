@@ -3,7 +3,7 @@
 // page makes. A policy belongs to the homeowner profile that recorded it: Ask lists and changes only the caller's own policies for this home, and a policy
 // can be added only by the profile that owns the home record (the canonical create refuses otherwise).
 import { createHash } from 'node:crypto';
-import { HouseholdRole } from '@prisma/client';
+import { HouseholdRole, type Prisma } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import type { AskCaptureRequest } from '../../../productFramework/ask/ask.contract';
 import type { AskOperationResult } from '../askOperationRegistry';
@@ -13,21 +13,37 @@ import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import * as HomeManagementService from '../../home-management.service';
+import { refreshOpenComparisonsForPolicy } from '../../coverageComparison.service';
+import { logger } from '../../../lib/logger';
 import {
-  INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_CAPTURE_KEY, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES, insurancePolicyChanges, insurancePolicySeedFromMessage, unreadableInsuranceAmount, maskedPolicyNumber, money, parseInsurancePolicyAnswer,
-  type InsurancePolicyForm, type InsurancePolicyKind, nonHomePolicyKind, insurancePerilOf, INSURANCE_PERIL_GENERAL,
+  INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_CAPTURE_KEY, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES, insurancePolicyChanges, changedPolicyTermFacts, deductibleWords, INSURANCE_COVERAGE_TYPES, insurancePolicyTermFacts, insurancePolicyTermLines, insurancePolicySeedFromMessage, unreadableInsuranceAmount, maskedPolicyNumber, money, parseInsurancePolicyAnswer,
+  type InsurancePolicyEntry, type InsurancePolicyForm, type InsurancePolicyKind, nonHomePolicyKind, insurancePerilOf, INSURANCE_PERIL_GENERAL,
 } from '../support/insurancePolicyCommand';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const stale = (message: string, code = 'ASK_CONFIRMATION_NOT_ACTIVE') => Object.assign(new Error(message), { code });
 const day = (value: Date | null | undefined) => (value ? value.toISOString().slice(0, 10) : '');
 
-interface PolicyRow { id: string; carrierName: string; policyNumber: string; coverageType: string | null; premiumAmount: unknown; deductibleCents?: number | null; deductibleAmount?: unknown; startDate: Date | null; expiryDate: Date | null; updatedAt: Date }
-const SELECT = { id: true, carrierName: true, policyNumber: true, coverageType: true, premiumAmount: true, deductibleCents: true, deductibleAmount: true, startDate: true, expiryDate: true, updatedAt: true } as const;
-const formOf = (row: PolicyRow): InsurancePolicyForm => ({
+interface PolicyTermRow { verificationStatus: string; facts: Array<{ factKey: string; amountValue: unknown; textValue: string | null }> }
+interface PolicyRow { id: string; carrierName: string; policyNumber: string; coverageType: string | null; premiumAmount: unknown; deductibleCents?: number | null; deductibleAmount?: unknown; personalPropertyLimitCents?: number | null; startDate: Date | null; expiryDate: Date | null; updatedAt: Date; terms?: PolicyTermRow[] }
+const SELECT = { id: true, carrierName: true, policyNumber: true, coverageType: true, premiumAmount: true, deductibleCents: true, deductibleAmount: true, personalPropertyLimitCents: true, startDate: true, expiryDate: true, updatedAt: true,
+  terms: { orderBy: [{ termStart: 'desc' }, { createdAt: 'desc' }], take: 10, select: { verificationStatus: true, facts: { where: { confirmationStatus: 'CONFIRMED' }, select: { factKey: true, amountValue: true, textValue: true } } } },
+} satisfies Prisma.InsurancePolicySelect;
+/** The confirmed terms an edit starts from: the newest verified ones, which is also what a comparison is made against. */
+const termOf = (row: Pick<PolicyRow, 'terms'>) => {
+  const facts = new Map(((row.terms ?? []).find((term) => term.verificationStatus === 'VERIFIED') ?? row.terms?.[0])?.facts.map((fact) => [fact.factKey, fact]) ?? []);
+  const amount = (key: string) => (facts.get(key)?.amountValue != null ? Number(facts.get(key)!.amountValue) : null);
+  const share = (key: string) => { const value = Number.parseFloat(facts.get(key)?.textValue ?? ''); return Number.isFinite(value) ? value : null; };
+  return { deductiblePercent: share('ALL_PERIL_DEDUCTIBLE_PERCENT'), windHailPercent: share('WIND_HAIL_DEDUCTIBLE_PERCENT'), dwellingLimit: amount('DWELLING_LIMIT'), personalPropertyLimit: amount('PERSONAL_PROPERTY_LIMIT'), liabilityLimit: amount('LIABILITY_LIMIT') };
+};
+const formOf = (row: PolicyRow): InsurancePolicyForm => {
+  const term = termOf(row);
+  return {
   carrierName: row.carrierName, policyNumber: row.policyNumber, coverageType: row.coverageType || 'Homeowner', premiumAmount: Number(row.premiumAmount ?? 0), startDate: day(row.startDate), expiryDate: day(row.expiryDate),
   deductible: row.deductibleCents != null ? row.deductibleCents / 100 : row.deductibleAmount != null ? Number(row.deductibleAmount) : null,
-});
+    ...term, personalPropertyLimit: term.personalPropertyLimit ?? (row.personalPropertyLimitCents != null ? row.personalPropertyLimitCents / 100 : null),
+  };
+};
 const versionOf = (row: PolicyRow) => sha(`insurance-policy:${row.id}:${row.updatedAt.toISOString()}`);
 
 const ownProfileId = async (userId: string): Promise<string | null> => (await prisma.homeownerProfile.findFirst({ where: { userId }, select: { id: true } }))?.id ?? null;
@@ -101,6 +117,7 @@ export async function insurancePoliciesResult(userId: string, propertyId: string
         row.premiumAmount != null ? `${money(Number(row.premiumAmount))} a year (about ${money(Number(row.premiumAmount) / 12)} a month)` : 'No premium recorded',
         row.startDate ? `Starts ${humanDate(row.startDate) ?? day(row.startDate)}` : 'No start date recorded',
         row.expiryDate ? `Expires ${humanDate(row.expiryDate) ?? day(row.expiryDate)}` : 'No expiry date recorded',
+        ...((form) => [deductibleWords(form) ? `Deductible ${deductibleWords(form)}` : null, ...insurancePolicyTermLines(form).map((line) => `${line.label} ${line.value}`)])(formOf(row)).filter((line): line is string => line !== null),
         recordedBy(row),
       ],
       actions: canWrite && mine(row) ? [rowAction(INSURANCE_POLICY_ACTION_IDS.EDIT, 'Edit policy', INSURANCE_POLICY_MESSAGES.EDIT), rowAction(INSURANCE_POLICY_ACTION_IDS.DELETE, 'Delete policy', INSURANCE_POLICY_MESSAGES.DELETE)] : undefined,
@@ -128,7 +145,7 @@ export async function insuranceCoverageQuestionResult(userId: string, propertyId
   const general = INSURANCE_PERIL_GENERAL[peril];
   const rows = await prisma.insurancePolicy.findMany({
     where: { propertyId }, orderBy: [{ expiryDate: 'desc' }, { id: 'asc' }], take: 20,
-    select: { id: true, carrierName: true, coverageType: true, expiryDate: true, coverageJson: true, personalPropertyLimitCents: true, deductibleAmount: true, deductibleCents: true },
+    select: { id: true, carrierName: true, coverageType: true, expiryDate: true, coverageJson: true, personalPropertyLimitCents: true, deductibleAmount: true, deductibleCents: true, terms: SELECT.terms },
   });
   const now = Date.now();
   const current = rows.filter((row) => !row.expiryDate || row.expiryDate.getTime() >= now);
@@ -152,7 +169,9 @@ export async function insuranceCoverageQuestionResult(userId: string, propertyId
   if (floodPolicy) {
     title = `A flood policy is recorded: ${floodPolicy.carrierName}`;
     body = `${floodPolicy.carrierName} is recorded as a flood policy${floodPolicy.expiryDate ? `, expiring ${humanDate(floodPolicy.expiryDate) ?? day(floodPolicy.expiryDate)}` : ''}. Its limits and deductible are on the policy’s declarations page.`;
-  } else if (peril === 'ADEQUACY') {
+  } else if (peril === 'ADEQUACY' && termOf(lead as never).dwellingLimit != null) {
+    title = `Your ${label(lead)} has a dwelling limit of ${money(termOf(lead as never).dwellingLimit!)}`;
+    body = `That is the most it pays to rebuild the house. Whether it is enough depends on what rebuilding would cost, which isn’t in your home record and is not the same as the market value. ${lead.carrierName} or your agent can estimate the rebuild cost to compare with it.`;
     const personal = policies.find((row) => row.personalPropertyLimitCents != null);
     title = `I can’t tell whether your ${label(lead)} is enough`;
     body = `Its dwelling coverage limit isn’t recorded in your home record, so I can’t compare it with the cost to rebuild your home.${personal ? ` The ${personal.carrierName} policy records a personal property limit of ${money((personal.personalPropertyLimitCents ?? 0) / 100)}.` : ''} Your declarations page lists the dwelling limit; ${lead.carrierName} or your agent can confirm the rebuild estimate.`;
@@ -167,9 +186,15 @@ export async function insuranceCoverageQuestionResult(userId: string, propertyId
   };
 }
 
-function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Partial<InsurancePolicyForm>): AskCaptureRequest {
+/** The form's own answers: a percentage deductible is entered as one, so the dollars worked out from it are not shown as an entry. */
+function entryAnswer(entered: InsurancePolicyEntry): Record<string, unknown> {
+  const percent = entered.deductiblePercent != null;
+  return { ...entered, premiumPeriod: entered.premiumPeriod ?? 'YEAR', deductibleKind: percent ? 'PERCENT' : 'AMOUNT', ...(percent ? { deductible: null } : {}) };
+}
+
+function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered: InsurancePolicyEntry = {}): AskCaptureRequest {
   // IP-09: the date inputs take { precision, value }; a bare "2027-06-30" left both dates blank in the edit form. validateInsurancePolicyForm accepts either shape.
-  const answer = Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value !== undefined && value !== '' && value !== 0)
+  const answer = Object.fromEntries(Object.entries(entryAnswer(entered)).filter(([key, value]) => value !== undefined && value !== null && value !== '' && (value !== 0 || key === 'deductible'))
     .map(([key, value]) => ((key === 'startDate' || key === 'expiryDate') && typeof value === 'string' ? [key, { precision: 'EXACT_DATE', value: value.slice(0, 10) }] : [key, value])));
   return {
     requirementId: 'insurance-policy-inputs', captureKey: INSURANCE_POLICY_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
@@ -178,15 +203,29 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered?: Par
     inputSchema: { type: 'GROUP', fields: [
       { key: 'carrierName', label: 'Insurance company', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
       { key: 'policyNumber', label: 'Policy number', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 60 } },
-      { key: 'coverageType', label: 'Coverage type', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 60 } },
-      { key: 'premiumAmount', label: 'Annual premium ($)', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 10_000_000 } },
+      { key: 'coverageType', label: 'Coverage type', helpText: 'Choose one, or type what the policy calls it.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 60, suggestions: INSURANCE_COVERAGE_TYPES } },
+      { key: 'premiumAmount', label: 'Premium', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 10_000_000, unit: 'USD' } },
+      { key: 'premiumPeriod', label: 'The premium is for', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ label: 'A year', value: 'YEAR' }, { label: 'A month', value: 'MONTH' }] } },
       { key: 'startDate', label: 'Policy starts', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
       { key: 'expiryDate', label: 'Policy expires', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
-      { key: 'deductible', label: 'Deductible ($)', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 10_000_000 } },
+      { key: 'deductibleKind', label: 'The deductible is', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ label: 'A dollar amount', value: 'AMOUNT' }, { label: 'A percentage', value: 'PERCENT' }] } },
+      { key: 'deductible', label: 'Deductible', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 10_000_000, unit: 'USD' }, when: { fieldKey: 'deductibleKind', operator: 'EQUALS', value: 'AMOUNT' } },
+      { key: 'deductiblePercent', label: 'Deductible (%)', helpText: 'A share of the dwelling limit. With that limit filled in, the dollar amount is worked out for you.', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 100, unit: '%' }, when: { fieldKey: 'deductibleKind', operator: 'EQUALS', value: 'PERCENT' } },
+      { key: 'dwellingLimit', label: 'Dwelling limit', helpText: 'The most the policy pays to rebuild the house. Often “Coverage A”.', required: false, inputSchema: { type: 'NUMBER', min: 1, max: 100_000_000, unit: 'USD' } },
+      { key: 'personalPropertyLimit', label: 'Belongings limit', helpText: 'Personal property, often “Coverage C”.', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000, unit: 'USD' } },
+      { key: 'liabilityLimit', label: 'Liability limit', helpText: 'Personal liability, often “Coverage E”.', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000, unit: 'USD' } },
+      { key: 'windHailPercent', label: 'Wind and hail deductible (%)', helpText: 'Only if the policy has a separate one.', required: false, inputSchema: { type: 'NUMBER', min: 0.01, max: 100, unit: '%' } },
+    ], groups: [
+      { id: 'policy', title: 'The policy', fieldKeys: ['carrierName', 'policyNumber', 'coverageType', 'startDate', 'expiryDate'] },
+      { id: 'cost', title: 'What you pay', fieldKeys: ['premiumAmount', 'premiumPeriod', 'deductibleKind', 'deductible', 'deductiblePercent', 'windHailPercent'] },
+      { id: 'limits', title: 'What it pays, at most', description: 'From the declarations page. Leave a limit blank if you don’t have it.', fieldKeys: ['dwellingLimit', 'personalPropertyLimit', 'liabilityLimit'] },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: { coverageType: 'Homeowner', ...answer }, allowNotSure: false, destinationLabel: null, confirmationText: null, expectedContextVersion: contextVersion,
   } as AskCaptureRequest;
 }
+
+/** A premium given by the month says how the year was worked out. */
+const annual = (form: InsurancePolicyForm, monthly?: number) => `${money(form.premiumAmount)}${monthly != null ? ` (${money(monthly)} a month × 12)` : ''}`;
 
 type Launch = { kind: InsurancePolicyKind; entityId?: string | null; sourceExecutionId?: string | null };
 
@@ -202,7 +241,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
   });
   const review = (title: string, tone: 'DEFAULT' | 'CAUTION', body: string) => [{ type: 'SUMMARY' as const, id: 'insurance-policy-review', title, body, tone, actions: [] }];
   const invalid = (parsed: { reason: 'INVALID' | 'DATE_ORDER' }) => unavailable(parsed.reason === 'DATE_ORDER' ? 'INSURANCE_POLICY_DATE_ORDER' : 'INSURANCE_POLICY_INVALID', 'Check the policy',
-    parsed.reason === 'DATE_ORDER' ? 'The policy must expire after it starts. Nothing has changed.' : 'Enter the company, a policy number, an annual premium above zero and valid dates. Nothing has changed.');
+    parsed.reason === 'DATE_ORDER' ? 'The policy must expire after it starts. Nothing has changed.' : 'Enter the company, a policy number, a premium above zero and valid dates. Nothing has changed.');
 
   if (launch.kind === 'ADD') {
     const ownsHome = await prisma.property.findFirst({ where: { id: propertyId, homeownerProfileId: profileId }, select: { id: true } });
@@ -228,7 +267,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
       parameters: { insurancePolicy: { kind: 'ADD', input: form }, insurancePolicyContextVersion: contextVersion, ...launchParameters, ...base },
       blocks: review(`Review the ${form.carrierName} policy`, 'DEFAULT', 'Nothing has changed yet.'),
       confirmation: confirmation(`add-${sha(`${form.carrierName}:${form.policyNumber}:${form.startDate}`).slice(0, 12)}`, `Add the ${form.carrierName} policy?`, 'This records the policy under your homeowner profile and refreshes coverage analysis. The values are saved as confirmed policy facts.', 'Add policy',
-        [{ label: 'Insurance company', value: form.carrierName }, { label: 'Policy number', value: maskedPolicyNumber(form.policyNumber) }, { label: 'Coverage type', value: form.coverageType }, { label: 'Annual premium', value: money(form.premiumAmount) }, ...(form.deductible != null ? [{ label: 'Deductible', value: money(form.deductible) }] : []), { label: 'Starts', value: humanDate(new Date(`${form.startDate}T00:00:00.000Z`)) ?? form.startDate }, { label: 'Expires', value: humanDate(new Date(`${form.expiryDate}T00:00:00.000Z`)) ?? form.expiryDate }]),
+        [{ label: 'Insurance company', value: form.carrierName }, { label: 'Policy number', value: maskedPolicyNumber(form.policyNumber) }, { label: 'Coverage type', value: form.coverageType }, { label: 'Annual premium', value: annual(form, parsed.monthlyPremium) }, ...(deductibleWords(form) ? [{ label: 'Deductible', value: deductibleWords(form)! }] : []), ...insurancePolicyTermLines(form).map(({ label, value }) => ({ label, value })), { label: 'Starts', value: humanDate(new Date(`${form.startDate}T00:00:00.000Z`)) ?? form.startDate }, { label: 'Expires', value: humanDate(new Date(`${form.expiryDate}T00:00:00.000Z`)) ?? form.expiryDate }]),
       captureRequests: [formCapture('ADD', contextVersion, form)], suggestions: [],
     };
   }
@@ -265,17 +304,22 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
   if (!parsed.success) return invalid(parsed);
   const changes = insurancePolicyChanges(current, parsed.data);
   if (!changes.length) return unavailable('INSURANCE_POLICY_NO_CHANGE', 'Nothing to change', 'The details match what is already recorded. Nothing has changed.');
-  const patch = Object.fromEntries(changes.map((change) => [change.field, parsed.data[change.field]]));
+  const patch: Record<string, unknown> = Object.fromEntries(changes.map((change) => [change.field, parsed.data[change.field]]));
+  // The dollars and the percentage are one answer.
+  if ('deductible' in patch) patch.deductiblePercent = parsed.data.deductiblePercent ?? null;
+  const shown = changes.map((change) => (change.field === 'premiumAmount' ? { ...change, after: annual(parsed.data, parsed.monthlyPremium) } : change));
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'INSURANCE_POLICY_EDIT_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { insurancePolicy: { kind: 'EDIT', policyId: row.id, patch }, insurancePolicyContextVersion: contextVersion, ...launchParameters, ...base },
     blocks: review(`Review changes to the ${row.carrierName} policy`, 'DEFAULT', 'Nothing has changed yet.'),
     confirmation: confirmation(`edit-${row.id}`, `Save ${changes.length === 1 ? '1 change' : `${changes.length} changes`} to the ${row.carrierName} policy?`,
-      'This updates the policy record and refreshes coverage analysis. It does not change the verified policy terms a document review confirmed.', 'Save changes',
-      [{ label: 'Policy', value: row.carrierName }, ...changes.map((change) => ({ label: change.label, value: `${change.before} → ${change.after}` }))]),
+      'This updates the policy record and the terms a coverage review and a comparison use.', 'Save changes',
+      [{ label: 'Policy', value: row.carrierName }, ...shown.map((change) => ({ label: change.label, value: `${change.before} → ${change.after}` }))]),
     captureRequests: [formCapture('EDIT', contextVersion, parsed.data)], suggestions: [],
   };
 }
+
+const toCents = (value: unknown) => (typeof value === 'number' ? Math.round(value * 100) : null);
 
 export async function confirmInsurancePolicy(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult | null> {
   const { execution, userId, parameters, access } = ctx;
@@ -291,7 +335,7 @@ export async function confirmInsurancePolicy(ctx: ConfirmCapabilityContext): Pro
     if (!parsed.success) throw stale('The policy to add is invalid.');
     const form = parsed.data;
     try {
-      const created = await HomeManagementService.createInsurancePolicy(profileId, { propertyId, carrierName: form.carrierName, policyNumber: form.policyNumber, coverageType: form.coverageType, premiumAmount: form.premiumAmount, deductibleCents: form.deductible != null ? Math.round(form.deductible * 100) : null, startDate: new Date(`${form.startDate}T12:00:00.000Z`), expiryDate: new Date(`${form.expiryDate}T12:00:00.000Z`) }, userId);
+      const created = await HomeManagementService.createInsurancePolicy(profileId, { propertyId, carrierName: form.carrierName, policyNumber: form.policyNumber, coverageType: form.coverageType, premiumAmount: form.premiumAmount, deductibleCents: toCents(form.deductible), personalPropertyLimitCents: toCents(form.personalPropertyLimit), startDate: new Date(`${form.startDate}T12:00:00.000Z`), expiryDate: new Date(`${form.expiryDate}T12:00:00.000Z`) }, userId, insurancePolicyTermFacts(form));
       artifactId = created.id;
     } catch (error) {
       if (error instanceof Error && /does not belong to this homeowner/.test(error.message)) throw stale('Only the profile that owns this home record can add a policy.', 'ASK_CONTEXT_VERSION_CONFLICT');
@@ -310,10 +354,14 @@ export async function confirmInsurancePolicy(ctx: ConfirmCapabilityContext): Pro
       const patch: Record<string, unknown> = {};
       for (const key of ['carrierName', 'policyNumber', 'coverageType', 'premiumAmount'] as const) if (stored.patch && key in stored.patch) patch[key] = stored.patch[key];
       for (const key of ['startDate', 'expiryDate'] as const) if (stored.patch && typeof stored.patch[key] === 'string') patch[key] = new Date(`${stored.patch[key]}T12:00:00.000Z`);
-      if (stored.patch && 'deductible' in stored.patch) patch.deductibleCents = typeof stored.patch.deductible === 'number' ? Math.round(stored.patch.deductible * 100) : null;
+      if (stored.patch && 'deductible' in stored.patch) patch.deductibleCents = toCents(stored.patch.deductible);
+      if (stored.patch && 'personalPropertyLimit' in stored.patch) patch.personalPropertyLimitCents = toCents(stored.patch.personalPropertyLimit);
       const merged = { ...formOf(row), ...Object.fromEntries(Object.entries(stored.patch ?? {})) } as InsurancePolicyForm;
-      if (!parseInsurancePolicyAnswer(merged).success) throw Object.assign(new Error('The policy must expire after it starts and keep a premium above zero.'), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
-      await HomeManagementService.updateInsurancePolicy(row.id, profileId, patch as never);
+      const checked = parseInsurancePolicyAnswer(merged);
+      if (!checked.success) throw Object.assign(new Error('The policy must expire after it starts and keep a premium above zero.'), { code: 'ASK_INVALID_CONFIRMATION_EDIT' });
+      await HomeManagementService.updateInsurancePolicy(row.id, profileId, patch as never, { confirmedByUserId: userId, changed: changedPolicyTermFacts(formOf(row), checked.data), all: insurancePolicyTermFacts(checked.data) });
+      // The policy is saved by now; a comparison that could not follow must not say otherwise.
+      await refreshOpenComparisonsForPolicy(row.id).catch((error) => logger.warn({ err: error, policyId: row.id }, '[ask-insurance-policy] open comparisons were not refreshed'));
       title = 'Policy updated'; description = `The ${merged.carrierName} policy was updated. Your coverage results will update too.`; reasonCode = 'INSURANCE_POLICY_UPDATED';
     } else throw stale('The change to make is invalid.');
   }

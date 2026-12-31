@@ -626,6 +626,7 @@ const addEnvelope = (launchContext) => ({ userId: 'u1', propertyId: 'p1', messag
 const declaredAdd = { surface: 'ASK_WORKSPACE', operationId: 'CAPTURE_WARRANTY_CONFIRM', sourceExecutionId: 'source-summary-1' };
 
 test('Record warranty: the declared action returns the empty capture form, reusing the edit-before-confirm key and carrying the source list', async () => {
+  models.inventoryItem = { findMany: async () => [] };
   const result = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', addEnvelope(declaredAdd));
   assert.equal(result.status, 'NEEDS_CONTEXT');
   assert.equal(result.reasonCode, 'WARRANTY_ADD_INPUT_REQUIRED');
@@ -636,17 +637,17 @@ test('Record warranty: the declared action returns the empty capture form, reusi
   assert.equal(request.requirementId, 'capture-warranty-edit');
   assert.equal(request.classification, 'WORKFLOW_INPUT', 'the submit button must say "Continue to review", not "Save"');
   assert.equal(request.expectedContextVersion, result.contextVersion, 'the submit branch compares the execution context version to the request');
-  assert.deepEqual(request.inputSchema.fields.map((field) => field.key), ['providerName', 'category', 'policyNumber', 'coverageDetails', 'startDate', 'expiryDate', 'cost']);
-  assert.ok(request.currentAnswer && Object.entries(request.currentAnswer).every(([key, value]) => value === null || (key === 'category' && value === 'HOME_WARRANTY_PLAN')), 'only the fixed whole-home plan type is pre-filled');
+  assert.deepEqual(request.inputSchema.fields.map((field) => field.key), ['providerName', 'policyNumber', 'coverageDetails', 'startDate', 'expiryDate', 'cost']);
+  assert.ok(request.currentAnswer && Object.values(request.currentAnswer).every((value) => value === null), 'nothing is pre-filled');
   const kind = (key) => request.inputSchema.fields.find((field) => field.key === key).inputSchema;
   assert.equal(kind('coverageDetails').type, 'LONG_TEXT', 'a multiline coverage-details box');
   assert.deepEqual([kind('startDate').type, kind('startDate').allowedPrecisions, kind('startDate').allowFuture], ['APPROXIMATE_DATE', ['EXACT_DATE'], true], 'a native exact-day date input');
   assert.deepEqual([kind('cost').type, kind('cost').currency], ['MONEY', 'USD'], 'a $-prefixed USD amount');
-  assert.ok(kind('category').options.every((option) => option.label !== option.value || option.value === 'HVAC'), 'friendly coverage labels, not raw enum values');
   assert.equal(calls.captureWarranty.length, 0, 'proposing writes nothing');
 });
 
 test('Record warranty: a refresh or a message that is not an add keeps the not-routable boundary; the typed add itself opens the form (FRD 1.605)', async () => {
+  models.inventoryItem = { findMany: async () => [] };
   const refreshed = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', addEnvelope({ surface: 'ASK_REFRESH', sourceExecutionId: 'exec-1' }));
   assert.equal(refreshed.reasonCode, 'ASK_CAPTURE_NOT_DIRECTLY_ROUTABLE');
   assert.equal(refreshed.captureRequests, undefined);
@@ -654,7 +655,7 @@ test('Record warranty: a refresh or a message that is not an add keeps the not-r
   for (const launchContext of [{ surface: 'ASK_WORKSPACE', operationId: 'PROPERTY_SUMMARY' }, undefined]) {
     const result = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', addEnvelope(launchContext));
     assert.equal(result.reasonCode, 'WARRANTY_ADD_INPUT_REQUIRED', JSON.stringify(launchContext));
-    assert.equal(result.captureRequests[0].title, 'Record home warranty plan');
+    assert.equal(result.captureRequests[0].title, 'Add your home warranty plan');
   }
   const typed = await capabilityInvoke('CAPTURE_WARRANTY_CONFIRM', { ...addEnvelope(declaredAdd), message: 'I bought a warranty from Acme' });
   assert.equal(typed.reasonCode, 'ASK_CAPTURE_NOT_DIRECTLY_ROUTABLE');

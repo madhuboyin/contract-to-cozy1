@@ -35,7 +35,7 @@ import { inventoryAddItemAction, inventoryShowAllAction } from './inventoryAskAc
 import { warrantyContextVersion } from '../suggestedActions/domainVersions';
 import { staleSuggestedActionResult } from '../suggestedActions/staleSuggestedActionResult';
 import { isWarrantyAddRequest, matchItemsForWarranty, warrantyAddItemPhrase, warrantyAddSeedFromMessage } from '../support/warrantyAdd';
-import { EVENT_ADD_MESSAGE, EVIDENCE_ATTACH_TARGET_TYPES, type EvidenceAttachTargetType, eventAddResult, evidenceAttachResult, WARRANTY_ADD_MESSAGE, warrantyAddResult } from '../handlers/homeRecordWrites.handler';
+import { EVENT_ADD_MESSAGE, EVIDENCE_ATTACH_TARGET_TYPES, type EvidenceAttachTargetType, eventAddResult, evidenceAttachResult, WARRANTY_ADD_MESSAGE, WARRANTY_HOME_PLAN_MESSAGE, warrantyAddResult } from '../handlers/homeRecordWrites.handler';
 import { hvacDecisionStartResult } from '../handlers/hvacDecision.handler';
 import { extractMaintenanceCompletionInput, maintenanceCompletionMatch, maintenanceMonitorSubject, maintenanceTaskCompleteResult, maintenanceTaskUpdateResult, maintenanceTaskVersion, maintenanceWorkflowVersion } from '../handlers/maintenance.handler';
 import * as decisionPreferenceService from '../../decisionPlatform/decisionPreferenceService';
@@ -1367,24 +1367,24 @@ registerCapabilityHandler('capture.warranty.confirm', async (envelope) => {
 });
 
 /**
- * A typed warranty add. With no item named, it opens the whole-home plan form, as the warranty list's own add action does (FRD §13 ruling 5: an item's
- * warranty is recorded for that item). With an item named, it opens that item's form when exactly one recorded item matches, asks which when several
+ * A typed warranty add. With nothing named it asks what the warranty covers, as the warranty list's own add action does; a named home plan opens that form
+ * (FRD §13 ruling 5: an item's warranty is recorded for that item). With an item named, it opens that item's form when exactly one recorded item matches, asks which when several
  * do, and says so when none does. Only stated values are pre-filled.
  */
 export async function typedWarrantyAddResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const seed = warrantyAddSeedFromMessage(message);
   const { homePlan, ...values } = seed;
   const phrase = homePlan ? null : warrantyAddItemPhrase(message);
-  if (!phrase) return warrantyAddResult(userId, propertyId, null, null, values);
+  if (!phrase) return warrantyAddResult(userId, propertyId, null, null, values, Boolean(homePlan));
   const access = await ensurePropertyAccess(userId, propertyId);
-  if (access.role === HouseholdRole.VIEWER) return warrantyAddResult(userId, propertyId, null, null, values);
+  if (access.role === HouseholdRole.VIEWER) return warrantyAddResult(userId, propertyId, null, null, values, true);
   const items = await prisma.inventoryItem.findMany({ where: { propertyId }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 500 });
   const matches = matchItemsForWarranty(phrase, items);
   if (matches.length === 1) return warrantyAddResult(userId, propertyId, null, matches[0].id, values);
   // Prod re-run 2026-12-15: CAPTURE_WARRANTY_CONFIRM has no Skill, so executeOperation never stamps the household role, and the answer check drops any
   // action whose id reads as a write ("add-…", "record-…") when the role is unknown. Viewers never reach this branch (refused above), so the offer to
   // switch to the whole-home plan form uses a neutral id.
-  const addPlan = { id: 'warranty-home-plan-instead', label: 'Record home warranty plan', interactionType: 'START_WORKFLOW' as const, message: WARRANTY_ADD_MESSAGE, operationId: 'CAPTURE_WARRANTY_CONFIRM', style: 'SECONDARY' as const };
+  const addPlan = { id: 'warranty-home-plan-instead', label: 'Add a home warranty plan', interactionType: 'START_WORKFLOW' as const, message: WARRANTY_HOME_PLAN_MESSAGE, operationId: 'CAPTURE_WARRANTY_CONFIRM', style: 'SECONDARY' as const };
   if (matches.length === 0) {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'WARRANTY_ADD_ITEM_NOT_FOUND',

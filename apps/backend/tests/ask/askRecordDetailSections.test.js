@@ -227,14 +227,14 @@ test('incident and claim ids carry their kind; an incident states that no Ask co
 
 // ---- coverage and financing ----
 
-test('a coverage policy never prints its number, premium or deductible, and no Ask command edits it', async () => {
+test('a coverage policy never prints its number, premium or deductible, and says where Ask edits it', async () => {
   const restore = stub(prisma, 'insurancePolicy', { findFirst: async () => ({ id: 'ip1', propertyId: 'p1', carrierName: 'Acme', policyNumber: 'POL-SECRET', coverageType: 'Homeowner', premiumAmount: '1800', deductibleAmount: '2500', deductibleCents: null, isVerified: true, lastVerifiedAt: day(-4), startDate: day(-100), expiryDate: day(200), createdAt: day(-100), updatedAt: day(-4) }) });
   try {
     const detail = await read('coverage', 'VIEWER', 'ip1');
     const text = JSON.stringify(detail);
     assert.ok(!text.includes('POL-SECRET') && !text.includes('1800') && !text.includes('2500'));
     assert.equal(detail.provenance.verification.state, 'AVAILABLE');
-    assert.deepEqual([detail.corrections[0].operationId, detail.corrections[0].state], [null, 'UNAVAILABLE']);
+    assert.deepEqual([detail.corrections[0].operationId, detail.corrections[0].state], ['COVERAGE_COMMAND', 'UNAVAILABLE']);
   } finally { restore(); }
 });
 

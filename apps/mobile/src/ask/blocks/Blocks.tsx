@@ -24,7 +24,7 @@ import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter 
 import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
 import { useQuery } from '@tanstack/react-query';
-import { EVENT_FILE_MESSAGE, EventFile } from '../EventFile';
+import { EVENT_FILE_MESSAGE, EventFile, WARRANTY_FILE_MESSAGE } from '../EventFile';
 import { asOfNow, kindsOf, narrowed as narrowedEvents, TIMELINE_FIND_FROM, TIMELINE_SHOWN, yearsOf, type TimelineItem } from '../timeline';
 import { morningOf, offersCommand, reminderAt, reminderChoices, reminderWords, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
@@ -344,7 +344,12 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
   // With nothing recorded there is nothing to review yet: adding it leads.
   const add = item.entityType === 'OWNERSHIP_COST_CATEGORY' && item.status === 'MISSING' ? actions.find(a => a.id === 'ownership-cost-expense-add') : undefined;
   const leads = (a: (typeof actions)[number]) => (add ? a === add : a.style === 'PRIMARY' && !children);
-  const ordered = [...actions.filter(leads), ...actions.filter(a => !leads(a))];
+  const mayDelete = (a: (typeof actions)[number]) => REMOVES.test(a.label) && !leads(a);
+  const ordered = [...actions.filter(leads), ...actions.filter(a => !leads(a) && !mayDelete(a))];
+  // Apart from the rest and last, so it is never the neighbor of Edit.
+  const removals = actions.filter(mayDelete);
+  // Someone who may edit the warranty may file its paperwork.
+  const files = item.entityType === 'WARRANTY' && home && own.some(a => a.operationId === 'WARRANTY_UPDATE');
   // More than three full-width buttons is a wall of them: the main one leads and the rest share lines.
   const few = ordered.length <= 3;
   const button = (compact: boolean) => (action: (typeof ordered)[number]) => (
@@ -357,6 +362,13 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
     <View style={styles.sheetActions}>
       {ordered.slice(0, few ? undefined : 1).map(button(false))}
       {few ? null : <View style={styles.rowActions}>{ordered.slice(1).map(button(true))}</View>}
+      {files ? (
+        <EventFile propertyId={home} theme={theme} label="Attach a document" disabled={!!props.busy || props.pendingUnsupported}
+          onUploaded={documentId => sheet.close(() => props.onAsk({ message: WARRANTY_FILE_MESSAGE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'CAPTURE_EVIDENCE_CONFIRM', entityType: 'WARRANTY', entityId: item.id, documentId } }))} />
+      ) : null}
+      {removals.length ? <View style={[styles.removal, { borderColor: theme.border }]}>
+        {removals.map(action => <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} quiet busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />)}
+      </View> : null}
     </View>
   );
   return (
@@ -370,7 +382,7 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
         {card?.about.length ? <Text style={[styles.small, { color: theme.muted }]}>{card.about.join(' · ')}</Text> : null}
         {state?.kind === 'loading' ? null : <Details item={item} near={card ? [...(near ?? []), ...rowDetails(item, near).filter(line => saidByCard(card, line))] : near} />}
       </View> : children ? null : <Details item={item} near={near} />}
-      {state?.kind === 'absent' && !ordered.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
+      {state?.kind === 'absent' && !actions.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
       {forCover ? buttons : null}
       {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} coverFirst={forCover} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
       {children}
@@ -2222,6 +2234,7 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   sheetTitle: { ...HEADING, flex: 1, fontSize: 21, lineHeight: 28 },
   sheetActions: { gap: 8 },
+  removal: { gap: 8, marginTop: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   tight: { gap: 2 },
   back: { alignSelf: 'flex-start', minHeight: 44 },
   sheetArt: { width: 84, borderRadius: 18, overflow: 'hidden' },

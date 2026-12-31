@@ -8,7 +8,7 @@ import { prisma } from '../../../lib/prisma';
 import { type AskCaptureRequest, type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
-import { eventAddCaptureRequest, USER_ADD_ORIGIN, warrantyAddCaptureRequest } from '../conversationalUnderstanding/conversationalCapture';
+import { eventAddCaptureRequest, USER_ADD_ORIGIN, warrantyAddCaptureRequest, warrantyTargetCaptureRequest } from '../conversationalUnderstanding/conversationalCapture';
 import { HomeEventsService } from '../../homeEvents.service';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { HouseholdService } from '../../household.service';
@@ -547,7 +547,7 @@ export function warrantyUpdateCaptureRequest(row: WarrantyEditorRow, entered?: R
 // Phase 3 add slice: start a user-initiated warranty add. Returns the empty form; submitting it resumes through
 // the existing CAPTURE_WARRANTY_EDIT path (validation, ISO date normalisation, confirmation card) and confirming
 // writes through the existing confirmCaptureWarranty / captureWarranty writer.
-export async function warrantyAddResult(userId: string, propertyId: string, sourceExecutionId: string | null, itemId: string | null = null, seed?: { providerName?: string; startDate?: string; expiryDate?: string }): Promise<AskOperationResult> {
+export async function warrantyAddResult(userId: string, propertyId: string, sourceExecutionId: string | null, itemId: string | null = null, seed?: { providerName?: string; startDate?: string; expiryDate?: string }, homePlan = false): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) {
     return {
@@ -565,11 +565,25 @@ export async function warrantyAddResult(userId: string, propertyId: string, sour
       suggestions: [],
     };
   }
+  if (!item && !homePlan) {
+    const items = await prisma.inventoryItem.findMany({ where: { propertyId, ...visibleInventoryItemWhere() }, select: { id: true, name: true, room: { select: { name: true } } }, orderBy: { name: 'asc' }, take: 300 });
+    // With nothing recorded a home plan is all there is to choose.
+    if (items.length) {
+      const targetVersion = createHash('sha256').update(`warranty-add-target:${propertyId}`).digest('hex');
+      return {
+        status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_ADD_TARGET_REQUIRED', contextVersion: targetVersion,
+        parameters: { captureOrigin: USER_ADD_ORIGIN, sourceExecutionId, warrantyTargetPending: true, warrantySeed: seed ?? {} },
+        blocks: [{ type: 'SUMMARY', id: 'warranty-add-target', title: 'Add a warranty', body: 'Say what it covers first. Nothing is saved until you review it.', tone: 'DEFAULT', actions: [] }],
+        captureRequests: [warrantyTargetCaptureRequest(targetVersion, items)],
+        suggestions: [],
+      };
+    }
+  }
   const contextVersion = createHash('sha256').update(`warranty-add:${propertyId}:${item?.id ?? 'PROPERTY'}`).digest('hex');
   return {
     status: 'NEEDS_CONTEXT', reasonCode: 'WARRANTY_ADD_INPUT_REQUIRED', contextVersion,
     parameters: { captureOrigin: USER_ADD_ORIGIN, sourceExecutionId, ...(item ? { inventoryItemId: item.id, inventoryItemName: item.name } : {}) },
-    blocks: [{ type: 'SUMMARY', id: 'warranty-add-input', title: item ? `Record warranty for ${item.name}` : 'Record home warranty plan', body: 'Nothing has been saved yet. Enter the details, then review them before the warranty is added.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'warranty-add-input', title: item ? `Record warranty for ${item.name}` : 'Add your home warranty plan', body: 'Nothing has been saved yet. Enter the details, then review them before the warranty is added.', tone: 'DEFAULT', actions: [] }],
     captureRequests: [warrantyAddCaptureRequest(contextVersion, item ? { itemId: item.id, itemName: item.name, itemCategory: item.category, brand: item.brand, room: item.room } : undefined, seed)],
     suggestions: [],
   };
@@ -1066,6 +1080,8 @@ export const EVENT_ADD_MESSAGE = 'Add an event to my home timeline.';
 // merely names it) keeps the original not-directly-routable boundary, so a pending candidate is never replaced
 // by an empty form.
 export const WARRANTY_ADD_MESSAGE = 'Record a warranty in my home record.';
+/** Names the whole home, so it opens that form with no question first. */
+export const WARRANTY_HOME_PLAN_MESSAGE = 'Record a home warranty plan.';
 
 // ── Add a room (user-initiated) ──────────────────────────────────────────────────────────────────────────
 // A room is added inline only from the declared "Add a room" action. The form asks for a type, a REQUIRED name (the

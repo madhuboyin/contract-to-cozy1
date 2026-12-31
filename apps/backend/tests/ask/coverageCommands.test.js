@@ -115,6 +115,23 @@ test('a service access failure is never turned into an owner-only answer', async
   } finally { reviewService.findCurrentCoverageReview = saved; }
 });
 
+const BASELINE = { id: 'term-1', updatedAt: new Date('2026-09-01'), termEnd: new Date('2027-01-01T00:00:00.000Z'), carrierName: 'Acme', policyNumber: 'HO-99814321', policyForm: 'Homeowner', annualPremium: 1800, deductible: 8000, deductiblePercent: '2%', dwellingLimit: 400000, personalPropertyLimit: null, liabilityLimit: 300000 };
+let baseline = BASELINE;
+comparisonService.currentCoverageBaseline = async () => baseline;
+
+test('starting a comparison shows the policy quotes are lined up against, and asks for one when there is none', async () => {
+  const restoreRole = withRole('CONTRIBUTOR'); const restore = withData();
+  try {
+    const review = await invoke(M.START, launchFor('START', 'prop-1'));
+    assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['Acme, ending 4321', 'Homeowner', '$1,800.00', '2% of the dwelling limit ($8,000.00)', '$400,000.00', 'Not recorded', '$300,000.00', 'Jan 1, 2027']);
+    assert.match(review.confirmation.description, /isn’t recorded can’t be compared/);
+    baseline = null;
+    const none = await invoke(M.START, launchFor('START', 'prop-1'));
+    assert.equal(none.reasonCode, 'COVERAGE_BASELINE_REQUIRED');
+    assert.deepEqual(none.blocks[0].actions.map((a) => a.id), ['insurance-policies-show']);
+  } finally { baseline = BASELINE; restore(); restoreRole(); }
+});
+
 test('every coverage step follows the household floors, never the primary account: contributor steps work for a non-primary member, the final decision is an owner’s', async () => {
   for (const primary of [false, true]) {
     const restoreRole = withRole('CONTRIBUTOR'); const restore = withData({ primary });

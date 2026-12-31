@@ -131,7 +131,7 @@ register(['COVERAGE_COMMAND', 'INVENTORY_ITEM_RECORD_LINK'], {
   equivalentControls: ['CAPABILITY_GUARD', 'CONFIRMATION', 'DECLARED_ACTION_ALLOWLIST'],
 });
 
-// The warranty capture also has a user-started add: the list's "Record home warranty plan" and an item's "Record warranty" actions, and (FRD 1.605) the
+// The warranty capture also has a user-started add: the list's "Add warranty" and an item's "Record warranty" actions, and (FRD 1.605) the
 // typed request they stand for. Every path opens the same form, then a review the person confirms.
 register(['CAPTURE_WARRANTY_CONFIRM'], {
   classification: 'INTERNAL_CAPTURE',

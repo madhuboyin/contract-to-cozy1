@@ -1,5 +1,5 @@
 // Typed warranty add (FRD 1.605). "Record a warranty in my home record", "Add a warranty for my dishwasher", "Add my Acme home warranty plan expiring
-// December 31, 2027" start the same add form the "Record home warranty plan" and item "Record warranty" actions open (CAPTURE_WARRANTY_CONFIRM). Nothing is
+// December 31, 2027" start the same add form the "Add warranty" and item "Record warranty" actions open (CAPTURE_WARRANTY_CONFIRM). Nothing is
 // saved before the review is confirmed. A claim, a reminder, a change to a recorded warranty, or a warranty document to link ("Add the warranty card to my
 // dishwasher", INVENTORY_ITEM_RECORD_LINK) is not an add: those keep their own commands.
 import { isoDate } from './insurancePolicyCommand';
