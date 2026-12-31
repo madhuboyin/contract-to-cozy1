@@ -185,8 +185,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                   onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 {answer.captures.map(form => (
-                  // A refreshed record (new context version, or problems from the last save) starts the form from the server's values.
-                  <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}`}
+                  // A refreshed record (new context version, or problems from the last save) or a new review starts the form from the server's values.
+                  <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}:${answer.confirmation ? answer.confirmation.expiresAt : ''}`}
                     form={form} work={work} sheet={answer.confirmation ? 'beside' : arrived && turn.id === latestAnswerId ? 'open' : 'closed'}
                     onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                     onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />

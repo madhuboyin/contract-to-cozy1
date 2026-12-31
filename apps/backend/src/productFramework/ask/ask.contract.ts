@@ -489,13 +489,16 @@ const MonitorBlockSchema = z.object({
   actions: z.array(AskActionSchema).max(3),
 });
 
+/** The most lines a review and its receipt may hold. A review that is refused for its length hides everything the person typed, so this is well above the longest form. */
+export const ASK_REVIEW_ROWS_MAX = 60;
+
 const WorkflowProgressBlockSchema = z.object({
   type: z.literal('WORKFLOW_PROGRESS'),
   id: z.string(),
   title: z.string(),
   status: z.enum(['PENDING', 'COMPLETED', 'CANCELLED', 'EXPIRED']),
   description: z.string(),
-  details: z.array(z.object({ label: z.string(), value: z.string() })).max(12),
+  details: z.array(z.object({ label: z.string(), value: z.string() })).max(ASK_REVIEW_ROWS_MAX),
   actions: z.array(AskActionSchema).max(3),
 });
 
@@ -1321,7 +1324,7 @@ export const AskConfirmationSchema = z.object({
   version: z.number().int().positive(),
   title: z.string(),
   description: z.string(),
-  fields: z.array(z.object({ label: z.string(), value: z.string() })).max(12),
+  fields: z.array(z.object({ label: z.string(), value: z.string() })).max(ASK_REVIEW_ROWS_MAX),
   editableFields: z.array(AskConfirmationEditableFieldSchema).max(3).default([]),
   confirmLabel: z.string(),
   consentText: z.string(),

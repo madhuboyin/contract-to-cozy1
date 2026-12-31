@@ -112,7 +112,7 @@ test('areaEffectiveSkip unions the user skips and the server exclusions; the per
   assert.deepEqual(areaEffectiveSkip(new Set(['a']), new Set(['b', 'a'])).sort(), ['a', 'b']);
   assert.deepEqual(areaEffectiveSkip(new Set(), new Set()), []);
   const state = areaCaptureStateFrom({ areaScope: 'SAFETY', skipFactKeys: ['safety.hasSecuritySystem'], excludedFactKeys: ['safety.hasFireExtinguisher'], sourceExecutionId: null });
-  assert.deepEqual(state, { scope: 'SAFETY', skipFactKeys: ['safety.hasSecuritySystem'], excludedFactKeys: ['safety.hasFireExtinguisher'], sourceExecutionId: null });
+  assert.deepEqual(state, { scope: 'SAFETY', skipFactKeys: ['safety.hasSecuritySystem'], excludedFactKeys: ['safety.hasFireExtinguisher'], sourceExecutionId: null, batch: [], laterFactKeys: [] });
   const legacy = areaCaptureStateFrom({ areaScope: 'SAFETY', skipFactKeys: [], sourceExecutionId: 'e1' });
   assert.deepEqual(legacy.excludedFactKeys, [], 'a legacy execution has no exclusions and behaves as before');
 });

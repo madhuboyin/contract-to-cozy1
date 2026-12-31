@@ -2482,6 +2482,7 @@ type Shape300 = {
 type Shape301 = {
   "type": "SHORT_TEXT";
   "maxLength": number;
+  "suggestions"?: undefined | Array<string>;
 };
 type Shape302 = {
   "type": "TIME";

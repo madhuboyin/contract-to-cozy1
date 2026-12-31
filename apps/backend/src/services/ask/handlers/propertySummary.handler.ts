@@ -18,7 +18,8 @@ import { normalizeAnswers } from '../../../modules/propertyContext/application/c
 import { getPropertyContext } from '../../../modules/propertyContext/application/getPropertyContext';
 import { getPropertyRecordOverview } from '../../propertyRecordOverview.service';
 import { humanDate } from '../askFormatting';
-import { answerableUnmetFacts, AREA_CAPTURE_MESSAGES, areaCaptureProgress, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
+import { areaFormFields, areaOf, areaSensitivity, areaValueDisplay, readAreaAnswers, type AreaRequirement } from '../support/areaForm';
+import { answerableUnmetFacts, areaFormTitle, AREA_CAPTURE_MESSAGES, areaCaptureProgress, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
 import { ROOM_ADD_MESSAGE, roomRenameItemActions } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_ADD_MESSAGE } from '../handlers/inventory.handler';
 import { INVENTORY_ADD_ROLE_NOTE, inventoryAddItemToRoomRowAction } from '../handlers/inventoryAskActions';
@@ -523,11 +524,12 @@ const AreaCaptureStateSchema = z.object({
   excludedFactKeys: z.array(z.string().max(120)).max(AREA_CAPTURE_MAX_SKIPPED).default([]),
   sourceExecutionId: z.string().nullable().default(null),
   batch: z.array(AreaBatchEntrySchema).max(30).optional(),
+  areaCapture: z.object({ later: z.array(z.string().max(120)).max(AREA_CAPTURE_MAX_SKIPPED).default([]) }).optional().catch(undefined),
 });
 
-export function areaCaptureStateFrom(parametersJson: unknown): { scope: PropertyAreaCaptureScope; skipFactKeys: string[]; excludedFactKeys: string[]; sourceExecutionId: string | null; batch: z.infer<typeof AreaBatchEntrySchema>[] } | null {
+export function areaCaptureStateFrom(parametersJson: unknown): { scope: PropertyAreaCaptureScope; skipFactKeys: string[]; excludedFactKeys: string[]; sourceExecutionId: string | null; batch: z.infer<typeof AreaBatchEntrySchema>[]; laterFactKeys: string[] } | null {
   const parsed = AreaCaptureStateSchema.safeParse(parametersJson);
-  return parsed.success ? { scope: parsed.data.areaScope, skipFactKeys: parsed.data.skipFactKeys, excludedFactKeys: parsed.data.excludedFactKeys, sourceExecutionId: parsed.data.sourceExecutionId, batch: parsed.data.batch ?? [] } : null;
+  return parsed.success ? { scope: parsed.data.areaScope, skipFactKeys: parsed.data.skipFactKeys, excludedFactKeys: parsed.data.excludedFactKeys, sourceExecutionId: parsed.data.sourceExecutionId, batch: parsed.data.batch ?? [], laterFactKeys: parsed.data.areaCapture?.later ?? [] } : null;
 }
 
 /** The facts the question-choosing evaluator must leave out: the user's skips plus the server-owned exclusions. Every site that reproduces the question must use this. */
@@ -552,25 +554,16 @@ const BatchAreaCaptureAnswerSchema = z.object({
     slot: z.string().regex(/^c\d+$/), requirementId: z.string().min(1).max(100), captureKey: z.string().min(1).max(100),
     answer: z.record(z.string(), z.unknown()), factKeys: z.array(z.string().min(1).max(120)).min(1).max(20),
   }).strict()).min(1).max(30),
+  // Facts the form offered and the homeowner did not answer: stepped over when the reviewed answers are written.
+  unanswered: z.array(z.string().max(120)).max(AREA_CAPTURE_MAX_SKIPPED).default([]),
+  // The blanks and "not sure" answers that are not asked again straight after saving.
+  later: z.array(z.string().max(120)).max(AREA_CAPTURE_MAX_SKIPPED).default([]),
 }).strict();
 
 export const AreaCaptureAnswerSchema = z.union([SingleAreaCaptureAnswerSchema, BatchAreaCaptureAnswerSchema]);
 
 export function areaCaptureError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
-}
-
-function areaValueDisplay(schema: { type: string; [key: string]: unknown }, value: unknown): string {
-  if (value === null || value === undefined || value === 'UNKNOWN') return 'Not sure';
-  if (schema.type === 'BOOLEAN') return value === true ? String(schema.trueLabel ?? 'Yes') : String(schema.falseLabel ?? 'No');
-  const options = Array.isArray(schema.options) ? schema.options as Array<{ label: string; value: string }> : [];
-  if (schema.type === 'SINGLE_SELECT') return options.find((option) => option.value === value)?.label ?? String(value);
-  if (schema.type === 'MULTI_SELECT') {
-    const values = Array.isArray(value) ? value : [];
-    return values.length ? values.map((entry) => options.find((option) => option.value === entry)?.label ?? String(entry)).join(', ') : 'None';
-  }
-  if ((schema.type === 'INTEGER' || schema.type === 'DECIMAL') && typeof schema.unit === 'string' && schema.unit) return `${value} ${schema.unit}`;
-  return String(value);
 }
 
 async function areaBatchRequirements(propertyId: string, userId: string, scope: PropertyAreaCaptureScope, skip: Set<string>, excluded: ReadonlySet<string>) {
@@ -594,36 +587,27 @@ async function areaBatchRequirements(propertyId: string, userId: string, scope: 
   return { requirements, contextVersion };
 }
 
-function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: Awaited<ReturnType<typeof areaBatchRequirements>>['requirements'], contextVersion: string): AskCaptureRequest {
-  const entries = requirements.map((requirement, index) => ({ slot: `c${index}`, requirement }));
-  const fields = entries.flatMap(({ slot, requirement }) => {
-    const definition = getCaptureDefinition(requirement.capture.captureKey);
-    if (definition.mode === 'SCALAR' && definition.inputSchema.type !== 'GROUP' && definition.inputSchema.type !== 'RELATIONAL_SELECT_CREATE' && definition.inputSchema.type !== 'RELATIONAL_UPDATE') {
-      return [{ key: `${slot}__value`, label: definition.title, prompt: definition.question, required: true, inputSchema: definition.inputSchema }];
-    }
-    if (definition.mode !== 'STRUCTURED' || definition.inputSchema.type !== 'GROUP') return [];
-    return definition.inputSchema.fields.map((field) => ({ ...field, key: `${slot}__${field.key}`, ...(field.when ? { when: { ...field.when, fieldKey: `${slot}__${field.when.fieldKey}` } } : {}) }));
-  });
-  const groups = entries.map(({ slot, requirement }) => {
-    const definition = getCaptureDefinition(requirement.capture.captureKey);
-    const fieldKeys = definition.mode === 'SCALAR'
-      ? [`${slot}__value`]
-      : definition.inputSchema.type === 'GROUP' ? definition.inputSchema.fields.map((field) => `${slot}__${field.key}`) : [];
-    return { id: slot, title: definition.title, description: definition.helpText, fieldKeys };
-  });
+/** A schema problem reads as a list of issues in code; the homeowner gets a plain sentence. */
+const answerProblem = (error: unknown): string => {
+  const issues = (error as { issues?: Array<{ message?: string }> } | null)?.issues;
+  return Array.isArray(issues) || !(error instanceof Error) ? 'Check this answer and try again.' : error.message;
+};
+
+function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, currentAnswer?: Record<string, unknown>): AskCaptureRequest {
   return {
     requirementId: `area-batch-${scope.toLowerCase()}`, captureKey: AREA_BATCH_CAPTURE_KEY,
     classification: 'WORKFLOW_INPUT',
     state: requirements.some((entry) => entry.state === 'CONFLICTED') ? 'CONFLICTED' : requirements.some((entry) => entry.state === 'STALE') ? 'STALE' : 'UNKNOWN',
-    title: `${areaLabel(scope)} details`, question: `Add the missing ${areaLabel(scope).toLowerCase()} details.`,
-    helpText: 'Complete the details you know. You will review the whole area once before anything is saved.',
-    inputSchema: { type: 'GROUP', fields, groups }, allowNotSure: true,
-    sensitivity: requirements.some((entry) => entry.capture.sensitivity === 'SECURITY') ? 'SECURITY' : requirements.some((entry) => entry.capture.sensitivity === 'FINANCIAL') ? 'FINANCIAL' : 'STANDARD',
+    title: areaFormTitle(scope), question: `Add the missing ${areaLabel(scope).toLowerCase()} details.`.replace('details details', 'details'),
+    helpText: 'Fill in what you know and leave the rest blank. You will review everything once before anything is saved.',
+    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements) }, allowNotSure: true,
+    // What was entered comes back with the review, so going back to the form never means starting over.
+    ...(currentAnswer ? { currentAnswer } : {}),
+    sensitivity: areaSensitivity(scope, requirements),
     destinationLabel: 'Used to update this area of your home record after one review', confirmationText: null,
     expectedContextVersion: contextVersion, presentation: 'FORM', skippable: false,
   };
 }
-
 
 export async function areaCapturePrompt(
   userId: string, propertyId: string, scope: PropertyAreaCaptureScope, skip: Set<string>, sourceExecutionId: string | null, notice?: string,
@@ -662,41 +646,28 @@ export async function areaCaptureSubmitResult(
     if (current.contextVersion !== submitted.expectedContextVersion) throw areaCaptureError('ASK_CONTEXT_VERSION_CONFLICT', 'The home record changed while this area form was open. Start again from the area.');
     const currentBatch = current.requirements.map((requirement, index) => ({ slot: `c${index}`, requirementId: requirement.requirementId, captureKey: requirement.capture.captureKey, factKeys: requirement.capture.factKeys }));
     if (JSON.stringify(currentBatch) !== JSON.stringify(declaredBatch)) throw areaCaptureError('ASK_CAPTURE_NOT_ACTIVE', 'The details needed for this area changed. Start again from the area.');
-    if (current.requirements.some((requirement) => requirement.capture.sensitivity !== 'STANDARD') && !submitted.sensitiveDataConfirmed) {
+    if (areaSensitivity(scope, current.requirements) !== 'STANDARD' && !submitted.sensitiveDataConfirmed) {
       throw areaCaptureError('ASK_CAPTURE_CONFIRMATION_REQUIRED', 'Confirm that you want to save this sensitive home information.');
     }
-    const allowedInputKeys = new Set(current.requirements.flatMap((requirement, index) => {
-      const definition = getCaptureDefinition(requirement.capture.captureKey);
-      return definition.mode === 'SCALAR'
-        ? [`c${index}__value`]
-        : definition.inputSchema.type === 'GROUP' ? definition.inputSchema.fields.map((field) => `c${index}__${field.key}`) : [];
-    }));
-    const unknownInputKeys = Object.keys(submitted.answer).filter((key) => !allowedInputKeys.has(key));
-    if (unknownInputKeys.length) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'The area form contains fields that are no longer valid. Start again from the area.');
+    const allowedInputKeys = new Set(current.requirements.map((_requirement, index) => `c${index}__value`));
+    if (Object.keys(submitted.answer).some((key) => !allowedInputKeys.has(key))) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'The area form contains fields that are no longer valid. Start again from the area.');
+    const read = readAreaAnswers(current.requirements, submitted.answer);
+    if (!read.answered.length) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'Answer at least one detail to continue.');
     const captures: Array<{ slot: string; requirementId: string; captureKey: string; answer: Record<string, unknown>; factKeys: string[] }> = [];
     const rows: Array<{ label: string; value: string }> = [];
     const areas = new Set<string>();
-    current.requirements.forEach((requirement, index) => {
-      const slot = `c${index}`;
+    read.answered.forEach(({ requirement, index, title, schema, value: sent }) => {
       const definition = getCaptureDefinition(requirement.capture.captureKey);
-      const prefix = `${slot}__`;
-      const answer = Object.fromEntries(Object.entries(submitted.answer).filter(([key]) => key.startsWith(prefix)).map(([key, value]) => [key.slice(prefix.length), value]));
-      let normalized: Array<{ factKey: string; value: unknown }>;
+      const answer = { value: sent };
       try {
-        normalized = normalizeAnswers(definition, answer, requirement.capture.allowNotSure);
+        normalizeAnswers(definition, answer, requirement.capture.allowNotSure).forEach(({ factKey, value }) => {
+          rows.push({ label: title, value: areaValueDisplay(schema, value) });
+          areas.add(areaLabel(areaOf(factKey)));
+        });
       } catch (error) {
-        throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', error instanceof Error ? error.message : 'Check the area details and try again.');
+        throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', `${title}: ${answerProblem(error)}`);
       }
-      if (!normalized.length) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', `Answer the ${definition.title.toLowerCase()} section.`);
-      const schemas = definition.mode === 'SCALAR'
-        ? [{ factKey: definition.factKeys[0], label: definition.title, schema: definition.inputSchema as { type: string; [key: string]: unknown } }]
-        : definition.inputSchema.type === 'GROUP' ? definition.inputSchema.fields.map((field) => ({ factKey: definition.answerBindings?.[field.key] ?? '', label: field.label, schema: field.inputSchema as { type: string; [key: string]: unknown } })) : [];
-      normalized.forEach(({ factKey, value }) => {
-        const field = schemas.find((candidate) => candidate.factKey === factKey);
-        rows.push({ label: field?.label ?? definition.title, value: field ? areaValueDisplay(field.schema, value) : String(value) });
-        areas.add(areaLabel(getFactDefinition(factKey).scope));
-      });
-      captures.push({ slot, requirementId: requirement.requirementId, captureKey: requirement.capture.captureKey, answer, factKeys: requirement.capture.factKeys });
+      captures.push({ slot: `c${index}`, requirementId: requirement.requirementId, captureKey: requirement.capture.captureKey, answer, factKeys: requirement.capture.factKeys });
     });
     const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { name: true, address: true, city: true } });
     const propertyName = (property?.name?.trim() && !/^(?:main|primary|home|my home|house)$/i.test(property.name.trim())) ? property.name.trim() : (property ? `${property.address}, ${property.city}` : 'This property');
@@ -705,18 +676,18 @@ export async function areaCaptureSubmitResult(
       status: 'NEEDS_CONFIRMATION', reasonCode: 'AREA_CAPTURE_CONFIRMATION_REQUIRED', contextVersion: current.contextVersion,
       parameters: {
         areaScope: scope, skipFactKeys: [...skip], ...(excluded.size ? { excludedFactKeys: [...excluded] } : {}), sourceExecutionId, batch: declaredBatch,
-        areaCapture: { scope, expectedContextVersion: current.contextVersion, captures, rows, areas: [...areas] },
+        areaCapture: { scope, expectedContextVersion: current.contextVersion, captures, rows, areas: [...areas], unanswered: read.unanswered, later: read.later },
         confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
       },
       blocks: [areaProgressBlock(propertyId, scope, await areaCaptureProgress(userId, propertyId, scope, skip, excluded), false, false)],
       confirmation: {
         confirmationId: `area-batch-${createHash('sha256').update(`${propertyId}:${scope}:${current.contextVersion}`).digest('hex').slice(0, 12)}-1`, version: 1,
-        title: `Save ${areaLabel(scope).toLowerCase()} details to your home record?`,
-        description: 'Review the details for this area. They will be saved together to the shared home record only after you confirm.',
-        fields: [{ label: 'Property', value: propertyName }, ...rows, { label: 'Areas updated', value: [...areas].join(', ') }],
+        title: `Save ${areaFormTitle(scope).toLowerCase()} to your home record?`,
+        description: 'These are saved together to the shared home record only after you confirm.',
+        fields: [{ label: 'Property', value: propertyName }, ...rows, ...(read.leftBlank.length ? [{ label: 'Left blank for now', value: read.leftBlank.join(', ') }] : [])],
         editableFields: [], confirmLabel: 'Save area details', consentText: 'I authorize saving these details to the shared home record.', expiresAt: expiresAt.toISOString(),
       },
-      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion)], suggestions: [],
+      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, submitted.answer)], suggestions: [],
     };
   }
   const evaluation = await evaluateFeatureContext(propertyId, userId, { featureKey: PROPERTY_AREA_CAPTURE_FEATURE, operationKey: PROPERTY_AREA_CAPTURE_OPERATION, operationInput: { scope, skipFactKeys: areaEffectiveSkip(skip, excluded) } });

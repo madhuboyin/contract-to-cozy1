@@ -52,14 +52,14 @@ test('the existing VIEW_SUMMARY contract is unchanged and no other contract is a
   assert.deepEqual(FEATURE_CONTEXT_REQUIREMENTS.filter((contract) => contract.areaCapture).map((contract) => `${contract.featureKey}:${contract.operationKey}`), ['PROPERTY_RECORD_SUMMARY:CAPTURE_AREA']);
 });
 
-test('only questions for the requested scope are selected, structured profiles first', async () => {
+test('only questions for the requested scope are selected, one fact at a time', async () => {
   const structure = await evaluate('STRUCTURE');
   assert.equal(structure.requirements.length, 1);
-  assert.equal(structure.requirements[0].capture.captureKey, 'ROOF_STRUCTURE_PROFILE');
+  assert.equal(structure.requirements[0].capture.captureKey, 'STRUCTURE_ROOF_TYPE');
   const safety = await evaluate('SAFETY');
-  assert.equal(safety.requirements[0].capture.captureKey, 'SAFETY_DETECTOR_PROFILE');
+  assert.equal(safety.requirements[0].capture.captureKey, 'SAFETY_HAS_SMOKE_DETECTORS');
   const systems = await evaluate('SYSTEMS');
-  assert.equal(systems.requirements[0].capture.captureKey, 'HVAC_SYSTEM_PROFILE');
+  assert.equal(systems.requirements[0].capture.captureKey, 'SYSTEMS_HEATING_TYPE');
 });
 
 test('a skipped fact is only left out of question selection: the next question appears, and the skipped fact is never reported as known', async () => {
@@ -86,10 +86,10 @@ test('requirement ids stay stable as questions are skipped (skips only steer sel
 
 test('an answered fact stops being asked, and skipFactKeys is ignored by every other contract', async () => {
   const before = await evaluate('SYSTEMS');
-  assert.equal(before.requirements[0].capture.captureKey, 'HVAC_SYSTEM_PROFILE');
-  for (const key of getCaptureDefinition('HVAC_SYSTEM_PROFILE').factKeys) facts[key] = known(key);
+  assert.equal(before.requirements[0].capture.captureKey, 'SYSTEMS_HEATING_TYPE');
+  for (const key of getCaptureDefinition('SYSTEMS_HEATING_TYPE').factKeys) facts[key] = known(key);
   const after = await evaluate('SYSTEMS');
-  assert.notEqual(after.requirements[0]?.capture.captureKey, 'HVAC_SYSTEM_PROFILE');
+  assert.notEqual(after.requirements[0]?.capture.captureKey, 'SYSTEMS_HEATING_TYPE');
   const skipList = ['core.propertyUse', 'core.occupancyStatus', 'core.dwellingType', 'core.yearBuilt', 'location.state', 'location.zipCode'];
   const summary = await evaluateFeatureContext('p1', 'u1', { featureKey: 'PROPERTY_RECORD_SUMMARY', operationKey: 'VIEW_SUMMARY', operationInput: { skipFactKeys: skipList } });
   assert.equal(summary.requirements.length, 1, 'the existing contract still asks its question when its facts are "skipped"');

@@ -40,7 +40,7 @@ export type FieldSchema =
   | { type: 'MULTI_SELECT'; options: Option[]; maxItems?: number }
   | { type: 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean; uploadLabel?: string; uploadTarget?: 'HOME_RECORDS'; uploadRecord?: UploadRecordConfig }
   | { type: 'INTEGER' | 'DECIMAL' | 'NUMBER' | 'MONEY'; min?: number; max?: number; unit?: string; currency?: string }
-  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number }
+  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number; /** Common answers to choose instead of typing. */ suggestions?: string[] }
   | { type: 'TIME' }
   | { type: 'APPROXIMATE_DATE'; allowedPrecisions?: DatePrecision[]; allowFuture?: boolean };
 
@@ -219,6 +219,9 @@ export function decodeCaptureRequest(raw: unknown): CaptureForm | null {
 
 // ---- Field rules ----
 
+/** What was typed as a number. "2,400" is 2400; a comma anywhere else is not a number. */
+const numberOf = (text: string) => Number(/^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(text.trim()) ? text.replace(/,/g, '') : text.trim());
+
 /** The value as the server will receive it; `undefined` means "leave this field out". */
 export function wireValue(field: CaptureField, raw: unknown): unknown {
   if (raw === null) return null;
@@ -226,7 +229,7 @@ export function wireValue(field: CaptureField, raw: unknown): unknown {
   if (NUMERIC.has(type)) {
     const text = str(raw) ? raw.trim() : num(raw) ? String(raw) : '';
     if (!text) return undefined;
-    const n = Number(text);
+    const n = numberOf(text);
     return Number.isFinite(n) ? n : undefined;
   }
   if (type === 'SHORT_TEXT' || type === 'LONG_TEXT' || type === 'TIME') {
@@ -270,10 +273,11 @@ export function fieldProblem(field: CaptureField, raw: unknown, allowNotSure: bo
     return allowNotSure || (s.type === 'BOOLEAN' && s.unknownLabel) ? null : field.required ? 'Required.' : null;
   }
   if (NUMERIC.has(s.type) && str(raw) && raw.trim()) {
-    const n = Number(raw.trim());
+    const n = numberOf(raw);
     if (!Number.isFinite(n)) return 'Enter a number.';
     if (s.type === 'INTEGER' && !Number.isInteger(n)) return 'Enter a whole number.';
     const bounds = s as { min?: number; max?: number };
+    if ((s as { unit?: string }).unit === 'year' && ((bounds.min !== undefined && n < bounds.min) || (bounds.max !== undefined && n > bounds.max))) return `Enter a year from ${bounds.min} to ${bounds.max}.`;
     if (bounds.min !== undefined && n < bounds.min) return `Enter ${bounds.min} or more.`;
     if (bounds.max !== undefined && n > bounds.max) return `Enter ${bounds.max} or less.`;
   }
@@ -313,6 +317,15 @@ export function formProblems(fields: CaptureField[], values: Values, allowNotSur
     if (problem) out[field.key] = problem;
   }
   return out;
+}
+
+/** The details of one part of the home: any of them can be left blank. */
+export const AREA_FORM = 'PROPERTY_AREA_BATCH';
+
+/** The questions about who looks after what, when there are enough of them to answer at once. Every one offers the same people. */
+export function sharedChoice(fields: CaptureField[]): { keys: string[]; options: Option[] } | null {
+  const who = fields.filter(f => f.inputSchema.type === 'SINGLE_SELECT' && ['OWNER', 'ASSOCIATION'].every(v => (f.inputSchema as { options: Option[] }).options.some(o => o.value === v)));
+  return who.length < 4 ? null : { keys: who.map(f => f.key), options: (who[0].inputSchema as { options: Option[] }).options.filter(o => o.value !== 'UNKNOWN') };
 }
 
 /** The answer object the capture route takes, from the active fields only. */

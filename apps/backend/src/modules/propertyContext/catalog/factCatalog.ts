@@ -44,6 +44,11 @@ const NO_PRIVATE_OUTDOOR_SPACE: readonly FactApplicabilityCondition[] = [
   { factKey: 'exterior.hasPrivateOutdoorSpace', operator: 'EQUALS', value: false },
 ];
 
+const NO_SUMP_PUMP: readonly FactApplicabilityCondition[] = [{ factKey: 'safety.hasSumpPump', operator: 'EQUALS', value: false }];
+const NO_BASEMENT: readonly FactApplicabilityCondition[] = [
+  { factKey: 'structure.foundationType', operator: 'IN', values: ['SLAB', 'CRAWL_SPACE', 'PIER_AND_BEAM', 'RAISED'] },
+];
+
 export const PROPERTY_FACT_CATALOG = [
   { key: 'core.dwellingType', scope: 'CORE', canonicalOwner: 'Property.dwellingType', correctionPath: propertyPath('property-type'), writable: true },
   { key: 'core.ownershipForm', scope: 'CORE', canonicalOwner: 'Property.ownershipForm', correctionPath: propertyPath('property-type'), writable: true },
@@ -72,19 +77,19 @@ export const PROPERTY_FACT_CATALOG = [
   { key: 'structure.roofReplacementYear', scope: 'STRUCTURE', canonicalOwner: 'Property.roofReplacementYear', correctionPath: propertyPath('structure'), writable: true },
   { key: 'structure.roofAgeYears', scope: 'STRUCTURE', canonicalOwner: 'Derived from Property.roofReplacementYear', correctionPath: propertyPath('structure'), writable: false },
   { key: 'structure.foundationType', scope: 'STRUCTURE', canonicalOwner: 'Property.foundationType', correctionPath: propertyPath('structure'), writable: true },
-  { key: 'structure.basementConfiguration', scope: 'STRUCTURE', canonicalOwner: 'Property.basementConfiguration', correctionPath: propertyPath('structure'), writable: true },
+  { key: 'structure.basementConfiguration', scope: 'STRUCTURE', canonicalOwner: 'Property.basementConfiguration', correctionPath: propertyPath('structure'), writable: true, notApplicableWhen: NO_BASEMENT },
   { key: 'structure.sidingType', scope: 'STRUCTURE', canonicalOwner: 'Property.sidingType', correctionPath: propertyPath('structure'), writable: true },
   { key: 'structure.electricalPanelAgeYears', scope: 'STRUCTURE', canonicalOwner: 'Property.electricalPanelAge', correctionPath: propertyPath('structure'), writable: true },
   { key: 'exterior.hasPrivateOutdoorSpace', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasPrivateOutdoorSpace', correctionPath: propertyPath('exterior'), writable: true },
-  { key: 'exterior.outdoorSpaceTypes', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.outdoorSpaceTypes', correctionPath: propertyPath('exterior'), writable: true },
+  { key: 'exterior.outdoorSpaceTypes', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.outdoorSpaceTypes', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: NO_PRIVATE_OUTDOOR_SPACE },
   { key: 'exterior.lotSizeSqFt', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.lotSizeSqFt', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE },
-  { key: 'exterior.hasLawn', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasLawn', correctionPath: propertyPath('exterior'), writable: true },
-  { key: 'exterior.hasTreesOrShrubs', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasTreesOrShrubs', correctionPath: propertyPath('exterior'), writable: true },
+  { key: 'exterior.hasLawn', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasLawn', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: NO_PRIVATE_OUTDOOR_SPACE },
+  { key: 'exterior.hasTreesOrShrubs', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasTreesOrShrubs', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: NO_PRIVATE_OUTDOOR_SPACE },
   { key: 'exterior.hasDriveway', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasDriveway', correctionPath: propertyPath('exterior'), writable: true },
-  { key: 'exterior.hasFence', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasFence', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE },
-  { key: 'exterior.hasPoolOrSpa', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasPoolOrSpa', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE },
-  { key: 'exterior.hasIrrigation', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasIrrigation', correctionPath: propertyPath('exterior'), writable: true },
-  { key: 'exterior.hasOutdoorFaucets', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasOutdoorFaucets', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE },
+  { key: 'exterior.hasFence', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasFence', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: [...PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE, ...NO_PRIVATE_OUTDOOR_SPACE] },
+  { key: 'exterior.hasPoolOrSpa', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasPoolOrSpa', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: [...PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE, ...NO_PRIVATE_OUTDOOR_SPACE] },
+  { key: 'exterior.hasIrrigation', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasIrrigation', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: NO_PRIVATE_OUTDOOR_SPACE },
+  { key: 'exterior.hasOutdoorFaucets', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasOutdoorFaucets', correctionPath: propertyPath('exterior'), writable: true, notApplicableWhen: [...PRIVATE_EXTERIOR_STRUCTURE_NOT_APPLICABLE, ...NO_PRIVATE_OUTDOOR_SPACE] },
   { key: 'exterior.hasDrainageIssues', scope: 'EXTERIOR', canonicalOwner: 'PropertyExteriorProfile.hasDrainageIssues', correctionPath: propertyPath('exterior'), writable: true },
   { key: 'responsibility.roof', scope: 'RESPONSIBILITY', canonicalOwner: 'PropertyResponsibility.ROOF', correctionPath: propertyPath('responsibility'), writable: true },
   { key: 'responsibility.buildingExterior', scope: 'RESPONSIBILITY', canonicalOwner: 'PropertyResponsibility.BUILDING_EXTERIOR', correctionPath: propertyPath('responsibility'), writable: true },
@@ -121,7 +126,7 @@ export const PROPERTY_FACT_CATALOG = [
   { key: 'safety.hasSecuritySystem', scope: 'SAFETY', canonicalOwner: 'Property.hasSecuritySystem', correctionPath: propertyPath('safety'), writable: true },
   { key: 'safety.hasFireExtinguisher', scope: 'SAFETY', canonicalOwner: 'Property.hasFireExtinguisher', correctionPath: propertyPath('safety'), writable: true },
   { key: 'safety.hasSumpPump', scope: 'SAFETY', canonicalOwner: 'Property.hasSumpPump', correctionPath: propertyPath('safety'), writable: true },
-  { key: 'safety.hasSumpPumpBackup', scope: 'SAFETY', canonicalOwner: 'Property.hasSumpPumpBackup', correctionPath: propertyPath('safety'), writable: true },
+  { key: 'safety.hasSumpPumpBackup', scope: 'SAFETY', canonicalOwner: 'Property.hasSumpPumpBackup', correctionPath: propertyPath('safety'), writable: true, notApplicableWhen: NO_SUMP_PUMP },
   { key: 'maintenance.tasks', scope: 'MAINTENANCE', canonicalOwner: 'PropertyMaintenanceTask', correctionPath: '/dashboard/properties/:propertyId/maintenance', writable: false },
   { key: 'rooms.list', scope: 'ROOMS', canonicalOwner: 'InventoryRoom', correctionPath: '/dashboard/properties/:propertyId/rooms', writable: false },
   { key: 'inventory.items', scope: 'INVENTORY', canonicalOwner: 'InventoryItem', correctionPath: '/dashboard/properties/:propertyId/inventory', writable: false },

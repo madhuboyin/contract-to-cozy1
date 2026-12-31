@@ -212,13 +212,15 @@ export function decodeExecution(raw: unknown, now: number = Date.now()): Decoded
   const confirmation = validConfirmation(raw.confirmation)
     ? { ...raw.confirmation, editableFields: raw.confirmation.editableFields ?? [] } : null;
   if (raw.confirmation != null && !confirmation) pendingKinds.push('CONFIRMATION');
-  // A capture form is not shown while a confirmation is open (web: ExecutionCard), so it only counts without one.
+  // While a review is open its form is offered only when it comes back with what was entered, to change an answer before saving.
   const captures: CaptureForm[] = [];
-  if (arr(raw.captureRequests) && !(raw.status === 'NEEDS_CONFIRMATION' && confirmation)) {
+  const reviewing = raw.status === 'NEEDS_CONFIRMATION' && !!confirmation;
+  if (arr(raw.captureRequests)) {
     for (const request of raw.captureRequests) {
+      if (reviewing && !(isObject(request) && isObject(request.currentAnswer))) continue;
       const form = decodeCaptureRequest(request);
       if (form) captures.push(form);
-      else if (!pendingKinds.includes('CONTEXT_CAPTURE')) pendingKinds.push('CONTEXT_CAPTURE');
+      else if (!reviewing && !pendingKinds.includes('CONTEXT_CAPTURE')) pendingKinds.push('CONTEXT_CAPTURE');
     }
   }
   const property = isObject(raw.property) && str(raw.property.id) && str(raw.property.label)

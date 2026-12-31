@@ -907,3 +907,12 @@ Not yet seen on a phone.
 - `ConsideredHomes.tsx` (list and form in one `FormSheet`) and `buyerHomes.ts` (the website's form rules). Opened through `ConsideredContext` and the + menu.
 - This replaces the 1.652 note that a home can only be added on the website. Removing one, scenarios, choosing what to compare and "Under contract?" are still website only.
 - Not checked on a phone.
+
+### Adding a home and filling in its details (2026-12-30, FRD 1.655)
+
+- Area forms are recognised by `AREA_FORM` in `capture.ts`: every field is shown, none is required, and at least one is. `sharedChoice` finds the who-handles-what questions for the one-press answer.
+- `decode.ts` keeps the form of an open review only when it carries `currentAnswer`; the review then offers "Change these details".
+- `YesNoRow`, `LotRow` and the stepper for rooms are in `FormRows.tsx` and `CaptureForms.tsx`. A choice that can be left blank is cleared by pressing it again.
+- `src/home/setup.ts` decides when a new home is offered setup (14 days, under 90%, not put off). "Later" is kept on the phone and cleared at sign-out.
+- Deploy the server first. An older app shows the new forms, but tucks most details under "Additional details".
+- Not checked on a phone.

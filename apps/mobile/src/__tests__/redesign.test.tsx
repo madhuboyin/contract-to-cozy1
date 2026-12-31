@@ -86,6 +86,33 @@ describe('the home screen', () => {
     return onPrompt;
   };
 
+  test('a home that was just added is invited to be set up; a seasonal checklist waits, a safety problem does not', async () => {
+    const record = (value: string) => [{ id: 'HOME_RECORD', label: 'My Home Record', order: 3, starters: [], indicator: { label: 'complete', value, sourceVersion: 'v', freshness: 'CURRENT' } }];
+    const draw = async (value: string, items: unknown[]) => {
+      mockHome.mockResolvedValue({ priorityList: { state: 'AVAILABLE', truncated: false, attentionCounts: { now: items.length, soon: 0 }, items }, discoveryTopics: record(value) });
+      const onPrompt = jest.fn(); const later = jest.fn();
+      const view = await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <FrontPorch firstName="Sarah" propertyId="p1" homeName="Main Home" insets={{ top: 0, bottom: 0 }} onHome={jest.fn()} onPrompt={onPrompt} onSetupLater={later} />
+      </QueryClientProvider>);
+      return { onPrompt, later, view };
+    };
+    const first = await draw('12%', [item('Complete your winter checklist')]);
+    await waitFor(() => expect(screen.getByText('Carry on setting up your home')).toBeTruthy());
+    expect(screen.queryByText('Complete your winter checklist')).toBeNull();
+    await press('Continue setup');
+    expect(first.onPrompt).toHaveBeenCalledWith({ message: 'Fill in the missing core property details.', launchContext: { surface: 'MOBILE_ASK', operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE' } });
+    await press('I’ll do this later');
+    expect(first.later).toHaveBeenCalled();
+    await first.view.unmount();
+    const second = await draw('0%', [item('Complete your winter checklist'), item('Replace recalled smoke alarm')]);
+    await waitFor(() => expect(screen.getByText('Welcome! Let’s set up your home')).toBeTruthy());
+    expect(screen.getByText('Replace recalled smoke alarm')).toBeTruthy();
+    await second.view.unmount();
+    await draw('96%', [item('Complete your winter checklist')]);
+    await waitFor(() => expect(screen.getByText('Complete your winter checklist')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Start setup' })).toBeNull();
+  });
+
   test('says when its cards have moved up under the round buttons, and starts over each time it opens', async () => {
     mockHome.mockResolvedValue({ priorityList: { state: 'NO_ACTION', truncated: false, items: [] } });
     const onUnder = jest.fn();

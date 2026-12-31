@@ -80,8 +80,8 @@
  },
  {
   "captureKey": "CORE_IS_PRIMARY",
-  "title": "Is Primary",
-  "question": "What should we know about is primary?",
+  "title": "This is my main home",
+  "question": "What should we know about this is my main home?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -167,8 +167,8 @@
  },
  {
   "captureKey": "CORE_PROPERTY_SIZE_SQ_FT",
-  "title": "Property Size Sq Ft",
-  "question": "What should we know about property size sq ft?",
+  "title": "Living area",
+  "question": "What should we know about living area?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -229,7 +229,7 @@
  },
  {
   "captureKey": "CORE_YEAR_BUILT",
-  "title": "Year Built",
+  "title": "Year built",
   "question": "What should we know about year built?",
   "helpText": null,
   "allowNotSure": true,
@@ -237,14 +237,14 @@
   "inputSchema": {
    "type": "INTEGER",
    "min": 1600,
-   "max": 2200,
+   "max": 2028,
    "unit": "year"
   }
  },
  {
   "captureKey": "EXTERIOR_HAS_DRAINAGE_ISSUES",
-  "title": "Has Drainage Issues",
-  "question": "What should we know about has drainage issues?",
+  "title": "Drainage problems",
+  "question": "What should we know about drainage problems?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -256,8 +256,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_DRIVEWAY",
-  "title": "Has Driveway",
-  "question": "What should we know about has driveway?",
+  "title": "Driveway",
+  "question": "What should we know about driveway?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -269,8 +269,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_FENCE",
-  "title": "Has Fence",
-  "question": "What should we know about has fence?",
+  "title": "Fence",
+  "question": "What should we know about fence?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -282,8 +282,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_IRRIGATION",
-  "title": "Has Irrigation",
-  "question": "What should we know about has irrigation?",
+  "title": "Irrigation system",
+  "question": "What should we know about irrigation system?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -295,8 +295,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_LAWN",
-  "title": "Has Lawn",
-  "question": "What should we know about has lawn?",
+  "title": "Lawn",
+  "question": "What should we know about lawn?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -308,8 +308,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_OUTDOOR_FAUCETS",
-  "title": "Has Outdoor Faucets",
-  "question": "What should we know about has outdoor faucets?",
+  "title": "Outdoor faucets",
+  "question": "What should we know about outdoor faucets?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -321,8 +321,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_POOL_OR_SPA",
-  "title": "Has Pool Or Spa",
-  "question": "What should we know about has pool or spa?",
+  "title": "Pool or spa",
+  "question": "What should we know about pool or spa?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -334,7 +334,7 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_PRIVATE_OUTDOOR_SPACE",
-  "title": "Outdoor recommendations",
+  "title": "Private outdoor space",
   "question": "Does this home have private outdoor space?",
   "helpText": "This determines whether outdoor recommendations apply to this home.",
   "allowNotSure": true,
@@ -347,8 +347,8 @@
  },
  {
   "captureKey": "EXTERIOR_HAS_TREES_OR_SHRUBS",
-  "title": "Has Trees Or Shrubs",
-  "question": "What should we know about has trees or shrubs?",
+  "title": "Trees or shrubs",
+  "question": "What should we know about trees or shrubs?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -360,8 +360,8 @@
  },
  {
   "captureKey": "EXTERIOR_LOT_SIZE_SQ_FT",
-  "title": "Lot Size Sq Ft",
-  "question": "What should we know about lot size sq ft?",
+  "title": "Lot size",
+  "question": "What should we know about lot size?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -373,8 +373,8 @@
  },
  {
   "captureKey": "EXTERIOR_OUTDOOR_SPACE_TYPES",
-  "title": "Outdoor Space Types",
-  "question": "What should we know about outdoor space types?",
+  "title": "Kinds of outdoor space",
+  "question": "What should we know about kinds of outdoor space?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -431,7 +431,7 @@
       "type": "SINGLE_SELECT",
       "options": [
        {
-        "label": "Hvac",
+        "label": "HVAC",
         "value": "HVAC"
        },
        {
@@ -461,11 +461,11 @@
       "type": "SINGLE_SELECT",
       "options": [
        {
-        "label": "Central Ac",
+        "label": "Central AC",
         "value": "CENTRAL_AC"
        },
        {
-        "label": "Window Ac",
+        "label": "Window AC",
         "value": "WINDOW_AC"
        },
        {
@@ -811,7 +811,7 @@
         "value": "APPLIANCE"
        },
        {
-        "label": "Hvac",
+        "label": "HVAC",
         "value": "HVAC"
        },
        {
@@ -1015,7 +1015,7 @@
         "value": "APPLIANCE"
        },
        {
-        "label": "Hvac",
+        "label": "HVAC",
         "value": "HVAC"
        },
        {
@@ -1128,8 +1128,8 @@
  },
  {
   "captureKey": "LOCATION_IN_FLOOD_ZONE",
-  "title": "In Flood Zone",
-  "question": "What should we know about in flood zone?",
+  "title": "Flood zone",
+  "question": "What should we know about flood zone?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1141,8 +1141,8 @@
  },
  {
   "captureKey": "LOCATION_IN_HISTORIC_DISTRICT",
-  "title": "In Historic District",
-  "question": "What should we know about in historic district?",
+  "title": "Historic district",
+  "question": "What should we know about historic district?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1154,8 +1154,8 @@
  },
  {
   "captureKey": "LOCATION_IN_HURRICANE_ZONE",
-  "title": "In Hurricane Zone",
-  "question": "What should we know about in hurricane zone?",
+  "title": "Hurricane zone",
+  "question": "What should we know about hurricane zone?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1167,8 +1167,8 @@
  },
  {
   "captureKey": "LOCATION_IN_WILDFIRE_ZONE",
-  "title": "In Wildfire Zone",
-  "question": "What should we know about in wildfire zone?",
+  "title": "Wildfire zone",
+  "question": "What should we know about wildfire zone?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1205,8 +1205,8 @@
  },
  {
   "captureKey": "LOCATION_TIMEZONE",
-  "title": "Timezone",
-  "question": "What should we know about timezone?",
+  "title": "Time zone",
+  "question": "What should we know about time zone?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1217,7 +1217,7 @@
  },
  {
   "captureKey": "LOCATION_ZIP_CODE",
-  "title": "Zip Code",
+  "title": "ZIP code",
   "question": "What should we know about zip code?",
   "helpText": null,
   "allowNotSure": true,
@@ -1331,8 +1331,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_BUILDING_EXTERIOR",
-  "title": "Building Exterior responsibility",
-  "question": "Who is responsible for building exterior?",
+  "title": "Outside walls",
+  "question": "Who is responsible for outside walls?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1364,8 +1364,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_COMMON_SAFETY",
-  "title": "Common Safety responsibility",
-  "question": "Who is responsible for common safety?",
+  "title": "Alarms and safety devices",
+  "question": "Who is responsible for alarms and safety devices?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1397,8 +1397,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_DECK_PATIO_BALCONY",
-  "title": "Deck Patio Balcony responsibility",
-  "question": "Who is responsible for deck patio balcony?",
+  "title": "Deck, patio or balcony",
+  "question": "Who is responsible for deck, patio or balcony?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1430,8 +1430,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_DRIVEWAY_WALKWAYS",
-  "title": "Driveway Walkways responsibility",
-  "question": "Who is responsible for driveway walkways?",
+  "title": "Driveway and walkways",
+  "question": "Who is responsible for driveway and walkways?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1463,8 +1463,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_HVAC",
-  "title": "Hvac responsibility",
-  "question": "Who is responsible for hvac?",
+  "title": "Heating and cooling",
+  "question": "Who is responsible for heating and cooling?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1496,7 +1496,7 @@
  },
  {
   "captureKey": "RESPONSIBILITY_LANDSCAPING",
-  "title": "Landscaping responsibility",
+  "title": "Landscaping",
   "question": "Who is responsible for landscaping?",
   "helpText": null,
   "allowNotSure": true,
@@ -1529,7 +1529,7 @@
  },
  {
   "captureKey": "RESPONSIBILITY_PEST_CONTROL",
-  "title": "Pest Control responsibility",
+  "title": "Pest control",
   "question": "Who is responsible for pest control?",
   "helpText": null,
   "allowNotSure": true,
@@ -1562,7 +1562,7 @@
  },
  {
   "captureKey": "RESPONSIBILITY_PLUMBING",
-  "title": "Plumbing responsibility",
+  "title": "Plumbing",
   "question": "Who is responsible for plumbing?",
   "helpText": null,
   "allowNotSure": true,
@@ -1595,7 +1595,7 @@
  },
  {
   "captureKey": "RESPONSIBILITY_ROOF",
-  "title": "Roof responsibility",
+  "title": "Roof",
   "question": "Who is responsible for roof?",
   "helpText": null,
   "allowNotSure": true,
@@ -1628,7 +1628,7 @@
  },
  {
   "captureKey": "RESPONSIBILITY_SHARED_SYSTEMS",
-  "title": "Shared Systems responsibility",
+  "title": "Shared systems",
   "question": "Who is responsible for shared systems?",
   "helpText": null,
   "allowNotSure": true,
@@ -1661,8 +1661,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_SNOW_ICE",
-  "title": "Snow Ice responsibility",
-  "question": "Who is responsible for snow ice?",
+  "title": "Snow and ice",
+  "question": "Who is responsible for snow and ice?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1694,8 +1694,8 @@
  },
  {
   "captureKey": "RESPONSIBILITY_TREES_SHRUBS",
-  "title": "Trees Shrubs responsibility",
-  "question": "Who is responsible for trees shrubs?",
+  "title": "Trees and shrubs",
+  "question": "Who is responsible for trees and shrubs?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1772,7 +1772,7 @@
      "inputSchema": {
       "type": "INTEGER",
       "min": 1600,
-      "max": 2200,
+      "max": 2026,
       "unit": "year"
      }
     },
@@ -1874,8 +1874,8 @@
  },
  {
   "captureKey": "SAFETY_HAS_CO_DETECTORS",
-  "title": "Has Co Detectors",
-  "question": "What should we know about has co detectors?",
+  "title": "Carbon monoxide detectors",
+  "question": "What should we know about carbon monoxide detectors?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1887,8 +1887,8 @@
  },
  {
   "captureKey": "SAFETY_HAS_FIRE_EXTINGUISHER",
-  "title": "Has Fire Extinguisher",
-  "question": "What should we know about has fire extinguisher?",
+  "title": "Fire extinguisher",
+  "question": "What should we know about fire extinguisher?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1900,8 +1900,8 @@
  },
  {
   "captureKey": "SAFETY_HAS_SECURITY_SYSTEM",
-  "title": "Has Security System",
-  "question": "What should we know about has security system?",
+  "title": "Security system",
+  "question": "What should we know about security system?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1913,8 +1913,8 @@
  },
  {
   "captureKey": "SAFETY_HAS_SMOKE_DETECTORS",
-  "title": "Has Smoke Detectors",
-  "question": "What should we know about has smoke detectors?",
+  "title": "Smoke detectors",
+  "question": "What should we know about smoke detectors?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1926,8 +1926,8 @@
  },
  {
   "captureKey": "SAFETY_HAS_SUMP_PUMP",
-  "title": "Has Sump Pump",
-  "question": "What should we know about has sump pump?",
+  "title": "Sump pump",
+  "question": "What should we know about sump pump?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -1939,8 +1939,8 @@
  },
  {
   "captureKey": "SAFETY_HAS_SUMP_PUMP_BACKUP",
-  "title": "Has Sump Pump Backup",
-  "question": "What should we know about has sump pump backup?",
+  "title": "Sump pump backup",
+  "question": "What should we know about sump pump backup?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -2102,8 +2102,8 @@
  },
  {
   "captureKey": "STRUCTURE_BASEMENT_CONFIGURATION",
-  "title": "Basement Configuration",
-  "question": "What should we know about basement configuration?",
+  "title": "Basement",
+  "question": "What should we know about basement?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -2131,8 +2131,8 @@
  },
  {
   "captureKey": "STRUCTURE_ELECTRICAL_PANEL_AGE_YEARS",
-  "title": "Electrical Panel Age Years",
-  "question": "What should we know about electrical panel age years?",
+  "title": "Panel age",
+  "question": "What should we know about panel age?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -2144,8 +2144,8 @@
  },
  {
   "captureKey": "STRUCTURE_FOUNDATION_TYPE",
-  "title": "Foundation Type",
-  "question": "What should we know about foundation type?",
+  "title": "Foundation",
+  "question": "What should we know about foundation?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
@@ -2189,21 +2189,21 @@
  },
  {
   "captureKey": "STRUCTURE_ROOF_REPLACEMENT_YEAR",
-  "title": "Roof Replacement Year",
-  "question": "What should we know about roof replacement year?",
+  "title": "Roof replaced in",
+  "question": "What should we know about roof replaced in?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
   "inputSchema": {
    "type": "INTEGER",
    "min": 1600,
-   "max": 2200,
+   "max": 2026,
    "unit": "year"
   }
  },
  {
   "captureKey": "STRUCTURE_ROOF_TYPE",
-  "title": "Roof Type",
+  "title": "Roof type",
   "question": "What should we know about roof type?",
   "helpText": null,
   "allowNotSure": true,
@@ -2236,14 +2236,23 @@
  },
  {
   "captureKey": "STRUCTURE_SIDING_TYPE",
-  "title": "Siding Type",
-  "question": "What should we know about siding type?",
+  "title": "Siding",
+  "question": "What should we know about siding?",
   "helpText": null,
   "allowNotSure": true,
   "sensitivity": "STANDARD",
   "inputSchema": {
    "type": "SHORT_TEXT",
-   "maxLength": 200
+   "maxLength": 200,
+   "suggestions": [
+    "Vinyl",
+    "Brick",
+    "Wood",
+    "Fiber cement",
+    "Stucco",
+    "Stone",
+    "Aluminum"
+   ]
   }
  },
  {
@@ -2257,11 +2266,11 @@
    "type": "SINGLE_SELECT",
    "options": [
     {
-     "label": "Central Ac",
+     "label": "Central AC",
      "value": "CENTRAL_AC"
     },
     {
-     "label": "Window Ac",
+     "label": "Window AC",
      "value": "WINDOW_AC"
     },
     {
@@ -2308,7 +2317,7 @@
    "type": "SINGLE_SELECT",
    "options": [
     {
-     "label": "Hvac",
+     "label": "HVAC",
      "value": "HVAC"
     },
     {
@@ -2340,7 +2349,7 @@
   "inputSchema": {
    "type": "INTEGER",
    "min": 1600,
-   "max": 2200,
+   "max": 2026,
    "unit": "year"
   }
  },
@@ -2379,7 +2388,7 @@
   "inputSchema": {
    "type": "INTEGER",
    "min": 1600,
-   "max": 2200,
+   "max": 2026,
    "unit": "year"
   }
  },
@@ -2480,7 +2489,7 @@
         "value": "APPLIANCE"
        },
        {
-        "label": "Hvac",
+        "label": "HVAC",
         "value": "HVAC"
        },
        {

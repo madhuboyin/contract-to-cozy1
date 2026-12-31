@@ -30,7 +30,8 @@ type CaptureCopy = Pick<ContextCaptureDefinition, 'title' | 'question' | 'helpTe
 const humanize = (value: string) => value
   .replace(/([a-z])([A-Z])/g, '$1 $2')
   .replace(/[._]/g, ' ')
-  .replace(/\b\w/g, (character) => character.toUpperCase());
+  .replace(/\b\w/g, (character) => character.toUpperCase())
+  .replace(/\b(?:Hvac|Ac|Co)\b/g, (initials) => initials.toUpperCase());
 
 const enumSchema = (values: readonly string[]): ScalarCaptureInputSchema => ({
   type: 'SINGLE_SELECT',
@@ -53,6 +54,8 @@ const responsibilitySchema: ScalarCaptureInputSchema = {
             : 'I’m not sure',
   })),
 };
+/** A year something already happened. Read when it is needed, so a server left running over New Year allows the new one. */
+const pastYear = (ahead = 0): ScalarCaptureInputSchema => ({ type: 'INTEGER', min: 1600, get max() { return new Date().getFullYear() + ahead; }, unit: 'year' });
 const nonNegativeInteger = (unit?: string): ScalarCaptureInputSchema => ({ type: 'INTEGER', min: 0, unit });
 const nonNegativeDecimal = (unit?: string): ScalarCaptureInputSchema => ({ type: 'DECIMAL', min: 0, unit });
 
@@ -62,7 +65,8 @@ const inputSchemas: Record<string, CaptureInputSchema> = {
   'core.propertyUse': enumSchema(Object.values(PropertyUse)),
   'core.occupancyStatus': enumSchema(Object.values(OccupancyStatus)),
   'core.isPrimary': booleanSchema,
-  'core.yearBuilt': { type: 'INTEGER', min: 1600, max: 2200, unit: 'year' },
+  // A home can be bought before it is finished.
+  'core.yearBuilt': pastYear(2),
   'core.propertySizeSqFt': nonNegativeInteger('sq ft'),
   'core.bedrooms': nonNegativeInteger('bedrooms'),
   'core.bathrooms': nonNegativeDecimal('bathrooms'),
@@ -71,10 +75,10 @@ const inputSchemas: Record<string, CaptureInputSchema> = {
   'location.zipCode': { type: 'SHORT_TEXT', maxLength: 5 },
   'location.timezone': { type: 'SHORT_TEXT', maxLength: 200 },
   'structure.roofType': enumSchema(Object.values(RoofType)),
-  'structure.roofReplacementYear': { type: 'INTEGER', min: 1600, max: 2200, unit: 'year' },
+  'structure.roofReplacementYear': pastYear(),
   'structure.foundationType': enumSchema(Object.values(FoundationType)),
   'structure.basementConfiguration': enumSchema(Object.values(BasementConfiguration)),
-  'structure.sidingType': { type: 'SHORT_TEXT', maxLength: 200 },
+  'structure.sidingType': { type: 'SHORT_TEXT', maxLength: 200, suggestions: ['Vinyl', 'Brick', 'Wood', 'Fiber cement', 'Stucco', 'Stone', 'Aluminum'] },
   'structure.electricalPanelAgeYears': nonNegativeInteger('years'),
   'exterior.outdoorSpaceTypes': {
     type: 'MULTI_SELECT',
@@ -85,8 +89,8 @@ const inputSchemas: Record<string, CaptureInputSchema> = {
   'systems.heatingType': enumSchema(Object.values(HeatingType)),
   'systems.coolingType': enumSchema(Object.values(CoolingType)),
   'systems.waterHeaterType': enumSchema(Object.values(WaterHeaterType)),
-  'systems.hvacInstallYear': { type: 'INTEGER', min: 1600, max: 2200, unit: 'year' },
-  'systems.waterHeaterInstallYear': { type: 'INTEGER', min: 1600, max: 2200, unit: 'year' },
+  'systems.hvacInstallYear': pastYear(),
+  'systems.waterHeaterInstallYear': pastYear(),
   'systems.waterSource': enumSchema(Object.values(WaterSourceType)),
   'systems.sewerSystem': enumSchema(Object.values(SewerSystemType)),
   // Sale Readiness Value-Maximization Checklist plan §4.5/§4.6.
@@ -121,7 +125,7 @@ const copy: Record<string, CaptureCopy> = {
   'systems.coolingType': { title: 'Cooling system', question: 'What is the main cooling system?', allowNotSure: true },
   'systems.waterHeaterType': { title: 'Water heater', question: 'What kind of water heater is installed?', allowNotSure: true },
   'exterior.hasPrivateOutdoorSpace': {
-    title: 'Outdoor recommendations',
+    title: 'Private outdoor space',
     question: 'Does this home have private outdoor space?',
     helpText: 'This determines whether outdoor recommendations apply to this home.',
     allowNotSure: true,
@@ -141,10 +145,26 @@ const copy: Record<string, CaptureCopy> = {
   'salePrep.stagingReadiness': { title: 'Decluttering & staging', question: 'How ready is the home to show to buyers?', allowNotSure: true },
 };
 
+/** What each detail is called wherever it is asked for, in plain words. */
+const NAMES: Record<string, string> = {
+  'core.isPrimary': 'This is my main home', 'core.yearBuilt': 'Year built', 'core.propertySizeSqFt': 'Living area', 'core.bedrooms': 'Bedrooms', 'core.bathrooms': 'Bathrooms',
+  'location.city': 'City', 'location.state': 'State', 'location.zipCode': 'ZIP code', 'location.timezone': 'Time zone',
+  'location.inHistoricDistrict': 'Historic district', 'location.inHurricaneZone': 'Hurricane zone', 'location.inFloodZone': 'Flood zone', 'location.inWildfireZone': 'Wildfire zone',
+  'structure.roofType': 'Roof type', 'structure.roofReplacementYear': 'Roof replaced in', 'structure.foundationType': 'Foundation', 'structure.basementConfiguration': 'Basement',
+  'structure.sidingType': 'Siding', 'structure.electricalPanelAgeYears': 'Panel age',
+  'exterior.outdoorSpaceTypes': 'Kinds of outdoor space', 'exterior.lotSizeSqFt': 'Lot size', 'exterior.hasLawn': 'Lawn', 'exterior.hasTreesOrShrubs': 'Trees or shrubs', 'exterior.hasDriveway': 'Driveway',
+  'exterior.hasFence': 'Fence', 'exterior.hasPoolOrSpa': 'Pool or spa', 'exterior.hasIrrigation': 'Irrigation system', 'exterior.hasOutdoorFaucets': 'Outdoor faucets', 'exterior.hasDrainageIssues': 'Drainage problems',
+  'safety.hasSmokeDetectors': 'Smoke detectors', 'safety.hasCoDetectors': 'Carbon monoxide detectors', 'safety.hasSecuritySystem': 'Security system',
+  'safety.hasFireExtinguisher': 'Fire extinguisher', 'safety.hasSumpPump': 'Sump pump', 'safety.hasSumpPumpBackup': 'Sump pump backup',
+  'responsibility.roof': 'Roof', 'responsibility.buildingExterior': 'Outside walls', 'responsibility.landscaping': 'Landscaping', 'responsibility.treesShrubs': 'Trees and shrubs',
+  'responsibility.drivewayWalkways': 'Driveway and walkways', 'responsibility.deckPatioBalcony': 'Deck, patio or balcony', 'responsibility.plumbing': 'Plumbing', 'responsibility.hvac': 'Heating and cooling',
+  'responsibility.commonSafety': 'Alarms and safety devices', 'responsibility.snowIce': 'Snow and ice', 'responsibility.pestControl': 'Pest control', 'responsibility.sharedSystems': 'Shared systems',
+};
+
 function defaultCopy(factKey: string): CaptureCopy {
-  const subject = humanize(factKey.split('.').slice(1).join(' '));
+  const subject = NAMES[factKey] ?? humanize(factKey.split('.').slice(1).join(' '));
   if (factKey.startsWith('responsibility.')) {
-    return { title: `${subject} responsibility`, question: `Who is responsible for ${subject.toLowerCase()}?`, allowNotSure: true };
+    return { title: subject, question: `Who is responsible for ${subject.toLowerCase()}?`, allowNotSure: true };
   }
   return { title: subject, question: `What should we know about ${subject.toLowerCase()}?`, allowNotSure: true };
 }

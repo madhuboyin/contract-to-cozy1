@@ -18,8 +18,9 @@ export function Choice({ label, selected, onPress, disabled, theme, multiple }: 
       accessibilityState={multiple ? { checked: selected, disabled: !!disabled } : { selected, disabled: !!disabled }}
       disabled={disabled} onPress={() => { haptics.choose(); onPress(); }}
       style={[styles.option, { borderColor: selected ? theme.brand : theme.control, backgroundColor: selected ? theme.tint : theme.surface, opacity: disabled ? 0.5 : 1 }]}>
-      {selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : null}
-      <Text style={[styles.optionText, { color: selected ? theme.onTint : theme.text, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
+      {/* The mark is always there, so nothing moves when a choice is made. */}
+      <View style={styles.mark}>{selected ? <Icon name="check" size={16} color={theme.onTint} strokeWidth={2.6} /> : <View style={[styles.empty, { borderColor: theme.control }, multiple && styles.box]} />}</View>
+      <Text style={[styles.optionText, { color: selected ? theme.onTint : theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -91,6 +92,29 @@ export function TextRow({ name, short, first, note, problem, view, theme, after,
         {after ? <Text style={[styles.label, { color: theme.muted }]}>{after}</Text> : null}
       </View>
     </FormRow>
+  );
+}
+
+/** A yes or no at the end of its question's own line. Pressing the answer again takes it back when it can be left blank. */
+export function YesNoRow({ label, value, yes, no, optional, onChange, disabled, theme, name }: {
+  label: string; value: unknown; yes: string; no: string; optional: boolean; onChange(v: boolean | undefined): void; disabled?: boolean; theme: Theme; name: ReactNode;
+}) {
+  return (
+    <View style={[styles.inline, styles.yesNo]}>
+      {name}
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.pair, { borderColor: theme.control, backgroundColor: theme.surface }]}>
+        {([[true, yes], [false, no]] as const).map(([answer, text]) => {
+          const on = value === answer;
+          return (
+            <Pressable key={text} accessibilityRole="radio" accessibilityLabel={text} accessibilityState={{ selected: on, disabled: !!disabled }} accessibilityHint={on && optional ? 'Clears this answer' : undefined}
+              disabled={disabled} onPress={() => { haptics.choose(); onChange(on && optional ? undefined : answer); }}
+              style={[styles.half, answer && { borderRightWidth: StyleSheet.hairlineWidth, borderColor: theme.control }, { backgroundColor: on ? theme.brand : 'transparent', opacity: disabled ? 0.5 : 1 }]}>
+              <Text maxFontSizeMultiplier={1.6} style={[styles.halfText, { color: on ? theme.brandText : theme.text }]}>{text}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -181,6 +205,13 @@ const styles = StyleSheet.create({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   optionText: { flexShrink: 1, fontSize: 15, lineHeight: 21 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  mark: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
+  empty: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
+  box: { borderRadius: 4 },
+  yesNo: { paddingVertical: 4 },
+  pair: { flexDirection: 'row', borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  half: { minWidth: 56, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  halfText: { fontSize: 16, fontWeight: '600' },
   input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   plain: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent', flex: 1 },

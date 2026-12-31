@@ -24,7 +24,7 @@ import { markReplaceRepairStale } from '../../replaceRepairAnalysis.service';
 import { markRiskPremiumOptimizerStale } from '../../riskPremiumOptimizer.service';
 import { humanDate } from '../askFormatting';
 import { AreaCaptureAnswerSchema, areaCaptureError, areaCaptureStateFrom, areaEffectiveSkip } from '../handlers/propertySummary.handler';
-import { areaCaptureProgress, otherAreasWithAskableFacts, areaLabel, areaProgressBlock, asInputJson, captureEventResult, ensurePropertyAccess, HOME_EVENT_CORRECTION_FIELDS, HOME_EVENT_LINK_FIELDS, HOME_EVENT_VISIBILITY_LABELS, HomeEventCorrectionInputSchema, HomeEventVisibilityInputSchema, HouseholdInvitationInputSchema, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, InvitableHouseholdRole, invitationRoleCopy, mapPersistedExecution, preservedExecutionHistory, propertySummary, RoomCreateInputSchema, RoomRenameInputSchema, WarrantyUpdateInputSchema, HomeEventUpdateInputSchema } from '../askHandlerSupport';
+import { areaCaptureProgress, otherAreasWithAskableFacts, areaFormTitle, areaLabel, areaProgressBlock, asInputJson, captureEventResult, ensurePropertyAccess, HOME_EVENT_CORRECTION_FIELDS, HOME_EVENT_LINK_FIELDS, HOME_EVENT_VISIBILITY_LABELS, HomeEventCorrectionInputSchema, HomeEventVisibilityInputSchema, HouseholdInvitationInputSchema, InventoryCreateInputSchema, InventoryItemCorrectionInputSchema, InvitableHouseholdRole, invitationRoleCopy, mapPersistedExecution, preservedExecutionHistory, propertySummary, RoomCreateInputSchema, RoomRenameInputSchema, WarrantyUpdateInputSchema, HomeEventUpdateInputSchema } from '../askHandlerSupport';
 import { homeEventContextVersion, homeEventCorrectionBlocker, homeEventCorrectionConfirmation, homeEventCorrectionValueError, homeEventFieldCurrent, homeEventFieldPatch, homeEventLinkOptions, homeEventsServiceForCapture, homeEventVisibilityBlocker, homeEventVisibilityConfirmation, householdService, householdWorkflowVersion, ROOM_CORRECTION_FIELDS, roomContextVersion, roomCorrectionNormalized, roomCorrectionValueError, roomFieldCurrent, roomFieldDisplay, roomRenameConfirmation, roomTypeLabel, warrantyContextVersion } from '../handlers/homeRecordWrites.handler';
 import { warrantyExpiryReminderCandidates } from '../handlers/warranties.handler';
 import { homeEventFollowUpCandidates } from '../handlers/homeRecordWrites.handler';
@@ -815,7 +815,7 @@ async function confirmPropertyAreaCapture(ctx: ConfirmCapabilityContext): Promis
   try {
     const capture = 'captures' in stored
       ? await capturePropertyContextAreaBatch(propertyId, userId, {
-          scope: stored.scope, skipFactKeys: areaEffectiveSkip(new Set(state.skipFactKeys), new Set(state.excludedFactKeys)),
+          scope: stored.scope, skipFactKeys: areaEffectiveSkip(new Set([...state.skipFactKeys, ...stored.unanswered]), new Set(state.excludedFactKeys)),
           expectedContextVersion: stored.expectedContextVersion, idempotencyKey, captures: stored.captures,
         })
       : await captureFeatureContext(propertyId, userId, {
@@ -835,14 +835,15 @@ async function confirmPropertyAreaCapture(ctx: ConfirmCapabilityContext): Promis
     throw error;
   }
   const writtenAreas = [...new Set(updatedFactKeys.map((key) => areaLabel(getFactDefinition(key).scope)))];
-  const skip = new Set(state.skipFactKeys);
+  // What was left blank or "not sure" is not asked again straight away.
+  const skip = new Set([...state.skipFactKeys, ...state.laterFactKeys]);
   const progress = await areaCaptureProgress(userId, propertyId, state.scope, skip, new Set(state.excludedFactKeys));
   const result: AskOperationResult = {
     status: 'COMPLETED', reasonCode: 'AREA_CAPTURE_SAVED',
     blocks: [{
-      type: 'WORKFLOW_PROGRESS', id: `area-capture-saved-${'captures' in stored ? stored.scope.toLowerCase() : stored.requirementId}`, title: alreadyApplied ? 'Already saved' : 'Area details saved', status: 'COMPLETED',
+      type: 'WORKFLOW_PROGRESS', id: `area-capture-saved-${'captures' in stored ? stored.scope.toLowerCase() : stored.requirementId}`, title: alreadyApplied ? 'Already saved' : `${areaFormTitle(state.scope)} saved`, status: 'COMPLETED',
       description: alreadyApplied ? 'These details were already saved by this conversation; nothing was written again.' : 'The reviewed area details are now part of your home record.',
-      details: [...stored.rows, { label: 'Areas updated', value: (writtenAreas.length ? writtenAreas : stored.areas).join(', ') }],
+      details: [...stored.rows, ...('captures' in stored ? [] : [{ label: 'Areas updated', value: (writtenAreas.length ? writtenAreas : stored.areas).join(', ') }])],
       actions: [],
     },
     areaProgressBlock(propertyId, state.scope, progress, progress.askable.length === 0, true, progress.askable.length === 0 ? await otherAreasWithAskableFacts(userId, propertyId, state.scope) : [])],

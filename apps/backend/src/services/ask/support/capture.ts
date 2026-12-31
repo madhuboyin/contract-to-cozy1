@@ -125,15 +125,21 @@ export function derivedFactsNote(derivedFactKeys: readonly string[]): string | n
 
 export const areaLabel = (scope: string): string => PROPERTY_SCOPE_LABELS[scope] ?? readablePropertyValue(scope);
 
+/** "Location details"; an area whose name already says "details" is not told twice. */
+export const areaFormTitle = (scope: string): string => (/details$/i.test(areaLabel(scope)) ? areaLabel(scope) : `${areaLabel(scope)} details`);
+
 export function areaProgressBlock(_propertyId: string, scope: PropertyAreaCaptureScope, progress: Awaited<ReturnType<typeof areaCaptureProgress>>, terminal: boolean, continueAction: boolean, nextAreas: readonly PropertyAreaCaptureScope[] = []): AskPresentationBlock {
   const parts = [`${areaLabel(scope)} is ${progress.percent}% complete on the home record.`];
-  if (progress.skipped.length) parts.push(`${progress.skipped.length} detail${progress.skipped.length === 1 ? ' was' : 's were'} skipped or marked not sure this session and ${progress.skipped.length === 1 ? 'is' : 'are'} still incomplete.`);
+  if (progress.skipped.length) parts.push(`${progress.skipped.length} detail${progress.skipped.length === 1 ? ' was' : 's were'} left blank or marked not sure. You can add ${progress.skipped.length === 1 ? 'it' : 'them'} any time.`);
   const otherLabels = progress.otherSurface.map((key) => AREA_OTHER_SURFACE_LABELS[key]).filter(Boolean);
   if (progress.otherSurface.length) parts.push(`${progress.otherSurface.length} detail${progress.otherSurface.length === 1 ? '' : 's'} cannot be filled in here${otherLabels.length ? `: ${otherLabels.join('; ')}` : ''}.`);
+  const unfinished = progress.skipped.length > 0 || progress.otherSurface.length > 0 || progress.percent < 100;
+  const ready = terminal && !unfinished && !nextAreas.length;
+  if (ready) parts.splice(0, parts.length, 'Every home detail we ask for is filled in. Your upkeep, cost and coverage answers now use it.');
   return {
     type: 'SUMMARY', id: 'area-capture-progress',
-    title: terminal ? 'No more questions in this session' : `${areaLabel(scope)}: ${progress.askable.length} detail${progress.askable.length === 1 ? '' : 's'} left to answer`,
-    body: parts.join(' '), tone: terminal && (progress.skipped.length || progress.otherSurface.length || progress.percent < 100) ? 'CAUTION' : 'DEFAULT',
+    title: ready ? 'Your home is ready!' : terminal ? (unfinished ? `That’s all for ${areaLabel(scope).toLowerCase()} for now` : `${areaLabel(scope)}: all filled in`) : `${areaLabel(scope)}: ${progress.askable.length} detail${progress.askable.length === 1 ? '' : 's'} left to answer`,
+    body: parts.join(' '), tone: 'DEFAULT',
     actions: [
       ...(continueAction && progress.askable.length ? [{ id: 'continue-area-capture', label: `Continue with ${areaLabel(scope)}`, interactionType: 'START_WORKFLOW' as const, message: AREA_CAPTURE_MESSAGES[scope], operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE', style: 'PRIMARY' as const }] : []),
       ...(terminal ? nextAreas.slice(0, 3).map((next, index) => ({ id: nextAreaActionId(next), label: `Continue with ${areaLabel(next)}`, interactionType: 'START_WORKFLOW' as const, message: AREA_CAPTURE_MESSAGES[next], operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE', style: index === 0 ? 'PRIMARY' as const : 'SECONDARY' as const })) : []),

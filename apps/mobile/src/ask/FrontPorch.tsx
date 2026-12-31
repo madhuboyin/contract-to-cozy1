@@ -16,6 +16,7 @@ import { HomeWeekCard } from './HomeWeek';
 import type { ConciergeHomeView } from './contracts';
 import type { AskRequest, LaunchContext } from './decode';
 import { pickUp } from './pickUp';
+import { cannotWait, filledIn, offersSetup, SET_UP } from '../home/setup';
 import type { WalkState } from '../intake/labelWalk';
 
 const FALLBACK_PROMPTS = [
@@ -57,9 +58,10 @@ const PROMPTS_SHOWN = 2;
  * The home, what needs attention, one thing to carry on with, and things to ask: shown before the first question of a
  * conversation. What is urgent comes first; otherwise what the person already started does.
  */
-export function FrontPorch({ firstName, propertyId, homeName, state, insets, labels = NO_LABELS, onHome, onPrompt, onLabels, onUnder }: {
+export function FrontPorch({ firstName, propertyId, homeName, state, insets, labels = NO_LABELS, onHome, onPrompt, onLabels, onUnder, onSetupLater }: {
   firstName: string; propertyId: string; homeName: string; /** Two-letter state, for the season in the picture. */ state?: string | null; insets: { top: number; bottom: number }; 
   /** The label scan of this home. */ labels?: Pick<WalkState, 'items' | 'checked'>; onHome(): void; onPrompt(request: AskRequest): void; onLabels?(): void;
+  /** The home was just added: puts setting it up off. Left out once it is not new, or was put off. */ onSetupLater?(): void;
   /** Whether the page has moved up under the buttons that float over it. */ onUnder?(under: boolean): void;
 }) {
   const theme = useTheme();
@@ -70,11 +72,14 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   useEffect(() => { onUnder?.(false); }, [onUnder]);
   // A long name or large text makes the scene taller, so the words never run into the roof.
   const [words, setWords] = useState(0);
-  const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal) });
+  const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 0 });
   // Read again each time Home opens, so a task just finished is not still listed as due. A server without it answers 404: no card.
   const week = useQuery({ queryKey: ['home-week', propertyId], queryFn: ({ signal }) => api.ask.homeWeek(propertyId, signal), staleTime: 0, retry: false });
   const list = concierge.data?.priorityList;
-  const attention = attentionItems(list);
+  // A home that was just added has seasonal work "overdue" from its first day. Setting it up comes first, and only what can't wait is shown with it.
+  const percent = filledIn(concierge.data);
+  const settingUp = !!onSetupLater && !concierge.isPending && offersSetup(percent);
+  const attention = attentionItems(list).filter(i => !settingUp || cannotWait(i));
   const top = attention[0];
   // Both are waited for, so the card under a finger is never swapped for another.
   const pending = concierge.isPending || (online && !labels.checked);
@@ -82,7 +87,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const settling = online && (pending || week.isPending);
   const going = pending ? null : pickUp(concierge.data, labels.items);
   // The list holds only the few shown; the server says how many there are in all, the number the full list opens with.
-  const now = list?.attentionCounts?.now ?? attention.filter(i => i.consumerPriority === 'DO_NOW').length;
+  const now = (settingUp ? undefined : list?.attentionCounts?.now) ?? attention.filter(i => i.consumerPriority === 'DO_NOW').length;
   // Each question goes with what the server said it is about (web AskWorkspace runPrompt); its words alone can be refused.
   const featured: AskRequest[] = (concierge.data?.featuredPrompts ?? []).map(p => ({
     message: p.question, launchContext: { surface: 'MOBILE_ASK', ...p.context, ...(p.operationId ? { operationId: p.operationId } : {}) },
@@ -149,7 +154,22 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       </View>
       <View style={styles.cards}>
       {goingFirst ? carryOn : null}
-      <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
+      {settingUp ? (
+        <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
+          <View style={styles.words}>
+            <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{percent ? 'Carry on setting up your home' : 'Welcome! Let’s set up your home'}</Text>
+            <Text style={[styles.body, { color: theme.muted }]}>A few short forms about the home. Your upkeep, cost and coverage answers get better with each one.</Text>
+            <Text style={[styles.small, { color: theme.brand }]}>{percent}% filled in</Text>
+          </View>
+          <View style={styles.buttons}>
+            {ask(percent ? 'Continue setup' : 'Start setup', SET_UP, true)}
+            <Tap accessibilityRole="button" accessibilityLabel="I’ll do this later" onPress={onSetupLater} style={({ pressed }) => [styles.button, { backgroundColor: theme.subtle, opacity: pressed ? 0.8 : 1 }]}>
+              <Text style={[styles.buttonText, { color: theme.text }]}>I’ll do this later</Text>
+            </Tap>
+          </View>
+        </View>
+      ) : null}
+      {settingUp && !top && !unavailable ? null : <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
         {pending ? (
           <Skeleton label="Checking what needs attention"><Bone width="78%" height={24} /><Bone width="52%" /><View style={styles.buttons}><View style={styles.fill}><Bone width="100%" height={50} /></View><View style={styles.fill}><Bone width="100%" height={50} /></View></View></Skeleton>
         ) : unavailable ? (
@@ -176,9 +196,9 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
             </View>
           </>
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
-      </View>
+      </View>}
       {goingFirst ? null : carryOn}
-      {pending ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
+      {pending || settingUp ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
       </View>
       <View style={styles.shortcuts}>
         {!settling && !going && !unavailable && !now && (selling || buying || setup || (stage !== 'ESTABLISHED_OWNER' && list?.state === 'NO_ACTION' && !week.data?.lines.length)) ? (

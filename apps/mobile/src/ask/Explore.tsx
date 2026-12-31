@@ -89,7 +89,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const setPage = (next: ExplorePage) => { places.current[placeOf(next)] = 0; show(next); };
   const [typed, setTyped] = useState(from?.typed ?? '');
   const asked = useRef(false);
-  const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 60_000 });
+  const home = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 0 });
   const topics = inOrder(home.data?.discoveryTopics);
   const groups = plainGroups(home.data?.capabilityGroups ?? []);
   const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);

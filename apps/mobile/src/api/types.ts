@@ -22,9 +22,11 @@ export interface Property {
   state: string;
   zipCode: string;
   isPrimary?: boolean;
+  createdAt?: string;
 }
 
 export interface NewPropertyInput {
+  name?: string;
   address: string;
   unit?: string | null;
   city: string;

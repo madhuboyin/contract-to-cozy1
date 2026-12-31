@@ -9,13 +9,13 @@ import { Icon } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
-  narrowed, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout,
+  AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
 import type { IntakeKind } from '../intake/useIntake';
 import { ChoiceField, CHOICES_IN_ROW, CHOICES_ON_PAGE } from './ChoiceField';
-import { ApproxDate, Choice, EditorRow, FormCard, FormRow, inDollars, Input, NAME_FITS, RowName, TextRow } from './FormRows';
+import { ApproxDate, Choice, EditorRow, FormCard, FormRow, inDollars, Input, NAME_FITS, RowName, TextRow, useRoomForRows, YesNoRow } from './FormRows';
 import { DateField, dateWords } from '../ui/DateField';
 import { fillsFromLabel, LabelFill } from './LabelFill';
 import { isNews } from './answerLayout';
@@ -227,6 +227,31 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
   );
 }
 
+/** The unit, unless the name already says it. */
+const unitAfter = (unit: string | undefined, label: string) => (!unit || unit === 'year' || label.toLowerCase().includes(unit.toLowerCase()) ? undefined : unit);
+
+const stepCount = (text: string, up: boolean, by: number) => String(Math.max(0, (Number(text) || 0) + (up ? by : -by)));
+
+const SQ_FT_PER_ACRE = 43560;
+/** A lot is known in acres as often as in square feet. It is recorded in square feet either way. */
+function LotRow({ label, value, onChange, disabled, ...row }: { label: string; value: string; onChange(v: string): void; disabled?: boolean; first: boolean; note?: string | null; problem?: string | null; view?: Ref<FieldView>; theme: Theme }) {
+  const [acres, setAcres] = useState<string | null>(null);
+  const typed = (text: string) => {
+    setAcres(text);
+    const n = Number(text);
+    onChange(text.trim() && Number.isFinite(n) ? String(Math.round(n * SQ_FT_PER_ACRE)) : text.trim());
+  };
+  const sqFt = Number(value.replace(/,/g, ''));
+  return (
+    <View>
+      <TextRow {...row} name={<RowName theme={row.theme} label={label} />} short label={label} value={acres ?? value} onChange={acres === null ? onChange : typed} disabled={disabled} maxLength={16}
+        after={acres === null ? 'sq ft' : 'acres'} placeholder="Optional" keyboard="decimal-pad" note={acres !== null && value && sqFt > 0 ? `${sqFt.toLocaleString('en-US')} sq ft` : row.note} />
+      <Btn theme={row.theme} kind="quiet" label={acres === null ? 'Use acres' : 'Use square feet'} disabled={disabled}
+        onPress={() => setAcres(acres === null ? (value && sqFt > 0 ? String(Math.round((sqFt / SQ_FT_PER_ACRE) * 100) / 100) : '') : null)} />
+    </View>
+  );
+}
+
 function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, stepper, card, listed, ref }: {
   /** A row of a card, and whether it is the first. Left out: on the page. */
   card?: 'first' | 'next';
@@ -246,6 +271,11 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   const [uploaded, setUploaded] = useState<Array<{ value: string; label: string }>>([]);
   const s = field.inputSchema;
   const text = typeof value === 'string' ? value : '';
+  const rowRoom = useRoomForRows();
+  /** An answer that can be left blank is taken back by pressing it again. */
+  const pick = (answer: unknown) => onChange(!field.required && value === answer ? undefined : answer);
+  // A count of rooms is quicker to step than to type.
+  const counted = 'unit' in s && (s.unit === 'bedrooms' || s.unit === 'bathrooms');
   const typedDay = s.type === 'SHORT_TEXT' && TYPED_DAY.test(field.helpText?.trim() ?? '');
   const narrow = narrowed(s, values);
   const offersNotSure = allowNotSure && s.type !== 'APPROXIMATE_DATE' && !(s.type === 'BOOLEAN' && s.unknownLabel)
@@ -259,6 +289,9 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     const shared = { first: card === 'first', note: typedDay ? null : field.helpText, problem, view: ref, theme };
     const grow = <RowName grow theme={theme} label={field.label} required={field.required} />;
     const line = (() => {
+      if (s.type === 'BOOLEAN' && !s.unknownLabel && rowRoom && s.trueLabel.length + s.falseLabel.length <= 8) {
+        return <FormRow line {...shared}><YesNoRow name={grow} label={field.label} value={value} yes={s.trueLabel} no={s.falseLabel} optional={!field.required} disabled={disabled} theme={theme} onChange={onChange} /></FormRow>;
+      }
       if (s.type === 'SINGLE_SELECT' && (narrow || listed || s.options.length > CHOICES_IN_ROW)) {
         return <FormRow line {...shared}><ChoiceField row={grow} label={field.label} options={narrow?.all ?? s.options} fitting={narrow?.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /></FormRow>;
       }
@@ -268,14 +301,20 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
           value={value && typeof value === 'object' && !Array.isArray(value) ? (value as ApproximateDate).value ?? '' : ''} /></FormRow>;
       }
       const number = s.type === 'INTEGER' || s.type === 'DECIMAL' || s.type === 'NUMBER' || s.type === 'MONEY';
-      if (typedDay || (number ? stepper : s.type !== 'SHORT_TEXT' && s.type !== 'LONG_TEXT' && s.type !== 'TIME')) return null;
+      if (number && 'unit' in s && s.unit === 'sq ft' && /^lot\b/i.test(field.label)) return <LotRow {...shared} label={field.label} value={text} onChange={v => onChange(v)} disabled={disabled} />;
+      if (typedDay || (number ? stepper || counted : s.type !== 'SHORT_TEXT' && s.type !== 'LONG_TEXT' && s.type !== 'TIME')) return null;
       const dollars = s.type === 'MONEY' ? s.currency === 'USD' : number && 'unit' in s && s.unit === 'USD';
       const label = dollars ? inDollars(field.label) : field.label;
       return <TextRow {...shared} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
-        multiline={s.type === 'LONG_TEXT'} maxLength={number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? s.unit ?? undefined : undefined}
+        multiline={s.type === 'LONG_TEXT'} maxLength={number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
         placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : field.required ? 'Required' : 'Optional'}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
+    if (line && s.type === 'SHORT_TEXT' && s.suggestions?.length) {
+      return <View>{line}<View accessibilityLabel={`Common answers for ${field.label}`} style={[styles.options, styles.inCard]}>
+        {s.suggestions.map(o => <Choice key={o} theme={theme} label={o} selected={text.trim().toLowerCase() === o.toLowerCase()} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
+      </View></View>;
+    }
     if (line) return notSure ? <View>{line}{notSure}</View> : line;
   }
   let control: React.ReactNode = null;
@@ -283,8 +322,8 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'BOOLEAN':
       control = (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
-          <Choice theme={theme} label={s.trueLabel} selected={value === true} disabled={disabled} onPress={() => onChange(true)} />
-          <Choice theme={theme} label={s.falseLabel} selected={value === false} disabled={disabled} onPress={() => onChange(false)} />
+          <Choice theme={theme} label={s.trueLabel} selected={value === true} disabled={disabled} onPress={() => pick(true)} />
+          <Choice theme={theme} label={s.falseLabel} selected={value === false} disabled={disabled} onPress={() => pick(false)} />
           {s.unknownLabel ? <Choice theme={theme} label={s.unknownLabel} selected={value === null} disabled={disabled} onPress={() => onChange(null)} /> : null}
         </View>
       );
@@ -292,7 +331,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'SINGLE_SELECT':
       control = narrow ? <ChoiceField label={field.label} options={narrow.all} fitting={narrow.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : s.options.length > CHOICES_ON_PAGE ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
-          {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => onChange(o.value)} />)}
+          {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => pick(o.value)} />)}
         </View>
       );
       break;
@@ -325,19 +364,19 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'MONEY': {
       const dollars = s.type === 'MONEY' ? s.currency === 'USD' : s.unit === 'USD';
       const nudge = (up: boolean) => (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${up ? 'More' : 'Less'}: ${field.label}`} disabled={disabled} onPress={() => { haptics.choose(); onChange(nudged(text, up, s)); }}
+        <Pressable accessibilityRole="button" accessibilityLabel={`${up ? 'More' : 'Less'}: ${field.label}`} disabled={disabled} onPress={() => { haptics.choose(); onChange(counted ? stepCount(text, up, s.unit === 'bathrooms' ? 0.5 : 1) : nudged(text, up, s)); }}
           style={({ pressed }) => [styles.nudge, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.5 : pressed ? 0.6 : 1 }]}>
           <Text maxFontSizeMultiplier={1.4} style={[styles.nudgeText, { color: theme.brand }]}>{up ? '+' : '−'}</Text>
         </Pressable>
       );
       control = (
         <View style={styles.row}>
-          {stepper ? nudge(false) : null}
+          {stepper || counted ? nudge(false) : null}
           {dollars ? <Text style={[styles.small, { color: theme.muted }]}>$</Text> : null}
           <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
             keyboard={s.type === 'INTEGER' ? 'number-pad' : 'decimal-pad'} maxLength={16} />
-          {!dollars && s.unit ? <Text style={[styles.small, { color: theme.muted }]}>{s.unit}</Text> : null}
-          {stepper ? nudge(true) : null}
+          {!dollars && unitAfter(s.unit, field.label) ? <Text style={[styles.small, { color: theme.muted }]}>{s.unit}</Text> : null}
+          {stepper || counted ? nudge(true) : null}
         </View>
       );
       break;
@@ -412,13 +451,23 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const { page, fieldRef, jumpTo } = useJump();
   const twoAcross = useTwoAcross();
   const [more, setMore] = useState(false);
-  const away = useMemo(() => (sheet ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form]);
+  const area = request.captureKey === AREA_FORM;
+  // Every detail of an area is optional, and each is worth seeing.
+  const away = useMemo(() => (sheet && !area ? tucked(form.fields, form.initial) : new Set<string>()), [sheet, form, area]);
+  const together = area ? sharedChoice(form.fields) : null;
+  const [everyone, setEveryone] = useState<string | null>(null);
+  const forAll = (who: string) => {
+    setEveryone(who);
+    // Only what is still open, or was filled in this way before: an answer given by hand stays.
+    setValues(c => ({ ...c, ...Object.fromEntries((together?.keys ?? []).filter(key => !c[key] || c[key] === everyone).map(key => [key, who])) }));
+  };
   const busy = isBusy(work);
   const live = sheet ? request.about?.itemId : undefined;
   const fields = activeFields(form.fields, values);
   const problems = formProblems(form.fields, values, request.allowNotSure);
   const missing = Object.keys(problems).length > 0;
   const consentNeeded = needsSensitiveConsent(request);
+  const nothing = area && !missing && !Object.values(buildAnswer(form, values)).some(v => !(Array.isArray(v) && !v.length));
   const submit = (answer: Record<string, unknown>) => onAct('captures', captureBody(request, answer, consentNeeded ? consent : undefined));
   const save = () => {
     setAttempted(true);
@@ -429,6 +478,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       return jumpTo(first);
     }
     if (consentNeeded && !consent) return;
+    if (nothing) return;
     submit(buildAnswer(form, values));
   };
   /** What a label said goes into its fields, shown even when they were waiting out of sight. */
@@ -438,7 +488,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   // A missing required value is shown once they try to save; a malformed value is shown as soon as it is typed.
   const shownProblem = (key: string) => (problems[key] && (attempted || problems[key] !== 'Required.') ? problems[key] : undefined);
   // Its answers go to a review of what changes, where "not sure" and blank are the same thing.
-  const blankIsFine = !!sheet && request.captureKey === 'INVENTORY_ITEM_COMPLETE_DETAILS';
+  const blankIsFine = !!sheet && (area || request.captureKey === 'INVENTORY_ITEM_COMPLETE_DETAILS');
   const control = (field: CaptureField, place: { first?: boolean; compact?: boolean; listed?: boolean } = {}) => {
     const { compact } = place;
     return <FieldControl key={field.key} card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
@@ -446,7 +496,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} />;
   };
   const lay = (list: CaptureField[]) => {
-    const laid = choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure).flatMap((run, i) => {
+    const laid = choiceRuns(list, f => !!sheet && twoAcross && isDay(f), request.allowNotSure && !blankIsFine).flatMap((run, i) => {
       if (run.kind === 'one') return [control(run.field, { first: i === 0 })];
       if (run.kind === 'pair') return [<View key={run.fields[0].key} style={[styles.pair, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>{run.fields.map(f => <View key={f.key} style={styles.half}>{control(f, { first: true, compact: true })}</View>)}</View>];
       return run.fields.map((f, n) => control(f, { first: i === 0 && n === 0, listed: true }));
@@ -463,10 +513,13 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   return (
     <Shell sheet={sheet} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
       status={<>
+        {attempted && nothing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in at least one detail to continue.</Text> : null}
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
       </>}
       footer={<>
+        {/* Always in view, so it is clear what the button is waiting for. */}
+        {consentNeeded && !picks && sheet ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
         <Btn theme={theme} wide kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
         {request.skippable ? (
           <Btn theme={theme} wide kind="quiet" label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
@@ -474,9 +527,9 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         ) : null}
       </>}>
       {sheet && fillsFromLabel(request.captureKey, form.fields) ? <LabelFill theme={theme} fields={form.fields} values={values} disabled={busy} onFill={fillIn} /> : null}
-      {isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
+      {!area && isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
-      {blankIsFine ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
+      {blankIsFine && !area ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
       {consentNeeded && picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
       {form.kind === 'select-create' && form.options.length > 0 ? (
@@ -487,6 +540,15 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
               onPress={() => submit({ mode: 'SELECT', entityId: o.id })} />
           ))}
           <Text style={[styles.label, { color: theme.muted }]}>{form.createLabel}</Text>
+        </View>
+      ) : null}
+      {together ? (
+        <View style={styles.gap}>
+          <Text accessibilityRole="header" style={[styles.section, { color: theme.text }]}>Who handles most of it?</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Who handles most of it?" style={styles.options}>
+            {together.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={everyone === o.value} disabled={busy} onPress={() => forAll(o.value)} />)}
+          </View>
+          <Text style={[styles.note, { color: theme.muted }]}>Fills in the list below. Change any that are different before you continue.</Text>
         </View>
       ) : null}
       {grouped ? form.groups.map(group => {
@@ -503,7 +565,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       {lay(loose.filter(f => !away.has(f.key)))}
       <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{lay(extra)}</More>
       {live && values !== form.initial ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
-      {consentNeeded && !picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
+      {consentNeeded && !picks && !sheet ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
     </Shell>
   );
 }

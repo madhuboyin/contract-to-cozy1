@@ -65,15 +65,14 @@ const declared = { surface: 'ASK_WORKSPACE', operationId: 'PROPERTY_CONTEXT_AREA
 const envelope = (launchContext, message = MESSAGE) => ({ userId: 'u1', propertyId: 'p1', sessionId: 's1', executionId: 'area-exec', message, launchContext });
 const start = (launchContext = declared) => capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope(launchContext));
 // Real option values from the registered capture, so a "valid" answer here is valid to the real validator.
-const hvacFields = Object.fromEntries(getCaptureDefinition('HVAC_SYSTEM_PROFILE').inputSchema.fields.map((field) => [field.key, field.inputSchema.options.map((option) => option.value)]));
-const hvacAnswer = { heatingType: hvacFields.heatingType.find((value) => value !== 'UNKNOWN'), coolingType: hvacFields.coolingType.find((value) => value !== 'UNKNOWN'), hvacResponsibility: hvacFields.hvacResponsibility.find((value) => value !== 'UNKNOWN') };
-const HVAC_FACTS = ['systems.heatingType', 'systems.coolingType', 'responsibility.hvac'];
+const HVAC_FACTS = ['systems.heatingType', 'systems.coolingType'];
+const hvacAnswer = { c0__value: 'FURNACE' };
 const valueFor = (schema) => schema.type === 'BOOLEAN' ? true
   : schema.type === 'SINGLE_SELECT' ? (schema.options.find((option) => option.value !== 'UNKNOWN') ?? schema.options[0]).value
     : schema.type === 'MULTI_SELECT' ? [schema.options[0].value]
       : schema.type === 'INTEGER' || schema.type === 'DECIMAL' ? (schema.min ?? 1)
         : schema.type === 'APPROXIMATE_DATE' ? { precision: 'YEAR', value: '2020' }
-          : schema.type === 'TIME' ? '09:00' : 'Known';
+          : schema.type === 'TIME' ? '09:00' : 'Known'.slice(0, schema.maxLength);
 const batchAnswer = (prompt) => Object.fromEntries(prompt.captureRequests[0].inputSchema.fields.map((field) => [field.key, valueFor(field.inputSchema)]));
 const submit = (prompt, answer = batchAnswer(prompt), over = {}) => areaCaptureSubmitResult('u1', 'p1', 'SYSTEMS', new Set(over.skip ?? []), 'summary-1', {
   requirementId: prompt.captureRequests[0].requirementId, captureKey: prompt.captureRequests[0].captureKey, answer,
@@ -95,16 +94,18 @@ test('the declared row action opens one grouped area form with progress and writ
   assert.equal(result.status, 'NEEDS_CONTEXT');
   assert.equal(result.reasonCode, 'AREA_CAPTURE_INPUT_REQUIRED');
   assert.equal(result.parameters.areaScope, 'SYSTEMS');
-  assert.equal(result.parameters.batch[0].captureKey, 'HVAC_SYSTEM_PROFILE');
+  assert.ok(result.parameters.batch.every((entry) => entry.factKeys.length === 1 && entry.factKeys[0].startsWith('systems.')), 'one question per fact, all about this area');
   assert.ok(result.parameters.batch.length > 1);
   const [request] = result.captureRequests;
   assert.equal(request.captureKey, 'PROPERTY_AREA_BATCH');
   assert.equal(request.classification, 'WORKFLOW_INPUT', 'a form submit is a proposal, not a write');
   assert.equal(request.skippable, false);
   assert.equal(request.presentation, 'FORM');
-  assert.equal(request.inputSchema.groups.length, result.parameters.batch.length);
+  assert.deepEqual(request.inputSchema.groups.map((group) => group.title), ['Heating and cooling', 'Water heater', 'Water and sewer', 'Solar and fireplace']);
+  assert.deepEqual(request.inputSchema.groups.flatMap((group) => group.fieldKeys), request.inputSchema.fields.map((field) => field.key));
+  assert.ok(request.inputSchema.fields.every((field) => field.required === false), 'nobody has to know everything');
   assert.equal(request.expectedContextVersion, result.contextVersion);
-  assert.match(request.helpText, /review the whole area once/i);
+  assert.match(request.helpText, /leave the rest blank/i);
   assert.equal(result.blocks[0].id, 'area-capture-progress');
   assert.match(result.blocks[0].title, /Home systems: \d+ details? left to answer/);
   assert.equal(captureCalls.length, 0);
@@ -151,7 +152,7 @@ test('a refresh of an in-progress execution re-asks with ITS OWN stored skips an
   models.askExecution.findFirst = async () => ({ parametersJson: { areaScope: 'SYSTEMS', skipFactKeys: HVAC_FACTS, sourceExecutionId: 'summary-1' } });
   const refreshed = await capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope({ surface: 'ASK_REFRESH', sourceExecutionId: 'area-exec' }));
   assert.equal(refreshed.status, 'NEEDS_CONTEXT');
-  assert.notEqual(refreshed.captureRequests[0].captureKey, 'HVAC_SYSTEM_PROFILE', 'the skipped profile stays skipped');
+  assert.ok(!refreshed.parameters.batch.some((entry) => HVAC_FACTS.includes(entry.factKeys[0])), 'what was skipped stays skipped');
   assert.deepEqual(refreshed.parameters.skipFactKeys, HVAC_FACTS);
   models.askExecution.findFirst = async () => null;
   const none = await capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope({ surface: 'ASK_REFRESH', sourceExecutionId: 'area-exec' }));
@@ -165,11 +166,12 @@ test('a valid answer builds a review card naming the property, every fact and ev
   assert.equal(card.confirmation.confirmLabel, 'Save area details');
   const rows = Object.fromEntries(card.confirmation.fields.map((field) => [field.label, field.value]));
   assert.equal(rows.Property, '1 Main St, Austin');
-  assert.equal(rows['Areas updated'], 'Home systems, Maintenance responsibility');
+  assert.equal(rows['Left blank for now'], undefined);
   assert.ok(card.confirmation.fields.length > 5, 'the review includes the whole area, not only the first capture group');
   assert.equal(card.parameters.areaCapture.scope, 'SYSTEMS');
   assert.equal(card.parameters.confirmationVersion, 1);
   assert.equal(card.captureRequests[0].captureKey, 'PROPERTY_AREA_BATCH', 'the complete form is kept so the area can be changed');
+  assert.deepEqual(card.captureRequests[0].currentAnswer, card.parameters.areaCapture.captures.reduce((all, item) => ({ ...all, [`${item.slot}__value`]: item.answer.value }), {}), 'with what was entered');
   assert.equal(captureCalls.length, 0);
 });
 
@@ -185,7 +187,7 @@ test('a stale version, a question that is no longer current, an invalid answer a
   assert.equal(await codeOf(submit(prompt, hvacAnswer, { submitted: { expectedContextVersion: 'ctx-old' } })), 'ASK_CONTEXT_VERSION_CONFLICT');
   assert.equal(await codeOf(submit(prompt, hvacAnswer, { submitted: { requirementId: 'someone-elses' } })), 'ASK_CAPTURE_NOT_ACTIVE');
   assert.equal(await codeOf(submit(prompt, hvacAnswer, { skip: HVAC_FACTS })), 'ASK_CAPTURE_NOT_ACTIVE', 'the question was skipped, so it is not the current one');
-  assert.equal(await codeOf(submit(prompt, { ...hvacAnswer, heatingType: 'NOT_A_REAL_TYPE' })), 'ASK_CAPTURE_VALIDATION_ERROR');
+  assert.equal(await codeOf(submit(prompt, { c0__value: 'NOT_A_REAL_TYPE' })), 'ASK_CAPTURE_VALIDATION_ERROR');
   assert.equal(await codeOf(submit(prompt, {})), 'ASK_CAPTURE_VALIDATION_ERROR');
   accessRole = 'VIEWER';
   assert.equal(await codeOf(submit(prompt, hvacAnswer)), 'ASK_PERMISSION_REQUIRED');
@@ -212,9 +214,9 @@ test('confirming writes the reviewed area batch with the server-held scope and a
   assert.equal(input.expectedContextVersion, 'ctx-1');
   assert.equal(input.idempotencyKey, `ask-area-${createHash('sha256').update('area-exec:batch:SYSTEMS:1').digest('hex').slice(0, 40)}`);
   assert.equal(result.reasonCode, 'AREA_CAPTURE_SAVED');
-  assert.equal(result.blocks[0].title, 'Area details saved');
+  assert.equal(result.blocks[0].title, 'Home systems details saved');
   assert.deepEqual(result.blocks[0].actions, [], 'the saved receipt must not navigate out of Ask');
-  assert.match(result.blocks[0].details.find((detail) => detail.label === 'Areas updated').value, /Home systems, Maintenance responsibility/, 'the receipt names every area actually written');
+  assert.deepEqual(result.blocks[0].details, card.parameters.areaCapture.rows);
   assert.deepEqual(result.blocks[1].actions.map((action) => [action.label, action.operationId]), [['Continue with Home systems', 'PROPERTY_CONTEXT_AREA_CAPTURE']], 'remaining questions continue through the inline capture workflow only');
   assert.equal(artifactType, 'PROPERTY_CONTEXT');
 });
@@ -252,12 +254,11 @@ test('the end state never claims the area is done: it says no more questions THI
   assert.equal(terminal.status, 'ANSWERED');
   assert.equal(terminal.reasonCode, 'AREA_CAPTURE_NO_MORE_QUESTIONS');
   const summary = terminal.blocks.find((block) => block.id === 'area-capture-progress');
-  assert.equal(summary.title, 'No more questions in this session');
+  assert.equal(summary.title, 'That’s all for home systems for now');
   assert.doesNotMatch(`${summary.title} ${summary.body}`, /all done|complete!|fully complete/i);
-  assert.match(summary.body, /skipped or marked not sure/);
+  assert.match(summary.body, /left blank or marked not sure/);
   assert.match(summary.body, /cannot be filled in here/);
   assert.match(summary.body, /Installed system types \(from your inventory\)/);
-  assert.equal(summary.tone, 'CAUTION');
   assert.equal(summary.actions.some((action) => action.id === 'continue-area-capture'), false, 'nothing left to continue with in this area');
   // Other areas with open details are offered next, so the homeowner is never left at a dead end.
   assert.ok(summary.actions.every((action) => /^next-area-capture-(?!systems$)/.test(action.id)), 'only other areas are offered');
@@ -285,4 +286,93 @@ test('row actions: contributors get the area flow for an incomplete area, the ro
   assert.equal(areaCaptureRowActions('STRUCTURE', false, 2), undefined);
   assert.equal(areaCaptureRowActions('STRUCTURE', true, 0), undefined);
   for (const readOnly of ['FINANCIAL', 'RISK', 'COVERAGE', 'SALE_PREP']) assert.equal(areaCaptureRowActions(readOnly, true, 3), undefined, readOnly);
+});
+
+const { AskConfirmationSchema, AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
+const { PROPERTY_AREA_CAPTURE_SCOPES } = require('../../src/modules/propertyContext/catalog/featureRequirementRegistry.ts');
+const { AREA_CAPTURE_MESSAGES } = require('../../src/services/ask/support/capture.ts');
+const startArea = (scope) => capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope({ ...declared, entityId: scope }, AREA_CAPTURE_MESSAGES[scope]));
+const submitArea = (scope, prompt, answer) => areaCaptureSubmitResult('u1', 'p1', scope, new Set(prompt.parameters.skipFactKeys), null, {
+  requirementId: prompt.captureRequests[0].requirementId, captureKey: 'PROPERTY_AREA_BATCH', answer, expectedContextVersion: prompt.contextVersion, sensitiveDataConfirmed: true,
+}, new Set(), prompt.parameters.batch);
+const keyFor = (prompt, factKey) => prompt.parameters.batch.find((entry) => entry.factKeys[0] === factKey).slot + '__value';
+
+for (const scope of PROPERTY_AREA_CAPTURE_SCOPES) {
+  test(`every ${scope} detail can be filled in at once, reviewed and saved, and both can be shown`, async () => {
+    const prompt = await startArea(scope);
+    const [request] = prompt.captureRequests;
+    assert.doesNotMatch(`${request.title} ${request.question}`, /details details/i);
+    const labels = request.inputSchema.fields.map((field) => field.label);
+    assert.equal(new Set(labels).size, labels.length, 'no two questions share a name');
+    assert.doesNotMatch(labels.join('|'), /\bHas\b|Hvac|Sq Ft|\bIn [A-Z]/);
+    const answer = Object.fromEntries(request.inputSchema.fields.map((field) => [field.key, field.inputSchema.type === 'SINGLE_SELECT' && field.label === 'Foundation' ? 'BASEMENT' : field.label === 'ZIP code' ? '08536' : field.label === 'Time zone' ? 'America/New_York' : valueFor(field.inputSchema)]));
+    const card = await submitArea(scope, prompt, answer);
+    assert.equal(card.status, 'NEEDS_CONFIRMATION');
+    assert.equal(card.parameters.areaCapture.captures.length, request.inputSchema.fields.length);
+    const shown = AskConfirmationSchema.safeParse(card.confirmation);
+    assert.ok(shown.success, JSON.stringify(shown.error?.issues));
+    const { result } = await confirm(card.parameters);
+    for (const block of result.blocks) assert.ok(AskPresentationBlockSchema.safeParse(block).success, `${block.id} can be shown`);
+  });
+}
+
+test('what is left blank is stepped over, named on the review, and not asked again straight after saving', async () => {
+  const prompt = await startArea('LOCATION');
+  const card = await submitArea('LOCATION', prompt, { [keyFor(prompt, 'location.city')]: 'Plainsboro', [keyFor(prompt, 'location.inFloodZone')]: null });
+  const rows = Object.fromEntries(card.confirmation.fields.map((field) => [field.label, field.value]));
+  assert.equal(rows.City, 'Plainsboro');
+  assert.equal(rows['Flood zone'], 'Not sure');
+  assert.match(rows['Left blank for now'], /Hurricane zone/);
+  const { result } = await confirm(card.parameters);
+  const { input } = captureCalls[0];
+  assert.deepEqual(input.captures.flatMap((item) => item.factKeys).sort(), ['location.city', 'location.inFloodZone']);
+  assert.ok(input.skipFactKeys.includes('location.inHurricaneZone'));
+  const progress = result.blocks.find((block) => block.id === 'area-capture-progress');
+  assert.ok(!progress.actions.some((action) => action.id === 'continue-area-capture' && /inFloodZone/.test(JSON.stringify(action))));
+  models.askExecution.findFirst = async () => ({ parametersJson: card.parameters });
+  const next = await capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope({ ...declared, entityId: 'LOCATION', sourceExecutionId: 'receipt' }, AREA_CAPTURE_MESSAGES.LOCATION));
+  assert.ok(!(next.parameters.batch ?? []).some((entry) => ['location.inFloodZone', 'location.inHurricaneZone'].includes(entry.factKeys[0])));
+});
+
+test('a question that depends on another is asked, and counted, only when it applies', async () => {
+  const safety = await startArea('SAFETY');
+  const backup = safety.captureRequests[0].inputSchema.fields.find((field) => field.label === 'Sump pump backup');
+  assert.deepEqual(backup.when, { fieldKey: keyFor(safety, 'safety.hasSumpPump'), operator: 'EQUALS', value: true });
+  const card = await submitArea('SAFETY', safety, { [keyFor(safety, 'safety.hasSumpPump')]: false });
+  assert.deepEqual(card.parameters.areaCapture.captures.map((item) => item.factKeys[0]), ['safety.hasSumpPump']);
+  assert.doesNotMatch(card.confirmation.fields.at(-1).value, /Sump pump backup/, 'a question that was never shown was not left blank');
+  facts['safety.hasSumpPump'] = { key: 'safety.hasSumpPump', state: 'KNOWN', value: false };
+  facts['exterior.hasPrivateOutdoorSpace'] = { key: 'exterior.hasPrivateOutdoorSpace', state: 'KNOWN', value: false };
+  assert.ok(!(await startArea('SAFETY')).parameters.batch.some((entry) => entry.factKeys[0] === 'safety.hasSumpPumpBackup'));
+  assert.deepEqual((await startArea('EXTERIOR')).captureRequests[0].inputSchema.fields.map((field) => field.label), ['Lot size', 'Driveway', 'Drainage problems']);
+});
+
+test('years, counts and sizes read naturally, and a year that has not happened is refused', async () => {
+  const prompt = await startArea('CORE');
+  const at = (factKey) => keyFor(prompt, factKey);
+  const card = await submitArea('CORE', prompt, { [at('core.yearBuilt')]: 2004, [at('core.propertySizeSqFt')]: 2400, [at('core.bedrooms')]: 3, [at('core.bathrooms')]: 2.5 });
+  const rows = Object.fromEntries(card.confirmation.fields.map((field) => [field.label, field.value]));
+  assert.deepEqual([rows['Year built'], rows['Living area'], rows.Bedrooms, rows.Bathrooms], ['2004', '2,400 sq ft', '3', '2.5']);
+  await assert.rejects(submitArea('CORE', prompt, { [at('core.yearBuilt')]: 2099 }), /Year built: .*above/);
+  const location = await startArea('LOCATION');
+  await assert.rejects(submitArea('LOCATION', location, { [keyFor(location, 'location.zipCode')]: 'abc' }), (error) => /^ZIP code: /.test(error.message) && !/"code"/.test(error.message));
+});
+
+test('a review that cannot be shown gives the form back with what was entered', async () => {
+  const { mapPersistedExecution } = require('../../src/services/ask/support/executionState.ts');
+  const prompt = await start();
+  const answer = batchAnswer(prompt);
+  const card = await submit(prompt, answer);
+  const stored = (fields) => ({
+    id: 'e1', sessionId: 's1', message: MESSAGE, status: 'NEEDS_CONFIRMATION', reasonCode: null, propertyId: 'p1', operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE', operationVersion: '1.0',
+    intentFamily: 'COMMAND', contextVersion: 'ctx-1', launchContextJson: {}, parametersJson: null, skillId: null, skillVersion: null, skillDomain: null, createdAt: EXEC_CREATED, updatedAt: EXEC_CREATED,
+    resultJson: { schemaVersion: '1.0', blocks: card.blocks, captureRequests: card.captureRequests, confirmation: { ...card.confirmation, fields }, clarification: null, suggestions: [] },
+  });
+  const property = { id: 'p1', label: 'Main' };
+  assert.equal(mapPersistedExecution(stored(card.confirmation.fields), property).status, 'NEEDS_CONFIRMATION');
+  const broken = mapPersistedExecution(stored([{ label: 'No value' }]), property);
+  assert.equal(broken.status, 'NEEDS_CONTEXT');
+  assert.equal(broken.confirmation, null);
+  assert.equal(broken.blocks[0].title, 'We couldn’t prepare your review');
+  assert.deepEqual(broken.captureRequests[0].currentAnswer, answer);
 });

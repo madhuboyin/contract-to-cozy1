@@ -19,6 +19,7 @@ import { IntakeSheet } from '../../src/intake/IntakeSheet';
 import { useLabelWalk, WalkSheet } from '../../src/intake/WalkSheet';
 import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
 import type { IntakeKind } from '../../src/intake/useIntake';
+import { useHomeSetup } from '../../src/home/setup';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
 import { Body, Button, RoundButton, Screen } from '../../src/ui/controls';
 import { Fade, Glass } from '../../src/ui/Glass';
@@ -70,6 +71,7 @@ export default function Ask() {
   // The walk-around label scan: undefined when closed; the room it was opened from, or null.
   const [walkIn, setWalkIn] = useState<string | null | undefined>(undefined);
   const [considered, setConsidered] = useState(false);
+  const setup = useHomeSetup(homes.selected);
   const labels = useLabelWalk(homes.selected?.id ?? null, accountId);
   // The kept file a recovery notice reopens, and the operation that notice is about.
   const [resume, setResume] = useState<{ recordId: string; operationId: string } | null>(null);
@@ -106,7 +108,7 @@ export default function Ask() {
           <ConsideredContext.Provider value={() => setConsidered(true)}>
           {porch ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} state={home.state} insets={covered}
-              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} onUnder={setUnder} />
+              onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} onUnder={setUnder} onSetupLater={setup.open ? setup.later : undefined} />
           ) : <Thread
             turns={conversation.turns}
             insets={covered}

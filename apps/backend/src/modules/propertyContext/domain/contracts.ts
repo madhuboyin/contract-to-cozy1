@@ -138,7 +138,8 @@ export type ScalarCaptureInputSchema =
   | { type: 'DOCUMENT_MULTI_SELECT'; options: Array<{ label: string; value: string }>; maxItems?: number; allowUpload?: boolean; uploadLabel?: string; /** Where an upload from this field is stored: Home Records through the canonical upload (project documents), else the Ask evidence route. */ uploadTarget?: 'HOME_RECORDS'; /** How a Home Records upload from this field is described and filed. */ uploadRecord?: DocumentUploadRecord }
   | { type: 'INTEGER'; min?: number; max?: number; unit?: string }
   | { type: 'DECIMAL'; min?: number; max?: number; unit?: string }
-  | { type: 'SHORT_TEXT'; maxLength: number }
+  /** `suggestions`: common answers to choose instead of typing; anything else can still be typed. */
+  | { type: 'SHORT_TEXT'; maxLength: number; suggestions?: string[] }
   // A 24-hour HH:mm wall-clock time (Home Event Radar quiet hours and task due time, FRD v1.41).
   | { type: 'TIME' }
   | { type: 'APPROXIMATE_DATE'; allowedPrecisions?: CaptureDatePrecision[]; allowFuture?: boolean };

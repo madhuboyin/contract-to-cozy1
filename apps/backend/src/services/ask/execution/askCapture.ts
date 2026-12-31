@@ -2951,7 +2951,7 @@ registerCapabilityHandler('property-context.area-capture', async (envelope) => {
       const source = await prisma.askExecution.findFirst({ where: { id: sourceId, userId: envelope.userId, propertyId: envelope.propertyId!, operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE' }, select: { parametersJson: true } });
       const inherited = source ? areaCaptureStateFrom(source.parametersJson) : null;
       if (inherited && inherited.scope === scope) {
-        skip = new Set(inherited.skipFactKeys);
+        skip = new Set([...inherited.skipFactKeys, ...inherited.laterFactKeys]);
         // "Continue" keeps the workflow's allowlist, so a receipt cannot widen a bounded flow into the full area.
         if (!typedOutcome) excluded = new Set(inherited.excludedFactKeys);
       }

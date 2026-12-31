@@ -133,11 +133,9 @@ function propertyAreaCaptureContract(): FeatureContextRequirementDefinition {
   const enhancements: FactRequirementDefinition[] = [];
   for (const scope of PROPERTY_AREA_CAPTURE_SCOPES) {
     const facts = PROPERTY_FACT_CATALOG.filter((fact) => fact.scope === scope && fact.writable);
-    const structuredFor = (factKey: string) => CONTEXT_CAPTURE_DEFINITIONS.find((definition) => definition.mode === 'STRUCTURED' && definition.factKeys.includes(factKey));
-    // Structured profiles first, then catalog order, so the fewest prompts fill the most facts.
-    const ordered = [...facts.filter((fact) => structuredFor(fact.key)), ...facts.filter((fact) => !structuredFor(fact.key))];
-    ordered.forEach((fact, index) => {
-      const capture = structuredFor(fact.key) ?? getCaptureDefinitionForFact(fact.key);
+    // One question per fact. The combined profiles also ask about other areas, and ask again for what is already recorded.
+    facts.forEach((fact, index) => {
+      const capture = getCaptureDefinitionForFact(fact.key);
       if (!capture) return;
       enhancements.push({
         factKey: fact.key,

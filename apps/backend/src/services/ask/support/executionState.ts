@@ -262,6 +262,15 @@ export function mapPersistedExecution(execution: {
   if (parsed.success) return parsed.data;
   // The fallback hides WHY a saved answer no longer parses; record the failing paths (never the content) so it can be diagnosed.
   logger.warn({ executionId: execution.id, operationId: execution.operationId, storedSchemaVersion, issues: parsed.error.issues.slice(0, 10).map((issue) => ({ path: issue.path.join('.'), code: issue.code })) }, 'Saved Ask response failed schema validation; showing the refresh fallback');
+  // A review that could not be shown still has the form it came from: give that back, with what was entered, instead of losing both.
+  if (candidate.status === 'NEEDS_CONFIRMATION' && candidate.captureRequests.length) {
+    const form = AskExecutionResponseSchema.safeParse({
+      ...candidate, status: 'NEEDS_CONTEXT', confirmation: null, clarification: null, skillHandoff: null, originalResponse: null, suggestions: [], suggestedNextActions: [],
+      presentationFamily: undefined,
+      blocks: [{ type: 'SUMMARY', id: 'ask-review-unavailable', title: 'We couldn’t prepare your review', body: 'Your answers are still here. Open the form to check them and try again. Nothing has been saved.', tone: 'CAUTION', actions: [] }],
+    });
+    if (form.success) return form.data;
+  }
   const compatibilityRetry = compatibilityPresentationCanRetry(execution.status, operationId, execution.message);
   const retryResponse = correctionCapabilities.retryResponse || compatibilityRetry;
   return AskExecutionResponseSchema.parse({
