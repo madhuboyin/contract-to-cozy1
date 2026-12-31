@@ -3079,7 +3079,7 @@ export async function loadCrossDomainPropertySnapshot(
       ? prisma.sellHoldRentAnalysis.findFirst({
           where: { propertyId },
           orderBy: { computedAt: 'desc' },
-          select: { years: true, winner: true, homeValueNowCents: true, netHoldCents: true, netRentCents: true, drivers: true },
+          select: { years: true, winner: true, ranked: true, homeValueNowCents: true, netHoldCents: true, netRentCents: true, drivers: true },
         })
       : Promise.resolve(null),
     needFinance && typeof prismaAny.toolOverride?.findMany === 'function'
@@ -3297,9 +3297,9 @@ export async function loadCrossDomainPropertySnapshot(
       ? Math.round(refinanceOppRow.breakEvenMonths)
       : extractFinanceNumber(scenMeta, ['breakEvenMonths'])
         ?? extractFinanceNumber(oppMeta, ['breakEvenMonths']);
-  const netHoldCents = typeof sellHoldRentRow?.netHoldCents === 'number' ? Math.round(sellHoldRentRow.netHoldCents) : null;
-  const netRentCents = typeof sellHoldRentRow?.netRentCents === 'number' ? Math.round(sellHoldRentRow.netRentCents) : null;
-  const sellHoldRentWinner = typeof sellHoldRentRow?.winner === 'string' && sellHoldRentRow.winner ? sellHoldRentRow.winner : null;
+  const netHoldCents = sellHoldRentRow?.ranked && typeof sellHoldRentRow.netHoldCents === 'number' ? Math.round(sellHoldRentRow.netHoldCents) : null;
+  const netRentCents = sellHoldRentRow?.ranked && typeof sellHoldRentRow.netRentCents === 'number' ? Math.round(sellHoldRentRow.netRentCents) : null;
+  const sellHoldRentWinner = sellHoldRentRow?.ranked && typeof sellHoldRentRow.winner === 'string' && sellHoldRentRow.winner ? sellHoldRentRow.winner : null;
 
   const hasAnyFinanceSlot = [
     extractedMonthlyRentCents,

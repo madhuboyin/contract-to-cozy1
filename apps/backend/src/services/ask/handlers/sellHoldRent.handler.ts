@@ -46,16 +46,19 @@ export const SALE_READINESS_ITEM_STATUS_LABELS: Record<string, string> = {
 export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellHoldRentService.estimate>>, years: number): Extract<AskPresentationBlock, { type: 'COMPARISON' }> {
   const { scenarios } = analysis;
   const comparable = analysis.recommendation?.comparableNet;
-  const winner = analysis.recommendation?.winner?.toLowerCase();
+  const ranked = analysis.recommendation?.ranked !== false;
+  const winner = ranked ? analysis.recommendation?.winner?.toLowerCase() : undefined;
+  // Before the cost of living elsewhere is known, two of the three are only part of the answer, and say so.
+  const change = (value: number, stays = false) => (ranked || stays ? money(value) : `${money(value)} before living costs`);
   const option = (id: string, label: string, outcome: string, attributes: Array<{ label: string; value: string }>) => ({
     id, label, summary: null,
     ...(winner === id ? { badge: {
-      label: 'Model lead',
+      label: 'Highest estimate',
       basis: `Highest modeled outcome under the current ${years}-year assumptions.`,
       policyCode: 'SELL_HOLD_RENT_MODELED_OUTCOME',
     } } : {}),
     attributes: [
-      { label: 'Modeled outcome', value: outcome, tone: 'DEFAULT' as const },
+      { label: comparable ? 'Change from today' : 'Modeled outcome', value: outcome, tone: 'DEFAULT' as const },
       ...attributes.map((attribute) => ({ ...attribute, tone: 'DEFAULT' as const })),
     ],
     actions: [],
@@ -63,11 +66,13 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
   return {
     type: 'COMPARISON', id: 'sell-hold-rent-comparison', title: `Over ${years} years`,
     description: comparable
-      ? 'The three are ranked by the change from today. Sale proceeds are the cash from a sale, most of it value you already own, so they are not the figure to compare. All amounts are planning estimates.'
+      ? ranked
+        ? 'Each is the change from what you have today, after the cost of living elsewhere where you’d have to. All amounts are planning estimates.'
+        : 'Not a like-for-like comparison yet: selling and renting out leave out what living somewhere else would cost.'
       : 'All amounts are planning estimates. Different scenario rows describe different economic outcomes and should be reviewed with the assumptions below.',
     options: [
-      option('sell', 'Sell', `${money(scenarios.sell.netProceeds)} net proceeds`, [
-        ...(comparable ? [{ label: 'Change from today', value: money(comparable.sell) }] : []),
+      option('sell', 'Sell', comparable ? change(comparable.sell) : `${money(scenarios.sell.netProceeds)} net proceeds`, [
+        ...(comparable ? [{ label: `Cash if sold in ${years} years`, value: money(scenarios.sell.netProceeds) }] : []),
         ...(scenarios.sell.sellTodayNetProceeds !== undefined
           ? [{ label: 'Sell today (net proceeds)', value: money(scenarios.sell.sellTodayNetProceeds) }]
           : []),
@@ -77,14 +82,13 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
           ? [{ label: `Reinvested at ${((scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr (${years}y gain)`, value: money(scenarios.sell.reinvestedProceedsGain) }]
           : []),
       ]),
-      option('hold', 'Hold', `${money(scenarios.hold.net)} net change`, [
-        ...(comparable ? [{ label: 'Change from today', value: money(comparable.hold) }] : []),
+      option('hold', 'Keep', comparable ? change(comparable.hold, true) : `${money(scenarios.hold.net)} net change`, [
         { label: 'Appreciation', value: money(scenarios.hold.appreciationGain) },
         { label: 'Ownership costs', value: money(scenarios.hold.totalOwnershipCosts) },
         { label: 'Principal paid down', value: money(scenarios.hold.principalPaydown ?? 0) },
       ]),
-      option('rent', 'Rent', `${money(scenarios.rent.net)} net change`, [
-        ...(comparable ? [{ label: 'Change from today', value: money(comparable.rent) }] : []),
+      option('rent', 'Rent out', comparable ? change(comparable.rent) : `${money(scenarios.rent.net)} net change`, [
+        ...(ranked && scenarios.rent.livingElsewhereCost ? [{ label: 'Cost of living elsewhere', value: money(scenarios.rent.livingElsewhereCost) }] : []),
         { label: 'Gross rent', value: money(scenarios.rent.totalRentalIncome) },
         { label: 'Vacancy and management', value: money(scenarios.rent.rentalOverheads.vacancyLoss + scenarios.rent.rentalOverheads.managementFees) },
         { label: 'Ownership costs', value: money(scenarios.rent.totalOwnershipCosts ?? 0) },
@@ -101,19 +105,24 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
 type SellHoldRentAnalysis = Awaited<ReturnType<typeof sellHoldRentService.estimate>>;
 export function sellHoldRentWhatIfFromAnalyses(standard: SellHoldRentAnalysis, scenario: SellHoldRentAnalysis, overrides: SellHoldRentWhatIf): AskOperationResult {
   const years = scenario.input.years;
-  const winner = (analysis: SellHoldRentAnalysis) => (analysis.recommendation.winner === 'SELL' ? 'Selling' : analysis.recommendation.winner === 'HOLD' ? 'Holding' : 'Renting it out');
+  const winner = (analysis: SellHoldRentAnalysis) => (analysis.recommendation.ranked === false ? 'No leader yet' : analysis.recommendation.winner === 'SELL' ? 'Selling' : analysis.recommendation.winner === 'HOLD' ? 'Holding' : 'Renting it out');
   const percent = (value: number) => `${(value * 100).toFixed(value * 100 % 1 === 0 ? 0 : 1)}%`;
   const assumed = (Object.keys(overrides) as Array<keyof SellHoldRentWhatIf>).map((key) => ({
     id: `sell-hold-rent-what-if-${key}`,
     values: { assumption: SELL_HOLD_RENT_WHAT_IF_LABELS[key], value: isSellHoldRentMoneyKey(key) ? money(overrides[key] as number) : percent(overrides[key] as number) },
   }));
   const lowConfidence = scenario.recommendation.confidence !== 'HIGH';
+  // The figures the three are compared by, where the model gives them.
+  const compared = (key: 'sell' | 'hold' | 'rent', label: string, older: string, before: number, after: number) => {
+    const [was, now] = [standard.recommendation.comparableNet, scenario.recommendation.comparableNet];
+    return was && now ? { measure: label, standard: money(was[key]), whatIf: money(now[key]) } : { measure: older, standard: money(before), whatIf: money(after) };
+  };
   const missing = missingCostNames(scenario.meta.missingCosts);
   return {
     status: 'READY_WITH_LIMITATIONS', reasonCode: 'SELL_HOLD_RENT_WHAT_IF',
     blocks: [{
       type: 'SUMMARY', id: 'sell-hold-rent-what-if-summary', title: `What if: the ${years}-year sell, hold and rent comparison`,
-      body: `With the assumptions you changed, the model\u2019s directional indicator points to ${winner(scenario).toLowerCase()}; the standard estimate points to ${winner(standard).toLowerCase()}. This is a planning what-if, not a conclusion that now is the right time to sell. Nothing was saved, and your recorded assumptions and plan are unchanged.${missing ? ` Both leave out ${missing}, which have no amount on file.` : ''}${lowConfidence ? ' Confidence in the estimate is limited.' : ''}`,
+      body: `${scenario.recommendation.ranked === false ? 'Selling and renting out leave out what living somewhere else would cost, so nothing leads yet. Ask \u201Cwhat if living somewhere else costs $2,500?\u201D to compare all three.' : `With the assumptions you changed, the model\u2019s directional indicator points to ${winner(scenario).toLowerCase()}; the standard estimate ${standard.recommendation.ranked === false ? 'has no leader yet, because it leaves out living somewhere else' : `points to ${winner(standard).toLowerCase()}`}.`} This is a planning what-if, not a conclusion that now is the right time to sell. Nothing was saved, and your recorded assumptions and plan are unchanged.${missing ? ` Both leave out ${missing}, which have no amount on file.` : ''}${lowConfidence ? ' Confidence in the estimate is limited.' : ''}`,
       tone: 'CAUTION', actions: [],
     }, {
       type: 'TABLE', id: 'sell-hold-rent-what-if-assumptions', title: 'The assumptions you changed',
@@ -123,9 +132,9 @@ export function sellHoldRentWhatIfFromAnalyses(standard: SellHoldRentAnalysis, s
       type: 'TABLE', id: 'sell-hold-rent-what-if-comparison', title: 'Your what-if against the standard estimate',
       columns: [{ key: 'measure', label: '' }, { key: 'standard', label: 'Standard' }, { key: 'whatIf', label: 'Your what-if' }],
       rows: [
-        { id: 'sell-hold-rent-what-if-sell', values: { measure: 'Sell: modeled net proceeds', standard: money(standard.scenarios.sell.netProceeds), whatIf: money(scenario.scenarios.sell.netProceeds) } },
-        { id: 'sell-hold-rent-what-if-hold', values: { measure: 'Hold: modeled net change', standard: money(standard.scenarios.hold.net), whatIf: money(scenario.scenarios.hold.net) } },
-        { id: 'sell-hold-rent-what-if-rent', values: { measure: 'Rent: modeled net change', standard: money(standard.scenarios.rent.net), whatIf: money(scenario.scenarios.rent.net) } },
+        { id: 'sell-hold-rent-what-if-sell', values: compared('sell', 'Sell: change from today', 'Sell: modeled net proceeds', standard.scenarios.sell.netProceeds, scenario.scenarios.sell.netProceeds) },
+        { id: 'sell-hold-rent-what-if-hold', values: compared('hold', 'Keep: change from today', 'Hold: modeled net change', standard.scenarios.hold.net, scenario.scenarios.hold.net) },
+        { id: 'sell-hold-rent-what-if-rent', values: compared('rent', 'Rent out: change from today', 'Rent: modeled net change', standard.scenarios.rent.net, scenario.scenarios.rent.net) },
         { id: 'sell-hold-rent-what-if-indicator', values: { measure: 'Model indicator', standard: winner(standard), whatIf: winner(scenario) } },
       ],
       actions: [],
@@ -222,6 +231,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
   const contextLimited = captureRequests.length > 0 || permissionLimited;
 
   const missing = missingCostNames(analysis.meta.missingCosts);
+  const ranked = analysis.recommendation.ranked !== false;
   const winningOutcome = analysis.recommendation.winner === 'SELL'
     ? analysis.recommendation.comparableNet?.sell ?? analysis.scenarios.sell.netProceeds
     : analysis.recommendation.winner === 'HOLD'
@@ -232,6 +242,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
   const assumptionRows = [
     { id: 'home-value', values: { input: 'Home value', value: money(analysis.current.homeValueNow), source: analysis.current.homeValueDisclosure } },
     { id: 'rent', values: { input: 'Monthly rent', value: money(analysis.current.monthlyRentNow), source: analysis.input.overrides.monthlyRentNow === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
+    { id: 'living-elsewhere', values: { input: 'Living somewhere else', value: analysis.current.livingElsewhereMonthly == null ? 'Not entered yet' : `${money(analysis.current.livingElsewhereMonthly)} a month`, source: analysis.current.livingElsewhereSource === 'NOT_LIVED_IN' ? 'This home is recorded as one you don’t live in' : analysis.current.livingElsewhereSource === 'ENTERED' ? 'Entered by you' : 'Needed to compare all three' } },
     { id: 'appreciation', values: { input: 'Appreciation', value: `${(analysis.current.appreciationRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.appreciationRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
     { id: 'selling-costs', values: { input: 'Selling costs', value: `${(analysis.current.sellingCostRate * 100).toFixed(1)}%`, source: analysis.input.overrides.sellingCostRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
     { id: 'rent-growth', values: { input: 'Rent growth', value: `${(analysis.current.rentGrowthRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.rentGrowthRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
@@ -248,21 +259,29 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     // monthly rent the comparison uses, saying whether it is the homeowner's own figure or a modeled estimate.
     title: rentFigureQuestion
       ? `About ${money(analysis.current.monthlyRentNow)} a month in rent`
-      : `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} ${missing ? 'leads so far' : 'currently leads'} in the ${years}-year sell, hold, or rent comparison`,
+      : !ranked ? 'Add what living somewhere else would cost to compare all three'
+      : `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} ${missing ? 'leads so far' : 'currently leads'} in the ${years}-year sell, keep or rent comparison`,
     body: rentFigureQuestion
-      ? `${analysis.input.overrides.monthlyRentNow === undefined ? 'This is the planning estimate the comparison uses, not a market appraisal; a local rental listing search or agent will give a firmer number.' : 'This is the rent you gave.'} Over ${years} years, ${winnerLabel} currently leads the sell, hold or rent comparison. ${rationale[0] ?? ''}`.trim()
-      : `${missing ? `This leaves out ${missing}, which have no amount on file, so the lead could change once they are added. ` : ''}${rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`}`,
+      ? `${analysis.input.overrides.monthlyRentNow === undefined ? 'This is the planning estimate the comparison uses, not a market appraisal; a local rental listing search or agent will give a firmer number.' : 'This is the rent you gave.'} ${ranked ? `Over ${years} years, ${winnerLabel} currently leads the sell, keep or rent comparison. ` : ''}${rationale[0] ?? ''}`.trim()
+      : `${missing ? `This leaves out ${missing}, which have no amount on file, so the ${ranked ? 'lead' : 'result'} could change once they are added. ` : ''}${rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`}`,
     tone: lowConfidence || contextLimited ? 'CAUTION' : 'DEFAULT',
     chips: [
-      { label: `${money(winningOutcome)} change from today`, tone: missing ? 'DEFAULT' : 'POSITIVE' },
+      ...(ranked ? [{ label: `${money(winningOutcome)} change from today`, tone: missing || winningOutcome < 0 ? 'DEFAULT' as const : 'POSITIVE' as const }] : []),
       { label: `${analysis.recommendation.confidence.toLowerCase()} confidence`, tone: lowConfidence ? 'CAUTION' : 'DEFAULT' },
       { label: `${years}-year horizon`, tone: 'DEFAULT' },
     ],
-    actions: [{
+    actions: [...(!ranked && canImproveContext ? [{
+      id: SELL_HOLD_RENT_COMMAND_ACTION_IDS.EDIT_ASSUMPTIONS, label: 'Add living costs',
+      interactionType: 'START_WORKFLOW' as const, message: SELL_HOLD_RENT_COMMAND_MESSAGES.EDIT_ASSUMPTIONS,
+      operationId: 'SELL_HOLD_RENT_COMMAND' as const, entityType: SELL_HOLD_RENT_COMMAND_ENTITY_TYPE, entityId: propertyId, style: 'PRIMARY' as const,
+    }] : []), ...(missing ? [{
+      id: 'sell-hold-rent-add-costs', label: 'Add missing costs', interactionType: 'START_WORKFLOW' as const, message: 'Show my current ownership costs',
+      operationId: 'OWNERSHIP_COSTS' as const, style: ranked ? 'PRIMARY' as const : 'SECONDARY' as const,
+    }] : []), {
       id: `sell-hold-rent-horizon-${otherYears}`, label: `Compare ${otherYears} years`,
       interactionType: 'START_WORKFLOW', message: `Compare selling, holding, and renting this home over ${otherYears} years.`,
       operationId: 'SELL_HOLD_RENT_ANALYSIS', style: 'SECONDARY',
-    }, ...(canImproveContext && !activeThread ? [{
+    }, ...(canImproveContext && !activeThread && ranked ? [{
       id: SELL_HOLD_RENT_COMMAND_ACTION_IDS.START_PLAN,
       label: SELL_HOLD_RENT_COMMAND_LABELS.START_PLAN,
       interactionType: 'START_WORKFLOW' as const,
@@ -277,7 +296,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     type: 'LIMITATION', id: 'sell-hold-rent-keep-in-mind', title: 'Keep in mind',
     body: [
       ...rationale.slice(1),
-      'Sell shows projected net sale proceeds (including your existing home equity); hold and rent show modeled net change over the horizon, and the lead compares all three on an equal incremental basis.',
+      'Selling counts today’s selling costs and what the proceeds could earn. Cash from a sale is mostly value you already own, so it isn’t the figure to compare.',
       ...(analysis.scenarios.sell.sellTodayNetProceeds !== undefined && analysis.scenarios.sell.reinvestedProceedsGain
         ? [`Opportunity cost: investing today’s net sale proceeds (${money(analysis.scenarios.sell.sellTodayNetProceeds)}) at a ${((analysis.scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr benchmark would add ~${money(analysis.scenarios.sell.reinvestedProceedsGain)} over ${years} years.`]
         : []),
@@ -316,9 +335,9 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     })) }],
     actions: [],
   }, {
-    type: 'TABLE', id: 'sell-hold-rent-projection', title: 'How hold and rent change over time',
-    description: `${analysis.projection.length} annual checkpoints from the model (including appreciation and principal paydown); sell remains the one-time projected net proceeds shown above.`,
-    columns: [{ key: 'year', label: 'Year' }, { key: 'homeValue', label: 'Home value' }, { key: 'hold', label: 'Hold change' }, { key: 'rent', label: 'Rent change' }],
+    type: 'TABLE', id: 'sell-hold-rent-projection', title: 'Keeping or renting out, year by year',
+    description: `${analysis.projection.length} annual checkpoints from the model (including appreciation and principal paydown); renting out ${ranked ? 'is after the cost of living elsewhere' : 'leaves out the cost of living elsewhere'}.`,
+    columns: [{ key: 'year', label: 'Year' }, { key: 'homeValue', label: 'Home value' }, { key: 'hold', label: 'If you keep it' }, { key: 'rent', label: 'If you rent it out' }],
     rows: projectionIndexes.map((index) => ({ id: `projection-${analysis.projection[index].year}`, values: {
       year: String(analysis.projection[index].year), homeValue: money(analysis.projection[index].homeValue),
       hold: money(analysis.projection[index].holdNetDelta), rent: money(analysis.projection[index].rentNetDelta),

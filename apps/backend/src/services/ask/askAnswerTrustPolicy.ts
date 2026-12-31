@@ -180,8 +180,8 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'refinance-retest-scenario', 'refinance-saved-scenarios', 'refinance-saved-comparisons', 'refinance-share-comparison', 'refinance-share-scenario', 'refinance-lender-brief', 'refinance-history-13', 'refinance-history-52',
   ]),
   REFINANCE_COMMAND: new Set(['refinance-command-back']),
-  BREAK_EVEN_ANALYSIS: new Set(['rerun-break-even-5', 'rerun-break-even-10', 'break-even-next-sell-hold-rent', 'break-even-next-capital-timeline', 'financing-profile-update']),
-  SELL_HOLD_RENT_ANALYSIS: new Set(['sell-hold-rent-horizon-5', 'sell-hold-rent-horizon-10', 'sell-hold-rent-edit-assumptions', 'sell-hold-rent-start-plan', 'sell-hold-rent-stop-plan', 'financing-profile-update']),
+  BREAK_EVEN_ANALYSIS: new Set(['rerun-break-even-5', 'rerun-break-even-10', 'break-even-next-sell-hold-rent', 'break-even-next-capital-timeline', 'break-even-add-costs', 'financing-profile-update']),
+  SELL_HOLD_RENT_ANALYSIS: new Set(['sell-hold-rent-add-costs', 'sell-hold-rent-horizon-5', 'sell-hold-rent-horizon-10', 'sell-hold-rent-edit-assumptions', 'sell-hold-rent-start-plan', 'sell-hold-rent-stop-plan', 'financing-profile-update']),
   SELL_HOLD_RENT_COMMAND: new Set(['sell-hold-rent-back']),
   // The review's declared actions (each opens a confirmation) and its way back to the list.
   // FRD v1.670: a forecast need opens the task form with its details filled in.

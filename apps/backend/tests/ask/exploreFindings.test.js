@@ -45,8 +45,10 @@ test('break-even is not claimed while costs are missing; "not reached" still is,
   assert.match(text, /Too early to say when this home breaks even/);
   assert.match(text, /Not counted yet: property tax and utilities/);
   assert.match(text, /Not known yet/);
-  assert.doesNotMatch(text, /already broken even/i);
-  assert.match(JSON.stringify(breakEvenAnalysisFromDto(dto('ALREADY_BREAKEVEN'), 'p1').blocks), /already broken even/i);
+  assert.doesNotMatch(text, /already broken even|After break-even|capital events after/i);
+  assert.match(text, /Add missing costs/);
+  assert.deepEqual(partial.blocks.find((block) => block.type === 'TREND_CHART')?.markers ?? [], []);
+  assert.match(JSON.stringify(breakEvenAnalysisFromDto(dto('ALREADY_BREAKEVEN'), 'p1').blocks), /gains more than it costs/i);
   assert.doesNotMatch(JSON.stringify(breakEvenAnalysisFromDto(dto('NOT_REACHED', ['Property tax']), 'p1').blocks), /Too early to say/);
 });
 
@@ -58,7 +60,12 @@ test('sell, hold or rent shows the one figure the three are ranked by', () => {
   const block = sellHoldRentComparison(analysis, 10);
   const shown = JSON.stringify(block).match(/"label":"Change from today","value":"[^"]+/g).map((text) => text.split('"').pop());
   assert.deepEqual(shown, ['-$30,000', '$20,000', '$45,000']);
-  assert.match(block.description, /value you already own/);
+  assert.match(block.description, /change from what you have today/);
+  // Selling and renting out are only part of the answer until living elsewhere is counted: nothing leads.
+  const open = sellHoldRentComparison({ ...analysis, recommendation: { ...analysis.recommendation, ranked: false } }, 10);
+  assert.ok(open.options.every((option) => !option.badge));
+  assert.match(open.options[2].attributes[0].value, /before living costs/);
+  assert.equal(open.options[1].attributes[0].value, '$20,000');
 });
 
 test('a date gone by was due; today is still due', () => {

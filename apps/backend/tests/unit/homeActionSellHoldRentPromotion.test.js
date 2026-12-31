@@ -19,6 +19,7 @@ function dbWithAnalysis(overrides = {}) {
     propertyId: 'property-1',
     years: 5,
     winner: 'RENT',
+    ranked: true,
     confidence: 'HIGH',
     homeValueNowCents: 450_000_00,
     netSellCents: 40_000_00,
@@ -64,6 +65,10 @@ test('a persisted analysis promotes to a material Home Action with the winning o
   assert.equal(action.options.length, 3);
   assert.ok(action.tradeoffs.length > 0);
   assert.ok(action.assumptions.length > 0);
+});
+
+test('a result that left out the cost of living elsewhere is not offered as a leading option', async () => {
+  assert.deepEqual(await loadSellHoldRentActions('property-1', dbWithAnalysis({ ranked: false })), []);
 });
 
 test('a different winner shifts which option is recommended', async () => {

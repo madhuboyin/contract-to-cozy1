@@ -8,14 +8,14 @@ import { parseBreakEvenWhatIf } from './breakEvenWhatIf';
 
 export type SellHoldRentWhatIf = Pick<SellHoldRentInput,
   'appreciationRate' | 'sellingCostRate' | 'inflationRate' | 'propertyTaxGrowthRate' | 'insuranceGrowthRate' | 'maintenanceGrowthRate' | 'homeValueNow'
-  | 'monthlyRentNow' | 'rentGrowthRate' | 'vacancyRate' | 'managementRate'>;
+  | 'monthlyRentNow' | 'livingElsewhereMonthly' | 'rentGrowthRate' | 'vacancyRate' | 'managementRate'>;
 
 export const SELL_HOLD_RENT_WHAT_IF_LABELS: Record<keyof SellHoldRentWhatIf, string> = {
   appreciationRate: 'Home value growth per year', sellingCostRate: 'Selling costs', inflationRate: 'Inflation', propertyTaxGrowthRate: 'Property tax growth per year',
   insuranceGrowthRate: 'Insurance growth per year', maintenanceGrowthRate: 'Maintenance growth per year', homeValueNow: 'Home value today',
-  monthlyRentNow: 'Monthly rent', rentGrowthRate: 'Rent growth per year', vacancyRate: 'Vacancy', managementRate: 'Management fee',
+  monthlyRentNow: 'Monthly rent', livingElsewhereMonthly: 'Living somewhere else, per month', rentGrowthRate: 'Rent growth per year', vacancyRate: 'Vacancy', managementRate: 'Management fee',
 };
-const MONEY_KEYS = new Set<keyof SellHoldRentWhatIf>(['homeValueNow', 'monthlyRentNow']);
+const MONEY_KEYS = new Set<keyof SellHoldRentWhatIf>(['homeValueNow', 'monthlyRentNow', 'livingElsewhereMonthly']);
 export const isSellHoldRentMoneyKey = (key: keyof SellHoldRentWhatIf) => MONEY_KEYS.has(key);
 
 const FRAMING = /\b(?:what if|what would happen if|suppose|assum\w+|hypothetically|if (?:i|we)(?: were to)? (?:rent|rented|sell|sold|hold|held|raise|raised|lower|lowered)|if (?:the|my|rent|home|house|appreciation|vacancy|taxes|insurance|inflation))\b/i;
@@ -33,6 +33,12 @@ export function parseSellHoldRentWhatIf(message: string): SellHoldRentWhatIf | n
     const value = Number(match[1]) / 100;
     return Number.isFinite(value) && value >= 0 && value <= high ? value : undefined;
   };
+  // Read first: "renting somewhere else for $2,500" is what they would pay, not what this home would earn.
+  const living = rest.match(/\b(?:(?:living|live|renting|rent) (?:somewhere else|elsewhere|another (?:place|home))|(?:my |our )?(?:next|new) (?:place|home|apartment))\b[^\d$.]{0,30}\$\s*([\d,]+(?:\.\d+)?)\s*(k)?(?:\s*(?:\/|a|per)\s*(?:mo|month))?/i);
+  if (living) {
+    const value = Number(living[1].replace(/,/g, '')) * (living[2] ? 1000 : 1);
+    if (Number.isFinite(value) && value <= 100_000) { found.livingElsewhereMonthly = value; rest = rest.replace(living[0], ' '); message = message.replace(living[0], ' '); }
+  }
   const vacancy = take(String.raw`vacancy|vacant`, 0.5); if (vacancy !== undefined) found.vacancyRate = vacancy;
   const management = take(String.raw`(?:property )?management(?: fees?| rate)?`, 0.5); if (management !== undefined) found.managementRate = management;
   const rentGrowth = take(String.raw`rent(?: growth| increases?| rises?| growing)`, 0.2); if (rentGrowth !== undefined) found.rentGrowthRate = rentGrowth;

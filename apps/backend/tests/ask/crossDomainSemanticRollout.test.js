@@ -520,6 +520,7 @@ test('production dataPointReadResult loads live manual/receipt links, canonical 
   const findFirstStubs = [
     ['sellHoldRentAnalysis', () => ({
       id: 'shr-live-1',
+      ranked: true,
       years: 5,
       homeValueNowCents: 48000000,
       netRentCents: 12000000,
@@ -671,6 +672,7 @@ test('production dataPointReadResult loads live manual/receipt links, canonical 
     });
     prisma.sellHoldRentAnalysis.findFirst = async () => ({
       id: 'shr-fallback-cents',
+      ranked: true,
       years: 5,
       homeValueNowCents: null,
       netRentCents: 12000000,
@@ -704,6 +706,7 @@ test('production dataPointReadResult loads live manual/receipt links, canonical 
     prisma.toolOverride.findMany = async () => [];
     prisma.sellHoldRentAnalysis.findFirst = async () => ({
       id: 'shr-canonical-array-drivers',
+      ranked: true,
       years: 5,
       winner: 'HOLD',
       homeValueNowCents: 48000000,

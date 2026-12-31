@@ -116,7 +116,12 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
   const beside = sheet === 'beside';
   // A record being edited is named, whether or not the server sent more about it, unless the title already does.
   const about = form.request.about ?? (form.kind === 'editor' && !editorState(form, form.initial).adding && form.editor.recordLabel.trim() && !title.toLowerCase().includes(form.editor.recordLabel.toLowerCase()) ? { name: form.editor.recordLabel, detail: undefined } : null);
-  const drop = () => { setOpen(false); if (!beside && !busy) onAct('cancel', {}); };
+  // The answer replaces this card once it is cancelled. Taking the sheet's owner away while it is still sliding out can leave iOS with a screen that answers nothing, so it goes first.
+  const drop = () => {
+    setOpen(false);
+    if (beside || busy || leaving.current) return;
+    leaving.current = setTimeout(() => { leaving.current = null; onAct('cancel', {}); }, open ? OPEN_AFTER : 0);
+  };
   const cancel = () => {
     if (!touched || beside) return drop();
     Alert.alert('Leave this form?', 'Nothing has been saved.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: drop }]);

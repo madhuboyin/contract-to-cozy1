@@ -122,7 +122,10 @@ export type BreakEvenDTO = {
   rollup: {
     netAtHorizon: number;
     cumulativeExpensesAtHorizon: number;
+    /** Home value growth plus, with a mortgage, the loan paid down. */
     cumulativeAppreciationAtHorizon: number;
+    /** The part of it that is the loan paid down. */
+    cumulativePrincipalAtHorizon?: number;
   };
 
   drivers: Array<{
@@ -765,6 +768,7 @@ export class BreakEvenService {
         netAtHorizon: projectionOut[projectionOut.length - 1].netCumulative,
         cumulativeExpensesAtHorizon: projectionOut[projectionOut.length - 1].cumulativeExpenses,
         cumulativeAppreciationAtHorizon: projectionOut[projectionOut.length - 1].cumulativeAppreciationGain,
+        cumulativePrincipalAtHorizon: toMoney(annualPrincipalPaydown.reduce((sum, paid) => sum + paid, 0)),
       },
 
       drivers,

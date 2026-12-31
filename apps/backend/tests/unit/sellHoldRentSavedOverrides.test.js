@@ -188,8 +188,9 @@ test('saved scenario overrides take the place of the engine defaults, not a fall
 });
 
 test('winner compares scenarios on an equal incremental basis, rent costs do not double-count overheads, annual trajectory reconciles, and sources use plain language', async () => {
-  const dto = await estimate({ mortgageBalance: 320000, mortgageAnnualRate: 0.026, remainingTermMonths: 240, monthlyRentNow: 4253 });
+  const dto = await estimate({ mortgageBalance: 320000, mortgageAnnualRate: 0.026, remainingTermMonths: 240, monthlyRentNow: 4253, livingElsewhereMonthly: 0 });
   assert.equal(dto.recommendation.winner, 'RENT');
+  assert.equal(dto.recommendation.ranked, true);
   assert.equal(dto.scenarios.sell.sellTodaySalePrice, 725000);
   assert.equal(dto.scenarios.sell.sellTodaySellingCosts, 43500);
   assert.equal(dto.scenarios.sell.sellTodayNetProceeds, 361500);
@@ -207,3 +208,21 @@ test('winner compares scenarios on an equal incremental basis, rent costs do not
   }
 });
 
+
+test('nothing is ranked until living elsewhere is known; once it is, it comes off both selling and renting out', async () => {
+  const open = await estimate({ monthlyRentNow: 3000 });
+  assert.equal(open.recommendation.ranked, false);
+  assert.equal(open.current.livingElsewhereMonthly, null);
+  assert.match(open.recommendation.rationale[0], /living somewhere else/);
+  const same = await estimate({ monthlyRentNow: 3000, livingElsewhereMonthly: 3000 });
+  assert.equal(same.recommendation.ranked, true);
+  // Rent coming in and rent going out are equal, so vacancy and management leave renting out behind staying put.
+  assert.notEqual(same.recommendation.winner, 'RENT');
+  const cost = same.scenarios.rent.livingElsewhereCost;
+  assert.ok(cost > 3000 * 60);
+  assert.ok(Math.abs(open.scenarios.rent.net - same.scenarios.rent.net - cost) < 1);
+  assert.ok(Math.abs(open.recommendation.comparableNet.sell - same.recommendation.comparableNet.sell - cost) < 1);
+  assert.equal(open.recommendation.comparableNet.hold, same.recommendation.comparableNet.hold);
+  save('LIVING_ELSEWHERE_MONTHLY', 0);
+  assert.equal((await estimate()).recommendation.ranked, true);
+});

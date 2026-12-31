@@ -34,6 +34,7 @@ export async function getSellHoldRent(req: CustomRequest, res: Response) {
     insuranceGrowthRate: num(req.query.insuranceGrowthRate),
     maintenanceGrowthRate: num(req.query.maintenanceGrowthRate),
     monthlyRentNow: num(req.query.monthlyRentNow),
+    livingElsewhereMonthly: num(req.query.livingElsewhereMonthly),
     rentGrowthRate: num(req.query.rentGrowthRate),
     vacancyRate: num(req.query.vacancyRate),
     managementRate: num(req.query.managementRate),

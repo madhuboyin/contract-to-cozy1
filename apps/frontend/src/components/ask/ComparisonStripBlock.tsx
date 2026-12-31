@@ -52,6 +52,9 @@ function parseCurrencyNumber(raw: string | undefined): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+/** The figure the three options are compared by; an earlier saved answer names it differently. */
+const isOutcome = (label: string) => label === 'Change from today' || label === 'Modeled outcome';
+
 function getSellHoldRentVisuals(option: ComparisonOption) {
   const id = option.id.toLowerCase();
   const isLead = comparisonBadges(option).some((b) => b.policyCode === 'SELL_HOLD_RENT_MODELED_OUTCOME');
@@ -64,7 +67,7 @@ function getSellHoldRentVisuals(option: ComparisonOption) {
         ? 'Equity & Appreciation Path'
         : 'Income & Carry Path';
 
-  const outcomeAttr = option.attributes.find((a) => a.label === 'Modeled outcome');
+  const outcomeAttr = option.attributes.find((a) => isOutcome(a.label));
   const outcomeRaw = outcomeAttr?.value ?? '';
   const outcomeNum = parseCurrencyNumber(outcomeRaw);
   const isNegative = outcomeNum !== null && outcomeNum < 0;
@@ -73,7 +76,7 @@ function getSellHoldRentVisuals(option: ComparisonOption) {
   let positiveTotal = 0;
   let costTotal = 0;
   for (const attr of option.attributes) {
-    if (attr.label === 'Modeled outcome') continue;
+    if (isOutcome(attr.label)) continue;
     const val = Math.abs(parseCurrencyNumber(attr.value) ?? 0);
     const l = attr.label.toLowerCase();
     if (l.includes('cost') || l.includes('vacancy') || l.includes('management')) {
@@ -484,7 +487,7 @@ export function ComparisonStripBlock({
                     {/* Attributes DL */}
                     <dl className={cn('mt-3.5', isSellHoldRent ? 'grid grid-cols-1 gap-2' : 'divide-y divide-stone-100 rounded-xl border border-stone-200/75 bg-stone-50/40 px-3')}>
                       {option.attributes.map((attribute) => {
-                        const isOutcomeHero = isSellHoldRent && attribute.label === 'Modeled outcome';
+                        const isOutcomeHero = isSellHoldRent && isOutcome(attribute.label);
                         const isNegativeOutcome = isOutcomeHero && shr?.isNegative;
                         if (!isSellHoldRent) {
                           const isUncalculated = /^not calculated yet$/i.test(attribute.value.trim());

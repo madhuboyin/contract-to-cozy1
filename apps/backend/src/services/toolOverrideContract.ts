@@ -39,7 +39,7 @@ export interface ToolOverrideIssue {
 }
 
 type SellHoldRentOverrideField =
-  | 'homeValueNow' | 'monthlyRentNow'
+  | 'homeValueNow' | 'monthlyRentNow' | 'livingElsewhereMonthly'
   | 'appreciationRate' | 'sellingCostRate' | 'inflationRate' | 'propertyTaxGrowthRate' | 'insuranceGrowthRate' | 'maintenanceGrowthRate'
   | 'rentGrowthRate' | 'vacancyRate' | 'managementRate'
   | 'mortgageBalance' | 'mortgageAnnualRate' | 'remainingTermMonths' | 'monthlyPayment';
@@ -53,6 +53,7 @@ const spec = (key: string, field: SellHoldRentOverrideField, unit: ToolOverrideU
 export const SELL_HOLD_RENT_OVERRIDE_SPECS: readonly ToolOverrideSpec<SellHoldRentOverrideField>[] = Object.freeze([
   spec('HOME_VALUE_NOW', 'homeValueNow', 'USD', 10_000, 100_000_000, 'Home value now'),
   spec('MONTHLY_RENT_NOW', 'monthlyRentNow', 'USD_PER_MONTH', 100, 1_000_000, 'Monthly rent now'),
+  spec('LIVING_ELSEWHERE_MONTHLY', 'livingElsewhereMonthly', 'USD_PER_MONTH', 0, 1_000_000, 'Living somewhere else'),
   spec('APPRECIATION_RATE', 'appreciationRate', 'DECIMAL_RATE', 0, 0.15, 'Appreciation rate'),
   spec('SELLING_COST_RATE', 'sellingCostRate', 'DECIMAL_RATE', 0.01, 0.12, 'Selling cost rate'),
   spec('INFLATION_RATE', 'inflationRate', 'DECIMAL_RATE', 0, 0.2, 'Inflation rate'),

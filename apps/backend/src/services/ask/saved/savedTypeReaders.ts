@@ -226,7 +226,7 @@ function chainScope(ordered: Array<{ id: string }>, groupOf: (row: { id: string 
   return { latestIds, newerOf, previousOf };
 }
 
-interface AnalysisRow { id: string; years: number; winner: string; confidence: string; computedAt: Date; createdAt: Date; updatedAt: Date }
+interface AnalysisRow { id: string; years: number; winner: string; ranked?: boolean; confidence: string; computedAt: Date; createdAt: Date; updatedAt: Date }
 
 export const readSavedSellHoldRentAnalyses: AskSavedTypeReader = createSavedReader<AnalysisRow, ChainScope>({
   artifactType: 'SELL_HOLD_RENT_ANALYSIS', keyPrefix: 'analysis', sortField: 'computedAt',
@@ -243,14 +243,14 @@ export const readSavedSellHoldRentAnalyses: AskSavedTypeReader = createSavedRead
     return NONE;
   },
   searchWhere: (search) => ({ OR: [...['SELL', 'HOLD', 'RENT'].filter((winner) => winner.toLowerCase().includes(search.toLowerCase())).map((winner) => ({ winner })), NONE] }),
-  findMany: ({ where, take }) => prisma.sellHoldRentAnalysis.findMany({ where, take, select: { id: true, years: true, winner: true, confidence: true, computedAt: true, createdAt: true, updatedAt: true }, orderBy: [{ computedAt: 'desc' }, { id: 'asc' }] }) as Promise<AnalysisRow[]>,
+  findMany: ({ where, take }) => prisma.sellHoldRentAnalysis.findMany({ where, take, select: { id: true, years: true, winner: true, ranked: true, confidence: true, computedAt: true, createdAt: true, updatedAt: true }, orderBy: [{ computedAt: 'desc' }, { id: 'asc' }] }) as Promise<AnalysisRow[]>,
   count: (where) => prisma.sellHoldRentAnalysis.count({ where }),
   toArtifact: (row, context, scope) => {
     const superseded = !scope.latestIds.includes(row.id);
     const newer = scope.newerOf.get(row.id);
     const previous = scope.previousOf.get(row.id);
     return envelope('SELL_HOLD_RENT_ANALYSIS', context, {
-      artifactId: row.id, entity: { type: 'SELL_HOLD_RENT_ANALYSIS', id: row.id }, title: `Sell, hold or rent (${row.years}-year view)`, summary: `Best option: ${humanize(row.winner)} · ${humanize(row.confidence)} confidence`,
+      artifactId: row.id, entity: { type: 'SELL_HOLD_RENT_ANALYSIS', id: row.id }, title: `Sell, hold or rent (${row.years}-year view)`, summary: row.ranked ? `Best option: ${humanize(row.winner)} · ${humanize(row.confidence)} confidence` : 'Not ranked: the cost of living elsewhere wasn’t included',
       createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sourceAsOf: row.computedAt.toISOString(), sortAt: row.computedAt.toISOString(),
       freshness: { state: superseded ? 'SUPERSEDED' : 'CURRENT', reason: superseded ? `A newer ${row.years}-year analysis replaced this one; this version is kept.` : null },
       visibility: { scope: 'HOUSEHOLD', sensitivity: 'SENSITIVE' },

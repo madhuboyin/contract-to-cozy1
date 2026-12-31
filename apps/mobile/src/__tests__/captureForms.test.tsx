@@ -1,6 +1,6 @@
 import { nudged } from '../ask/WhatIfResult';
 import { UploadHomeContext } from '../ask/UploadHome';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Dimensions } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
 import { buildAnswer, decodeCaptureRequest, editorState, firstEndDay, formProblems, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout, type CaptureForm } from '../ask/capture';
@@ -136,7 +136,9 @@ test('a form nothing was entered in closes without asking, also after its answer
   await screen.rerender(card());
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   expect(alert).not.toHaveBeenCalled();
-  expect(onAct).toHaveBeenCalledWith('cancel', {});
+  // The form's own sheet goes first; the card is dropped once it has.
+  expect(onAct).not.toHaveBeenCalled();
+  await waitFor(() => expect(onAct).toHaveBeenCalledWith('cancel', {}));
 });
 
 test('a long form opens in its own sheet, keeps what was typed when put aside, and asks before discarding', async () => {
@@ -152,7 +154,9 @@ test('a long form opens in its own sheet, keeps what was typed when put aside, a
   expect(onAct).not.toHaveBeenCalled();
   const discard = (alert.mock.calls[0][2] as { text: string; onPress?: () => void }[]).find(b => b.text === 'Discard')!;
   await act(async () => discard.onPress!());
-  expect(onAct).toHaveBeenCalledWith('cancel', {});
+  // The form's own sheet goes first; the card is dropped once it has.
+  expect(onAct).not.toHaveBeenCalled();
+  await waitFor(() => expect(onAct).toHaveBeenCalledWith('cancel', {}));
   alert.mockRestore();
 });
 

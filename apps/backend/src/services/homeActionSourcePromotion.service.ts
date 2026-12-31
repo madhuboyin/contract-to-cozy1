@@ -4993,7 +4993,8 @@ export async function loadSellHoldRentActions(propertyId: string, db: HomeAction
     where: { propertyId },
     orderBy: { computedAt: 'desc' },
   });
-  if (!analysis) return [];
+  // Not ranked: there is no leading option to act on.
+  if (!analysis || !analysis.ranked) return [];
 
   const winnerLabel = { SELL: 'Selling', HOLD: 'Holding', RENT: 'Renting' }[analysis.winner];
   const formatCents = (cents: number) => `$${Math.round(cents / 100).toLocaleString()}`;

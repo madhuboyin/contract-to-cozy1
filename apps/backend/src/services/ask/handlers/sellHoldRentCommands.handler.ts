@@ -25,11 +25,11 @@ import {
 
 const TOOL_KEY = 'SELL_HOLD_RENT';
 const sellHoldRentService = new SellHoldRentService();
-const EDITABLE_KEYS = ['HOME_VALUE_NOW', 'MONTHLY_RENT_NOW', 'APPRECIATION_RATE', 'SELLING_COST_RATE', 'RENT_GROWTH_RATE', 'VACANCY_RATE', 'MANAGEMENT_RATE'] as const;
+const EDITABLE_KEYS = ['LIVING_ELSEWHERE_MONTHLY', 'HOME_VALUE_NOW', 'MONTHLY_RENT_NOW', 'APPRECIATION_RATE', 'SELLING_COST_RATE', 'RENT_GROWTH_RATE', 'VACANCY_RATE', 'MANAGEMENT_RATE'] as const;
 type EditableKey = typeof EDITABLE_KEYS[number];
 const specs = Object.fromEntries(SELL_HOLD_RENT_OVERRIDE_SPECS.map((spec) => [spec.key, spec])) as Record<EditableKey, typeof SELL_HOLD_RENT_OVERRIDE_SPECS[number]>;
 const fieldKeys: Record<EditableKey, string> = {
-  HOME_VALUE_NOW: 'homeValueNow', MONTHLY_RENT_NOW: 'monthlyRentNow', APPRECIATION_RATE: 'appreciationPct', SELLING_COST_RATE: 'sellingCostPct',
+  LIVING_ELSEWHERE_MONTHLY: 'livingElsewhereMonthly', HOME_VALUE_NOW: 'homeValueNow', MONTHLY_RENT_NOW: 'monthlyRentNow', APPRECIATION_RATE: 'appreciationPct', SELLING_COST_RATE: 'sellingCostPct',
   RENT_GROWTH_RATE: 'rentGrowthPct', VACANCY_RATE: 'vacancyPct', MANAGEMENT_RATE: 'managementPct',
 };
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -52,6 +52,7 @@ async function loadEffectiveDefaults(propertyId: string, userId: string): Promis
     if (outcome.status !== 'OK') return {};
     const c = outcome.value.current;
     return {
+      ...(c.livingElsewhereMonthly != null ? { LIVING_ELSEWHERE_MONTHLY: c.livingElsewhereMonthly } : {}),
       HOME_VALUE_NOW: c.homeValueNow,
       MONTHLY_RENT_NOW: c.monthlyRentNow,
       APPRECIATION_RATE: c.appreciationRate,
@@ -75,7 +76,7 @@ function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; v
   const numberField = (key: EditableKey) => ({
     key: fieldKeys[key], label: `${specs[key].label}${specs[key].unit === 'DECIMAL_RATE' ? ' (%)' : specs[key].unit === 'USD_PER_MONTH' ? ' ($/month)' : ' ($)'}`,
     required: false,
-    ...(saved.has(key) ? { helpText: 'Saved override; clear it to use the model default.' } : {}),
+    ...(key === 'LIVING_ELSEWHERE_MONTHLY' ? { helpText: 'What you’d pay each month for somewhere to live if you sold this home or rented it out. Enter 0 if it would cost you nothing.' } : saved.has(key) ? { helpText: 'Saved override; clear it to use the model default.' } : {}),
     inputSchema: { type: 'NUMBER' as const, min: specs[key].unit === 'DECIMAL_RATE' ? specs[key].min * 100 : specs[key].min, max: specs[key].unit === 'DECIMAL_RATE' ? specs[key].max * 100 : specs[key].max },
   });
   return {
@@ -84,7 +85,7 @@ function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; v
     helpText: 'Applies to future comparisons only—your Home Record stays unchanged. You’ll review changes before saving.',
     inputSchema: { type: 'GROUP', fields: [
       ...EDITABLE_KEYS.map(numberField),
-      { key: 'resetAll', label: 'Reset saved assumptions', helpText: 'Choose reset only when you want all seven inputs to return to model defaults.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Keep these assumptions', value: 'NO' }, { label: 'Reset all to model defaults', value: 'YES' }] } },
+      { key: 'resetAll', label: 'Reset saved assumptions', helpText: 'Choose reset only when you want all of these to return to model defaults.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Keep these assumptions', value: 'NO' }, { label: 'Reset all to model defaults', value: 'YES' }] } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: { ...seed, resetAll: entered?.resetAll ?? 'NO' }, allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
     destinationLabel: 'Saved only as Sell / Hold / Rent scenario assumptions after confirmation',

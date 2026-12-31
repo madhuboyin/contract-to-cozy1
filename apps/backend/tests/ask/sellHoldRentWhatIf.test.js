@@ -73,3 +73,9 @@ test('the service applies ephemeral overrides without saving an assumption set o
   assert.match(service, /persistOverrides: !input\.ephemeral/);
   assert.match(service, /isCanonicalRequest = \(Object\.keys\(input\)[\s\S]{0,120}input\[key\] === undefined/);
 });
+
+test('what living elsewhere costs is not read as the rent this home would earn', () => {
+  assert.deepEqual(parse('What if I rent it for $3,200 and living somewhere else costs $2,500?'), { monthlyRentNow: 3200, livingElsewhereMonthly: 2500 });
+  assert.deepEqual(parse('What if living somewhere else costs $2.5k?'), { livingElsewhereMonthly: 2500 });
+  assert.deepEqual(parse('What if living somewhere else costs $2,500 a month?'), { livingElsewhereMonthly: 2500 });
+});

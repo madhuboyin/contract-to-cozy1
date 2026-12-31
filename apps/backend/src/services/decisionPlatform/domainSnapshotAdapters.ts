@@ -264,7 +264,7 @@ async function loadSellHoldRentSourceState(propertyId: string, primaryEntityId: 
     where: { propertyId },
     orderBy: { computedAt: 'desc' },
     select: {
-      id: true, years: true, winner: true, confidence: true,
+      id: true, years: true, winner: true, ranked: true, confidence: true,
       homeValueNowCents: true, netSellCents: true, netHoldCents: true, netRentCents: true,
     },
   });
@@ -273,7 +273,7 @@ async function loadSellHoldRentSourceState(propertyId: string, primaryEntityId: 
   return {
     title: 'Sell, hold, or rent this property',
     goalCode: 'SELL_HOLD_RENT_DECISION',
-    verdictCode: analysis.winner,
+    verdictCode: analysis.ranked ? analysis.winner : 'NOT_RANKED',
     reasonCodes: [`CONFIDENCE_${analysis.confidence}`],
     confidenceBreakdown: {
       label: analysis.confidence,
@@ -282,7 +282,7 @@ async function loadSellHoldRentSourceState(propertyId: string, primaryEntityId: 
       netRentCents: analysis.netRentCents,
     },
     inputDigest: hashSourceState({
-      id: analysis.id, years: analysis.years, winner: analysis.winner, confidence: analysis.confidence,
+      id: analysis.id, years: analysis.years, winner: analysis.winner, ranked: analysis.ranked, confidence: analysis.confidence,
       homeValueNowCents: analysis.homeValueNowCents, netSellCents: analysis.netSellCents,
       netHoldCents: analysis.netHoldCents, netRentCents: analysis.netRentCents,
     }),

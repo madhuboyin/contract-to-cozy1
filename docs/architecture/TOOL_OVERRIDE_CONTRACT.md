@@ -20,6 +20,7 @@ Units: rates are decimals (`0.035` = 3.5%); money is whole US dollars (rent and 
 | :--- | :--- | :--- | :--- |
 | `HOME_VALUE_NOW` | `homeValueNow` | USD | 10,000 – 100,000,000 |
 | `MONTHLY_RENT_NOW` | `monthlyRentNow` | USD / month | 100 – 1,000,000 |
+| `LIVING_ELSEWHERE_MONTHLY` | `livingElsewhereMonthly` | USD / month | 0 – 1,000,000. Until it is known the three options are not ranked. |
 | `APPRECIATION_RATE` | `appreciationRate` | decimal | 0 – 0.15 |
 | `SELLING_COST_RATE` | `sellingCostRate` | decimal | 0.01 – 0.12 |
 | `INFLATION_RATE` | `inflationRate` | decimal | 0 – 0.20 |

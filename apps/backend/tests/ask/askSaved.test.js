@@ -96,7 +96,7 @@ test('sell/hold/rent analyses: the newest is current, earlier ones are retained 
   noReceipts();
   prisma.sellHoldRentAnalysis = {
     findMany: async (args) => (args.select.winner
-      ? [{ id: 'a2', years: 5, winner: 'HOLD', confidence: 'HIGH', computedAt: at(19), createdAt: at(19), updatedAt: at(19) }, { id: 'a1', years: 5, winner: 'SELL', confidence: 'LOW', computedAt: at(2), createdAt: at(2), updatedAt: at(2) }]
+      ? [{ id: 'a2', years: 5, winner: 'HOLD', ranked: true, confidence: 'HIGH', computedAt: at(19), createdAt: at(19), updatedAt: at(19) }, { id: 'a1', years: 5, winner: 'SELL', ranked: true, confidence: 'LOW', computedAt: at(2), createdAt: at(2), updatedAt: at(2) }]
       : [{ id: 'a2' }, { id: 'a1' }]),
     count: async () => 2, update: fail, create: fail,
   };
@@ -208,9 +208,9 @@ test('property briefs are classified accurately: republishing replaces them in p
 test('sell/hold/rent versions chain per horizon: a new 5-year result never supersedes a 10-year one', async () => {
   noReceipts();
   const rows = [
-    { id: 'a5new', years: 5, winner: 'HOLD', confidence: 'HIGH', computedAt: at(19), createdAt: at(19), updatedAt: at(19) },
-    { id: 'a10', years: 10, winner: 'SELL', confidence: 'MEDIUM', computedAt: at(12), createdAt: at(12), updatedAt: at(12) },
-    { id: 'a5old', years: 5, winner: 'SELL', confidence: 'LOW', computedAt: at(2), createdAt: at(2), updatedAt: at(2) },
+    { id: 'a5new', years: 5, winner: 'HOLD', ranked: true, confidence: 'HIGH', computedAt: at(19), createdAt: at(19), updatedAt: at(19) },
+    { id: 'a10', years: 10, winner: 'SELL', ranked: true, confidence: 'MEDIUM', computedAt: at(12), createdAt: at(12), updatedAt: at(12) },
+    { id: 'a5old', years: 5, winner: 'SELL', ranked: true, confidence: 'LOW', computedAt: at(2), createdAt: at(2), updatedAt: at(2) },
   ];
   prisma.sellHoldRentAnalysis = { findMany: async (args) => (args.select.winner ? rows : rows.map(({ id, years }) => ({ id, years }))), count: async () => 3 };
   const byId = Object.fromEntries((await readers.readSavedSellHoldRentAnalyses(ctx, query())).rows.map((row) => [row.entity.id, row]));

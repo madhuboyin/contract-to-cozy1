@@ -88,7 +88,7 @@ test('the latest run is summarized with cost range, risk change, likelihood, con
   assert.equal(summary.tone, 'CAUTION');
   assert.deepEqual(summary.chips.map((chip) => chip.label), ['Medium confidence', 'High incident likelihood', '12-month horizon', 'Run Sep 15, 2026']);
   assert.deepEqual(metrics.metrics.map((metric) => [metric.label, metric.value]), [
-    ['Horizon', '12 months'], ['Extra cost if delayed', '$3,200 to $7,800'], ['Risk score change', '+14'], ['Incident likelihood', 'High'], ['Confidence', 'Medium'],
+    ['Horizon', '12 months'], ['Extra cost if delayed', '$3,200 to $7,800'], ['Chance of problems', 'Higher'], ['Incident likelihood', 'High'], ['Confidence', 'Medium'],
   ]);
   assert.deepEqual(summary.actions.map((action) => [action.id, action.operationId, action.interactionType, action.href]), [['run-do-nothing', 'DO_NOTHING_SIMULATION_RUN', 'START_WORKFLOW', undefined], ['do-nothing-scenario-create', 'DO_NOTHING_SCENARIO_COMMAND', 'START_WORKFLOW', undefined]]);
   assert.equal(result.blocks.some((block) => block.id === 'do-nothing-status'), false);

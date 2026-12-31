@@ -40,6 +40,8 @@ export type SellHoldRentInput = {
 
   // Rent modeling
   monthlyRentNow?: number;
+  /** What the household would pay each month to live elsewhere after selling or renting this home out. 0 is an answer. */
+  livingElsewhereMonthly?: number;
   rentGrowthRate?: number;       // decimal
   vacancyRate?: number;          // decimal
   managementRate?: number;       // decimal
@@ -86,6 +88,9 @@ export type SellHoldRentDTO = {
     homeValueDisclosure: string;
     appreciationRate: number;
     monthlyRentNow: number;
+    /** Null until it is known: selling and renting out cannot be weighed against staying without it. */
+    livingElsewhereMonthly?: number | null;
+    livingElsewhereSource?: 'ENTERED' | 'NOT_LIVED_IN' | null;
     sellingCostRate: number;
     rentGrowthRate: number;
     vacancyRate: number;
@@ -128,7 +133,9 @@ export type SellHoldRentDTO = {
       totalOwnershipCosts: number;     // canonical operating expense + interest, if debt is known
       appreciationGain: number;
       principalPaydown: number;
-      net: number;                     // rentalCash + appreciation + principalPaydown - costs
+      /** Cost of living elsewhere over the horizon, already taken off `net`. 0 when it is not known (see recommendation.ranked). */
+      livingElsewhereCost?: number;
+      net: number;                     // rentalCash + appreciation + principalPaydown - costs - living elsewhere
       notes: string[];
     };
   };
@@ -143,6 +150,8 @@ export type SellHoldRentDTO = {
 
   recommendation: {
     winner: 'SELL' | 'HOLD' | 'RENT';
+    /** False: the three are not comparable yet, so `winner` must not be presented as a finding. */
+    ranked?: boolean;
     rationale: string[];
     confidence: Confidence;
     /** The figures the three were ranked by: what each changes against today. The scenario figures are not all this measure. */
@@ -236,35 +245,35 @@ function buildDrivers(args: {
     {
       factor: `Appreciation sensitivity (${args.state}, ZIP ${z3}*)`,
       impact: args.appreciationRate >= 0.04 ? 'HIGH' : args.appreciationRate >= 0.025 ? 'MEDIUM' : 'LOW',
-      explanation: `Appreciation modeled at ${(args.appreciationRate * 100).toFixed(1)}%/yr. Higher appreciation favors HOLD/RENT outcomes.`,
+      explanation: `Appreciation modeled at ${(args.appreciationRate * 100).toFixed(1)}%/yr. Higher appreciation favors keeping the home or renting it out.`,
     },
     {
-      factor: 'Rental overhead friction',
+      factor: 'Vacancy and management costs',
       impact: (args.vacancyRate + args.managementRate) >= 0.16 ? 'HIGH' : (args.vacancyRate + args.managementRate) >= 0.12 ? 'MEDIUM' : 'LOW',
       explanation: `Vacancy ${(args.vacancyRate * 100).toFixed(1)}% + management ${(args.managementRate * 100).toFixed(1)}% reduce rental income.`,
     },
     {
-      factor: 'Selling costs friction',
+      factor: 'Cost of selling',
       impact: args.sellingCostRate >= 0.07 ? 'HIGH' : args.sellingCostRate >= 0.055 ? 'MEDIUM' : 'LOW',
       explanation: `Selling costs modeled at ${(args.sellingCostRate * 100).toFixed(1)}% (agent + closing + fees).`,
     },
     {
-      factor: args.debtMode === 'ON' ? 'Debt-aware modeling' : 'Debt unknown',
+      factor: args.debtMode === 'ON' ? 'Your mortgage' : 'Mortgage not recorded',
       impact: 'MEDIUM',
       explanation:
         args.debtMode === 'ON'
-          ? 'Mortgage interest + principal paydown are modeled from the financing profile or explicit overrides.'
-          : 'No mortgage snapshot/override provided; mortgage effects are not modeled.',
+          ? 'Interest counts as a cost and the loan you pay down counts as a gain.'
+          : 'No mortgage is recorded, so its interest and paydown are left out.',
     },
     {
       factor: 'Confidence & data completeness',
       impact: args.confidence,
       explanation:
         args.confidence === 'HIGH'
-          ? 'Inputs are override/snapshot-backed.'
+          ? 'Based on figures you entered or recorded.'
           : args.confidence === 'MEDIUM'
-          ? 'Mix of modeled estimates + partial overrides.'
-          : 'Mostly heuristic estimates; add overrides for stronger signal.',
+          ? 'A mix of estimates and your own figures.'
+          : 'Based mainly on estimates. Enter your own figures for a closer result.',
     },
   ];
   return drivers;
@@ -311,6 +320,8 @@ export class SellHoldRentService {
         state: true,
         zipCode: true,
         propertySize: true,
+        propertyUse: true,
+        occupancyStatus: true,
         yearBuilt: true,
         lastAppraisedValue: true,
         financingProfile: {
@@ -363,6 +374,11 @@ export class SellHoldRentService {
       sqft ? (ppsfRentByState[state] ?? 1.6) * sqft : 2400;
 
     const monthlyRentNow = pickOverride(input.monthlyRentNow, savedOv.monthlyRentNow, heuristicRent);
+    // Someone who lives here has to live somewhere else once it is sold or let. A home nobody in the household lives in has no such cost.
+    const enteredLiving = input.livingElsewhereMonthly ?? savedOv.livingElsewhereMonthly;
+    const notLivedIn = ['LONG_TERM_RENTAL', 'SHORT_TERM_RENTAL', 'SECOND_HOME', 'VACANT'].includes(String(property.propertyUse)) || property.occupancyStatus === 'TENANT_OCCUPIED';
+    const livingElsewhereSource = enteredLiving !== undefined ? 'ENTERED' as const : notLivedIn ? 'NOT_LIVED_IN' as const : null;
+    const livingElsewhereMonthly = enteredLiving ?? (notLivedIn ? 0 : null);
     const vacancyRate = clamp(
       pickOverride(input.vacancyRate, savedOv.vacancyRate, 0.06),
       0,
@@ -512,14 +528,19 @@ export class SellHoldRentService {
     // rental cash contribution AFTER overheads and ownership costs (exclude appreciation / principal)
     const rentalCashNet = totalRentalIncome - rentalOverheads - ownershipCosts - (debtMode === 'ON' ? debt.interestPaid : 0);
 
+    // Living elsewhere grows with rents, like the rent this home could earn.
+    const livingInYear = (index: number) => (livingElsewhereMonthly ?? 0) * 12 * Math.pow(1 + rentGrowthRate, index);
+    const livingElsewhereCost = Array.from({ length: years }, (_, index) => livingInYear(index)).reduce((sum, cost) => sum + cost, 0);
+    const ranked = livingElsewhereMonthly !== null;
+
     const rentNet =
-      rentalCashNet + appreciationGain + (debtMode === 'ON' ? debt.principalPaid : 0);
+      rentalCashNet + appreciationGain + (debtMode === 'ON' ? debt.principalPaid : 0) - livingElsewhereCost;
 
     // --- winner logic ---
     // Compare all three paths on an equal incremental basis over the horizon:
-    // selling today avoids future carry/appreciation and incurs today's selling costs (-homeValueNow * sellingCostRate),
-    // while holding and renting accumulate their modeled net change (holdNet / rentNet) on top of starting equity.
-    const sellIncrementalNet = -(homeValueNow * sellingCostRate);
+    // selling today costs the selling costs, puts the proceeds to work at the benchmark rate, and means paying to live elsewhere;
+    // holding and renting accumulate their modeled net change (holdNet / rentNet) on top of starting equity.
+    const sellIncrementalNet = reinvestedProceedsGain - homeValueNow * sellingCostRate - livingElsewhereCost;
     const candidates = [
       { k: 'SELL' as const, v: sellIncrementalNet },
       { k: 'HOLD' as const, v: holdNet },
@@ -584,7 +605,7 @@ export class SellHoldRentService {
       const annualVac = annualRent * vacancyRate;
       const annualMgmt = annualRent * managementRate;
       const holdDelta = annualAppGain + annualPrincipal - annualCosts - annualInterest;
-      const rentDelta = (annualRent - annualVac - annualMgmt) + holdDelta;
+      const rentDelta = (annualRent - annualVac - annualMgmt) + holdDelta - livingInYear(t);
 
       projection.push({
         year,
@@ -596,13 +617,15 @@ export class SellHoldRentService {
     }
 
     const rationale: string[] = [];
-    if (winner === 'SELL') {
-      rationale.push('Selling avoids projected ownership losses and provides the strongest liquidity outcome under current assumptions.');
+    if (!ranked) {
+      rationale.push('Selling or renting this home out means living somewhere else, and that cost isn’t known yet, so the three can’t be compared fairly.');
+    } else if (winner === 'SELL') {
+      rationale.push('Selling leads when investing the sale proceeds beats keeping the home, after selling costs and the cost of living elsewhere.');
       if (debtMode === 'ON') rationale.push('Mortgage payoff is included in sale proceeds (equity-based net).');
     } else if (winner === 'HOLD') {
       rationale.push('Holding leads when appreciation plus equity paydown outweigh ownership and mortgage interest costs.');
     } else {
-      rationale.push('Renting leads when net rental income plus equity growth outweigh ownership costs and rental overhead.');
+      rationale.push('Renting out leads when the rent, after its costs, is more than living somewhere else would cost.');
     }
 
     const dataSources: string[] = [
@@ -639,6 +662,7 @@ export class SellHoldRentService {
           insuranceGrowthRate: input.insuranceGrowthRate,
           maintenanceGrowthRate: input.maintenanceGrowthRate,
           monthlyRentNow: input.monthlyRentNow,
+          livingElsewhereMonthly: input.livingElsewhereMonthly,
           rentGrowthRate: input.rentGrowthRate,
           vacancyRate: input.vacancyRate,
           managementRate: input.managementRate,
@@ -655,6 +679,8 @@ export class SellHoldRentService {
         homeValueDisclosure: planningHomeValue.disclosure,
         appreciationRate,
         monthlyRentNow: roundMoney(monthlyRentNow),
+        livingElsewhereMonthly,
+        livingElsewhereSource,
         sellingCostRate,
         rentGrowthRate,
         vacancyRate,
@@ -695,6 +721,7 @@ export class SellHoldRentService {
           totalOwnershipCosts: roundMoney(rentCosts),
           appreciationGain: roundMoney(appreciationGain),
           principalPaydown: roundMoney(debtMode === 'ON' ? debt.principalPaid : 0),
+          livingElsewhereCost: roundMoney(livingElsewhereCost),
           net: roundMoney(rentNet),
           notes: rentNotes,
         },
@@ -704,6 +731,7 @@ export class SellHoldRentService {
 
       recommendation: {
         winner,
+        ranked,
         rationale,
         confidence,
         comparableNet: { sell: roundMoney(sellIncrementalNet), hold: roundMoney(holdNet), rent: roundMoney(rentNet) },
@@ -757,6 +785,7 @@ export class SellHoldRentService {
             propertyId,
             years,
             winner: dto.recommendation.winner,
+            ranked,
             confidence: dto.recommendation.confidence,
             homeValueNowCents: Math.round(dto.current.homeValueNow * 100),
             netSellCents: Math.round(dto.scenarios.sell.netProceeds * 100),

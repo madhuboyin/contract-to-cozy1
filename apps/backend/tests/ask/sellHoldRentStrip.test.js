@@ -33,7 +33,7 @@ test('three paths expose their full economics and the canonical model lead witho
     ['Projected sale price', '$455,000'],
     ['Selling costs', '$27,300'],
   ]);
-  assert.equal(block.options[0].badge.label, 'Model lead');
+  assert.equal(block.options[0].badge.label, 'Highest estimate');
   assert.match(block.options[0].badge.basis, /current 5-year assumptions/);
   assert.equal(block.options[1].badge, undefined);
   assert.equal(block.options[2].badge, undefined);

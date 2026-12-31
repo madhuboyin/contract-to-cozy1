@@ -10793,6 +10793,8 @@ model SellHoldRentAnalysis {
 
   years      Int
   winner     SellHoldRentWinner
+  /// False when what living elsewhere would cost was not known, so `winner` is not a finding. Rows from before this was recorded are false.
+  ranked     Boolean                @default(false)
   confidence SellHoldRentConfidence
 
   homeValueNowCents Int

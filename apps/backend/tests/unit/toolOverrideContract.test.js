@@ -11,7 +11,7 @@ const {
 
 // A valid in-range sample for every supported key. The expected estimator field is written out here on purpose, so the test breaks if the mapping drifts.
 const SAMPLE = {
-  HOME_VALUE_NOW: ['homeValueNow', 610000], MONTHLY_RENT_NOW: ['monthlyRentNow', 4800], APPRECIATION_RATE: ['appreciationRate', 0.05],
+  HOME_VALUE_NOW: ['homeValueNow', 610000], MONTHLY_RENT_NOW: ['monthlyRentNow', 4800], LIVING_ELSEWHERE_MONTHLY: ['livingElsewhereMonthly', 2600], APPRECIATION_RATE: ['appreciationRate', 0.05],
   SELLING_COST_RATE: ['sellingCostRate', 0.07], INFLATION_RATE: ['inflationRate', 0.03], PROPERTY_TAX_GROWTH_RATE: ['propertyTaxGrowthRate', 0.025],
   INSURANCE_GROWTH_RATE: ['insuranceGrowthRate', 0.04], MAINTENANCE_GROWTH_RATE: ['maintenanceGrowthRate', 0.035], RENT_GROWTH_RATE: ['rentGrowthRate', 0.02],
   VACANCY_RATE: ['vacancyRate', 0.1], MANAGEMENT_RATE: ['managementRate', 0.09], MORTGAGE_BALANCE: ['mortgageBalance', 350000],

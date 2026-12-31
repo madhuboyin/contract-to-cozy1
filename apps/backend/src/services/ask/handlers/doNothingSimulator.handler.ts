@@ -31,6 +31,25 @@ const formatUsdRanges = (text: string): string =>
   text
     .replace(/\b(\d[\d,]*)\s*[-–]\s*(\d[\d,]*)\s*USD\b/gi, (_, a: string, b: string) => `$${Number(a.replace(/,/g, '')).toLocaleString('en-US')}–$${Number(b.replace(/,/g, '')).toLocaleString('en-US')}`)
     .replace(/\b(\d[\d,]*)\s*USD\b/gi, (_, a: string) => `$${Number(a.replace(/,/g, '')).toLocaleString('en-US')}`);
+/** The model adds up points, which have no scale a homeowner could read; the size of the change is what they can use. */
+export const riskChangeWords = (points: number | null | undefined): string => (points == null ? 'Not estimated' : points <= 0 ? 'About the same' : points < 10 ? 'A little higher' : points < 22 ? 'Higher' : 'Much higher');
+/** What the model's own notes mean, by their code or name: stored runs keep the words they were written with. */
+const PLAIN_DRIVERS: Record<string, { title: string; detail: string }> = {
+  MAINT_ADHERENCE_SIGNAL: { title: 'Few recorded tasks are marked done', detail: 'This lowers how well-kept the home looks. If you’ve done upkeep that isn’t recorded, mark it done for a closer estimate.' },
+  RISK_ACCUMULATION_PATTERN: { title: 'Several jobs are being put off at once', detail: 'Problems left together tend to cost more than each would alone.' },
+  COVERAGE_GAP_SIGNAL: { title: 'Some repairs may not be covered', detail: 'Gaps in insurance or warranty cover would leave you paying more of the bill.' },
+};
+const PLAIN_TRACE: Record<string, { label: string; detail?: string }> = {
+  'Shared coverage gap signal applied': { label: 'Some repairs may not be covered', detail: PLAIN_DRIVERS.COVERAGE_GAP_SIGNAL.detail },
+  'Shared maintenance adherence signal applied': { label: 'Your recorded upkeep', detail: PLAIN_DRIVERS.MAINT_ADHERENCE_SIGNAL.detail },
+  'Shared savings realization signal applied': { label: 'Savings you’ve already made' },
+  'Claims recurrence sensitivity applied': { label: 'Your past insurance claims' },
+  'Home event maintenance history included': { label: 'Repairs in your home’s history' },
+  'Deductible strategy impact modeled': { label: 'Your insurance deductible' },
+  'Warranty posture applied': { label: 'Whether warranties are kept up' },
+  'Avoidable major-loss scenario included': { label: 'One large repair that could be avoided' },
+  'Minimum intervention path identified': { label: 'A few actions could lower this' },
+};
 const displayText = (value: unknown): string | null => typeof value === 'string' && value.trim() ? formatUsdRanges(value.trim()) : null;
 
 export function doNothingSimulationFromView(
@@ -129,13 +148,13 @@ export function doNothingSimulationFromView(
       ...(run.status === 'STALE' ? [] : [{ label: `${run.horizonMonths}-month horizon`, tone: 'DEFAULT' as const }]),
       { label: `Run ${ranAt}`, tone: 'DEFAULT' as const },
     ],
-    actions: [runAction('Run it again'), ...addScenario],
+    actions: [runAction(run.status === 'STALE' ? 'Update my estimate' : 'Run it again'), ...addScenario],
   }, {
     type: 'METRIC_ROW', id: 'do-nothing-metrics', title: run.status === 'STALE' ? `Figures from ${ranAt}` : 'Key figures',
     metrics: [
       { label: 'Horizon', value: `${run.horizonMonths} months`, tone: 'DEFAULT' },
       { label: 'Extra cost if delayed', value: costRange ?? 'Not estimated', tone: costRange ? 'CAUTION' : 'DEFAULT' },
-      { label: 'Risk score change', value: run.riskScoreDelta == null ? 'Not estimated' : `+${run.riskScoreDelta}`, tone: run.riskScoreDelta ? 'CAUTION' : 'DEFAULT' },
+      { label: 'Chance of problems', value: riskChangeWords(run.riskScoreDelta), detail: run.riskScoreDelta ? 'Compared with keeping up with upkeep' : null, tone: run.riskScoreDelta ? 'CAUTION' : 'DEFAULT' },
       { label: 'Incident likelihood', value: likelihood ?? 'Not estimated', tone: run.incidentLikelihood === 'HIGH' ? 'CAUTION' : 'DEFAULT' },
       { label: 'Confidence', value: confidence, tone: run.confidence === 'LOW' ? 'CAUTION' : 'DEFAULT' },
     ],
@@ -173,9 +192,10 @@ export function doNothingSimulationFromView(
     return [{ ...action, interactionType: 'CONVERSATION_CONTINUE' as const, entityType: 'PROPERTY', entityId: propertyId, style: 'SECONDARY' as const }];
   };
   const driverCards = (drivers: readonly { code: string; title: string; detail: string; severity: string }[], prefix: string) => drivers.flatMap((driver, index) => {
-    const title = displayText(driver?.title);
+    const plain = PLAIN_DRIVERS[driver?.code];
+    const title = plain?.title ?? displayText(driver?.title);
     const actions = canChange ? driverAction(driver.code) : [];
-    return title ? [{ id: `${prefix}-${index}`, title, detail: displayText(driver.detail), badge: severityBadge(driver.severity, 'severity'), entityType: actions.length ? 'PROPERTY' : undefined, actions: actions.length ? actions : undefined }] : [];
+    return title ? [{ id: `${prefix}-${index}`, title, detail: plain?.detail ?? displayText(driver.detail), badge: severityBadge(driver.severity, 'severity'), entityType: actions.length ? 'PROPERTY' : undefined, actions: actions.length ? actions : undefined }] : [];
   }).slice(0, DO_NOTHING_SECTION_ITEM_LIMIT);
   const lossBars = run.outputs.biggestAvoidableLosses.flatMap((loss, index) => {
     const title = displayText(loss?.title);
@@ -207,7 +227,8 @@ export function doNothingSimulationFromView(
   // The trace lists every input the model looked at; only the steps that moved the estimate are shown, and the rest are counted.
   const traceEntries = run.decisionTrace.flatMap((entry, index) => {
     const label = displayText(entry?.label);
-    return label ? [{ index, label, detail: displayText(entry.detail), impact: entry.impact }] : [];
+    const plain = label ? PLAIN_TRACE[label] : undefined;
+    return label ? [{ index, label: plain?.label ?? label, detail: plain?.detail ?? displayText(entry.detail), impact: entry.impact }] : [];
   });
   const traceMoved = traceEntries.filter((entry) => entry.impact === 'POSITIVE' || entry.impact === 'NEGATIVE').slice(0, DO_NOTHING_SECTION_ITEM_LIMIT);
   const traceNeutral = traceEntries.length - traceEntries.filter((entry) => entry.impact === 'POSITIVE' || entry.impact === 'NEGATIVE').length;
@@ -226,7 +247,7 @@ export function doNothingSimulationFromView(
     }] : []),
   ];
   if (boardSections.length) {
-    blocks.push({ type: 'INSIGHT_BOARD', id: 'do-nothing-board', title: 'What drives the estimate', description: 'From the latest run. Run it again to change the horizon or use a saved scenario.', sections: boardSections });
+    blocks.push({ type: 'INSIGHT_BOARD', id: 'do-nothing-board', title: run.status === 'STALE' ? `What drove the ${ranAt} estimate` : 'What drives the estimate', description: run.status === 'STALE' ? 'These are the old figures. Update the estimate for current ones.' : 'From the latest run. Run it again to change the horizon or use a saved scenario.', sections: boardSections });
   }
   if (scenarioItems.length) {
     const scenarioSections = [{ id: 'do-nothing-scenarios', title: 'Saved scenarios', count: scenarioItems.length, items: scenarioItems }];
