@@ -33,15 +33,18 @@ import {
   ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE,
   ENVIRONMENT_HVAC_FILTER_INVALID_MESSAGES,
   ENVIRONMENT_INSIGHT_ENTITY_TYPE,
+  ENVIRONMENT_QUESTION_ENTITY_TYPE,
   ENVIRONMENT_REPORT_BACK_ACTION_ID,
   ENVIRONMENT_REPORT_COMMAND_MESSAGES,
   environmentReportCommandKindFromMessage,
+  isAnswerableEnvironmentField,
   parseEnvironmentHvacFilterAnswer,
   parseWeatherPreparationStepEntityId,
   WEATHER_PREPARATION_ITEM_ENTITY_TYPE,
   type EnvironmentHvacFilterForm,
   type EnvironmentReportCommandKind,
 } from '../support/environmentReportCommand';
+import { environmentQuestionPrompt, environmentQuestionReview, saveEnvironmentQuestionAnswer } from '../support/environmentQuestionAnswer';
 
 const CONFIRMATION_MINUTES = 30;
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -168,7 +171,7 @@ export async function environmentReportCommandResult(
   userId: string,
   propertyId: string,
   launch: EnvironmentReportCommandLaunch,
-  supplied?: EnvironmentHvacFilterForm,
+  supplied?: EnvironmentHvacFilterForm | { answer: unknown },
 ): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) {
@@ -337,6 +340,14 @@ export async function environmentReportCommandResult(
     };
   }
 
+  if (launch.kind === 'ANSWER_QUESTION') {
+    if (!isAnswerableEnvironmentField(launch.entityId)) return notRoutable();
+    if (!supplied || !('answer' in supplied)) return environmentQuestionPrompt(userId, propertyId, launch.entityId, launch.sourceExecutionId);
+    const review = await environmentQuestionReview(userId, propertyId, launch.entityId, supplied.answer);
+    return { ...review, parameters: { ...review.parameters, ...baseParams } };
+  }
+  const filterForm = supplied && 'completedDate' in supplied ? supplied : undefined;
+
   // RECORD_HVAC_FILTER
   const context = await getPropertyContext(propertyId, { userId }, {
     scopes: ['LOCATION', 'STRUCTURE', 'EXTERIOR', 'RESPONSIBILITY', 'SYSTEMS', 'SAFETY', 'MAINTENANCE'],
@@ -345,7 +356,7 @@ export async function environmentReportCommandResult(
   const lastCompletedIso = typeof rawLastCompleted === 'string' ? rawLastCompleted : null;
   const contextVersion = hvacFilterContextVersion(propertyId, lastCompletedIso);
 
-  if (!supplied) {
+  if (!filterForm) {
     return {
       status: 'NEEDS_CONTEXT',
       reasonCode: 'ENVIRONMENT_HVAC_FILTER_INPUT_REQUIRED',
@@ -372,7 +383,7 @@ export async function environmentReportCommandResult(
     };
   }
 
-  const nextDue = new Date(`${supplied.completedDate}T12:00:00.000Z`);
+  const nextDue = new Date(`${filterForm.completedDate}T12:00:00.000Z`);
   nextDue.setUTCDate(nextDue.getUTCDate() + 90);
 
   return {
@@ -380,7 +391,7 @@ export async function environmentReportCommandResult(
     reasonCode: 'ENVIRONMENT_HVAC_FILTER_CONFIRMATION_REQUIRED',
     contextVersion,
     parameters: {
-      environmentHvacFilterForm: supplied,
+      environmentHvacFilterForm: filterForm,
       environmentReportCommand: { kind: 'RECORD_HVAC_FILTER', entityId: propertyId },
       environmentReportContextVersion: contextVersion,
       ...baseParams,
@@ -396,13 +407,13 @@ export async function environmentReportCommandResult(
       },
     ],
     confirmation: {
-      confirmationId: `env-hvac-filter-${sha(`${propertyId}:${supplied.completedDate}`).slice(0, 12)}-1`,
+      confirmationId: `env-hvac-filter-${sha(`${propertyId}:${filterForm.completedDate}`).slice(0, 12)}-1`,
       version: 1,
       title: 'Record this HVAC filter change?',
       description: 'This records a completed HVAC filter maintenance task on your home record and schedules the next quarterly reminder.',
       fields: [
         { label: 'Maintenance item', value: 'Replace or clean HVAC filter' },
-        { label: 'Last completed', value: humanDate(new Date(`${supplied.completedDate}T12:00:00.000Z`)) ?? supplied.completedDate },
+        { label: 'Last completed', value: humanDate(new Date(`${filterForm.completedDate}T12:00:00.000Z`)) ?? filterForm.completedDate },
         { label: 'Next due (90-day cycle)', value: humanDate(nextDue) ?? nextDue.toISOString().slice(0, 10) },
       ],
       editableFields: [],
@@ -410,7 +421,7 @@ export async function environmentReportCommandResult(
       consentText: 'I authorize recording this HVAC filter maintenance update on the shared home record.',
       expiresAt: expiresAt.toISOString(),
     },
-    captureRequests: [hvacFilterCapture(contextVersion, supplied)],
+    captureRequests: [hvacFilterCapture(contextVersion, filterForm)],
     suggestions: [],
   };
 }
@@ -426,6 +437,7 @@ registerCapabilityHandler('environment-report.command', async (envelope) => {
     return notRoutable();
   }
   if (kind === 'RECORD_HVAC_FILTER' && launch.entityType !== ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE) return notRoutable();
+  if (kind === 'ANSWER_QUESTION' && launch.entityType !== ENVIRONMENT_QUESTION_ENTITY_TYPE) return notRoutable();
 
   return environmentReportCommandResult(envelope.userId, envelope.propertyId!, {
     kind,
@@ -476,6 +488,10 @@ async function confirmEnvironmentReportCommand(ctx: ConfirmCapabilityContext): P
     artifactId = parsedEntity.itemId;
     progressTitle = kind === 'COMPLETE_STEP' ? 'Step marked done' : kind === 'SKIP_STEP' ? 'Step marked not needed' : 'Step reopened';
     progressDescription = `${updated.progress.completed} of ${updated.progress.total} steps completed on "${updated.title}".`;
+  } else if (kind === 'ANSWER_QUESTION') {
+    const saved = await saveEnvironmentQuestionAnswer(userId, propertyId, execution.id, command.entityId, parameters);
+    progressTitle = `${saved.label} saved`;
+    progressDescription = `${saved.display} is now in your home record, and your report takes it into account.`;
   } else {
     const context = await getPropertyContext(propertyId, { userId }, {
       scopes: ['LOCATION', 'STRUCTURE', 'EXTERIOR', 'RESPONSIBILITY', 'SYSTEMS', 'SAFETY', 'MAINTENANCE'],

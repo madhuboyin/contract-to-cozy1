@@ -11,6 +11,8 @@
 import { prisma } from '../lib/prisma';
 import type { FoundationType } from '@prisma/client';
 import { logger } from '../lib/logger';
+import { reevaluateActiveWeatherIncidentsForProperty } from './incidents/incident.evaluator';
+import { requestRadarPropertyReconciliation } from '../modules/homeEventRadar/services/radarPropertyReconciliation.service';
 import { resolveCountyFips } from './environment/fipsResolver.service';
 import { getWeatherReport, WeatherReportData } from './environment/weatherReport.service';
 import { getAirQuality, AirQualityData } from './environment/airQuality.service';
@@ -388,6 +390,20 @@ export async function getEnvironmentReport(
     longTermHazardContext: await longTermHazardContextPromise,
     sections,
   };
+}
+
+export const readBackupHeat = async (propertyId: string): Promise<boolean | null> =>
+  (await prisma.property.findUniqueOrThrow({ where: { id: propertyId }, select: { hasSecondaryHeat: true } })).hasSecondaryHeat;
+
+/** Backup heat has no Property Context fact; as the property page does, a change has the home's alerts looked at again. */
+export async function recordBackupHeat(propertyId: string, hasSecondaryHeat: boolean): Promise<void> {
+  const at = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.property.update({ where: { id: propertyId }, data: { hasSecondaryHeat } });
+    await requestRadarPropertyReconciliation({ propertyId, reasons: ['property_facts_changed'], changeToken: at.toISOString(), correlationId: `backup-heat:${propertyId}:${at.toISOString()}` }, tx, at);
+  });
+  await reevaluateActiveWeatherIncidentsForProperty(propertyId)
+    .catch((err) => logger.warn({ err, propertyId }, '[ENV_REPORT] Weather incidents were not looked at again after a backup heat change'));
 }
 
 export async function recordHvacFilterMaintenance(

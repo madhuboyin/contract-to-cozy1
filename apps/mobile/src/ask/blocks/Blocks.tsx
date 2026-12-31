@@ -351,6 +351,14 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
     <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)} primary={leads(action)} compact={compact}
       busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
   );
+  // From a coverage review the question is its cover: that answer and its warranties come before the rest of the record.
+  const forCover = actions.some(a => a.id === 'edit-item-coverage');
+  const buttons = (
+    <View style={styles.sheetActions}>
+      {ordered.slice(0, few ? undefined : 1).map(button(false))}
+      {few ? null : <View style={styles.rowActions}>{ordered.slice(1).map(button(true))}</View>}
+    </View>
+  );
   return (
     <>
       <View style={styles.sheetHead}>
@@ -363,17 +371,15 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
         {state?.kind === 'loading' ? null : <Details item={item} near={card ? [...(near ?? []), ...rowDetails(item, near).filter(line => saidByCard(card, line))] : near} />}
       </View> : children ? null : <Details item={item} near={near} />}
       {state?.kind === 'absent' && !ordered.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
-      {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
+      {forCover ? buttons : null}
+      {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} coverFirst={forCover} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
       {children}
       {home && item.entityType === 'MAINTENANCE_TASK' && (!props.propertyId || home === props.propertyId) ? (
         <TaskItem key={home + ':' + item.id} home={home} taskId={item.id} before={run => sheet.close(run)} {...props} />
       ) : null}
       {item.howTo ? <HowToSteps howTo={item.howTo} /> : null}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
-      <View style={styles.sheetActions}>
-        {ordered.slice(0, few ? undefined : 1).map(button(false))}
-        {few ? null : <View style={styles.rowActions}>{ordered.slice(1).map(button(true))}</View>}
-      </View>
+      {forCover ? null : buttons}
     </>
   );
 }
@@ -2054,6 +2060,10 @@ export function PriorityListBlock({ block, introduced, ...props }: { block: Bloc
   );
 }
 
+/** The US air quality index in the EPA's words. */
+const airWords = (aqi: number) => aqi <= 50 ? 'Good' : aqi <= 100 ? 'Moderate' : aqi <= 150 ? 'Unhealthy for sensitive groups' : aqi <= 200 ? 'Unhealthy' : aqi <= 300 ? 'Very unhealthy' : 'Hazardous';
+const DROUGHT_WORDS: Record<string, string> = { None: 'No drought', D0: 'Abnormally dry', D1: 'Moderate drought', D2: 'Severe drought', D3: 'Extreme drought', D4: 'Exceptional drought' };
+
 const SEVERITY: Record<string, string> = { action: 'Act now', watch: 'Watch', info: 'For your information' };
 
 /**
@@ -2064,6 +2074,12 @@ const SEVERITY: Record<string, string> = { action: 'Act now', watch: 'Watch', in
 export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVIRONMENT_REPORT'> } & BlockProps) {
   const theme = useTheme();
   const current = block.sections?.weather?.status === 'ok' ? block.sections.weather.data?.current : undefined;
+  const air = block.sections?.airQuality?.status === 'ok' ? block.sections.airQuality.data?.current : undefined;
+  const dry = block.sections?.drought?.status === 'ok' ? block.sections.drought.data?.current : undefined;
+  const readings = [
+    air ? { label: 'Air quality', value: `${airWords(air.aqi)} · AQI ${Math.round(air.aqi)}`, bad: air.aqi > 100 } : null,
+    dry ? { label: 'Drought in your county', value: DROUGHT_WORDS[dry.dominantCategory] ?? dry.dominantCategory, bad: /^D[2-4]$/.test(dry.dominantCategory) } : null,
+  ].filter(r => r !== null);
   const unavailable = Object.entries(block.sections ?? {})
     .filter(([, section]) => (section as { status?: string } | undefined)?.status === 'unavailable').length;
   const insights = block.insights ?? [];
@@ -2086,6 +2102,12 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
             </View>
           </View>
         ) : null}
+        {readings.map(r => (
+          <View key={r.label} accessible style={styles.reading}>
+            <Text style={[styles.small, styles.grow, { color: theme.text }]}>{r.label}</Text>
+            <Text style={[styles.small, styles.bold, styles.shrink, { color: r.bad ? theme.caution : theme.text }]}>{r.value}</Text>
+          </View>
+        ))}
         {/* With the figures above and each insight below, the paragraph would only say them again. */}
         {current && insights.length ? null : <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>}
       </View>
@@ -2233,6 +2255,7 @@ const styles = StyleSheet.create({
   factRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 14 },
   factValue: { fontWeight: '600', flexShrink: 1, textAlign: 'right', maxWidth: '100%' },
   report: { gap: 14 },
+  reading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, rowGap: 2 },
   now: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 16, rowGap: 6 },
   temperature: { ...HEADING, fontSize: 56, lineHeight: 72, letterSpacing: -1.5 },
   nowDetails: { paddingBottom: 14 },

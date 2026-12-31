@@ -160,7 +160,7 @@ export async function coverageCommandResult(userId: string, propertyId: string, 
     capture?: AskCaptureRequest): AskOperationResult => ({
     status: 'NEEDS_CONFIRMATION', reasonCode: 'COVERAGE_COMMAND_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { coverageCommand: { kind, entityId: launch.entityId }, coverageContextVersion: contextVersion, ...parameters, ...base },
-    blocks: [{ type: 'SUMMARY', id: 'coverage-command-review', title, body: description, tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'coverage-command-review', title, body: 'Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `coverage-${sha(`${propertyId}:${kind}:${launch.entityId}:${JSON.stringify(parameters)}`).slice(0, 12)}-1`, version: 1, title, description, fields, editableFields: [],
       confirmLabel, consentText: 'I authorize this change to the shared coverage record.', expiresAt: expiresAt.toISOString(),

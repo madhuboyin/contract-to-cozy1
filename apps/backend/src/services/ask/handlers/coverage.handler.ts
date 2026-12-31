@@ -138,7 +138,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
           item.roomName ?? (item.itemCategory ? coverageCategoryLabel(item.itemCategory) : null) ?? 'Home inventory',
           item.exposureCents == null
             ? 'Replacement value not recorded'
-            : `${new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency, maximumFractionDigits: 0 }).format(item.exposureCents / 100)} ${item.replacementValueSource === 'ESTIMATED' ? 'estimated' : 'recorded'} exposure`,
+            : `${new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency, maximumFractionDigits: 0 }).format(item.exposureCents / 100)} to replace${item.replacementValueSource === 'ESTIMATED' ? ' (estimate)' : ''}`,
           item.expiryDate ? `${item.group === 'EXPIRED' ? 'Expired' : 'Expires'} ${humanDate(item.expiryDate)}` : null,
           item.coverageSources.length ? item.coverageSources.join(' + ') : 'No linked policy or warranty',
           item.missingContext.length ? `Needs: ${item.missingContext.map(coverageContextLabel).join(', ')}` : null,

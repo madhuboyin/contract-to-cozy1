@@ -102,7 +102,7 @@ export function communityFromSections(view: CommunityView, city: string, state: 
     type: 'SUMMARY', id: 'community-summary',
     // Nothing could be looked up at all, so the title says that: "nothing to show" would read as "nothing is happening".
     title: !checked && reasons.length ? reasons[0] : view === 'ALL' ? `Near ${city}, ${state}` : `${COMMUNITY_VIEW_LABELS[view]} near ${city}, ${state}${view === 'EVENTS' && windowLabel ? `, ${windowLabel}` : ''}`,
-    body: parts.length ? `${parts.join(', ')} found for ${city}.` : unavailable ? `Some sources did not answer for ${city}. Nothing here means nothing is happening.` : !checked ? 'So this can\'t say whether anything is happening. Your city\'s own website or notifications will have it.' : `${reasons.join('. ')}.`,
+    body: parts.length ? `${parts.join(', ')} found for ${city}.` : unavailable ? `Some sources did not answer for ${city}. Nothing here means nothing is happening.` : !checked ? view === 'TRASH' ? 'Your city\'s own website lists your pickup days and any holiday changes.' : 'So this can\'t say whether anything is happening. Your city\'s own website or notifications will have it.' : `${reasons.join('. ')}.`,
     tone: unavailable ? 'CAUTION' : 'DEFAULT',
     actions: otherViews.map((candidate) => ({ id: COMMUNITY_ACTION_IDS[candidate], label: COMMUNITY_VIEW_LABELS[candidate], interactionType: 'START_WORKFLOW' as const, message: COMMUNITY_MESSAGES[candidate], operationId: 'COMMUNITY_UPDATES' as const, style: 'SECONDARY' as const })),
   };

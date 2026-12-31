@@ -80,3 +80,39 @@ test('a tampered confirmation (another key) is refused', async () => {
   const proposal = await handler.guidanceStepDeclareResult('u1', 'p1', GUIDANCE_STEP_DECLARE_MESSAGE, launch);
   await assert.rejects(() => confirmCapabilityInvoke(OP, ctx({ ...proposal.parameters, guidanceDeclarationKey: 'other' })), (e) => e.code === 'ASK_CONFIRMATION_NOT_ACTIVE');
 });
+
+// ---- The homeowner's own estimate (owner decision 2026-12-31) ----
+const estimateStep = (over = {}) => stepRow('estimate_uninsured_cost', { toolKey: 'service-price-radar', ...over });
+const propose = (answer) => handler.guidanceStepDeclareResult('u1', 'p1', GUIDANCE_STEP_DECLARE_MESSAGE, launch, undefined, answer);
+
+test('the uninsured cost step opens a form for the person\'s own figure, and only that step of the tool does', async () => {
+  assert.equal(askGuidanceStepMode('service-price-radar', 'estimate_uninsured_cost').inAsk?.operationId, OP);
+  for (const key of ['estimate_repair_cost', 'estimate_improvement_cost']) assert.notEqual(askGuidanceStepMode('service-price-radar', key).inAsk?.operationId, OP, key);
+  step = estimateStep();
+  const form = await propose();
+  assert.equal(form.status, 'NEEDS_CONTEXT');
+  assert.deepEqual(form.captureRequests[0].inputSchema.fields.map((f) => f.key), ['amount', 'source']);
+  step = stepRow('estimate_repair_cost', { toolKey: 'service-price-radar' });
+  assert.equal((await propose({ amount: 100, source: 'GUESS' })).reasonCode, 'GUIDANCE_STEP_DECLARE_STEP_UNAVAILABLE');
+});
+
+test('the estimate is saved after review, as theirs and never as a market price', async () => {
+  step = estimateStep();
+  for (const bad of [{ amount: 0, source: 'GUESS' }, { amount: 900, source: 'MARKET' }]) await assert.rejects(propose(bad), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+  const review = await propose({ amount: 1250.5, source: 'CONTRACTOR' });
+  assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['$1,250.50', 'A contractor told me']);
+  assert.equal(reports.length, 0, 'proposing records nothing');
+  await assert.rejects(confirmCapabilityInvoke(OP, ctx({ ...review.parameters, guidanceOwnEstimate: { amount: 1, source: 'GUESS' } })), { code: 'ASK_CONFIRMATION_NOT_ACTIVE' });
+  const done = await confirmCapabilityInvoke(OP, ctx(review.parameters));
+  assert.equal(done.result.status, 'COMPLETED');
+  const saved = reports[0];
+  assert.deepEqual([saved.stepKey, saved.sourceToolKey, saved.producedData.proofType, saved.producedData.homeownerEstimateCents, saved.producedData.isMarketPrice], ['estimate_uninsured_cost', 'service-price-radar', 'homeowner_estimate', 125050, false]);
+});
+
+test('its form and review pass the answer checks', async () => {
+  const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator.ts');
+  step = estimateStep();
+  for (const result of [await propose(), await propose({ amount: 900, source: 'GUESS' })]) {
+    assert.equal(validateAskAnswerTrust({ question: GUIDANCE_STEP_DECLARE_MESSAGE, operationId: OP, propertyId: 'p1', result }).result.status, result.status);
+  }
+});

@@ -38,7 +38,8 @@ export function neighborhoodChangeFeedFromView(view: AroundYourHomeView, propert
     // Source activation requires provider-contract and geography review by an administrator. Do not imply that a homeowner can configure it.
     actions: [],
   }];
-  if (!coverageCurrent) {
+  // With no source at all the answer above is that very limitation.
+  if (!coverageCurrent && sourceCount) {
     blocks.push({ type: 'LIMITATION', id: 'neighborhood-change-coverage', title: 'Coverage is limited', body: view.coverage.limitations.join(' '), severity: 'CAUTION' });
   }
   if (active.length) {

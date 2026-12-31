@@ -174,7 +174,7 @@ const jobs: Record<AskOperationId, string> = {
   STATUS_BOARD_COMMAND: 'correct a status board item\'s estimated condition, recommendation, dates or note, or refresh the board, after confirmation',
   CAPITAL_TIMELINE_COMMAND: 'adjust what the capital timeline assumes for an item, or remove an adjustment, after confirmation',
   INSPECTION_REPORT_REVIEW: 'mark the inspection report a guided journey step is about as reviewed, after confirmation',
-  GUIDANCE_STEP_DECLARE: "record the declaration for one of the two intentionally manual guided journey steps, after confirmation",
+  GUIDANCE_STEP_DECLARE: "record the declaration for an intentionally manual guided journey step, or the homeowner's own estimate for its uninsured cost step, after confirmation",
   INSPECTION_FINDINGS_CHECK: "check that every inspection finding a guided journey is about has a decision, and complete the step on it, after confirmation",
   COVERAGE_RECORD_CHECK: "check that the policy or warranty a guided journey step is about has been saved, and complete the step on it, after confirmation",
   COVERAGE_TERM_REVIEW: "mark the current policy or warranty terms a guided journey step is about as reviewed, after confirmation",
@@ -251,7 +251,7 @@ const jobs: Record<AskOperationId, string> = {
   SELL_HOLD_RENT_GOAL_CAPTURE: 'attach a durable sell/hold/rent decision thread from a stated intention to sell, directly from conversation',
   ENVIRONMENT_REPORT: "review this home's Environment Report: current weather, 10-day forecast, air quality, drought monitor status, FEMA flood zone and elevation, county radon potential, nearby EPA-tracked facilities, USDA hardiness zone and NOAA climate normals, active weather insights, and weather preparation checklists",
   HOUSEHOLD_ACCESS_SUMMARY: 'see who has access to this home and in what role: names, roles, the primary owner and join dates, without email addresses or pending invitations',
-  ENVIRONMENT_REPORT_COMMAND: 'start or update a weather preparation checklist step or record the last HVAC filter change from the Environment Report, after confirmation',
+  ENVIRONMENT_REPORT_COMMAND: 'start or update a weather preparation checklist step, record the last HVAC filter change, or answer an Environment Report question about the home, after confirmation',
 };
 
 const positives: Record<AskOperationId, readonly string[]> = {
@@ -507,6 +507,7 @@ const positives: Record<AskOperationId, readonly string[]> = {
     'Start the weather preparation checklist for this environment insight.',
     'Mark this weather preparation step done.',
     'Record the last HVAC filter change for this home.',
+    'Answer this question about my home.',
   ],
 };
 
@@ -914,7 +915,7 @@ const answerPositives: Record<AskOperationId, readonly string[]> = {
   STATUS_BOARD_COMMAND: ['The correction is shown beside the estimate and saved only after you confirm; the estimate is not erased.'],
   CAPITAL_TIMELINE_COMMAND: ['The timeline adjustment is shown and saved only after you confirm; the timeline uses it the next time it is run.'],
   INSPECTION_REPORT_REVIEW: ['The report is marked as reviewed only after you confirm, for the version shown, and nothing else about it changes.'],
-  GUIDANCE_STEP_DECLARE: ["The declaration is recorded only after you confirm, with fixed wording; nothing else changes."],
+  GUIDANCE_STEP_DECLARE: ["The declaration is recorded only after you confirm, with fixed wording; nothing else changes.", "Your own estimate for this guide step is shown for review and saved only after you confirm."],
   INSPECTION_FINDINGS_CHECK: ["The step is completed only after you confirm, and only when every finding has a decision; no finding changes."],
   COVERAGE_RECORD_CHECK: ["The step is completed only after you confirm, on the saved record shown; nothing about the record changes."],
   COVERAGE_TERM_REVIEW: ["The terms are marked as reviewed only after you confirm, for the terms shown, and nothing about the policy or warranty changes."],
@@ -983,7 +984,7 @@ const answerPositives: Record<AskOperationId, readonly string[]> = {
   SELL_HOLD_RENT_GOAL_CAPTURE: ['A sell, hold, or rent decision thread for this home is attached and will resume automatically next time.'],
   ENVIRONMENT_REPORT: ['Current weather, 10-day forecast, US AQI air quality, drought status, flood zone, county radon zone, nearby EPA facilities, climate normals, and active weather preparation checklists are shown for this home.'],
   HOUSEHOLD_ACCESS_SUMMARY: ['The people with access to this home are listed with their role and when they joined; email addresses and pending invitations are not shown.'],
-  ENVIRONMENT_REPORT_COMMAND: ['The weather preparation checklist or HVAC filter maintenance change is shown for review and saved only after you confirm.'],
+  ENVIRONMENT_REPORT_COMMAND: ['The weather preparation checklist or HVAC filter maintenance change is shown for review and saved only after you confirm.', 'Your answer to the environment report question about the home is shown for review and saved to the home record only after you confirm.'],
 };
 
 const answerNegatives: Partial<Record<AskOperationId, readonly string[]>> = {

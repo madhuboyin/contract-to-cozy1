@@ -22,26 +22,34 @@ export const MANUAL_DECLARATIONS: Readonly<Record<string, Readonly<Record<string
 };
 export const MANUAL_DECLARATION_STEP_KEYS = Object.keys(MANUAL_DECLARATIONS);
 
+/**
+ * The homeowner's own estimate (owner decision 2026-12-31, reversing the one of 2026-10-01): no tool can work out what an uninsured repair would cost, so the person's own figure
+ * finishes the step. It is recorded as their estimate, with where it came from, and is never presented as a market price or used as one.
+ */
+export const OWN_ESTIMATE_TOOL_KEY = 'service-price-radar';
+export const OWN_ESTIMATE_STEP_KEYS = ['estimate_uninsured_cost'];
+export const OWN_ESTIMATE_SOURCES = { CONTRACTOR: 'A contractor told me', PAST_REPAIR: 'A past repair', LOOKED_UP: 'I looked it up', GUESS: 'My best guess' } as const;
+export type OwnEstimateSource = keyof typeof OWN_ESTIMATE_SOURCES;
+export const OWN_ESTIMATE_MAX = 1_000_000;
+
 export type DeclareResult = { ok: true } | { ok: false; reason: GuidanceStepRefusal | 'UNKNOWN_DECLARATION' | 'RECORD_FAILED' };
 
-export async function declareGuidanceStep(propertyId: string, actorUserId: string, stepId: string, declarationKey: string): Promise<DeclareResult> {
-  const bound = await resolveGuidanceStepBinding(propertyId, stepId, { toolKey: MANUAL_DECLARATION_TOOL_KEY, stepKeys: MANUAL_DECLARATION_STEP_KEYS });
-  if (!bound.ok) return { ok: false, reason: bound.reason };
-  const declaration = MANUAL_DECLARATIONS[bound.binding.stepKey]?.[declarationKey];
-  if (!declaration) return { ok: false, reason: 'UNKNOWN_DECLARATION' };
+type Bound = Extract<Awaited<ReturnType<typeof resolveGuidanceStepBinding>>, { ok: true }>['binding'];
+
+async function record(propertyId: string, actorUserId: string, stepId: string, binding: Bound, toolKey: string, dedupe: string, data: Record<string, unknown>): Promise<DeclareResult> {
   const step = await getGuidanceModels().guidanceJourneyStep.findFirst({ where: { id: stepId, journey: { propertyId } }, select: { journey: { select: { primarySignal: { select: { id: true, signalIntentFamily: true, updatedAt: true } } } } } });
   const signal = step?.journey.primarySignal ?? null;
   const signalVersion = signal?.updatedAt ? new Date(signal.updatedAt).toISOString() : null;
   try {
     await guidanceJourneyService.recordToolCompletion({
-      propertyId, actorUserId, journeyId: bound.binding.journeyId, inventoryItemId: bound.binding.inventoryItemId,
-      signalIntentFamily: signal?.signalIntentFamily ?? 'generic_actionable_signal', sourceToolKey: MANUAL_DECLARATION_TOOL_KEY,
-      sourceEntityType: 'GUIDANCE_SIGNAL', sourceEntityId: signal?.id ?? stepId, stepKey: bound.binding.stepKey, status: 'COMPLETED' as const,
-      dedupeKey: `manual-declaration:${propertyId}:${stepId}:${declarationKey}:${signalVersion ?? 'none'}`,
+      propertyId, actorUserId, journeyId: binding.journeyId, inventoryItemId: binding.inventoryItemId,
+      signalIntentFamily: signal?.signalIntentFamily ?? 'generic_actionable_signal', sourceToolKey: toolKey,
+      sourceEntityType: 'GUIDANCE_SIGNAL', sourceEntityId: signal?.id ?? stepId, stepKey: binding.stepKey, status: 'COMPLETED' as const,
+      dedupeKey: `${dedupe}:${signalVersion ?? 'none'}`,
       producedData: {
-        proofType: 'manual_declaration', proofId: stepId, declarationKey, declarationText: declaration.text,
-        subject: { journeyId: bound.binding.journeyId, inventoryItemId: bound.binding.inventoryItemId, signalId: signal?.id ?? null }, signalVersion,
-        declaredByUserId: actorUserId, declaredAt: new Date().toISOString(), ...(declaration.extra ?? {}),
+        proofId: stepId, ...data,
+        subject: { journeyId: binding.journeyId, inventoryItemId: binding.inventoryItemId, signalId: signal?.id ?? null }, signalVersion,
+        declaredByUserId: actorUserId, declaredAt: new Date().toISOString(),
       },
     });
     return { ok: true };
@@ -49,4 +57,21 @@ export async function declareGuidanceStep(propertyId: string, actorUserId: strin
     logger.warn({ error, stepId }, '[GUIDANCE] manual declaration failed');
     return { ok: false, reason: 'RECORD_FAILED' };
   }
+}
+
+export async function declareGuidanceStep(propertyId: string, actorUserId: string, stepId: string, declarationKey: string): Promise<DeclareResult> {
+  const bound = await resolveGuidanceStepBinding(propertyId, stepId, { toolKey: MANUAL_DECLARATION_TOOL_KEY, stepKeys: MANUAL_DECLARATION_STEP_KEYS });
+  if (!bound.ok) return { ok: false, reason: bound.reason };
+  const declaration = MANUAL_DECLARATIONS[bound.binding.stepKey]?.[declarationKey];
+  if (!declaration) return { ok: false, reason: 'UNKNOWN_DECLARATION' };
+  return record(propertyId, actorUserId, stepId, bound.binding, MANUAL_DECLARATION_TOOL_KEY, `manual-declaration:${propertyId}:${stepId}:${declarationKey}`,
+    { proofType: 'manual_declaration', declarationKey, declarationText: declaration.text, ...(declaration.extra ?? {}) });
+}
+
+export async function recordOwnEstimate(propertyId: string, actorUserId: string, stepId: string, amount: number, source: OwnEstimateSource): Promise<DeclareResult> {
+  const bound = await resolveGuidanceStepBinding(propertyId, stepId, { toolKey: OWN_ESTIMATE_TOOL_KEY, stepKeys: OWN_ESTIMATE_STEP_KEYS });
+  if (!bound.ok) return { ok: false, reason: bound.reason };
+  const cents = Math.round(amount * 100);
+  return record(propertyId, actorUserId, stepId, bound.binding, OWN_ESTIMATE_TOOL_KEY, `own-estimate:${propertyId}:${stepId}:${cents}:${source}`,
+    { proofType: 'homeowner_estimate', homeownerEstimateCents: cents, currency: 'USD', estimateSource: source, isMarketPrice: false });
 }

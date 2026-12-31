@@ -1,10 +1,12 @@
 // Environment Report weather preparation and HVAC filter maintenance controls inside Ask Cozy.
 // Pure: declared messages, action IDs, entity types, and input parsing.
 import { z } from 'zod';
+import type { EnvironmentQuestionField } from '../../environment/environmentInsights.service';
 
 export const ENVIRONMENT_INSIGHT_ENTITY_TYPE = 'ENVIRONMENT_INSIGHT';
 export const WEATHER_PREPARATION_ITEM_ENTITY_TYPE = 'WEATHER_PREPARATION_ITEM';
 export const ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE = 'ENVIRONMENT_HVAC_FILTER';
+export const ENVIRONMENT_QUESTION_ENTITY_TYPE = 'ENVIRONMENT_QUESTION';
 
 export const ENVIRONMENT_REPORT_COMMAND_MESSAGES = {
   START_PREPARATION: 'Start the weather preparation checklist for this environment insight.',
@@ -12,6 +14,7 @@ export const ENVIRONMENT_REPORT_COMMAND_MESSAGES = {
   SKIP_STEP: 'Mark this weather preparation step not needed.',
   REOPEN_STEP: 'Reopen this weather preparation step.',
   RECORD_HVAC_FILTER: 'Record the last HVAC filter change for this home.',
+  ANSWER_QUESTION: 'Answer this question about my home.',
 } as const;
 
 export type EnvironmentReportCommandKind = keyof typeof ENVIRONMENT_REPORT_COMMAND_MESSAGES;
@@ -22,12 +25,26 @@ export const ENVIRONMENT_REPORT_ACTION_IDS = {
   SKIP_STEP: 'environment-report-step-skip',
   REOPEN_STEP: 'environment-report-step-reopen',
   RECORD_HVAC_FILTER: 'environment-report-record-hvac-filter',
+  ANSWER_QUESTION: 'environment-report-answer-question',
   OPEN_PLANT_CARE: 'environment-report-open-plant-care',
   OPEN_PAST_HAZARDS: 'environment-report-open-past-hazards',
 } as const;
 
 export const ENVIRONMENT_REPORT_BACK_ACTION_ID = 'environment-report-back';
 export const ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY = 'ENVIRONMENT_HVAC_FILTER_COMPLETED_DATE';
+export const ENVIRONMENT_QUESTION_CAPTURE_KEY = 'ENVIRONMENT_QUESTION_ANSWER';
+
+/** The home detail each report question is about. The filter date is a maintenance record, with its own form. */
+export const ENVIRONMENT_QUESTION_FACTS: Readonly<Record<Exclude<EnvironmentQuestionField, 'hvacFilterLastCompletedDate'>, string>> = {
+  hasDrainageIssues: 'exterior.hasDrainageIssues', hasSumpPump: 'safety.hasSumpPump', hasSumpPumpBackup: 'safety.hasSumpPumpBackup',
+  coolingType: 'systems.coolingType', hvacInstallYear: 'systems.hvacInstallYear', heatingType: 'systems.heatingType',
+  roofType: 'structure.roofType', roofReplacementYear: 'structure.roofReplacementYear', foundationType: 'structure.foundationType',
+  hasIrrigation: 'exterior.hasIrrigation',
+  // Not a Property Context fact: written on the property itself (`recordBackupHeat`).
+  hasSecondaryHeat: 'hasSecondaryHeat',
+};
+export type AnswerableEnvironmentField = keyof typeof ENVIRONMENT_QUESTION_FACTS;
+export const isAnswerableEnvironmentField = (field: string): field is AnswerableEnvironmentField => Object.prototype.hasOwnProperty.call(ENVIRONMENT_QUESTION_FACTS, field);
 
 export function environmentReportCommandKindFromMessage(message: string): EnvironmentReportCommandKind | null {
   const entry = (Object.entries(ENVIRONMENT_REPORT_COMMAND_MESSAGES) as Array<[EnvironmentReportCommandKind, string]>)

@@ -93,7 +93,7 @@ test('reads the named journey without AI advice, behind the viewer floor, and sh
   // One ordered rail (no still-to-do / done buckets), with exactly one current step.
   assert.deepEqual(guide.outline.map((entry) => [entry.title, entry.state]), [['Step a', 'DONE'], ['Step b', 'CURRENT'], ['Step c', 'UPCOMING']]);
   assert.equal(guide.main.body, 'Compare what the policy covers.');
-  assert.match(fact(result, 'In Ask'), /Not yet/, 'a NAVIGATE step says it is not completed in Ask');
+  assert.match(fact(result, 'Here'), /can’t finish this step here yet/, 'a NAVIGATE step says it is not completed in Ask');
   assert.equal(result.blocks.some((b) => b.type === 'GROUPED_LIST'), false, 'no generic list');
   // Ask links to no Guidance Overview page (owner decision, 2026-10-10): the workspace offers no page action.
   assert.equal(guide.actions.some((a) => a.id === 'open-guidance-overview' || a.href), false);
@@ -253,7 +253,9 @@ const { ASK_GUIDANCE_IN_ASK_STEPS } = require('../../src/services/ask/askGuidanc
 const { buildRecallMatchCompletion, buildDoNothingRunCompletion, buildServicePriceCheckCompletion } = require('../../src/services/guidanceEngine/guidanceToolReporting.ts');
 
 test('IN_ASK steps are exactly the steps a recall write, a do-nothing run, a price check, a negotiation analysis, a coverage decision, a price finalization, a project, an acknowledgement, a confirmed funding allocation, a coverage evaluation or a report review reports, and each operation exists', () => {
+  const { OWN_ESTIMATE_STEP_KEYS, OWN_ESTIMATE_TOOL_KEY } = require('../../src/services/guidanceEngine/guidanceManualDeclaration.ts');
   const reported = new Set([
+    ...OWN_ESTIMATE_STEP_KEYS.map((key) => `${OWN_ESTIMATE_TOOL_KEY}:${key}`), // the homeowner's own figure
     ...['CONFIRM', 'DISMISS', 'RESOLVE'].map((a) => `recalls:${buildRecallMatchCompletion('p1', a, { id: 'm1' }).stepKey}`),
     ...['validate_price', 'get_cleaning_quotes'].map((stepKey) => { const done = buildServicePriceCheckCompletion('p1', { id: 'c1' }, { stepKey }); return `${done.sourceToolKey}:${done.stepKey}`; }),
     `negotiation-shield:${require('../../src/services/negotiationShieldJourneyCompletion.ts').NEGOTIATION_SHIELD_DEFAULT_STEP_KEY}`,
@@ -293,7 +295,7 @@ test('a current recall step offers the in-Ask review as the primary action; bloc
   const [primary] = summaryActions;
   assert.deepEqual({ id: primary.id, t: primary.interactionType, o: primary.operationId, m: primary.message, s: primary.style }, { id: 'continue-step-in-ask', t: 'START_WORKFLOW', o: 'RECALL_REVIEW', m: 'Show my open recall matches', s: 'PRIMARY' });
   assert.equal(summaryActions.some((action) => action.id === 'open-guidance-overview'), false, 'no Guidance Overview page action');
-  assert.match(fact(result, 'In Ask'), /^Yes/);
+  assert.match(fact(result, 'Here'), /You can finish this step here/);
   assert.match(fact(result, 'Records'), /recall match is recorded/);
 
   stored = journey({ currentStepKey: 'safety_alert', steps: [recallStep('BLOCKED', { blockedReason: 'Wait' })] });

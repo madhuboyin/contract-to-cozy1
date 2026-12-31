@@ -174,7 +174,7 @@ function History({ propertyId, itemId, history }: { propertyId: string; itemId: 
 }
 
 /** Everything the home record knows about one item. A part that could not be read says so; it never reads as "none". */
-export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardState; propertyId: string; busy?: boolean; onAsk(ask: ItemCardAsk): void }) {
+export function ItemCard({ state, propertyId, busy, coverFirst, onAsk }: { state: ItemCardState; propertyId: string; busy?: boolean; /** Opened from a coverage review: its warranties lead, and the row's own button adds one. */ coverFirst?: boolean; onAsk(ask: ItemCardAsk): void }) {
   const theme = useTheme();
   if (state.kind === 'absent') return null;
   if (state.kind === 'loading') {
@@ -199,6 +199,21 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
   const nearing = !!repair || !!card.advice || !card.life || card.life.past || card.life.share === null || card.life.share >= 0.7;
   const button = (ask: ItemCardAsk | null, primary = false) => (ask ? <Btn theme={theme} label={ask.label} kind={primary ? 'primary' : undefined} disabled={busy} onPress={() => onAsk(ask)} /> : null);
   const unread = (what: string) => <Text style={small}>We couldn’t read {what} just now.</Text>;
+  const warranty = (
+    <Section icon="shield" title="Warranty">
+      {card.warranties === null ? unread('its warranties') : card.warranties.map(warranty => (
+        <View key={warranty.id} accessible style={styles.pair}>
+          <View style={styles.grow}>
+            <Text style={body}>{warranty.name}</Text>
+            <Text style={small}>{warranty.timing}</Text>
+          </View>
+          {warranty.status === 'ACTIVE' || warranty.status === 'EXPIRING' ? <Text style={[styles.small, styles.bold, { color: toneColor(theme, COVER[warranty.status][1]) }]}>{COVER[warranty.status][0]}</Text> : null}
+        </View>
+      ))}
+      {card.warranties?.length === 0 ? <Text style={small}>{card.coverNotNeeded ? 'You chose not to track cover for this.' : 'No warranty recorded.'}</Text> : null}
+      {coverFirst ? null : button(card.asks.warranty)}
+    </Section>
+  );
   return (
     <View style={styles.stack}>
       {card.recalls === null ? unread('recall notices') : card.recalls.length ? (
@@ -216,6 +231,8 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
           {button(card.asks.recall, true)}
         </View>
       ) : null}
+
+      {coverFirst ? warranty : null}
 
       <Section icon="box" title="Details">
         {card.facts.map(fact => (
@@ -260,19 +277,7 @@ export function ItemCard({ state, propertyId, busy, onAsk }: { state: ItemCardSt
         </Section>
       ) : null}
 
-      <Section icon="shield" title="Warranty">
-        {card.warranties === null ? unread('its warranties') : card.warranties.map(warranty => (
-          <View key={warranty.id} accessible style={styles.pair}>
-            <View style={styles.grow}>
-              <Text style={body}>{warranty.name}</Text>
-              <Text style={small}>{warranty.timing}</Text>
-            </View>
-            {warranty.status === 'ACTIVE' || warranty.status === 'EXPIRING' ? <Text style={[styles.small, styles.bold, { color: toneColor(theme, COVER[warranty.status][1]) }]}>{COVER[warranty.status][0]}</Text> : null}
-          </View>
-        ))}
-        {card.warranties?.length === 0 ? <Text style={small}>{card.coverNotNeeded ? 'You chose not to track cover for this.' : 'No warranty recorded.'}</Text> : null}
-        {button(card.asks.warranty)}
-      </Section>
+      {coverFirst ? null : warranty}
 
       <Section icon="wrench" title="To do">
         {card.tasks === null ? unread('its tasks') : null}

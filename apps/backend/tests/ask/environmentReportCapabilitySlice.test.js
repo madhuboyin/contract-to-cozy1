@@ -421,3 +421,69 @@ test('weather preparation entity ID and HVAC filter date parser helpers', () => 
   assert.equal(parseEnvironmentHvacFilterAnswer({ completedDate: '2099-01-01' }).success, false);
   assert.equal(parseEnvironmentHvacFilterAnswer({}).success, false);
 });
+
+// ---- Answering a report question (FRD 1.674) ----
+const { readEnvironmentAnswer } = require('../../src/services/ask/support/environmentQuestionAnswer.ts');
+const { ENVIRONMENT_QUESTION_FACTS } = require('../../src/services/ask/support/environmentReportCommand.ts');
+const { getCaptureDefinitionForFact } = require('../../src/modules/propertyContext/catalog/captureRegistry.ts');
+const { isContextCaptureSupported } = require('../../src/modules/propertyContext/application/capturePropertyFactCatalog.ts');
+const { validateAskAnswerTrust } = require('../../src/services/ask/askAnswerTrustValidator.ts');
+
+test('every home question can be answered where it is asked, and the answer has a place in the home record', () => {
+  const ask = (field) => ({ id: `q-${field}`, insightId: 'insight-1', field, prompt: 'A question?', reason: 'A reason.', inputType: 'choice' });
+  const fields = Object.keys(ENVIRONMENT_QUESTION_FACTS);
+  const view = (canContribute) => environmentReportFromView(sampleEnvironmentReport({ questions: fields.map(ask) }), { propertyId: 'prop-1', canContribute });
+  const questions = view(true).blocks.find((b) => b.type === 'ENVIRONMENT_REPORT').questions;
+  for (const question of questions) {
+    assert.equal(question.entityType, 'ENVIRONMENT_QUESTION'); assert.equal(question.entityId, question.field);
+    assert.deepEqual(question.actions.map((a) => [a.id, a.label]), [['environment-report-answer-question', 'Answer']]);
+  }
+  assert.ok(view(false).blocks.find((b) => b.type === 'ENVIRONMENT_REPORT').questions.every((q) => q.actions.length === 0), 'a viewer is asked nothing');
+  const { isAskActionApplicable } = require('../../src/services/ask/askAnswerTrustPolicy.ts');
+  assert.equal(isAskActionApplicable({ action: questions[0].actions[0], operationId: 'ENVIRONMENT_REPORT', propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true }), true, 'the action is on the allowlist');
+  for (const [field, factKey] of Object.entries(ENVIRONMENT_QUESTION_FACTS)) {
+    if (field === 'hasSecondaryHeat') continue;
+    assert.ok(isContextCaptureSupported(factKey) && getCaptureDefinitionForFact(factKey).factKeys.length === 1, factKey);
+  }
+});
+
+test('an environment answer is one of the choices, or a year that makes sense', () => {
+  const choice = { type: 'SINGLE_SELECT', options: [{ value: 'FURNACE', label: 'Furnace' }] };
+  assert.deepEqual(readEnvironmentAnswer(choice, 'FURNACE'), { value: 'FURNACE' });
+  assert.ok('error' in readEnvironmentAnswer(choice, 'COAL'));
+  assert.deepEqual(readEnvironmentAnswer({ type: 'BOOLEAN' }, false), { value: false });
+  const year = { type: 'INTEGER', min: 1998, max: 2026 };
+  assert.deepEqual(readEnvironmentAnswer(year, 2016), { value: 2016 });
+  assert.equal(readEnvironmentAnswer(year, 1990).error, 'Enter 1998 or later.');
+  assert.equal(readEnvironmentAnswer(year, 2030).error, 'Enter 2026 or earlier.');
+  assert.ok('error' in readEnvironmentAnswer(year, null));
+});
+
+test('the answer is reviewed, then saved to the home record; a detail changed meanwhile is not overwritten', async () => {
+  const context = require('../../src/modules/propertyContext/application/getPropertyContext.ts');
+  const capture = require('../../src/modules/propertyContext/application/capturePropertyFact.ts');
+  const { environmentQuestionPrompt, environmentQuestionReview, saveEnvironmentQuestionAnswer } = require('../../src/services/ask/support/environmentQuestionAnswer.ts');
+  const real = [context.getPropertyContext, capture.capturePropertyFact];
+  let recorded = null; const saved = [];
+  context.getPropertyContext = async () => ({ contextVersion: 'v', facts: { 'core.yearBuilt': { value: 1998 }, 'systems.heatingType': { value: recorded } } });
+  capture.capturePropertyFact = async (...args) => { saved.push(args); };
+  try {
+    const form = await environmentQuestionPrompt('u', 'p', 'heatingType', 'src');
+    assert.equal(form.status, 'NEEDS_CONTEXT');
+    const field = form.captureRequests[0].inputSchema.fields[0].inputSchema;
+    assert.ok(field.options.length && !field.options.some((o) => o.value === 'UNKNOWN'));
+    const review = await environmentQuestionReview('u', 'p', 'heatingType', 'FURNACE');
+    assert.equal(review.status, 'NEEDS_CONFIRMATION'); assert.deepEqual(saved, []);
+    assert.deepEqual(review.confirmation.fields.map((f) => f.value), ['Furnace']);
+    await assert.rejects(environmentQuestionReview('u', 'p', 'heatingType', 'COAL'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    recorded = 'HEAT_PUMP';
+    await assert.rejects(saveEnvironmentQuestionAnswer('u', 'p', 'e', 'heatingType', review.parameters), { code: 'ASK_CONTEXT_VERSION_CONFLICT' });
+    recorded = null;
+    await saveEnvironmentQuestionAnswer('u', 'p', 'e', 'heatingType', review.parameters);
+    assert.deepEqual(saved, [['p', 'u', 'systems.heatingType', { value: 'FURNACE', sourceType: 'USER_REPORTED', captureExecutionId: 'e' }]]);
+    for (const result of [form, review]) {
+      const out = validateAskAnswerTrust({ question: 'Answer this question about my home.', operationId: 'ENVIRONMENT_REPORT_COMMAND', propertyId: 'p', result }).result;
+      assert.equal(out.status, result.status, JSON.stringify(out).slice(0, 400));
+    }
+  } finally { [context.getPropertyContext, capture.capturePropertyFact] = real; }
+});

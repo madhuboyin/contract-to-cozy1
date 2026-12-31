@@ -104,3 +104,16 @@ test('recorded dates keep their precision and never shift a day across time zone
   expect(formatRecordedDate('2026-03-01', 'MONTH')).toBe('Mar 2026');
   expect(formatRecordedDate('not a date')).toBe('not a date');
 });
+
+test('air quality and drought are said in words, and a question can be answered', async () => {
+  const report = environment.blocks.find((b: { type: string }) => b.type === 'ENVIRONMENT_REPORT') as Record<string, any>;
+  const onAsk = jest.fn();
+  await render(<BlockView executionId="e1" pendingUnsupported={false} onAsk={onAsk} block={{ ...report,
+    sections: { ...report.sections, airQuality: { status: 'ok', data: { current: { aqi: 132, pm2_5: 40, pm10: 50, observedAt: null }, history: [] } }, drought: { status: 'ok', data: { current: { date: '2026-12-22', dominantCategory: 'D1', percentArea: 60 }, history: [] } } },
+    questions: [{ id: 'q1', insightId: 'freeze-1', field: 'heatingType', prompt: 'What is the primary heating system?', reason: 'It tailors freeze advice.', entityType: 'ENVIRONMENT_QUESTION', entityId: 'heatingType',
+      actions: [{ id: 'environment-report-answer-question', label: 'Answer', message: 'Answer this question about my home.', operationId: 'ENVIRONMENT_REPORT_COMMAND', interactionType: 'MUTATE_RECORD', style: 'SECONDARY' }] }] } as never} />);
+  expect(screen.getByText('Unhealthy for sensitive groups · AQI 132')).toBeTruthy();
+  expect(screen.getByText('Moderate drought')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Answer' }));
+  expect(onAsk).toHaveBeenLastCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ entityType: 'ENVIRONMENT_QUESTION', entityId: 'heatingType' }) }));
+});

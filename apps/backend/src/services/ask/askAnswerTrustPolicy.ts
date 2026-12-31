@@ -352,6 +352,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'environment-report-step-skip',
     'environment-report-step-reopen',
     'environment-report-record-hvac-filter',
+    'environment-report-answer-question',
     'environment-report-open-plant-care',
     'environment-report-open-past-hazards',
   ]),

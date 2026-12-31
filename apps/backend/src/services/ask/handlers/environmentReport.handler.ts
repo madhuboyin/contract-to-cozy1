@@ -23,8 +23,10 @@ import {
   buildWeatherPreparationStepEntityId,
   ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE,
   ENVIRONMENT_INSIGHT_ENTITY_TYPE,
+  ENVIRONMENT_QUESTION_ENTITY_TYPE,
   ENVIRONMENT_REPORT_ACTION_IDS,
   ENVIRONMENT_REPORT_COMMAND_MESSAGES,
+  isAnswerableEnvironmentField,
   WEATHER_PREPARATION_ITEM_ENTITY_TYPE,
 } from '../support/environmentReportCommand';
 
@@ -464,6 +466,7 @@ export function environmentReportFromView(
     const isHvacFilter =
       question.field === 'hvacFilterLastCompletedDate'
       && report.applicability?.hvacFilterMaintenance?.status !== 'NOT_APPLICABLE';
+    const answerable = isAnswerableEnvironmentField(question.field);
     const actions: GroupedItemAction[] = isHvacFilter && canContribute
       ? [
           {
@@ -475,15 +478,26 @@ export function environmentReportFromView(
             style: 'SECONDARY',
           },
         ]
-      : [];
+      : answerable && canContribute
+        ? [
+            {
+              id: ENVIRONMENT_REPORT_ACTION_IDS.ANSWER_QUESTION,
+              label: 'Answer',
+              interactionType: 'MUTATE_RECORD',
+              message: ENVIRONMENT_REPORT_COMMAND_MESSAGES.ANSWER_QUESTION,
+              operationId: 'ENVIRONMENT_REPORT_COMMAND',
+              style: 'SECONDARY',
+            },
+          ]
+        : [];
     return {
       id: question.id,
       insightId: question.insightId,
       field: question.field,
       prompt: question.prompt,
       reason: question.reason,
-      entityType: isHvacFilter ? ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE : null,
-      entityId: isHvacFilter ? propertyId : `question-${question.id}`,
+      entityType: isHvacFilter ? ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE : answerable ? ENVIRONMENT_QUESTION_ENTITY_TYPE : null,
+      entityId: isHvacFilter ? propertyId : answerable ? question.field : `question-${question.id}`,
       actions,
     };
   });

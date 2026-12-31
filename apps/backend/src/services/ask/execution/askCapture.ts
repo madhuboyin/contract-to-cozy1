@@ -192,7 +192,7 @@ import { propertyBriefCommandResult, PropertyBriefPrepareInputSchema, PropertyBr
 import { PROPERTY_BRIEF_ACTION_IDS, PROPERTY_BRIEF_PREPARE_CAPTURE_KEY, PROPERTY_BRIEF_SHARE_CAPTURE_KEY } from '../support/propertyBriefConstants';
 import { projectTrackerCreateContextVersion, projectTrackerCreateResult } from '../handlers/projectTracker.handler';
 import { PROJECT_TRACKER_CREATE_CAPTURE_KEY } from '../support/projectTrackerConstants';
-import { ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY, ENVIRONMENT_HVAC_FILTER_INVALID_MESSAGES, parseEnvironmentHvacFilterAnswer } from '../support/environmentReportCommand';
+import { ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY, ENVIRONMENT_HVAC_FILTER_INVALID_MESSAGES, ENVIRONMENT_QUESTION_CAPTURE_KEY, parseEnvironmentHvacFilterAnswer } from '../support/environmentReportCommand';
 import { environmentReportCommandResult } from '../handlers/environmentReportCommands.handler';
 
 const RefinanceProfileCaptureSchema = z.object({
@@ -1216,11 +1216,13 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     if (input.captureKey !== GUIDANCE_STEP_DECLARE_CAPTURE_KEY || !declareLaunch || typeof declareLaunch.stepId !== 'string') {
       throw Object.assign(new Error('This form is no longer active. Open the step again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
     }
-    const declareAnswer = GuidanceStepDeclareAnswerSchema.safeParse(input.answer);
+    // The own-estimate form shares this launch; the handler checks its figure and that the step takes one.
+    const estimate = input.answer && typeof input.answer === 'object' && 'amount' in input.answer ? input.answer : undefined;
+    const declareAnswer = GuidanceStepDeclareAnswerSchema.safeParse(estimate ? { declarationKey: 'own_estimate' } : input.answer);
     if (!declareAnswer.success) throw Object.assign(new Error('Choose one of the options.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     result = await guidanceStepDeclareResult(userId, execution.propertyId, GUIDANCE_STEP_DECLARE_MESSAGE,
       { operationId: 'GUIDANCE_STEP_DECLARE', entityType: 'GUIDANCE_STEP', entityId: declareLaunch.stepId, sourceExecutionId: typeof declareLaunch.sourceExecutionId === 'string' ? declareLaunch.sourceExecutionId : undefined } as never,
-      declareAnswer.data.declarationKey);
+      declareAnswer.data.declarationKey, estimate);
     captureId = input.idempotencyKey;
     capturedContextVersion = input.expectedContextVersion;
     canonicalOwner = 'GuidanceManualDeclaration';
@@ -1874,12 +1876,23 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     capturedContextVersion = typeof result.contextVersion === 'string' ? result.contextVersion : input.expectedContextVersion;
     canonicalOwner = 'PropertyHazardOutcome';
   } else if (execution.operationId === 'ENVIRONMENT_REPORT_COMMAND') {
-    if (input.captureKey !== ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+    if (input.captureKey !== ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY && input.captureKey !== ENVIRONMENT_QUESTION_CAPTURE_KEY) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
     const access = await ensurePropertyAccess(userId, execution.propertyId);
-    if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to record HVAC filter maintenance.'), { code: 'ASK_PERMISSION_REQUIRED' });
+    if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to change this home’s record.'), { code: 'ASK_PERMISSION_REQUIRED' });
     const storedParameters = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson) ? execution.parametersJson as Record<string, unknown> : {};
     const envLaunch = storedParameters.environmentReportLaunch && typeof storedParameters.environmentReportLaunch === 'object' && !Array.isArray(storedParameters.environmentReportLaunch)
       ? storedParameters.environmentReportLaunch as { kind?: unknown; entityId?: unknown; sourceExecutionId?: unknown } : null;
+    const envCommand = storedParameters.environmentReportCommand as { kind?: unknown; entityId?: unknown } | undefined;
+    // Changing the answer from its review: the launch is already replaced by the command being reviewed.
+    const questionField = envLaunch?.kind === 'ANSWER_QUESTION' ? envLaunch.entityId : envCommand?.kind === 'ANSWER_QUESTION' ? envCommand.entityId : null;
+    if (input.captureKey === ENVIRONMENT_QUESTION_CAPTURE_KEY) {
+      if (typeof questionField !== 'string') throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+      const sourceExecutionId = envLaunch?.sourceExecutionId ?? storedParameters.sourceExecutionId;
+      result = await environmentReportCommandResult(userId, execution.propertyId, {
+        kind: 'ANSWER_QUESTION', entityId: questionField, sourceExecutionId: typeof sourceExecutionId === 'string' ? sourceExecutionId : null,
+      }, { answer: (input.answer as { answer?: unknown } | null)?.answer });
+      canonicalOwner = 'Property';
+    } else {
     if (!envLaunch || envLaunch.kind !== 'RECORD_HVAC_FILTER' || typeof envLaunch.entityId !== 'string') {
       throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
     }
@@ -1890,9 +1903,10 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
       entityId: envLaunch.entityId,
       sourceExecutionId: typeof envLaunch.sourceExecutionId === 'string' ? envLaunch.sourceExecutionId : null,
     }, hvacAnswer.data);
+    canonicalOwner = 'PropertyMaintenanceTask';
+    }
     captureId = input.idempotencyKey;
     capturedContextVersion = typeof result.contextVersion === 'string' ? result.contextVersion : input.expectedContextVersion;
-    canonicalOwner = 'PropertyMaintenanceTask';
   } else if (execution.operationId === 'HOME_BRIEFING_COMMAND') {
     if (input.captureKey !== BRIEFING_PREFERENCES_CAPTURE_KEY) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
     // CALLER_SCOPED (FRD v1.329): the briefing is the caller's own; membership is enforced by ensurePropertyAccess.

@@ -14,7 +14,7 @@ import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
-import { countOf, partsOf, plainGroups } from './plainIdeas';
+import { countOf, partsOf, plainGroups, ideaIcon } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
 import { GROUP_ICONS, ideaRequest, RECORD_TITLE, recordGroup, searchable, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
@@ -116,7 +116,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>, title?: string) => (
     <Group title={title}>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
-      return <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
+      return <Row key={idea.id} icon={ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
     })}</Group>
   );
   const unread = home.isPending
@@ -199,7 +199,7 @@ function Targets({ topic, starter, propertyId, groups, asks }: { topic: Topic; s
           {none ? <Text accessibilityRole="header" style={[styles.noneTitle, { color: theme.text }]}>{none.title}</Text> : null}
           <Text style={[styles.body, styles.middle, { color: theme.muted }]}>{none?.body ?? selection.explanation ?? 'There’s nothing to choose right now.'}</Text>
         </View>
-        {next.length ? <Group title="Try this instead">{next.map(({ idea, label }) => <Row key={idea.id} icon={iconFor(label, GROUP_ICONS[idea.categoryId])} label={label} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group> : null}
+        {next.length ? <Group title="Try this instead">{next.map(({ idea, label }) => <Row key={idea.id} icon={ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group> : null}
       </>
     );
   }

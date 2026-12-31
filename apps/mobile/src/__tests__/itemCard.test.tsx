@@ -307,3 +307,15 @@ test('only a completed maintenance receipt in this home offers the timeline', as
   await press('View home history');
   expect(ask).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ sourceExecutionId: 'e', operationId: 'HOME_TIMELINE_EVENTS' }) }));
 });
+
+test('from a coverage review the cover comes first, with one way to add it', async () => {
+  mockCard.mockResolvedValue({ ...empty, facts: [{ label: 'Brand', value: 'Bosch' }], asks: { ...empty.asks, warranty: ask('Add its warranty', 'Add a warranty.', 'WARRANTY_CREATE') } });
+  await show(list({ actions: [{ ...button('edit-item-coverage', 'Add coverage', 'Update the coverage information for "Dishwasher".'), style: 'PRIMARY', operationId: 'COVERAGE_GAPS' }] }));
+  await press(/^Dishwasher/);
+  await screen.findByText('Bosch');
+  const drawn = JSON.stringify(screen.toJSON());
+  const at = ['Add coverage', 'No warranty recorded.', 'Bosch', 'No open tasks are linked to it.'].map(words => drawn.lastIndexOf(words));
+  expect(at.every(n => n >= 0)).toBe(true);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+  expect(screen.queryByRole('button', { name: 'Add its warranty' })).toBeNull();
+});

@@ -134,14 +134,14 @@ export function guidanceJourneysFromView(payload: Pick<GuidancePayload, 'journey
       type: 'SUMMARY', id: 'guidance-journeys-summary',
       title: `${rows.length} guided journey${rows.length === 1 ? '' : 's'} in progress`,
       body: [
-        actNow ? `${actNow} ${actNow === 1 ? 'needs' : 'need'} attention now.` : 'None is marked act now.',
+        actNow ? `${actNow} ${actNow === 1 ? 'needs' : 'need'} attention now.` : 'None needs attention right now.',
         blocked ? `${blocked} ${blocked === 1 ? 'is' : 'are'} blocked until something else is done first.` : null,
       ].filter(Boolean).join(' '),
       tone: actNow ? 'CAUTION' : 'DEFAULT',
       actions: [],
     }, {
-      type: 'GROUPED_LIST', filters: [], id: 'guidance-journeys-items', title: 'Guided journeys',
-      description: 'By urgency. Open a journey to work through its next step.',
+      type: 'GROUPED_LIST', filters: [], id: 'guidance-journeys-items', title: 'My guides',
+      description: 'By urgency. Open one to work through its next step.',
       sections,
       collection: collectionDescriptor({ sourceTotal: rows.length, fetchedCount: rows.length, sections, nextPageAvailable: false }),
       actions: [],
@@ -286,7 +286,7 @@ export function guidanceJourneyContinuation(journey: any, propertyId: string, op
     .filter((row) => row.status !== 'REJECTED' && row.status !== 'SUPERSEDED' && !row.invalidatedAt);
   const stepLabel = new Map(steps.map((step) => [step.id, step.label]));
   const facts = current ? [
-    { label: 'In Ask', value: currentInAsk ? 'Yes, and it is recorded on this journey' : 'Not yet. Ask cannot record this step\'s proof' },
+    { label: 'Here', value: currentInAsk ? 'You can finish this step here' : canSkip ? 'You can’t finish this step here yet. You can skip it and carry on.' : 'You can’t finish this step here yet.' },
     ...(currentInAsk ? [{ label: 'Records', value: currentInAsk.outcome }] : []),
     ...(blockedReason ? [{ label: 'Blocked', value: blockedReason.slice(0, 200) }] : []),
     ...(unavailable ? [{ label: 'Not available yet', value: unavailable.slice(0, 200) }] : []),

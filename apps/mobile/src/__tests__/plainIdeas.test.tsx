@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { searchIdeas, type IdeaGroup } from '../ask/exploreIdeas';
-import { plainGroups } from '../ask/plainIdeas';
+import { ideaIcon, partsOf, plainGroups } from '../ask/plainIdeas';
 import { readable } from '../ask/readable';
 import { Intro } from '../ask/blocks/Intro';
 
@@ -46,4 +46,12 @@ test('dates and lower-case labels read as people write them; anything else is le
   expect(readable('From 2026-12-24 to 2027-01-02')).toBe('From Dec 24, 2026 to Jan 2, 2027');
   expect(readable('Model 2026-99-10')).toBe('Model 2026-99-10');
   expect(readable('iPhone app')).toBe('iPhone app');
+});
+
+test('protecting the home is read in parts, and its rows do not all wear a shield', () => {
+  const ids = ['protect-coverage', 'protect-warranties', 'protect-insurance-policies', 'protect-changes', 'tool-home-event-radar', 'protect-community-trash', 'protect-community-alerts', 'tool-guidance-overview'];
+  const parts = partsOf({ id: 'PROTECT', label: '', description: '', capabilityIds: ['b'], prompts: ids.map(id => idea(id, 'PROTECT', id, id)) } as never);
+  expect(parts.map(p => p.title)).toEqual(['Insurance and warranties', 'Risks and changes', 'Local services', 'Preparedness']);
+  expect(parts.flatMap(p => p.prompts)).toHaveLength(ids.length);
+  expect(new Set(ids.map(id => ideaIcon(id, 'Show my insurance', 'shield'))).size).toBe(ids.length);
 });

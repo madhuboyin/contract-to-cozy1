@@ -1,5 +1,6 @@
 import type { ConciergeHomeView } from './contracts';
 import type { Idea, IdeaGroup } from './exploreIdeas';
+import { iconFor, type IconName } from '../ui/Icon';
 
 /** What an idea does, in a homeowner's words. The server's own name for it (often a tool's name) still finds it in a search. */
 const NAMES: Record<string, string> = {
@@ -40,10 +41,22 @@ const NAMES: Record<string, string> = {
   'tool-do-nothing-simulator': 'What if I put off repairs?',
   'tool-oracle': 'Which appliances may fail next?',
   'tool-budget': 'Plan my maintenance budget',
-  'tool-environment-report': 'Air, water and climate at my address',
+  'tool-environment-report': 'Weather, air quality and drought at my home',
+  'protect-changes': 'What changed recently?',
+  'protect-community-events': 'Events near me',
+  'protect-community-alerts': 'City alerts',
+  'protect-community-trash': 'Trash and recycling pickup',
   'tool-property-tax': 'Should I appeal my property tax?',
   'tool-sell-hold-rent': 'Should I sell, keep or rent?',
 };
+
+/** Rows that would otherwise all wear the same shield. */
+const ICONS: Record<string, IconName> = {
+  'protect-coverage': 'search', 'protect-coverage-review': 'chat', 'protect-insurance-policies': 'document', 'protect-coverage-compare': 'compare', 'tool-claims': 'money',
+  'protect-changes': 'history', 'tool-home-event-radar': 'alert', 'tool-neighborhood-change-radar': 'home', 'tool-environment-report': 'leaf', 'tool-guidance-overview': 'check',
+  'protect-community-events': 'calendar', 'protect-community-alerts': 'bell', 'protect-community-trash': 'trash',
+};
+export const ideaIcon = (id: string, label: string, fallback: IconName): IconName => ICONS[id] ?? iconFor(label, fallback);
 
 /** Where someone would look for it, when that isn't where the server files it. */
 const PLACES: Record<string, IdeaGroup['id']> = {
@@ -83,7 +96,7 @@ const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[
   UNDERSTAND: [
     { title: 'Your property', ids: ['understand-summary', 'understand-completeness'] },
     { title: 'Rooms and belongings', ids: ['understand-rooms', 'understand-inventory', 'understand-material-specs'] },
-    { title: 'History and risks', ids: ['tool-home-timeline', 'tool-home-risk-replay', 'tool-environment-report'] },
+    { title: 'History and risks', ids: ['tool-home-timeline', 'tool-home-risk-replay'] },
     { title: 'Prepare and share', ids: ['understand-continuity-plan', 'tool-property-brief'] },
   ],
   MAINTAIN: [
@@ -91,6 +104,12 @@ const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[
     { title: 'Seasonal care', ids: ['maintain-seasonal', 'maintain-next-season'] },
     { title: 'Build your routine', ids: ['tool-home-habit-coach', 'tool-plant-advisor', 'maintain-diy', 'maintain-diy-start'] },
     { title: 'Equipment health', ids: ['tool-status-board', 'tool-oracle'] },
+  ],
+  PROTECT: [
+    { title: 'Insurance and warranties', ids: ['protect-coverage', 'protect-warranties', 'protect-insurance-policies', 'tool-claims', 'protect-coverage-review', 'protect-coverage-compare'] },
+    { title: 'Risks and changes', ids: ['tool-home-event-radar', 'tool-environment-report', 'tool-neighborhood-change-radar', 'protect-changes'] },
+    { title: 'Local services', ids: ['protect-community-alerts', 'protect-community-events', 'protect-community-trash'] },
+    { title: 'Preparedness', ids: ['tool-guidance-overview'] },
   ],
 };
 export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea[] }> {
