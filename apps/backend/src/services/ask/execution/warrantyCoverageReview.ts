@@ -12,9 +12,11 @@ import { warrantyOverrideFingerprint, type ExistingWarrantyRecord } from '../../
 import { assertCanonicalWarrantyScope } from '../../warrantyCanonicalModel';
 import { warrantiesFromRecords } from '../handlers/warranties.handler';
 import type { AskOperationResult } from '../askOperationRegistry';
+import { humanDate } from '../askFormatting';
+import { WARRANTY_CATEGORY_OPTIONS } from '../support/warrantyEditor';
 
-const dayText = (date: Date) => date.toISOString().slice(0, 10);
-const describe = (record: ExistingWarrantyRecord) => `${record.providerName}, ${dayText(record.startDate)} to ${dayText(record.expiryDate)}`;
+const kindOf = (category: string) => WARRANTY_CATEGORY_OPTIONS.find((option) => option.value === category)?.label ?? null;
+const describe = (record: ExistingWarrantyRecord) => [record.providerName, kindOf(record.category), `${humanDate(record.startDate)} to ${humanDate(record.expiryDate)}`].filter(Boolean).join(', ');
 
 export async function reviewWarrantyCoverageForEdit(input: {
   execution: { id: string; propertyId: string | null };
@@ -85,19 +87,26 @@ export async function reviewWarrantyCoverageForEdit(input: {
   const fingerprint = warrantyOverrideFingerprint({ executionId: execution.id, userId, propertyId: propertyId, inventoryItemId, matches: coverage.matches });
   const overlapping = coverage.outcome === 'OVERLAPPING_CONFLICT';
   const existingFields = coverage.matches.slice(0, 3).map((record) => ({ label: 'Already recorded', value: describe(record) }));
+  // Says what the two have in common, so a homeowner can tell a duplicate from cover that only shares some dates.
+  const item = typeof parameters.inventoryItemName === 'string' && parameters.inventoryItemName ? parameters.inventoryItemName : inventoryItemId ? 'this item' : null;
+  const many = coverage.matches.length > 1;
+  const title = !overlapping ? 'This may be a duplicate' : item ? 'This item already has a warranty for some of these dates' : 'You already have a plan like this for some of these dates';
+  const reason = !overlapping
+    ? `The same provider already covers ${item ?? 'your home'} for some of the same dates. Check that this isn't the same warranty.`
+    : `${many ? `${coverage.matches.length} warranties are` : 'One warranty is'} already recorded for ${item ?? 'your whole home'} with some of the same dates. Having both is fine if each covers something different.`;
   return {
     ...edited,
     blocks: edited.blocks.map((block) => block.type === 'SUMMARY'
       ? {
         ...block,
-        title: overlapping ? 'This overlaps coverage already recorded' : 'Similar coverage is already recorded',
-        body: `${block.body} Coverage on this item is already recorded. Review it before recording this one as well.`,
+        title,
+        body: `${reason} Nothing is saved until you confirm.`,
       }
       : block),
     confirmation: {
       ...edited.confirmation,
-      title: overlapping ? 'Record this warranty alongside existing coverage?' : 'Record this similar warranty anyway?',
-      description: `${edited.confirmation.description} Existing coverage is shown below; confirming adds this one as well.`,
+      title: overlapping ? 'Record this warranty as well?' : 'Record it anyway?',
+      description: 'Compare it with what is already recorded, shown first. Confirming adds this one as well.',
       fields: [...existingFields, ...edited.confirmation.fields],
       confirmLabel: 'Record anyway',
     },

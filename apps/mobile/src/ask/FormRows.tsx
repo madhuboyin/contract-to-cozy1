@@ -96,6 +96,7 @@ export function TextRow({ name, short, first, note, problem, view, theme, after,
         <Input {...input} theme={theme} inputRef={ref} plain end={beside} />
         {after ? <Text style={[styles.label, { color: theme.muted }]}>{after}</Text> : null}
       </View>
+      {input.multiline && input.maxLength ? <Text accessibilityLabel={`${input.value.length} of ${input.maxLength} characters`} style={[styles.note, styles.count, { color: theme.muted }]}>{input.value.length} / {input.maxLength}</Text> : null}
     </FormRow>
   );
 }
@@ -125,8 +126,8 @@ export function YesNoRow({ label, value, yes, no, optional, onChange, disabled, 
 
 const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MONTH', YEAR: 'YEAR', RANGE: 'DAY', UNKNOWN: 'DAY' };
 
-export function ApproxDate({ label, value, precisions, onChange, theme, disabled, past, compact }: {
-  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean; compact?: boolean;
+export function ApproxDate({ label, value, precisions, onChange, theme, disabled, past, min, compact }: {
+  label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean; min?: string; compact?: boolean;
 }) {
   return (
     <View style={styles.gap}>
@@ -142,7 +143,7 @@ export function ApproxDate({ label, value, precisions, onChange, theme, disabled
         <Text style={[styles.optionText, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
       ) : (
         <View style={styles.gap}>
-          <DateField label={value.precision === 'RANGE' ? `${label} start` : label} value={value.value ?? ''} disabled={disabled} past={past} compact={compact} grain={GRAIN[value.precision]}
+          <DateField label={value.precision === 'RANGE' ? `${label} start` : label} value={value.value ?? ''} disabled={disabled} past={past} min={min} compact={compact} grain={GRAIN[value.precision]}
             onChange={v => onChange({ ...value, value: v })} />
           {value.precision === 'RANGE' ? (
             <DateField label={`${label} end`} value={value.rangeEnd ?? ''} disabled={disabled} past={past} onChange={v => onChange({ ...value, rangeEnd: v })} />
@@ -158,10 +159,12 @@ const NEEDS_DOLLARS = /\$|\bUSD\b|dollar/i;
 export const inDollars = (label: string) => (NEEDS_DOLLARS.test(label) ? label : `${label} ($)`);
 
 /** One field of a record editor or of a review being corrected: both send every value as text. */
-export function EditorRow({ field, value, onChange, theme, disabled, first, changed, problem, view, half }: {
+export function EditorRow({ field, value, onChange, theme, disabled, first, changed, problem, view, half, min }: {
   field: EditorField; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean; first: boolean; changed?: boolean; problem?: string | null; view?: Ref<FieldView>;
   /** It shares its line with another date. */
   half?: boolean;
+  /** The first day that can be chosen. */
+  min?: string;
 }) {
   const shared = { first, problem, note: field.disabledReason ?? field.helpText, view, theme };
   const label = field.kind === 'MONEY' ? inDollars(field.label) : field.label;
@@ -183,8 +186,8 @@ export function EditorRow({ field, value, onChange, theme, disabled, first, chan
       precisions={['EXACT_DATE', 'MONTH', 'YEAR', 'RANGE']} onChange={d => onChange(approxText(d))} /></FormRow>;
   }
   if (field.kind === 'DATE') {
-    return half ? <FormRow {...shared} name={name}><DateField compact label={field.label} value={value} onChange={onChange} disabled={disabled} /></FormRow>
-      : <FormRow line {...shared}><DateField row={grow} label={field.label} value={value} onChange={onChange} disabled={disabled} /></FormRow>;
+    return half ? <FormRow {...shared} name={name}><DateField compact min={min} label={field.label} value={value} onChange={onChange} disabled={disabled} /></FormRow>
+      : <FormRow line {...shared}><DateField row={grow} min={min} label={field.label} value={value} onChange={onChange} disabled={disabled} /></FormRow>;
   }
   return (
     <TextRow {...shared} name={name} short={label.length <= NAME_FITS} label={field.label} value={value} onChange={onChange} disabled={disabled} multiline={field.kind === 'TEXTAREA'}
@@ -206,6 +209,7 @@ const styles = StyleSheet.create({
   valueUnder: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { fontSize: 14, lineHeight: 20 },
   wrong: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+  count: { alignSelf: 'flex-end', paddingHorizontal: 14, paddingBottom: 8 },
   under: { paddingHorizontal: 14, paddingBottom: 10 },
   gap: { gap: 8 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

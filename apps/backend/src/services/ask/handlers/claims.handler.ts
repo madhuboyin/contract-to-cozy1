@@ -71,10 +71,11 @@ function claimTitleFromMessage(message: string, type: ClaimType): string {
 // P03 fix: mirrors MaintenanceTaskWorkflowInputSchema's own convention --
 // the structured answer a homeowner submits through CLAIM_FILE_INPUTS'
 // capture form once the incident type can't be parsed from free text alone.
+const CLAIM_DESCRIPTION_MAX = 2000;
 export const ClaimFileWorkflowInputSchema = z.object({
   type: z.nativeEnum(PrismaClaimType),
   title: z.string().trim().min(3).max(160).optional(),
-  description: z.string().trim().min(1).max(1000),
+  description: z.string().trim().min(1).max(CLAIM_DESCRIPTION_MAX),
 }).strict();
 
 type ClaimFileWorkflowInput = z.infer<typeof ClaimFileWorkflowInputSchema>;
@@ -120,7 +121,7 @@ export async function claimFileResult(propertyId: string, message: string, suppl
         inputSchema: { type: 'GROUP', fields: [
           { key: 'type', label: 'Incident type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: Object.entries(CLAIM_TYPE_LABELS).map(([value, label]) => ({ label, value })) } },
           { key: 'title', label: 'Title', helpText: 'Optional — Ask will suggest one from the incident type otherwise.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
-          { key: 'description', label: 'What happened', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 1000 } },
+          { key: 'description', label: 'What happened', helpText: 'Where you noticed it, and what was affected.', required: true, inputSchema: { type: 'LONG_TEXT', maxLength: CLAIM_DESCRIPTION_MAX } },
         ] },
         currentAnswer, allowNotSure: false, sensitivity: 'STANDARD',
         destinationLabel: 'Used to prepare the draft claim; nothing is saved until you confirm', confirmationText: null,

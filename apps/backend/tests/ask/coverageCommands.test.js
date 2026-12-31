@@ -68,12 +68,14 @@ test('a decision to change needs the option; unknown fields are refused', () => 
 test('the review read lists the questions with evidence gaps and the boundary; an out-of-date review is flagged; none yet offers the explicit action', () => {
   const review = {
     overallState: 'QUESTIONS', scopeStatus: 'PARTIAL', generatedAt: new Date('2026-09-01'),
-    policyTerm: { insurancePolicy: { carrierName: 'Acme', policyNumber: 'P-1' }, sourceDocument: { title: 'Declarations' } },
+    policyTerm: { insurancePolicy: { carrierName: 'Acme', policyNumber: 'HO-99814321' }, sourceDocument: { title: 'Declarations' } },
     questions: [{ id: 'q-1', plainLanguageQuestion: 'Is your wind or hail deductible different?', whyItMatters: 'It can be a percentage.', priority: 1, questionType: 'FACT', missingEvidenceJson: [{ factKey: 'WIND_HAIL_DEDUCTIBLE' }], professionalBoundary: 'Ask your insurer.' }],
   };
   const current = coverageReviewFromView({ review, isCurrent: true }, true, 'prop-1');
   assert.equal(current.status, 'ANSWERED');
   assert.match(current.blocks[0].title, /1 question to review/);
+  assert.match(current.blocks[0].body, /policy ending 4321/);
+  assert.doesNotMatch(JSON.stringify(current), /99814321/);
   assert.deepEqual(current.blocks[0].actions.map((a) => [a.id, a.operationId, a.message, a.entityType, a.entityId]), [['coverage-generate-review', OP, M.REVIEW, command.COVERAGE_PROPERTY_ENTITY_TYPE, 'prop-1']]);
   const item = current.blocks.find((b) => b.id === 'coverage-review-questions').sections[0].items[0];
   assert.ok(item.meta.includes('Missing: wind hail deductible'));

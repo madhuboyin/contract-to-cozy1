@@ -3,7 +3,7 @@ import { UploadHomeContext } from '../ask/UploadHome';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Dimensions } from 'react-native';
 import { CaptureCard } from '../ask/CaptureForms';
-import { buildAnswer, decodeCaptureRequest, editorState, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout, type CaptureForm } from '../ask/capture';
+import { buildAnswer, decodeCaptureRequest, editorState, firstEndDay, formProblems, needsSensitiveConsent, saveLabelOf, stepOf, titleWithout, type CaptureForm } from '../ask/capture';
 import { decodeExecution } from '../ask/decode';
 import { editorTucked, saysNothingNew, tucked } from '../ask/formLayout';
 import { ConfirmationCard } from '../ask/Interactions';
@@ -520,4 +520,16 @@ test('adding an item in a home with no rooms: the new room is described in the f
   if (form.kind !== 'fields') throw new Error('expected fields');
   await fireEvent.press(screen.getByRole('button', { name: saveLabelOf(form.request) }));
   expect(onAct.mock.calls[0][1].answer).toMatchObject({ name: 'Fridge', category: 'APPLIANCE', roomId: 'NEW_ROOM', newRoomType: 'KITCHEN' });
+});
+
+test('an end date is held to the day after the start, in its own words, and clears once it is right', () => {
+  const day = (key: string, label: string) => ({ key, label, required: true, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE' as const] } });
+  const fields = [day('startDate', 'Start date'), day('expiryDate', 'Expiration date')];
+  const values = (end: string) => ({ startDate: { precision: 'EXACT_DATE', value: '2026-12-31' }, expiryDate: { precision: 'EXACT_DATE', value: end } }) as never;
+  expect(formProblems(fields, values('2026-12-30'), false)).toEqual({ expiryDate: 'Choose a date after Dec 31, 2026.' });
+  expect(formProblems(fields, values('2026-12-31'), false)).toEqual({ expiryDate: 'Choose a date after Dec 31, 2026.' });
+  expect(formProblems(fields, values('2027-12-31'), false)).toEqual({});
+  expect(firstEndDay('expiryDate', () => '2026-12-31')).toBe('2027-01-01');
+  expect(firstEndDay('expiryDate', () => undefined)).toBeUndefined();
+  expect(firstEndDay('startDate', () => '2026-12-31')).toBeUndefined();
 });

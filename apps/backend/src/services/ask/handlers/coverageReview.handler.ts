@@ -8,7 +8,7 @@ import { INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_MESSAGES } from '../suppo
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
-import { humanDate } from '../askFormatting';
+import { humanDate, maskedPolicyNumber } from '../askFormatting';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { findCurrentCoverageReview } from '../../coverageReview.service';
 import { ADD_POLICY_TERM_QUESTION } from '../../coverageReviewRules';
@@ -66,7 +66,7 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
             // Browser run 2026-12-13: "does not support a determination" read as contradicting "Your verified policy is on file". A policy can be on file
             // while the four details this review checks are not yet confirmed; say which.
             : 'This review checks four details from your policy: the deductible, the policy form, the dwelling limit and the liability limit. None of them is confirmed yet, so there is nothing to review.',
-      review.policyTerm ? `${review.policyTerm.insurancePolicy.carrierName}, policy ${review.policyTerm.insurancePolicy.policyNumber}${review.policyTerm.sourceDocument?.title ? `, from ${review.policyTerm.sourceDocument.title}` : ', no source document linked'}.` : null,
+      review.policyTerm ? `${review.policyTerm.insurancePolicy.carrierName}, policy ${maskedPolicyNumber(review.policyTerm.insurancePolicy.policyNumber)}${review.policyTerm.sourceDocument?.title ? `, from ${review.policyTerm.sourceDocument.title}` : ', no source document linked'}.` : null,
       `Prepared ${humanDate(new Date(review.generatedAt))}${read.isCurrent ? '' : ', and out of date: the policy facts have changed since'}.`,
       pendingFactCount > 0 ? `${pendingFactCount} ${pendingFactCount === 1 ? 'detail' : 'details'} read from your policy ${pendingFactCount === 1 ? 'is' : 'are'} waiting for you to confirm; the review uses only confirmed details.` : null,
     ].filter(Boolean).join(' '),

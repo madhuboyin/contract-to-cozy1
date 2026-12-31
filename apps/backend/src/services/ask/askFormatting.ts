@@ -30,6 +30,15 @@ export function money(value: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
 }
 
+/** An amount as it was entered: "$1,200", or "$1,199.50" when it has cents. */
+export function exactMoney(value: number): string {
+  const digits = Number.isInteger(value) ? 0 : 2;
+  return `$${value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** The policy number as an answer shows it: enough to recognise, never the whole number. */
+export const maskedPolicyNumber = (value: string): string => (value.length <= 4 ? '••••' : `ending ${value.slice(-4)}`);
+
 /** An internal code as words, for example "REPLACE_SOON" as "replace soon". */
 export const readableCode = (value: string | null | undefined) => {
   if (!value) return '';

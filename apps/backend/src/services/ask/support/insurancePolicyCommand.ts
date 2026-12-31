@@ -3,6 +3,7 @@
 //
 // The list lives on the existing COVERAGE_GAPS answer and the writes are extra declared messages of the existing COVERAGE_COMMAND (no new operation). A policy
 // belongs to the homeowner profile that recorded it, as on Desktop, so Ask lists, edits and deletes only the caller's own policies for the home.
+import { humanDate, maskedPolicyNumber } from '../askFormatting';
 import { z } from 'zod';
 
 export const INSURANCE_POLICY_MESSAGES = {
@@ -124,9 +125,10 @@ export function parseInsurancePolicyAnswer(answer: unknown): { success: true; da
   return { success: true, data: { carrierName: parsed.data.carrierName, policyNumber: parsed.data.policyNumber, coverageType: parsed.data.coverageType || 'Homeowner', premiumAmount: Math.round(parsed.data.premiumAmount * 100) / 100, startDate, expiryDate, deductible } };
 }
 
-/** The policy number as the answer shows it: enough to recognise, never the whole number. */
-export const maskedPolicyNumber = (value: string): string => (value.length <= 4 ? '••••' : `ending ${value.slice(-4)}`);
+export { maskedPolicyNumber };
 export const money = (value: number): string => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const dayWords = (day: string): string => humanDate(new Date(`${day}T00:00:00.000Z`)) ?? day;
 
 export interface InsurancePolicyChange { field: keyof InsurancePolicyForm; label: string; before: string; after: string }
 /** What an edit changes, for the review. Empty when the form matches what is recorded. The policy number is shown masked on both sides. */
@@ -136,8 +138,8 @@ export function insurancePolicyChanges(before: InsurancePolicyForm, after: Insur
   if (before.policyNumber !== after.policyNumber) changes.push({ field: 'policyNumber', label: 'Policy number', before: maskedPolicyNumber(before.policyNumber), after: maskedPolicyNumber(after.policyNumber) });
   if (before.coverageType !== after.coverageType) changes.push({ field: 'coverageType', label: 'Coverage type', before: before.coverageType, after: after.coverageType });
   if (before.premiumAmount !== after.premiumAmount) changes.push({ field: 'premiumAmount', label: 'Annual premium', before: money(before.premiumAmount), after: money(after.premiumAmount) });
-  if (before.startDate !== after.startDate) changes.push({ field: 'startDate', label: 'Starts', before: before.startDate, after: after.startDate });
-  if (before.expiryDate !== after.expiryDate) changes.push({ field: 'expiryDate', label: 'Expires', before: before.expiryDate, after: after.expiryDate });
+  if (before.startDate !== after.startDate) changes.push({ field: 'startDate', label: 'Starts', before: dayWords(before.startDate), after: dayWords(after.startDate) });
+  if (before.expiryDate !== after.expiryDate) changes.push({ field: 'expiryDate', label: 'Expires', before: dayWords(before.expiryDate), after: dayWords(after.expiryDate) });
   if ((before.deductible ?? null) !== (after.deductible ?? null)) changes.push({ field: 'deductible', label: 'Deductible', before: before.deductible != null ? money(before.deductible) : 'Not recorded', after: after.deductible != null ? money(after.deductible) : 'Not recorded' });
   return changes;
 }

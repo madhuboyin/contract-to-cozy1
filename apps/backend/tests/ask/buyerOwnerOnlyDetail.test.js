@@ -74,7 +74,8 @@ test('insurance: non-owners never get premium, deductible or policy number (even
   for (const x of ['1,800', '2,500', '987654', '180000', '250000']) assert.ok(!reduced.includes(x), x);
   assert.match(reduced, /Amounts are available to the property owner/); assert.match(reduced, /State Farm/);
   const owner = dump(buyerInsuranceFromView(view, true, new Date('2026-09-15T00:00:00Z'), true));
-  for (const x of ['$1,800', '$2,500', '987654']) assert.ok(owner.includes(x), x);
+  for (const x of ['$1,800', '$2,500', 'policy ending 7654']) assert.ok(owner.includes(x), x);
+  assert.ok(!owner.includes('987654'), 'the whole policy number is never in an answer');
   const restore = install('VIEWER');
   try { const s = dump(await run('BUYER_INSURANCE_READINESS')); assert.ok(!s.includes('987654') && !s.includes('1,800')); } finally { restore(); }
 });

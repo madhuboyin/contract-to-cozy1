@@ -29,6 +29,7 @@ import type { AskCaptureRequest, AskPresentationBlock } from '../../../productFr
 import type { AskOperationResult } from '../askOperationRegistry';
 import { captureAbout } from '../support/captureAbout';
 import { WARRANTY_CATEGORY_OPTIONS } from '../support/warrantyEditor';
+import { exactMoney, humanDate } from '../askFormatting';
 import { editorToGroupSchema, readEditorAnswer } from '../recordEditor/recordEditor.contract';
 import { applyEventPrefill, eventPrefillFromCandidate, reconcilableEventCandidate, routedEventAddCapture } from './captureReconciliation';
 import { decodeApproxDate, EVENT_ADD_DEFAULTS, EVENT_ADD_EDITOR_SECTIONS, eventAddAnswerFromEditor, eventAddEditorFields, eventAddEditorValues, type EventAddOptions } from '../support/homeEventAddEditor';
@@ -624,7 +625,7 @@ function eventConfirmationBlocksAndCard(candidate: EventExtractionCandidate, exp
   if (isCorrection) {
     const corrected = new Set(candidate.correctedFields ?? []);
     if (corrected.has('title')) fields.push({ label: 'New title', value: candidate.title });
-    if (corrected.has('amount') && candidate.amount != null) fields.push({ label: 'New amount', value: `$${candidate.amount.toLocaleString()}` });
+    if (corrected.has('amount') && candidate.amount != null) fields.push({ label: 'New amount', value: exactMoney(candidate.amount) });
     if (corrected.has('currency') && candidate.currency) fields.push({ label: 'New currency', value: candidate.currency });
     if (corrected.has('providerName') && candidate.providerName) fields.push({ label: 'New provider', value: candidate.providerName });
     if (corrected.has('date')) fields.push({ label: 'New date', value: candidate.occurredAt ?? candidate.dateRangeStart ?? 'Unknown' });
@@ -633,7 +634,7 @@ function eventConfirmationBlocksAndCard(candidate: EventExtractionCandidate, exp
     if (fields.length === 0) fields.push({ label: 'Event', value: candidate.title });
   } else {
     fields.push({ label: 'Event', value: candidate.title });
-    if (candidate.amount != null) fields.push({ label: 'Amount', value: `$${candidate.amount.toLocaleString()}` });
+    if (candidate.amount != null) fields.push({ label: 'Amount', value: exactMoney(candidate.amount) });
     if (candidate.providerName) fields.push({ label: 'Provider', value: candidate.providerName });
   }
   return {
@@ -683,8 +684,8 @@ function warrantyConfirmationBlocksAndCard(
     // Code review finding (2026-09-13, [P1]): never present a manufactured
     // guess (e.g. a RANGE-precision event's own dateRangeStart) as a stated
     // fact -- label it as an estimate instead of a plain "Start date".
-    { label: startDateApproximate ? 'Start date (estimated -- please confirm)' : 'Start date', value: resolvedStartDate.toLocaleDateString() },
-    { label: 'Expires', value: resolvedExpiryDate.toLocaleDateString() },
+    { label: startDateApproximate ? 'Start date (estimated -- please confirm)' : 'Start date', value: humanDate(resolvedStartDate) ?? '' },
+    { label: 'Expires', value: humanDate(resolvedExpiryDate) ?? '' },
   ];
   if (candidate.policyNumber) fields.push({ label: 'Policy number', value: candidate.policyNumber });
   return {
@@ -766,7 +767,7 @@ function eventEditConfirmationBlocksAndCard(mergedParameters: Record<string, unk
   const fields: Array<{ label: string; value: string }> = [];
   if (typeof mergedParameters.title === 'string') fields.push({ label: isCorrection ? 'New title' : 'Event', value: mergedParameters.title });
   if (typeof mergedParameters.type === 'string') fields.push({ label: isCorrection ? 'New type' : 'Type', value: mergedParameters.type });
-  if (typeof mergedParameters.amount === 'number') fields.push({ label: isCorrection ? 'New amount' : 'Amount', value: `$${mergedParameters.amount.toLocaleString()}` });
+  if (typeof mergedParameters.amount === 'number') fields.push({ label: isCorrection ? 'New amount' : 'Amount', value: exactMoney(mergedParameters.amount) });
   if (typeof mergedParameters.providerName === 'string' && mergedParameters.providerName) fields.push({ label: isCorrection ? 'New provider' : 'Provider', value: mergedParameters.providerName });
   if (typeof mergedParameters.summary === 'string' && mergedParameters.summary) fields.push({ label: isCorrection ? 'New details' : 'Details', value: mergedParameters.summary });
   if (fields.length === 0) fields.push({ label: 'Event', value: typeof mergedParameters.title === 'string' ? mergedParameters.title : 'Event' });
@@ -812,9 +813,9 @@ function warrantyEditConfirmationBlocksAndCard(mergedParameters: Record<string, 
     { label: 'Coverage', value: typeof mergedParameters.category === 'string' ? WARRANTY_CATEGORY_OPTIONS.find((option) => option.value === mergedParameters.category)?.label ?? mergedParameters.category : '' },
   ];
   if (typeof mergedParameters.policyNumber === 'string' && mergedParameters.policyNumber) fields.push({ label: 'Policy number', value: mergedParameters.policyNumber });
-  if (typeof mergedParameters.cost === 'number') fields.push({ label: 'Cost', value: `$${mergedParameters.cost.toLocaleString()}` });
-  if (typeof mergedParameters.startDate === 'string') fields.push({ label: startDateApproximate ? 'Start date (estimated -- please confirm)' : 'Start date', value: new Date(mergedParameters.startDate).toLocaleDateString() });
-  if (typeof mergedParameters.expiryDate === 'string') fields.push({ label: 'Expires', value: new Date(mergedParameters.expiryDate).toLocaleDateString() });
+  if (typeof mergedParameters.cost === 'number') fields.push({ label: 'Cost', value: exactMoney(mergedParameters.cost) });
+  if (typeof mergedParameters.startDate === 'string') fields.push({ label: startDateApproximate ? 'Start date (estimated -- please confirm)' : 'Start date', value: humanDate(new Date(mergedParameters.startDate)) ?? '' });
+  if (typeof mergedParameters.expiryDate === 'string') fields.push({ label: 'Expires', value: humanDate(new Date(mergedParameters.expiryDate)) ?? '' });
   const confirmationId = `capture-warranty-edit-${expiresAt.getTime()}`;
   // A warranty the homeowner chose to add (USER_ADD_ORIGIN) was typed in, not noticed in conversation, so the
   // "Cozy noticed you mentioned ..." copy would be false for it.
@@ -1220,6 +1221,14 @@ const WARRANTY_EDIT_ANSWER_SCHEMA = z.object({
   (value) => new Date(value.expiryDate) > new Date(value.startDate),
   { message: 'Expiration date must be after the start date', path: ['expiryDate'] },
 );
+
+/** Why a submitted warranty was not accepted, when it is the order of its dates. */
+export function warrantyDateOrderProblem(answer: unknown): string | null {
+  const record = asParameterRecord(answer);
+  const [start, end] = [warrantyDay(record.startDate), warrantyDay(record.expiryDate)].map((day) => (typeof day === 'string' ? new Date(day) : null));
+  if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end > start) return null;
+  return `The expiration date must be after ${humanDate(start)}.`;
+}
 
 export function editCaptureWarrantyCandidate(
   storedParameters: unknown,

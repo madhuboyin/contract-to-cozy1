@@ -5,7 +5,7 @@ import { type AskPresentationBlock } from '../../../productFramework/ask/ask.con
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { humanDate } from '../askFormatting';
+import { humanDate, maskedPolicyNumber } from '../askFormatting';
 import { BuyerInsuranceService } from '../../buyerInsurance.service';
 import {
   INSURANCE_ACTION_IDS, INSURANCE_ENTITY_TYPES, INSURANCE_MESSAGES, PROOF_LABELS, QUOTE_STATUS_LABELS, REQUIREMENT_STATUS_LABELS, bindBlocker, quoteSelectable, requirementUpdatable,
@@ -63,7 +63,7 @@ export function buyerInsuranceFromView(rawView: InsuranceView, canChange: boolea
   const blockedBind = bindBlocker({ selectedQuoteId: w.selectedQuoteId, boundPolicyId: w.boundPolicyId }, chosen, now);
   const bindOffered = canChange && !w.boundPolicyId && chosen !== null && blockedBind === null;
   const body = [
-    view.policy ? `Bound: ${view.policy.carrierName}${view.policy.policyNumber ? `, policy ${view.policy.policyNumber}` : ''}${view.policy.startDate ? `, from ${humanDate(new Date(view.policy.startDate))}` : ''}.`
+    view.policy ? `Bound: ${view.policy.carrierName}${view.policy.policyNumber ? `, policy ${maskedPolicyNumber(view.policy.policyNumber)}` : ''}${view.policy.startDate ? `, from ${humanDate(new Date(view.policy.startDate))}` : ''}.`
       : chosen ? `Chosen quote: ${chosen.carrierName}${dollars(chosen.annualPremiumCents) ? `, ${dollars(chosen.annualPremiumCents)} a year` : ''}. Not recorded as bound yet.` : 'No quote has been chosen yet.',
     `Proof for your lender: ${PROOF_LABELS[w.lenderProofStatus] ?? w.lenderProofStatus}. For closing: ${PROOF_LABELS[w.closingProofStatus] ?? w.closingProofStatus}.`,
     w.requiredEffectiveAt ? `Needed in effect by ${humanDate(new Date(w.requiredEffectiveAt))}.` : null,

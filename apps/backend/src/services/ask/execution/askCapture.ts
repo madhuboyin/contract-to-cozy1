@@ -25,7 +25,7 @@ import { assertCoverageConflictFree } from '../../coverageConflict.service';
 import { captureFeatureContext } from '../../../modules/propertyContext/application/captureFeatureContext';
 import { capturePropertyFact } from '../../../modules/propertyContext/application/capturePropertyFact';
 import { PropertyContextAccessDeniedError } from '../../../modules/propertyContext/application/getPropertyContext';
-import { buildUserAddedEventConfirmation, editCaptureEventCandidate, editCaptureFactCandidate, editCaptureWarrantyCandidate, EVENT_ADD_CAPTURE_KEY } from '../conversationalUnderstanding/conversationalCapture';
+import { buildUserAddedEventConfirmation, editCaptureEventCandidate, editCaptureFactCandidate, editCaptureWarrantyCandidate, warrantyDateOrderProblem, EVENT_ADD_CAPTURE_KEY } from '../conversationalUnderstanding/conversationalCapture';
 import { buildAskNextActionsBlock, NEXT_ACTION_CONTEXT_PREFIX, NEXT_ACTION_FACT_QUESTIONS, NEXT_ACTION_MISSING_FACT_CAPTURE_KEY, nextActionContextOperation } from '../askNextActions';
 import { getFinancialContextDecisions } from '../../financialContext/context';
 import { getProfile, upsertProfile } from '../../financing.service';
@@ -2612,7 +2612,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
       ? await reviewWarrantyCoverageForEdit({ execution, userId, edited: editedBase })
       : editedBase;
     if (!edited) {
-      const error = new Error('Enter a valid value for this field.');
+      const error = new Error((execution.operationId === 'CAPTURE_WARRANTY_CONFIRM' ? warrantyDateOrderProblem(input.answer) : null) ?? 'Check the details you entered and try again.');
       (error as Error & { code?: string }).code = 'ASK_CAPTURE_VALIDATION_ERROR';
       throw error;
     }

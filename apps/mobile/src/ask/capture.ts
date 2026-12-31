@@ -1,4 +1,5 @@
 import type { UploadRecordConfig } from './recordUpload';
+import { dateWords } from '../ui/DateField';
 
 /**
  * Inline capture forms (`captureRequests`): the details Ask needs before it can answer or act. This module
@@ -333,11 +334,28 @@ export function activeFields(fields: CaptureField[], values: Values): CaptureFie
   });
 }
 
+/** Cover ends after it starts. The server refuses anything else in every form that asks for both. */
+const ENDS_AFTER: Record<string, string> = { expiryDate: 'startDate', expiresDate: 'effectiveDate' };
+const dayOf = (value: unknown): string | null => {
+  const day = isObject(value) ? (value.precision === undefined || value.precision === 'EXACT_DATE' ? value.value : null) : value;
+  return str(day) && isDay(day.trim()) ? day.trim() : null;
+};
+/** The first day an end date can be, when its form has a start. */
+export function firstEndDay(key: string, valueOf: (field: string) => unknown): string | undefined {
+  const start = ENDS_AFTER[key] ? dayOf(valueOf(ENDS_AFTER[key])) : null;
+  return start ? new Date(Date.parse(start) + 86_400_000).toISOString().slice(0, 10) : undefined;
+}
+function endProblem(key: string, valueOf: (field: string) => unknown): string | null {
+  const first = firstEndDay(key, valueOf);
+  const end = dayOf(valueOf(key));
+  return first && end && end < first ? `Choose a date after ${dateWords(dayOf(valueOf(ENDS_AFTER[key]))!)}.` : null;
+}
+
 export function formProblems(fields: CaptureField[], values: Values, allowNotSure: boolean): Record<string, string> {
   const out: Record<string, string> = {};
   for (const field of activeFields(fields, values)) {
     const s = fields.find(f => f.key === field.key)?.inputSchema;
-    const problem = (s?.type === 'SINGLE_SELECT' ? offeredOptions(s.options, values[field.key], key => values[key]).problem : null) ?? fieldProblem(field, values[field.key], allowNotSure);
+    const problem = (s?.type === 'SINGLE_SELECT' ? offeredOptions(s.options, values[field.key], key => values[key]).problem : null) ?? fieldProblem(field, values[field.key], allowNotSure) ?? endProblem(field.key, key => values[key]);
     if (problem) out[field.key] = problem;
   }
   return out;
@@ -457,7 +475,7 @@ export function editorState(form: Extract<CaptureForm, { kind: 'editor' }>, valu
   const problems: Record<string, string> = {};
   for (const f of editor.fields) {
     if (!shown.has(f.key)) continue;
-    const p = offeredOptions(f.options ?? [], normalized[f.key], key => normalized[key]).problem ?? editorFieldProblem(f, normalized[f.key]);
+    const p = offeredOptions(f.options ?? [], normalized[f.key], key => normalized[key]).problem ?? editorFieldProblem(f, normalized[f.key]) ?? endProblem(f.key, key => normalized[key]);
     if (p) problems[f.key] = p;
   }
   const adding = (editor.mode ?? (form.request.captureKey === 'HOA_ASSOCIATION' && !editor.original.name ? 'add' : 'edit')) === 'add';

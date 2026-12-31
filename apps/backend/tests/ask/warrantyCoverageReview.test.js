@@ -104,3 +104,28 @@ test('property-level Record home warranty plan offers only the whole-home plan, 
   assert.equal(editCaptureWarrantyCandidate(itemStored, 'm', 'ctx', answer('HOME_WARRANTY_PLAN'), new Date('2026-06-01')), null);
   assert.equal(warrantyCategoryAllowedForScope(warrantyAddScope({}), 'APPLIANCE'), true);
 });
+
+test('a whole-home plan is not compared with a roof warranty; two plans are, and each says when it runs', async () => {
+  const plan = (over = {}) => editCaptureWarrantyCandidate({ captureOrigin: USER_ADD_ORIGIN, sourceExecutionId: 's1' }, 'm', 'ctx-1',
+    { providerName: 'Shield', category: 'HOME_WARRANTY_PLAN', cost: 1199.5, startDate: '2026-12-31', expiryDate: '2027-12-31', ...over }, new Date('2026-12-31T00:00:00.000Z'));
+  const dates = { startDate: d('2026-01-01'), expiryDate: d('2028-01-01') };
+  const roof = existingRow({ id: 'roof', category: 'ROOFING', ...dates });
+  const other = existingRow({ id: 'plan', providerName: 'Haven', category: 'HOME_WARRANTY_PLAN', scopeKind: 'PROPERTY_PLAN', ...dates });
+  const review = (rows, candidate = plan()) => withPrisma(rows, () => reviewWarrantyCoverageForEdit({ execution: exec, userId: 'u1', edited: candidate }));
+  const alone = await review([roof]);
+  assert.equal(alone.confirmation.confirmLabel, 'Save warranty');
+  assert.deepEqual(alone.confirmation.fields.filter((f) => ['Cost', 'Start date', 'Expires'].includes(f.label)).map((f) => f.value), ['$1,199.50', 'Dec 31, 2026', 'Dec 31, 2027']);
+  const both = await review([roof, other]);
+  assert.equal(both.blocks[0].title, 'You already have a plan like this for some of these dates');
+  const recorded = both.confirmation.fields.filter((f) => f.label === 'Already recorded').map((f) => f.value);
+  assert.equal(recorded.length, 1);
+  assert.match(recorded[0], /^Haven, .+, Jan 1, 2026 to Jan 1, 2028$/);
+  assert.equal((await review([other], plan({ providerName: 'Haven' }))).blocks[0].title, 'This may be a duplicate');
+});
+
+test('dates in the wrong order are named, and nothing else is', () => {
+  const { warrantyDateOrderProblem } = require('../../src/services/ask/conversationalUnderstanding/conversationalCapture');
+  assert.equal(warrantyDateOrderProblem({ startDate: { precision: 'EXACT_DATE', value: '2026-12-31' }, expiryDate: '2026-12-30' }), 'The expiration date must be after Dec 31, 2026.');
+  assert.equal(warrantyDateOrderProblem({ startDate: '2026-12-31', expiryDate: '2027-12-31' }), null);
+  assert.equal(warrantyDateOrderProblem({ startDate: '2026-12-31' }), null);
+});

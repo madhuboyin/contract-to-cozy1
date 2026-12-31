@@ -63,6 +63,14 @@ function classifyOne(candidate: WarrantyCoverageSubject, existing: ExistingWarra
 }
 
 /**
+ * Whether two property-wide records (no inventory item) are about the same thing. A whole-home plan and a roof warranty both belong to the property,
+ * but neither duplicates nor overlaps the other. Records of one item are always about that item, so this is not asked of them.
+ */
+export function samePropertyCoverage(a: { category: string; scopeKind: string }, b: { category: string; scopeKind: string }): boolean {
+  return a.category === b.category || (a.scopeKind === 'PROPERTY_PLAN' && b.scopeKind === 'PROPERTY_PLAN');
+}
+
+/**
  * Classifies a candidate against the existing warranties of ONE target (one inventory item, or the property-wide plan target). Precedence, first
  * match wins: exact duplicate, overlapping conflict, equivalent, no match. For the two non-exact outcomes every matching record is returned, so
  * the override fingerprint covers the complete current set (FRD §5.3).

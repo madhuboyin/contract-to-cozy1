@@ -29,7 +29,7 @@ import { resolvePropertyAccess, ROLE_RANK } from '../../../services/propertyAcce
 import { PropertyContextAccessDeniedError } from './getPropertyContext';
 import { assertCanonicalWarrantyScope } from '../../../services/warrantyCanonicalModel';
 import {
-  classifyWarrantyCoverage,
+  classifyWarrantyCoverage, samePropertyCoverage,
   warrantyCreateLockText,
   warrantyOverrideFingerprint,
   type ExistingWarrantyRecord,
@@ -69,7 +69,7 @@ export async function findWarrantyCoverage(
     select: { id: true, providerName: true, policyNumber: true, category: true, scopeKind: true, startDate: true, expiryDate: true, updatedAt: true },
   });
   const existing: ExistingWarrantyRecord[] = rows.map((row) => ({ ...row, category: String(row.category), scopeKind: String(row.scopeKind) }));
-  return classifyWarrantyCoverage(candidate, existing);
+  return classifyWarrantyCoverage(candidate, inventoryItemId ? existing : existing.filter((record) => samePropertyCoverage(candidate, record)));
 }
 
 const captureWarrantyInputSchema = z.object({

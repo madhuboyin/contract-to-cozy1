@@ -214,7 +214,7 @@ Evaluated for the same property and inventory item, against existing warranties:
 
 - **Exact duplicate:** normalized provider matches; policy numbers match or both are absent; category and canonical scope match; start and expiry dates identical.
 - **Equivalent:** normalized provider matches; policy numbers match **or at least one is absent**; date ranges overlap; not an exact duplicate.
-- **Overlapping conflict:** dates overlap and provider, category or canonical scope differs.
+- **Overlapping conflict:** dates overlap and provider, category or canonical scope differs. For a property-wide warranty (no inventory item) only records of the same category, or two whole-home plans, are compared (2026-12-31): a home plan and a roof warranty cover different things.
 
 **Precedence (first match wins):** (1) exact duplicate; (2) overlapping conflict, i.e. dates overlap and provider, category or canonical scope differs; (3) equivalent, i.e. provider, category and scope match, policy numbers match or at least one is absent, and dates overlap; (4) no match. A provider difference alone always yields a conflict. A candidate with the same provider and policy number but a different category or scope is therefore a conflict, not equivalent.
 

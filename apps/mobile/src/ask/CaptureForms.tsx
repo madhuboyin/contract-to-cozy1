@@ -12,7 +12,7 @@ import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
   AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
-  offeredOptions,
+  offeredOptions, firstEndDay,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
 import type { IntakeKind } from '../intake/useIntake';
@@ -305,7 +305,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       }
       if (typedDay && !compact) return <FormRow line {...shared}><DateField row={grow} label={field.label} value={text} onChange={onChange} disabled={disabled} /></FormRow>;
       if (s.type === 'APPROXIMATE_DATE' && !compact && s.allowedPrecisions?.length === 1 && s.allowedPrecisions[0] === 'EXACT_DATE') {
-        return <FormRow line {...shared}><DateField row={grow} label={field.label} past={s.allowFuture === false} disabled={disabled} onChange={v => onChange({ precision: 'EXACT_DATE', value: v })}
+        return <FormRow line {...shared}><DateField row={grow} min={firstEndDay(field.key, key => values[key])} label={field.label} past={s.allowFuture === false} disabled={disabled} onChange={v => onChange({ precision: 'EXACT_DATE', value: v })}
           value={value && typeof value === 'object' && !Array.isArray(value) ? (value as ApproximateDate).value ?? '' : ''} /></FormRow>;
       }
       const number = s.type === 'INTEGER' || s.type === 'DECIMAL' || s.type === 'NUMBER' || s.type === 'MONEY';
@@ -401,7 +401,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'APPROXIMATE_DATE': {
       const allowed = (s.allowedPrecisions ?? DATE_PRECISIONS.map(p => p.value)).filter(p => allowNotSure || p !== 'UNKNOWN');
       const current = value && typeof value === 'object' && !Array.isArray(value) ? value as ApproximateDate : { precision: allowed[0] ?? 'EXACT_DATE' };
-      control = <ApproxDate theme={theme} label={field.label} value={current} precisions={allowed} onChange={onChange} disabled={disabled} past={s.allowFuture === false} compact={compact} />;
+      control = <ApproxDate theme={theme} label={field.label} value={current} precisions={allowed} onChange={onChange} disabled={disabled} past={s.allowFuture === false} min={firstEndDay(field.key, key => values[key])} compact={compact} />;
       break;
     }
   }
@@ -658,7 +658,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         </View>
       </FormRow>
     );
-    return <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
+    return <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} min={firstEndDay(f.key, key => state.normalized[key])} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
       changed={!state.adding && state.changed.has(f.key)} onChange={v => setEntered(c => answered(c, field, v))} /></TypingContext.Provider>;
   };
   const lay = (list: EditorField[]) => (list.length ? (
