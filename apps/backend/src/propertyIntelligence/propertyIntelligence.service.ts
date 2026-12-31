@@ -718,7 +718,10 @@ export async function getPropertyIntelligenceCoverage(
         family: source.family,
         provider: source.provider,
         termsVersion: source.termsVersion,
+        observationTypes: source.supportedObservationTypes,
       },
+      /** When this source was first set up for this area. */
+      startedAt: coverage?.validFrom ?? coverage?.createdAt ?? null,
       geography: coverage
         ? {
             type: coverage.geographyType,

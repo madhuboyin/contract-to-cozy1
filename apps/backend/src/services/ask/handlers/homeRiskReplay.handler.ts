@@ -10,6 +10,7 @@ import { isReviewedIntelligenceCoverageAvailable } from '../../../middleware/int
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { PAST_HAZARD_COMMAND_ACTION_ID, PAST_HAZARD_COMMAND_MESSAGE, PAST_HAZARD_RECORD_ENTITY_TYPE } from '../support/pastHazardOutcomeCommand';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { hazardLimits, hazardScope, hazardSourceItems } from '../support/pastHazardScope';
 
 // Home Risk Replay capability-card slice (FRD v1.50): the third new operation for a capability with none. Reads
 // getPastHazardExposure, the same call the page's route makes (all dates and hazard types), behind the same
@@ -26,6 +27,7 @@ export function pastHazardExposureFromView(view: PastHazardView, propertyId: str
   const longTerm = view.longTermContext;
   const withEffect = [...past, ...longTerm].filter((item) => item.propertyEffect.status === 'OBSERVED_EFFECT_CONFIRMED').length;
   const coverageCurrent = view.coverage.state === 'CURRENT';
+  const scope = hazardScope(view.coverage.sources);
   const row = (item: PastHazardView['pastEvents'][number]) => ({
     id: item.propertyMatchId,
     title: item.title,
@@ -54,21 +56,21 @@ export function pastHazardExposureFromView(view: PastHazardView, propertyId: str
     type: 'SUMMARY', id: 'past-hazard-summary',
     title: past.length || longTerm.length
       ? `${past.length} past hazard event${past.length === 1 ? '' : 's'} and ${longTerm.length} long-term hazard record${longTerm.length === 1 ? '' : 's'} matched this home`
-      : 'The reviewed hazard sources returned nothing matched to this home',
+      : scope.hazards ? `No ${scope.hazards} found near this home` : 'No hazard records found for this home',
     body: past.length || longTerm.length
-      ? `${withEffect ? `The household recorded an effect on the home for ${withEffect} of them. ` : ''}Coverage is ${readableCode(view.coverage.state)}. A matched record is not proof of damage.`
-      : view.emptyState ?? 'A missing record is not confirmation that no hazard occurred.',
+      ? [scope.text, withEffect ? `The household recorded an effect on the home for ${withEffect} of them.` : ''].filter(Boolean).join(' ')
+      : [scope.text, coverageCurrent ? 'This is not confirmation that no hazard occurred.' : 'Results may be incomplete, because the latest check is out of date.'].filter(Boolean).join(' '),
     tone: 'DEFAULT',
     actions: [],
   }, {
     // The service always states its bounds, so they are always shown; more strongly when coverage is not current.
     type: 'LIMITATION', id: 'past-hazard-coverage', title: coverageCurrent ? 'What these records can and cannot show' : 'Coverage is limited',
-    body: view.coverage.limitations.join(' '), severity: coverageCurrent ? 'INFO' : 'CAUTION',
+    body: hazardLimits(view.coverage.limitations), severity: coverageCurrent ? 'INFO' : 'CAUTION',
   }];
   if (past.length || longTerm.length) {
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'past-hazard-exposure', title: 'Hazard records matched to this home',
-      description: 'From reviewed sources, with any effect the household recorded.',
+      description: 'With any effect the household recorded.',
       sections: hazardSections,
       collection: collectionDescriptor({ sourceTotal: past.length + longTerm.length, fetchedCount: past.length + longTerm.length, sections: hazardSections, nextPageAvailable: false }),
       actions: [],
@@ -76,12 +78,8 @@ export function pastHazardExposureFromView(view: PastHazardView, propertyId: str
   }
   if (view.coverage.sources.length) {
     blocks.push({
-      type: 'EVIDENCE', id: 'past-hazard-evidence', title: 'Reviewed sources',
-      items: view.coverage.sources.map((entry) => ({
-        label: `${readableCode(entry.source.family)} · ${entry.source.provider}`,
-        source: `${entry.source.key} (${readableCode(entry.state)})`,
-        observedAt: entry.checkedThrough ? new Date(entry.checkedThrough).toISOString() : null,
-      })),
+      type: 'EVIDENCE', id: 'past-hazard-evidence', title: 'Where this comes from',
+      items: hazardSourceItems(view.coverage.sources),
     });
   }
   blocks.push({

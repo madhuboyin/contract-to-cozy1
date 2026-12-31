@@ -371,6 +371,7 @@ export async function finalizeSuggestedNextActionsWithReport(
       pendingInteractionActive: resultOwnsPendingInteraction(result, optionalEscapeRoutes),
       completedSemanticKeyHashes: typeof input.completedSemanticKeyHashes === 'function' ? await input.completedSemanticKeyHashes() : (input.completedSemanticKeyHashes ?? new Set()),
       askedMessageKeys: new Set([input.message, ...(input.recentCompletedMessages ?? [])].map(suggestionKey).filter(Boolean)),
+      currentMessageKey: suggestionKey(input.message),
       messageKey: suggestionKey,
       currentOutcomeKeyHashes: await (deps.loadCurrentOutcomeKeyHashes ?? loadCurrentOutcomeKeyHashes)(input.executionId),
     };

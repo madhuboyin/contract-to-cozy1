@@ -49,6 +49,8 @@ export interface EligibilityContext {
   completedSemanticKeyHashes: ReadonlySet<string>;
   /** Normalized message keys already asked or completed recently (string-history suppression). */
   askedMessageKeys: ReadonlySet<string>;
+  /** The question this answer is for: never offered back, a starter included. */
+  currentMessageKey?: string;
   /** Normalizes a candidate message into the same key space as `askedMessageKeys`. */
   messageKey: (message: string) => string;
   /** Semantic-key hash of the outcome the source operation itself just produced (never re-offer "what you just did"). */
@@ -157,6 +159,7 @@ export function evaluateSuggestedNextActionEligibility(candidate: SuggestedNextA
   const hash = suggestedNextActionSemanticKeyHash(candidateIdentityFields(candidate));
   if (ctx.currentOutcomeKeyHashes.has(hash)) return suppressed('HISTORY', 'CURRENT_OUTCOME');
   if (ctx.completedSemanticKeyHashes.has(hash) && !isCompletionRepeatable(operationId, candidate.outcomeKey)) return suppressed('HISTORY', 'EQUIVALENT_COMPLETED');
+  if (ctx.currentMessageKey && ctx.messageKey(candidate.message) === ctx.currentMessageKey && !isPostMutationReturnToRead(candidate)) return suppressed('HISTORY', 'EQUIVALENT_PROMPT_ASKED');
   // A recently asked identical prompt is suppressed unless this outcome is explicitly registered as prompt-history exempt (starters only,
   // D-O10). Repeatable COMPLETION is a different concept and does not exempt a prompt.
   if (ctx.askedMessageKeys.has(ctx.messageKey(candidate.message)) && !isPromptHistoryExemptOutcome(operationId, candidate.outcomeKey)

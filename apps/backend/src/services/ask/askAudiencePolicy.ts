@@ -188,7 +188,8 @@ const POLICIES: readonly AskAudiencePolicy[] = [
   definePolicy('ROOM_PLANT_RECOMMENDATIONS', ALL_MODES),
   definePolicy('OWNERSHIP_COST_COMMAND', ALL_MODES),
   definePolicy('RESERVE_FUND_COMMAND', OWNER_LIFECYCLE_MODES),
-  definePolicy('PROPERTY_BRIEF_COMMAND', OWNER_LIFECYCLE_MODES),
+  // A report is put together from saved records; which stage the home is in does not change that, so an unset stage never stands in the way.
+  definePolicy('PROPERTY_BRIEF_COMMAND', [...OWNER_LIFECYCLE_MODES, 'UNKNOWN'], { journeyPresentation: 'NEUTRAL' }),
   definePolicy('PROJECT_TRACKER_CREATE', ALL_MODES),
   definePolicy('PROJECT_TRACKER_COMMAND', ALL_MODES),
   definePolicy('HOME_HABITS_GENERATE', ALL_MODES),

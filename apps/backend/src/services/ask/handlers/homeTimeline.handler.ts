@@ -5,7 +5,7 @@ import { type AskPresentationBlock } from '../../../productFramework/ask/ask.con
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { HomeEventsService } from '../../homeEvents.service';
-import { humanDate, readableCode } from '../askFormatting';
+import { calendarAwareTimeZone, humanDate, readableCode } from '../askFormatting';
 import { getAskPropertyTimezone } from '../askExecutionContext';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { HouseholdRole } from '@prisma/client';
@@ -26,8 +26,10 @@ const TIMELINE_LABEL = (value: string | null | undefined) => (value ? readableCo
 function timelineEventDate(event: TimelineEventView): string {
   const occurred = new Date(event.occurredAt);
   if (Number.isNaN(occurred.getTime())) return 'Date unknown';
-  const monthYear = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: getAskPropertyTimezone() });
-  const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: getAskPropertyTimezone() });
+  // A recorded calendar day is stored as midnight UTC: read in the home's zone it would be the day before, and a month or a year could be the one before.
+  const timeZone = calendarAwareTimeZone(occurred, getAskPropertyTimezone());
+  const monthYear = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone });
+  const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone });
   switch (event.datePrecision) {
     case 'MONTH': return monthYear.format(occurred);
     case 'YEAR': return year.format(occurred);
@@ -97,7 +99,7 @@ export function homeTimelinePlacement(event: { occurredAt: Date | string; datePr
   if (event.datePrecision === 'UNKNOWN') return null;
   const source = event.datePrecision === 'RANGE' && event.dateRangeStart ? new Date(event.dateRangeStart) : new Date(event.occurredAt);
   if (Number.isNaN(source.getTime())) return null;
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: getAskPropertyTimezone() })
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: calendarAwareTimeZone(source, getAskPropertyTimezone()) })
     .formatToParts(source).map((part) => [part.type, part.value]));
   if (event.datePrecision === 'YEAR') return { date: parts.year, precision: 'YEAR' };
   if (event.datePrecision === 'MONTH') return { date: `${parts.year}-${parts.month}`, precision: 'MONTH' };

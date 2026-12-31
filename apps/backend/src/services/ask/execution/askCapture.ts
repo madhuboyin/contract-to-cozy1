@@ -2406,7 +2406,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const launch = storedParameters.propertyBriefLaunch && typeof storedParameters.propertyBriefLaunch === 'object' && !Array.isArray(storedParameters.propertyBriefLaunch) ? storedParameters.propertyBriefLaunch as { actionId?: string; entityId?: string; sourceExecutionId?: string } : null;
     if (input.captureKey === PROPERTY_BRIEF_PREPARE_CAPTURE_KEY && launch?.actionId === PROPERTY_BRIEF_ACTION_IDS.PREPARE) {
       const answer = PropertyBriefPrepareInputSchema.safeParse(input.answer);
-      if (!answer.success) throw Object.assign(new Error('Choose a recipient purpose, at least one allowed section, and acknowledge any sensitive sections.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+      if (!answer.success) throw Object.assign(new Error('Choose who the brief is for and at least one thing to include.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
       result = await propertyBriefCommandResult(userId, execution.propertyId, launch, { kind: 'PREPARE', value: answer.data });
     } else if (input.captureKey === PROPERTY_BRIEF_SHARE_CAPTURE_KEY && launch?.actionId === PROPERTY_BRIEF_ACTION_IDS.SHARE) {
       const answer = PropertyBriefShareInputSchema.safeParse(input.answer);

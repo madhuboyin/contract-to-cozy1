@@ -116,6 +116,8 @@ const OPERATION_BOUNDARIES: Partial<Record<AskOperationId, ReadonlySet<string>>>
 };
 
 const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<string>>>> = {
+  // The plan's own steps. Without them a home with no plan had no way to start one, and a saved plan lost its toolbar (FRD 1.665).
+  HOME_DIGITAL_WILL: new Set(['home-continuity-create', 'home-continuity-emergency', 'home-continuity-metadata', 'home-continuity-publish', 'home-continuity-add-contact', 'home-continuity-restore-section']),
   // Continuity plan receipts offer "Review my plan".
   HOME_DIGITAL_WILL_CREATE: new Set(['home-digital-will-review']),
   // An own-vs-rent analysis offers "Add comparable rent" / "Adjust assumptions": the governed Sell / Hold / Rent assumptions command (reviewed and confirmed before it saves anything).

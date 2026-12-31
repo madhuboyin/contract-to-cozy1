@@ -63,7 +63,9 @@ export function digitalWillFromView(will: DigitalWillView, propertyId: string, c
       status: 'ANSWERED', reasonCode: 'DIGITAL_WILL_NOT_STARTED',
       blocks: [{
         type: 'SUMMARY', id: 'digital-will-summary', title: 'No Home Continuity Plan yet',
-        body: 'A Home Continuity Plan records emergency instructions, key contacts, utilities and how the home runs, for whoever needs to take over. None has been started for this home.',
+        body: 'A Home Continuity Plan records emergency instructions, key contacts, utilities and how the home runs, for whoever needs to take over. ' + (canContribute
+          ? 'None has been started for this home. Choose Create my plan to begin: it starts as a private draft, and you add the details one at a time.'
+          : 'None has been started for this home. An owner or contributor can create it.'),
         tone: 'DEFAULT',
         // Creating the plan needs the CONTRIBUTOR floor, so a viewer is never offered it (the server check stays authoritative).
         actions: canContribute ? [{ id: 'home-continuity-create', label: 'Create my plan', interactionType: 'START_WORKFLOW', message: 'Create my home continuity plan', operationId: 'HOME_DIGITAL_WILL_CREATE', style: 'PRIMARY' }] : [],

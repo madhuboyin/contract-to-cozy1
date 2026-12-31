@@ -118,3 +118,11 @@ test('D-O15: a property-less operation (CAPABILITY_DISCOVERY) cannot be an exemp
   assert.equal(outcomes.PROMPT_HISTORY_EXEMPT_PROPERTYLESS_OPERATIONS, undefined);
   assert.deepEqual(outcomes.validateSuggestedNextActionRegistry(), []);
 });
+
+test('even a starter is never offered back on the answer to that same question', () => {
+  withRegistered([['PROPERTY_SUMMARY', 'OPEN_SUMMARY', { exempt: true }]], () => {
+    const verdict = evaluateSuggestedNextActionEligibility(candidate('PROPERTY_SUMMARY', 'OPEN_SUMMARY'), { ...ctx('Show me the home summary'), currentMessageKey: suggestionKey('Show me the home summary?') });
+    assert.equal(verdict.state, 'SUPPRESSED');
+    assert.deepEqual(verdict.reasonCodes, ['EQUIVALENT_PROMPT_ASKED']);
+  });
+});

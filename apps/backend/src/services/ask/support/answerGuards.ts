@@ -61,12 +61,13 @@ export function audienceApplicabilityResult(
     blocks: [{
       type: 'BOUNDARY',
       id: 'ask-audience-applicability',
-      title: stageCopy?.title ?? (contextRequired ? 'A little home context is needed' : 'This capability does not fit the home’s current stage'),
+      title: stageCopy?.title ?? (contextRequired ? 'First, are you buying, living in or selling this home?' : 'This capability does not fit the home’s current stage'),
       severity: 'INFO',
       body: stageCopy?.body ?? (contextRequired
-        ? 'Ask can still help with general home-record questions, but this request needs a confirmed buying, owning, or selling stage before it can give reliable guidance.'
+        ? 'The answer to this is different for each, and it isn’t recorded for this home yet. You only need to say it once.'
         : `This request is not applicable to the selected home’s ${decision.operatingMode.toLowerCase()} stage. No home record was changed.`),
-      suggestions: ['Summarize my home record', 'What maintenance is pending?', 'What should I plan for next?'],
+      // The one step that helps is the button; other questions here only get in its way.
+      suggestions: contextRequired && correctionAction.length ? [] : ['Summarize my home record', 'What maintenance is pending?', 'What should I plan for next?'],
       actions: correctionAction,
     }],
     suggestions: [],

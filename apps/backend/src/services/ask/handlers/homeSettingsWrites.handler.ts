@@ -174,7 +174,7 @@ function homeJourneyCaptureRequest(contextVersion: string, entered?: { ownership
     title: 'How are you using this home right now?', question: 'Which of these describes how you are using this home right now?',
     helpText: 'Ask Cozy uses this to show relevant guidance. It does not change property ownership or household permissions. You will review it before it is saved.',
     inputSchema: { type: 'GROUP', fields: [
-      { key: 'ownershipState', label: 'Home journey', required: true, inputSchema: { type: 'SINGLE_SELECT', options: HOME_JOURNEY_OPTIONS.map((option) => ({ label: option.label, value: option.value })) } },
+      { key: 'ownershipState', label: 'Right now', required: true, inputSchema: { type: 'SINGLE_SELECT', options: HOME_JOURNEY_OPTIONS.map((option) => ({ label: option.label, value: option.value })) } },
     ] },
     currentAnswer: { ownershipState: entered?.ownershipState ?? null },
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Saved as this home\'s journey; nothing is saved until you confirm', confirmationText: null,
