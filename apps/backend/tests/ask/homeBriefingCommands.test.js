@@ -71,6 +71,25 @@ test('the answer offers settings and a fresh briefing and per-item readings to a
   assert.equal(applicable('home-briefing-back', OP), true);
 });
 
+const detail = (id, factKey, over = {}) => ({ id, title: `${factKey.split('.').pop()} was updated`, summary: `Updated ${factKey}.`, topic: 'PROPERTY_FACT', materiality: 'MEANINGFUL',
+  sourceLineage: { display: { semanticKey: `PROPERTY_FACT:${factKey}` } }, seenAt: null, actedAt: null, dismissedAt: null, notUsefulAt: null, ...over });
+
+test('the home details filled in are one update, apart from the ones already read', () => {
+  const keys = ['core.yearBuilt', 'core.bedrooms', 'responsibility.roof', 'responsibility.plumbing', 'safety.hasCoDetectors', 'structure.roofType', 'exterior.hasLawn', 'location.city', 'location.state'];
+  const items = [...view().current.items, ...keys.map((k, i) => detail(`d${i}`, k)), detail('old', 'core.bathrooms', { seenAt: new Date() })];
+  const answer = homeBriefingFromView(view({ current: { ...view().current, items } }), 'prop-1', true);
+  assert.equal(answer.blocks[0].title, '3 updates in your latest briefing, 2 not yet seen');
+  const rows = answer.blocks.find((b) => b.id === 'home-briefing-items').sections[0].items;
+  assert.deepEqual(rows.map((r) => r.title), ['Permit closed nearby', '9 home details were updated', 'bathrooms was updated']);
+  assert.equal(rows[1].description, 'Year built, Bedrooms, Who looks after what, Carbon monoxide detectors, Roof type, Lawn and 2 more.');
+  assert.deepEqual(rows[1].actions.map((a) => a.label), ['Mark seen', 'Dismiss']);
+  assert.deepEqual(rows[2].actions, []);
+  const repeats = homeBriefingFromView(view({ current: { ...view().current, items: [{ ...view().current.items[0], seenAt: new Date() }, { ...view().current.items[0], id: 'x2' }] } }), 'prop-1', true);
+  const [row] = repeats.blocks.find((b) => b.id === 'home-briefing-items').sections[0].items;
+  assert.equal(row.status, 'NEW', 'a row with an unread update can still be marked seen');
+  assert.equal(row.actions.length, 3);
+});
+
 function withRole(role) {
   const saved = propertyAccess.resolvePropertyAccess;
   propertyAccess.resolvePropertyAccess = async () => ({ role, userId: 'user-1', propertyId: 'prop-1' });
@@ -79,7 +98,7 @@ function withRole(role) {
 function withData() {
   const saved = { p: prisma.homeBriefingPreference, d: prisma.homeBriefingDelivery, i: prisma.homeBriefingItem };
   prisma.homeBriefingPreference = { findUnique: async () => null };
-  prisma.homeBriefingDelivery = { findFirst: async () => null };
+  prisma.homeBriefingDelivery = { findFirst: async () => null, findMany: async () => [] };
   prisma.homeBriefingItem = { findFirst: async (a) => (a.where.id === ITEM ? { id: ITEM, title: 'Permit closed nearby', updatedAt: UPDATED, seenAt: null } : null) };
   return () => { prisma.homeBriefingPreference = saved.p; prisma.homeBriefingDelivery = saved.d; prisma.homeBriefingItem = saved.i; };
 }
@@ -124,6 +143,25 @@ test('confirming calls the canonical functions with the route\'s input; a stale 
     await assert.rejects(() => confirmCapabilityInvoke(OP, ctx({ briefingCommand: { kind: 'SEEN', entityId: ITEM }, briefingContextVersion: 'old' })), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');
     assert.equal(calls.length, 2);
   } finally { for (const n of names) service[n] = saved[n]; executeOperation.reconcileAskExecutionSideEffects = savedReconcile; restore(); }
+});
+
+test('marking the filled-in details seen covers every one that was reviewed, and only those', async () => {
+  const restore = withData(); const restoreRole = withRole('OWNER');
+  const saved = { view: service.getHomeBriefingView, record: service.recordHomeBriefingItemOutcome, reconcile: executeOperation.reconcileAskExecutionSideEffects };
+  let items = [detail(ITEM, 'core.yearBuilt'), detail('b', 'core.bedrooms'), detail('c', 'core.bathrooms', { seenAt: new Date() })];
+  const recorded = [];
+  service.getHomeBriefingView = async () => ({ ...view(), current: { generatedAt: new Date(), items } });
+  service.recordHomeBriefingItemOutcome = async (a) => { recorded.push(a); return {}; };
+  executeOperation.reconcileAskExecutionSideEffects = async () => ({ attemptedAndFailed: false, refreshedExecutions: [] });
+  try {
+    const review = await invoke(M.SEEN, launch('SEEN', ITEM));
+    assert.deepEqual(review.confirmation.fields, [{ label: 'Update', value: '2 home details were updated' }, { label: 'Details', value: 'Year built, Bedrooms.' }]);
+    items = [...items, detail('later', 'location.city')];
+    await confirmCapabilityInvoke(OP, ctx(review.parameters));
+    assert.deepEqual(recorded.map((r) => [r.itemId, r.outcome, r.userId]), [['b', 'SEEN', 'user-1'], [ITEM, 'SEEN', 'user-1']]);
+  } finally {
+    service.getHomeBriefingView = saved.view; service.recordHomeBriefingItemOutcome = saved.record; executeOperation.reconcileAskExecutionSideEffects = saved.reconcile; restoreRole(); restore();
+  }
 });
 
 test('hostile ids: another member\'s item is not found, and the write is always for the session user', async () => {

@@ -11,7 +11,8 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { generateHomeBriefing, recordHomeBriefingItemOutcome, updateHomeBriefingPreference } from '../../../homeBriefing/homeBriefing.service';
+import { generateHomeBriefing, getHomeBriefingView, recordHomeBriefingItemOutcome, updateHomeBriefingPreference } from '../../../homeBriefing/homeBriefing.service';
+import { briefingRows, isUnread } from '../support/briefingRows';
 import {
   BRIEFING_CADENCES, BRIEFING_CADENCE_LABELS, BRIEFING_CHANNELS, BRIEFING_CHANNEL_LABELS, BRIEFING_COMMAND_MESSAGES, BRIEFING_ITEM_OUTCOME, BRIEFING_PREFERENCES_CAPTURE_KEY,
   BRIEFING_TOPICS, BRIEFING_TOPIC_LABELS, briefingCommandEntityType, briefingCommandKindFromMessage, briefingPreferencesInput, parseBriefingPreferencesAnswer,
@@ -44,6 +45,12 @@ async function loadItem(propertyId: string, userId: string, itemId: string) {
     where: { id: itemId, delivery: { propertyId, userId } },
     select: { id: true, title: true, seenAt: true, actedAt: true, dismissedAt: true, notUsefulAt: true, updatedAt: true },
   }) as Promise<{ id: string; title: string; seenAt: Date | null; actedAt: Date | null; dismissedAt: Date | null; notUsefulAt: Date | null; updatedAt: Date } | null>;
+}
+/** What acting on a row covers: every unread update it stands for. An update from an earlier briefing stands for itself. */
+async function rowOf(propertyId: string, userId: string, item: { id: string; title: string }) {
+  const view = await getHomeBriefingView(propertyId, userId, { readOnly: true });
+  const row = briefingRows(view.current?.items ?? []).find((r) => r.items.some((i) => i.id === item.id));
+  return { title: row?.title ?? item.title, summary: row?.isDetails ? row.summary : null, alsoIds: (row?.items ?? []).filter((i) => i.id !== item.id && isUnread(i)).map((i) => i.id) };
 }
 const itemVersion = (kind: BriefingCommandKind, item: { id: string; updatedAt: Date }) => sha(`briefing-item:${kind}:${item.id}:${item.updatedAt.toISOString()}`);
 
@@ -126,18 +133,19 @@ export async function briefingCommandResult(userId: string, propertyId: string, 
 
   const item = await loadItem(propertyId, userId, launch.entityId);
   if (!item) return unavailable('HOME_BRIEFING_ITEM_NOT_FOUND', 'That update is no longer in your briefing', 'Ask could not find that item. Nothing has changed.');
+  const row = await rowOf(propertyId, userId, item);
   const contextVersion = itemVersion(kind, item);
   const verb = kind === 'SEEN' ? 'Mark this seen' : kind === 'DISMISS' ? 'Dismiss this' : 'Mark this not useful';
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: `HOME_BRIEFING_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
-    parameters: { briefingCommand: { kind, entityId: item.id }, briefingContextVersion: contextVersion, ...base },
-    blocks: [{ type: 'SUMMARY', id: 'home-briefing-item-review', title: item.title, body: 'Nothing changes until you confirm.', tone: 'DEFAULT', actions: [] }],
+    parameters: { briefingCommand: { kind, entityId: item.id, alsoIds: row.alsoIds }, briefingContextVersion: contextVersion, ...base },
+    blocks: [{ type: 'SUMMARY', id: 'home-briefing-item-review', title: row.title, body: 'Nothing changes until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: confirmation(`${kind.toLowerCase()}-${sha(item.id).slice(0, 12)}`, {
       title: `${verb}?`, confirmLabel: kind === 'SEEN' ? 'Mark seen' : kind === 'DISMISS' ? 'Dismiss' : 'Not useful',
       description: kind === 'NOT_USEFUL'
         ? 'It is set aside and your feedback helps the briefing show fewer updates like it. This is only your own briefing.'
         : 'It is recorded for your briefing only; it changes nothing for anyone else and nothing in the home record.',
-      fields: [{ label: 'Update', value: item.title }],
+      fields: [{ label: 'Update', value: row.title }, ...(row.summary ? [{ label: 'Details', value: row.summary }] : [])],
     }),
     suggestions: [],
   };
@@ -154,7 +162,7 @@ const stale = (message: string, code = 'ASK_CONFIRMATION_NOT_ACTIVE') => Object.
 
 async function confirmBriefingCommand(ctx: ConfirmCapabilityContext): Promise<ConfirmCapabilityResult> {
   const { execution, userId, parameters } = ctx;
-  const command = parameters.briefingCommand as { kind?: unknown; entityId?: unknown } | undefined;
+  const command = parameters.briefingCommand as { kind?: unknown; entityId?: unknown; alsoIds?: unknown } | undefined;
   const kind = command?.kind as BriefingCommandKind | undefined;
   if (!kind || !(kind in BRIEFING_COMMAND_MESSAGES) || typeof command?.entityId !== 'string') throw stale('The change to make is invalid.');
   const propertyId = execution.propertyId;
@@ -178,6 +186,10 @@ async function confirmBriefingCommand(ctx: ConfirmCapabilityContext): Promise<Co
       const item = await loadItem(propertyId, userId, command.entityId);
       if (!item) throw stale('That update is no longer in your briefing.');
       if (parameters.briefingContextVersion !== itemVersion(kind, item)) throw stale('This update changed while the confirmation was open. Review it again and try again.', 'ASK_CONTEXT_VERSION_CONFLICT');
+      // The rest of the row as it was reviewed, then the update it is checked by: if one fails, confirming again still works. Each id is looked up as the caller's own.
+      for (const itemId of (Array.isArray(command.alsoIds) ? command.alsoIds : []).filter((id): id is string => typeof id === 'string' && id !== item.id)) {
+        await recordHomeBriefingItemOutcome({ propertyId, userId, itemId, outcome: BRIEFING_ITEM_OUTCOME[kind as 'SEEN' | 'DISMISS' | 'NOT_USEFUL'] });
+      }
       await recordHomeBriefingItemOutcome({ propertyId, userId, itemId: item.id, outcome: BRIEFING_ITEM_OUTCOME[kind as 'SEEN' | 'DISMISS' | 'NOT_USEFUL'] });
       artifactId = item.id;
       title = kind === 'SEEN' ? 'Marked seen' : kind === 'DISMISS' ? 'Dismissed' : 'Marked not useful'; description = 'It is recorded for your briefing.';

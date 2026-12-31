@@ -8,6 +8,7 @@ import { getHomeBriefingView } from '../../../homeBriefing/homeBriefing.service'
 import { prisma } from '../../../lib/prisma';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { briefingItemState, briefingRows, type BriefingRow } from '../support/briefingRows';
 import {
   BRIEFING_CADENCE_LABELS, BRIEFING_CHANNEL_LABELS, BRIEFING_COMMAND_ACTION_IDS, BRIEFING_COMMAND_MESSAGES, BRIEFING_ITEM_ENTITY_TYPE, BRIEFING_PROPERTY_ENTITY_TYPE,
   BRIEFING_TOPIC_LABELS, BRIEFING_SHARE_ACTION_IDS, BRIEFING_SHARE_ENTITY_TYPE, BRIEFING_SHARE_MESSAGES,
@@ -26,19 +27,6 @@ const MATERIALITY_LABELS: Record<string, string> = {
   LOW: 'For your information',
   INFORMATIONAL: 'For your information',
 };
-
-type BriefingItem = NonNullable<BriefingView['current']>['items'][number];
-const isUnread = (item: BriefingItem) => !item.seenAt && !item.actedAt && !item.dismissedAt && !item.notUsefulAt;
-/** The rows of a briefing: updates that say the same thing are one row. Every count of updates is of these, so it agrees with the list. */
-export function briefingRows(items: readonly BriefingItem[]): Array<{ item: BriefingItem; repeatCount: number; unread: boolean }> {
-  const rows = new Map<string, { item: BriefingItem; repeatCount: number; unread: boolean }>();
-  for (const item of items) {
-    const key = `${item.title.trim().toLowerCase()}::${item.summary.trim().toLowerCase()}`;
-    const row = rows.get(key);
-    if (row) { row.repeatCount += 1; row.unread ||= isUnread(item); } else rows.set(key, { item, repeatCount: 1, unread: isUnread(item) });
-  }
-  return [...rows.values()];
-}
 
 export function homeBriefingFromView(view: BriefingView, propertyId: string, canChange = false, owner: { isOwner: boolean; shares: readonly BriefingLiveShare[] } = { isOwner: false, shares: [] }): AskOperationResult {
   const { preference, current } = view;
@@ -88,9 +76,9 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
     });
   }
   if (items.length) {
-    const itemActions = (item: (typeof items)[number]) => (canChange && isUnread(item) ? ([
+    const itemActions = (row: BriefingRow) => (canChange && row.unread ? ([
       ['SEEN', 'Mark seen', 'SECONDARY'], ['DISMISS', 'Dismiss', 'QUIET'], ['NOT_USEFUL', 'Not useful', 'QUIET'],
-    ] as const).map(([kind, label, style]) => ({
+    ] as const).filter(([kind]) => !row.isDetails || kind !== 'NOT_USEFUL').map(([kind, label, style]) => ({
       id: BRIEFING_COMMAND_ACTION_IDS[kind], label, message: BRIEFING_COMMAND_MESSAGES[kind], operationId: 'HOME_BRIEFING_COMMAND' as const, interactionType: 'MUTATE_RECORD' as const, style,
     })) : []);
     blocks.push({
@@ -98,17 +86,17 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
       description: 'Most important first. Each comes from your verified home records and reviewed sources.',
       sections: [{
         id: 'briefing-current', title: 'Updates', count: rows.length,
-        items: rows.slice(0, 20).map(({ item, repeatCount }) => ({
+        items: rows.slice(0, 20).map((row) => ({ row, item: row.item, state: row.unread ? 'NEW' : briefingItemState(row.item) })).map(({ row, item, state }) => ({
           id: item.id,
-          title: repeatCount > 1 ? `${item.title} (${repeatCount} similar updates)` : item.title,
-          description: item.summary.slice(0, 300),
+          title: row.title,
+          description: row.summary.slice(0, 300),
           meta: [
             BRIEFING_TOPIC_LABELS[item.topic] ?? item.topic,
             MATERIALITY_LABELS[String(item.materiality)] ?? String(item.materiality).toLowerCase().replace(/_/g, ' '),
-            item.actedAt ? 'Acted on' : item.dismissedAt ? 'Dismissed' : item.notUsefulAt ? 'Marked not useful' : item.seenAt ? 'Seen' : null,
+            ({ NEW: null, ACTED: 'Acted on', DISMISSED: 'Dismissed', NOT_USEFUL: 'Marked not useful', SEEN: 'Seen' } as const)[state],
           ].filter((value): value is string => Boolean(value)),
-          status: item.actedAt ? 'ACTED' : item.dismissedAt ? 'DISMISSED' : item.notUsefulAt ? 'NOT_USEFUL' : item.seenAt ? 'SEEN' : 'NEW',
-          href: null, entityType: BRIEFING_ITEM_ENTITY_TYPE, actions: itemActions(item),
+          status: state,
+          href: null, entityType: BRIEFING_ITEM_ENTITY_TYPE, actions: itemActions(row),
         })),
       }],
       actions: [],

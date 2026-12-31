@@ -375,7 +375,7 @@ export async function notifyHomeBriefingDelivery(input: {
   delivery: {
     id: string;
     itemCount: number;
-    items: Array<{ materiality: IntelligenceAssessmentMateriality }>;
+    items: Array<{ materiality: IntelligenceAssessmentMateriality; topic?: string }>;
   };
   deliveryKey: string;
   propertyId: string;
@@ -384,6 +384,9 @@ export async function notifyHomeBriefingDelivery(input: {
   channels: HomeBriefingChannel[];
 }) {
   if (input.delivery.itemCount === 0) return;
+  // Home details someone filled in are one piece of news however many there are, so answering more of them does not notify again.
+  const details = input.delivery.items.filter((item) => item.topic === 'PROPERTY_FACT').length;
+  const newsCount = input.delivery.itemCount - Math.max(0, details - 1);
 
   // Pre-close buyers don't yet possess the property, so a "meaningful home
   // changes" digest about it doesn't apply until ownership transfers — same
@@ -399,18 +402,18 @@ export async function notifyHomeBriefingDelivery(input: {
     channel as NotificationChannel);
   const hasUrgent = input.delivery.items.some((item) =>
     item.materiality === IntelligenceAssessmentMateriality.URGENT);
-  const title = `${input.delivery.itemCount} meaningful home ${input.delivery.itemCount === 1 ? 'change' : 'changes'}`;
+  const title = `${newsCount} meaningful home ${newsCount === 1 ? 'change' : 'changes'}`;
   // Browser run 2026-12-28 (NT-01): the key used to carry the item count (`…:v<count>`), so every run that added a change to an open briefing window sent
   // another notification for the same briefing (20-128 a day for one owner). One briefing window is one notification: later changes in the same window
   // update its count in place, unread again, and are never re-sent on other channels.
   const existing = await prisma.notification.findUnique({ where: { deduplicationKey: input.deliveryKey }, select: { id: true, metadata: true } });
   if (existing) {
-    if (Number((existing.metadata as { itemCount?: unknown } | null)?.itemCount) === input.delivery.itemCount) return;
+    if (Number((existing.metadata as { itemCount?: unknown } | null)?.itemCount) === newsCount) return;
     await prisma.notification.update({
       where: { id: existing.id },
       data: {
         title, isRead: false, readAt: null,
-        metadata: { ...((existing.metadata as Record<string, unknown> | null) ?? {}), itemCount: input.delivery.itemCount },
+        metadata: { ...((existing.metadata as Record<string, unknown> | null) ?? {}), itemCount: newsCount },
       },
     });
     return;
@@ -430,7 +433,7 @@ export async function notifyHomeBriefingDelivery(input: {
     metadata: {
       propertyId: input.propertyId,
       cadence: input.cadence,
-      itemCount: input.delivery.itemCount,
+      itemCount: newsCount,
       baselineVersion: HOME_BRIEFING_BASELINE_VERSION,
     },
   });

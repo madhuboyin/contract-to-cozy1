@@ -161,8 +161,11 @@ const NAMES: Record<string, string> = {
   'responsibility.commonSafety': 'Alarms and safety devices', 'responsibility.snowIce': 'Snow and ice', 'responsibility.pestControl': 'Pest control', 'responsibility.sharedSystems': 'Shared systems',
 };
 
+/** What a detail is called, for saying it changed. */
+export const factName = (factKey: string): string => NAMES[factKey] ?? humanize(factKey.split('.').slice(1).join(' '));
+
 function defaultCopy(factKey: string): CaptureCopy {
-  const subject = NAMES[factKey] ?? humanize(factKey.split('.').slice(1).join(' '));
+  const subject = factName(factKey);
   if (factKey.startsWith('responsibility.')) {
     return { title: subject, question: `Who is responsible for ${subject.toLowerCase()}?`, allowNotSure: true };
   }

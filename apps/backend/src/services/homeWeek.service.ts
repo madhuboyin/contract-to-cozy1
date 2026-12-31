@@ -6,7 +6,7 @@ import { logger } from '../lib/logger';
 import { getHomeBriefingView } from '../homeBriefing/homeBriefing.service';
 import { PropertyMaintenanceTaskService } from './PropertyMaintenanceTask.service';
 import { formatAskMaintenanceTitle } from './ask/askMaintenancePresentation';
-import { briefingRows } from './ask/handlers/homeBriefing.handler';
+import { briefingRows } from './ask/support/briefingRows';
 import { resolveMaintenanceTimeframe } from './ask/handlers/maintenance.handler';
 import { warrantyStatus, type WarrantyRecord } from './ask/handlers/warranties.handler';
 import { safeTimezone } from './ask/support/propertyContext';

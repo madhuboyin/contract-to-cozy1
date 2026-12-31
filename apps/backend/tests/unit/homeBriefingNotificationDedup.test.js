@@ -54,3 +54,16 @@ test('a run with the same count changes nothing; an empty briefing sends nothing
     assert.equal(h.rows.get('home-briefing:p1:u1:WEEKLY:2026-12-21').isRead, true, 'a repeat run does not mark it unread');
   } finally { h.restore(); }
 });
+
+test('home details filled in count once, and answering more of them does not notify again', async () => {
+  const h = harness();
+  const withDetails = (n) => ({ ...input(n + 1), delivery: { id: 'd1', itemCount: n + 1, items: [{ materiality: 'MEANINGFUL', topic: 'HOME_ACTION' }, ...Array.from({ length: n }, () => ({ materiality: 'MEANINGFUL', topic: 'PROPERTY_FACT' }))] } });
+  try {
+    await notifyHomeBriefingDelivery(withDetails(20));
+    assert.equal(h.created[0].title, '2 meaningful home changes');
+    const row = h.rows.get('home-briefing:p1:u1:WEEKLY:2026-12-21');
+    row.isRead = true;
+    await notifyHomeBriefingDelivery(withDetails(45));
+    assert.equal(row.isRead, true);
+  } finally { h.restore(); }
+});
