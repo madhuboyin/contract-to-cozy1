@@ -32,10 +32,12 @@ export function rowDetails(item: GroupedListItem, near: string[] = []): string[]
   const late = status === 'Overdue' && due.some(isLate);
   // "0% complete" under "0 of 11 complete" says it twice.
   const counted = /^\d+% complete$/i.test(status ?? '') && /^\d+ of \d+ complete\b/.test(item.description ?? '');
+  // "Not set up" under "Not set up yet. ..." says it twice.
+  const descStartsNotSetUp = /^not set up\b/i.test(item.description ?? '');
   return [...due, said || late || counted || plain ? null : status, ...labels, ...facts.filter(fact => !due.includes(fact))].filter((fact): fact is string => {
     const key = fact?.trim().toLowerCase();
     // "Unknown" says nothing a person can use, and the list around the row already says where it is.
-    if (!key || NOTHING_NEW.has(key) || seen.has(key)) return false;
+    if (!key || NOTHING_NEW.has(key) || seen.has(key) || (descStartsNotSetUp && key === 'not set up')) return false;
     seen.add(key);
     return true;
   });

@@ -62,6 +62,7 @@ export function BudgetBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   // A month that could not be read would leave a gap that looks like a free month.
   const drawn = months.length > 2 && months.length === monthSection?.items.length && months.some(m => m.value > 0);
   const others = block.sections.filter(s => s !== monthSection && s.items.length);
+  if (!plan?.plan && !monthSection?.items.length && !others.length && !block.actions?.length) return null;
   return (
     <View style={styles.gapWide}>
       {plan?.plan ? (

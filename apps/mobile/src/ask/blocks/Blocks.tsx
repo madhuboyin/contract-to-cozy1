@@ -45,7 +45,7 @@ import {
 } from './Wave2D';
 import { InsurerQuestions, isInsurerQuestions } from './InsurerQuestions';
 import { FOCUSED_ACTION_ID, homeFacts, isNews, tableShape } from '../answerLayout';
-import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, withoutLead, type Point } from '../rowText';
+import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, titleUnder, withoutLead, type Point } from '../rowText';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
@@ -384,7 +384,7 @@ function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children,
         {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} kind={item.meta?.[0]} height={60} width={76} /></View> : <IconTile name={itemIcon(item)} size={54} />}
         <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
-      {item.description && !(card && /^Missing: /.test(item.description)) ? <Prose text={item.description} color={theme.text} theme={theme} /> : null}
+      {item.description && !(card && /^Missing: /.test(item.description)) ? <Prose text={brandCopy(item.description)} color={theme.text} theme={theme} /> : null}
       {state ? <View style={styles.tight}>
         {card?.about.length ? <Text style={[styles.small, { color: theme.muted }]}>{card.about.join(' · ')}</Text> : null}
         {state?.kind === 'loading' ? null : <Details item={item} near={card ? [...(near ?? []), ...rowDetails(item, near).filter(line => saidByCard(card, line))] : near} />}
@@ -403,6 +403,8 @@ function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children,
     </>
   );
 }
+
+const brandCopy = (text: string) => text.replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1');
 
 /** About two lines of a row, at the usual text size. */
 const CUT = 70;
@@ -457,7 +459,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const doc = document ? documentRef(item) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
-  const title = displayTitle(item.title);
+  const title = item.entityType === 'HOME_UPGRADE_SCENARIO' ? titleUnder(displayTitle(item.title), near[0]) : displayTitle(item.title);
   // A row is read; what can be done with it is in its sheet. The same buttons on every row would bury the list.
   const inline = lone && actions.length === 1 && !doc;
   const all = rowDetails(item, near);
@@ -474,10 +476,11 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   // Cut short only where pressing the row shows the rest.
   const cut = opens && !direct ? 2 : undefined;
   const steps = rowProgress(item);
+  const description = item.description ? brandCopy(item.description) : item.description;
   const words = (
     <View style={styles.rowWords}>
       <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
-      {item.description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+      {description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{description}</Text> : null}
       {steps ? (
         <View style={[styles.rowTrack, { backgroundColor: theme.subtle }]}><View style={[styles.fill, { width: `${(steps.completed / steps.total) * 100}%`, backgroundColor: theme.brand }]} /></View>
       ) : null}
@@ -485,7 +488,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
     </View>
   );
-  const spoken = [title, item.description, ...details, ...(item.warnings ?? [])].filter(Boolean).join(', ');
+  const spoken = [title, description, ...details, ...(item.warnings ?? [])].filter(Boolean).join(', ');
   const main = [styles.rowMain, tall && styles.rowTall];
   // Dealt with from this list: it stays where it was, so nothing jumps, and says so.
   if (dealt) {
@@ -836,9 +839,10 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const lead = block.id === 'maintenance-groups' && !later.length ? block.sections.find(s => s.id === 'overdue')?.items[0] : undefined;
   // A single section named like its list needs no second heading.
   const single = block.sections.length === 1 ? block.sections[0] : null;
-  const repeats = !!single && !isNews(single.title, block.title);
+  const repeats = !!single && (!isNews(single.title, block.title) || new RegExp(`\\b${single.title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(block.title));
   // The tiles show they can be pressed, and the answer above has just said so.
-  const about = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
+  const rawAbout = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
+  const about = rawAbout ? brandCopy(rawAbout) : rawAbout;
   const { narrow, order } = splitChips(block.filters ?? []);
   const { strip: chips, menus } = splitGroups(narrow);
   const off = !!props.busy || props.pendingUnsupported;
@@ -1393,6 +1397,7 @@ const TABLE_SHOWN = 6;
 export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & BlockProps) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
+  if (!block.rows.length && !block.actions?.length) return null;
   const [lead, ...rest] = block.columns;
   const { money, share, badge, sentence } = tableShape(block);
   const amount = block.columns.find(c => c.key === money);

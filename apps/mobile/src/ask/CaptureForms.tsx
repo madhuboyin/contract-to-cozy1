@@ -10,7 +10,7 @@ import { Icon, IconTile } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems, isMissing,
-  AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, suggested, saveLabelOf, stepOf, titleWithout,
+  AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, suggested, withSuggestion, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
   offeredOptions, firstEndDay,
 } from './capture';
@@ -42,6 +42,8 @@ export interface CaptureCardProps {
    * sheet, opened from its card; `beside`: it corrects a review shown with it, so leaving it leaves the review. Left out: on the page.
    */
   sheet?: 'open' | 'closed' | 'beside';
+  /** The review beside this form has its own Edit button, which opens it. */
+  opener?: { current: (() => void) | null };
   /** Why what was sent could not go on. The answer says it too, but the form covers the answer. */
   notice?: string;
 }
@@ -70,8 +72,8 @@ const sameValues = (a: Values, b: Values) => a === b || [...new Set([...Object.k
 const OPEN_AFTER = 400;
 
 /** A form on the page, or in its sheet with a card that says it is waiting. What was typed is kept while the sheet is away. */
-function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, pinned, children }: {
-  sheet?: CaptureCardProps['sheet']; form: CaptureForm; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
+function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct, footer, status, theme, page, pinned, children }: {
+  sheet?: CaptureCardProps['sheet']; opener?: CaptureCardProps['opener']; form: CaptureForm; title: string; eyebrow?: string; touched: boolean; busy: boolean; onAct: CaptureCardProps['onAct'];
   footer: ReactNode; status: ReactNode; theme: Theme; children: ReactNode; scan?: ReturnType<typeof scanFor>; page?: FormPage; pinned?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -114,6 +116,7 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
     );
   }
   const beside = sheet === 'beside';
+  if (opener) opener.current = beside && !busy ? () => setOpen(true) : null;
   // A record being edited is named, whether or not the server sent more about it, unless the title already does.
   const about = form.request.about ?? (form.kind === 'editor' && !editorState(form, form.initial).adding && form.editor.recordLabel.trim() && !title.toLowerCase().includes(form.editor.recordLabel.toLowerCase()) ? { name: form.editor.recordLabel, detail: undefined } : null);
   // The answer replaces this card once it is cancelled. Taking the sheet's owner away while it is still sliding out can leave iOS with a screen that answers nothing, so it goes first.
@@ -128,7 +131,7 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
   };
   return (
     <>
-      {beside ? <Btn theme={theme} wide label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
+      {beside ? opener ? null : <Btn theme={theme} wide label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
         <Panel theme={theme} label={title}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Text style={[styles.note, { color: theme.muted }]}>{touched ? 'Not saved yet. What you entered is kept here.' : 'Nothing is saved yet.'}</Text>
@@ -420,13 +423,15 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         </View>
       );
       break;
-    case 'SINGLE_SELECT':
-      control = narrow ? <ChoiceField label={field.label} options={narrow.all} fitting={narrow.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : s.options.length > CHOICES_ON_PAGE ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
+    case 'SINGLE_SELECT': {
+      const inlinePills = !narrow && (s.options.length <= CHOICES_ON_PAGE || (!card && s.options.length <= 10 && s.options.every(o => o.label.length <= 22)));
+      control = narrow ? <ChoiceField label={field.label} options={narrow.all} fitting={narrow.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : !inlinePills ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
           {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => pick(o.value)} />)}
         </View>
       );
       break;
+    }
     case 'MULTI_SELECT':
     case 'DOCUMENT_MULTI_SELECT': {
       const current = Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
@@ -533,7 +538,7 @@ export function More({ fields, open, onToggle, theme, children }: { fields: Arra
   );
 }
 
-function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
+function FieldsCard({ form, work, onAct, onCheckAgain, sheet, opener, notice }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'fields' | 'select-create' }> }) {
   const theme = useTheme();
   const { request } = form;
   const [values, setValues] = useState<Values>(form.initial);
@@ -595,7 +600,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
   const control = (field: CaptureField, place: { first?: boolean; compact?: boolean; listed?: boolean } = {}) => {
     const { compact } = place;
     return <TypingContext.Provider key={field.key} value={inputRef(field.key)}><FieldControl card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} hideLabel={loneInline && repeatsTitle(field.label)} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
-      problem={shownProblem(field.key)} stepper={!!live} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
+      problem={shownProblem(field.key)} stepper={!!live} onChange={v => setValues(c => withSuggestion(field, v, c))}
       values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} /></TypingContext.Provider>;
   };
   const lay = (list: CaptureField[]) => {
@@ -615,7 +620,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Shell sheet={sheet} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={!sameValues(values, form.initial)} busy={busy} onAct={onAct}
+    <Shell sheet={sheet} opener={opener} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={!sameValues(values, form.initial)} busy={busy} onAct={onAct}
       status={<>
         {notice && !busy && sameValues(values, sent) ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{notice}</Text> : null}
         {attempted && nothing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in at least one detail to continue.</Text> : null}
@@ -697,7 +702,7 @@ function answered({ values, filled }: Entered, field: EditorField, value: string
   return { values: next, filled: auto };
 }
 /** One existing record edited as a whole (web RecordEditor): what it holds, what changed, and a save of the full record. */
-function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
+function EditorCard({ form, work, onAct, onCheckAgain, sheet, opener }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
   const theme = useTheme();
   const { editor, request } = form;
   const [{ values }, setEntered] = useState<Entered>({ values: form.initial, filled: new Set() });
@@ -793,7 +798,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   };
   const extra = inOrder.filter(f => away.has(f.key));
   return (
-    <Shell sheet={sheet} form={form} page={page} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
+    <Shell sheet={sheet} opener={opener} form={form} page={page} theme={theme} title={request.title} eyebrow={state.adding ? `New ${editor.recordLabel}` : `Edit ${editor.recordLabel}`}
       touched={dirty} busy={busy} onAct={onAct}
       status={<>
         {attempted && !dirty ? <Text style={[styles.note, { color: theme.muted }]}>Nothing has changed yet.</Text> : null}

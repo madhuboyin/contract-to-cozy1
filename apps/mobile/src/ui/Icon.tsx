@@ -123,7 +123,8 @@ const WORDS: Array<[RegExp, IconName]> = [
   [/\b(sell\w*|costs?|sav(e|ings?)|refinanc\w+|mortgage|tax\w*|budget\w*|spend\w*|money|price\w*|quotes?|expenses?|loans?|payments?|equity|dues|utilit(y|ies)|financ\w+)\b/, 'money'],
   [/\brooms?\b|\bkitchen\b|\bbedroom\b/, 'sofa'], [/\b(documents?|records?|files?|permits?|report)\b/, 'document'],
   [/\b(plan\w*|next|upcoming|schedule\w*|calendar|coming|months?|january|february|march|april|june|july|august|september|october|november|december)\b/, 'calendar'], [/\b(items?|inventory)\b/, 'box'],
-  [/\b(maintenance|repair\w*|replac\w+|tasks?|fix\w*|service|inspect\w*|tune-?up|clean\w*|care|status\s+board)\b/, 'wrench'], [/\b(home|house|rent)\b/, 'home'],
+  [/\b(internet|wi-?fi|broadband)\b/, 'explore'],
+  [/\b(maintenance|repair\w*|replac\w+|tasks?|fix\w*|services?|inspect\w*|tune-?up|clean\w*|care|status\s+board)\b/, 'wrench'], [/\b(home|house|rent)\b/, 'home'],
 ];
 
 /** A picture for a question or record, from its own words. It adds nothing the words don't say. */
