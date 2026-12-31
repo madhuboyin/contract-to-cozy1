@@ -74,15 +74,15 @@ function assumptionsCapture(contextVersion: string, rows: Array<{ key: string; v
     return [[fieldKeys[key], toFormNumber(key, value)]];
   }));
   const numberField = (key: EditableKey) => ({
-    key: fieldKeys[key], label: `${specs[key].label}${specs[key].unit === 'DECIMAL_RATE' ? ' (%)' : specs[key].unit === 'USD_PER_MONTH' ? ' ($/month)' : ' ($)'}`,
+    key: fieldKeys[key], label: `${specs[key].label}${specs[key].unit === 'USD_PER_MONTH' ? ' ($/month)' : ''}`,
     required: false,
-    ...(key === 'LIVING_ELSEWHERE_MONTHLY' ? { helpText: 'What you’d pay each month for somewhere to live if you sold this home or rented it out. Enter 0 if it would cost you nothing.' } : saved.has(key) ? { helpText: 'Saved override; clear it to use the model default.' } : {}),
-    inputSchema: { type: 'NUMBER' as const, min: specs[key].unit === 'DECIMAL_RATE' ? specs[key].min * 100 : specs[key].min, max: specs[key].unit === 'DECIMAL_RATE' ? specs[key].max * 100 : specs[key].max },
+    ...(key === 'LIVING_ELSEWHERE_MONTHLY' ? { helpText: 'What you’d pay each month for somewhere to live if you sold this home or rented it out. Enter 0 if it would cost you nothing.' } : saved.has(key) ? { helpText: 'Your own figure. Clear it to go back to the estimate.' } : {}),
+    inputSchema: { type: 'DECIMAL' as const, unit: specs[key].unit === 'DECIMAL_RATE' ? '%' : 'USD', min: specs[key].unit === 'DECIMAL_RATE' ? specs[key].min * 100 : specs[key].min, max: specs[key].unit === 'DECIMAL_RATE' ? specs[key].max * 100 : specs[key].max },
   });
   return {
     requirementId: 'sell-hold-rent-assumptions-inputs', captureKey: SELL_HOLD_RENT_ASSUMPTIONS_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: 'Scenario assumptions', question: 'What should the comparison use?',
-    helpText: 'Applies to future comparisons only—your Home Record stays unchanged. You’ll review changes before saving.',
+    helpText: 'Saved for this comparison only. To try a figure without saving it, ask “what if rent is $3,000?” instead.',
     inputSchema: { type: 'GROUP', fields: [
       ...EDITABLE_KEYS.map(numberField),
       { key: 'resetAll', label: 'Reset saved assumptions', helpText: 'Choose reset only when you want all of these to return to model defaults.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Keep these assumptions', value: 'NO' }, { label: 'Reset all to model defaults', value: 'YES' }] } },

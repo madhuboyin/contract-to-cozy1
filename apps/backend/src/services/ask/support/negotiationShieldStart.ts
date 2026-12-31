@@ -62,7 +62,7 @@ export const NEGOTIATION_START_SCENARIO_SPECS: Record<NegotiationStartScenario, 
     question: 'What did the renewal notice say?',
     fields: [
       { key: 'insurerName', label: 'Insurer', kind: 'TEXT', max: 120 },
-      { key: 'priorPremium', label: 'Previous premium ($)', kind: 'MONEY' },
+      { key: 'priorPremium', label: 'Previous premium ($)', kind: 'MONEY', help: 'Use the same period for both amounts, such as a year.' },
       { key: 'newPremium', label: 'New premium ($)', kind: 'MONEY' },
       { key: 'renewalDate', label: 'Renewal date', kind: 'DATE', allowFuture: true },
       { key: 'reasonProvided', label: 'Reason they gave', kind: 'TEXT', max: 300 },

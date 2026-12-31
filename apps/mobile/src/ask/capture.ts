@@ -43,7 +43,7 @@ export type FieldSchema =
   | { type: 'MULTI_SELECT'; options: Option[]; maxItems?: number }
   | { type: 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean; uploadLabel?: string; uploadTarget?: 'HOME_RECORDS'; uploadRecord?: UploadRecordConfig }
   | { type: 'INTEGER' | 'DECIMAL' | 'NUMBER' | 'MONEY'; min?: number; max?: number; unit?: string; currency?: string }
-  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number; /** Common answers to choose instead of typing. */ suggestions?: string[] }
+  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number; /** Common answers to choose instead of typing. */ suggestions?: string[]; /** The same, by the answer to another field. */ suggestionsBy?: { field: string; values: Record<string, string[]> } }
   | { type: 'TIME' }
   | { type: 'APPROXIMATE_DATE'; allowedPrecisions?: DatePrecision[]; allowFuture?: boolean };
 
@@ -423,6 +423,15 @@ export function narrowed(schema: FieldSchema, values: Values): { all: Option[]; 
   const by = values[n.by];
   const all = [...schema.options, ...(options(n.older) ? n.older : [])];
   return { all, fitting: str(by) && by ? all.filter(o => { const list = suits[o.value]; return arr(list) && list.includes(by); }) : [] };
+}
+
+/** Common answers to a typed question, which may depend on another answer. */
+export function suggested(schema: FieldSchema, values: Values): string[] {
+  if (schema.type !== 'SHORT_TEXT') return [];
+  const by: unknown = schema.suggestionsBy;
+  const answer = isObject(by) && str(by.field) ? values[by.field] : undefined;
+  const list = isObject(by) && isObject(by.values) && str(answer) ? by.values[answer] : schema.suggestions;
+  return arr(list) ? list.filter(str) : [];
 }
 
 /** Which step of how many a longer form is, when it is known that a review follows it. */

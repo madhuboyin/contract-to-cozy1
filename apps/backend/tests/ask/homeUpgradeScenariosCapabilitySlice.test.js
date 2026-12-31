@@ -71,7 +71,7 @@ test('the operation finds the twin like the scenarios route, lists its saved opt
   twin = null;
   const none = await capabilityInvoke('HOME_UPGRADE_SCENARIOS', envelope, { propertyAccess: { role: 'VIEWER', userId: 'u1', propertyId: 'p1' } });
   assert.equal(none.reasonCode, 'HOME_UPGRADE_NOT_STARTED');
-  assert.equal(none.blocks[0].title, 'Home Upgrade Planner is not set up yet');
+  assert.equal(none.blocks[0].title, 'No upgrade options yet');
   assert.deepEqual(calls.map((call) => call[0]), ['twin']);
 });
 
@@ -110,7 +110,7 @@ test('options are grouped by system in the page\'s order, with the page\'s label
   assert.deepEqual(attributes(repair), { 'Upfront cost': '$400–$700', 'Annual savings': 'Not calculated yet', Payback: 'Not calculated yet', Results: 'Results Ready' });
   assert.equal(repair.badges, undefined);
   assert.equal(list.sections[1].items[0].status, 'Calculating');
-  assert.deepEqual(list.sections[1].items[0].meta, ['Add Feature', 'Pinned']);
+  assert.deepEqual(list.sections[1].items[0].meta, ['Pinned'], 'the kind is not repeated when the name already says it');
   assert.deepEqual(Object.fromEntries(list.sections[0].items[0].attributes.map((attribute) => [attribute.label, attribute.value])), { 'Upfront cost': '$2,800–$4,200', 'Annual savings': '$450 / year', Payback: '6 years' });
   assert.equal(list.sections[2].items[0].status, 'Results out of date');
   assert.equal(JSON.stringify(result).includes('secret assumptions'), false);

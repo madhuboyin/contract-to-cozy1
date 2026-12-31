@@ -73,8 +73,8 @@ export function doNothingSimulationFromView(
     return {
       status: 'BLOCKED', reasonCode: 'DO_NOTHING_PRIMARY_OWNER_ONLY',
       blocks: [{
-        type: 'SUMMARY', id: 'do-nothing-summary', title: 'Only the home\'s primary owner can see do-nothing simulations',
-        body: 'Do-Nothing Simulator runs and scenarios are kept for the home\'s primary account holder, so they can\'t be shown here.',
+        type: 'SUMMARY', id: 'do-nothing-summary', title: 'Only the home\'s primary owner can see this estimate',
+        body: 'It is kept for the home\'s primary account holder, so it can\'t be shown here.',
         tone: 'CAUTION', actions: [],
       }],
       suggestions: [],
@@ -112,9 +112,9 @@ export function doNothingSimulationFromView(
   }));
   if (!run) {
     const blocks: AskPresentationBlock[] = [{
-      type: 'SUMMARY', id: 'do-nothing-summary', title: 'No do-nothing simulation run yet',
-      body: `The Do-Nothing Simulator estimates what putting off home upkeep could cost over 6 to 36 months.${scenarios.length ? ` ${scenarios.length} scenario${scenarios.length === 1 ? ' is' : 's are'} saved.` : ''} Run one below; nothing runs until you confirm.`,
-      tone: 'DEFAULT', actions: [runAction('Run a simulation'), ...addScenario],
+      type: 'SUMMARY', id: 'do-nothing-summary', title: 'No estimate yet',
+      body: `See what putting off upkeep across your whole home could cost over 6 to 36 months.${scenarios.length ? ` ${scenarios.length} scenario${scenarios.length === 1 ? ' is' : 's are'} saved.` : ''} Run one below; nothing runs until you confirm.`,
+      tone: 'DEFAULT', actions: [runAction('Estimate it'), ...addScenario],
     }];
     if (scenarioItems.length) {
       const sections = [{ id: 'do-nothing-scenarios', title: 'Saved scenarios', count: scenarioItems.length, items: scenarioItems }];
@@ -133,7 +133,7 @@ export function doNothingSimulationFromView(
   // FRD v1.404: the lead is the service's own summary sentence (the page's result card), with the figures as chips and a key-figures row.
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'do-nothing-summary',
-    title: `If upkeep is put off for ${run.horizonMonths} months`,
+    title: `If upkeep across your home is put off for ${run.horizonMonths} months`,
     body: [
       run.status === 'STALE' ? `Out of date: something recorded for the home has changed since this ran on ${ranAt}. Run it again for current figures; these are the old ones.` : null,
       displayText(run.summary)?.replace(/\bFocus first on\s+/i, 'First step: ') ?? (costRange ? `Estimated extra cost: ${costRange}.` : 'The simulation finished.'),
@@ -232,13 +232,14 @@ export function doNothingSimulationFromView(
   });
   const traceMoved = traceEntries.filter((entry) => entry.impact === 'POSITIVE' || entry.impact === 'NEGATIVE').slice(0, DO_NOTHING_SECTION_ITEM_LIMIT);
   const traceNeutral = traceEntries.length - traceEntries.filter((entry) => entry.impact === 'POSITIVE' || entry.impact === 'NEGATIVE').length;
+  // What to do comes before what it was worked out from.
   const boardSections = [
-    ...(lossBars.length ? [{ id: 'do-nothing-losses', title: 'Biggest avoidable losses', layout: 'BARS' as const, items: lossBars }] : []),
-    ...(driverCards(run.outputs.topRiskDrivers, 'risk').length ? [{ id: 'do-nothing-risks', title: 'Top risk drivers', layout: 'CARDS' as const, items: driverCards(run.outputs.topRiskDrivers, 'risk') }] : []),
-    ...(driverCards(run.outputs.topCostDrivers, 'cost').length ? [{ id: 'do-nothing-costs', title: 'Top cost drivers', layout: 'CARDS' as const, items: driverCards(run.outputs.topCostDrivers, 'cost') }] : []),
-    ...(stepItems.length ? [{ id: 'do-nothing-next', title: 'Minimum actions to avoid most downside', layout: 'STEPS' as const, items: stepItems }] : []),
+    ...(stepItems.length ? [{ id: 'do-nothing-next', title: 'Start with these', layout: 'STEPS' as const, items: stepItems }] : []),
+    ...(lossBars.length ? [{ id: 'do-nothing-losses', title: 'What could cost you most', layout: 'BARS' as const, items: lossBars }] : []),
+    ...(driverCards(run.outputs.topRiskDrivers, 'risk').length ? [{ id: 'do-nothing-risks', title: 'What makes problems likelier', layout: 'CARDS' as const, items: driverCards(run.outputs.topRiskDrivers, 'risk') }] : []),
+    ...(driverCards(run.outputs.topCostDrivers, 'cost').length ? [{ id: 'do-nothing-costs', title: 'What pushes the cost up', layout: 'CARDS' as const, items: driverCards(run.outputs.topCostDrivers, 'cost') }] : []),
     ...(traceMoved.length ? [{
-      id: 'do-nothing-trace', title: 'Why this changed', layout: 'DISCLOSURE' as const,
+      id: 'do-nothing-trace', title: 'How this was worked out', layout: 'DISCLOSURE' as const,
       summary: `${traceMoved.length} ${traceMoved.length === 1 ? 'step moved' : 'steps moved'} the estimate${traceNeutral ? `; ${traceNeutral} more had no effect` : ''}.`,
       items: traceMoved.map((entry) => ({
         id: `trace-${entry.index}`, title: entry.label, detail: entry.detail,
@@ -247,7 +248,7 @@ export function doNothingSimulationFromView(
     }] : []),
   ];
   if (boardSections.length) {
-    blocks.push({ type: 'INSIGHT_BOARD', id: 'do-nothing-board', title: run.status === 'STALE' ? `What drove the ${ranAt} estimate` : 'What drives the estimate', description: run.status === 'STALE' ? 'These are the old figures. Update the estimate for current ones.' : 'From the latest run. Run it again to change the horizon or use a saved scenario.', sections: boardSections });
+    blocks.push({ type: 'INSIGHT_BOARD', id: 'do-nothing-board', title: run.status === 'STALE' ? `What to do, and what drove the ${ranAt} estimate` : 'What to do, and why', description: run.status === 'STALE' ? 'These are the old figures. Update the estimate for current ones.' : 'From the latest run. Run it again to change the horizon or use a saved scenario.', sections: boardSections });
   }
   if (scenarioItems.length) {
     const scenarioSections = [{ id: 'do-nothing-scenarios', title: 'Saved scenarios', count: scenarioItems.length, items: scenarioItems }];

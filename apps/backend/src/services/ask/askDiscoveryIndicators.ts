@@ -76,7 +76,7 @@ export async function loadAskDiscoveryIndicators(
   return { HOME_CARE: homeCare, DIY_PROJECTS: diy, HOME_RECORD: homeRecord };
 }
 
-export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number };
+export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number; upgradeOptions?: number };
 
 /** How many rooms, items and materials the home's lists hold, counted as those lists count them. Null, never zero, when it can't be read. */
 export async function loadHomeRecordCounts(propertyId: string): Promise<HomeRecordCounts | null> {
@@ -88,15 +88,16 @@ export async function loadHomeRecordCounts(propertyId: string): Promise<HomeReco
     ]);
     // What is being looked after. One that can't be read is left out, so it is never shown as none and never hides the others.
     const known = async (count: () => Promise<number>) => { try { return await count(); } catch { return undefined; } };
-    const [openTasks, habits, plants, warranties, policies, claims] = await Promise.all([
+    const [openTasks, habits, plants, warranties, policies, claims, upgradeOptions] = await Promise.all([
       known(() => prisma.propertyMaintenanceTask.count({ where: { propertyId, status: { notIn: ['COMPLETED', 'CANCELLED'] } } })),
       known(() => prisma.propertyHabit.count({ where: { propertyId, status: { in: ['ACTIVE', 'SNOOZED'] } } })),
       known(() => prisma.homePlant.count({ where: { propertyId, isActive: true } })),
       known(() => prisma.warranty.count({ where: { propertyId } })),
       known(() => prisma.insurancePolicy.count({ where: { propertyId } })),
       known(() => prisma.claim.count({ where: { propertyId, status: { notIn: ['DRAFT', 'CLOSED'] } } })),
+      known(() => prisma.homeTwinScenario.count({ where: { digitalTwin: { propertyId }, isArchived: false } })),
     ]);
-    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims };
+    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions };
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Explore record counts omitted');
     return null;

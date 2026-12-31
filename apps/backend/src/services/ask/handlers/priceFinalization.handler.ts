@@ -44,8 +44,8 @@ export function priceFinalizationsFromView(records: readonly PriceFinalizationVi
     return {
       status: 'BLOCKED', reasonCode: 'PRICE_FINALIZATION_PRIMARY_OWNER_ONLY',
       blocks: [{
-        type: 'SUMMARY', id: 'price-finalization-summary', title: 'Only the home\'s primary owner can see price finalizations',
-        body: 'Price Finalization records are kept for the home\'s primary account holder, so they can\'t be shown here.',
+        type: 'SUMMARY', id: 'price-finalization-summary', title: 'Only the home\'s primary owner can see agreed prices',
+        body: 'They are kept for the home\'s primary account holder, so they can\'t be shown here.',
         tone: 'CAUTION', actions: [],
       }],
       suggestions: [],
@@ -55,10 +55,10 @@ export function priceFinalizationsFromView(records: readonly PriceFinalizationVi
     return {
       status: 'ANSWERED', reasonCode: 'PRICE_FINALIZATIONS_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'price-finalization-summary', title: 'No price finalizations yet',
+        type: 'SUMMARY', id: 'price-finalization-summary', title: 'No agreed prices yet',
         body: canChange
-          ? 'Price Finalization records the price and terms you accept from a vendor before booking the work. Record one from a negotiation review or a selected quote, or enter one now.'
-          : 'Price Finalization records the price and terms you accept from a vendor before booking the work. A contributor or owner can record one.',
+          ? 'Keep the price and terms you agree with a contractor in one place, before the work is booked.'
+          : 'The prices and terms agreed with contractors are kept here. A contributor or owner can record one.',
         tone: 'DEFAULT', actions: startAction,
       }, boundary],
       suggestions: [],
@@ -100,7 +100,7 @@ export function priceFinalizationsFromView(records: readonly PriceFinalizationVi
   const drafts = records.filter((record) => record.status === 'DRAFT').length;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'price-finalization-summary',
-    title: `${records.length} price finalization${records.length === 1 ? '' : 's'} recorded`,
+    title: `${records.length} price record${records.length === 1 ? '' : 's'}`,
     body: `${finalized} finalized and ${drafts} still ${drafts === 1 ? 'a draft' : 'drafts'}.`,
     tone: 'DEFAULT', actions: startAction,
   }];

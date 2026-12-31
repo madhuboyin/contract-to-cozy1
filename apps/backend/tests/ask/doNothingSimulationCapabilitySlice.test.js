@@ -83,7 +83,7 @@ test('a household member who is not the primary owner is told so, not shown an e
 test('the latest run is summarized with cost range, risk change, likelihood, confidence and its scenario; drivers and scenarios listed', async () => {
   const result = await invoke();
   const [summary, metrics, board, list] = result.blocks;
-  assert.equal(summary.title, 'If upkeep is put off for 12 months');
+  assert.equal(summary.title, 'If upkeep across your home is put off for 12 months');
   assert.equal(summary.body, 'Deferred upkeep raises risk. Run for \u201CSkip a year\u201D.');
   assert.equal(summary.tone, 'CAUTION');
   assert.deepEqual(summary.chips.map((chip) => chip.label), ['Medium confidence', 'High incident likelihood', '12-month horizon', 'Run Sep 15, 2026']);
@@ -94,23 +94,23 @@ test('the latest run is summarized with cost range, risk change, likelihood, con
   assert.equal(result.blocks.some((block) => block.id === 'do-nothing-status'), false);
   assert.equal(board.type, 'INSIGHT_BOARD');
   assert.deepEqual(board.sections.map((section) => [section.title, section.layout, section.items.map((item) => item.title)]), [
-    ['Biggest avoidable losses', 'BARS', ['Leak damage']],
-    ['Top risk drivers', 'CARDS', ['Aging roof']],
-    ['Top cost drivers', 'CARDS', ['Water heater failure']],
-    ['Minimum actions to avoid most downside', 'STEPS', ['Plan replacement for Oven Range in the next 6-12 months']],
-    ['Why this changed', 'DISCLOSURE', ['Skipped maintenance']],
+    ['Start with these', 'STEPS', ['Plan replacement for Oven Range in the next 6-12 months']],
+    ['What could cost you most', 'BARS', ['Leak damage']],
+    ['What makes problems likelier', 'CARDS', ['Aging roof']],
+    ['What pushes the cost up', 'CARDS', ['Water heater failure']],
+    ['How this was worked out', 'DISCLOSURE', ['Skipped maintenance']],
   ]);
-  const loss = board.sections[0].items[0];
+  const loss = board.sections[1].items[0];
   assert.equal(loss.valueLabel, '$1,500 to $4,000');
   assert.deepEqual(loss.range, { min: 1500, max: 4000 });
-  assert.deepEqual(board.sections[1].items[0].badge, { label: 'High severity', tone: 'CRITICAL' });
-  assert.deepEqual(board.sections[1].items[0].actions, [{
+  assert.deepEqual(board.sections[2].items[0].badge, { label: 'High severity', tone: 'CRITICAL' });
+  assert.deepEqual(board.sections[2].items[0].actions, [{
     id: 'review-aging-items', label: 'Review aging items', message: 'Show my appliance failure risks', operationId: 'APPLIANCE_FAILURE_RISK',
     interactionType: 'CONVERSATION_CONTINUE', entityType: 'PROPERTY', entityId: 'p1', style: 'SECONDARY',
   }]);
-  assert.deepEqual(board.sections[2].items[0].badge, { label: 'Medium severity', tone: 'CAUTION' });
-  assert.deepEqual(board.sections[3].items[0].badge, { label: 'High priority', tone: 'CRITICAL' });
-  assert.deepEqual(board.sections[3].items[0].actions, [{
+  assert.deepEqual(board.sections[3].items[0].badge, { label: 'Medium severity', tone: 'CAUTION' });
+  assert.deepEqual(board.sections[0].items[0].badge, { label: 'High priority', tone: 'CRITICAL' });
+  assert.deepEqual(board.sections[0].items[0].actions, [{
     id: 'review-repair-replace', label: 'Review repair vs. replace', message: 'Should I repair or replace Oven Range?',
     operationId: 'REPLACEMENT_GUIDANCE', interactionType: 'CONVERSATION_CONTINUE', entityType: 'INVENTORY_ITEM', entityId: 'oven-1', style: 'SECONDARY',
   }]);
@@ -130,7 +130,7 @@ test('a stale, failed or low-data run is disclosed; no run is not an all-clear',
   assert.equal(view({ confidence: 'LOW' }).blocks.find((block) => block.id === 'do-nothing-status').title, 'Low-data run');
   const none = doNothingSimulationFromView({ run: null, scenarios: [scenario('s2')] }, 'p1');
   assert.equal(none.reasonCode, 'DO_NOTHING_NO_RUN');
-  assert.equal(none.blocks[0].body, 'The Do-Nothing Simulator estimates what putting off home upkeep could cost over 6 to 36 months. 1 scenario is saved. Run one below; nothing runs until you confirm.');
+  assert.equal(none.blocks[0].body, 'See what putting off upkeep across your whole home could cost over 6 to 36 months. 1 scenario is saved. Run one below; nothing runs until you confirm.');
   assert.equal(none.blocks.at(-1).title, 'An estimate, not a prediction');
 });
 

@@ -301,9 +301,17 @@ type CheckSummary = { id: string; verdict: string | null; expectedLow: number | 
 const VERDICT_LABELS: Record<string, string> = { FAIR: 'Within the expected range', HIGH: 'Above the expected range', VERY_HIGH: 'Well above the expected range', UNDERPRICED: 'Below the expected range' };
 const SERVICE_CATEGORY_LABELS: Record<string, string> = {
   HVAC: 'HVAC',
+  GENERAL_HANDYMAN: 'Handyman',
   WINDOWS_DOORS: 'Windows & doors',
   LANDSCAPING_DRAINAGE: 'Landscaping & drainage',
   SECURITY_SAFETY: 'Security & safety',
+};
+/** The usual jobs for each service, offered once it is chosen. Any other answer can be typed. */
+const WORK_BY_SERVICE: Record<string, string[]> = {
+  WATER_HEATER: ['Replacement', 'Repair', 'New installation'], HVAC: ['Repair', 'Replacement', 'Tune-up'], ROOFING: ['Repair', 'Full replacement', 'Inspection'],
+  PLUMBING: ['Leak repair', 'Fixture replacement', 'Drain cleaning'], ELECTRICAL: ['Repair', 'Outlet or fixture', 'Panel upgrade'],
+  WINDOWS_DOORS: ['Repair', 'Replacement'], GUTTERS: ['Cleaning', 'Repair', 'Replacement'], SIDING: ['Repair', 'Replacement'], FLOORING: ['Repair', 'Refinishing', 'New floor'],
+  PAINTING: ['Interior', 'Exterior', 'One room'], FOUNDATION: ['Crack repair', 'Leveling', 'Waterproofing'], APPLIANCE_REPAIR: ['Diagnosis', 'Repair'], PEST_CONTROL: ['One visit', 'Ongoing plan'],
 };
 const categoryLabel = (value: string) => SERVICE_CATEGORY_LABELS[value] ?? enumLabel(value);
 export const priceCheckVersion = (propertyId: string) => sha(`service-price-check:${propertyId}`);
@@ -314,9 +322,10 @@ function priceCheckCaptureRequest(contextVersion: string, linkOptions: ServicePr
     title: 'Check a contractor quote', question: 'Which service is the quote for, and what is the amount?',
     helpText: 'The check compares the amount with typical local prices for the service. You will review it before it is checked.',
     inputSchema: { type: 'GROUP', fields: [
-      { key: 'serviceCategory', label: 'Service', required: true, inputSchema: { type: 'SINGLE_SELECT', options: SERVICE_PRICE_CATEGORY_CHOICES.map((value) => ({ label: categoryLabel(value), value })) } },
+      { key: 'serviceCategory', label: 'Service', required: true, inputSchema: { type: 'SINGLE_SELECT', options: SERVICE_PRICE_CATEGORY_CHOICES.filter((value) => value !== 'HANDYMAN' || entered?.serviceCategory === 'HANDYMAN').map((value) => ({ label: categoryLabel(value), value })) } },
+      { key: 'serviceSubcategory', label: 'What work is it for?', helpText: 'A repair and a replacement have very different prices, so this gives a closer range.', required: false,
+        inputSchema: { type: 'SHORT_TEXT', maxLength: 120, suggestionsBy: { field: 'serviceCategory', values: WORK_BY_SERVICE } } },
       { key: 'quoteAmount', label: 'Quote amount', helpText: `In dollars, up to ${usd(SERVICE_PRICE_MAX_QUOTE)}.`, required: true, inputSchema: { type: 'DECIMAL', min: 1, max: SERVICE_PRICE_MAX_QUOTE, unit: 'USD' } },
-      { key: 'serviceSubcategory', label: 'Service detail', helpText: 'Optional: repair, replacement, leak fix, panel upgrade. A closer match can give a closer range.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 120 } },
       ...(linkOptions.length ? [{ key: 'linkedEntity', label: 'Related home record', helpText: 'Optional: tie the check to an item, room, record or incident so it can be found from there and the range can use its details.', required: false, inputSchema: {
         type: 'SINGLE_SELECT' as const, options: [{ label: 'None', value: SERVICE_PRICE_NO_LINK_VALUE }, ...linkOptions.filter((option) => !option.older).map(({ label, value }) => ({ label, value }))],
         // For a client that can put the records fitting the chosen service first; the others list `options`.
@@ -376,7 +385,7 @@ export async function servicePriceCheckResult(userId: string, propertyId: string
       description: 'This compares the amount with typical local prices for the service and stores the check, the same record Service Price Radar keeps. It is a price check, not a review of the contractor or the scope.',
       fields: [
         { label: 'Service', value: categoryLabel(supplied.serviceCategory) }, { label: 'Quote', value: usd(supplied.quoteAmount) },
-        ...(supplied.serviceSubcategory ? [{ label: 'Service detail', value: supplied.serviceSubcategory }] : []),
+        ...(supplied.serviceSubcategory ? [{ label: 'Work', value: supplied.serviceSubcategory }] : []),
         ...(supplied.linkedEntity ? [{ label: 'Related record', value: linkOptions.find((option) => option.value === supplied.linkedEntity)?.label ?? 'A record in this home' }] : []),
         ...(supplied.quoteVendorName ? [{ label: 'Contractor', value: supplied.quoteVendorName }] : []), ...(supplied.serviceLabelRaw ? [{ label: 'Covers', value: supplied.serviceLabelRaw }] : []),
       ],

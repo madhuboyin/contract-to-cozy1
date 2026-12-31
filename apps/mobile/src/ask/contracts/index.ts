@@ -3411,6 +3411,7 @@ type Shape428 = {
   "warranties"?: undefined | number;
   "policies"?: undefined | number;
   "claims"?: undefined | number;
+  "upgradeOptions"?: undefined | number;
 };
 type Shape429 = {
   "propertyId": string;

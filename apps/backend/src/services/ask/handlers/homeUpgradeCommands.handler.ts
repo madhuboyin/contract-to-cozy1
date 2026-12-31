@@ -19,7 +19,7 @@ import { ensurePropertyAccess } from '../askHandlerSupport';
 import { HomeDigitalTwinScenarioService } from '../../homeDigitalTwinScenario.service';
 import JobQueueService from '../../JobQueue.service';
 import {
-  UPGRADE_COMMAND_ACTION_IDS, UPGRADE_COMMAND_MESSAGES, UPGRADE_DECISIONS, UPGRADE_DECISION_OPTION_LABELS, UPGRADE_FORM_CAPTURE_KEYS, UPGRADE_SCENARIO_ENTITY_TYPE,
+  UPGRADE_COMMAND_ACTION_IDS, UPGRADE_COMMAND_MESSAGES, UPGRADE_DECISIONS, UPGRADE_DECISION_OPTION_LABELS, UPGRADE_FORM_CAPTURE_KEYS, UPGRADE_SCENARIO_ENTITY_TYPE, UPGRADE_SYSTEM_ENTITY_TYPE, UPGRADE_ALL_SYSTEMS, UPGRADE_WHOLE_HOME,
   parseUpgradeFormAnswer, upgradeCommandKindFromMessage, upgradeCommandOpensForm, type UpgradeCommandKind, type UpgradeDecisionInput, type UpgradeFormData, type UpgradeRenameInput,
 } from '../support/homeUpgradeCommand';
 
@@ -58,6 +58,34 @@ async function loadScenario(propertyId: string, scenarioId: string): Promise<Sce
 export const upgradeCommandContextVersion = (scenario: ScenarioRow) =>
   sha(`home-upgrade:${scenario.id}:${scenario.updatedAt.toISOString()}:${scenario.status}:${scenario.decisionStatus}:${scenario.isArchived}`);
 
+/** A system's options with no current estimate, read again in this home. */
+async function loadWaiting(propertyId: string, systemId: string): Promise<ScenarioRow[]> {
+  return database.homeTwinScenario.findMany({
+    where: {
+      digitalTwin: { propertyId }, isArchived: false, OR: [{ status: { not: 'COMPUTED' } }, { staleAt: { not: null } }],
+      ...(systemId === UPGRADE_ALL_SYSTEMS ? {} : { componentId: systemId === UPGRADE_WHOLE_HOME ? null : systemId }),
+    },
+    select: { id: true, name: true, description: true, status: true, decisionStatus: true, decisionReason: true, isArchived: true, updatedAt: true, digitalTwinId: true },
+    orderBy: { createdAt: 'asc' }, take: 40,
+  });
+}
+export const upgradeSystemContextVersion = (rows: readonly ScenarioRow[]) => sha(`home-upgrade-system:${rows.map(upgradeCommandContextVersion).sort().join(':')}`);
+
+const ESTIMATE_WAIT_MS = 12_000;
+const ESTIMATE_CHECK_MS = 600;
+/** Estimates usually take a few seconds, so the answer waits for them rather than asking the homeowner to come back. */
+async function waitForEstimates(digitalTwinId: string, ids: string[], waitMs = ESTIMATE_WAIT_MS): Promise<boolean> {
+  const until = Date.now() + waitMs;
+  try {
+    for (;;) {
+      const open = await database.homeTwinComputationRun.count({ where: { digitalTwinId, scenarioId: { in: ids }, runType: 'SCENARIO_COMPUTE', status: { in: ['QUEUED', 'RUNNING'] } } });
+      if (!open) return true;
+      if (Date.now() >= until) return false;
+      await new Promise((resolve) => setTimeout(resolve, ESTIMATE_CHECK_MS));
+    }
+  } catch { return false; }
+}
+
 function formCapture(kind: 'DECIDE' | 'RENAME', contextVersion: string, scenario: ScenarioRow, entered?: Record<string, unknown>): AskCaptureRequest {
   const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, saves: 'AFTER_REVIEW' as const, confirmationText: null, expectedContextVersion: contextVersion };
   const clean = (value?: Record<string, unknown>) => Object.fromEntries(Object.entries(value ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''));
@@ -79,9 +107,30 @@ function formCapture(kind: 'DECIDE' | 'RENAME', contextVersion: string, scenario
     currentAnswer: clean(entered ?? { decisionStatus: scenario.decisionStatus, decisionReason: scenario.decisionReason }), destinationLabel: 'Records your decision after confirmation' };
 }
 
+async function estimateSystemResult(propertyId: string, launch: UpgradeCommandLaunch): Promise<AskOperationResult> {
+  const rows = await loadWaiting(propertyId, launch.entityId);
+  if (!rows.length) return unavailable('HOME_UPGRADE_NOTHING_TO_ESTIMATE', 'These estimates are up to date', 'Every option here already has current figures. Nothing has changed.');
+  const contextVersion = upgradeSystemContextVersion(rows);
+  const expiresAt = new Date(Date.now() + CONFIRMATION_MINUTES * 60 * 1000).toISOString();
+  const title = `Estimate ${rows.length === 1 ? rows[0].name : `these ${rows.length} options`}?`;
+  return {
+    status: 'NEEDS_CONFIRMATION', reasonCode: 'HOME_UPGRADE_COMMAND_CONFIRMATION_REQUIRED', contextVersion,
+    parameters: { homeUpgradeCommand: { kind: 'COMPUTE_SYSTEM', entityId: launch.entityId }, homeUpgradeContextVersion: contextVersion, sourceExecutionId: launch.sourceExecutionId, confirmationVersion: 1, confirmationExpiresAt: expiresAt },
+    blocks: [{ type: 'SUMMARY', id: 'home-upgrade-command-review', title, body: 'Nothing changes until you confirm.', tone: 'DEFAULT', actions: [] }],
+    confirmation: {
+      confirmationId: `home-upgrade-${sha(`${propertyId}:COMPUTE_SYSTEM:${launch.entityId}:${contextVersion}`).slice(0, 12)}-1`, version: 1, title,
+      description: 'Works out cost, yearly savings and payback from your home’s records. It usually takes a few seconds, and no work is started.',
+      fields: [{ label: rows.length === 1 ? 'Option' : 'Options', value: rows.slice(0, 8).map((row) => row.name).join(', ') + (rows.length > 8 ? ` and ${rows.length - 8} more` : '') }],
+      editableFields: [], confirmLabel: rows.length === 1 ? 'Estimate it' : `Estimate all ${rows.length}`, consentText: 'I authorize this calculation for the shared upgrade plan.', expiresAt,
+    },
+    suggestions: [],
+  };
+}
+
 export async function upgradeCommandResult(userId: string, propertyId: string, launch: UpgradeCommandLaunch, supplied?: UpgradeFormData): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return permissionBlocked();
+  if (launch.kind === 'COMPUTE_SYSTEM') return estimateSystemResult(propertyId, launch);
   const scenario = await loadScenario(propertyId, launch.entityId);
   if (!scenario) return unavailable('HOME_UPGRADE_NOT_FOUND', 'That option is no longer available', 'Ask could not find that upgrade option. It may have been removed. Nothing has changed.');
   const kind = launch.kind;
@@ -93,7 +142,7 @@ export async function upgradeCommandResult(userId: string, propertyId: string, l
     capture?: AskCaptureRequest, tone: 'DEFAULT' | 'CAUTION' = 'DEFAULT'): AskOperationResult => ({
     status: 'NEEDS_CONFIRMATION', reasonCode: 'HOME_UPGRADE_COMMAND_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { homeUpgradeCommand: { kind, entityId: scenario.id }, homeUpgradeContextVersion: contextVersion, ...parameters, ...base },
-    blocks: [{ type: 'SUMMARY', id: 'home-upgrade-command-review', title, body: description, tone, actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'home-upgrade-command-review', title, body: 'Nothing changes until you confirm.', tone, actions: [] }],
     confirmation: {
       confirmationId: `home-upgrade-${sha(`${propertyId}:${kind}:${scenario.id}:${JSON.stringify(parameters)}`).slice(0, 12)}-1`, version: 1, title, description,
       fields: [{ label: 'Option', value: scenario.name }, ...fields], editableFields: [], confirmLabel, consentText: 'I authorize this change to the shared upgrade plan.', expiresAt: expiresAt.toISOString(),
@@ -139,8 +188,9 @@ export async function upgradeCommandResult(userId: string, propertyId: string, l
     return review(`Restore ${scenario.name}?`, 'It returns to your active options.', 'Restore option', [], {});
   }
   if (kind === 'COMPUTE') {
-    if (scenario.isArchived) return unavailable('HOME_UPGRADE_ARCHIVED', 'This option is archived', 'Restore it before recalculating. Nothing has changed.');
-    return review(`Recalculate ${scenario.name}?`, 'This queues the planner’s calculation from your home’s current records. The results arrive after a short wait; ask for your options again to see them. Earlier results stay until the new ones are ready.', 'Recalculate', [], {});
+    if (scenario.isArchived) return unavailable('HOME_UPGRADE_ARCHIVED', 'This option is archived', 'Restore it before estimating it. Nothing has changed.');
+    const again = scenario.status === 'COMPUTED';
+    return review(`${again ? 'Update the estimate for' : 'Estimate'} ${scenario.name}?`, `Works out cost, yearly savings and payback from your home’s current records. It usually takes a few seconds.${again ? ' The earlier figures stay until the new ones are ready.' : ''}`, again ? 'Update estimate' : 'Estimate it', [], {});
   }
   // DELETE
   if (!scenario.isArchived) return unavailable('HOME_UPGRADE_NOT_ARCHIVED', 'Archive this option before deleting it', 'Deleting is a second step after the reversible archive. Nothing has changed.');
@@ -150,7 +200,7 @@ export async function upgradeCommandResult(userId: string, propertyId: string, l
 registerCapabilityHandler('home-digital-twin.command', async (envelope) => {
   const launch = envelope.launchContext;
   const kind = upgradeCommandKindFromMessage(envelope.message);
-  if (!kind || launch?.operationId !== 'HOME_UPGRADE_COMMAND' || launch.surface === 'ASK_REFRESH' || launch.entityType !== UPGRADE_SCENARIO_ENTITY_TYPE || !launch.entityId) return notRoutable();
+  if (!kind || launch?.operationId !== 'HOME_UPGRADE_COMMAND' || launch.surface === 'ASK_REFRESH' || launch.entityType !== (kind === 'COMPUTE_SYSTEM' ? UPGRADE_SYSTEM_ENTITY_TYPE : UPGRADE_SCENARIO_ENTITY_TYPE) || !launch.entityId) return notRoutable();
   return upgradeCommandResult(envelope.userId, envelope.propertyId!, { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId ?? null });
 });
 
@@ -162,9 +212,10 @@ async function confirmUpgradeCommand(ctx: ConfirmCapabilityContext): Promise<Con
   const kind = command?.kind as UpgradeCommandKind | undefined;
   if (!kind || !(kind in UPGRADE_COMMAND_MESSAGES) || typeof command?.entityId !== 'string') throw stale('The change to make is invalid.');
   const propertyId = execution.propertyId;
-  const scenario = await loadScenario(propertyId, command.entityId);
-  if (!scenario) throw stale('That option is no longer available.');
-  if (parameters.homeUpgradeContextVersion !== upgradeCommandContextVersion(scenario)) {
+  const group = kind === 'COMPUTE_SYSTEM' ? await loadWaiting(propertyId, command.entityId) : [];
+  const scenario = kind === 'COMPUTE_SYSTEM' ? group[0] : await loadScenario(propertyId, command.entityId);
+  if (!scenario) throw stale(kind === 'COMPUTE_SYSTEM' ? 'These estimates are already up to date.' : 'That option is no longer available.');
+  if (parameters.homeUpgradeContextVersion !== (kind === 'COMPUTE_SYSTEM' ? upgradeSystemContextVersion(group) : upgradeCommandContextVersion(scenario))) {
     throw stale('This option changed while the confirmation was open. Review it again and try again.', 'ASK_CONTEXT_VERSION_CONFLICT');
   }
   try {
@@ -184,10 +235,13 @@ async function confirmUpgradeCommand(ctx: ConfirmCapabilityContext): Promise<Con
     } else if (kind === 'ARCHIVE' || kind === 'RESTORE') {
       await service.updateScenario(scenario.id, scenario.digitalTwinId, { isArchived: kind === 'ARCHIVE' } as never);
       title = kind === 'ARCHIVE' ? 'Option archived' : 'Option restored'; description = kind === 'ARCHIVE' ? 'It can be restored from your archived options.' : 'It is back in your active options.';
-    } else if (kind === 'COMPUTE') {
-      await service.getScenario(scenario.id, scenario.digitalTwinId);
-      await JobQueueService.enqueueHomeDigitalTwinScenarioCompute(propertyId, scenario.digitalTwinId, scenario.id);
-      title = 'Recalculation queued'; description = 'The results will update in a moment. Ask for your upgrade options again to see them.';
+    } else if (kind === 'COMPUTE' || kind === 'COMPUTE_SYSTEM') {
+      const rows = kind === 'COMPUTE' ? [scenario] : group;
+      if (kind === 'COMPUTE') await service.getScenario(scenario.id, scenario.digitalTwinId);
+      for (const row of rows) await JobQueueService.enqueueHomeDigitalTwinScenarioCompute(propertyId, row.digitalTwinId, row.id);
+      const done = await waitForEstimates(scenario.digitalTwinId, rows.map((row) => row.id));
+      title = done ? (rows.length === 1 ? 'Estimate finished' : 'Estimates finished') : 'Still working on it';
+      description = done ? 'See your upgrade options for the figures side by side.' : 'This is taking longer than usual. Open your upgrade options in a minute to see the figures.';
     } else {
       await service.deleteScenario(scenario.id, scenario.digitalTwinId, propertyId);
       title = 'Option deleted'; description = 'The option and its results were removed.';
@@ -195,7 +249,7 @@ async function confirmUpgradeCommand(ctx: ConfirmCapabilityContext): Promise<Con
     const result: AskOperationResult = {
       status: 'COMPLETED', reasonCode: `HOME_UPGRADE_COMMAND_${kind}_COMPLETED`,
       blocks: [{ type: 'WORKFLOW_PROGRESS', id: `home-upgrade-command-${kind.toLowerCase()}-${scenario.id}`, title, status: 'COMPLETED', description,
-        details: [{ label: 'Option', value: scenario.name }], actions: [{ ...backToOptions, label: 'See my upgrade options', style: 'PRIMARY' as const }] }],
+        details: [group.length > 1 ? { label: 'Options', value: `${group.length} estimated together` } : { label: 'Option', value: scenario.name }], actions: [{ ...backToOptions, label: kind.startsWith('COMPUTE') ? 'Compare my options' : 'See my upgrade options', style: 'PRIMARY' as const }] }],
       suggestions: [],
     };
     const refresh = await reconcileAskExecutionSideEffects(userId, execution, parameters);

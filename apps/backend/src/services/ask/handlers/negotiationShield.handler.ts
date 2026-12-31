@@ -16,6 +16,7 @@ import { humanDate, money, readableCode } from '../askFormatting';
 import { getNegotiationShieldCaseReviewForProperty, listNegotiationShieldCasesForProperty, type NegotiationShieldCaseReviewDTO } from '../../negotiationShieldCaseList';
 import type { NegotiationShieldCaseSummaryDTO } from '../../negotiationShield.types';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { negotiationScenarioBlock } from './negotiationShieldStart.handler';
 
 // Negotiation Shield capability-card slice (FRD v1.56): the eighth new operation for a capability with none. Reads
 // listNegotiationShieldCasesForProperty, which NegotiationShieldService.listCasesForProperty (GET
@@ -68,12 +69,10 @@ export function negotiationShieldCasesFromView(cases: readonly NegotiationShield
     return {
       status: 'ANSWERED', reasonCode: 'NEGOTIATION_SHIELD_NO_CASES',
       blocks: [{
-        type: 'SUMMARY', id: 'negotiation-shield-summary', title: 'No Negotiation Shield reviews yet',
-        body: 'Negotiation Shield reviews a contractor quote, a premium increase, a claim settlement, contractor urgency pressure or a buyer inspection request before you respond. ' + (canStart
-          ? 'None has been started for this home. Start one below; you will enter what you know and review it before it is saved.'
-          : 'None has been started for this home. Ask cannot start one for a view-only member; a contributor or owner can.'),
-        tone: 'DEFAULT', actions: canStart ? [startReviewAction] : [],
-      }, boundary],
+        type: 'SUMMARY', id: 'negotiation-shield-summary', title: 'What would you like to negotiate?',
+        body: canStart ? 'Choose one, enter what you know, and get questions to ask and a draft reply. Nothing is saved until you confirm.' : 'None has been started for this home. Ask cannot start one for a view-only member; a contributor or owner can.',
+        tone: 'DEFAULT', actions: [],
+      }, ...(canStart ? [negotiationScenarioBlock('Reviews you can start')] : []), boundary],
       suggestions: [],
     };
   }

@@ -232,7 +232,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // FRD v1.64 gave INCIDENT_CONTINUATION two page links; Ask no longer links to desktop pages, so it offers starting a claim instead.
   INCIDENT_CONTINUATION: new Set(['claim-file-start']),
   // The row's Review action (opens one case's analysis and draft) and the review's way back to the list; the draft itself is text, not an action.
-  NEGOTIATION_SHIELD_CASES: new Set(['negotiation-shield-review', 'negotiation-shield-back', 'negotiation-shield-start', 'negotiation-shield-analyze', 'negotiation-shield-edit', 'negotiation-shield-attach', 'price-finalization-start-negotiation']),
+  NEGOTIATION_SHIELD_CASES: new Set(['negotiation-shield-choose-scenario', 'negotiation-shield-review', 'negotiation-shield-back', 'negotiation-shield-start', 'negotiation-shield-analyze', 'negotiation-shield-edit', 'negotiation-shield-attach', 'price-finalization-start-negotiation']),
   // The receipt of a started review offers the slice 1 read of that case.
   NEGOTIATION_SHIELD_CASE_START: new Set(['negotiation-shield-review', 'negotiation-shield-analyze', 'negotiation-shield-journey-use-existing', 'negotiation-shield-start-new']),
   // The receipt is the review, whose way back and re-run actions it carries.
@@ -416,7 +416,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // The coverage-conflict state points at the coverage review.
   RISK_MITIGATION_PLAN: new Set(['risk-plan-see-coverage-review']),
   // The upgrade options answer's Manage options rows offer these to a contributor or owner.
-  HOME_UPGRADE_SCENARIOS: new Set(['hvac-decision-start', 'home-upgrade-show-all', 'home-upgrade-decide', 'home-upgrade-compute', 'home-upgrade-rename', 'home-upgrade-archive', 'home-upgrade-restore', 'home-upgrade-delete']),
+  HOME_UPGRADE_SCENARIOS: new Set(['hvac-decision-start', 'home-upgrade-show-all', 'home-upgrade-decide', 'home-upgrade-compute', 'home-upgrade-compute-system', 'home-upgrade-rename', 'home-upgrade-archive', 'home-upgrade-restore', 'home-upgrade-delete']),
   // The buyer negotiation list's rows offer Start negotiating and Record the seller response to a contributor or owner.
   BUYER_NEGOTIATION_READINESS: new Set(['buyer-negotiation-start', 'buyer-negotiation-outcome']),
   HOME_DEADLINE_MONITOR: new Set(['resolve-coverage-conflict']),

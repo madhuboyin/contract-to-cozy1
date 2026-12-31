@@ -277,13 +277,19 @@ test('price check: the answer offers Check a quote to the primary account holder
   assert.deepEqual(servicePriceChecksFromView('PRIMARY_OWNER_ONLY', 'p1').blocks[0].actions, []);
 });
 
-test('price check: the declared action opens a form with the 29 supported services, never a regulated one, and writes nothing', async () => {
+test('price check: the declared action opens a form with the 28 services it lists, never a regulated one, and writes nothing', async () => {
   const result = await start('SERVICE_PRICE_CHECK_RUN', SERVICE_PRICE_CHECK_MESSAGE);
   const [request] = result.captureRequests;
   const byKey = Object.fromEntries(request.inputSchema.fields.map((field) => [field.key, field]));
   const services = byKey.serviceCategory.inputSchema.options.map((option) => option.value);
   const labels = Object.fromEntries(byKey.serviceCategory.inputSchema.options.map((option) => [option.value, option.label]));
-  assert.equal(services.length, 29);
+  assert.equal(services.length, 28);
+  assert.deepEqual(services.filter((value) => /HANDYMAN/.test(value)), ['GENERAL_HANDYMAN'], 'one Handyman, not two');
+  assert.equal(labels.GENERAL_HANDYMAN, 'Handyman');
+  const work = byKey.serviceSubcategory.inputSchema.suggestionsBy;
+  assert.equal(work.field, 'serviceCategory');
+  assert.ok(work.values.WATER_HEATER.includes('Replacement'));
+  assert.ok(Object.keys(work.values).every((value) => services.includes(value)));
   for (const regulated of ['INSURANCE', 'ATTORNEY', 'FINANCE']) assert.ok(!services.includes(regulated), regulated);
   assert.deepEqual([labels.HVAC, labels.WINDOWS_DOORS, labels.LANDSCAPING_DRAINAGE, labels.SECURITY_SAFETY], ['HVAC', 'Windows & doors', 'Landscaping & drainage', 'Security & safety']);
   assert.deepEqual([byKey.serviceCategory.required, byKey.quoteAmount.required, byKey.quoteVendorName.required], [true, true, false]);
@@ -393,14 +399,14 @@ test('price check: the cleaning-quote step is completed the same way, and a step
 
 test('price check: the optional service detail is asked for, shown on the review and sent to the radar; blank is left out', async () => {
   const withDetail = await servicePriceCheckResult('u1', 'p1', ServicePriceCheckInputSchema.parse({ serviceCategory: 'PLUMBING', quoteAmount: 1450, serviceSubcategory: ' Leak fix ' }), null);
-  assert.ok(withDetail.confirmation.fields.some((field) => field.label === 'Service detail' && field.value === 'Leak fix'));
+  assert.ok(withDetail.confirmation.fields.some((field) => field.label === 'Work' && field.value === 'Leak fix'));
   assert.equal(withDetail.captureRequests[0].inputSchema.fields.find((field) => field.key === 'serviceSubcategory').required, false);
   assert.equal(withDetail.captureRequests[0].currentAnswer.serviceSubcategory, 'Leak fix');
   calls.createCheck.length = 0;
   await confirm('SERVICE_PRICE_CHECK_RUN', withDetail.parameters);
   assert.equal(calls.createCheck[0][2].serviceSubcategory, 'Leak fix');
   const blank = await servicePriceCheckResult('u1', 'p1', ServicePriceCheckInputSchema.parse({ serviceCategory: 'PLUMBING', quoteAmount: 1450, serviceSubcategory: '  ' }), null);
-  assert.equal(blank.confirmation.fields.some((field) => field.label === 'Service detail'), false);
+  assert.equal(blank.confirmation.fields.some((field) => field.label === 'Work'), false);
 });
 
 test('price check: a related record can be chosen from the home\'s own records, is shown on the review and sent as the linked entity; a malformed choice is refused', async () => {

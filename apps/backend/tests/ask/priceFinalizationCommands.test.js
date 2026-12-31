@@ -145,6 +145,12 @@ test('a submitted start is reviewed in full and nothing is written yet', async (
     const fields = Object.fromEntries(result.confirmation.fields.map((f) => [f.label, f.value]));
     assert.deepEqual([fields.Vendor, fields['Accepted price'], fields.Warranty, fields.From], ['Acme Roofing', '$11,500', '10 years', 'Negotiation review: Roof quote']);
     assert.match(result.confirmation.description, /does not book work, pay anyone or contact the vendor/);
+    assert.equal(result.confirmation.confirmLabel, 'Save agreed price');
+    const review = async (answer) => (await handler.priceCommandResult('user-1', 'prop-1', { kind: 'START_NS', entityId: 'ns-1', sourceExecutionId: null }, command.parsePriceFormAnswer('START', answer).data)).confirmation;
+    const vendorOnly = await review({ vendorName: 'Acme Roofing' });
+    assert.deepEqual([vendorOnly.title, vendorOnly.confirmLabel], ['Save a draft for Acme Roofing?', 'Save draft']);
+    const lower = await review({ vendorName: 'Acme Roofing', quotePrice: 2450, acceptedPrice: 2200 });
+    assert.equal(lower.fields.find((field) => field.label === 'Below the quote by').value, '$250 (10.2%)');
     assert.equal(created, 0);
   } finally { operations.createPriceFinalizationDraftWithEffects = saved; restoreData(); restoreRole(); }
 });

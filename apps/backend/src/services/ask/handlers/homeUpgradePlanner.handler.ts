@@ -9,7 +9,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { readableCode } from '../askFormatting';
 import { HomeDigitalTwinScenarioService } from '../../homeDigitalTwinScenario.service';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { UPGRADE_COMMAND_ACTION_IDS, UPGRADE_COMMAND_MESSAGES, UPGRADE_SCENARIO_ENTITY_TYPE } from '../support/homeUpgradeCommand';
+import { UPGRADE_COMMAND_ACTION_IDS, UPGRADE_COMMAND_MESSAGES, UPGRADE_ALL_SYSTEMS, UPGRADE_SCENARIO_ENTITY_TYPE, UPGRADE_SYSTEM_ENTITY_TYPE } from '../support/homeUpgradeCommand';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 
 // Home Upgrade Planner (home-digital-twin) capability-card slice (FRD v1.57): the ninth new operation for a capability
@@ -46,6 +46,10 @@ function upgradeImpactDisplay(scenario: UpgradeScenarioView, impactType: string)
   return impact.valueText ?? null;
 }
 
+/** Nothing worked out yet, or worked out from records that have changed since. */
+export const needsEstimate = (scenario: { status: string; staleAt?: Date | string | null }) => scenario.status !== 'COMPUTED' || Boolean(scenario.staleAt);
+/** "Repair" under "Repair Roof" says nothing more. */
+const typeSays = (name: string, type: string) => name.trim().split(/\s+/)[0]?.toLowerCase() !== type.trim().split(/\s+/)[0]?.toLowerCase();
 const hasFigures = (scenario: UpgradeScenarioView) => (['UPFRONT_COST', 'ANNUAL_SAVINGS', 'PAYBACK_PERIOD'] as const).some((type) => upgradeImpactDisplay(scenario, type) != null);
 
 // IW-PRES-016 (FRD v1.89): a system's two to four saved upgrade options as a comparison strip. The only badge is
@@ -58,7 +62,7 @@ export function homeUpgradeComparison(
   rows: readonly UpgradeScenarioView[],
   isActiveRun: (scenario: UpgradeScenarioView) => boolean,
 ): Extract<AskPresentationBlock, { type: 'COMPARISON' }> | null {
-  if (rows.length < 2 || rows.length > 4) return null;
+  if (rows.length < 2 || rows.length > 6) return null;
   // Nothing to compare until at least one has figures; the list below says so once, with the way to work them out.
   if (!rows.some(hasFigures)) return null;
   const amountOf = (scenario: UpgradeScenarioView) => {
@@ -117,7 +121,7 @@ export function homeUpgradeScenariosFromView(
       status: 'ANSWERED', reasonCode: scenarios ? 'HOME_UPGRADE_NO_SCENARIOS' : 'HOME_UPGRADE_NOT_STARTED',
       blocks: [{
         type: 'SUMMARY', id: 'home-upgrade-summary',
-        title: scenarios ? 'No saved upgrade options yet' : 'Home Upgrade Planner is not set up yet',
+        title: scenarios ? 'No saved upgrade options yet' : 'No upgrade options yet',
         body: scenarios
           ? 'The Home Upgrade Planner compares repairing, replacing, upgrading or waiting on a home system. Open it to save an option.'
           : 'The Home Upgrade Planner builds a model of your home\'s systems so you can compare repairing, replacing, upgrading or waiting. Open it to set it up.',
@@ -138,6 +142,16 @@ export function homeUpgradeScenariosFromView(
   const selected = scenarios.filter((row) => row.decisionStatus === 'SELECTED').length;
   const ready = scenarios.filter((row) => row.status === 'COMPUTED' && !row.staleAt).length;
   const outOfDate = scenarios.filter((row) => row.status === 'COMPUTED' && row.staleAt).length;
+  // Options are chosen between, so they are estimated together: one system at a time, or everything when there are many.
+  const waiting = manage.canChange ? ordered.map((group) => ({ ...group, count: group.rows.filter((row) => needsEstimate(row) && !activeRun(row)).length })).filter((group) => group.count > 0) : [];
+  const estimate = (entityId: string, label: string, first: boolean) => ({
+    id: UPGRADE_COMMAND_ACTION_IDS.COMPUTE_SYSTEM, label, message: UPGRADE_COMMAND_MESSAGES.COMPUTE_SYSTEM, operationId: 'HOME_UPGRADE_COMMAND' as const,
+    interactionType: 'START_WORKFLOW' as const, entityType: UPGRADE_SYSTEM_ENTITY_TYPE, entityId, style: first ? 'PRIMARY' as const : 'SECONDARY' as const,
+  });
+  const estimateActions = [
+    ...waiting.slice(0, waiting.length > 3 ? 2 : 3).map((group, index) => estimate(group.key, `Estimate ${group.label} (${group.count})`, index === 0)),
+    ...(waiting.length > 3 ? [estimate(UPGRADE_ALL_SYSTEMS, `Estimate all ${waiting.reduce((sum, group) => sum + group.count, 0)}`, false)] : []),
+  ];
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'home-upgrade-summary',
     title: `${scenarios.length} saved upgrade option${scenarios.length === 1 ? '' : 's'} across ${ordered.length} ${ordered.length === 1 ? 'system' : 'systems'}`,
@@ -145,11 +159,11 @@ export function homeUpgradeScenariosFromView(
       ready
         ? `${ready} with results ready${selected ? `, ${selected} selected` : ''}.`
         : outOfDate ? (selected ? `${selected} selected.` : null)
-        : `None has figures yet${selected ? `; ${selected} selected` : ''}. ${manage.canChange ? 'Open one and choose Calculate to see its cost, yearly savings and payback.' : 'A contributor or owner can calculate them.'}`,
-      outOfDate ? `${outOfDate} ${outOfDate === 1 ? 'has' : 'have'} results that are out of date because the home's records changed; ${manage.canChange ? 'use Recalculate on an option to refresh it' : 'a contributor or owner can recalculate them'}.` : null,
+        : `None has figures yet${selected ? `; ${selected} selected` : ''}. ${manage.canChange ? 'Choose a system to estimate all its options together, then compare them side by side.' : 'A contributor or owner can calculate them.'}`,
+      outOfDate ? `${outOfDate} ${outOfDate === 1 ? 'has' : 'have'} results that are out of date because the home's records changed; ${manage.canChange ? 'update them for current figures' : 'a contributor or owner can recalculate them'}.` : null,
     ].filter(Boolean).join(' '),
     tone: outOfDate ? 'CAUTION' : 'DEFAULT',
-    actions: [],
+    actions: estimateActions,
   }];
   // IW-PRES-016 (FRD v1.89): a system with two to four saved options gets a comparison strip in the page's order.
   // The canonical planner list remains below it for every system because that is where status and management actions live;
@@ -162,11 +176,11 @@ export function homeUpgradeScenariosFromView(
     const cost = upgradeImpactDisplay(scenario, 'UPFRONT_COST');
     const savings = upgradeImpactDisplay(scenario, 'ANNUAL_SAVINGS');
     const payback = upgradeImpactDisplay(scenario, 'PAYBACK_PERIOD');
-    const calculationAction = act(UPGRADE_COMMAND_ACTION_IDS.COMPUTE, scenario.status === 'COMPUTED' && !scenario.staleAt ? 'Recalculate' : 'Calculate', UPGRADE_COMMAND_MESSAGES.COMPUTE,
+    const calculationAction = act(UPGRADE_COMMAND_ACTION_IDS.COMPUTE, scenario.status === 'COMPUTED' && !scenario.staleAt ? 'Update estimate' : scenario.status === 'FAILED' ? 'Try again' : scenario.status === 'COMPUTED' ? 'Update estimate' : 'Estimate', UPGRADE_COMMAND_MESSAGES.COMPUTE,
       scenario.status !== 'COMPUTED' || Boolean(scenario.staleAt) ? 'PRIMARY' : 'SECONDARY');
     return {
       id: scenario.id, title: scenario.name, description: null,
-      meta: [UPGRADE_SCENARIO_TYPE_LABELS[scenario.scenarioType] ?? readableCode(scenario.scenarioType), ...(UPGRADE_DECISION_LABELS[scenario.decisionStatus] ? [UPGRADE_DECISION_LABELS[scenario.decisionStatus]] : []), ...(scenario.isPinned ? ['Pinned'] : [])],
+      meta: [...[UPGRADE_SCENARIO_TYPE_LABELS[scenario.scenarioType] ?? readableCode(scenario.scenarioType)].filter((type) => typeSays(scenario.name, type)), ...(UPGRADE_DECISION_LABELS[scenario.decisionStatus] ? [UPGRADE_DECISION_LABELS[scenario.decisionStatus]] : []), ...(scenario.isPinned ? ['Pinned'] : [])],
       // Three "Not calculated" lines say less than the row's own status and its Calculate button.
       ...(hasFigures(scenario) ? { attributes: [
         { label: 'Upfront cost', value: cost ?? 'Not calculated' },

@@ -20,7 +20,7 @@ import { buildRefinanceLoanEstimateComparisonMarkdown, buildRefinanceLoanEstimat
 import { buildRefinanceScenarioMarkdown } from '../../../refinanceRadar/refinanceScenarioMarkdown';
 import { prisma } from '../../../lib/prisma';
 import { BreakEvenService, type BreakEvenDTO } from '../../breakEven.service';
-import { humanDate, money } from '../askFormatting';
+import { aboutMoney, humanDate, money } from '../askFormatting';
 import { BREAK_EVEN_WHAT_IF_LABELS, parseBreakEvenWhatIf, type BreakEvenWhatIf } from '../support/breakEvenWhatIf';
 import { missingCostNames } from '../support/missingCosts';
 import { askContextFingerprint, durableFreeTextClarification, ensurePropertyAccess } from '../askHandlerSupport';
@@ -607,8 +607,8 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   const body = missing
     ? `Only ${money(current.annualExpensesNow)} a year in costs is on file. Not counted yet: ${missing}. On what is recorded, ${gained} ${principal > 0 ? 'are' : 'is'} ahead of costs, but the missing ones could change that. Add them for an answer you can rely on.`
     : breakEven.status === 'NOT_REACHED'
-    ? `Over ${years} years, projected ownership costs of ${money(rollup.cumulativeExpensesAtHorizon)} stay ahead of projected ${gained} of ${money(rollup.cumulativeAppreciationAtHorizon)}, a net of ${money(rollup.netAtHorizon)}.`
-    : `${breakEven.status === 'ALREADY_BREAKEVEN' ? `${gained[0].toUpperCase()}${gained.slice(1)} ${principal > 0 ? 'stay' : 'stays'} ahead of ownership costs from the first year.` : `${gained[0].toUpperCase()}${gained.slice(1)} ${principal > 0 ? 'catch' : 'catches'} up with ownership costs.`} Over ${years} years the net is ${money(rollup.netAtHorizon)}.`;
+    ? `Over ${years} years, projected ownership costs of ${aboutMoney(rollup.cumulativeExpensesAtHorizon)} stay ahead of projected ${gained} of ${aboutMoney(rollup.cumulativeAppreciationAtHorizon)}, a net of ${aboutMoney(rollup.netAtHorizon)}.`
+    : `${breakEven.status === 'ALREADY_BREAKEVEN' ? `${gained[0].toUpperCase()}${gained.slice(1)} ${principal > 0 ? 'stay' : 'stays'} ahead of ownership costs from the first year.` : `${gained[0].toUpperCase()}${gained.slice(1)} ${principal > 0 ? 'catch' : 'catches'} up with ownership costs.`} Over ${years} years the net is ${aboutMoney(rollup.netAtHorizon)}.`;
   // The service's own disclosures, e.g. the labeled $350,000 fallback it uses when no purchase price is recorded.
   const notes = dto.meta.notes.filter((note) => note.trim());
   const limited = Boolean(missing) || notes.length > 0 || dto.meta.confidence === 'LOW';

@@ -52,6 +52,12 @@ test('every empty state links nowhere, invites no page, and offers only a typed 
     assert.ok(['ANSWERED', 'READY_WITH_LIMITATIONS'].includes(result.status), `${name}: ${result.status}`);
     assert.doesNotMatch(JSON.stringify(result.blocks), NO_LINK_OUT, `${name}: no link out of Ask`);
     assert.doesNotMatch(JSON.stringify(result.blocks), INVITES_A_PAGE, `${name}: no "open it" invitation`);
+    // Negotiation Shield offers its choices as a list under the heading instead of one button.
+    if (name === 'Negotiation Shield (contributor)') {
+      const choices = result.blocks.find((block) => block.type === 'GROUPED_LIST').sections[0].items.flatMap((item) => item.actions);
+      assert.ok(choices.length === 4 && choices.every((action) => action.operationId === 'NEGOTIATION_SHIELD_CASE_START'));
+      continue;
+    }
     assert.deepEqual((result.blocks[0].actions ?? []).map((action) => action.operationId), EXPECTED_ACTION_OPERATIONS[name] ?? [], `${name}: actions`);
     for (const action of result.blocks[0].actions ?? []) assert.equal(action.interactionType, 'START_WORKFLOW', `${name}: a command, not a link`);
     for (const block of result.blocks) AskPresentationBlockSchema.parse(block);

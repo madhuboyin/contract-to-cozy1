@@ -98,7 +98,14 @@ test('more reviews than the limit are disclosed; no reviews is not an all-clear'
   assert.deepEqual(result.blocks.find((block) => block.id === 'negotiation-shield-cases').collection, { sourceTotal: NEGOTIATION_SHIELD_ASK_LIMIT + 2, fetchedCount: NEGOTIATION_SHIELD_ASK_LIMIT + 2, deliveredCount: NEGOTIATION_SHIELD_ASK_LIMIT, nextPageAvailable: false, deliveryTruncated: true });
   const none = negotiationShieldCasesFromView([], 'p1');
   assert.equal(none.reasonCode, 'NEGOTIATION_SHIELD_NO_CASES');
-  assert.equal(none.blocks[0].title, 'No Negotiation Shield reviews yet');
+  assert.equal(none.blocks[0].title, 'What would you like to negotiate?');
+  assert.equal(none.blocks.some((block) => block.type === 'GROUPED_LIST'), false, 'a reader is not shown what they cannot start');
+  // Someone who can start one goes straight to the choices, and they reach the answer.
+  const open = negotiationShieldCasesFromView([], 'p1', true);
+  const { result: kept } = validateAskAnswerTrust({ question: 'Show my negotiation shield cases', operationId: 'NEGOTIATION_SHIELD_CASES', propertyId: 'p1',
+    result: { ...open, parameters: { answerTrustEvidence: { schemaVersion: '1.0', sources: [{ sourceId: 'negotiation-shield.cases', operationId: 'NEGOTIATION_SHIELD_CASES', status: 'COMPLETE', scope: 'FULL', freshness: 'CURRENT', observedAt: '2026-09-23T00:00:00.000Z' }] } } } });
+  const choices = kept.blocks.find((block) => block.id === 'negotiation-shield-scenarios').sections[0].items;
+  assert.ok(choices.length === 4 && choices.every((item) => item.actions.length === 1));
   assert.equal(none.blocks.at(-1).title, 'Preparation help, not legal or insurance advice');
 });
 

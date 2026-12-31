@@ -1,11 +1,19 @@
 import type { DecodedAnswer } from './decode';
 import type { Turn } from './useConversation';
 
-// A filter or an order chosen on a list answers in place: the answer holding the list is replaced, and nothing is added below it.
+// A filter or an order chosen on a list, or another number of years for a projection, answers in place: the answer holding the list is replaced, and nothing is added below it.
 
-/** The lists in an answer that carry filters, each with what its filters ask. */
-const filtered = (answer: DecodedAnswer) => answer.blocks.flatMap(b =>
-  ((b.type === 'GROUPED_LIST' || b.type === 'PRIORITY_LIST') && b.filters?.length ? [{ key: `${b.type}:${b.id}`, asks: b.filters.map(f => f.message) }] : []));
+/** The same answer over another number of years. */
+const YEARS = /^(rerun-break-even|sell-hold-rent-horizon)-\d+$/;
+const periods = (answer: DecodedAnswer) => answer.blocks.flatMap(b => ('actions' in b && Array.isArray(b.actions) ? b.actions : []).flatMap(a => {
+  const kind = YEARS.exec(a.id)?.[1];
+  return kind && a.message ? [{ key: kind, asks: [a.message] }] : [];
+}));
+/** A button that shows this answer over another period, so it changes in place. */
+export const changesPeriod = (answer: DecodedAnswer, message: string) => periods(answer).some(p => p.asks.includes(message));
+
+const filtered = (answer: DecodedAnswer) => [...periods(answer), ...answer.blocks.flatMap(b =>
+  ((b.type === 'GROUPED_LIST' || b.type === 'PRIORITY_LIST') && b.filters?.length ? [{ key: `${b.type}:${b.id}`, asks: b.filters.map(f => f.message) }] : []))];
 
 /** Whether `after` is `before`'s list seen another way. An answer without that list, or without its filters, would leave no way back, so it is shown on its own. */
 export const sameList = (before: DecodedAnswer, after: DecodedAnswer) => {

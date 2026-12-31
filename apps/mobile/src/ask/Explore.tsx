@@ -14,7 +14,7 @@ import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, useTheme } from '../ui/theme';
 import type { AskRequest } from './decode';
-import { countOf, partsOf, plainGroups, ideaIcon } from './plainIdeas';
+import { countOf, partsOf, plainGroups, ideaIcon, saysOf } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
 import { GROUP_ICONS, ideaRequest, RECORD_TITLE, recordGroup, searchable, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
@@ -117,7 +117,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
     <Group title={title}>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
       const note = idea.note && /nothing is saved until you confirm/i.test(idea.note) ? undefined : idea.note;
-      return <Row key={idea.id} icon={ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} detail={note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
+      return <Row key={idea.id} icon={ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} detail={note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts) ?? saysOf(idea.id)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
     })}</Group>
   );
   const unread = home.isPending

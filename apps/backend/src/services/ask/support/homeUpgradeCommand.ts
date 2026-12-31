@@ -7,18 +7,23 @@
 import { z } from 'zod';
 
 export const UPGRADE_SCENARIO_ENTITY_TYPE = 'HOME_UPGRADE_SCENARIO';
+/** One home system's options, or all of them, estimated together. The id is the component's, `WHOLE_HOME`, or `ALL`. */
+export const UPGRADE_SYSTEM_ENTITY_TYPE = 'HOME_UPGRADE_SYSTEM';
+export const UPGRADE_WHOLE_HOME = 'WHOLE_HOME';
+export const UPGRADE_ALL_SYSTEMS = 'ALL';
 export const UPGRADE_COMMAND_MESSAGES = {
   DECIDE: 'Record my decision on this upgrade option.',
   RENAME: 'Rename this upgrade option.',
   ARCHIVE: 'Archive this upgrade option.',
   RESTORE: 'Restore this upgrade option.',
   COMPUTE: 'Recalculate this upgrade option.',
+  COMPUTE_SYSTEM: 'Calculate these upgrade options.',
   DELETE: 'Delete this archived upgrade option.',
 } as const;
 export type UpgradeCommandKind = keyof typeof UPGRADE_COMMAND_MESSAGES;
 export const UPGRADE_COMMAND_ACTION_IDS = {
   DECIDE: 'home-upgrade-decide', RENAME: 'home-upgrade-rename', ARCHIVE: 'home-upgrade-archive', RESTORE: 'home-upgrade-restore',
-  COMPUTE: 'home-upgrade-compute', DELETE: 'home-upgrade-delete',
+  COMPUTE: 'home-upgrade-compute', COMPUTE_SYSTEM: 'home-upgrade-compute-system', DELETE: 'home-upgrade-delete',
 } as const;
 export const upgradeCommandKindFromMessage = (message: string): UpgradeCommandKind | null =>
   ((Object.entries(UPGRADE_COMMAND_MESSAGES) as Array<[UpgradeCommandKind, string]>).find(([, value]) => value === message)?.[0]) ?? null;

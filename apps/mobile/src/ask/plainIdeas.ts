@@ -62,6 +62,7 @@ const ICONS: Record<string, IconName> = {
   'protect-changes': 'history', 'tool-home-event-radar': 'alert', 'tool-neighborhood-change-radar': 'home', 'tool-environment-report': 'leaf', 'tool-guidance-overview': 'check',
   'protect-community-events': 'calendar', 'protect-community-alerts': 'bell', 'protect-community-trash': 'trash',
   'save-costs': 'chart', 'save-expenses': 'receipt', 'save-opportunities': 'search', 'tool-mortgage-refinance-radar': 'compare', 'tool-property-tax': 'document',
+  'tool-service-price-radar': 'search', 'tool-negotiation-shield': 'chat', 'tool-price-finalization': 'check', 'tool-home-digital-twin': 'compare', 'tool-do-nothing-simulator': 'wrench', 'tool-break-even': 'chart', 'tool-sell-hold-rent': 'home',
 };
 export const ideaIcon = (id: string, label: string, fallback: IconName): IconName => ICONS[id] ?? iconFor(label, fallback);
 
@@ -122,6 +123,11 @@ const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[
     { title: 'Your home’s costs', ids: ['save-costs', 'save-expenses', 'save-opportunities'] },
     { title: 'Bigger decisions', ids: ['tool-mortgage-refinance-radar', 'tool-property-tax'] },
   ],
+  DECIDE: [
+    { title: 'Quotes and contractors', ids: ['tool-service-price-radar', 'tool-negotiation-shield', 'tool-price-finalization'] },
+    { title: 'Repairs and improvements', ids: ['tool-home-digital-twin', 'tool-do-nothing-simulator'] },
+    { title: 'Long-term decisions', ids: ['tool-break-even', 'tool-sell-hold-rent'] },
+  ],
 };
 export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea[] }> {
   const parts = PARTS[group.id];
@@ -130,6 +136,13 @@ export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea
   const rest = group.prompts.filter(idea => !parts.some(p => p.ids.includes(idea.id)));
   return [...placed, ...(rest.length ? [{ title: placed.length ? 'More' : undefined, prompts: rest }] : [])];
 }
+
+/** What tells apart ideas that could all be about the same quote or home. */
+const SAYS: Record<string, string> = {
+  'tool-service-price-radar': 'Against typical local prices', 'tool-negotiation-shield': 'Questions to ask and a draft reply', 'tool-price-finalization': 'Prices and terms you accepted',
+  'tool-do-nothing-simulator': 'The cost of waiting', 'tool-break-even': 'What it costs against what it gains', 'tool-sell-hold-rent': 'All three, side by side',
+};
+export const saysOf = (id: string): string | undefined => SAYS[id];
 
 /** How many the home's own list holds. Nothing is said when it isn't known. */
 export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): string | undefined {
@@ -144,6 +157,7 @@ export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): 
   if (id === 'protect-warranties' && counts.warranties !== undefined) return said(counts.warranties, 'warranty', 'warranties');
   if (id === 'protect-insurance-policies' && counts.policies !== undefined) return said(counts.policies, 'policy', 'policies');
   if (id === 'tool-claims' && counts.claims !== undefined) return counts.claims ? `${counts.claims} open` : 'None open';
+  if (id === 'tool-home-digital-twin' && counts.upgradeOptions !== undefined) return said(counts.upgradeOptions, 'option', 'options');
   if (id === 'understand-material-specs') return said(counts.materials, 'recorded', 'recorded');
   return undefined;
 }

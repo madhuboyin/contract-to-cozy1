@@ -140,10 +140,10 @@ test('a chosen scenario opens its form with the scenario recorded for the captur
     assert.deepEqual(result.parameters.negotiationStartLaunch, { scenarioType: 'INSURANCE_PREMIUM_INCREASE', sourceExecutionId: null });
     const [capture] = result.captureRequests;
     assert.equal(capture.captureKey, start.NEGOTIATION_SHIELD_START_CAPTURE_KEY);
-    assert.deepEqual(capture.inputSchema.fields.map((field) => field.key), ['title', 'insurerName', 'priorPremium', 'newPremium', 'renewalDate', 'reasonProvided', 'notes']);
+    assert.deepEqual(capture.inputSchema.fields.map((field) => field.key), ['insurerName', 'priorPremium', 'newPremium', 'renewalDate', 'reasonProvided', 'notes', 'title']);
     assert.equal(capture.currentAnswer.title, 'Insurance premium increase');
     assert.equal(capture.inputSchema.fields.find((field) => field.key === 'renewalDate').inputSchema.allowFuture, true);
-    assert.equal(capture.inputSchema.fields.find((field) => field.key === 'newPremium').inputSchema.type, 'NUMBER');
+    assert.equal(capture.inputSchema.fields.find((field) => field.key === 'newPremium').inputSchema.type, 'DECIMAL');
   } finally { restore(); }
 });
 
@@ -432,4 +432,12 @@ test('the page\'s own create is unchanged: no key is stored, and the HTTP body c
     const parsed = createNegotiationShieldCaseBodySchema.parse({ scenarioType: 'CONTRACTOR_QUOTE_REVIEW', title: 'T', sourceType: 'MANUAL', idempotencyKey: 'injected' });
     assert.equal('idempotencyKey' in parsed, false, 'the validator drops it');
   } finally { env.restore(); }
+});
+
+test('the review of a renewal or a settlement says how far apart the two amounts are', () => {
+  const { negotiationGap } = require('../../src/services/ask/handlers/negotiationShieldStart.handler.ts');
+  assert.deepEqual(negotiationGap('INSURANCE_PREMIUM_INCREASE', { priorPremium: 1800, newPremium: 2100 }), [{ label: 'Increase', value: '$300 (16.7%)' }]);
+  assert.deepEqual(negotiationGap('INSURANCE_CLAIM_SETTLEMENT', { settlementAmount: 4000, estimateAmount: 6500 }), [{ label: 'Offer is short by', value: '$2,500' }]);
+  assert.deepEqual(negotiationGap('INSURANCE_PREMIUM_INCREASE', { newPremium: 2100 }), []);
+  assert.deepEqual(negotiationGap('CONTRACTOR_QUOTE_REVIEW', { quoteAmount: 2100 }), []);
 });

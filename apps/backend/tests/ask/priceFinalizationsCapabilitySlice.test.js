@@ -66,13 +66,13 @@ test('a household member who is not the primary owner is told so, not shown an e
   const result = await invoke();
   assert.equal(result.status, 'BLOCKED');
   assert.equal(result.reasonCode, 'PRICE_FINALIZATION_PRIMARY_OWNER_ONLY');
-  assert.equal(result.blocks[0].title, 'Only the home\'s primary owner can see price finalizations');
+  assert.equal(result.blocks[0].title, 'Only the home\'s primary owner can see agreed prices');
 });
 
 test('records are grouped by status with vendor, service, accepted and quoted price and the agreed terms; notes stay out', async () => {
   const result = await invoke();
   const [summary, list] = result.blocks;
-  assert.equal(summary.title, '3 price finalizations recorded');
+  assert.equal(summary.title, '3 price records');
   assert.equal(summary.body, '1 finalized and 1 still a draft.');
   // The only action is the in-Ask start (FRD v1.311); no action navigates to a desktop Price Finalization page.
   assert.deepEqual(summary.actions.map((action) => [action.id, action.operationId, Boolean(action.href)]), [['price-finalization-start-manual', 'PRICE_FINALIZATION_COMMAND', false]]);
@@ -98,7 +98,7 @@ test('a full page of 20 is disclosed; nothing recorded is not an all-clear', () 
   assert.equal(full.blocks.find((block) => block.id === 'price-finalization-limit').title, 'Showing the 20 most recent');
   const none = priceFinalizationsFromView([], 'p1');
   assert.equal(none.reasonCode, 'PRICE_FINALIZATIONS_EMPTY');
-  assert.equal(none.blocks[0].title, 'No price finalizations yet');
+  assert.equal(none.blocks[0].title, 'No agreed prices yet');
   assert.deepEqual(none.blocks[0].actions, [], 'the empty state links nowhere and a reader without write access is offered nothing');
   assert.match(none.blocks[0].body, /A contributor or owner can record one/);
   assert.equal(JSON.stringify(none).includes('Open it to save one'), false);

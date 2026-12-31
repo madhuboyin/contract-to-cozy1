@@ -164,18 +164,45 @@ test('the unified upgrade planner gives a contributor row actions, archived rows
   assert.equal(items['s-1'].entityType, command.UPGRADE_SCENARIO_ENTITY_TYPE);
   assert.equal(items['s-1'].attributes, undefined, 'an option with no figures does not list three "Not calculated" lines');
   const draft = view({ status: 'DRAFT' });
-  assert.match(homeUpgradeScenariosFromView([draft], 'prop-1', new Date(), { canChange: true, archived: [] }).blocks[0].body, /choose Calculate/);
-  assert.doesNotMatch(homeUpgradeScenariosFromView([draft], 'prop-1').blocks[0].body, /choose Calculate/, 'a viewer is not told to press what they do not have');
+  assert.match(homeUpgradeScenariosFromView([draft], 'prop-1', new Date(), { canChange: true, archived: [] }).blocks[0].body, /Choose a system/);
+  assert.doesNotMatch(homeUpgradeScenariosFromView([draft], 'prop-1').blocks[0].body, /Choose a system/, 'a viewer is not told to press what they do not have');
   assert.deepEqual(items['s-2'].actions.map((a) => a.id), ['home-upgrade-restore', 'home-upgrade-delete']);
   const viewer = homeUpgradeScenariosFromView([view()], 'prop-1');
   assert.equal(viewer.blocks.find((b) => b.id === 'home-upgrade-options').sections[0].items[0].actions.length, 0);
   const stale = homeUpgradeScenariosFromView([view({ staleAt: new Date() })], 'prop-1', new Date(), { canChange: true, archived: [] });
   assert.doesNotMatch(stale.blocks[0].body, /None has figures/);
-  assert.match(stale.blocks[0].body, /use Recalculate on an option to refresh it/);
+  assert.match(stale.blocks[0].body, /update them for current figures/);
   const applicable = (id, operationId) => isAskActionApplicable({
     action: { id, label: 'x', interactionType: 'START_WORKFLOW', message: 'm', operationId, style: 'PRIMARY' },
     operationId, propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true,
   });
   for (const id of Object.values(command.UPGRADE_COMMAND_ACTION_IDS)) assert.equal(applicable(id, 'HOME_UPGRADE_SCENARIOS'), true, id);
   assert.equal(applicable('home-upgrade-back', OP), true);
+});
+
+test('a system\'s options are estimated together: offered from the summary, reviewed once, queued for each, and refused when they changed', async () => {
+  const rows = [view({ id: 's-1', status: 'DRAFT' }), view({ id: 's-2', name: 'Repair HVAC', status: 'COMPUTED', staleAt: new Date() }), view({ id: 's-3', name: 'Current one' })];
+  const [summary] = homeUpgradeScenariosFromView(rows, 'prop-1', new Date(), { canChange: true, archived: [] }).blocks;
+  assert.deepEqual(summary.actions.map((a) => [a.id, a.label, a.entityType, a.entityId]), [['home-upgrade-compute-system', 'Estimate HVAC (2)', command.UPGRADE_SYSTEM_ENTITY_TYPE, 'c-1']]);
+  assert.ok(isAskActionApplicable({ operationId: 'HOME_UPGRADE_SCENARIOS', action: summary.actions[0], propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true }));
+  const many = Array.from({ length: 5 }, (_, i) => view({ id: `m-${i}`, componentId: `c-${i}`, status: 'DRAFT' }));
+  const actions = homeUpgradeScenariosFromView(many, 'prop-1', new Date(), { canChange: true, archived: [] }).blocks[0].actions;
+  assert.deepEqual([actions.length, actions[2].entityId, actions[2].label], [3, command.UPGRADE_ALL_SYSTEMS, 'Estimate all 5']);
+
+  const waiting = [{ ...SCENARIO, status: 'DRAFT' }, { ...SCENARIO, id: 's-2', name: 'Repair HVAC', status: 'DRAFT' }];
+  const savedScenario = prisma.homeTwinScenario; const savedRuns = prisma.homeTwinComputationRun; const wheres = [];
+  prisma.homeTwinScenario = { findMany: async (args) => { wheres.push(args.where); return waiting; } };
+  prisma.homeTwinComputationRun = { count: async () => 0 };
+  const restoreRole = withRole('CONTRIBUTOR'); const w = installWrites();
+  try {
+    const review = await invoke(M.COMPUTE_SYSTEM, launchFor('c-1', { entityType: command.UPGRADE_SYSTEM_ENTITY_TYPE }));
+    assert.equal(review.status, 'NEEDS_CONFIRMATION');
+    assert.equal(review.confirmation.confirmLabel, 'Estimate all 2');
+    assert.deepEqual([wheres[0].componentId, wheres[0].digitalTwin.propertyId, wheres[0].isArchived], ['c-1', 'prop-1', false]);
+    assert.equal((await invoke(M.COMPUTE_SYSTEM, launchFor('c-1'))).reasonCode, 'ASK_HOME_UPGRADE_COMMAND_NOT_DIRECTLY_ROUTABLE');
+    const done = await confirmCapabilityInvoke(OP, ctx(review.parameters));
+    assert.deepEqual(w.calls, [['compute', 'prop-1', 'tw-1', 's-1'], ['compute', 'prop-1', 'tw-1', 's-2']]);
+    assert.equal(done.result.blocks[0].title, 'Estimates finished');
+    await assert.rejects(() => confirmCapabilityInvoke(OP, ctx({ ...review.parameters, homeUpgradeContextVersion: 'old' })), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');
+  } finally { w.restore(); restoreRole(); prisma.homeTwinScenario = savedScenario; prisma.homeTwinComputationRun = savedRuns; }
 });

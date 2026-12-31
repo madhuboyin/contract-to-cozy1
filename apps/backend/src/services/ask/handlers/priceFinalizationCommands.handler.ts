@@ -89,6 +89,12 @@ const recordVersion = (record: PriceRecord) => priceCommandContextVersion([recor
 
 const SOURCE_LABELS: Record<string, string> = { MANUAL: 'Entered by hand', NEGOTIATION_SHIELD: 'A negotiation review', QUOTE_COMPARISON: 'A quote comparison', SERVICE_PRICE_RADAR: 'A price check' };
 
+/** What the talk was worth: the agreed price against the quote. */
+export function priceDifference(quoted: number | null, agreed: number | null): Array<{ label: string; value: string }> {
+  if (!quoted || agreed === null || quoted === agreed) return [];
+  return [{ label: agreed < quoted ? 'Below the quote by' : 'Above the quote by', value: `${money(Math.abs(quoted - agreed))} (${(Math.abs(quoted - agreed) / quoted * 100).toFixed(1)}%)` }];
+}
+
 function formCapture(kind: PriceFormKind, contextVersion: string, entered?: Record<string, unknown>, vendor?: string | null): AskCaptureRequest {
   const base = { classification: 'WORKFLOW_INPUT' as const, state: 'UNKNOWN' as const, allowNotSure: false, sensitivity: 'FINANCIAL' as const, saves: 'AFTER_REVIEW' as const, confirmationText: null, expectedContextVersion: contextVersion };
   const clean = (value?: Record<string, unknown>) => Object.fromEntries(Object.entries(value ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''));
@@ -96,7 +102,7 @@ function formCapture(kind: PriceFormKind, contextVersion: string, entered?: Reco
     return { ...base, requirementId: 'price-finalization-finalize-inputs', captureKey: PRICE_FORM_CAPTURE_KEYS.FINALIZE, title: 'Finalize the accepted price',
       question: `What price did you accept${vendor ? ` from ${vendor}` : ''}?`,
       helpText: 'Finalizing records the price and terms you accepted. It does not book work, pay anyone or contact the vendor. You will review it before it is saved.',
-      inputSchema: { type: 'GROUP', fields: [{ key: 'acceptedPrice', label: 'Accepted price ($)', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 100_000_000 } }] } as unknown as AskCaptureRequest['inputSchema'],
+      inputSchema: { type: 'GROUP', fields: [{ key: 'acceptedPrice', label: 'Accepted price ($)', required: true, inputSchema: { type: 'DECIMAL', min: 0.01, max: 100_000_000, unit: 'USD' } }] } as unknown as AskCaptureRequest['inputSchema'],
       currentAnswer: clean(entered), destinationLabel: 'Records the accepted price after confirmation' };
   }
   const text = (key: string, label: string, max: number, required = false) => ({ key, label, required, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: max } });
@@ -108,8 +114,8 @@ function formCapture(kind: PriceFormKind, contextVersion: string, entered?: Reco
     helpText: 'Enter what you agreed. Only a vendor is needed to start; an accepted price is needed to finalize. Nothing is saved until you confirm.',
     inputSchema: { type: 'GROUP', fields: [
       text('vendorName', 'Vendor', 160, isStart),
-      { key: 'quotePrice', label: 'Quoted price ($)', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000 } },
-      { key: 'acceptedPrice', label: 'Accepted price ($)', required: false, inputSchema: { type: 'NUMBER', min: 0.01, max: 100_000_000 } },
+      { key: 'quotePrice', label: 'Quoted price ($)', required: false, inputSchema: { type: 'DECIMAL', min: 0, max: 100_000_000, unit: 'USD' } },
+      { key: 'acceptedPrice', label: 'Accepted price ($)', required: false, inputSchema: { type: 'DECIMAL', min: 0.01, max: 100_000_000, unit: 'USD' } },
       { key: 'scopeSummary', label: 'Scope of work', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
       { key: 'paymentTerms', label: 'Payment terms', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
       { key: 'warrantyTerms', label: 'Warranty', required: false, inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
@@ -188,12 +194,12 @@ export async function priceCommandResult(userId: string, propertyId: string, lau
       parameters: { priceStart: input, priceCommand: { kind, entityId: launch.entityId }, priceCommandContextVersion: contextVersion, ...base },
       blocks: [{ type: 'SUMMARY', id: 'price-start-review', title: 'Review this price record', body: 'You entered these details. Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
       confirmation: {
-        confirmationId: `price-start-${sha(`${propertyId}:${sourceKey}:${input.vendorName}:${input.acceptedPrice}`).slice(0, 12)}-1`, version: 1, title: `Record ${input.vendorName}'s price?`,
-        description: 'This opens a draft price record in the shared home record. It does not book work, pay anyone or contact the vendor; finalizing is a separate step.',
-        fields: [{ label: 'Vendor', value: input.vendorName ?? '' }, ...row('Quoted price', dollars(input.quotePrice)), ...row('Accepted price', dollars(input.acceptedPrice)),
+        confirmationId: `price-start-${sha(`${propertyId}:${sourceKey}:${input.vendorName}:${input.acceptedPrice}`).slice(0, 12)}-1`, version: 1, title: input.acceptedPrice !== null ? `Save the price you agreed with ${input.vendorName}?` : `Save a draft for ${input.vendorName}?`,
+        description: `This saves a draft${input.acceptedPrice === null ? '; you can add the price you agree later' : ' you can finalize when you’re ready'}. It does not book work, pay anyone or contact the vendor.`,
+        fields: [{ label: 'Vendor', value: input.vendorName ?? '' }, ...row('Quoted price', dollars(input.quotePrice)), ...row('Accepted price', dollars(input.acceptedPrice)), ...priceDifference(input.quotePrice, input.acceptedPrice),
           ...row('Scope', input.scopeSummary), ...row('Payment', input.paymentTerms), ...row('Warranty', input.warrantyTerms), ...row('Timeline', input.timelineTerms), ...row('Notes', input.notes),
           ...(sourceTitle ? [{ label: 'From', value: kind === 'START_NS' ? `Negotiation review: ${sourceTitle}` : sourceTitle }] : [])],
-        editableFields: [], confirmLabel: 'Record price', consentText: 'I authorize adding this price record to the shared home record.', expiresAt: expiresAt.toISOString(),
+        editableFields: [], confirmLabel: input.acceptedPrice !== null ? 'Save agreed price' : 'Save draft', consentText: 'I authorize adding this price record to the shared home record.', expiresAt: expiresAt.toISOString(),
       },
       captureRequests: [formCapture('START', contextVersion, input as unknown as Record<string, unknown>)], suggestions: [],
     };
@@ -210,7 +216,7 @@ export async function priceCommandResult(userId: string, propertyId: string, lau
     capture?: AskCaptureRequest, tone: 'DEFAULT' | 'CAUTION' = 'DEFAULT'): AskOperationResult => ({
     status: 'NEEDS_CONFIRMATION', reasonCode: 'PRICE_COMMAND_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { priceCommand: { kind, entityId: record.id }, priceCommandContextVersion: contextVersion, ...parameters, ...base },
-    blocks: [{ type: 'SUMMARY', id: 'price-command-review', title, body: description, tone, actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'price-command-review', title, body: 'Nothing is saved until you confirm.', tone, actions: [] }],
     confirmation: {
       confirmationId: `price-command-${sha(`${propertyId}:${kind}:${record.id}:${JSON.stringify(parameters)}`).slice(0, 12)}-1`, version: 1, title, description, fields,
       editableFields: [], confirmLabel, consentText: 'I authorize this change to the shared price record.', expiresAt: expiresAt.toISOString(),
@@ -254,7 +260,7 @@ export async function priceCommandResult(userId: string, propertyId: string, lau
   return confirmationBase(`Finalize ${money(acceptedPrice)}${record.vendorName ? ` with ${record.vendorName}` : ''}?`,
     `This records the accepted price and terms as final. It does not book work, pay anyone or contact the vendor.${crossTool ? ' The proposal you selected in the quote comparison is marked accepted and the others are marked rejected.' : ''}`,
     'Finalize price',
-    [...row('Vendor', record.vendorName), { label: 'Accepted price', value: money(acceptedPrice) }, ...row('Quoted price', dollars(record.quotePrice)),
+    [...row('Vendor', record.vendorName), { label: 'Accepted price', value: money(acceptedPrice) }, ...row('Quoted price', dollars(record.quotePrice)), ...priceDifference(record.quotePrice, acceptedPrice),
       ...row('Scope', record.scopeSummary), ...row('Payment', record.paymentTerms), ...row('Warranty', record.warrantyTerms), ...row('Timeline', record.timelineTerms), { label: 'Source', value: source }],
     { priceFinalize: { acceptedPrice } }, formCapture('FINALIZE', contextVersion, { acceptedPrice }, record.vendorName), crossTool ? 'CAUTION' : 'DEFAULT');
 }

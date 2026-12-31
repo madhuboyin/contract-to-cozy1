@@ -88,10 +88,36 @@ const existingReviewOffer = (existing: { id: string; title: string }, guidanceSt
 
 // ── Scenario choice ───────────────────────────────────────────────────────────────────────────────────────────
 
+export function negotiationScenarioBlock(title: string) {
+  const { blocks } = scenarioChoice();
+  return { ...blocks[0], title } as (typeof blocks)[number];
+}
+/** What the two amounts say together: the number the conversation is about. */
+export function negotiationGap(scenario: NegotiationStartScenario, data: Record<string, unknown>): Array<{ label: string; value: string }> {
+  const amount = (key: string) => (typeof data[key] === 'number' ? data[key] as number : null);
+  const [before, after] = scenario === 'INSURANCE_PREMIUM_INCREASE' ? [amount('priorPremium'), amount('newPremium')]
+    : scenario === 'INSURANCE_CLAIM_SETTLEMENT' ? [amount('settlementAmount'), amount('estimateAmount')] : [null, null];
+  if (before === null || after === null || before <= 0 || before === after) return [];
+  const gap = `${money(Math.abs(after - before))}${scenario === 'INSURANCE_PREMIUM_INCREASE' ? ` (${(Math.abs(after - before) / before * 100).toFixed(1)}%)` : ''}`;
+  if (scenario === 'INSURANCE_PREMIUM_INCREASE') return [{ label: after > before ? 'Increase' : 'Decrease', value: gap }];
+  return [{ label: after > before ? 'Offer is short by' : 'Offer is above your estimate by', value: gap }];
+}
+/** The one policy that could be renewing, so its insurer and price needn't be typed again. With two, nothing says which. */
+async function renewalPrefill(propertyId: string): Promise<Pick<NegotiationStartInput, 'title' | 'structuredData'> | undefined> {
+  try {
+    const policies = await prisma.insurancePolicy.findMany({
+      where: { propertyId, OR: [{ expiryDate: null }, { expiryDate: { gte: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000) } }] },
+      select: { carrierName: true, premiumAmount: true }, take: 2,
+    });
+    if (policies.length !== 1) return undefined;
+    const premium = Number(policies[0].premiumAmount ?? 0);
+    return { title: NEGOTIATION_START_SCENARIO_SPECS.INSURANCE_PREMIUM_INCREASE.label, structuredData: { insurerName: policies[0].carrierName.slice(0, 120), ...(premium > 0 ? { priorPremium: premium } : {}) } as NegotiationStartInput['structuredData'] };
+  } catch { return undefined; }
+}
 function scenarioChoice(): AskOperationResult {
   const items = NEGOTIATION_START_SCENARIOS.map((scenario) => ({
     id: scenario, title: NEGOTIATION_START_SCENARIO_SPECS[scenario].label, description: NEGOTIATION_START_SCENARIO_SPECS[scenario].summary,
-    meta: [], status: null, href: null, entityType: NEGOTIATION_SHIELD_SCENARIO_ENTITY,
+    meta: [], status: null, entityType: NEGOTIATION_SHIELD_SCENARIO_ENTITY,
     actions: [{ id: NEGOTIATION_SHIELD_SCENARIO_ACTION_ID, label: 'Start', message: scenarioStartMessage(scenario), operationId: 'NEGOTIATION_SHIELD_CASE_START' as const, interactionType: 'CONVERSATION_CONTINUE' as const, style: 'PRIMARY' as const }],
   }));
   return {
@@ -117,7 +143,7 @@ const YES_NO_OPTIONS = [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'n
 
 function fieldInput(field: NegotiationFieldSpec): Record<string, unknown> {
   switch (field.kind) {
-    case 'MONEY': return { type: 'NUMBER', min: 0.01, max: 100_000_000 };
+    case 'MONEY': return { type: 'DECIMAL', min: 0.01, max: 100_000_000, unit: 'USD' };
     case 'DATE': return { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: field.allowFuture === true };
     case 'YES_NO': return { type: 'SINGLE_SELECT', options: YES_NO_OPTIONS };
     case 'NOTES': return { type: 'LONG_TEXT', maxLength: field.max ?? 1000 };
@@ -142,10 +168,11 @@ function captureRequest(scenario: NegotiationStartScenario, contextVersion: stri
   return {
     requirementId: 'negotiation-shield-start-inputs', captureKey: NEGOTIATION_SHIELD_START_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: `Start a review: ${spec.label.toLowerCase()}`, question: spec.question,
-    helpText: 'Enter what you know; every detail is optional but at least one is needed. This saves a draft review for you to look at later. Nothing is analyzed or sent.',
+    helpText: 'Enter what you know. This saves a draft you can review and get advice on next; nothing is sent to anyone.',
     inputSchema: { type: 'GROUP', fields: [
-      { key: 'title', label: 'Name for this review', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
       ...spec.fields.map((field) => ({ key: field.key, label: field.label, ...(field.help ? { helpText: field.help } : {}), required: false, inputSchema: fieldInput(field) })),
+      // Named for them already, so it comes last.
+      { key: 'title', label: 'Name for this review', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: currentAnswerFor(scenario, entered),
     allowNotSure: false, sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW', destinationLabel: 'Used to prepare this review; nothing is saved until you confirm', confirmationText: null,
@@ -196,7 +223,7 @@ export async function negotiationShieldStartResult(
       status: 'NEEDS_CONTEXT', reasonCode: 'NEGOTIATION_SHIELD_START_INPUT_REQUIRED', contextVersion,
       parameters: { negotiationStartLaunch: { scenarioType: scenario, sourceExecutionId: launch.sourceExecutionId, ...(guidanceStepId ? { guidanceStepId } : {}), ...(launch.quoteWorkspace ? { quoteWorkspace: launch.quoteWorkspace } : {}) } },
       blocks: [{ type: 'SUMMARY', id: 'negotiation-shield-start-input', title: `Start a review: ${spec.label.toLowerCase()}`, body: 'Nothing has been saved yet. Enter what you know, then review it before it is saved.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [captureRequest(scenario, contextVersion, launch.prefill)], suggestions: [],
+      captureRequests: [captureRequest(scenario, contextVersion, launch.prefill ?? (scenario === 'INSURANCE_PREMIUM_INCREASE' ? await renewalPrefill(propertyId) : undefined))], suggestions: [],
     };
   }
 
@@ -213,13 +240,13 @@ export async function negotiationShieldStartResult(
       ...(launch.quoteWorkspace ? { negotiationQuoteWorkspace: launch.quoteWorkspace } : {}),
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'negotiation-shield-start-review', title: 'Review this negotiation review', body: 'You entered these details. Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'negotiation-shield-start-review', title: 'Check your details', body: 'You entered these details. Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
       confirmationId: `negotiation-shield-start-${sha(`${propertyId}:${scenario}:${supplied.title}`).slice(0, 12)}-1`, version: 1,
-      title: `Start "${supplied.title}"?`,
-      description: `This saves a draft review with these details, the same record the Negotiation Shield page creates. It is not analyzed and nothing is sent to anyone.${launch.quoteWorkspace ? ' It is linked to your quote decision, which moves to the negotiation stage.' : ''}`,
-      fields: [{ label: 'Type', value: spec.label }, { label: 'Name', value: supplied.title }, ...(launch.quoteWorkspace ? [{ label: 'Quote decision', value: `${launch.quoteWorkspace.vendorName} (selected proposal)` }] : []), ...details],
-      editableFields: [], confirmLabel: 'Start review', consentText: 'I authorize saving this review to the shared home record.', expiresAt: expiresAt.toISOString(),
+      title: `Save "${supplied.title}" as a draft?`,
+      description: `This saves your details as a draft. It is not analyzed until you ask for that next, and nothing is sent to anyone.${launch.quoteWorkspace ? ' It is linked to your quote decision, which moves to the negotiation stage.' : ''}`,
+      fields: [{ label: 'Type', value: spec.label }, { label: 'Name', value: supplied.title }, ...(launch.quoteWorkspace ? [{ label: 'Quote decision', value: `${launch.quoteWorkspace.vendorName} (selected proposal)` }] : []), ...details, ...negotiationGap(scenario, supplied.structuredData)],
+      editableFields: [], confirmLabel: 'Save draft', consentText: 'I authorize saving this review to the shared home record.', expiresAt: expiresAt.toISOString(),
     },
     // Kept so the entry can be changed and resubmitted before confirming.
     captureRequests: [captureRequest(scenario, contextVersion, supplied)],

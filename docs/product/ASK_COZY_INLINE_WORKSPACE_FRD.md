@@ -1,5 +1,21 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.687 — Compare and decide, step 3: decisions instead of reports (2026-12-31, server and app)**
+- **Upgrades are estimated and compared by system.** The answer offers "Estimate Roof (4)" for each system with options that have no current figures, or "Estimate all" when there are more than three. One review covers them all; `COMPUTE_SYSTEM` re-reads the options in this home and is refused if they changed. A comparison strip now holds up to six options.
+- **Estimates come back by themselves.** Confirming waits up to 12 seconds for the calculation and then refreshes the options. Longer runs say so and link back. Buttons say Estimate, Update estimate or Try again by state.
+- **Another number of years changes the answer in place** (break-even and sell, keep or rent), also when a conversation is read back.
+- **Putting repairs off** starts with what to do, then what it could cost and why, and says it covers the whole home.
+- Headline projections are rounded ("about $473,000"); exact figures stay in the details. "Change the figures" sits with the comparison. In the app, a long answer opened from Explore has its way back at the top too.
+- **Explore, Compare and decide:** three groups (quotes and contractors, repairs and improvements, long-term decisions), a short line under each idea, and the number of upgrade options (`recordCounts.upgradeOptions`).
+- Not included: estimates for one repair, reading quotes from documents, structured payment and warranty terms, previewing unsaved assumptions in the form (the chat "what if" does this).
+
+**Revision 1.686 — Compare and decide, step 2: forms and wording (2026-12-31, server and app)**
+- The amounts a form is about are in view: premiums, settlement and quote for a negotiation; quoted and agreed price for a price record. A premium form is filled in from the policy when the home has exactly one current policy.
+- An error from the last answer goes as soon as something is changed. Text boxes start small and count characters only near the limit. Amounts and percentages show their unit.
+- Reviews show the difference: "Increase: $300 (16.7%)", "Offer is short by", "Below the quote by". Buttons say what is saved: Save draft, Save agreed price.
+- **Checking a quote** asks what the work is, with the usual jobs for the chosen service (`suggestionsBy`), and shows the matching home item. "Handyman" is listed once.
+- With no negotiation yet, the choices are shown at once; buyer inspection, which cannot be started there, is no longer promised. Questions and empty states drop tool names.
+
 **Revision 1.685 — Compare and decide, step 1: answers that can be trusted (2026-12-31, server, app and database field)**
 - **Sell, keep or rent out names no leader until living elsewhere is counted.** Selling and renting out both mean living somewhere else. `LIVING_ELSEWHERE_MONTHLY` is a new optional figure ("Add living costs", or "what if living somewhere else costs $2,500?"); 0 is an answer, and a home recorded as rented, vacant or a second home needs none. It grows with rents and comes off both. Selling now also counts what the proceeds could earn. All three lead with "Change from today"; cash from a sale is a separate row.
 - `SellHoldRentAnalysis.ranked` (default false) says whether the stored `winner` is a finding. Unranked rows, including every row from before this field, make no Home Action, no "Best option" and no cross-topic claim, and give a decision thread `NOT_RANKED`. Apply with `prisma db push` before deploying the server.
@@ -516,7 +532,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.685
+**Version:** 1.687
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

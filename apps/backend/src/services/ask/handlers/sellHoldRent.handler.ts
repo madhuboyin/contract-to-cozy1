@@ -13,7 +13,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { evaluateFeatureContext } from '../../../modules/propertyContext/application/evaluateFeatureContext';
 import { SellHoldRentService } from '../../sellHoldRent.service';
 import { PropertySaleCaseService, SALE_READINESS_MUST_ADDRESS_CLASSES, saleReadinessFigure } from '../../propertySaleCase.service';
-import { humanDate, money } from '../askFormatting';
+import { aboutMoney, humanDate, money } from '../askFormatting';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { namedEntityMatch, namedItemPhrase, rowsNamedBy } from '../support/domainHelpers';
 import { sellHoldRentDecisionFamilyAdapter } from '../../decisionPlatform/domainSnapshotAdapters';
@@ -266,7 +266,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
       : `${missing ? `This leaves out ${missing}, which have no amount on file, so the ${ranked ? 'lead' : 'result'} could change once they are added. ` : ''}${rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`}`,
     tone: lowConfidence || contextLimited ? 'CAUTION' : 'DEFAULT',
     chips: [
-      ...(ranked ? [{ label: `${money(winningOutcome)} change from today`, tone: missing || winningOutcome < 0 ? 'DEFAULT' as const : 'POSITIVE' as const }] : []),
+      ...(ranked ? [{ label: `${aboutMoney(winningOutcome)} change from today`, tone: missing || winningOutcome < 0 ? 'DEFAULT' as const : 'POSITIVE' as const }] : []),
       { label: `${analysis.recommendation.confidence.toLowerCase()} confidence`, tone: lowConfidence ? 'CAUTION' : 'DEFAULT' },
       { label: `${years}-year horizon`, tone: 'DEFAULT' },
     ],
@@ -303,7 +303,10 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
       'Tax note: the primary-residence capital gains exclusion (up to $250,000 single / $500,000 married) generally requires living in the home 2 of the last 5 years—renting beyond 3 years may trigger capital gains tax on appreciation.',
     ].join('\n'),
     severity: 'INFO',
-  }, sellHoldRentComparison(analysis, years), ...(activeThread ? [{
+  }, { ...sellHoldRentComparison(analysis, years), actions: canImproveContext && ranked ? [{
+    id: SELL_HOLD_RENT_COMMAND_ACTION_IDS.EDIT_ASSUMPTIONS, label: 'Change the figures', interactionType: 'START_WORKFLOW' as const, message: SELL_HOLD_RENT_COMMAND_MESSAGES.EDIT_ASSUMPTIONS,
+    operationId: 'SELL_HOLD_RENT_COMMAND' as const, entityType: SELL_HOLD_RENT_COMMAND_ENTITY_TYPE, entityId: propertyId, style: 'SECONDARY' as const,
+  }] : [] }, ...(activeThread ? [{
     type: 'TABLE' as const,
     id: 'sell-hold-rent-tracked-decision',
     title: 'Tracked decision',

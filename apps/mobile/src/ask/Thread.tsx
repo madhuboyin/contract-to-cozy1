@@ -1,4 +1,5 @@
 import { askedText } from './plainWords';
+import { changesPeriod } from './refine';
 import { useUploadHome } from './UploadHome';
 import { PhotoPlan } from './PhotoPlan';
 import { useEffect, useRef, useState } from 'react';
@@ -44,6 +45,8 @@ interface Props {
 }
 
 const SETTLE_MS = 60;
+/** With more parts than this, the end of an answer is several screens away. */
+const LONG_ANSWER = 4;
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
@@ -168,7 +171,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             ) : null;
             if (stopped) return <><Text accessibilityLiveRegion="polite" style={[styles.stopped, { color: theme.muted }]}>{stopped}</Text>{wayBack}</>;
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
-            const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
+            const inPlace = (request: AskRequest) => (onRefine && changesPeriod(answer, request.message) ? onRefine(turn.id, request) : onAsk(request));
+            const updating = !!turn.refining && changesPeriod(answer, turn.refining);
+            const shared = { onAsk: inPlace, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
               onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
             // The question itself is asked in the card below; a summary that only announces it would ask twice.
             const wanted = [answer.clarification?.question, ...answer.captures.flatMap(c => [c.request.title, c.request.question])];
@@ -187,6 +192,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
               <JustNowContext.Provider value={arrived}>
               {/* Holding any part of the answer that is not itself a button shares it. Never `disabled`: that would switch off everything inside. */}
               <Pressable accessible={false} onLongPress={() => { if (text) shareAnswer(text); }} style={styles.gap} accessibilityLiveRegion="polite">
+                {/* A long answer keeps its way back within reach. */}
+                {groups.length > LONG_ANSWER ? wayBack : null}
+                {updating ? <Text accessibilityLiveRegion="polite" style={[styles.stopped, { color: theme.muted }]}>Updating…</Text> : null}
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
                     {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} introduced={!!said} {...shared} />
