@@ -1,7 +1,7 @@
 import { MaterialTypes } from './MaterialTypes';
 import { nudged, WhatIfResult } from './WhatIfResult';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
@@ -310,12 +310,36 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       }
       const number = s.type === 'INTEGER' || s.type === 'DECIMAL' || s.type === 'NUMBER' || s.type === 'MONEY';
       if (number && 'unit' in s && s.unit === 'sq ft' && /^lot\b/i.test(field.label)) return <LotRow {...shared} label={field.label} value={text} onChange={v => onChange(v)} disabled={disabled} />;
+      if (number && counted && rowRoom) {
+        const nudge = (up: boolean) => (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${up ? 'More' : 'Less'}: ${field.label}`} disabled={disabled}
+            onPress={() => { haptics.choose(); onChange(stepCount(text, up, 'unit' in s && s.unit === 'bathrooms' ? 0.5 : 1)); }}
+            style={({ pressed }) => [styles.nudgeCompact, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.5 : pressed ? 0.6 : 1 }]}>
+            <Text maxFontSizeMultiplier={1.4} style={[styles.nudgeCompactText, { color: theme.brand }]}>{up ? '+' : '−'}</Text>
+          </Pressable>
+        );
+        return (
+          <FormRow line {...shared}>
+            <View style={styles.stepperRow}>
+              {grow}
+              <View style={styles.stepperControls}>
+                {nudge(false)}
+                <TextInput accessibilityLabel={field.label} value={text} onChangeText={onChange} editable={!disabled}
+                  keyboardType={s.type === 'INTEGER' ? 'number-pad' : 'decimal-pad'} placeholder="0" placeholderTextColor={theme.muted} maxLength={5}
+                  style={[styles.stepperValue, { color: theme.text }]} />
+                {nudge(true)}
+              </View>
+            </View>
+          </FormRow>
+        );
+      }
       if (typedDay || (number ? stepper || counted : s.type !== 'SHORT_TEXT' && s.type !== 'LONG_TEXT' && s.type !== 'TIME')) return null;
       const dollars = s.type === 'MONEY' ? s.currency === 'USD' : number && 'unit' in s && s.unit === 'USD';
       const label = dollars ? inDollars(field.label) : field.label;
+      const isYear = s.type === 'INTEGER' && (/\byear\b/i.test(field.label) || (('min' in s && typeof s.min === 'number' && s.min >= 1000) && ('max' in s && typeof s.max === 'number' && s.max <= 2999)));
       return <TextRow {...shared} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
-        multiline={s.type === 'LONG_TEXT'} maxLength={number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
-        placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : field.required ? 'Required' : 'Optional'}
+        multiline={s.type === 'LONG_TEXT'} maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
+        placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : field.required ? 'Required' : 'Optional'}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
     if (line && s.type === 'SHORT_TEXT' && s.suggestions?.length) {
@@ -526,7 +550,11 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
       status={<>
         {notice && !busy && sameValues(values, sent) ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{notice}</Text> : null}
         {attempted && nothing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in at least one detail to continue.</Text> : null}
-        {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
+        {attempted && missing ? (
+          <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>
+            {Object.values(problems).some(p => p === 'Required.') ? 'Fill in the marked details to continue.' : 'Fix the marked details to continue.'}
+          </Text>
+        ) : null}
         <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
       </>}
       footer={<>
@@ -718,6 +746,11 @@ const styles = StyleSheet.create({
   more: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingVertical: 6 },
   nudge: { width: TOUCH, height: 48, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   nudgeText: { fontSize: 22, lineHeight: 26, fontWeight: '600' },
+  stepperRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 6 },
+  stepperControls: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nudgeCompact: { width: 38, height: 38, borderWidth: 1, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  nudgeCompactText: { fontSize: 20, lineHeight: 22, fontWeight: '600' },
+  stepperValue: { minWidth: 42, height: 38, textAlign: 'center', fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   about: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
   settled: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settledWords: { flex: 1, gap: 2 },

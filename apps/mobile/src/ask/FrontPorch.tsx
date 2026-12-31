@@ -159,7 +159,12 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           <View style={styles.words}>
             <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{percent ? 'Carry on setting up your home' : 'Welcome! Let’s set up your home'}</Text>
             <Text style={[styles.body, { color: theme.muted }]}>A few short forms about the home. Your upkeep, cost and coverage answers get better with each one.</Text>
-            <Text style={[styles.small, { color: theme.brand }]}>{percent}% filled in</Text>
+            <View style={styles.progressWrap}>
+              <View style={[styles.progressTrack, { backgroundColor: theme.subtle }]}>
+                <View style={[styles.progressFill, { backgroundColor: theme.brand, width: `${Math.min(100, Math.max(0, percent ?? 0))}%` }]} />
+              </View>
+              <Text style={[styles.small, { color: theme.brand }]}>{percent}% filled in</Text>
+            </View>
           </View>
           <View style={styles.buttons}>
             {ask(percent ? 'Continue setup' : 'Start setup', SET_UP, true)}
@@ -262,6 +267,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   sky: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   words: { gap: 3 },
+  progressWrap: { gap: 6, marginTop: 6 },
+  progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
   heading: { ...HEADING, fontSize: 21, lineHeight: 28 },
   body: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

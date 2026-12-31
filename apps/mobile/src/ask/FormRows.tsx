@@ -1,5 +1,5 @@
-import { useContext, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useContext, useId, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { haptics } from '../ui/haptics';
 import { TypingContext, type FieldView, type TypedField } from '../ui/jumpTo';
 import { DateField, type DateGrain } from '../ui/DateField';
@@ -36,12 +36,26 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
 }) {
   const own = useRef<ComponentRef<typeof TextInput>>(null);
   const typing = useContext(TypingContext);
+  const accessoryId = useId();
+  const needsDoneBar = Platform.OS === 'ios' && (keyboard === 'number-pad' || keyboard === 'decimal-pad');
   useImperativeHandle<TypedField | null, TypedField | null>(inputRef, () => own.current, []);
   useImperativeHandle<TypedField | null, TypedField | null>(typing, () => (disabled ? null : own.current), [typing, disabled]);
   return (
-    <TextInput ref={own} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
-      keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
-      style={[styles.input, multiline && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
+    <>
+      <TextInput ref={own} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
+        keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
+        inputAccessoryViewID={needsDoneBar ? accessoryId : undefined}
+        style={[styles.input, multiline && styles.textarea, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
+      {needsDoneBar ? (
+        <InputAccessoryView nativeID={accessoryId}>
+          <View style={[styles.doneBar, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={() => Keyboard.dismiss()} style={styles.doneBtn}>
+              <Text style={[styles.doneText, { color: theme.brand }]}>Done</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      ) : null}
+    </>
   );
 }
 
@@ -223,6 +237,9 @@ const styles = StyleSheet.create({
   half: { minWidth: 56, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   halfText: { fontSize: 16, fontWeight: '600' },
   input: { minHeight: TOUCH, minWidth: 140, flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, fontSize: 16 },
+  doneBar: { flexDirection: 'row', justifyContent: 'flex-end', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 4 },
+  doneBtn: { minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
+  doneText: { fontSize: 16, fontWeight: '600' },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   plain: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent', flex: 1 },
   end: { textAlign: 'right', minHeight: 52, minWidth: 60 },

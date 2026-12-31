@@ -73,14 +73,15 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   // A new question, its answer, or a conversation just opened: bring the latest question into view once it is laid out.
   // Someone who scrolled away while waiting stays where they are, and a link's own answer comes first.
   const last = turns[turns.length - 1];
-  const step = last ? last.id + (last.state === 'sending' ? ':sending' : '') : null;
+  const needsConfirm = Boolean(last?.state === 'answer' && last.answer.confirmation);
+  const step = last ? last.id + (last.state === 'sending' ? ':sending' : needsConfirm ? ':confirm' : '') : null;
   if (seen.current !== step) {
     const answered = step !== null && seen.current === step + ':sending';
-    const asked = answered || last?.state === 'sending';
+    const asked = answered || last?.state === 'sending' || needsConfirm;
     if (!answered) scrolledAway.current = false;
     // Another conversation: a fresh list. The old one's measurements would send this one to the wrong place.
     if (!asked) opened.current += 1;
-    follow.current = turns.length > 1 && (asked || focusIndex < 0) && !scrolledAway.current;
+    follow.current = (turns.length > 1 || needsConfirm) && (asked || focusIndex < 0) && !scrolledAway.current;
     seen.current = step;
   }
   // Answers waited for on this screen settle in; a conversation opened from history is just there.
@@ -93,12 +94,14 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   // The list reports its new size before its rows' new places (the last answer's follow-ups go when the next arrives),
   // so wait until the size is quiet.
   const showLatest = () => {
-    if (!follow.current || latest.current < 1) return;
+    if (!follow.current) return;
+    if (latest.current < 1 && !needsConfirm) return;
     if (settling.current) clearTimeout(settling.current);
     settling.current = setTimeout(() => {
-      if (!follow.current || latest.current < 1) return;
+      if (!follow.current) return;
       follow.current = false;
-      goTo(latest.current);
+      if (needsConfirm) list.current?.scrollToEnd({ animated: true });
+      else if (latest.current >= 1) goTo(latest.current);
     }, SETTLE_MS);
   };
   // Follow-ups come only from the latest answer (web: AskWorkspace follow-up row).
@@ -119,7 +122,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
       }}
       data={turns}
       keyExtractor={turn => turn.id}
-      contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}
+      contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 36 }]}
       scrollIndicatorInsets={insets}
       keyboardShouldPersistTaps="handled"
       renderItem={({ item: turn }) => (

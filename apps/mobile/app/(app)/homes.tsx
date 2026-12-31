@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../../src/api/errors';
 import type { FoundAddress, NewPropertyInput, Property } from '../../src/api/types';
 import { homeLabel, useHomes } from '../../src/home/HomeProvider';
@@ -9,8 +9,9 @@ import { Body, Button, Field, Notice, Screen, Title } from '../../src/ui/control
 import { ChoiceField } from '../../src/ask/ChoiceField';
 import { AddressField } from '../../src/home/AddressField';
 import { STATES } from '../../src/home/states';
+import { IconTile } from '../../src/ui/Icon';
 import { Group, Row } from '../../src/ui/List';
-import { useTheme } from '../../src/ui/theme';
+import { HEADING, lift, useTheme } from '../../src/ui/theme';
 
 const STATE = /^[A-Za-z]{2}$/;
 const ZIP = /^\d{5}$/;
@@ -19,6 +20,10 @@ const ZIP = /^\d{5}$/;
 export default function Homes() {
   const theme = useTheme();
   const homes = useHomes();
+  const unitRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const cityRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const zipRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [adding, setAdding] = useState(homes.status === 'ready' && homes.homes.length === 0);
   const [form, setForm] = useState({ name: '', address: '', unit: '', city: '', state: '', zipCode: '' });
   const [found, setFound] = useState<FoundAddress | null>(null);
@@ -39,8 +44,8 @@ export default function Homes() {
     state: form.state.trim().toUpperCase(), zipCode: form.zipCode.trim(),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
-  const valid = input.address && input.city && STATE.test(input.state) && ZIP.test(input.zipCode);
-
+  const valid = Boolean(input.address && input.city && STATE.test(input.state) && ZIP.test(input.zipCode));
+  const started = Boolean(form.address.trim() || form.city.trim() || form.state || form.zipCode.trim());
   const asFound = found && input.address === found.address && input.city === found.city && input.state === found.state && input.zipCode === found.zipCode;
 
   const choose = async (home: Property) => {
@@ -66,36 +71,96 @@ export default function Homes() {
 
   if (adding) {
     return (
-      <Screen title={homes.homes.length ? 'Add a home' : undefined} onBack={homes.homes.length ? () => { setConfirming(false); setAdding(false); } : undefined}>
-        {homes.homes.length ? null : <Title>Add your home</Title>}
-        {confirming ? null : <Body muted>Your address is enough to start. Cozy uses it for local weather, upkeep timing and records, then you can add details about the home at your own pace.</Body>}
+      <Screen
+        title={confirming ? 'Confirm address' : homes.homes.length ? 'Add a home' : undefined}
+        onBack={confirming ? () => setConfirming(false) : homes.homes.length ? () => { setConfirming(false); setAdding(false); } : undefined}
+      >
+        {homes.homes.length || confirming ? null : <Title>Add your home</Title>}
+        {confirming ? null : (
+          <Body muted>Start with your street address. Cozy uses it for local weather, upkeep timing and records.</Body>
+        )}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {confirming ? (
           <>
-            <Body>Is this address right?</Body>
-            <Body muted>{asFound ? 'You chose this from Google Maps. Check the unit, if there is one.' : 'This is the address as you typed it. It hasn’t been checked against postal records.'}</Body>
-            <View accessible style={{ borderRadius: 26, padding: 18, backgroundColor: theme.surface }}>
-              {input.name ? <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{input.name}</Text> : null}
-              <Text style={{ color: theme.text, fontSize: 17 }}>{[input.address, input.unit].filter(Boolean).join(', ')}</Text>
-              <Text style={{ color: theme.text, fontSize: 17 }}>{input.city}, {input.state} {input.zipCode}</Text>
+            <View style={styles.confirmHero}>
+              <IconTile name="home" size={52} />
+              <Title>Is this address right?</Title>
+              <Body muted>{asFound ? 'Check the unit, if there is one.' : 'This is the address as you typed it. It hasn’t been checked against postal records.'}</Body>
             </View>
-            <Body muted>{busy ? 'Adding your home…' : 'Next: a few questions about the home. You can skip them and come back later.'}</Body>
+            <View accessible style={[styles.addressCard, { backgroundColor: theme.surface }, lift(theme)]}>
+              {asFound ? (
+                <View style={[styles.verifiedBadge, { backgroundColor: theme.tints[2].bg }]}>
+                  <Text style={[styles.verifiedText, { color: theme.tints[2].fg }]}>Verified by Google Maps</Text>
+                </View>
+              ) : null}
+              {input.name ? <Text style={[styles.cardTitle, { color: theme.text }]}>{input.name}</Text> : null}
+              <Text style={[styles.cardLine, { color: theme.text }]}>{[input.address, input.unit].filter(Boolean).join(', ')}</Text>
+              <Text style={[styles.cardLine, { color: theme.muted }]}>{input.city}, {input.state} {input.zipCode}</Text>
+            </View>
+            <Body muted>{busy ? 'Adding your home…' : 'Next: a few quick questions about the home. You can skip them and come back anytime.'}</Body>
             <Button label="Yes, add this home" busy={busy} onPress={create} />
             <Button label="Edit address" kind="secondary" disabled={busy} onPress={() => setConfirming(false)} />
           </>
         ) : (
           <>
-            <AddressField value={form.address} onChange={set('address')} onFound={fill} />
-            <Field label="Unit (optional)" value={form.unit} onChangeText={set('unit')} maxLength={50} />
-            <Field label="City" value={form.city} onChangeText={set('city')} textContentType="addressCity" />
-            <View style={{ gap: 6 }}>
-              <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>State</Text>
-              <ChoiceField label="State" options={STATES} chosen={form.state ? [form.state] : []} onToggle={set('state')} />
+            <AddressField value={form.address} onChange={set('address')} onFound={fill} onSubmitEditing={() => unitRef.current?.focus()} />
+            <Field
+              inputRef={unitRef}
+              label="Unit (optional)"
+              placeholder="Apt, suite, etc."
+              value={form.unit}
+              onChangeText={set('unit')}
+              maxLength={50}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => cityRef.current?.focus()}
+            />
+            <Field
+              inputRef={cityRef}
+              label="City"
+              placeholder="Mountain View"
+              value={form.city}
+              onChangeText={set('city')}
+              textContentType="addressCity"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => zipRef.current?.focus()}
+            />
+            <View style={styles.stateZipRow}>
+              <View style={styles.stateCol}>
+                <Text style={[styles.fieldLabel, { color: theme.text }]}>State</Text>
+                <ChoiceField label="State" options={STATES} chosen={form.state ? [form.state] : []} onToggle={set('state')} />
+              </View>
+              <Field
+                inputRef={zipRef}
+                containerStyle={styles.zipCol}
+                label="ZIP code"
+                placeholder="94043"
+                value={form.zipCode}
+                onChangeText={set('zipCode')}
+                keyboardType="number-pad"
+                maxLength={5}
+                textContentType="postalCode"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => nameRef.current?.focus()}
+                error={form.zipCode.length === 5 && !ZIP.test(form.zipCode.trim()) ? 'Use a 5-digit ZIP.' : null}
+              />
             </View>
-            <Field label="ZIP code" value={form.zipCode} onChangeText={set('zipCode')} keyboardType="number-pad" maxLength={5} textContentType="postalCode"
-              error={form.zipCode.length === 5 && !ZIP.test(form.zipCode.trim()) ? 'Use a 5-digit ZIP code.' : null} />
-            <Field label="What you call it (optional)" placeholder="Beach house" value={form.name} onChangeText={set('name')} maxLength={100} />
-            {valid ? null : <Body muted>{`Still needed: ${[!input.address && 'street address', !input.city && 'city', !STATE.test(input.state) && 'state', !ZIP.test(input.zipCode) && '5-digit ZIP code'].filter(Boolean).join(', ')}.`}</Body>}
+            <Field
+              inputRef={nameRef}
+              label="What you call it (optional)"
+              placeholder="Beach house"
+              value={form.name}
+              onChangeText={set('name')}
+              maxLength={100}
+              returnKeyType="done"
+            />
+            {started && !valid ? (
+              <Text style={[styles.missingHint, { color: theme.muted }]}>
+                {`Still needed: ${[!input.address && 'street address', !input.city && 'city', !STATE.test(input.state) && 'state', !ZIP.test(input.zipCode) && '5-digit ZIP code'].filter(Boolean).join(', ')}.`}
+              </Text>
+            ) : null}
             <Button label="Review address" disabled={!valid} onPress={() => setConfirming(true)} />
           </>
         )}
@@ -118,3 +183,17 @@ export default function Homes() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  confirmHero: { gap: 8, marginTop: 4 },
+  addressCard: { borderRadius: 22, padding: 18, gap: 4 },
+  verifiedBadge: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 6 },
+  verifiedText: { fontSize: 12, fontWeight: '700' },
+  cardTitle: { ...HEADING, fontSize: 19, lineHeight: 25 },
+  cardLine: { fontSize: 16, lineHeight: 22 },
+  stateZipRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  stateCol: { flex: 1.25, gap: 6 },
+  zipCol: { flex: 0.9 },
+  fieldLabel: { fontSize: 15, fontWeight: '600' },
+  missingHint: { fontSize: 14, lineHeight: 20 },
+});

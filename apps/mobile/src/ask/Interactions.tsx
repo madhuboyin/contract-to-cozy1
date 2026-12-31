@@ -289,7 +289,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
       {/* While something is still missing, adding it is the one thing to do; agreeing and confirming come after it. */}
       <View style={styles.finish}>
-        {missing.length ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={confirmation.confirmLabel} disabled={!canConfirm}
+        {missing.length ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={/^save area details$/i.test(confirmation.confirmLabel) ? 'Save home details' : confirmation.confirmLabel} disabled={!canConfirm}
           onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />}
         <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
       </View>
