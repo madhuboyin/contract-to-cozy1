@@ -19,7 +19,7 @@ export function Screen({ children, scroll = true, onBack, title, scene }: { chil
   // A scrolling page runs to the bottom edge of the phone, under the home bar, instead of stopping in a hard line above it.
   const body = scroll ? (
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      {scene ? <View style={[styles.scene, compactScene && styles.sceneCompact]}><HomeScene height={compactScene ? 210 : 320} /></View> : null}
+      {scene ? <View style={[styles.scene, compactScene && styles.sceneCompact]}><HomeScene height={compactScene ? 200 : 320} /></View> : null}
       {children}
     </ScrollView>
   ) : <View style={styles.fill}>{children}</View>;
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   round: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   scene: { height: 274, marginHorizontal: -20, marginTop: -20, marginBottom: 6, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' },
-  sceneCompact: { height: 172, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  sceneCompact: { height: 200, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   fill: { flex: 1 },
   scroll: { padding: 20, gap: 14, flexGrow: 1 },
   title: { ...HEADING, fontSize: 28, lineHeight: 36 },
@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   label: { fontSize: 15, fontWeight: '600' },
-  inputWrap: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6 },
-  inputInner: { flex: 1, minHeight: 48, fontSize: 16, paddingRight: 8 },
-  eyeBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  inputWrap: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  inputInner: { flex: 1, minHeight: 48, fontSize: 16, paddingLeft: 14, paddingRight: 8 },
+  eyeBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
   error: { fontSize: 14 },
 });
