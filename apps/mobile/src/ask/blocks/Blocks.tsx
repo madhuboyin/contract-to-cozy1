@@ -274,7 +274,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
         </View>
       ))}
       <OpenConsidered said={block.body} />
-      {block.id === 'community-summary' && noTownFeed(full) ? <Btn theme={theme} wide kind={block.actions.some(a => a.style === 'PRIMARY') ? 'secondary' : 'primary'} label="Find my town’s website" hint="Opens USA.gov, the federal list of local government sites" onPress={openTownSites} /> : null}
+      {block.id === 'community-summary' && noTownFeed(full) ? <Btn theme={theme} wide kind={block.actions.some(a => a.style === 'PRIMARY') ? 'quiet' : 'primary'} label="Find my town’s website" hint="Opens USA.gov, the federal list of local government sites" onPress={openTownSites} /> : null}
       <Actions actions={block.actions} raised={panel} {...props} />
     </View>
   );
@@ -2173,6 +2173,10 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
   const insights = block.insights ?? [];
   const preparations = block.preparations ?? [];
   const questions = block.questions ?? [];
+  const hasDetails = insights.length > 0 || preparations.length > 0 || questions.length > 0 || !block.conditionSourcesComplete || unavailable > 0;
+  const summaryNote = current && readings.length
+    ? block.summary.replace(/\s*(?:Current weather is|Air quality is|Drought monitor status is)[^.]*\./gi, '').trim()
+    : block.summary;
   return (
     <View style={styles.report}>
       <View style={[styles.panel, { backgroundColor: theme.tints[0].bg }]}>
@@ -2197,8 +2201,10 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
           </View>
         ))}
         {/* With the figures above and each insight below, the paragraph would only say them again. */}
-        {current && insights.length ? null : <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>}
+        {current && insights.length ? null : summaryNote ? <Text style={[styles.body, { color: theme.text }]}>{summaryNote}</Text> : null}
+        {!hasDetails ? <Text style={[styles.small, { color: theme.muted }]}>Updated {formatRecordedDate(block.generatedAt)}.</Text> : null}
       </View>
+      {hasDetails ? (
       <Card theme={theme}>
       {insights.length ? (
         <View style={styles.section}>
@@ -2248,6 +2254,7 @@ export function EnvironmentReportBlock({ block, ...props }: { block: Block<'ENVI
         ? <Text style={[styles.small, { color: theme.muted }]}>Some condition sources were unavailable, so this report may be incomplete.</Text> : null}
       <Text style={[styles.small, { color: theme.muted }]}>Updated {formatRecordedDate(block.generatedAt)}.</Text>
       </Card>
+      ) : null}
     </View>
   );
 }

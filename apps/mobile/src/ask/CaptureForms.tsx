@@ -10,7 +10,7 @@ import { Icon, IconTile } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems, isMissing,
-  AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, saveLabelOf, stepOf, titleWithout,
+  AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, suggested, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
   offeredOptions, firstEndDay,
 } from './capture';
@@ -271,11 +271,13 @@ function LotRow({ label, value, onChange, disabled, ...row }: { label: string; v
   );
 }
 
-function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, stepper, card, listed, ref }: {
+function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, problem, values = {}, onBusy = () => undefined, compact, stepper, card, listed, hideLabel, ref }: {
   /** A row of a card, and whether it is the first. Left out: on the page. */
   card?: 'first' | 'next';
   /** One of many questions with the same answers: a line each. */
   listed?: boolean;
+  /** The card's own title already asks this single field's question. */
+  hideLabel?: boolean;
   ref?: Ref<FieldView>; field: CaptureField; value: unknown; onChange(v: unknown): void; allowNotSure: boolean; theme: Theme; disabled?: boolean; problem?: string;
   /** The whole form's values (an upload's record type can depend on another answer). */
   values?: Values;
@@ -395,13 +397,14 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       const sentence = s.type === 'SHORT_TEXT' && s.maxLength >= 300 && !/e-?mail/i.test(field.label);
       const isYear = s.type === 'INTEGER' && (/\byear\b/i.test(field.label) || (('min' in s && typeof s.min === 'number' && s.min >= 1000) && ('max' in s && typeof s.max === 'number' && s.max <= 2999)));
       return <TextRow {...shared} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
-        multiline={s.type === 'LONG_TEXT' || sentence} grows={sentence} maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
+        multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
         placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : field.required ? 'Required' : 'Optional'}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
-    if (line && s.type === 'SHORT_TEXT' && s.suggestions?.length) {
+    const usual = suggested(s, values);
+    if (line && usual.length) {
       return <View>{line}<View accessibilityLabel={`Common answers for ${field.label}`} style={[styles.options, styles.inCard]}>
-        {s.suggestions.map(o => <Choice key={o} theme={theme} label={o} selected={text.trim().toLowerCase() === o.toLowerCase()} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
+        {usual.map(o => <Choice key={o} theme={theme} label={o} selected={text.trim().toLowerCase() === o.toLowerCase()} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
       </View></View>;
     }
     if (line) return notSure ? <View>{line}{notSure}</View> : line;
@@ -491,7 +494,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
   }
   return (
     <View ref={ref} collapsable={false} style={styles.field}>
-      {/^answer$/i.test(field.label) ? null : <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>}
+      {hideLabel || /^answer$/i.test(field.label) ? null : <Text style={[styles.label, { color: theme.text }]}>{field.label}{field.required ? ' *' : ''}</Text>}
       {field.helpText && !typedDay ? <Text style={[styles.note, { color: theme.muted }]}>{field.helpText}</Text> : null}
       {control}
       {notSure}
@@ -581,9 +584,17 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
   const shownProblem = (key: string) => (problems[key] && (attempted || !waiting(key)) ? problems[key] : undefined);
   // Its answers go to a review of what changes, where "not sure" and blank are the same thing.
   const blankIsFine = !!sheet && (area || request.captureKey === 'INVENTORY_ITEM_COMPLETE_DETAILS');
+  const loneInline = !sheet && fields.length === 1;
+  const repeatsTitle = (text?: string | null) => {
+    if (!text) return false;
+    const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 3 && !/^(?:what|does|this|that|your|with|from)$/.test(w));
+    const a = words(request.title);
+    const b = words(text);
+    return b.length > 0 && b.every(w => a.some(x => x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))));
+  };
   const control = (field: CaptureField, place: { first?: boolean; compact?: boolean; listed?: boolean } = {}) => {
     const { compact } = place;
-    return <TypingContext.Provider key={field.key} value={inputRef(field.key)}><FieldControl card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
+    return <TypingContext.Provider key={field.key} value={inputRef(field.key)}><FieldControl card={sheet ? (place.first ? 'first' : 'next') : undefined} listed={place.listed} hideLabel={loneInline && repeatsTitle(field.label)} ref={fieldRef(field.key)} compact={compact} field={away.has(field.key) || compact ? { ...field, helpText: withoutOptional(field.helpText) } : field} value={values[field.key]} allowNotSure={request.allowNotSure && !(blankIsFine && !field.required)} theme={theme} disabled={busy}
       problem={shownProblem(field.key)} stepper={!!live} onChange={v => setValues(c => ({ ...c, [field.key]: v }))}
       values={values} onBusy={on => setUploading(n => Math.max(0, n + (on ? 1 : -1)))} /></TypingContext.Provider>;
   };
@@ -613,7 +624,8 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
             {Object.keys(problems).some(key => problems[key] && waiting(key)) ? 'Fill in the marked details to continue.' : 'Fix the marked details to continue.'}
           </Text>
         ) : null}
-        <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
+        {/* What was wrong with the last answer goes once it is changed. */}
+        <WorkStatus work={work?.state === 'error' && !sameValues(values, sent) ? undefined : work} onCheckAgain={onCheckAgain} theme={theme} />
       </>}
       footer={<>
         {/* Always in view, so it is clear what the button is waiting for. */}
@@ -625,7 +637,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
         ) : null}
       </>}>
       {sheet && fillsFromLabel(request.captureKey, form.fields) ? <LabelFill theme={theme} fields={form.fields} values={values} disabled={busy} onFill={fillIn} /> : null}
-      {!area && isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
+      {!area && isNews(request.question, request.title) && !(loneInline && repeatsTitle(request.question)) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
       {blankIsFine && !area && !/\b(?:blank|not sure)\b/i.test(`${request.question ?? ''} ${request.helpText ?? ''}`) ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
