@@ -267,7 +267,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
           ))}
         </View>
       ) : null}
-      {block.bullets?.map((bullet, i) => (
+      {block.bullets?.filter(b => !/^(?:0 tasks\b|no priority tasks\b)/i.test(b.body.trim())).map((bullet, i) => (
         <View key={i} accessible accessibilityLabel={[bullet.label, bullet.body].filter(Boolean).join(': ')} style={[styles.point, { borderColor: panel ? tint.fg : theme.brand }]}>
           {bullet.label ? <Text style={[styles.body, styles.bold, { color: theme.text }]}>{bullet.label}</Text> : null}
           <Text style={[styles.body, { color: theme.text }]}>{bullet.body}</Text>
@@ -512,10 +512,10 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
         </Pressable>
       ) : <View accessible accessibilityLabel={spoken} style={main}><IconTile name={itemIcon(item)} />{words}</View>}
       {inline ? (
-        actions.length === 1 && actions[0].style === 'PRIMARY' ? (
+        actions.length === 1 ? (
           <View style={styles.loneAction}>
             <ActionButton label={actions[0].label} support={itemActionSupport(actions[0], item, context)}
-              primary compact={false} busy={props.busy} onAsk={props.onAsk} />
+              primary={actions[0].style === 'PRIMARY'} compact={false} busy={props.busy} onAsk={props.onAsk} />
           </View>
         ) : (
           <View style={[styles.rowActions, styles.underWords]}>
@@ -950,7 +950,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
                 {section.title}{finding ? ` (${rows.length})` : section.count > 1 ? ` (${section.count})` : ''}
               </Text>
             )}
-            {section.caption ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
+            {section.caption && !(about && /\b(?:order|rank)\b/i.test(about) && /\bfirst\b/i.test(section.caption)) ? <Text style={[styles.small, styles.inset, { color: theme.muted }]}>{section.caption}</Text> : null}
             {rooms ? (
               // One column once the text is large enough that two would cut names short.
               <RoomGrid stacked={fontScale > 1.4} lead={/empty|fewest/i.test(block.title) ? null : <WholeHomeTile {...props} />}>{items.map(item => <RoomTile key={item.id} item={item} {...props} />)}</RoomGrid>
@@ -1042,11 +1042,12 @@ export function EvidenceBlock({ block }: { block: Block<'EVIDENCE'> } & BlockPro
 
 export function EmptyStateBlock({ block, ...props }: { block: Block<'EMPTY_STATE'> } & BlockProps) {
   const theme = useTheme();
+  const body = block.body.replace(/^Ask found\b/, 'Cozy found');
   return (
     <Card theme={theme}>
       <IconTile name={iconFor(block.title, 'home')} size={54} />
       <Heading theme={theme}>{block.title}</Heading>
-      <Text style={[styles.body, { color: theme.muted }]}>{block.body}</Text>
+      <Text style={[styles.body, { color: theme.muted }]}>{body}</Text>
       <OpenConsidered said={block.body} />
       <Actions actions={block.actions} {...props} />
     </Card>
@@ -1965,10 +1966,10 @@ function PrioritySteps({ item, ask, commands, raised, before, ...props }: Priori
   const [choosing, setChoosing] = useState<HomeActionCommand | null>(null);
   const times = choosing ? reminderChoices(commands.windowEnd) : null;
   const remind = (at: string) => { const command = choosing; setChoosing(null); if (command) void commands.run(command, at); };
-  const step = (label: string, press: () => void, expanded?: boolean) => (
+  const step = (label: string, press: () => void, expanded?: boolean, wide = false) => (
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, ...(expanded === undefined ? {} : { expanded }) }} disabled={disabled} onPress={press}
-      style={({ pressed }) => [styles.action, styles.compact, { backgroundColor: raised ? theme.surface : theme.tint, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
-      <Text style={[styles.compactText, { color: theme.onTint }]}>{label}</Text>
+      style={({ pressed }) => [styles.action, !wide && styles.compact, { backgroundColor: raised ? theme.surface : theme.tint, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+      <Text style={[wide ? styles.actionText : styles.compactText, { color: theme.onTint }]}>{label}</Text>
     </Pressable>
   );
   const dealt = useDone(props.executionId, item);
@@ -1986,11 +1987,11 @@ function PrioritySteps({ item, ask, commands, raised, before, ...props }: Priori
         <ActionButton primary label={item.cta.label} support={actionSupport(item.cta, context)} busy={reviewBusy} onAsk={props.onAsk} before={before} />
       ) : null}
       {commands.controls.length && !commands.away && !commands.undo ? (
-        <View style={styles.wrap}>
+        <View style={commands.controls.length === 1 ? styles.actions : styles.wrap}>
           {commands.controls.map(control => {
             const reminder = control.command !== 'ACKNOWLEDGE';
             // The server's words name one day; here the day is chosen next.
-            return step(reminder ? 'Remind me later' : control.label, () => (reminder ? setChoosing(c => (c ? null : control.command)) : void commands.run(control.command)), reminder ? choosing !== null : undefined);
+            return step(reminder ? 'Remind me later' : control.label, () => (reminder ? setChoosing(c => (c ? null : control.command)) : void commands.run(control.command)), reminder ? choosing !== null : undefined, commands.controls.length === 1);
           })}
         </View>
       ) : null}

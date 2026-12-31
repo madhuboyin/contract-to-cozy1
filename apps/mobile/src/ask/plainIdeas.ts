@@ -54,6 +54,8 @@ const NAMES: Record<string, string> = {
 const ICONS: Record<string, IconName> = {
   'understand-completeness': 'check', 'understand-material-specs': 'paint', 'tool-home-timeline': 'history', 'tool-home-risk-replay': 'alert',
   'understand-continuity-plan': 'shield', 'tool-property-brief': 'share',
+  'maintain-attention': 'bell', 'maintain-forecast': 'calendar', 'maintain-create-task': 'plus', 'maintain-next-season': 'calendar',
+  'tool-home-habit-coach': 'check', 'tool-oracle': 'alert',
   'protect-coverage': 'search', 'protect-coverage-review': 'chat', 'protect-insurance-policies': 'document', 'protect-coverage-compare': 'compare', 'tool-claims': 'money',
   'protect-changes': 'history', 'tool-home-event-radar': 'alert', 'tool-neighborhood-change-radar': 'home', 'tool-environment-report': 'leaf', 'tool-guidance-overview': 'check',
   'protect-community-events': 'calendar', 'protect-community-alerts': 'bell', 'protect-community-trash': 'trash',

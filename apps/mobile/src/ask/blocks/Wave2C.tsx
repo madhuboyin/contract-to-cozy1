@@ -140,7 +140,7 @@ export function LifespanBlock({ block, ...props }: { block: Block<'LIFESPAN'> } 
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
-      {block.description ? <Intro text={block.description} /> : null}
+      {items.length && block.description ? <Intro text={block.description} /> : null}
       <Text style={[styles.small, { color: theme.muted }]}>{block.basis}</Text>
       {items.map(item => {
         const tone = toneColor(theme, LIFESPAN_TONE[item.status]);

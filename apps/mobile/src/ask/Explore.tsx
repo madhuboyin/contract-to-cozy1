@@ -116,7 +116,8 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>, title?: string) => (
     <Group title={title}>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
-      return <Row key={idea.id} icon={ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} detail={idea.note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
+      const note = idea.note && /nothing is saved until you confirm/i.test(idea.note) ? undefined : idea.note;
+      return <Row key={idea.id} icon={ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} detail={note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
     })}</Group>
   );
   const unread = home.isPending

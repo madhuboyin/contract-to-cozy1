@@ -300,11 +300,32 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       : <Btn theme={theme} kind="quiet" label="I’m not sure" hint={`Mark ${field.label} as not sure`} disabled={disabled} onPress={() => onChange(null)} />
   ) : null;
   if (card) {
-    const shared = { first: card === 'first', note: typedDay ? null : field.helpText, problem, view: ref, theme };
+    const shared = { first: card === 'first', note: typedDay ? null : withoutOptional(field.helpText), problem, view: ref, theme };
     const grow = <RowName grow theme={theme} label={field.label} required={field.required} />;
     const line = (() => {
       if (s.type === 'BOOLEAN' && !s.unknownLabel && rowRoom && s.trueLabel.length + s.falseLabel.length <= 8) {
         return <FormRow line {...shared}><YesNoRow name={grow} label={field.label} value={value} yes={s.trueLabel} no={s.falseLabel} optional={!field.required} disabled={disabled} theme={theme} onChange={onChange} /></FormRow>;
+      }
+      if (s.type === 'SINGLE_SELECT' && field.required && !narrow && !listed && rowRoom && s.options.length >= 2 && s.options.length <= 4 && s.options.every(o => o.label.length <= 10)) {
+        return (
+          <FormRow {...shared} name={<RowName theme={theme} label={field.label} required={field.required} />}>
+            <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={[styles.segmentTrack, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+              {s.options.map(o => {
+                const selected = text === o.value;
+                return (
+                  <Pressable key={o.value} accessibilityRole="radio" accessibilityLabel={o.label}
+                    accessibilityState={{ selected, disabled: !!disabled }} disabled={disabled}
+                    onPress={() => { haptics.choose(); onChange(o.value); }}
+                    style={[styles.segment, selected && { backgroundColor: theme.surface, borderColor: theme.brand, borderWidth: 1 }, { opacity: disabled ? 0.5 : 1 }]}>
+                    <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.segmentText, { color: selected ? theme.onTint : theme.muted, fontWeight: selected ? '600' : '500' }]}>
+                      {o.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </FormRow>
+        );
       }
       if (s.type === 'SINGLE_SELECT' && !narrow && !listed && /\bfloor\b/i.test(field.label) && s.options.length > 4) {
         const quick = s.options.slice(0, 4);
@@ -803,6 +824,9 @@ const styles = StyleSheet.create({
   settledWords: { flex: 1, gap: 2 },
   settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  segmentTrack: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
+  segment: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segmentText: { fontSize: 13, lineHeight: 18 },
   finish: { gap: 2, marginTop: 4 },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10 },
 });
