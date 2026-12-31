@@ -1,4 +1,5 @@
 // apps/backend/src/services/PropertyMaintenanceTask.service.ts
+import { generateForecast, isForecastTaskTitle } from './maintenancePrediction.service';
 import { reportLinkedTaskCompletion } from './maintenanceTaskJourneyOperations';
 import {
     PropertyMaintenanceTask,
@@ -812,6 +813,11 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
       }
 
       await this.syncTaskWorkItem(userId, updatedTask, wasCompleted, isNowCompleted);
+
+      // Finishing (or reopening) what the forecast expects moves its next date; the forecast page reads stored rows, so they are refreshed now.
+      if (wasCompleted !== isNowCompleted && task.inventoryItemId && isForecastTaskTitle(updatedTask.title)) {
+        void generateForecast(task.propertyId).catch((err) => logger.warn({ err, taskId: task.id }, 'Forecast not refreshed after a task changed; the next read refreshes it'));
+      }
 
       // A task linked to a journey step reports its completion to that step only when the completion is verified (never self-reported alone).
       if (!wasCompleted && isNowCompleted) await reportLinkedTaskCompletion(userId, updatedTask.id);

@@ -2,7 +2,7 @@ import { MaintenanceTaskPriority, RecurrenceFrequency } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import { logger } from '../../../lib/logger';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
-import type { ForecastObligationDTO } from '../../maintenancePrediction.service';
+import { taskNamesNeed, type ForecastObligationDTO } from '../../maintenancePrediction.service';
 import type { MaintenanceTaskWorkflowInput } from './commandInputs';
 
 /** One forecast need. Its row opens to its details in the app, whether or not there is something to press. */
@@ -35,7 +35,7 @@ type OpenTask = { title: string; inventoryItemId: string | null };
 
 /** A need already has a task when an open task for the same item starts with the need's own name, which is what the form suggests. */
 export const forecastHasTask = (need: Pick<ForecastObligationDTO, 'taskName' | 'inventoryItem'>, tasks: OpenTask[]) => Boolean(need.inventoryItem)
-  && tasks.some((task) => task.inventoryItemId === need.inventoryItem!.id && task.title.trim().toLowerCase().startsWith(need.taskName.trim().toLowerCase()));
+  && tasks.some((task) => task.inventoryItemId === need.inventoryItem!.id && taskNamesNeed(task.title, need.taskName));
 
 /** Null when they could not be read: then nothing is offered, so the same task is never added twice by mistake. */
 export async function openTasksForItems(propertyId: string): Promise<OpenTask[] | null> {

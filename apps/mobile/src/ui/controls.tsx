@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
-  View, type TextInputProps,
+  View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HomeScene } from './HomeScene';
@@ -12,13 +12,14 @@ import { Tap } from './Tap';
 import { HEADING, TOUCH, useTheme } from './theme';
 
 /** `onBack` stays above the content, so it is in reach however long the screen is. `scene` opens with the drawn home. */
-export function Screen({ children, scroll = true, onBack, title, scene }: { children: ReactNode; scroll?: boolean; onBack?: () => void; title?: string; scene?: boolean }) {
+export function Screen({ children, scroll = true, onBack, title, scene }: { children: ReactNode; scroll?: boolean; onBack?: () => void; title?: string; scene?: boolean | 'compact' }) {
   const theme = useTheme();
   const insets = useInsets();
+  const compactScene = scene === 'compact';
   // A scrolling page runs to the bottom edge of the phone, under the home bar, instead of stopping in a hard line above it.
   const body = scroll ? (
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      {scene ? <View style={styles.scene}><HomeScene height={320} /></View> : null}
+      {scene ? <View style={[styles.scene, compactScene && styles.sceneCompact]}><HomeScene height={compactScene ? 210 : 320} /></View> : null}
       {children}
     </ScrollView>
   ) : <View style={styles.fill}>{children}</View>;
@@ -57,13 +58,22 @@ export function Body({ children, muted, style }: { children: ReactNode; muted?: 
   return <Text style={[styles.body, { color: muted ? theme.muted : theme.text }, style]}>{children}</Text>;
 }
 
-export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'error' | 'success' }) {
+export function Notice({ children, tone = 'info', action }: { children: ReactNode; tone?: 'info' | 'error' | 'success'; action?: { label: string; onPress: () => void } }) {
   const theme = useTheme();
-  const color = tone === 'error' ? theme.critical : tone === 'success' ? theme.positive : theme.info;
+  const palette = tone === 'error' ? theme.tints[1] : tone === 'success' ? theme.tints[2] : theme.tints[0];
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: theme.surface }]}>
-      <Icon name={tone === 'error' ? 'alert' : tone === 'success' ? 'check' : 'info'} color={color} />
-      <Text style={[styles.body, styles.noticeText, { color }]}>{children}</Text>
+    <View accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: palette.bg }]}>
+      <View style={styles.noticeIcon}>
+        <Icon name={tone === 'error' ? 'alert' : tone === 'success' ? 'check' : 'info'} color={palette.fg} size={20} />
+      </View>
+      <View style={styles.noticeBody}>
+        <Text style={[styles.noticeText, { color: palette.fg }]}>{children}</Text>
+        {action ? (
+          <Pressable accessibilityRole="button" onPress={action.onPress} style={styles.noticeAction}>
+            <Text style={[styles.noticeActionText, { color: palette.fg }]}>{action.label}</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -109,17 +119,51 @@ export function LoadFailed({ message, busy, onRetry }: { message: string; busy: 
 }
 
 // React 19 passes `ref` as an ordinary prop, so Field needs no forwardRef.
-export function Field({ label, error, style, ...props }: TextInputProps & { label: string; error?: string | null }) {
+export function Field({
+  label, labelRight, error, passwordToggle, inputRef, containerStyle, style, secureTextEntry, onFocus, onBlur, ...props
+}: TextInputProps & {
+  label: string;
+  labelRight?: ReactNode;
+  error?: string | null;
+  passwordToggle?: boolean;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  containerStyle?: StyleProp<ViewStyle>;
+}) {
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const borderColor = error ? theme.critical : focused ? theme.brand : theme.control;
+  const borderWidth = focused || error ? 1.75 : 1;
+
   return (
-    <View style={styles.field}>
-      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={theme.muted}
-        style={[styles.input, { color: theme.text, borderColor: error ? theme.critical : theme.control, backgroundColor: theme.surface }, style]}
-        {...props}
-      />
+    <View style={[styles.field, containerStyle]}>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+        {labelRight}
+      </View>
+      <View style={[styles.inputWrap, { borderColor, borderWidth, backgroundColor: theme.surface }]}>
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel={label}
+          placeholderTextColor={theme.muted}
+          secureTextEntry={passwordToggle ? !revealed : secureTextEntry}
+          onFocus={e => { setFocused(true); onFocus?.(e); }}
+          onBlur={e => { setFocused(false); onBlur?.(e); }}
+          style={[styles.inputInner, { color: theme.text }, style]}
+          {...props}
+        />
+        {passwordToggle ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+            onPress={() => setRevealed(r => !r)}
+            hitSlop={6}
+            style={styles.eyeBtn}
+          >
+            <Icon name={revealed ? 'eyeOff' : 'eye'} size={20} color={theme.muted} />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: theme.critical }]}>{error}</Text> : null}
     </View>
   );
@@ -132,16 +176,24 @@ const styles = StyleSheet.create({
   round: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   scene: { height: 274, marginHorizontal: -20, marginTop: -20, marginBottom: 6, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' },
+  sceneCompact: { height: 172, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   fill: { flex: 1 },
   scroll: { padding: 20, gap: 14, flexGrow: 1 },
   title: { ...HEADING, fontSize: 28, lineHeight: 36 },
   body: { fontSize: 16, lineHeight: 22 },
-  notice: { flexDirection: 'row', gap: 10, borderRadius: 20, padding: 14 },
-  noticeText: { flex: 1 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 16, padding: 14 },
+  noticeIcon: { marginTop: 1 },
+  noticeBody: { flex: 1, gap: 6 },
+  noticeText: { fontSize: 15, lineHeight: 21, fontWeight: '500' },
+  noticeAction: { alignSelf: 'flex-start', paddingVertical: 4 },
+  noticeActionText: { fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' },
   button: { minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonText: { fontSize: 16, fontWeight: '600' },
   field: { gap: 6 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   label: { fontSize: 15, fontWeight: '600' },
-  input: { minHeight: 52, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, fontSize: 16 },
+  inputWrap: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6 },
+  inputInner: { flex: 1, minHeight: 48, fontSize: 16, paddingRight: 8 },
+  eyeBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   error: { fontSize: 14 },
 });

@@ -332,21 +332,49 @@ function toForecastDTO(prediction: MaintenancePredictionWithItem): ForecastPredi
   };
 }
 
-function buildRuleDates(
+/** A task is for a forecast need when it starts with the need's own name, which is what "Add to maintenance" suggests. */
+export const taskNamesNeed = (title: string, taskName: string) => title.trim().toLowerCase().startsWith(taskName.trim().toLowerCase());
+/** Whether finishing a task with this title can change the forecast. */
+export const isForecastTaskTitle = (title: string) => Object.values(MAINTENANCE_RULES).flat().some((rule) => taskNamesNeed(title, rule.taskName));
+
+type DoneTask = { inventoryItemId: string | null; title: string; lastCompletedDate: Date | null };
+/** When this need was last done, from the item's finished tasks. A task opened again no longer counts. */
+export function lastDoneAt(tasks: DoneTask[], inventoryItemId: string, taskName: string): Date | null {
+  return tasks.reduce<Date | null>((latest, task) => (task.inventoryItemId === inventoryItemId && task.lastCompletedDate && taskNamesNeed(task.title, taskName)
+    && (!latest || task.lastCompletedDate > latest) ? task.lastCompletedDate : latest), null);
+}
+
+/**
+ * Open forecast rows that a finished task has settled: those expected before the need comes around again, and later ones on the schedule it replaced.
+ * One that came due after that and was missed stays.
+ */
+export function settledByCompletion(
+  rows: Array<{ id: string; predictedDate: Date }>, doneAt: Date, intervalMonths: number, currentDates: Date[], now: Date,
+): string[] {
+  const current = new Set(currentDates.map((date) => predictionKey(null, '', date)));
+  const again = addMonths(doneAt, intervalMonths);
+  again.setHours(0, 0, 0, 0);
+  return rows.filter((row) => !current.has(predictionKey(null, '', row.predictedDate)) && (row.predictedDate < again || row.predictedDate > now)).map((row) => row.id);
+}
+
+export function buildRuleDates(
   now: Date,
   windowEnd: Date,
   baseDate: Date | null,
   rule: RuleDefinition,
-  climateRegion: ClimateRegion
+  climateRegion: ClimateRegion,
+  doneAt: Date | null = null
 ): Date[] {
   if (rule.seasonalTuneUp) {
-    const first = nextSeasonalTuneUpDate(now, climateRegion);
+    // Once done, it waits for the season about a year later.
+    const from = doneAt ? new Date(Math.max(now.getTime(), addMonths(doneAt, rule.intervalMonths - 1).getTime())) : now;
+    const first = nextSeasonalTuneUpDate(from, climateRegion);
     if (first <= windowEnd) return [first];
     return [];
   }
 
   const dates: Date[] = [];
-  const seed = baseDate ?? now;
+  const seed = doneAt && (!baseDate || doneAt > baseDate) ? doneAt : baseDate ?? now;
   let cursor = addMonths(seed, rule.intervalMonths);
 
   // Ensure at least one near-term suggestion if base date was long ago.
@@ -447,6 +475,11 @@ async function generateForecastInternal(propertyId: string): Promise<ForecastGen
   }
 
   const candidates: ForecastCandidate[] = [];
+  const doneTasks = eligibleItemIds.length ? await prisma.propertyMaintenanceTask.findMany({
+    where: { propertyId, inventoryItemId: { in: eligibleItemIds }, status: 'COMPLETED', lastCompletedDate: { not: null } },
+    select: { inventoryItemId: true, title: true, lastCompletedDate: true },
+  }) : [];
+  const doneNeeds: Array<{ inventoryItemId: string; rule: RuleDefinition; doneAt: Date; dates: Date[] }> = [];
 
   for (const item of items) {
     const group = resolveRuleGroup(item);
@@ -458,7 +491,9 @@ async function generateForecastInternal(propertyId: string): Promise<ForecastGen
     const baseDate = item.lastServicedOn ?? item.purchasedOn ?? null;
 
     for (const rule of rules) {
-      const scheduleDates = buildRuleDates(now, windowEnd, baseDate, rule, climateRegion);
+      const doneAt = lastDoneAt(doneTasks, item.id, rule.taskName);
+      const scheduleDates = buildRuleDates(now, windowEnd, baseDate, rule, climateRegion, doneAt);
+      if (doneAt) doneNeeds.push({ inventoryItemId: item.id, rule, doneAt, dates: scheduleDates });
       const { reasoning, priority } = buildReasoning(group, rule, climateRegion, assetAgeYears, item.name);
 
       for (const predictedDate of scheduleDates) {
@@ -473,6 +508,18 @@ async function generateForecastInternal(propertyId: string): Promise<ForecastGen
         });
       }
     }
+  }
+
+  if (doneNeeds.length > 0) {
+    // One booked with a professional is the booking's to close.
+    const open = await prisma.maintenancePrediction.findMany({
+      where: { propertyId, inventoryItemId: { in: doneNeeds.map((need) => need.inventoryItemId) }, status: { in: [PredictionStatus.PENDING, PredictionStatus.OVERDUE] }, booking: { is: null } },
+      select: { id: true, inventoryItemId: true, taskName: true, predictedDate: true },
+    });
+    const settled = doneNeeds.flatMap((need) => settledByCompletion(
+      open.filter((row) => row.inventoryItemId === need.inventoryItemId && row.taskName === need.rule.taskName), need.doneAt, need.rule.intervalMonths, need.dates, now,
+    ));
+    if (settled.length > 0) await prisma.maintenancePrediction.deleteMany({ where: { id: { in: settled } } });
   }
 
   let created = 0;
