@@ -285,7 +285,8 @@ export async function capturePropertyFact(
           homeownerRelevant: true,
           lifecycleAdvanced: false,
           propertyEffectConfirmed: !unknownAnswer,
-          urgentSafetyCondition: factKey.startsWith('safety.') && value === true,
+          // What a home has or lacks is an answer, not an emergency. A missing alarm raises its own Home Action.
+          urgentSafetyCondition: false,
           canonicalActionPriority: null,
         },
       });

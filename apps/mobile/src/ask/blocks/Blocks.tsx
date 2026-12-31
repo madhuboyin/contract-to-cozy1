@@ -397,7 +397,8 @@ const LONG = 110;
 const OPENS = /^(?:choose|select|open|view|see|show|continue)\b/i;
 /** These start or read something and change nothing yet. The same words on an action that changes a record keep their sheet. */
 const BEGINS = /^(?:start|review)\b/i;
-const goesStraight = (action: { label: string; interactionType?: string | null }) => OPENS.test(action.label) || (BEGINS.test(action.label) && !!action.interactionType && action.interactionType !== 'MUTATE_RECORD');
+/** Filling in part of the home record opens a form that is reviewed before anything is saved. */
+const goesStraight = (action: { label: string; interactionType?: string | null; operationId?: string | null }) => action.operationId === 'PROPERTY_CONTEXT_AREA_CAPTURE' || OPENS.test(action.label) || (BEGINS.test(action.label) && !!action.interactionType && action.interactionType !== 'MUTATE_RECORD');
 
 function ListRow({ item, document, first, lone, near = [], shared = [], ...props }: {
   item: GroupedListItem; first?: boolean; document?: { open: boolean; onToggle(): void; onClose(): void };

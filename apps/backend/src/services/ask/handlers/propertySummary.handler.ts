@@ -19,7 +19,7 @@ import { getPropertyContext } from '../../../modules/propertyContext/application
 import { getPropertyRecordOverview } from '../../propertyRecordOverview.service';
 import { humanDate } from '../askFormatting';
 import { floodAtAddress, floodNote } from '../../environment/addressFloodZone.service';
-import { areaFormFields, areaOf, areaSensitivity, areaValueDisplay, readAreaAnswers, type AreaRequirement } from '../support/areaForm';
+import { areaFormFields, type AreaHome, NOT_BEFORE_THE_HOME, areaOf, areaSensitivity, areaValueDisplay, readAreaAnswers, type AreaRequirement } from '../support/areaForm';
 import { answerableUnmetFacts, areaFormTitle, AREA_CAPTURE_MESSAGES, areaCaptureProgress, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
 import { ROOM_ADD_MESSAGE, roomRenameItemActions } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_ADD_MESSAGE } from '../handlers/inventory.handler';
@@ -145,7 +145,7 @@ export function propertyOverviewMissingLine(property: OverviewFactProperty): str
 export function propertyOverviewStatusObservation(pendingDetailCount: number, overdueTaskCount = 0): string {
   // Browser run 2026-12-28 (CP-05): the summary said nothing suggested an urgent issue while 21 maintenance tasks were overdue. Overdue work is named instead.
   if (overdueTaskCount > 0) {
-    return `${overdueTaskCount} maintenance task${overdueTaskCount === 1 ? ' is' : 's are'} overdue. Ask “What needs my attention at home?” to see what to do first.`;
+    return `${overdueTaskCount} maintenance task${overdueTaskCount === 1 ? ' is' : 's are'} overdue. Ask “What needs my attention at home?” to see what to do first.${pendingDetailCount > 0 ? ` ${pendingDetailCount} home detail${pendingDetailCount === 1 ? ' also needs' : 's also need'} review.` : ''}`;
   }
   if (pendingDetailCount > 0) {
     return `${pendingDetailCount} home detail${pendingDetailCount === 1 ? '' : 's'} still need${pendingDetailCount === 1 ? 's' : ''} review, but nothing in the current record suggests an urgent issue.`;
@@ -227,9 +227,10 @@ async function propertySummaryResult(userId: string, propertyId: string, message
     const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, select: { name: true, type: true, floorLevel: true }, orderBy: [{ floorLevel: 'asc' }, { name: 'asc' }], take: 100 });
     return homeAccessibilityAnswer(rooms.map((room) => ({ name: room.name, type: room.type ? String(room.type) : null, floorLevel: room.floorLevel })));
   }
-  const completenessFocus = isPropertyCompletenessRequest(message);
   const roomFocus = isRoomSummaryRequest(message);
   const completeRecordFocus = isCompleteHomeRecordRequest(message);
+  // Someone who says "missing" gets what is missing, also when they came here by choosing "Review my home record and what is missing".
+  const completenessFocus = isPropertyCompletenessRequest(message) || (!roomFocus && !completeRecordFocus && /\b(?:missing|incomplete)\b/i.test(message));
   const [access, overview, evaluation, property] = await Promise.all([
     ensurePropertyAccess(userId, propertyId),
     getPropertyRecordOverview(propertyId, userId, 'ASK'),
@@ -298,7 +299,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
   const completenessBody = context
     ? percent === 100 && pendingDetailCount === 0
       ? `Nothing is missing. What is recorded is complete and current.${documents?.needsReviewCount ? ` This counts property details only: ${documents.needsReviewCount} document${documents.needsReviewCount === 1 ? ' is' : 's are'} still waiting for review.` : ''}`
-      : `${[[completenessCounts.missing, 'missing'], [completenessCounts.conflicted, 'recorded two different ways'], [completenessCounts.stale, 'out of date']].filter(([count]) => Number(count) > 0).map(([count, words]) => `${count} ${words}`).join(', ') || 'Some details to check'}, across ${incompleteScopes.length} area${incompleteScopes.length === 1 ? '' : 's'} of your home. ${captureRequests.length ? 'The most useful one is ready to answer below.' : 'Open the property record to review the affected areas.'}`
+      : `${[[completenessCounts.missing, 'missing'], [completenessCounts.conflicted, 'recorded two different ways'], [completenessCounts.stale, 'out of date']].filter(([count]) => Number(count) > 0).map(([count, words]) => `${count} ${words}`).join(', ') || 'Some details to check'}, across ${incompleteScopes.length} area${incompleteScopes.length === 1 ? '' : 's'} of your home. ${captureRequests.length ? 'The most useful one is ready to answer below.' : canImproveContext ? 'Choose an area below to fill it in.' : 'They are listed below.'}`
     : 'Ask couldn’t check your home’s details just now, so it can’t say which are missing. Try again in a moment.';
   const vagueOverview = !roomFocus && !completenessFocus && !completeRecordFocus;
   const factRows = (vagueOverview || completenessFocus) ? propertyOverviewFactRows(property, { includeOccupantCount: access.role === HouseholdRole.OWNER }) : [];
@@ -353,17 +354,6 @@ async function propertySummaryResult(userId: string, propertyId: string, message
     // IW-PRES-020 (FRD v1.91): the ring remains visible at 100%, where it becomes the positive completion state.
     const ring = completeness ? propertyCompletenessProgress(completeness, incompleteScopes, propertyId, canImproveContext) : null;
     if (ring) blocks.push(ring);
-  }
-
-  if ((vagueOverview || completenessFocus) && factRows.length > 0) {
-    blocks.push({
-      type: 'TABLE', id: 'property-summary-facts', title: 'Home record summary',
-      description: ['Recorded high-level facts from this home’s current record.', vagueOverview ? missingLine : null].filter(Boolean).join(' '),
-      preferredPresentation: 'TABLE',
-      columns: [{ key: 'detail', label: 'Detail' }, { key: 'recordedValue', label: 'Recorded value' }],
-      rows: factRows,
-      actions: [],
-    });
   }
 
   if (completeRecordFocus) {
@@ -452,6 +442,17 @@ async function propertySummaryResult(userId: string, propertyId: string, message
         })),
       }],
       collection: collectionDescriptor({ sourceTotal: incompleteScopes.length, fetchedCount: incompleteScopes.length, sections: [{ items: incompleteScopes }], nextPageAvailable: false }),
+      actions: [],
+    });
+  }
+
+  if ((vagueOverview || completenessFocus) && factRows.length > 0) {
+    blocks.push({
+      type: 'TABLE', id: 'property-summary-facts', title: 'Home record summary',
+      description: ['Recorded high-level facts from this home’s current record.', vagueOverview ? missingLine : null].filter(Boolean).join(' '),
+      preferredPresentation: 'TABLE',
+      columns: [{ key: 'detail', label: 'Detail' }, { key: 'recordedValue', label: 'Recorded value' }],
+      rows: factRows,
       actions: [],
     });
   }
@@ -594,22 +595,24 @@ const answerProblem = (error: unknown): string => {
   return Array.isArray(issues) || !(error instanceof Error) ? 'Check this answer and try again.' : error.message;
 };
 
-/** What public maps say about this address, for the questions being asked. */
-async function areaNotes(propertyId: string, requirements: AreaRequirement[]): Promise<Record<string, string>> {
-  if (!requirements.some((entry) => entry.capture.factKeys.includes('location.inFloodZone'))) return {};
-  const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { address: true, city: true, state: true, zipCode: true } });
-  const note = floodNote(await floodAtAddress(property));
-  return note ? { 'location.inFloodZone': note } : {};
+/** What the form for these questions needs to know about the home: when it was built, and what public maps say about its address. */
+async function areaHome(propertyId: string, requirements: AreaRequirement[]): Promise<AreaHome> {
+  const asks = (test: (factKey: string) => boolean) => requirements.some((entry) => entry.capture.factKeys.some(test));
+  const flood = asks((key) => key === 'location.inFloodZone');
+  if (!flood && !asks((key) => NOT_BEFORE_THE_HOME.has(key))) return { notes: {}, yearBuilt: null };
+  const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { address: true, city: true, state: true, zipCode: true, yearBuilt: true } });
+  const note = flood ? floodNote(await floodAtAddress(property)) : null;
+  return { notes: note ? { 'location.inFloodZone': note } : {}, yearBuilt: property?.yearBuilt ?? null };
 }
 
-function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, notes: Record<string, string>, currentAnswer?: Record<string, unknown>): AskCaptureRequest {
+function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, home: AreaHome, currentAnswer?: Record<string, unknown>): AskCaptureRequest {
   return {
     requirementId: `area-batch-${scope.toLowerCase()}`, captureKey: AREA_BATCH_CAPTURE_KEY,
     classification: 'WORKFLOW_INPUT',
     state: requirements.some((entry) => entry.state === 'CONFLICTED') ? 'CONFLICTED' : requirements.some((entry) => entry.state === 'STALE') ? 'STALE' : 'UNKNOWN',
     title: areaFormTitle(scope), question: `Add the missing ${areaLabel(scope).toLowerCase()} details.`.replace('details details', 'details'),
     helpText: 'Fill in what you know and leave the rest blank. You will review everything once before anything is saved.',
-    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements, notes) }, allowNotSure: true,
+    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements, home) }, allowNotSure: true,
     // What was entered comes back with the review, so going back to the form never means starting over.
     ...(currentAnswer ? { currentAnswer } : {}),
     sensitivity: areaSensitivity(scope, requirements),
@@ -635,7 +638,7 @@ export async function areaCapturePrompt(
       blocks: [...noticeBlock, areaProgressBlock(propertyId, scope, progress, true, false, await otherAreasWithAskableFacts(userId, propertyId, scope))], suggestions: [],
     };
   }
-  const request = areaBatchRequest(scope, batchResult.requirements, batchResult.contextVersion, await areaNotes(propertyId, batchResult.requirements));
+  const request = areaBatchRequest(scope, batchResult.requirements, batchResult.contextVersion, await areaHome(propertyId, batchResult.requirements));
   return {
     status: 'NEEDS_CONTEXT', reasonCode: 'AREA_CAPTURE_INPUT_REQUIRED', contextVersion: batchResult.contextVersion, parameters,
     blocks: [...noticeBlock, areaProgressBlock(propertyId, scope, progress, false, false)], captureRequests: [request], suggestions: [],
@@ -662,10 +665,14 @@ export async function areaCaptureSubmitResult(
     if (Object.keys(submitted.answer).some((key) => !allowedInputKeys.has(key))) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'The area form contains fields that are no longer valid. Start again from the area.');
     const read = readAreaAnswers(current.requirements, submitted.answer);
     if (!read.answered.length) throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', 'Answer at least one detail to continue.');
+    const home = await areaHome(propertyId, current.requirements);
     const captures: Array<{ slot: string; requirementId: string; captureKey: string; answer: Record<string, unknown>; factKeys: string[] }> = [];
     const rows: Array<{ label: string; value: string }> = [];
     const areas = new Set<string>();
-    read.answered.forEach(({ requirement, index, title, schema, value: sent }) => {
+    read.answered.forEach(({ requirement, index, title, schema, value: sent, factKey: asked }) => {
+      if (home.yearBuilt && typeof sent === 'number' && sent < home.yearBuilt && NOT_BEFORE_THE_HOME.has(asked)) {
+        throw areaCaptureError('ASK_CAPTURE_VALIDATION_ERROR', `${title}: this home was built in ${home.yearBuilt}, so enter ${home.yearBuilt} or later.`);
+      }
       const definition = getCaptureDefinition(requirement.capture.captureKey);
       const answer = { value: sent };
       try {
@@ -696,7 +703,7 @@ export async function areaCaptureSubmitResult(
         fields: [{ label: 'Property', value: propertyName }, ...rows, ...(read.leftBlank.length ? [{ label: 'Left blank for now', value: read.leftBlank.join(', ') }] : [])],
         editableFields: [], confirmLabel: 'Save area details', consentText: 'I authorize saving these details to the shared home record.', expiresAt: expiresAt.toISOString(),
       },
-      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, await areaNotes(propertyId, current.requirements), submitted.answer)], suggestions: [],
+      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, home, submitted.answer)], suggestions: [],
     };
   }
   const evaluation = await evaluateFeatureContext(propertyId, userId, { featureKey: PROPERTY_AREA_CAPTURE_FEATURE, operationKey: PROPERTY_AREA_CAPTURE_OPERATION, operationInput: { scope, skipFactKeys: areaEffectiveSkip(skip, excluded) } });

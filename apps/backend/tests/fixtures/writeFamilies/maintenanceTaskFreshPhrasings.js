@@ -48,6 +48,8 @@ const BUYER_TASK_UPDATE = ['Reschedule the survey task to 2026-12-29', 'Assign t
 const HOUSEHOLD_INVITATION = ['Invite my roommate jamie@example.com with viewer access', 'Add my partner drew@example.org as a contributor', 'Share my home with my spouse lee@example.net as read only', 'Invite a family member ari@example.com to help manage the home', 'Send a household invitation to kai@example.com as viewer', 'Add household member ren@example.co who can complete tasks'];
 // SU-55: link a saved Home Record to one inventory item.
 const RECORD_LINK = ['Attach the furnace manual to my furnace.', 'Link the dishwasher receipt to my dishwasher', 'Connect the water heater warranty with my water heater', 'Add the receipt to my refrigerator', 'Put the Carrier manual with the basement furnace', 'Associate the washer invoice with my washing machine'];
+// Filling in one area of the home record.
+const AREA_CAPTURE = ['Fill in the missing structure details', 'Complete the missing location details for my home', 'Add the missing safety info', 'Fill out the missing exterior details', 'Finish the missing home systems details', 'Answer the missing maintenance responsibility questions'];
 // None of these is a request to create, complete or change a task on the maintenance list, or to add an inventory item.
 // "Delete the <provider> warranty" is no longer a negative: since cda35ea0 a typed warranty delete is a WARRANTY_UPDATE command (DET_WARRANTY_UPDATE_02).
 const NEGATIVE = [
@@ -61,4 +63,4 @@ const NEGATIVE = [
   'When was the water heater last serviced?', 'What is my gutter habit streak?', 'Skip the HVAC visit', 'Snooze my notifications', 'Stop suggesting dinner ideas',
   'Which closing tasks are overdue?', 'Is my closing still on schedule?', 'Show me the buyer plan', 'What is my loan balance?',
 ];
-module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, PURCHASE_DATE, HOME_HABIT, BUYER_TASK_CREATE, BUYER_TASK_COMPLETE, BUYER_TASK_UPDATE, HOUSEHOLD_INVITATION, RECORD_LINK, NEGATIVE });
+module.exports = Object.freeze({ CREATE, COMPLETE, UPDATE, INVENTORY, ROOM, ROOM_RENAME, WARRANTY_UPDATE, PURCHASE_DATE, HOME_HABIT, BUYER_TASK_CREATE, BUYER_TASK_COMPLETE, BUYER_TASK_UPDATE, HOUSEHOLD_INVITATION, RECORD_LINK, AREA_CAPTURE, NEGATIVE });

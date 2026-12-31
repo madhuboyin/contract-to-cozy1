@@ -187,3 +187,10 @@ test('hostile ids: another member\'s item is not found, and the write is always 
     assert.ok(calls.every((c) => c.userId === 'user-1'), 'a hostile userId in the parameters is ignored');
   } finally { for (const n of names) service[n] = savedFns[n]; executeOperation.reconcileAskExecutionSideEffects = savedReconcile; restore(); }
 });
+
+test('filled-in home details are never urgent and come after the news, even when they were filed as urgent', () => {
+  const items = [detail('d1', 'safety.hasSmokeDetectors', { materiality: 'URGENT' }), detail('d2', 'core.bedrooms'), ...view().current.items];
+  const rows = homeBriefingFromView(view({ current: { ...view().current, items } }), 'prop-1', true).blocks.find((b) => b.id === 'home-briefing-items').sections[0].items;
+  assert.deepEqual(rows.map((r) => r.title), ['Permit closed nearby', '2 home details were updated']);
+  assert.ok(rows[1].meta.includes('For your information') && !rows[1].meta.includes('Urgent'));
+});

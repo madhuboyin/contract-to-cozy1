@@ -87,3 +87,13 @@ export function tableShape(table: Of<'TABLE'>): TableShape {
   const other = rest.filter(c => c.key !== money && c.key !== badge);
   return { money, share, badge, sentence: other.length === 1 && (money || badge) && cells(other[0].key).some(v => v.length > 24) ? other[0].key : null };
 }
+
+const STOPPED = new Set(['pending-request-dismissed', 'confirmation-cancelled']);
+/** What closing a form or a review says: one quiet line. The person chose it, so it is neither an answer nor a problem. */
+export function stoppedLine({ status, blocks }: { status: string; blocks: Array<{ id: string; type: string; title?: string; body?: string | null }> }): string | null {
+  const [only] = blocks;
+  if (status !== 'CANCELLED' || blocks.length !== 1 || only.type !== 'SUMMARY' || !STOPPED.has(only.id)) return null;
+  if (/^switched/i.test(only.title ?? '')) return `${only.title}.`;
+  const said = only.title === 'Cancelled' ? null : only.body?.match(/^[^.]+\./)?.[0];
+  return `Cancelled. ${said ?? 'Nothing was changed.'}`;
+}

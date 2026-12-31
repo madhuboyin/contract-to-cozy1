@@ -291,7 +291,8 @@ async function captureFeatureContextInternal(propertyId: string, userId: string,
           homeownerRelevant: true,
           lifecycleAdvanced: false,
           propertyEffectConfirmed: true,
-          urgentSafetyCondition: updatedFactKeys.some((factKey) => factKey.startsWith('safety.')),
+          // What a home has or lacks is an answer, not an emergency. A missing alarm raises its own Home Action.
+          urgentSafetyCondition: false,
           canonicalActionPriority: null,
         },
       });

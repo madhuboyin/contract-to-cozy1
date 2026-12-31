@@ -111,7 +111,7 @@ test('the declared row action opens one grouped area form with progress and writ
   assert.equal(captureCalls.length, 0);
 });
 
-test('the exact server-authored command recovers a dropped declaration; free text, other operations and mismatched rows stay closed', async () => {
+test('the command works typed or with its declaration dropped; words that name no area, other operations and mismatched rows stay closed', async () => {
   assert.equal(resolveAskOperation('Fill in the missing structure details.').operationId, 'PROPERTY_CONTEXT_AREA_CAPTURE');
   const recovered = await capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope(undefined, 'Fill in the missing structure details.'));
   assert.equal(recovered.status, 'NEEDS_CONTEXT');
@@ -395,4 +395,39 @@ test('the flood-zone question says what the map shows at the address, on the for
   global.fetch = async () => { throw new Error('offline'); };
   models.property = { findUnique: async () => ({ name: null, address: '78 River Rd', city: 'Plainsboro', state: 'NJ', zipCode: '08536' }) };
   assert.equal(flood(await startArea('LOCATION')).helpText, undefined);
+});
+
+test('the roof and equipment cannot be older than the home: the form says from which year, and an earlier one is refused', async () => {
+  models.property = { findUnique: async () => ({ name: null, address: '1 Main St', city: 'Austin', yearBuilt: 1994 }) };
+  const prompt = await startArea('STRUCTURE');
+  const roof = keyFor(prompt, 'structure.roofReplacementYear');
+  const field = prompt.captureRequests[0].inputSchema.fields.find((entry) => entry.key === roof);
+  assert.equal(field.inputSchema.min, 1994);
+  assert.equal(field.inputSchema.max, new Date().getFullYear());
+  await assert.rejects(submitArea('STRUCTURE', prompt, { [roof]: 1700 }), (error) => error.code === 'ASK_CAPTURE_VALIDATION_ERROR' && /Roof replaced in: this home was built in 1994, so enter 1994 or later\./.test(error.message));
+  assert.equal((await submitArea('STRUCTURE', prompt, { [roof]: 1994 })).status, 'NEEDS_CONFIRMATION');
+  models.property = { findUnique: async () => ({ name: null, address: '1 Main St', city: 'Austin', yearBuilt: null }) };
+  const unknown = await startArea('STRUCTURE');
+  assert.equal(unknown.captureRequests[0].inputSchema.fields.find((entry) => entry.key === roof).inputSchema.min, 1600);
+  assert.equal(captureCalls.length, 0);
+});
+
+test('asking in words to fill in an area opens that area; questions and other requests do not', async () => {
+  const { resolveAskRoutingCascade } = require('../../src/services/ask/askRoutingCascade.ts');
+  const { isAskOperationDiscoverableForAudience } = require('../../src/services/ask/askAudiencePolicy.ts');
+  const { ASK_OPERATION_DEFINITIONS } = require('../../src/services/ask/askOperationRegistry.ts');
+  const eligibleOperationIds = Object.values(ASK_OPERATION_DEFINITIONS).filter(({ operationId, version }) => isAskOperationDiscoverableForAudience({ operationId, operationVersion: version, accountRole: 'HOMEOWNER', householdRole: 'OWNER', operatingMode: 'UNKNOWN' })).map(({ operationId }) => operationId);
+  const route = (message) => resolveAskRoutingCascade(message, { propertyId: 'p1', eligibleOperationIds }).operation.operationId;
+  for (const [message, scope] of [
+    ['Fill in the missing structure details', 'STRUCTURE'], ['fill in missing location details', 'LOCATION'], ['Please complete the missing safety information for my home.', 'SAFETY'],
+    ['Add the missing home systems details', 'SYSTEMS'], ['Fill out my missing maintenance responsibility details', 'RESPONSIBILITY'], ['add the missing exterior info to my home record', 'EXTERIOR'],
+  ]) {
+    assert.equal(route(message), 'PROPERTY_CONTEXT_AREA_CAPTURE', message);
+    const opened = await capabilityInvoke('PROPERTY_CONTEXT_AREA_CAPTURE', envelope({ surface: 'MOBILE_ASK' }, message));
+    assert.equal(opened.parameters?.areaScope, scope, message);
+  }
+  for (const message of ['What structure details are missing?', 'Add the missing smoke detector', 'Which details are missing from my warranty?', 'Add a location to my dishwasher', 'Fill in the missing permit details']) {
+    assert.notEqual(route(message), 'PROPERTY_CONTEXT_AREA_CAPTURE', message);
+  }
+  assert.equal(captureCalls.length, 0);
 });

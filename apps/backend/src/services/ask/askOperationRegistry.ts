@@ -1,5 +1,6 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
 import { ROOM_SUMMARY_PATTERN } from './support/roomSummaryIntent';
+import { areaFillScope } from './support/areaIntent';
 import { isPurchaseDateRequest } from './support/purchaseDateSeed';
 import { isHabitUpdateRequest } from './support/habitUpdateSeed';
 import { ROOM_NAME_WRONG_REQUEST, ROOM_NOUN_RENAME_REQUEST } from './support/roomRenameSeed';
@@ -1505,7 +1506,6 @@ const propertySummaryPattern = /\b(?:show|view|see)\s+(?:me\s+)?(?:this|my|our|t
 // Exact server-authored Property Summary row commands remain narrowly
 // routable if an older/stale client drops the action's launchContext.
 // The area handler still verifies the exact command, access and confirmation.
-const propertyAreaCaptureCommandPattern = /^\s*fill in the missing (?:core property|location|structure|exterior|maintenance responsibility|home systems|safety) details\.\s*$/i;
 // A room collection is a focused Property Summary answer. Keep this exact
 // conversational phrase deterministic so the receipt's declared suggestion
 // cannot fall through semantic routing and be replaced by a clarification.
@@ -2108,6 +2108,10 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (typedMaterialSpecAddPattern.test(message) && !explicitCapabilityPattern.test(message)) {
     return resolved('MATERIAL_SPEC_ADD', 0.96, 'DET_MATERIAL_SPEC_ADD_01');
   }
+  // Names one area of the home record, so it comes before the generic "add ..." of an inventory item.
+  if (areaFillScope(message)) {
+    return resolved('PROPERTY_CONTEXT_AREA_CAPTURE', 1, 'DET_PROPERTY_CONTEXT_AREA_CAPTURE_01');
+  }
   if ((inventoryCreatePattern.test(message) || conversationalInventoryCreatePattern.test(message)) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_ITEM_CREATE', 0.97, 'DET_INVENTORY_ITEM_CREATE_01');
   }
@@ -2431,9 +2435,6 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   if (inventoryTradeCategoryPattern.test(message) && !explicitCapabilityPattern.test(message) && !repairRecordWritePattern.test(message)) {
     return resolved('INVENTORY_LOOKUP', 0.94, 'DET_INVENTORY_LOOKUP_13');
-  }
-  if (propertyAreaCaptureCommandPattern.test(message)) {
-    return resolved('PROPERTY_CONTEXT_AREA_CAPTURE', 1, 'DET_PROPERTY_CONTEXT_AREA_CAPTURE_01');
   }
   if ((propertySummaryPattern.test(message) || roomSummaryPattern.test(message) || isPropertyCompletenessRequest(message)) && !explicitCapabilityPattern.test(message) && !/\b(?:intelligence|signals?|insights?)\b/i.test(message)) {
     return resolved('PROPERTY_SUMMARY', 0.96, 'DET_PROPERTY_SUMMARY_02');

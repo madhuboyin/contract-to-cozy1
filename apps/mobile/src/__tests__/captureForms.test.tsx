@@ -126,6 +126,19 @@ test('the record editor blocks a malformed value and opens the part that holds i
   expect(screen.getByText('Enter an amount in dollars, such as 850 or 850.50.')).toBeTruthy();
 });
 
+test('a form nothing was entered in closes without asking, also after its answer was refreshed', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  alert.mockClear();
+  const onAct = jest.fn();
+  const card = () => <CaptureCard form={formOf('captureSelectCreate')} sheet="closed" onAct={onAct} onCheckAgain={jest.fn()} />;
+  await render(card());
+  await fireEvent.press(screen.getByRole('button', { name: 'Open the form' }));
+  await screen.rerender(card());
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(alert).not.toHaveBeenCalled();
+  expect(onAct).toHaveBeenCalledWith('cancel', {});
+});
+
 test('a long form opens in its own sheet, keeps what was typed when put aside, and asks before discarding', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const onAct = jest.fn();

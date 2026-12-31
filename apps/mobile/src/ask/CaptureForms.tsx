@@ -58,6 +58,9 @@ const SCANS: Record<string, { kind: IntakeKind; label: string; hint: string }> =
 /** What could be photographed instead of typed. This scan always adds something new, so a form that changes a record offers none; `LabelFill` fills in an item that exists. */
 export const scanFor = (form: CaptureForm) => (form.kind === 'editor' || /^(?:change|edit|correct|update)\b/i.test(form.request.title) ? null : SCANS[form.request.captureKey] ?? null);
 
+/** By what they hold: the form is read again when its answer is refreshed, which changes nothing the person did. */
+const sameValues = (a: Values, b: Values) => a === b || [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => JSON.stringify(a[key]) === JSON.stringify(b[key]));
+
 /** iOS drops a sheet that opens while another screen is still leaving. */
 const OPEN_AFTER = 400;
 
@@ -511,7 +514,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
   const label = form.kind === 'select-create' ? form.createLabel : saveLabelOf(request);
 
   return (
-    <Shell sheet={sheet} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={values !== form.initial} busy={busy} onAct={onAct}
+    <Shell sheet={sheet} form={form} page={page} pinned={live ? <WhatIfResult itemId={live} answer={missing ? null : buildAnswer(form, values)} /> : null} scan={scanFor(form)} theme={theme} title={request.title} touched={!sameValues(values, form.initial)} busy={busy} onAct={onAct}
       status={<>
         {attempted && nothing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in at least one detail to continue.</Text> : null}
         {attempted && missing ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fill in the marked details to continue.</Text> : null}
@@ -564,7 +567,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       }) : null}
       {lay(loose.filter(f => !away.has(f.key)))}
       <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{lay(extra)}</More>
-      {live && values !== form.initial ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
+      {live && !sameValues(values, form.initial) ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
       {consentNeeded && !picks && !sheet ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
     </Shell>
   );

@@ -11,7 +11,7 @@ import { BlockView, UpdateNotice } from './blocks/Blocks';
 import { ChangeSummaryList } from './blocks/Wave2D';
 import { groupChanges } from './blocks/wave2dRules';
 import { AboutAnswer, AskNext, ShareAnswer, shareAnswer } from './AnswerFooter';
-import { arrange, isNews } from './answerLayout';
+import { arrange, isNews, stoppedLine } from './answerLayout';
 import { shareText } from './shareText';
 import { JustNowContext } from '../ui/DoneMark';
 import { statusFallback, type AskRequest } from './decode';
@@ -150,6 +150,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const busy = inFlight || !!turn.refining || !online;
             const work: TurnWork | undefined = inFlight ? turn.work
               : held?.has(`action:${answer.executionId}`) ? { state: 'held' } : online ? turn.work : { state: 'offline' };
+            const stopped = stoppedLine(answer);
+            if (stopped) return <Text accessibilityLiveRegion="polite" style={[styles.stopped, { color: theme.muted }]}>{stopped}</Text>;
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
             const shared = { onAsk, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
               onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
@@ -212,6 +214,7 @@ const styles = StyleSheet.create({
   turn: { gap: 16 },
   question: { alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 22, borderBottomRightRadius: 7, paddingHorizontal: 16, paddingVertical: 11 },
   body: { fontSize: 16, lineHeight: 22 },
+  stopped: { fontSize: 15, lineHeight: 21, paddingHorizontal: 4 },
   gap: { gap: 14 },
   button: { minHeight: TOUCH, alignSelf: 'flex-start', borderRadius: TOUCH / 2, paddingHorizontal: 18, justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },

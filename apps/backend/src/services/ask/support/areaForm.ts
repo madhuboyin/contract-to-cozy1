@@ -60,14 +60,19 @@ const HELP: Record<string, string> = {
   'responsibility.sharedSystems': 'Equipment that serves more than one home, such as a shared boiler.',
 };
 
+/** Things that can't be older than the home they are in. */
+export const NOT_BEFORE_THE_HOME: ReadonlySet<string> = new Set(['structure.roofReplacementYear', 'systems.hvacInstallYear', 'systems.waterHeaterInstallYear']);
+
+/** What is known about this home that its form uses. `notes`: what was found out for one question, by fact, shown under it. */
+export interface AreaHome { notes: Record<string, string>; yearBuilt: number | null }
+
 const slotted = (index: number) => `c${index}__value`;
 const scalar = (requirement: AreaRequirement) => {
   const definition = getCaptureDefinition(requirement.capture.captureKey);
   return { factKey: definition.factKeys[0], title: definition.title, question: definition.question, schema: definition.inputSchema as Schema };
 };
 
-/** `notes`: what was found out about this home for one question, by fact, shown under it. */
-export function areaFormFields(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], notes: Record<string, string> = {}) {
+export function areaFormFields(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], { notes, yearBuilt }: AreaHome = { notes: {}, yearBuilt: null }) {
   const asked = requirements.map((requirement, index) => ({ ...scalar(requirement), key: slotted(index) }));
   const keyOf = (factKey: string) => asked.find((entry) => entry.factKey === factKey)?.key;
   const known = new Set(SECTIONS[scope].flatMap((section) => section.facts));
@@ -81,7 +86,7 @@ export function areaFormFields(scope: PropertyAreaCaptureScope, requirements: Ar
     const when = ASKED_WHEN[entry.factKey];
     const parent = when ? keyOf(when.factKey) : undefined;
     return {
-      key: entry.key, label: entry.title, prompt: entry.question, required: false, inputSchema: entry.schema,
+      key: entry.key, label: entry.title, prompt: entry.question, required: false, inputSchema: yearBuilt && NOT_BEFORE_THE_HOME.has(entry.factKey) ? { ...entry.schema, min: yearBuilt } : entry.schema,
       ...(notes[entry.factKey] ?? HELP[entry.factKey] ? { helpText: notes[entry.factKey] ?? HELP[entry.factKey] } : {}),
       ...(when && parent ? { when: { fieldKey: parent, operator: 'EQUALS' as const, value: when.value } } : {}),
     };

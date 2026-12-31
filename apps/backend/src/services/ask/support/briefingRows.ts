@@ -38,7 +38,9 @@ export function briefingRows(items: readonly BriefingItem[]): BriefingRow[] {
     const row = rows.get(key);
     if (row) row.push(item); else rows.set(key, [item]);
   }
-  return [...rows.values()].map((same) => {
+  // Details the homeowner filled in are not news to them, whatever they were filed as: they come after the rest.
+  const ordered = [...rows.values()].sort((left, right) => Number(left[0].topic === 'PROPERTY_FACT') - Number(right[0].topic === 'PROPERTY_FACT'));
+  return ordered.map((same) => {
     const [item] = same;
     const row = { item, items: same, unread: same.some(isUnread) };
     if (item.topic !== 'PROPERTY_FACT' || same.length === 1) {

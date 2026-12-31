@@ -92,7 +92,8 @@ export function homeBriefingFromView(view: BriefingView, propertyId: string, can
           description: row.summary.slice(0, 300),
           meta: [
             BRIEFING_TOPIC_LABELS[item.topic] ?? item.topic,
-            MATERIALITY_LABELS[String(item.materiality)] ?? String(item.materiality).toLowerCase().replace(/_/g, ' '),
+            // Safety answers used to be filed as urgent; an answer about the home is not.
+            item.topic === 'PROPERTY_FACT' ? MATERIALITY_LABELS.INFORMATIONAL : MATERIALITY_LABELS[String(item.materiality)] ?? String(item.materiality).toLowerCase().replace(/_/g, ' '),
             ({ NEW: null, ACTED: 'Acted on', DISMISSED: 'Dismissed', NOT_USEFUL: 'Marked not useful', SEEN: 'Seen' } as const)[state],
           ].filter((value): value is string => Boolean(value)),
           status: state,

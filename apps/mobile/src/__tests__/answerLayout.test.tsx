@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { arrange, noteNames, tableShape } from '../ask/answerLayout';
+import { arrange, noteNames, stoppedLine, tableShape } from '../ask/answerLayout';
 import { BlockView } from '../ask/blocks/Blocks';
 import { decodeExecution, type SupportedBlock } from '../ask/decode';
 import { Thread } from '../ask/Thread';
@@ -111,4 +111,17 @@ test('bullets replace the body that repeats them', async () => {
   await render(<BlockView {...props} block={as<SupportedBlock>({ ...summary, body: 'The long version.', bullets: [{ label: 'Missing', body: '60 details.' }] })} />);
   expect(screen.queryByText('The long version.')).toBeNull();
   expect(screen.getByLabelText('Missing: 60 details.')).toBeTruthy();
+});
+
+test('closing a form or a review leaves one quiet line, with nothing to ask next', async () => {
+  const stop = (id: string, title: string, body: string) => ({ status: 'CANCELLED', blocks: [{ type: 'SUMMARY', id, title, body }] });
+  expect(stoppedLine(stop('pending-request-dismissed', 'Cancelled', 'No action was performed. You can ask the question again whenever you are ready.'))).toBe('Cancelled. Nothing was changed.');
+  expect(stoppedLine(stop('confirmation-cancelled', 'Home detail not saved', 'No home detail was saved.'))).toBe('Cancelled. No home detail was saved.');
+  expect(stoppedLine(stop('pending-request-dismissed', 'Switched to scanning the label', 'The item will be added from the label scan.'))).toBe('Switched to scanning the label.');
+  expect(stoppedLine({ ...stop('confirmation-cancelled', 'x', 'y.'), status: 'ANSWERED' })).toBeNull();
+  const answer = decodeExecution({ ...fixtures.wave2BBlocks, status: 'CANCELLED', confirmation: null, captureRequests: [], blocks: [{ type: 'SUMMARY', id: 'confirmation-cancelled', title: 'Home detail not saved', body: 'No home detail was saved.', tone: 'DEFAULT', actions: [] }] });
+  await render(<Thread turns={[{ id: 't1', question: 'Fill in the missing structure details.', state: 'answer', answer } as never]} onAsk={jest.fn()} onCheckAgain={jest.fn()} onRetry={jest.fn()} />);
+  expect(screen.getByText('Cancelled. No home detail was saved.')).toBeTruthy();
+  expect(screen.queryByText('Home detail not saved')).toBeNull();
+  expect(screen.queryByText('Copy or share')).toBeNull();
 });

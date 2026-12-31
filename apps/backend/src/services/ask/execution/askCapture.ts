@@ -32,6 +32,7 @@ import { getProfile, upsertProfile } from '../../financing.service';
 import { radarNotificationPreferenceService } from '../../../modules/homeEventRadar/services/radarNotificationPreference.service';
 import { updateInsurancePolicy } from '../../home-management.service';
 import { areaCapturePrompt, areaCaptureStateFrom, areaCaptureSubmitResult } from '../handlers/propertySummary.handler';
+import { areaFillScope } from '../support/areaIntent';
 import { AREA_CAPTURE_MESSAGES, asInputJson, ensurePropertyAccess, enterAskPropertyTimezoneContext, expireIfSkillBindingChanged, HouseholdInvitationInputSchema, InventoryCreateInputSchema, MaintenanceCompletionWorkflowInputSchema, MaintenanceTaskWorkflowInputSchema, mapPersistedExecution, preservedExecutionHistory, propertySummary, RadarTaskAnswerSchema, RadarTaskTargetSchema, RoomCreateInputSchema, terminalStatus } from '../askHandlerSupport';
 import { householdInvitationResult, householdWorkflowVersion, ROOM_CREATE_CAPTURE_KEY, roomCreateContextVersion, roomCreateResult, WARRANTY_UPDATE_CAPTURE_KEY, warrantyUpdateResult, HOME_EVENT_UPDATE_CAPTURE_KEY, homeEventUpdateResult } from '../handlers/homeRecordWrites.handler';
 import { INVENTORY_COMPLETE_DETAILS_CAPTURE_KEY, INVENTORY_CREATE_CAPTURE_KEY, inventoryCompleteDetailsResult, inventoryCreateContextVersion, inventoryEditResult, inventoryItemContextVersion, inventoryItemCreateResult } from '../handlers/inventory.handler';
@@ -2896,7 +2897,7 @@ export async function recordAskCaptureFailure(executionId: string, outcome: 'CON
 }
 
 const areaScopeForMessage = (message: string): PropertyAreaCaptureScope | null =>
-  PROPERTY_AREA_CAPTURE_SCOPES.find((scope) => AREA_CAPTURE_MESSAGES[scope] === message) ?? null;
+  PROPERTY_AREA_CAPTURE_SCOPES.find((scope) => AREA_CAPTURE_MESSAGES[scope] === message) ?? areaFillScope(message);
 
 registerCapabilityHandler('property-context.area-capture', async (envelope) => {
   const launch = envelope.launchContext;
@@ -2907,9 +2908,8 @@ registerCapabilityHandler('property-context.area-capture', async (envelope) => {
   const scope = typedOutcome ? areaScopeForOutcome(typedOutcome) : areaScopeForMessage(envelope.message);
   const entityMatches = !launch?.entityType || launch.entityType !== 'PROPERTY_CONTEXT_AREA' || launch.entityId === scope;
   const declaredStart = launch?.operationId === 'PROPERTY_CONTEXT_AREA_CAPTURE' && launch.surface !== 'ASK_REFRESH' && scope !== null && entityMatches;
-  // Compatibility recovery for a server-authored row command whose action
-  // metadata was dropped by an older/stale client. Free text, a conflicting
-  // operation, typed outcomes, refreshes and mismatched rows still fail closed.
+  // The same words typed, or a row command whose action metadata was dropped by an older client: opens the form, which saves nothing
+  // before its review. A conflicting operation, typed outcomes, refreshes and mismatched rows still fail closed.
   const canonicalMessageStart = !typedOutcome
     && !launch?.operationId
     && launch?.surface !== 'ASK_REFRESH'

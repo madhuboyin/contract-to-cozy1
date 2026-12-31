@@ -50,6 +50,15 @@ test('a row that only starts or reviews something does so when pressed; one that
   expect(kept).not.toHaveBeenCalled();
 });
 
+test('an area of the home record opens its form when pressed, and says how much is filled in once', async () => {
+  const add = { id: 'fill-area-structure', label: 'Add details', message: 'Fill in the missing structure details.', operationId: 'PROPERTY_CONTEXT_AREA_CAPTURE', interactionType: 'MUTATE_RECORD', style: 'PRIMARY' };
+  const area = (id: string, title: string) => row(id, title, { description: '0 of 7 complete', status: '0% COMPLETE', meta: ['7 needed'], entityType: 'PROPERTY_CONTEXT_AREA', actions: [add] });
+  const asked = await show(list([{ id: 's', title: 'Home details', count: 2, items: [area('STRUCTURE', 'Structure'), area('SAFETY', 'Safety')] }]));
+  expect(screen.queryByText(/0% complete/i)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /^Structure, 0 of 7 complete/ }));
+  expect(asked).toHaveBeenCalledWith(expect.objectContaining({ message: 'Fill in the missing structure details.' }));
+});
+
 test('a money form asks for agreement once: at the review when there is one, otherwise on the form', () => {
   const form = (over: object) => ({ sensitivity: 'FINANCIAL', classification: 'WORKFLOW_INPUT', captureKey: 'RESERVE', confirmationText: null, helpText: null, destinationLabel: null, ...over }) as unknown as CaptureRequest;
   // The server says what sending does; no wording changes it.

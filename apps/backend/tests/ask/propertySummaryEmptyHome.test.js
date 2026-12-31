@@ -87,6 +87,15 @@ for (const role of ['VIEWER', 'CONTRIBUTOR']) {
   });
 }
 
+test('someone who says "missing" gets the areas to fill in, before what is already recorded, and is sent nowhere else', async () => {
+  const result = await run('Fill in the missing structure bits', 'CONTRIBUTOR');
+  const ids = result.blocks.map((block) => block.id);
+  assert.ok(ids.includes('property-completeness'), ids.join());
+  assert.ok(!ids.includes('property-summary-facts') || ids.indexOf('property-completeness') < ids.indexOf('property-summary-facts'), ids.join());
+  assert.match(result.blocks[0].body, /Choose an area below to fill it in\./);
+  assert.doesNotMatch(JSON.stringify(result.blocks), /Open the property record/);
+});
+
 test('the two PROPERTY_SUMMARY starters are genuinely different answers (different focus, title and blocks), not one answer under two labels', async () => {
   const completeness = await run('How complete is my home record?', 'VIEWER');
   const plain = await run('Give me a summary of my home record', 'VIEWER');
