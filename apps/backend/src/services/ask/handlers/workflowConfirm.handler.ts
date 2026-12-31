@@ -179,6 +179,9 @@ async function confirmClaimFile(ctx: ConfirmCapabilityContext): Promise<ConfirmC
     const claim = await ClaimsService.createClaim(execution.propertyId, userId, {
       title: title.trim(), type: type as ClaimType,
       description: typeof description === 'string' ? description : null,
+      incidentAt: typeof parameters.claimIncidentOn === 'string' ? parameters.claimIncidentOn : null,
+      roomId: typeof parameters.claimRoomId === 'string' ? parameters.claimRoomId : null,
+      recordIds: Array.isArray(parameters.claimRecordIds) ? parameters.claimRecordIds.filter((id): id is string => typeof id === 'string') : [],
       sourceType: typeof sourceType === 'string' ? sourceType as 'INSURANCE' | 'HOME_WARRANTY' | 'MANUFACTURER_WARRANTY' | 'OUT_OF_POCKET' | 'UNKNOWN' : 'UNKNOWN',
       generateChecklist: true,
     });

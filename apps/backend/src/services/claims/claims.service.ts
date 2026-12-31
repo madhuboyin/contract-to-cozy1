@@ -18,7 +18,7 @@ import { markDoNothingRunsStale } from '../doNothingSimulator.service';
 import { ClaimStatus } from '../../types/claims.types';
 import { evaluateFeatureContext } from '../../modules/propertyContext/application/evaluateFeatureContext';
 
-import { ClaimDocumentType, ClaimTimelineEventType, type HouseholdRole } from '@prisma/client';
+import { ClaimDocumentType, ClaimTimelineEventType, type HouseholdRole, type Prisma } from '@prisma/client';
 import { HomeEventsAutoGen } from '../homeEvents/homeEvents.autogen';
 import {
   claimCoverageDate,
@@ -29,6 +29,7 @@ import {
 import { reconcileClaimCreated, reconcileClaimStatusChanged } from '../claimWorkReconciliation.service';
 import { emitPropertyChangeWithTransaction } from '../../propertyChanges/propertyChange.service';
 import { claimDocumentToExtractionEnvelope } from './claimDocumentExtractionEnvelope.adapter';
+import { assertProjectDocuments } from '../projectDocuments.service';
 import { homeRecordsService, signedUrl } from '../homeRecords.service';
 import { APIError } from '../../middleware/error.middleware';
 
@@ -678,8 +679,14 @@ export class ClaimsService {
     }
 
     const generateChecklist = input.generateChecklist !== false;
+    if (input.roomId && !(await prisma.inventoryRoom.findFirst({ where: { id: input.roomId, propertyId }, select: { id: true } }))) {
+      throw coverageError('That room is no longer in this home.', 'CLAIM_ROOM_UNAVAILABLE');
+    }
+    const records = input.recordIds?.length
+      ? await assertProjectDocuments(propertyId, [...new Set(input.recordIds)], { message: 'One of the chosen photos or records is no longer available.', status: 409, code: 'CLAIM_RECORD_UNAVAILABLE' })
+      : [];
 
-    const claim = await prisma.claim.create({
+    const createRow = (db: Pick<Prisma.TransactionClient, 'claim'>) => db.claim.create({
       data: {
         propertyId,
         createdBy: userId,
@@ -697,9 +704,26 @@ export class ClaimsService {
         warrantyId: input.warrantyId ?? null,
 
         incidentAt: isoToDateOrNull(input.incidentAt),
+        ...(input.roomId ? { roomId: input.roomId } : {}),
         lastActivityAt: new Date(),
       },
     });
+    // The claim and what is attached to it are saved together, or not at all.
+    const claim = records.length ? await prisma.$transaction(async (tx) => {
+      const created = await createRow(tx);
+      const now = new Date();
+      for (const record of records) {
+        const claimDoc = await tx.claimDocument.create({
+          data: { claimId: created.id, documentId: record.id, type: record.mimeType?.startsWith('image/') ? ClaimDocumentType.PHOTO : ClaimDocumentType.OTHER, title: record.title },
+          select: { id: true },
+        });
+        await tx.claimTimelineEvent.create({
+          data: { claimId: created.id, propertyId, createdBy: userId, type: ClaimTimelineEventType.DOCUMENT_ADDED, title: 'Document added', description: record.title, claimDocumentId: claimDoc.id, occurredAt: now },
+        });
+        await emitClaimDocumentPromotedChange(tx, { propertyId, claimId: created.id, claimDocumentId: claimDoc.id, documentId: record.id, revision: `attached:${claimDoc.id}`, occurredAt: now });
+      }
+      return created;
+    }) : await createRow(prisma);
 
     // Analytics: claim created
     analyticsEmitter.track({

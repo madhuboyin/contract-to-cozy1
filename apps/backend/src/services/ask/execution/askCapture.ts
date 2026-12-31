@@ -2541,7 +2541,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     }
     const candidate = ClaimFileWorkflowInputSchema.safeParse(input.answer);
     if (!candidate.success) {
-      const error = new Error('Choose an incident type and describe what happened.');
+      const error = new Error(candidate.error.issues.some((issue) => issue.path[0] === 'incidentOn') ? 'Check the date it happened. It cannot be in the future.' : 'Choose an incident type and describe what happened.');
       (error as Error & { code?: string }).code = 'ASK_CAPTURE_VALIDATION_ERROR';
       throw error;
     }

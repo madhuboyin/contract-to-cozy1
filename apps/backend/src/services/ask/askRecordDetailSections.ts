@@ -344,7 +344,8 @@ async function readIncidentClaimDetail(context: DetailContext, compositeId: stri
     select: {
       title: true, type: true, status: true, sourceType: true, incidentAt: true, openedAt: true, submittedAt: true, closedAt: true, lastActivityAt: true,
       nextFollowUpAt: true, createdAt: true, updatedAt: true,
-      insurancePolicy: { select: { carrierName: true } }, warranty: { select: { providerName: true } },
+      insurancePolicy: { select: { carrierName: true } }, warranty: { select: { providerName: true } }, room: { select: { name: true } },
+      documents: { orderBy: { createdAt: 'asc' as const }, select: { title: true, type: true } },
       ...(isOwner ? { description: true, providerName: true, claimNumber: true, deductibleAmount: true, estimatedLossAmount: true, settlementAmount: true } : {}),
     },
   }) as (Record<string, any> | null);
@@ -352,6 +353,7 @@ async function readIncidentClaimDetail(context: DetailContext, compositeId: stri
   const related: AskRecordRelated[] = [
     ...(claim.insurancePolicy ? [{ label: claim.insurancePolicy.carrierName, kindLabel: 'Insurance policy', broken: null }] : []),
     ...(claim.warranty ? [{ label: claim.warranty.providerName, kindLabel: 'Warranty', broken: null }] : []),
+    ...(claim.documents ?? []).map((document: { title: string | null; type: string }) => ({ label: document.title ?? 'Document', kindLabel: document.type === 'PHOTO' ? 'Photo' : 'Document', broken: null })),
   ];
   const open = UNFINISHED_CLAIM_STATUSES.includes(claim.status);
   const claimId = compositeId.slice(CLAIM_PREFIX.length);
@@ -359,7 +361,7 @@ async function readIncidentClaimDetail(context: DetailContext, compositeId: stri
     title: claim.title,
     facts: [
       fact('Kind', 'Claim'), fact('Status', `${readable(claim.status)}${open ? ' (open)' : ''}`), fact('Type', readable(claim.type)), ...(isOwner ? [fact('Provider', claim.providerName), fact('Details', claim.description)] : []),
-      fact('Incident date', day(claim.incidentAt)), fact('Opened', day(claim.openedAt)), fact('Submitted', day(claim.submittedAt)), fact('Closed', day(claim.closedAt)), fact('Next follow-up', day(claim.nextFollowUpAt)),
+      fact('Incident date', day(claim.incidentAt)), fact('Room', claim.room?.name ?? null), fact('Opened', day(claim.openedAt)), fact('Submitted', day(claim.submittedAt)), fact('Closed', day(claim.closedAt)), fact('Next follow-up', day(claim.nextFollowUpAt)),
       ...(isOwner ? [presence('Claim number', claim.claimNumber), presence('Deductible', claim.deductibleAmount), presence('Estimated loss', claim.estimatedLossAmount), presence('Settlement', claim.settlementAmount)] : []),
     ],
     provenance: {
@@ -367,7 +369,7 @@ async function readIncidentClaimDetail(context: DetailContext, compositeId: stri
       observed: observedAt('Last activity', claim.lastActivityAt),
       verification: unavailable('Claims have no verification state.'),
       visibility: everyMember('claims'),
-      related: { state: related.length ? 'AVAILABLE' : 'NOT_RECORDED', records: related, reason: related.length ? null : 'No policy or warranty is linked.' },
+      related: { state: related.length ? 'AVAILABLE' : 'NOT_RECORDED', records: related, reason: related.length ? null : 'No policy, warranty, photo or document is linked.' },
       history: NO_HISTORY('claims'),
     },
     corrections: [

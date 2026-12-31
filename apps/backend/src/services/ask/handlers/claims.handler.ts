@@ -1,13 +1,14 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
-import { ClaimType as PrismaClaimType, HouseholdRole } from '@prisma/client';
+import { HouseholdRole } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
-import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
-import { type AskPresentationBlock, type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
+import { type AskCaptureRequest, type AskPresentationBlock, type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
+import { CLAIM_DESCRIPTION_MAX, CLAIM_PHOTOS_MAX, ClaimFileWorkflowInputSchema, isBareClaimRequest, roomNamedIn, type ClaimFileWorkflowInput } from '../support/claimFileInput';
+import { listProjectDocumentOptions, resolveProjectDocuments } from '../../projectDocuments.service';
 import { CLAIM_CHECKLIST_ACTION_ID, CLAIM_CHECKLIST_MESSAGE } from '../support/claimActivityCommand';
 import { humanDate } from '../askFormatting';
 import { ensurePropertyAccess, exactEntityMatch } from '../askHandlerSupport';
@@ -68,17 +69,7 @@ function claimTitleFromMessage(message: string, type: ClaimType): string {
   return explicit || CLAIM_TYPE_LABELS[type];
 }
 
-// P03 fix: mirrors MaintenanceTaskWorkflowInputSchema's own convention --
-// the structured answer a homeowner submits through CLAIM_FILE_INPUTS'
-// capture form once the incident type can't be parsed from free text alone.
-const CLAIM_DESCRIPTION_MAX = 2000;
-export const ClaimFileWorkflowInputSchema = z.object({
-  type: z.nativeEnum(PrismaClaimType),
-  title: z.string().trim().min(3).max(160).optional(),
-  description: z.string().trim().min(1).max(CLAIM_DESCRIPTION_MAX),
-}).strict();
-
-type ClaimFileWorkflowInput = z.infer<typeof ClaimFileWorkflowInputSchema>;
+export { ClaimFileWorkflowInputSchema, isBareClaimRequest };
 
 function nextClaimStatus(message: string): ClaimStatus | null {
   if (/\bunder review\b/i.test(message)) return 'UNDER_REVIEW';
@@ -90,55 +81,80 @@ function nextClaimStatus(message: string): ClaimStatus | null {
   return null;
 }
 
-/** A request to start a claim that says nothing about the incident ("Start a claim", "I want to file an insurance claim"). */
-export const isBareClaimRequest = (message: string): boolean =>
-  /^\s*(?:please\s+)?(?:(?:can you\s+)?help me(?: to)?\s+|i (?:want|need|would like) to\s+)?(?:start|file|open|create|make|begin|submit)\s+(?:(?:a|an|my|the|new|draft|home|homeowners?|insurance|warranty)\s+)*claims?\s*[.!?]*\s*$/i.test(message);
-
+/**
+ * Starting a draft claim: a form first, filled in with whatever the person already said (incident type, title, words, a room they named), then a review. The date, the room and photos are
+ * asked for there and are optional. Nothing is saved until the review is confirmed, except an uploaded photo, which becomes a Home Record at once (the field says so).
+ */
 export async function claimFileResult(propertyId: string, message: string, suppliedInput?: ClaimFileWorkflowInput): Promise<AskOperationResult> {
-  const type = suppliedInput?.type ?? claimTypeFromMessage(message);
-  // P03 fix (docs/architecture/ASK_COZY_PHASE8_PROTECTION_ACCEPTANCE_VERIFICATION.md):
-  // the audit found the missing-type branch used durableFreeTextClarification,
-  // which carries forward none of the original message -- a homeowner whose
-  // first message didn't match a recognized incident-type pattern had to
-  // retype the whole description, not just add the missing type. Switched to
-  // a real captureRequests GROUP form (CLAIM_FILE_INPUTS) with
-  // currentAnswer pre-filling the original message as the description and
-  // any explicit "titled X" match, mirroring MAINTENANCE_TASK_CREATE's own
-  // richer pattern exactly.
-  if (!type) {
-    const explicitTitle = message.match(/\b(?:titled?|called)\s+["']?([^"'.]{3,120})/i)?.[1]?.trim();
+  const rooms = await prisma.inventoryRoom.findMany({ where: { propertyId }, orderBy: { name: 'asc' }, take: 200, select: { id: true, name: true } });
+  const digest = createHash('sha256').update(message).digest('hex').slice(0, 20);
+  if (!suppliedInput) {
+    const type = claimTypeFromMessage(message);
+    const records = await listProjectDocumentOptions(propertyId, 25);
+    const title = message.match(/\b(?:titled?|called)\s+["']?([^"'.]{3,120})/i)?.[1]?.trim();
+    const roomId = roomNamedIn(message, rooms);
     // The words of the button are not what happened, so the form asks for that instead of showing them back.
-    const currentAnswer: Record<string, unknown> = isBareClaimRequest(message) ? {} : { description: message };
-    if (explicitTitle) currentAnswer.title = explicitTitle;
+    const currentAnswer: Record<string, unknown> = {
+      ...(type ? { type } : {}), ...(title ? { title } : {}), ...(roomId ? { roomId } : {}),
+      ...(isBareClaimRequest(message) ? {} : { description: message.slice(0, CLAIM_DESCRIPTION_MAX) }),
+    };
     return {
-      status: 'NEEDS_CONTEXT', reasonCode: 'CLAIM_TYPE_REQUIRED',
-      blocks: [{ type: 'SUMMARY', id: 'claim-type-required', title: 'Describe the incident before filing', body: 'Ask will create only a draft claim after you identify the incident type and confirm. It will not submit anything to an insurer.', tone: 'CAUTION', actions: [] }],
+      status: 'NEEDS_CONTEXT', reasonCode: type ? 'CLAIM_DETAILS_REQUIRED' : 'CLAIM_TYPE_REQUIRED',
+      blocks: [{ type: 'SUMMARY', id: type ? 'claim-details-required' : 'claim-type-required', title: 'What happened?', body: 'This starts a draft claim for your own records. Nothing is sent to an insurer or warranty company.', tone: 'CAUTION', actions: [] }],
       captureRequests: [{
-        requirementId: `claim-file-${createHash('sha256').update(message).digest('hex').slice(0, 20)}`,
+        requirementId: `claim-file-${digest}`,
         captureKey: 'CLAIM_FILE_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
         title: 'Claim details', question: 'What happened, and what type of incident is this?',
-        helpText: 'Nothing is filed with an insurer or warranty provider yet — you will review the draft claim before it is created.',
+        helpText: 'You review the draft before it is created.',
         inputSchema: { type: 'GROUP', fields: [
           { key: 'type', label: 'Incident type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: Object.entries(CLAIM_TYPE_LABELS).map(([value, label]) => ({ label, value })) } },
-          { key: 'title', label: 'Title', helpText: 'Optional — Ask will suggest one from the incident type otherwise.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
           { key: 'description', label: 'What happened', helpText: 'Where you noticed it, and what was affected.', required: true, inputSchema: { type: 'LONG_TEXT', maxLength: CLAIM_DESCRIPTION_MAX } },
-        ] },
+          { key: 'incidentOn', label: 'When it happened', helpText: 'Optional. The day you noticed it is fine.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
+          ...(rooms.length ? [{ key: 'roomId', label: 'Room', helpText: 'Optional.', required: false, inputSchema: { type: 'SINGLE_SELECT', options: rooms.map((room) => ({ label: room.name, value: room.id })) } }] : []),
+          { key: 'recordIds', label: 'Photos of the damage', helpText: 'Optional.', required: false, inputSchema: {
+            type: 'DOCUMENT_MULTI_SELECT', options: records.map((record) => ({ value: record.id, label: record.title })), maxItems: CLAIM_PHOTOS_MAX,
+            allowUpload: true, uploadLabel: 'Add a photo', uploadTarget: 'HOME_RECORDS',
+            uploadRecord: { description: 'Photo or document for a claim', notice: 'A photo you add is saved to Home Records right away, where everyone in your household can see it.', recordType: 'CLAIM', sensitivity: 'CLAIM' },
+          } },
+          { key: 'title', label: 'Title', helpText: 'Optional. A name is chosen from the incident type otherwise.', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
+        ] } as unknown as AskCaptureRequest['inputSchema'],
         currentAnswer, allowNotSure: false, sensitivity: 'STANDARD',
-        destinationLabel: 'Used to prepare the draft claim; nothing is saved until you confirm', confirmationText: null,
-        expectedContextVersion: `claim-file-${createHash('sha256').update(message).digest('hex').slice(0, 20)}`,
+        destinationLabel: 'Used to prepare the draft claim; the claim is not saved until you confirm', confirmationText: null,
+        expectedContextVersion: `claim-file-${digest}`,
       }],
       suggestions: [],
     };
   }
-  const description = suppliedInput?.description ?? message;
-  const title = suppliedInput?.title || claimTitleFromMessage(description, type);
-  const contextVersion = createHash('sha256').update(JSON.stringify({ propertyId, title, type })).digest('hex');
+  const { type, description } = suppliedInput;
+  const title = suppliedInput.title || claimTitleFromMessage(description, type);
+  const incidentOn = suppliedInput.incidentOn ?? null;
+  const room = suppliedInput.roomId ? rooms.find((candidate) => candidate.id === suppliedInput.roomId) : null;
+  if (suppliedInput.roomId && !room) throw Object.assign(new Error('That room is no longer in this home. Choose another room or leave it empty.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+  const recordIds = [...new Set(suppliedInput.recordIds ?? [])];
+  const { documents, unavailable } = await resolveProjectDocuments(propertyId, recordIds);
+  if (unavailable.length) throw Object.assign(new Error('One of the chosen photos or records is no longer available. Remove it and try again.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+  const contextVersion = createHash('sha256').update(JSON.stringify({ propertyId, title, type, description, incidentOn, roomId: room?.id ?? null, recordIds })).digest('hex');
   const expiresAt = new Date(Date.now() + 30 * 60_000);
+  const words = `${message} ${description}`;
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'CLAIM_FILE_CONFIRMATION_REQUIRED', contextVersion,
-    parameters: { claimTitle: title, claimType: type, claimDescription: description, claimSourceType: /warranty/i.test(description) ? 'HOME_WARRANTY' : /insurance/i.test(description) ? 'INSURANCE' : 'UNKNOWN', confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString() },
+    parameters: {
+      claimTitle: title, claimType: type, claimDescription: description, claimIncidentOn: incidentOn, claimRoomId: room?.id ?? null, claimRecordIds: recordIds,
+      claimSourceType: /warranty/i.test(words) ? 'HOME_WARRANTY' : /insurance/i.test(words) ? 'INSURANCE' : 'UNKNOWN', confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
+    },
     blocks: [{ type: 'SUMMARY', id: 'claim-file-review', title: 'Review the draft claim', body: 'Confirming creates a draft claim with its checklist, a timeline entry and a work item to track it. It does not send the claim to an insurer or warranty provider.', tone: 'CAUTION', actions: [] }],
-    confirmation: { confirmationId: `claim-file-${contextVersion.slice(0, 16)}`, version: 1, title: 'Create this draft claim?', description: 'The claim stays in ContractToCozy until you separately submit it through the appropriate provider channel.', fields: [{ label: 'Title', value: title }, { label: 'Incident type', value: type.toLowerCase().replace(/_/g, ' ') }, { label: 'Initial status', value: 'Draft' }], editableFields: [], confirmLabel: 'Create draft claim', consentText: 'I confirm this incident record is accurate and authorize creating the draft claim and linked home work.', expiresAt: expiresAt.toISOString() }, suggestions: [],
+    confirmation: {
+      confirmationId: `claim-file-${contextVersion.slice(0, 16)}`, version: 1, title: 'Create this draft claim?', description: 'The claim stays in ContractToCozy until you separately submit it through the appropriate provider channel.',
+      fields: [
+        { label: 'Title', value: title }, { label: 'Incident type', value: type.toLowerCase().replace(/_/g, ' ') }, { label: 'What happened', value: description },
+        ...(incidentOn ? [{ label: 'When it happened', value: humanDate(new Date(`${incidentOn}T00:00:00.000Z`)) ?? incidentOn }] : []),
+        ...(room ? [{ label: 'Room', value: room.name }] : []),
+        ...(documents.length ? [{ label: 'Photos and documents', value: documents.map((document) => document.title).join(', ') }] : []),
+        { label: 'Initial status', value: 'Draft' },
+      ],
+      editableFields: [], confirmLabel: 'Create draft claim', consentText: 'I confirm this incident record is accurate and authorize creating the draft claim and linked home work.', expiresAt: expiresAt.toISOString(),
+    },
+    suggestions: [],
   };
 }
 

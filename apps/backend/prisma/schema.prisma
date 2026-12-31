@@ -1241,6 +1241,7 @@ model InventoryRoom {
   checklistItems   RoomChecklistItem[]
   maintenanceTasks PropertyMaintenanceTask[]
   incidents        Incident[]
+  claims           Claim[]
   homeEvents       HomeEvent[]
   signals          Signal[]
 
@@ -9877,6 +9878,9 @@ model Claim {
   insurancePolicyId String?
   warrantyId        String?
 
+  // Where it happened (optional).
+  roomId String?
+
   incidentAt  DateTime?
   openedAt    DateTime?
   submittedAt DateTime?
@@ -9899,6 +9903,8 @@ model Claim {
   insurancePolicy InsurancePolicy? @relation(fields: [insurancePolicyId], references: [id], onDelete: SetNull)
   warranty        Warranty?        @relation(fields: [warrantyId], references: [id], onDelete: SetNull)
 
+  room            InventoryRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
   checklistItems ClaimChecklistItem[]
   documents      ClaimDocument[]
   timelineEvents ClaimTimelineEvent[]
@@ -9909,6 +9915,7 @@ model Claim {
   @@index([createdBy, status])
   @@index([propertyId, lastActivityAt])
   @@index([nextFollowUpAt])
+  @@index([roomId])
   @@map("claims")
 }
 

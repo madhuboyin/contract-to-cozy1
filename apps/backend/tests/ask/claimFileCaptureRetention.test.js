@@ -12,6 +12,12 @@ require('ts-node/register');
 // already extracted, same as Maintenance's own richer pattern.
 const { claimFileResult, ClaimFileWorkflowInputSchema } = require('../../src/services/ask/askOrchestrator.service.ts');
 
+const { prisma } = require('../../src/lib/prisma.ts');
+const { ClaimsService } = require('../../src/services/claims/claims.service.ts');
+const RECORDS = [{ id: 'photo-1', title: 'Wet ceiling', recordType: 'CLAIM', sensitivity: 'CLAIM', currentVersionId: 'v1', currentVersion: { mimeType: 'image/jpeg' } }];
+prisma.inventoryRoom.findMany = async () => [{ id: 'room-b', name: 'Basement' }, { id: 'room-bath', name: 'Bathroom' }, { id: 'room-pb', name: 'Primary bathroom' }];
+prisma.propertyRecord.findMany = async ({ where }) => RECORDS.filter((record) => !where.id || where.id.in.includes(record.id));
+
 test('an unrecognized incident type returns a captureRequests form, not a free-text clarification that discards the message', async () => {
   const message = 'Something strange happened overnight and there was an odd smell in the hallway this morning.';
   const result = await claimFileResult('property-1', message);
@@ -36,12 +42,52 @@ test('an explicit "titled X" phrase in the unrecognized message is retained as t
   assert.equal(request.currentAnswer.description, message);
 });
 
-test('a message with a recognized incident type still goes straight to NEEDS_CONFIRMATION, unaffected by the capture-form fix', async () => {
-  const result = await claimFileResult('property-1', 'Water damage in the basement from a burst pipe.');
-  assert.equal(result.status, 'NEEDS_CONFIRMATION');
-  assert.equal(result.reasonCode, 'CLAIM_FILE_CONFIRMATION_REQUIRED');
-  assert.equal(result.parameters.claimType, 'WATER_DAMAGE');
-  assert.equal(result.captureRequests, undefined);
+test('a recognized incident opens the same form, filled in with what was said, so the date, room and photos can be given', async () => {
+  const message = 'Water damage in the basement from a burst pipe.';
+  const result = await claimFileResult('property-1', message);
+  assert.equal(result.status, 'NEEDS_CONTEXT');
+  assert.equal(result.reasonCode, 'CLAIM_DETAILS_REQUIRED');
+  const request = result.captureRequests[0];
+  assert.deepEqual(request.currentAnswer, { type: 'WATER_DAMAGE', roomId: 'room-b', description: message });
+  assert.deepEqual(request.inputSchema.fields.map((field) => [field.key, field.required]),
+    [['type', true], ['description', true], ['incidentOn', false], ['roomId', false], ['recordIds', false], ['title', false]]);
+  assert.match(request.inputSchema.fields.find((field) => field.key === 'recordIds').inputSchema.uploadRecord.notice, /everyone in your household/);
+  const bare = await claimFileResult('property-1', 'File a water damage claim');
+  assert.deepEqual(bare.captureRequests[0].currentAnswer, { type: 'WATER_DAMAGE' });
+  const fuller = await claimFileResult('property-1', 'A leak in the primary bathroom');
+  assert.equal(fuller.captureRequests[0].currentAnswer.roomId, 'room-pb');
+});
+
+test('the date, room and photos are shown in the review and kept for the save; a room or photo that is not in this home is refused', async () => {
+  const answer = ClaimFileWorkflowInputSchema.parse({ type: 'WATER_DAMAGE', description: 'The pipe burst.', incidentOn: { precision: 'EXACT_DATE', value: '2026-03-02' }, roomId: 'room-b', recordIds: ['photo-1'] });
+  const result = await claimFileResult('property-1', 'File an insurance claim', answer);
+  const shown = Object.fromEntries(result.confirmation.fields.map((field) => [field.label, field.value]));
+  assert.equal(shown['When it happened'], 'Mar 2, 2026');
+  assert.equal(shown.Room, 'Basement');
+  assert.equal(shown['Photos and documents'], 'Wet ceiling');
+  assert.equal(result.parameters.claimIncidentOn, '2026-03-02');
+  assert.equal(result.parameters.claimRoomId, 'room-b');
+  assert.deepEqual(result.parameters.claimRecordIds, ['photo-1']);
+  assert.equal(result.parameters.claimSourceType, 'INSURANCE');
+  await assert.rejects(claimFileResult('property-1', 'x', { ...answer, roomId: 'elsewhere' }), /no longer in this home/);
+  await assert.rejects(claimFileResult('property-1', 'x', { ...answer, recordIds: ['elsewhere'] }), /no longer available/);
+});
+
+test('a date in the future or one that does not exist is refused; leaving the optional fields out is fine', () => {
+  const base = { type: 'WATER_DAMAGE', description: 'x' };
+  const on = (value) => ClaimFileWorkflowInputSchema.safeParse({ ...base, incidentOn: { precision: 'EXACT_DATE', value } }).success;
+  assert.equal(on(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)), false);
+  assert.equal(on('2026-02-30'), false);
+  assert.equal(on(new Date().toISOString().slice(0, 10)), true);
+  assert.equal(ClaimFileWorkflowInputSchema.safeParse({ ...base, incidentOn: null, roomId: null, recordIds: [], title: null }).success, true);
+});
+
+test('creating a claim refuses a room of another home before anything is written', async () => {
+  prisma.inventoryRoom.findFirst = async () => null;
+  let written = false;
+  prisma.claim.create = async () => { written = true; };
+  await assert.rejects(ClaimsService.createClaim('property-1', 'user-1', { title: 'Leak', type: 'WATER_DAMAGE', roomId: 'elsewhere' }), (error) => error.code === 'CLAIM_ROOM_UNAVAILABLE');
+  assert.equal(written, false);
 });
 
 test('resuming with a suppliedInput answer (post-capture-form submission) builds the confirmation from the structured answer, not by re-parsing the original message', async () => {
@@ -83,4 +129,21 @@ test('the words that start a claim are not taken for what happened', async () =>
   }
   const told = await claimFileResult('property-1', 'Start a claim, something odd happened in the hallway');
   assert.match(told.captureRequests[0].currentAnswer.description, /hallway/);
+});
+
+test('photos are attached in the same save as the claim, so a failure leaves neither', async () => {
+  const seen = [];
+  prisma.inventoryRoom.findFirst = async () => ({ id: 'room-b' });
+  prisma.claim.create = async () => { throw new Error('the claim must be created inside the transaction'); };
+  const tx = {
+    claim: { create: async ({ data }) => { seen.push(['claim', data.roomId, data.incidentAt.toISOString().slice(0, 10)]); return { id: 'claim-1', ...data }; } },
+    claimDocument: { create: async ({ data }) => { seen.push(['document', data.documentId, data.type]); return { id: 'doc-1' }; } },
+    claimTimelineEvent: { create: async () => { throw new Error('stop here'); } },
+  };
+  const original = prisma.$transaction;
+  prisma.$transaction = async (run) => run(tx);
+  try {
+    await assert.rejects(ClaimsService.createClaim('property-1', 'user-1', { title: 'Leak', type: 'WATER_DAMAGE', incidentAt: '2026-03-02', roomId: 'room-b', recordIds: ['photo-1', 'photo-1'] }), /stop here/);
+  } finally { prisma.$transaction = original; }
+  assert.deepEqual(seen, [['claim', 'room-b', '2026-03-02'], ['document', 'photo-1', 'PHOTO']]);
 });

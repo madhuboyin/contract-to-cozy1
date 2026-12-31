@@ -72,6 +72,10 @@ export type CreateClaimInput = {
   warrantyId?: string | null;
 
   incidentAt?: string | null; // ISO
+  /** The room it happened in; must be a room of this home. */
+  roomId?: string | null;
+  /** Home Records (photos, documents) to attach as the claim is created. */
+  recordIds?: string[];
   generateChecklist?: boolean; // default true
 };
 
