@@ -139,19 +139,40 @@ export function YesNoRow({ label, value, yes, no, optional, onChange, disabled, 
 }
 
 const GRAIN: Record<DatePrecision, DateGrain> = { EXACT_DATE: 'DAY', MONTH: 'MONTH', YEAR: 'YEAR', RANGE: 'DAY', UNKNOWN: 'DAY' };
+const SHORT_PRECISION: Record<DatePrecision, string> = { EXACT_DATE: 'Exact', MONTH: 'Month', YEAR: 'Year', RANGE: 'Range', UNKNOWN: 'Not sure' };
 
 export function ApproxDate({ label, value, precisions, onChange, theme, disabled, past, min, compact }: {
   label: string; value: ApproximateDate; precisions: DatePrecision[]; onChange(v: ApproximateDate): void; theme: Theme; disabled?: boolean; past?: boolean; min?: string; compact?: boolean;
 }) {
+  const shown = DATE_PRECISIONS.filter(p => precisions.includes(p.value));
+  const useSegmented = shown.length > 1 && shown.length <= 4;
   return (
     <View style={styles.gap}>
-      {precisions.length > 1 ? (
-        <View accessibilityRole="radiogroup" accessibilityLabel={`${label} precision`} style={styles.options}>
-          {DATE_PRECISIONS.filter(p => precisions.includes(p.value)).map(p => (
-            <Choice key={p.value} theme={theme} label={p.label} selected={value.precision === p.value} disabled={disabled}
-              onPress={() => onChange({ precision: p.value })} />
-          ))}
-        </View>
+      {shown.length > 1 ? (
+        useSegmented ? (
+          <View accessibilityRole="radiogroup" accessibilityLabel={`${label} precision`} style={[styles.segmentTrack, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+            {shown.map(p => {
+              const selected = value.precision === p.value;
+              return (
+                <Pressable key={p.value} accessibilityRole="radio" accessibilityLabel={p.label}
+                  accessibilityState={{ selected, disabled: !!disabled }} disabled={disabled}
+                  onPress={() => { haptics.choose(); onChange({ precision: p.value }); }}
+                  style={[styles.segment, selected && { backgroundColor: theme.surface, borderColor: theme.brand, borderWidth: 1 }, { opacity: disabled ? 0.5 : 1 }]}>
+                  <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.segmentText, { color: selected ? theme.onTint : theme.muted, fontWeight: selected ? '600' : '500' }]}>
+                    {SHORT_PRECISION[p.value]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <View accessibilityRole="radiogroup" accessibilityLabel={`${label} precision`} style={styles.options}>
+            {shown.map(p => (
+              <Choice key={p.value} theme={theme} label={p.label} selected={value.precision === p.value} disabled={disabled}
+                onPress={() => onChange({ precision: p.value })} />
+            ))}
+          </View>
+        )
       ) : null}
       {value.precision === 'UNKNOWN' ? (
         <Text style={[styles.optionText, { color: theme.muted }]}>That’s fine. The date is left blank, and you can add it later.</Text>
@@ -229,6 +250,9 @@ const styles = StyleSheet.create({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   optionText: { flexShrink: 1, fontSize: 15, lineHeight: 21 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, maxWidth: '100%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
+  segmentTrack: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
+  segment: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segmentText: { fontSize: 13, lineHeight: 18 },
   mark: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   empty: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
   box: { borderRadius: 4 },

@@ -6,7 +6,7 @@ import type { ExecutionAction } from '../api/endpoints';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
 import { TypingContext, useJump, type FieldView, type FormPage } from '../ui/jumpTo';
-import { Icon } from '../ui/Icon';
+import { Icon, IconTile } from '../ui/Icon';
 import { HEADING, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems,
@@ -84,10 +84,16 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
     leaving.current = setTimeout(() => openIntake?.(scan!.kind), open ? OPEN_AFTER : 0);
   };
   const scanner = scan && openIntake ? (
-    <View style={styles.gap}>
-      <Btn theme={theme} label={scan.label} hint={scan.hint} disabled={busy} onPress={scanInstead} />
-      <Text style={[styles.note, { color: theme.muted }]}>{scan.hint}</Text>
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={scan.label} accessibilityHint={scan.hint} accessibilityState={{ disabled: busy }}
+      disabled={busy} onPress={scanInstead}
+      style={({ pressed }) => [styles.scanBanner, { backgroundColor: theme.surface, borderColor: theme.border, opacity: busy ? 0.5 : pressed ? 0.75 : 1 }]}>
+      <IconTile name="camera" size={38} />
+      <View style={styles.settledWords}>
+        <Text style={[styles.scanTitle, { color: theme.text }]}>{scan.label}</Text>
+        <Text style={[styles.scanSub, { color: theme.muted }]}>{scan.hint}</Text>
+      </View>
+      <Icon name="next" size={18} color={theme.muted} />
+    </Pressable>
   ) : null;
   const auto = useRef(sheet === 'open');
   useEffect(() => {
@@ -117,7 +123,7 @@ function Shell({ sheet, form, scan, title, eyebrow, touched, busy, onAct, footer
   };
   return (
     <>
-      {beside ? <Btn theme={theme} label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
+      {beside ? <Btn theme={theme} wide label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
         <Panel theme={theme} label={title}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Text style={[styles.note, { color: theme.muted }]}>{touched ? 'Not saved yet. What you entered is kept here.' : 'Nothing is saved yet.'}</Text>
@@ -299,6 +305,28 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     const line = (() => {
       if (s.type === 'BOOLEAN' && !s.unknownLabel && rowRoom && s.trueLabel.length + s.falseLabel.length <= 8) {
         return <FormRow line {...shared}><YesNoRow name={grow} label={field.label} value={value} yes={s.trueLabel} no={s.falseLabel} optional={!field.required} disabled={disabled} theme={theme} onChange={onChange} /></FormRow>;
+      }
+      if (s.type === 'SINGLE_SELECT' && !narrow && !listed && /\bfloor\b/i.test(field.label) && s.options.length > 4) {
+        const quick = s.options.slice(0, 4);
+        const quickLabel = (lbl: string) => lbl.replace(/^Ground floor \(first floor\)$/i, '1st floor').replace(/^Second floor$/i, '2nd floor').replace(/^Third floor$/i, '3rd floor');
+        const inQuick = quick.some(o => o.value === text);
+        return (
+          <FormRow {...shared} name={<RowName theme={theme} label={field.label} required={field.required} />}>
+            <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
+              {quick.map(o => <Choice key={o.value} theme={theme} label={quickLabel(o.label)} selected={text === o.value} disabled={disabled} onPress={() => pick(o.value)} />)}
+            </View>
+            <ChoiceField label={field.label} options={s.options} chosen={text && !inQuick ? [text] : []} placeholder="More floors…" disabled={disabled} onToggle={onChange} />
+          </FormRow>
+        );
+      }
+      if (s.type === 'SINGLE_SELECT' && !narrow && !listed && s.options.length > CHOICES_IN_ROW && s.options.length <= 10 && s.options.every(o => o.label.length <= 14)) {
+        return (
+          <FormRow {...shared} name={<RowName theme={theme} label={field.label} required={field.required} />}>
+            <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
+              {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={text === o.value} disabled={disabled} onPress={() => pick(o.value)} />)}
+            </View>
+          </FormRow>
+        );
       }
       if (s.type === 'SINGLE_SELECT' && (narrow || listed || s.options.length > CHOICES_IN_ROW)) {
         return <FormRow line {...shared}><ChoiceField row={grow} label={field.label} options={narrow?.all ?? s.options} fitting={narrow?.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /></FormRow>;
@@ -569,7 +597,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
       {sheet && fillsFromLabel(request.captureKey, form.fields) ? <LabelFill theme={theme} fields={form.fields} values={values} disabled={busy} onFill={fillIn} /> : null}
       {!area && isNews(request.question, request.title) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
       {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
-      {blankIsFine && !area ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
+      {blankIsFine && !area && !/\b(?:blank|not sure)\b/i.test(`${request.question ?? ''} ${request.helpText ?? ''}`) ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
       {consentNeeded && picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
       {form.kind === 'select-create' && form.options.length > 0 ? (
@@ -752,6 +780,9 @@ const styles = StyleSheet.create({
   nudgeCompactText: { fontSize: 20, lineHeight: 22, fontWeight: '600' },
   stepperValue: { minWidth: 42, height: 38, textAlign: 'center', fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   about: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
+  scanBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1 },
+  scanTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  scanSub: { fontSize: 13, lineHeight: 18 },
   settled: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settledWords: { flex: 1, gap: 2 },
   settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },

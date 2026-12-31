@@ -14,12 +14,14 @@ type Option = { label: string; value: string };
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** A long list of choices as one field, and a sheet to find one in. */
-export function ChoiceField({ label, options, chosen, onToggle, multiple, max, disabled, row, fitting }: {
+export function ChoiceField({ label, options, chosen, onToggle, multiple, max, disabled, row, fitting, placeholder = 'Choose' }: {
   label: string; options: Option[]; chosen: string[]; onToggle(value: string): void; multiple?: boolean; max?: number; disabled?: boolean;
   /** One line of a card: this name on the left, what was chosen on the right. */
   row?: ReactNode;
   /** The choices that fit what was answered before: listed first, with the rest one press away. */
   fitting?: Option[];
+  /** Shown when nothing is chosen yet. */
+  placeholder?: string;
 }) {
   const theme = useTheme();
   const sheet = useSheet();
@@ -41,7 +43,7 @@ export function ChoiceField({ label, options, chosen, onToggle, multiple, max, d
         accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => { setQuery(''); setEverything(false); sheet.open(); }}
         style={({ pressed }) => row ? [styles.row, { opacity: disabled ? 0.6 : pressed ? 0.6 : 1 }] : [styles.field, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
         {row}
-        <Text style={[row ? styles.chosen : styles.value, { color: said ? theme.text : theme.muted }]}>{said || 'Choose'}</Text>
+        <Text style={[row ? styles.chosen : styles.value, { color: said ? theme.text : theme.muted }]}>{said || placeholder}</Text>
         <Icon name="down" size={16} color={theme.muted} />
       </Pressable>
       <Sheet sheet={sheet} label={label}>

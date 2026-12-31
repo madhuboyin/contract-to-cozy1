@@ -25,6 +25,8 @@ const PATHS = {
   fan: circle(12, 12, 2) + 'M12 10c-3-6 3-8 4-5s-2 4-4 5zM14 12c6-3 8 3 5 4s-4-2-5-4zM12 14c3 6-3 8-4 5s2-4 4-5zM10 12c-6 3-8-3-5-4s4 2 5 4z',
   window: box(5, 3, 14, 18, 1.5) + 'M12 3v18M5 12h14',
   washer: box(4, 3, 16, 18, 2) + circle(12, 13, 4.5) + 'M7.5 6.2h.01M11 6.2h5',
+  fridge: box(6, 2.5, 12, 19, 2) + 'M6 10h12M9 6.5v1.5M9 13v3',
+  stove: box(4, 3, 16, 18, 2) + 'M4 8h16M8 5.5h.01M12 5.5h.01M16 5.5h.01' + box(7, 11, 10, 7, 1),
   wrench: 'M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5L15 12l-3-3z',
   sofa: 'M5 12V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 17v2M18 17v2',
   shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
@@ -85,7 +87,7 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.9 }: { name: Icon
 }
 
 const TINT_OF: Partial<Record<IconName, number>> = {
-  filter: 0, washer: 0, mail: 0, window: 0, drop: 0, document: 0, flame: 1, wrench: 1, bell: 1, alert: 1, trash: 1, calendar: 2, leaf: 2, plus: 2,
+  filter: 0, washer: 0, fridge: 0, stove: 0, mail: 0, window: 0, drop: 0, document: 0, flame: 1, wrench: 1, bell: 1, alert: 1, trash: 1, calendar: 2, leaf: 2, plus: 2,
   money: 2, fan: 3, shield: 3, face: 3, archive: 3, sofa: 4, lock: 4, box: 4, bolt: 4, home: 5, chat: 5,
 };
 
@@ -104,7 +106,9 @@ export function IconTile({ name, size = 42 }: { name: IconName; size?: number })
 
 const WORDS: Array<[RegExp, IconName]> = [
   [/\bemergenc/, 'alert'], [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
-  [/\b(washer|dryer|dishwasher|laundry|appliances?|refrigerator|fridge|freezer|ovens?|ranges?|stoves?|cooktop|microwave|dehumidifier)\b/, 'washer'], [/\bwindows?\b/, 'window'],
+  [/\b(refrigerator|fridge|freezer)\b/, 'fridge'],
+  [/\b(ovens?|ranges?|stoves?|cooktop|microwave)\b/, 'stove'],
+  [/\b(washer|dryer|dishwasher|laundry|appliances?|dehumidifier)\b/, 'washer'], [/\bwindows?\b/, 'window'],
   [/\b(water|gutters?|leaks?|plumbing|pipes?|sump|tanks?|humidity)\b/, 'drop'], [/\b(electric\w*|panel|energy|outlets?|solar|generator)\b/, 'bolt'],
   [/\b(lawn|yard|trees?|plants?|garden|season\w*|winter|spring|summer|fall)\b/, 'leaf'],
   [/\b(warrant\w+|insurance|coverage|covered|protect\w*|recalls?|safety)\b/, 'shield'],

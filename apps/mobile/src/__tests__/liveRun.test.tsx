@@ -76,5 +76,5 @@ test('dates are said in words, and a month is laid out in whole weeks', () => {
 });
 
 test('pictures match the things named', () => {
-  expect([iconFor('Range oven'), iconFor('HVAC System'), iconFor('Monthly payment'), iconFor('Septic tank')]).toEqual(['washer', 'flame', 'money', 'drop']);
+  expect([iconFor('Range oven'), iconFor('Refrigerator'), iconFor('HVAC System'), iconFor('Monthly payment'), iconFor('Septic tank')]).toEqual(['stove', 'fridge', 'flame', 'money', 'drop']);
 });

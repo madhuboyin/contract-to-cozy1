@@ -174,7 +174,7 @@ function History({ propertyId, itemId, history }: { propertyId: string; itemId: 
 }
 
 /** Everything the home record knows about one item. A part that could not be read says so; it never reads as "none". */
-export function ItemCard({ state, propertyId, busy, coverFirst, onAsk }: { state: ItemCardState; propertyId: string; busy?: boolean; /** Opened from a coverage review: its warranties lead, and the row's own button adds one. */ coverFirst?: boolean; onAsk(ask: ItemCardAsk): void }) {
+export function ItemCard({ state, propertyId, busy, coverFirst, hideMissing, onAsk }: { state: ItemCardState; propertyId: string; busy?: boolean; /** Opened from a coverage review: its warranties lead, and the row's own button adds one. */ coverFirst?: boolean; /** Already listed in the summary directly above an inline card. */ hideMissing?: boolean; onAsk(ask: ItemCardAsk): void }) {
   const theme = useTheme();
   if (state.kind === 'absent') return null;
   if (state.kind === 'loading') {
@@ -195,8 +195,8 @@ export function ItemCard({ state, propertyId, busy, coverFirst, onAsk }: { state
   const installed = card.facts.find(f => f.label === 'Installed')?.value;
   const repair = card.history?.items.find(event => event.repair && event.cost);
   const coverage = card.warranties?.find(w => w.status === 'ACTIVE' || w.status === 'EXPIRING');
-  // Advice on paying for a new one is for something near the end of its life, or repaired already; not for a two-year-old washer.
-  const nearing = !!repair || !!card.advice || !card.life || card.life.past || card.life.share === null || card.life.share >= 0.7;
+  // Advice on paying for a new one is for something near the end of its life, or repaired already; not for a new or undated item.
+  const nearing = !!repair || !!card.advice || (!!card.life && (card.life.past || (card.life.share !== null && card.life.share >= 0.7)));
   const button = (ask: ItemCardAsk | null, primary = false) => (ask ? <Btn theme={theme} label={ask.label} kind={primary ? 'primary' : undefined} disabled={busy} onPress={() => onAsk(ask)} /> : null);
   const unread = (what: string) => <Text style={small}>We couldn’t read {what} just now.</Text>;
   const warranty = (
@@ -241,7 +241,7 @@ export function ItemCard({ state, propertyId, busy, coverFirst, onAsk }: { state
             <Text selectable style={[body, styles.grow]}>{fact.value}</Text>
           </View>
         ))}
-        {card.missing.length ? <Text style={small}>Not recorded yet: {card.missing.map((m, i) => (i ? m[0].toLowerCase() + m.slice(1) : m)).join(', ')}.</Text> : null}
+        {!hideMissing && card.missing.length ? <Text style={small}>Not recorded yet: {card.missing.map((m, i) => (i ? m[0].toLowerCase() + m.slice(1) : m)).join(', ')}.</Text> : null}
         {button(card.asks.edit)}
       </Section>
 
@@ -301,7 +301,9 @@ export function ItemCard({ state, propertyId, busy, coverFirst, onAsk }: { state
         {card.documents === null ? unread('its documents') : null}
         {card.documents ? <Documents propertyId={propertyId} documents={card.documents} discover model={card.facts.find(f => f.label === 'Model')?.value} /> : null}
         {card.documents?.length === 0 ? <Text style={small}>No manual, receipt or photo yet.</Text> : null}
-        {button(card.asks.documents)}
+        {button(card.asks.documents && card.documents?.length === 0 && /^add or remove documents$/i.test(card.asks.documents.label)
+          ? { ...card.asks.documents, label: 'Add documents' }
+          : card.asks.documents)}
       </Section>
     </View>
   );

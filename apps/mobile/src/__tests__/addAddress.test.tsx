@@ -41,7 +41,7 @@ test('choosing a match fills in the address, keeps a typed unit, and the review 
   expect(mockSuggest).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('Google Maps')).toBeNull();
   await press('Review address');
-  expect(screen.getByText(/You chose this from Google Maps/)).toBeTruthy();
+  expect(screen.getByText(/Verified by Google Maps/)).toBeTruthy();
   await press('Edit address');
   await type('City', 'Union');
   await press('Review address');

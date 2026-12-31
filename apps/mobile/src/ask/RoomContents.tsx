@@ -79,7 +79,7 @@ export function ScanSuggestions({ propertyId, roomId }: { propertyId: string; ro
     );
     return () => request.abort();
   }, [propertyId, roomId, attempt]);
-  if (!attempt || failed) return <Btn theme={theme} label={failed ? 'Retry room scan lookup' : 'Review previous room scans'}
+  if (!attempt || failed) return <Btn theme={theme} wide kind="quiet" label={failed ? 'Retry room scan lookup' : 'Review previous room scans'}
     onPress={() => { setFailed(false); setAttempt(n => n + 1); }} />;
   if (!found) return <Skeleton label="Checking room scans"><BoneRows rows={2} size={30} /></Skeleton>;
   const visible = found.filter(row => !skipped.includes(row.id));

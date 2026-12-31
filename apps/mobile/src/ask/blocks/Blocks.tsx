@@ -151,8 +151,8 @@ export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; 
         <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} primary busy={props.busy} onAsk={props.onAsk} />
       ))}
       {rest.length ? (
-        <View style={styles.wrap}>
-          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
+        <View style={rest.length === 1 ? styles.actions : styles.wrap}>
+          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact={rest.length > 1} raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
         </View>
       ) : null}
     </View>
@@ -235,7 +235,11 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   // Bullets say the answer point by point; the body beside them says it again (as on the web).
   const said = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
   const rest = withoutLead(said, full);
-  const line = isNews(rest, full, headline) ? rest : null;
+  const rawLine = isNews(rest, full, headline) ? rest : null;
+  // When 0 rooms exist, avoid telling the user to "select a room" or "add to an empty room".
+  const line = rawLine && /^0 rooms?\b/i.test(headline) && /select a room/i.test(rawLine)
+    ? 'Add your first room to organize appliances, warranties, and tasks by space.'
+    : rawLine;
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const chips = counted ? [] : (block.chips ?? []).filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
   return (
@@ -331,7 +335,7 @@ function TaskItem({ home, taskId, before, ...props }: BlockProps & {
 }
 
 /** Only while the sheet is up, so an item's card is read when someone opens it and is never old. */
-function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps) {
+function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children, ...props }: ItemSheetProps & { hideMissing?: boolean; afterButtons?: ReactNode }) {
   const theme = useTheme();
   const home = useUploadHome();
   const state = useItemCard(home, item.entityType === 'INVENTORY_ITEM' ? item.id : null);
@@ -345,7 +349,7 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
   const actions = change ? [...own.slice(0, at), { ...change, id: 'snooze', label: 'Snooze a week', message: SNOOZE_TASK_MESSAGE, style: 'SECONDARY' as const }, ...own.slice(at)] : own;
   // With nothing recorded there is nothing to review yet: adding it leads.
   const add = item.entityType === 'OWNERSHIP_COST_CATEGORY' && item.status === 'MISSING' ? actions.find(a => a.id === 'ownership-cost-expense-add') : undefined;
-  const leads = (a: (typeof actions)[number]) => (add ? a === add : a.style === 'PRIMARY' && !children);
+  const leads = (a: (typeof actions)[number]) => (add ? a === add : a.style === 'PRIMARY' && (!children || item.entityType === 'INVENTORY_ROOM'));
   const mayDelete = (a: (typeof actions)[number]) => REMOVES.test(a.label) && !leads(a);
   const ordered = [...actions.filter(leads), ...actions.filter(a => !leads(a) && !mayDelete(a))];
   // Apart from the rest and last, so it is never the neighbor of Edit.
@@ -386,7 +390,7 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
       </View> : children ? null : <Details item={item} near={near} />}
       {state?.kind === 'absent' && !actions.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
       {forCover ? buttons : null}
-      {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} coverFirst={forCover} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
+      {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} coverFirst={forCover} hideMissing={hideMissing} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
       {children}
       {home && item.entityType === 'MAINTENANCE_TASK' && (!props.propertyId || home === props.propertyId) ? (
         <TaskItem key={home + ':' + item.id} home={home} taskId={item.id} before={run => sheet.close(run)} {...props} />
@@ -394,6 +398,7 @@ function ItemSheetBody({ item, sheet, near, children, ...props }: ItemSheetProps
       {item.howTo ? <HowToSteps howTo={item.howTo} /> : null}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       {forCover ? null : buttons}
+      {afterButtons}
     </>
   );
 }
@@ -430,9 +435,10 @@ const goesStraight = (action: { label: string; interactionType?: string | null; 
 
 /** The answer is one item someone asked to see: its card is here, not behind one more tap. */
 const inPlace = { close: (then?: () => void) => then?.() };
-function OneItem({ item, ...props }: { item: GroupedListItem } & BlockProps) {
+function OneItem({ item, said, ...props }: { item: GroupedListItem; said?: string[] } & BlockProps) {
   const theme = useTheme();
-  return <Card theme={theme}><ItemSheetBody item={item} sheet={inPlace} {...props} /></Card>;
+  const hideMissing = !!said?.some(s => /\bnot (?:added|recorded) yet:/i.test(s));
+  return <Card theme={theme}><ItemSheetBody item={item} sheet={inPlace} hideMissing={hideMissing} {...props} /></Card>;
 }
 
 function ListRow({ item, document, first, lone, near = [], shared = [], ...props }: {
@@ -644,12 +650,14 @@ function RoomTile({ item, ...props }: { item: GroupedListItem } & BlockProps) {
             <>
               <ItemSheetBody item={{ id: inside.id, title: inside.name, entityType: 'INVENTORY_ITEM', meta: [] }} sheet={sheet} {...props} />
             </>
-          ) : <ItemSheetBody item={item} sheet={sheet} {...props}>
+          ) : <ItemSheetBody item={item} sheet={sheet} {...props} afterButtons={isRoom && openWalk && item.actions?.length ? (
+            <>
+              <Btn theme={theme} wide label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} />
+              <ScanSuggestions key={home + ':' + item.id} propertyId={home} roomId={item.id} />
+            </>
+          ) : null}>
           {isRoom && status?.tasks.length ? <RoomTasks status={status} busy={props.busy} onOpen={() => sheet.close(() => props.onAsk({ message: OPEN_MAINTENANCE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } }))} /> : null}
           {isRoom ? <RoomContents key={home + ':' + item.id} propertyId={home} roomId={item.id} onOpen={setInside} /> : null}
-          {isRoom && openWalk && item.actions?.length ? <ScanSuggestions key={home + ':' + item.id} propertyId={home} roomId={item.id} /> : null}
-          {/* Someone who can only look is offered no actions here, and no scan either. */}
-          {isRoom && openWalk && item.actions?.length ? <Btn theme={theme} label="Scan labels in this room" hint="Photograph several appliance labels, then check them together" disabled={props.busy} onPress={() => sheet.close(() => openWalk(item.id))} /> : null}
           </ItemSheetBody>}
         </Sheet>
       ) : null}
@@ -702,7 +710,7 @@ export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROU
   if (isInsurerQuestions(block)) return <InsurerQuestions block={block} {...props} />;
   if (block.id === GUIDANCE_JOURNEY_LIST_ID) return <JourneyListBlock block={block} {...props} />;
   const only = block.id === 'inventory-results' && !block.actions.length && block.sections.length === 1 && block.sections[0].count === 1 ? block.sections[0].items[0] : undefined;
-  if (only && home) return <OneItem item={only} {...props} />;
+  if (only && home) return <OneItem item={only} said={said} {...props} />;
   if (block.presentation?.pattern === 'BUDGET_BREAKDOWN') return <BudgetBlock block={block} {...props} />;
   return <GenericGroupedList block={block} {...props} />;
 }
@@ -882,7 +890,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           {order.length ? <OrderControl order={order} ask={refine} off={off} /> : null}
         </View>
         {/* One section is the list: its name reads as the heading's own second line. */}
-        {single && !repeats && !rooms && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
+        {single && !repeats && !rooms && !/^living home record$/i.test(single.title.trim()) && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
         {about ? <Intro text={about} /> : null}
         {view === 'all' ? null : (
           <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>

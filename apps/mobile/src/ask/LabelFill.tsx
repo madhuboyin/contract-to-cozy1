@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LabelReading } from '../api/endpoints';
 import { UploadForm } from '../api/multipart';
 import { failureMessage } from '../intake/intakeFlow';
@@ -10,6 +10,7 @@ import type { PickSource } from '../media/pick';
 import { prepareUpload, UploadRejected, type PickedFile } from '../media/prepareUpload';
 import { api } from '../services';
 import { haptics } from '../ui/haptics';
+import { Icon, IconTile } from '../ui/Icon';
 import type { Theme } from '../ui/theme';
 import { Btn } from './Interactions';
 import { useUploadHome } from './UploadHome';
@@ -109,7 +110,17 @@ export function LabelFill({ fields, values, onFill, disabled, theme }: {
           <Text style={[styles.note, styles.fill, { color: theme.text }]}>Reading the label. This can take a minute; you can keep typing.</Text>
         </View>
       ) : (
-        <Btn theme={theme} label={result || error ? 'Scan the label again' : 'Scan the label to fill this in'} hint="Reads the brand, model and serial number from a photo." disabled={disabled} onPress={() => setMenu(m => !m)} />
+        <Pressable accessibilityRole="button" accessibilityLabel={result || error ? 'Scan the label again' : 'Scan the label to fill this in'}
+          accessibilityHint="Reads the brand, model and serial number from a photo." accessibilityState={{ expanded: menu, disabled: !!disabled }}
+          disabled={disabled} onPress={() => setMenu(m => !m)}
+          style={({ pressed }) => [styles.banner, { backgroundColor: theme.surface, borderColor: theme.border, opacity: disabled ? 0.5 : pressed ? 0.75 : 1 }]}>
+          <IconTile name="camera" size={38} />
+          <View style={styles.fill}>
+            <Text style={[styles.bannerTitle, { color: theme.text }]}>{result || error ? 'Scan the label again' : 'Scan the label to fill this in'}</Text>
+            <Text style={[styles.bannerSub, { color: theme.muted }]}>Reads brand, model &amp; serial · photo isn’t kept</Text>
+          </View>
+          <Icon name={menu ? 'up' : 'down'} size={18} color={theme.muted} />
+        </Pressable>
       )}
       {menu && !reading ? (
         <View style={styles.row}>
@@ -117,7 +128,6 @@ export function LabelFill({ fields, values, onFill, disabled, theme }: {
           <Btn theme={theme} label="Choose a photo" disabled={disabled} onPress={() => choose('library')} />
         </View>
       ) : null}
-      {!reading && !result && !error ? <Text style={[styles.note, { color: theme.muted }]}>Reads the brand, model and serial number. The photo is not kept.</Text> : null}
       {lines.map(line => <Text key={line} accessibilityLiveRegion="polite" style={[styles.note, { color: theme.text }]}>{line}</Text>)}
       {result?.placed.differs.map(key => (
         <View key={key} style={styles.gap}>
@@ -136,4 +146,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   fill: { flex: 1 },
   note: { fontSize: 14, lineHeight: 20 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1 },
+  bannerTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  bannerSub: { fontSize: 13, lineHeight: 18 },
 });
