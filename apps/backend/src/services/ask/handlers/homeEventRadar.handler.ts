@@ -36,7 +36,7 @@ const RADAR_SOURCE_FAMILY_LABEL: Record<string, string> = {
 const RADAR_FEED_STATE_COPY: Record<string, { title: string; body: string }> = {
   CONFIRMED_CLEAR: { title: 'No active monitored events', body: 'Registered monitoring sources have confirmed no active events for this property right now.' },
   UNCOVERED: { title: 'No monitored events recorded yet', body: 'Home Event Radar has not recorded any monitored events for this property yet -- confirm your property address to enable monitoring.' },
-  DEGRADED: { title: 'Some local monitoring feeds are temporarily delayed', body: 'One or more weather or local alert feeds are temporarily unavailable, so recent events may take a little longer to appear.' },
+  DEGRADED: { title: 'Some local updates are delayed', body: 'A recent event may be missing here until they catch up. Cozy keeps checking them for you.' },
   PARTIAL_COVERAGE: { title: 'Monitoring only partially covers this property', body: 'Only some registered monitoring sources cover this property, so this may not reflect every current event.' },
 };
 
@@ -199,6 +199,27 @@ const RADAR_FEED_BOUNDARY: AskPresentationBlock = {
   severity: 'INFO', suggestions: [],
 };
 
+type RadarSourceStatus = Awaited<ReturnType<typeof radarQueryService.getSourceStatuses>>[number];
+const RADAR_SOURCE_STATE_LABEL: Record<RadarSourceStatus['state'], string> = { UP_TO_DATE: 'Up to date', DELAYED: 'Delayed', NOT_COVERED: 'Not available for this address', UNKNOWN: 'Not checked yet' };
+/** Which sources are behind and when each last answered, delayed ones first. A source with no recorded success says nothing about time. */
+export function radarSourceStatusBlock(statuses: readonly RadarSourceStatus[], timeZone = getAskPropertyTimezone()): AskPresentationBlock | null {
+  if (!statuses.length) return null;
+  const when = (at: Date) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone }).format(at);
+  const ordered = [...statuses].sort((a, b) => Number(b.state === 'DELAYED') - Number(a.state === 'DELAYED'));
+  return {
+    type: 'GROUPED_LIST', filters: [], id: 'home-event-radar-sources', title: 'What is being checked',
+    sections: [{
+      id: 'radar-sources', title: 'Sources', count: ordered.length,
+      items: ordered.map((source) => ({
+        id: `radar-source-${source.family}`, title: RADAR_SOURCE_FAMILY_LABEL[source.family] ?? 'Other', href: null, status: null,
+        description: RADAR_SOURCE_STATE_LABEL[source.state],
+        meta: source.lastSuccessAt && source.state !== 'NOT_COVERED' ? [`Last checked ${when(source.lastSuccessAt)}`] : [],
+      })),
+    }],
+    actions: [],
+  };
+}
+
 async function homeEventRadarFeedResult(userId: string, propertyId: string, message: string, cursor?: string | null, priorViewState?: AskViewState | null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   const refinement = resolveRadarRefinement(message, priorViewState);
@@ -225,18 +246,22 @@ async function homeEventRadarFeedResult(userId: string, propertyId: string, mess
   // A refinement that matches nothing still continues the result and keeps every chip, so a filter can be widened or cleared.
   if (!items.length && !narrowed && !refinement) {
     const copy = RADAR_FEED_STATE_COPY[page.feedState] ?? RADAR_FEED_STATE_COPY.UNCOVERED;
+    // While a source is behind, the question is what is missing and when to look again, not which events were hidden.
+    const delayed = page.feedState === 'DEGRADED';
+    const sources = delayed || page.feedState === 'PARTIAL_COVERAGE' ? radarSourceStatusBlock(await radarQueryService.getSourceStatuses(propertyId).catch(() => [])) : null;
     return {
       status: 'ANSWERED',
       blocks: [{
         type: 'EMPTY_STATE',
         id: 'home-event-radar-empty',
         title: copy.title,
-        body: filters.includeDismissed ? copy.body : `${copy.body} Dismissed events are hidden.`,
+        body: filters.includeDismissed || delayed ? copy.body : `${copy.body} Dismissed events are hidden.`,
         actions: [
-          ...(filters.includeDismissed ? [] : [{ id: 'radar-include-dismissed', label: 'Include dismissed events', interactionType: 'START_WORKFLOW' as const, message: radarFeedFilterMessage({ ...filters, includeDismissed: true }), operationId: 'HOME_EVENT_RADAR_FEED', style: 'SECONDARY' as const }]),
+          ...(delayed ? [{ id: 'radar-check-again', label: 'Check again', interactionType: 'START_WORKFLOW' as const, message: radarFeedFilterMessage(filters), operationId: 'HOME_EVENT_RADAR_FEED', style: 'PRIMARY' as const }] : []),
+          ...(filters.includeDismissed || delayed ? [] : [{ id: 'radar-include-dismissed', label: 'Include dismissed events', interactionType: 'START_WORKFLOW' as const, message: radarFeedFilterMessage({ ...filters, includeDismissed: true }), operationId: 'HOME_EVENT_RADAR_FEED', style: 'SECONDARY' as const }]),
           ...radarFeedBlockActions(access.role),
         ],
-      }],
+      }, ...(sources ? [sources] : [])],
       suggestions: [],
     };
   }

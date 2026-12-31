@@ -356,7 +356,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'environment-report-open-plant-care',
     'environment-report-open-past-hazards',
   ]),
-  ENVIRONMENT_REPORT_COMMAND: new Set(['environment-report-back']),
+  ENVIRONMENT_REPORT_COMMAND: new Set(['environment-report-back', 'community-show-trash']),
   // Refresh a renovation case's readiness, acknowledge or withdraw the risk of an open item, and reopen an item that was marked satisfied (register P1 Renovation Risk Advisor). Confirmation-gated, declared-action only; acknowledging a risk is owner-only.
   RENOVATION_READINESS_COMMAND: new Set(['renovation-readiness-back']),
   // Save, dismiss, stop pursuing and record the outcome of a savings or benefit opportunity (register P1 Savings & Benefits). Confirmation-gated, declared-action only; primary owner only. Sensitive facts and partner handoffs are not here.
@@ -407,10 +407,10 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // The status board's next steps (FRD v1.319): refresh the board, correct one item; the install-date capture kept from the earlier slice.
   HOME_STATUS_BOARD: new Set(['status-board-refresh', 'status-board-correct', 'correct-purchasedOn', 'status-board-hidden', 'status-board-back-to-board']),
   PERMIT_TRACKER_STATUS: new Set(['permit-tracker-add', 'permit-tracker-edit', 'permit-tracker-remove', 'permit-fetch-records', 'permit-flags-scan', 'permit-flag-add', 'permit-flag-research', 'permit-flag-remediate', 'permit-inspection-add', 'permit-inspection-update', 'permit-inspection-remove', 'permit-flag-resolve', 'permit-official-status', 'permit-fetch-status', 'permit-disclosure-export', 'permit-disclosure-status']),
-  COMMUNITY_UPDATES: new Set(['community-show-all', 'community-show-events', 'community-show-alerts', 'community-show-trash']),
+  COMMUNITY_UPDATES: new Set(['community-show-all', 'community-show-events', 'community-show-alerts', 'community-show-trash', 'community-events-any', 'community-pickup-set']),
   // The comparison answer offers Start a comparison / Record my decision, and the review answer offers Review my coverage, to a contributor or owner.
   COVERAGE_COMPARISON_STATUS: new Set(['coverage-start-comparison', 'coverage-record-decision', 'coverage-add-quote', 'coverage-policy-upload']),
-  COVERAGE_REVIEW_STATUS: new Set(['coverage-generate-review', 'coverage-analysis-run-property', 'insurance-policy-add', 'coverage-policy-upload', 'coverage-review-pending-facts']),
+  COVERAGE_REVIEW_STATUS: new Set(['coverage-generate-review', 'coverage-analysis-run-property', 'insurance-policy-add', 'insurance-policy-edit', 'coverage-policy-upload', 'coverage-review-pending-facts']),
   // Confirm / Reject on a policy fact read from a declarations page; the confirmation card still follows.
   DOCUMENT_PROMOTION_REVIEW: new Set(['document-promotion-confirm', 'document-promotion-reject']),
   // The coverage-conflict state points at the coverage review.
@@ -427,7 +427,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   RESERVE_FUND_COMMAND: new Set(['reserve-fund-show-current', 'reserve-fund-add-contribution', 'reserve-fund-set-balance', 'reserve-fund-recalculate', 'reserve-fund-choose-posture', 'reserve-fund-posture-conservative', 'reserve-fund-posture-moderate', 'reserve-fund-posture-aggressive']),
   PROPERTY_BRIEF_COMMAND: new Set(['property-brief-show-current', 'property-brief-open-share']),
   // Item actions on the feed's events (FRD v1.40); the inline detail shows the ones valid for the live state.
-  HOME_EVENT_RADAR_FEED: new Set(['radar-include-dismissed', 'radar-save', 'radar-unsave', 'radar-dismiss', 'radar-restore', 'radar-mark-done', 'radar-feedback', 'radar-plan-task', 'radar-notification-settings']),
+  HOME_EVENT_RADAR_FEED: new Set(['radar-check-again', 'radar-include-dismissed', 'radar-save', 'radar-unsave', 'radar-dismiss', 'radar-restore', 'radar-mark-done', 'radar-feedback', 'radar-plan-task', 'radar-notification-settings']),
   HVAC_DECISION_START: new Set(['add-inventory-item', 'view-inventory-item', 'repair-replace-check-warranty', 'select-hvac-system', 'continue-hvac-decision', 'hvac-decision-start']),
   // The "no active decision yet" answer offers to start one; without an entry here both of its buttons were removed and the answer was a dead end.
   // "Which HVAC system?" is answered by tapping a recorded one ('select-hvac-system'), adding the first one, or opening one of several open decisions.

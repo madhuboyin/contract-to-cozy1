@@ -798,9 +798,8 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
       actions: [olderHomeHistoryAction],
     };
   }));
-  const changeBlocks = candidateBlocks
-    .filter((block): block is AskPresentationBlock => block !== null)
-    .slice(0, HOME_CHANGE_SUMMARY_MAX_ITEMS);
+  const { changes: recorded, due } = splitHomeChanges(candidateBlocks.filter((block): block is AskPresentationBlock => block !== null));
+  const changeBlocks = [...recorded, ...due];
   if (!changeBlocks.length) {
     return {
       status: 'ANSWERED', reasonCode: 'HOME_CHANGE_SUMMARY_NONE',
@@ -814,8 +813,8 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
   }
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'home-change-summary',
-    title: recentChangesTitle(changeBlocks.map((block) => (block as { materiality?: string }).materiality)),
-    body: 'These are recent updates that may affect your home, priorities, or recommendations. For older recorded repairs, improvements, purchases, inspections, and claims, use Home Timeline.',
+    title: recentChangesTitle(recorded.map((block) => (block as { materiality?: string }).materiality), due.length),
+    body: due.length && recorded.length ? 'What changed in your home’s records, then the tasks that are due.' : due.length ? 'Nothing else important was recorded in the last 30 days.' : 'What changed in your home’s records.',
     tone: 'DEFAULT', actions: [],
   }, ...changeBlocks];
 
@@ -826,11 +825,25 @@ async function homeChangeSummaryResult(userId: string, propertyId: string): Prom
   };
 }
 
+/**
+ * A task reaching its due date is not something that changed in the home, so it is kept apart. Each kind holds its governed order and at least four of its rows, so a
+ * run of overdue tasks cannot push out what actually changed, nor the other way round.
+ */
+export function splitHomeChanges<T>(blocks: readonly T[], limit = HOME_CHANGE_SUMMARY_MAX_ITEMS): { changes: T[]; due: T[] } {
+  const isDue = (block: T) => (block as { dateLabel?: string }).dateLabel === 'Due';
+  const changes = blocks.filter((block) => !isDue(block));
+  const due = blocks.filter(isDue).slice(0, Math.max(4, limit - changes.length));
+  return { changes: changes.slice(0, limit - due.length), due };
+}
+
 /** "Important" is said only of changes marked important or urgent, the same ones the home screen counts. */
-export function recentChangesTitle(materialities: ReadonlyArray<string | undefined>): string {
+export function recentChangesTitle(materialities: ReadonlyArray<string | undefined>, due = 0): string {
   const total = materialities.length;
+  const tasks = `${due} task${due === 1 ? '' : 's'} due`;
+  if (due && !total) return tasks;
   const important = materialities.filter((value) => value === 'IMPORTANT' || value === 'URGENT').length;
   const noun = total === 1 ? 'change' : 'changes';
+  if (due) return `${total} recent ${noun}${important ? `, ${important} marked important,` : ''} and ${tasks}`;
   if (important === total) return `${total} important ${noun} from the last 30 days`;
   return `${total} recent ${noun} from the last 30 days${important ? `, ${important} marked important` : ''}`;
 }

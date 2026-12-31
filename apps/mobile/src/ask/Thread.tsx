@@ -188,7 +188,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
               <Pressable accessible={false} onLongPress={() => { if (text) shareAnswer(text); }} style={styles.gap} accessibilityLiveRegion="polite">
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
-                    {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} {...shared} />
+                    {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} introduced={!!said} {...shared} />
                       : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} {...shared} retryable={answer.raw.correctionCapabilities?.retryResponse === true} onRetry={() => onRetry(turn.question)} />}
                   </Reveal>
                 ))}

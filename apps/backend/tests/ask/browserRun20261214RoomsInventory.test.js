@@ -54,7 +54,7 @@ test('RI-18: per-room grouping calls an item with no room "Whole home", lists it
     assert.equal(calls[0].includeAllIncomplete, false);
     const sections = result.blocks.find((block) => block.id === 'coverage-groups').sections;
     assert.deepEqual(sections.map((section) => section.title), ['Kitchen', 'Whole home']);
-    assert.equal(result.blocks[0].title, '4 items match this coverage review');
+    assert.equal(result.blocks[0].title, '3 items have no current coverage recorded, and 1 needs details');
     const roof = sections[1].items.find((item) => item.id === 'roof');
     assert.equal(roof.meta[0], 'Roof exterior');
     assert.equal(sections[1].items.find((item) => item.id === 'heater').meta[0], 'Plumbing');

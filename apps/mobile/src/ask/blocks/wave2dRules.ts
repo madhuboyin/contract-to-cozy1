@@ -66,12 +66,34 @@ export function changeBadge(block: ChangeSummary): { label: string; tone: 'CRITI
   return { label: dueStatus ?? block.materiality.toLowerCase(), tone };
 }
 
+export type ChangeFilter = 'all' | 'urgent' | 'important' | 'due';
+/** What each filter shows. A task reaching its date is due, not urgent news, so it is counted only as a task. */
+const inFilter = (filter: ChangeFilter, b: ChangeSummary) => filter === 'all' || (b.dateLabel === 'Due' ? filter === 'due' : filter === b.materiality.toLowerCase());
+/** The filters worth offering: none when every row would be under the same one. */
+export function changeFilters(blocks: ChangeSummary[]): Array<{ id: ChangeFilter; label: string; count: number }> {
+  const named = ([['urgent', 'Urgent'], ['important', 'Important'], ['due', 'Tasks due']] as const)
+    .map(([id, label]) => ({ id, label, count: blocks.filter(b => inFilter(id, b)).length })).filter(f => f.count > 0 && f.count < blocks.length);
+  return named.length ? [{ id: 'all', label: 'All', count: blocks.length }, ...named] : [];
+}
+
+/** What changed, newest first and by when, then the tasks that are due, soonest first. */
+export function changeSections(blocks: ChangeSummary[], filter: ChangeFilter = 'all', now = new Date()): Array<{ title: string; blocks: ChangeSummary[] }> {
+  const shown = blocks.filter(b => inFilter(filter, b));
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const age = (b: ChangeSummary) => Math.round((day(now) - day(changeDate(b))) / 86_400_000);
+  const when = (b: ChangeSummary) => (age(b) <= 0 ? 'Today' : age(b) === 1 ? 'Yesterday' : age(b) < 7 ? 'Earlier this week' : 'Earlier');
+  const changes = shown.filter(b => b.dateLabel !== 'Due').sort((a, b) => changeDate(b).getTime() - changeDate(a).getTime());
+  const due = shown.filter(b => b.dateLabel === 'Due').sort((a, b) => changeDate(a).getTime() - changeDate(b).getTime());
+  return [
+    ...['Today', 'Yesterday', 'Earlier this week', 'Earlier'].map(title => ({ title, blocks: changes.filter(b => when(b) === title) })),
+    { title: 'Tasks due', blocks: due },
+  ].filter(s => s.blocks.length);
+}
+
 export function changeListHeader(blocks: ChangeSummary[]) {
   return {
-    title: 'Important changes from the last 30 days',
-    subtitle: `${blocks.length} recent ${blocks.length === 1 ? 'update may' : 'updates may'} affect your home, priorities, or recommendations.`,
-    urgent: blocks.filter(b => b.materiality === 'URGENT').length,
-    important: blocks.filter(b => b.materiality === 'IMPORTANT').length,
+    title: 'Recent changes',
+    subtitle: `${blocks.length} recent ${blocks.length === 1 ? 'update' : 'updates'} from the last 30 days.`,
     olderHistory: blocks.flatMap(b => b.actions).find(a => a.operationId === 'HOME_TIMELINE_EVENTS') ?? null,
   };
 }

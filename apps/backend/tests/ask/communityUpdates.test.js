@@ -58,9 +58,9 @@ test('each empty section says why: none found, no feed for the city, no public t
   const unsupported = body({ events: sec('NONE'), alerts: sec('UNSUPPORTED'), trash: sec('UNSUPPORTED') });
   assert.ok(titles(unsupported).some((title) => /No upcoming events found near Metuchen/.test(title)));
   assert.ok(titles(unsupported).some((title) => /no alerts feed for Metuchen yet/i.test(title)));
-  assert.match(JSON.stringify(unsupported), /not a statement that nothing is happening/);
+  assert.match(JSON.stringify(unsupported), /not the same as no alerts/);
   const noFeed = communityFromSections('TRASH', 'Jersey City', 'NJ', { events: null, alerts: null, trash: sec('NO_FEED', [], { sourceNames: ['City of Jersey City (DPW)'] }) });
-  assert.match(noFeed.blocks.find((block) => block.type === 'LIMITATION').body, /does not guess a pickup schedule.*City of Jersey City \(DPW\)/);
+  assert.match(noFeed.blocks[0].body, /does not guess a pickup schedule.*City of Jersey City \(DPW\)/);
   const down = body({ events: sec('UNAVAILABLE'), alerts: sec('UNAVAILABLE'), trash: sec('NO_FEED') });
   assert.equal(down.reasonCode, 'COMMUNITY_SOURCES_UNAVAILABLE');
   assert.equal(down.status, 'READY_WITH_LIMITATIONS');
@@ -147,8 +147,10 @@ test('events outside the span are left out, and a span with none says so with th
   const none = await reader.readCommunityEvents(service, 'Princeton', 'NJ', 5, { start: new Date('2026-12-01T00:00:00.000Z'), end: new Date('2026-12-03T00:00:00.000Z') });
   assert.equal(none.status, 'NONE');
   const answer = communityFromSections('EVENTS', 'Princeton', 'NJ', { events: none, alerts: null, trash: null }, 'this weekend');
-  assert.match(answer.blocks.find((block) => block.type === 'LIMITATION').title, /No upcoming events found near Princeton this weekend/);
-  assert.match(answer.blocks[0].title, /Community events near Princeton, NJ, this weekend/);
+  // Asked about one thing, there is one card, and the way out of an empty weekend is on it.
+  assert.match(answer.blocks[0].title, /No upcoming events found near Princeton this weekend/);
+  assert.equal(answer.blocks.filter((block) => block.type === 'LIMITATION').length, 0);
+  assert.equal(answer.blocks[0].actions[0].label, 'Any date');
   const ready = communityFromSections('EVENTS', 'Princeton', 'NJ', { events: sec('READY', inSpan.items), alerts: null, trash: null }, 'this weekend');
   assert.equal(ready.blocks.find((block) => block.type === 'GROUPED_LIST').title, 'Community events, this weekend');
 });

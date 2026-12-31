@@ -192,6 +192,7 @@ import { propertyBriefCommandResult, PropertyBriefPrepareInputSchema, PropertyBr
 import { PROPERTY_BRIEF_ACTION_IDS, PROPERTY_BRIEF_PREPARE_CAPTURE_KEY, PROPERTY_BRIEF_SHARE_CAPTURE_KEY } from '../support/propertyBriefConstants';
 import { projectTrackerCreateContextVersion, projectTrackerCreateResult } from '../handlers/projectTracker.handler';
 import { PROJECT_TRACKER_CREATE_CAPTURE_KEY } from '../support/projectTrackerConstants';
+import { PICKUP_SCHEDULE_CAPTURE_KEY } from '../support/pickupSchedule';
 import { ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY, ENVIRONMENT_HVAC_FILTER_INVALID_MESSAGES, ENVIRONMENT_QUESTION_CAPTURE_KEY, parseEnvironmentHvacFilterAnswer } from '../support/environmentReportCommand';
 import { environmentReportCommandResult } from '../handlers/environmentReportCommands.handler';
 
@@ -1876,7 +1877,7 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     capturedContextVersion = typeof result.contextVersion === 'string' ? result.contextVersion : input.expectedContextVersion;
     canonicalOwner = 'PropertyHazardOutcome';
   } else if (execution.operationId === 'ENVIRONMENT_REPORT_COMMAND') {
-    if (input.captureKey !== ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY && input.captureKey !== ENVIRONMENT_QUESTION_CAPTURE_KEY) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+    if (![ENVIRONMENT_HVAC_FILTER_CAPTURE_KEY, ENVIRONMENT_QUESTION_CAPTURE_KEY, PICKUP_SCHEDULE_CAPTURE_KEY].includes(input.captureKey)) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
     const access = await ensurePropertyAccess(userId, execution.propertyId);
     if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to change this home’s record.'), { code: 'ASK_PERMISSION_REQUIRED' });
     const storedParameters = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson) ? execution.parametersJson as Record<string, unknown> : {};
@@ -1885,7 +1886,14 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const envCommand = storedParameters.environmentReportCommand as { kind?: unknown; entityId?: unknown } | undefined;
     // Changing the answer from its review: the launch is already replaced by the command being reviewed.
     const questionField = envLaunch?.kind === 'ANSWER_QUESTION' ? envLaunch.entityId : envCommand?.kind === 'ANSWER_QUESTION' ? envCommand.entityId : null;
-    if (input.captureKey === ENVIRONMENT_QUESTION_CAPTURE_KEY) {
+    if (input.captureKey === PICKUP_SCHEDULE_CAPTURE_KEY) {
+      if (envLaunch?.kind !== 'SET_PICKUP' && envCommand?.kind !== 'SET_PICKUP') throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+      const sourceExecutionId = envLaunch?.sourceExecutionId ?? storedParameters.sourceExecutionId;
+      result = await environmentReportCommandResult(userId, execution.propertyId, {
+        kind: 'SET_PICKUP', entityId: execution.propertyId, sourceExecutionId: typeof sourceExecutionId === 'string' ? sourceExecutionId : null,
+      }, { answer: input.answer });
+      canonicalOwner = 'Property';
+    } else if (input.captureKey === ENVIRONMENT_QUESTION_CAPTURE_KEY) {
       if (typeof questionField !== 'string') throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
       const sourceExecutionId = envLaunch?.sourceExecutionId ?? storedParameters.sourceExecutionId;
       result = await environmentReportCommandResult(userId, execution.propertyId, {

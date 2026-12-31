@@ -130,6 +130,9 @@ export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): 
   if (id === 'tool-maintenance' && counts.openTasks !== undefined) return counts.openTasks ? `${counts.openTasks} open` : 'None open';
   if (id === 'tool-home-habit-coach' && counts.habits !== undefined) return said(counts.habits, 'habit', 'habits');
   if (id === 'tool-plant-advisor' && counts.plants !== undefined) return said(counts.plants, 'plant', 'plants');
+  if (id === 'protect-warranties' && counts.warranties !== undefined) return said(counts.warranties, 'warranty', 'warranties');
+  if (id === 'protect-insurance-policies' && counts.policies !== undefined) return said(counts.policies, 'policy', 'policies');
+  if (id === 'tool-claims' && counts.claims !== undefined) return counts.claims ? `${counts.claims} open` : 'None open';
   if (id === 'understand-material-specs') return said(counts.materials, 'recorded', 'recorded');
   return undefined;
 }

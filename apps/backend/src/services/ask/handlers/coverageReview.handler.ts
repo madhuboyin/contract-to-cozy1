@@ -4,7 +4,7 @@
 // facts on the household's policy, with the evidence each rests on and what is missing. It never generates a review (that is the explicit, confirmed
 // action) and never reaches a conclusion about what a claim would pay. Open to every household member, as the service and the route are. Ask links to no page.
 import { prisma } from '../../../lib/prisma';
-import { INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_MESSAGES } from '../support/insurancePolicyCommand';
+import { INSURANCE_POLICY_ACTION_IDS, INSURANCE_POLICY_ENTITY_TYPE, INSURANCE_POLICY_MESSAGES } from '../support/insurancePolicyCommand';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
@@ -28,16 +28,46 @@ export const COVERAGE_POLICY_UPLOAD_ACTION_ID = 'coverage-policy-upload';
 export const COVERAGE_PENDING_FACTS_ACTION_ID = 'coverage-review-pending-facts';
 const addPolicyAction = () => ({ id: INSURANCE_POLICY_ACTION_IDS.ADD, label: 'Add an insurance policy', message: INSURANCE_POLICY_MESSAGES.ADD, style: 'PRIMARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId: 'COVERAGE_COMMAND' as const });
 
+/** The section the app draws as a list to ask from on a call; every other question is one for the household or its records. */
+export const INSURER_QUESTIONS_SECTION_ID = 'insurer-questions';
+type StoredQuestion = { questionKey?: string | null; plainLanguageQuestion: string; whyItMatters: string };
+/**
+ * The rule's question worded so it can be read out to the insurer, by its key, so a review saved earlier reads the same way. `answerable`: what the insurer says can be
+ * saved on the policy. Null when the question is not one an insurer answers (a conflict between two documents, no policy on file) or is not known here.
+ */
+export function insurerQuestion(question: StoredQuestion, missingKeys: readonly string[]): { ask: string; why: string; answerable: boolean } | null {
+  switch (question.questionKey) {
+    case 'TERM_EXPIRED':
+      return { ask: 'Can you send me the declarations page for my current policy?', why: 'The policy on file has ended, so its amounts may be out of date.', answerable: true };
+    case 'HIGH_DEDUCTIBLE_AFFORDABILITY': {
+      const amount = /\$[\d,]+/.exec(question.plainLanguageQuestion)?.[0];
+      return amount ? { ask: `What would I pay each year with a deductible lower than ${amount}?`, why: `Your deductible is ${amount}. You pay that much yourself before insurance pays for a covered loss.`, answerable: false } : null;
+    }
+    case 'CONFIRM_POLICY_FORM':
+      return { ask: 'Which policy form do I have, and does it pay replacement cost or actual cash value?', why: 'It decides what is covered and how a loss is paid. It isn’t in your policy record yet.', answerable: true };
+    case 'CONFIRM_MATERIAL_LIMITS': {
+      const names = [missingKeys.includes('DWELLING_LIMIT') ? 'dwelling' : null, missingKeys.includes('LIABILITY_LIMIT') ? 'personal liability' : null].filter(Boolean);
+      const one = names.length === 1;
+      return { ask: one ? `What is my ${names[0]} limit?` : 'What are my dwelling and personal liability limits?', why: `${one ? 'It is' : 'They are'} the most the policy would pay. ${one ? 'It isn’t' : 'They aren’t'} in your policy record yet.`, answerable: true };
+    }
+    case 'CONFIRM_REVIEWED_FIELDS':
+      return { ask: 'What are my deductible, policy form, dwelling limit and liability limit?', why: 'These four details aren’t in your policy record yet.', answerable: true };
+    default: return null;
+  }
+}
+
 /** Pure: the answer from the read, exported for tests. */
 export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean, propertyId: string, canAddPolicy = false, pendingFactCount = 0): AskOperationResult {
   const review = read.review as null | {
     overallState: string; scopeStatus: string; generatedAt: Date | string;
-    policyTerm: { insurancePolicy: { carrierName: string; policyNumber: string }; sourceDocument: { title: string } | null } | null;
-    questions: Array<{ id: string; plainLanguageQuestion: string; whyItMatters: string; priority: number | string; questionType: string; missingEvidenceJson: unknown; professionalBoundary: string }>;
+    policyTerm: { insurancePolicy: { id?: string; carrierName: string; policyNumber: string }; sourceDocument: { title: string } | null } | null;
+    questions: Array<{ id: string; questionKey?: string | null; plainLanguageQuestion: string; whyItMatters: string; priority: number | string; questionType: string; missingEvidenceJson: unknown; professionalBoundary: string }>;
   };
   const generate = canGenerate ? [{
     id: COVERAGE_COMMAND_ACTION_IDS.REVIEW, label: review ? 'Refresh the review' : 'Review my coverage', interactionType: 'START_WORKFLOW' as const, message: COVERAGE_COMMAND_MESSAGES.REVIEW,
-    operationId: 'COVERAGE_COMMAND' as const, entityType: COVERAGE_PROPERTY_ENTITY_TYPE, entityId: propertyId, style: 'PRIMARY' as const,
+    operationId: 'COVERAGE_COMMAND' as const, entityType: COVERAGE_PROPERTY_ENTITY_TYPE, entityId: propertyId,
+    // A review that is still current has nothing to gain from a refresh, so its questions lead instead.
+    style: review && read.isCurrent && review.overallState === 'QUESTIONS' ? 'SECONDARY' as const : 'PRIMARY' as const,
   }] : [];
   if (!review) {
     return {
@@ -53,21 +83,26 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
     };
   }
   const questions = review.questions.slice(0, 3);
+  const missingOf = (question: { missingEvidenceJson: unknown }) => (Array.isArray(question.missingEvidenceJson)
+    ? (question.missingEvidenceJson as Array<{ factKey?: unknown }>).map((entry) => String(entry?.factKey ?? '')).filter(Boolean) : []);
+  const asked = questions.map((question) => insurerQuestion(question, missingOf(question)));
+  const forInsurer = questions.length > 0 && asked.every(Boolean);
+  const policyId = review.policyTerm?.insurancePolicy.id;
   const stateTitle = review.overallState === 'CONFLICTED' ? 'A policy detail needs to be resolved'
     : review.overallState === 'HEALTHY_SCOPED' ? 'No question within the reviewed fields'
       : review.scopeStatus === 'UNSUPPORTED' ? (review.policyTerm ? 'Your policy is on file, but its key details aren’t confirmed yet' : 'I need your policy details to review your coverage')
-        : `${questions.length} question${questions.length === 1 ? '' : 's'} to review`;
+        : `${questions.length} question${questions.length === 1 ? '' : 's'} ${forInsurer ? 'for your insurer' : 'to review'}`;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'coverage-review-summary', title: stateTitle,
     body: [
       review.overallState === 'CONFLICTED' ? 'A newly uploaded policy document disagrees with what is already confirmed on file. Resolve which value is correct before relying on this review.'
-        : review.scopeStatus === 'SUPPORTED' ? 'Scope: the confirmed deductible, policy form, dwelling limit and liability limit.'
-          : review.scopeStatus === 'PARTIAL' ? 'Scope: only the confirmed fields shown below; other policy language was not determined.'
+        // What the review looks at is said once, in the note under it.
+        : review.scopeStatus === 'SUPPORTED' || review.scopeStatus === 'PARTIAL' ? null
             // Browser run 2026-12-13: "does not support a determination" read as contradicting "Your verified policy is on file". A policy can be on file
             // while the four details this review checks are not yet confirmed; say which.
             : 'This review checks four details from your policy: the deductible, the policy form, the dwelling limit and the liability limit. None of them is confirmed yet, so there is nothing to review.',
-      review.policyTerm ? `${review.policyTerm.insurancePolicy.carrierName}, policy ${maskedPolicyNumber(review.policyTerm.insurancePolicy.policyNumber)}${review.policyTerm.sourceDocument?.title ? `, from ${review.policyTerm.sourceDocument.title}` : ', no source document linked'}.` : null,
-      `Prepared ${humanDate(new Date(review.generatedAt))}${read.isCurrent ? '' : ', and out of date: the policy facts have changed since'}.`,
+      review.policyTerm ? `${review.policyTerm.insurancePolicy.carrierName}, policy ${maskedPolicyNumber(review.policyTerm.insurancePolicy.policyNumber)}.` : null,
+      `Reviewed ${humanDate(new Date(review.generatedAt))}${read.isCurrent ? '' : '. Your policy details have changed since, so refresh it first'}.`,
       pendingFactCount > 0 ? `${pendingFactCount} ${pendingFactCount === 1 ? 'detail' : 'details'} read from your policy ${pendingFactCount === 1 ? 'is' : 'are'} waiting for you to confirm; the review uses only confirmed details.` : null,
     ].filter(Boolean).join(' '),
     tone: review.overallState === 'CONFLICTED' || !read.isCurrent ? 'CAUTION' : 'DEFAULT',
@@ -84,21 +119,23 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
     blocks.push({ type: 'LIMITATION', id: 'coverage-review-healthy', severity: 'INFO', title: 'Healthy within the limited scope', body: 'No question was raised for the limited confirmed fields. This does not mean the policy has no gaps or that a claim would be covered.' });
   } else if (questions.length) {
     blocks.push({
-      type: 'GROUPED_LIST', filters: [], id: 'coverage-review-questions', title: 'Questions to review',
-      description: !review.policyTerm ? 'No confirmed policy details back these yet; what is missing is listed with each.'
+      type: 'GROUPED_LIST', filters: [], id: 'coverage-review-questions', title: forInsurer && review.policyTerm ? `Questions for ${review.policyTerm.insurancePolicy.carrierName}` : 'Questions to review',
+      description: forInsurer && read.isCurrent ? null : !review.policyTerm ? 'No confirmed policy details back these yet; what is missing is listed with each.'
         : read.isCurrent ? 'Each rests on a fact confirmed on your policy; what is missing is listed with it.'
           : 'These come from an earlier version of your policy facts. Refresh the review to check them again.',
       sections: [{
-        id: 'coverage-review-questions-all', title: 'Questions', count: questions.length,
-        items: questions.map((question) => {
-          const missing = Array.isArray(question.missingEvidenceJson)
-            ? (question.missingEvidenceJson as Array<{ factKey?: unknown }>).map((entry) => String(entry?.factKey ?? '').toLowerCase().replace(/_/g, ' ')).filter(Boolean) : [];
+        id: forInsurer ? INSURER_QUESTIONS_SECTION_ID : 'coverage-review-questions-all', title: 'Questions', count: questions.length,
+        items: questions.map((question, index) => {
+          const missing = missingOf(question).map((key) => key.toLowerCase().replace(/_/g, ' '));
+          const worded = forInsurer ? asked[index] : null;
           return {
-            id: question.id, title: question.plainLanguageQuestion, description: question.whyItMatters,
-            meta: [question.questionType === 'GENERAL' ? 'General question' : 'About a confirmed fact', ...(missing.length ? [`Missing: ${missing.join(', ')}`] : []), question.professionalBoundary].slice(0, 4),
+            id: question.id, title: worded?.ask ?? question.plainLanguageQuestion, description: worded?.why ?? question.whyItMatters,
+            // The note under the answer says this is not advice; a row says only what it is waiting for, unless its own reason already does.
+            meta: worded ? [] : [question.questionType === 'GENERAL' ? 'General question' : 'About a confirmed fact', ...(missing.length ? [`Missing: ${missing.join(', ')}`] : []), question.professionalBoundary].slice(0, 4),
             status: null, href: null,
             // With no policy term on file the question asks for the policy itself; Ask's own Add flow is the way to supply it (home-record owner only).
-            ...(canAddPolicy && read.isCurrent && question.plainLanguageQuestion === ADD_POLICY_TERM_QUESTION ? { actions: [addPolicyAction()] } : {}),
+            ...(canAddPolicy && read.isCurrent && question.plainLanguageQuestion === ADD_POLICY_TERM_QUESTION ? { actions: [addPolicyAction()] }
+              : canAddPolicy && worded?.answerable && policyId ? { actions: [{ ...addPolicyAction(), id: INSURANCE_POLICY_ACTION_IDS.EDIT, label: 'Add the answer', message: INSURANCE_POLICY_MESSAGES.EDIT, style: 'SECONDARY' as const, entityType: INSURANCE_POLICY_ENTITY_TYPE, entityId: policyId }] } : {}),
           };
         }),
       }],
@@ -128,8 +165,10 @@ export function coverageAnalysisBlocks(read: AnalysisRead | null, canRun: boolea
   const a = read.analysis;
   const computed = humanDate(new Date(a.computedAt));
   const stale = a.status === 'STALE';
+  // A comparison of costs run months ago is not part of the questions above it.
+  const earlier = Date.now() - new Date(a.computedAt).getTime() > 30 * 86_400_000;
   const blocks: AskPresentationBlock[] = [{
-    type: 'SUMMARY', id: 'coverage-analysis-summary', title: `Coverage analysis${computed ? ` · ${computed}` : ''}`,
+    type: 'SUMMARY', id: 'coverage-analysis-summary', title: `${earlier ? 'Earlier cost comparison' : 'Coverage analysis'}${computed ? ` · ${computed}` : ''}`,
     body: [a.summary, `${ANALYSIS_STATE_LABELS[a.scenarioState] ?? 'Not enough recorded to compare'}. Confidence: ${String(a.confidence).toLowerCase()}. It is an estimate from what is recorded, not advice.`].filter(Boolean).join(' '),
     tone: stale ? 'CAUTION' : 'DEFAULT', actions: run,
   }];

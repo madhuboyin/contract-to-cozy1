@@ -3408,6 +3408,9 @@ type Shape428 = {
   "openTasks"?: undefined | number;
   "habits"?: undefined | number;
   "plants"?: undefined | number;
+  "warranties"?: undefined | number;
+  "policies"?: undefined | number;
+  "claims"?: undefined | number;
 };
 type Shape429 = {
   "propertyId": string;

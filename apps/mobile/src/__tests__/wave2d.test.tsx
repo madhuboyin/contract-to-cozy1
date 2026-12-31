@@ -105,10 +105,14 @@ test('consecutive changes are one list; rows open in place without desktop links
   // The fixture's changes are dated against this day, whatever day the tests run.
   jest.useFakeTimers({ now: new Date('2026-12-29T15:00:00.000Z'), doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
   const { onAsk } = await show(fixtures.homeChanges);
-  expect(screen.getAllByText('Important changes from the last 30 days')).toHaveLength(1);
-  expect(screen.getByText('3 recent updates may affect your home, priorities, or recommendations.')).toBeTruthy();
-  expect(screen.getByText('1 urgent')).toBeTruthy();
-  expect(screen.getByText('1 important')).toBeTruthy();
+  // An overdue task is a task, not urgent news: it is counted once, under its own heading and filter.
+  expect(screen.getByRole('button', { name: 'Tasks due, 1' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Urgent/ })).toBeNull();
+  expect(screen.getAllByRole('header').map(h => h.props.children).filter(t => /^(Yesterday|Earlier|Tasks due)$/.test(String(t)))).toEqual(['Yesterday', 'Earlier', 'Tasks due']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Important, 1' }));
+  expect(screen.queryByText('Furnace filter')).toBeNull();
+  expect(screen.getByText('Water heater added')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'All, 3' }));
   expect(screen.getByText('Overdue')).toBeTruthy();
   // A recorded row is dated by when it was recorded, not by the purchase date it carries.
   expect(screen.getByText(/^Recorded Yesterday/)).toBeTruthy();

@@ -31,6 +31,9 @@ function namedJourneys(journeys: ActivePlanState['guidanceJourneys']) {
     .filter((journey) => !seen.has(journey.label) && seen.add(journey.label));
 }
 
+/** The next step can't be done until something else is. It stays in "My guides", which says what it waits for, but is not offered as a next step. */
+export const waiting = (journey: { steps?: Array<{ status?: string | null }> | null }) => journey.steps?.find((step) => step.status !== 'COMPLETED' && step.status !== 'SKIPPED')?.status === 'BLOCKED';
+
 export async function loadActivePlanState(input: { propertyId: string }): Promise<ActivePlanState> {
   const [selection, threads, journeys] = await Promise.all([
     sellHoldRentDecisionFamilyAdapter.selectThread(input.propertyId, input.propertyId),
@@ -40,7 +43,7 @@ export async function loadActivePlanState(input: { propertyId: string }): Promis
   return {
     sellHoldRentActive: selection.kind === 'UNIQUE',
     hvacThreads: threads.filter((thread) => thread.decisionDefinitionId === 'HVAC_REPAIR_REPLACE').map((thread) => ({ id: thread.id, contextVersion: thread.updatedAt.toISOString() })),
-    guidanceJourneys: journeys.slice(0, 10).map((journey: any) => ({ id: journey.id, contextVersion: journey.updatedAt.toISOString(), title: journeyTitle(journey) })),
+    guidanceJourneys: journeys.filter((journey: any) => !waiting(journey)).slice(0, 10).map((journey: any) => ({ id: journey.id, contextVersion: journey.updatedAt.toISOString(), title: journeyTitle(journey) })),
   };
 }
 

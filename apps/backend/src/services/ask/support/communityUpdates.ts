@@ -11,7 +11,7 @@ export const COMMUNITY_MESSAGES: Record<CommunityView, string> = {
 export const COMMUNITY_ACTION_IDS: Record<CommunityView, string> = {
   ALL: 'community-show-all', EVENTS: 'community-show-events', ALERTS: 'community-show-alerts', TRASH: 'community-show-trash',
 };
-export const COMMUNITY_VIEW_LABELS: Record<CommunityView, string> = { ALL: 'Show everything', EVENTS: 'Community events', ALERTS: 'City alerts', TRASH: 'Trash and recycling' };
+export const COMMUNITY_VIEW_LABELS: Record<CommunityView, string> = { ALL: 'Events, alerts and pickup', EVENTS: 'Community events', ALERTS: 'City alerts', TRASH: 'Trash and recycling' };
 
 /**
  * A question about what is going on in the home's community: events, the city's alerts or notices, or trash and recycling pickup. Writes ("add an event",

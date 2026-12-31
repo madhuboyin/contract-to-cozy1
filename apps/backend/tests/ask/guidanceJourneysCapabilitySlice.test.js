@@ -69,7 +69,7 @@ test('the operation reads the page\'s guidance with its protection-context suppr
 test('journeys are grouped by the page\'s urgency labels with asset, title, steps done, next step and blockers', () => {
   const result = guidanceJourneysFromView(payload(), new Set(['sig-suppressed']), 'p1');
   const [summary, list] = result.blocks;
-  assert.equal(summary.title, '3 guided journeys in progress');
+  assert.equal(summary.title, '3 guides in progress');
   assert.equal(summary.body, '1 needs attention now. 1 is blocked until something else is done first.');
   assert.equal(summary.tone, 'CAUTION');
   assert.deepEqual(list.sections.map((section) => [section.title, section.items.map((item) => item.title)]), [
@@ -94,7 +94,7 @@ test('nothing surfaced is not an all-clear, and dismissed or suppressed journeys
   const only = { journeys: payload().journeys.filter((row) => ['suppressed', 'dismissed'].includes(row.id)), next: [] };
   const none = guidanceJourneysFromView(only, new Set(['sig-suppressed']), 'p1');
   assert.equal(none.reasonCode, 'GUIDANCE_JOURNEYS_EMPTY');
-  assert.equal(none.blocks[0].title, 'No guided journeys in progress');
+  assert.equal(none.blocks[0].title, 'No guides in progress');
   assert.equal(none.blocks.at(-1).title, 'Guidance, not a professional assessment');
 });
 

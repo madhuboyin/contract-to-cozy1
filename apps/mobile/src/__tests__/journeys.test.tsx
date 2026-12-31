@@ -32,7 +32,7 @@ test('the journey workspace shows where it stands, the steps, the current step a
   // The missing-detail action sits with the current step; skip and dismiss wait behind "More".
   expect(screen.getByRole('button', { name: 'Add the install year' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Skip this step' })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'More journey options' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'More options for this guide' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Skip this step' }));
   expect(onAsk).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'Skip this guided journey step.', launchContext: expect.objectContaining({ operationId: 'GUIDANCE_STEP_SKIP', entityId: 'step-2' }) }));
   expect(screen.queryByRole('button', { name: 'Dismiss this journey' })).toBeNull();
@@ -51,7 +51,7 @@ test('"Open journey" reads the journey in place and shows it in the list card, w
   // The opened journey's actions name the read that opened it.
   await fireEvent.press(screen.getByRole('button', { name: 'Add a quote' }));
   expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ sourceExecutionId: 'exec-journey-1' }) }));
-  await fireEvent.press(screen.getByRole('button', { name: 'All journeys' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'My guides' }));
   expect(screen.getAllByHintText('Open journey')).toHaveLength(2);
 });
 
@@ -60,7 +60,7 @@ test('a journey no longer available returns to the list with what the server sai
   const readInPlace = jest.fn(async () => decode(dismissed));
   await show(fixtures.journeyList, readInPlace);
   await fireEvent.press(screen.getAllByHintText('Open journey')[1]);
-  expect(await screen.findByText('This journey was dismissed. Your journeys are listed below.')).toBeTruthy();
+  expect(await screen.findByText('This journey was dismissed. Your guides are listed below.')).toBeTruthy();
   expect(screen.getAllByHintText('Open journey')).toHaveLength(2);
   expect(readJourney(null)).toEqual({ unavailable: OPEN_FAILED });
 });
@@ -70,8 +70,8 @@ test('going back while a journey is opening ignores the late result', async () =
   const readInPlace = jest.fn(() => new Promise(resolve => { finish = resolve; }));
   await show(fixtures.journeyList, readInPlace);
   await fireEvent.press(screen.getAllByHintText('Open journey')[0]);
-  expect(screen.getByText('Opening this journey…')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'All journeys' }));
+  expect(screen.getByText('Opening this guide…')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'My guides' }));
   await act(async () => { finish(decode(fixtures.journeyWorkspace)); });
   expect(screen.queryByText('Water heater replacement')).toBeNull();
   expect(screen.getAllByHintText('Open journey')).toHaveLength(2);

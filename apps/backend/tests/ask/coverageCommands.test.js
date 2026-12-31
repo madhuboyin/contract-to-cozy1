@@ -74,6 +74,7 @@ test('the review read lists the questions with evidence gaps and the boundary; a
   const current = coverageReviewFromView({ review, isCurrent: true }, true, 'prop-1');
   assert.equal(current.status, 'ANSWERED');
   assert.match(current.blocks[0].title, /1 question to review/);
+  assert.doesNotMatch(current.blocks[0].body, /Scope|source document/, 'what the review looks at is said once, in the note');
   assert.match(current.blocks[0].body, /policy ending 4321/);
   assert.doesNotMatch(JSON.stringify(current), /99814321/);
   assert.deepEqual(current.blocks[0].actions.map((a) => [a.id, a.operationId, a.message, a.entityType, a.entityId]), [['coverage-generate-review', OP, M.REVIEW, command.COVERAGE_PROPERTY_ENTITY_TYPE, 'prop-1']]);

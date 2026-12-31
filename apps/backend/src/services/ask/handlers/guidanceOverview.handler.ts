@@ -59,7 +59,7 @@ export function guidanceJourneysFromView(payload: Pick<GuidancePayload, 'journey
   const startActions = canStart ? [{ id: GUIDANCE_START_ACTION.id, label: GUIDANCE_START_ACTION.label, interactionType: 'START_WORKFLOW' as const, message: GUIDANCE_START_ACTION.message, operationId: 'GUIDANCE_JOURNEY_CREATE', style: 'PRIMARY' as const }] : [];
   const boundary: AskPresentationBlock = {
     type: 'BOUNDARY', id: 'guidance-journeys-boundary', title: 'Guidance, not a professional assessment',
-    body: 'Each journey is a suggested path built from what is recorded for this home. A professional should confirm anything safety-related.',
+    body: 'Each guide is a suggested path built from what is recorded for this home. A professional should confirm anything safety-related.',
     severity: 'INFO', suggestions: [],
   };
   const journeys = (payload.journeys as any[]).filter((journey) => journey.status !== 'DISMISSED' && !suppressedSignalIds.has(journey.primarySignalId));
@@ -80,10 +80,10 @@ export function guidanceJourneysFromView(payload: Pick<GuidancePayload, 'journey
     return {
       status: 'ANSWERED', reasonCode: 'GUIDANCE_JOURNEYS_EMPTY',
       blocks: [{
-        type: 'SUMMARY', id: 'guidance-journeys-summary', title: 'No guided journeys in progress',
+        type: 'SUMMARY', id: 'guidance-journeys-summary', title: 'No guides in progress',
         body: canStart
-          ? 'A guided journey walks through a home issue step by step, such as an aging system, a coverage gap or an inspection follow-up. Start one and say which recorded item or service it should cover; nothing is started until you confirm.'
-          : 'A guided journey walks through a home issue step by step, such as an aging system, a coverage gap or an inspection follow-up. None is in progress, and a contributor or owner of this home can start one.',
+          ? 'A guide walks through a home issue step by step, such as an aging system, a coverage gap or an inspection follow-up. Start one and say which recorded item or service it should cover; nothing is started until you confirm.'
+          : 'A guide walks through a home issue step by step, such as an aging system, a coverage gap or an inspection follow-up. None is in progress, and a contributor or owner of this home can start one.',
         tone: 'DEFAULT', actions: startActions,
       }, ...setAside, boundary],
       suggestions: [],
@@ -132,7 +132,7 @@ export function guidanceJourneysFromView(payload: Pick<GuidancePayload, 'journey
     status: 'ANSWERED', reasonCode: 'GUIDANCE_JOURNEYS_READY',
     blocks: [{
       type: 'SUMMARY', id: 'guidance-journeys-summary',
-      title: `${rows.length} guided journey${rows.length === 1 ? '' : 's'} in progress`,
+      title: `${rows.length} guide${rows.length === 1 ? '' : 's'} in progress`,
       body: [
         actNow ? `${actNow} ${actNow === 1 ? 'needs' : 'need'} attention now.` : 'None needs attention right now.',
         blocked ? `${blocked} ${blocked === 1 ? 'is' : 'are'} blocked until something else is done first.` : null,

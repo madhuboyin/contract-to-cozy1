@@ -100,8 +100,8 @@ test('coverage that is not current, or not configured, is disclosed rather than 
   assert.ok(degraded.blocks.some((block) => block.type === 'LIMITATION'));
   const none = neighborhoodChangeFeedFromView(view({ items: [], coverage: { state: 'NOT_CONFIGURED', comprehensive: false, sources: [], limitations: ['No reviewed local-change source coverage is configured for this property.'] } }), 'p1');
   assert.equal(none.reasonCode, 'NEIGHBORHOOD_COVERAGE_NOT_CONFIGURED');
-  assert.equal(none.blocks[0].title, 'Local-change coverage is not available for this location yet');
-  assert.match(none.blocks[0].body, /there is nothing you need to configure/i);
+  assert.equal(none.blocks[0].title, 'Local changes aren’t available for this address yet');
+  assert.match(none.blocks[0].body, /nothing you need to set up/i);
   assert.deepEqual(none.blocks[0].actions, []);
   assert.equal(none.blocks.some((block) => block.type === 'GROUPED_LIST' || block.type === 'EVIDENCE'), false);
 });

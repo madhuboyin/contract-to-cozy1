@@ -269,8 +269,8 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
     recipe('Review recorded warranties', 'Show my recorded warranties', 'WARRANTY_LOOKUP', 'REVIEW_WARRANTIES', 'ITEM_CREATED_REVIEW_WARRANTIES'),
   ],
   COMMUNITY_UPDATES: [
-    recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'COMMUNITY_UPDATES_REVIEW_HOME_ACTIONS'),
-    recipe('Review the home timeline', 'Open my home timeline', 'HOME_TIMELINE_EVENTS', 'REVIEW_HOME_TIMELINE', 'COMMUNITY_UPDATES_REVIEW_TIMELINE'),
+    recipe('Events that could affect my home', 'Show my home event radar feed', 'HOME_EVENT_RADAR_FEED', 'REVIEW_RADAR_FEED', 'COMMUNITY_UPDATES_REVIEW_RADAR'),
+    recipe('What’s changing around my home', 'Show my Around Your Home feed', 'NEIGHBORHOOD_CHANGE_FEED', 'REVIEW_NEIGHBORHOOD_CHANGES', 'COMMUNITY_UPDATES_REVIEW_NEIGHBORHOOD'),
   ],
   PERMIT_TRACKER_STATUS: [
     recipe('Review renovation readiness', 'Show my renovation permit readiness', 'RENOVATION_PERMIT_READINESS', 'REVIEW_RENOVATION_READINESS', 'PERMIT_STATUS_REVIEW_READINESS'),
@@ -680,7 +680,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
   ],
   HOME_EVENT_RADAR_FEED: [
     recipe('Review all home priorities', 'What needs my attention around the home?', 'HOME_ACTIONS', 'REVIEW_HOME_ACTIONS', 'RADAR_FEED_REVIEW_HOME_ACTIONS'),
-    recipe('Review home work items', 'Show my home operations work items', 'HOME_WORK_ITEMS', 'REVIEW_HOME_WORK_ITEMS', 'RADAR_FEED_REVIEW_WORK_ITEMS'),
+    recipe('Weather and environment at my address', 'Show my environment report', 'ENVIRONMENT_REPORT', 'REVIEW_ENVIRONMENT_REPORT', 'RADAR_FEED_REVIEW_ENVIRONMENT'),
   ],
   HOME_EVENT_RADAR_STATE: [
     recipe('Review monitored events', 'Show my home event radar feed', 'HOME_EVENT_RADAR_FEED', 'REVIEW_RADAR_FEED', 'RADAR_STATE_REVIEW_FEED'),

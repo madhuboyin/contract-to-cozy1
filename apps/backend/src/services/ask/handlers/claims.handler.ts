@@ -64,6 +64,14 @@ const CLAIM_TYPE_LABELS: Record<ClaimType, string> = {
   ELECTRICAL: 'Electrical claim', APPLIANCE: 'Appliance claim', OTHER: 'Home incident claim',
 };
 
+/** The form's choices: what caused the damage first, then what broke down by itself, so "Plumbing" and "Water damage" are not two names for one leak. */
+const CLAIM_TYPE_OPTIONS: Array<{ value: ClaimType; label: string }> = [
+  { value: 'WATER_DAMAGE', label: 'Water damage or a leak' }, { value: 'FIRE_SMOKE', label: 'Fire or smoke' }, { value: 'STORM_WIND_HAIL', label: 'Storm, wind or hail' },
+  { value: 'THEFT_VANDALISM', label: 'Theft or vandalism' }, { value: 'LIABILITY', label: 'Someone was hurt, or their property damaged' },
+  { value: 'HVAC', label: 'Heating or cooling stopped working' }, { value: 'PLUMBING', label: 'Plumbing stopped working, no damage' }, { value: 'ELECTRICAL', label: 'Electrical problem' },
+  { value: 'APPLIANCE', label: 'Appliance stopped working' }, { value: 'OTHER', label: 'Something else' },
+];
+
 function claimTitleFromMessage(message: string, type: ClaimType): string {
   const explicit = message.match(/\b(?:titled?|called)\s+["']?([^"'.]{3,120})/i)?.[1]?.trim();
   return explicit || CLAIM_TYPE_LABELS[type];
@@ -107,7 +115,7 @@ export async function claimFileResult(propertyId: string, message: string, suppl
         title: 'Claim details', question: 'What happened, and what type of incident is this?',
         helpText: 'You review the draft before it is created.',
         inputSchema: { type: 'GROUP', fields: [
-          { key: 'type', label: 'Incident type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: Object.entries(CLAIM_TYPE_LABELS).map(([value, label]) => ({ label, value })) } },
+          { key: 'type', label: 'Incident type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: CLAIM_TYPE_OPTIONS } },
           { key: 'description', label: 'What happened', helpText: 'Where you noticed it, and what was affected.', required: true, inputSchema: { type: 'LONG_TEXT', maxLength: CLAIM_DESCRIPTION_MAX } },
           { key: 'incidentOn', label: 'When it happened', helpText: 'Optional. The day you noticed it is fine.', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
           ...(rooms.length ? [{ key: 'roomId', label: 'Room', helpText: 'Optional.', required: false, inputSchema: { type: 'SINGLE_SELECT', options: rooms.map((room) => ({ label: room.name, value: room.id })) } }] : []),

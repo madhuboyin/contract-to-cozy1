@@ -1,3 +1,4 @@
+import { plainCoverage } from './coverageAnswer';
 import { decodeCaptureRequest, type CaptureForm } from './capture';
 import type { AskClarification, AskConfirmation, AskExecutionResponse, AskPresentationBlock, SuggestedNextAction } from './contracts';
 
@@ -203,7 +204,7 @@ export function decodeExecution(raw: unknown, now: number = Date.now()): Decoded
   for (const block of arr(raw.blocks) ? raw.blocks : []) {
     const type = isObject(block) && str(block.type) ? block.type : 'UNKNOWN';
     const check = VALID[type as SupportedBlockType];
-    if (check && isObject(block) && str(block.id) && check(block)) blocks.push(block as unknown as SupportedBlock);
+    if (check && isObject(block) && str(block.id) && check(block)) blocks.push(plainCoverage(block as unknown as SupportedBlock));
     else unsupportedBlocks.push(type);
   }
   // A pending step this build cannot show (a malformed shape, an unknown capture field type) is reported, and

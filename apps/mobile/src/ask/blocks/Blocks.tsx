@@ -8,8 +8,8 @@ import { DocumentDetail } from '../../documents/DocumentViews';
 import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
 import { useOpenConsidered, useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
 import {
-  GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney,
-} from '../journeys';
+  GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney, centred, rowProgress } from '../journeys';
+import { noTownFeed, openTownSites } from '../townSite';
 import { api } from '../../services';
 import { FlatContext } from '../../ui/flat';
 import { haptics } from '../../ui/haptics';
@@ -42,6 +42,7 @@ import {
   ChangeSummaryList, DecisionProgressBlock, DecisionTraceBlock, MonitorBlock, OutcomeSummaryBlock, PreferenceReferenceBlock, ProactiveInsightBlock,
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
+import { InsurerQuestions, isInsurerQuestions } from './InsurerQuestions';
 import { FOCUSED_ACTION_ID, homeFacts, isNews, tableShape } from '../answerLayout';
 import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, withoutLead, type Point } from '../rowText';
 import {
@@ -269,6 +270,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       ))}
       <OpenConsidered said={block.body} />
       <Actions actions={block.actions} raised={panel} {...props} />
+      {block.id === 'community-summary' && noTownFeed(full) ? <Btn theme={theme} label="Find my town’s website" hint="Opens USA.gov, the federal list of local government sites" onPress={openTownSites} /> : null}
     </View>
   );
 }
@@ -464,10 +466,14 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const tall = !!item.description || details.length > 2 || title.length > 48;
   // Cut short only where pressing the row shows the rest.
   const cut = opens && !direct ? 2 : undefined;
+  const steps = rowProgress(item);
   const words = (
     <View style={styles.rowWords}>
       <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
       {item.description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{item.description}</Text> : null}
+      {steps ? (
+        <View style={[styles.rowTrack, { backgroundColor: theme.subtle }]}><View style={[styles.fill, { width: `${(steps.completed / steps.total) * 100}%`, backgroundColor: theme.brand }]} /></View>
+      ) : null}
       <Details item={item} near={around} lines={cut} />
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
     </View>
@@ -693,6 +699,7 @@ function RoomGrid({ stacked, lead, children }: { stacked: boolean; lead?: ReactN
 export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
   const home = useUploadHome();
   if (block.id === FOCUSED_ACTION_ID) return <FocusedActionBlock block={block} said={said} {...props} />;
+  if (isInsurerQuestions(block)) return <InsurerQuestions block={block} {...props} />;
   if (block.id === GUIDANCE_JOURNEY_LIST_ID) return <JourneyListBlock block={block} {...props} />;
   const only = block.id === 'inventory-results' && !block.actions.length && block.sections.length === 1 && block.sections[0].count === 1 ? block.sections[0].items[0] : undefined;
   if (only && home) return <OneItem item={only} {...props} />;
@@ -763,6 +770,18 @@ const chosen = (filter: { id: string; message: string; active: boolean }, all: A
   return filter.active && !!next && next.id !== 'clear-all' && group(next.id) !== group(filter.id);
 };
 
+/** A filter answered from what is already on the screen. */
+export function FilterChip({ label, count, on, press }: { label: string; count: number; on: boolean; press(): void }) {
+  const theme = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${count}`} accessibilityState={{ selected: on }} onPress={() => { haptics.choose(); press(); }}
+      style={[styles.filter, styles.inline, { backgroundColor: on ? theme.brand : theme.subtle }]}>
+      <Text style={[styles.filterText, { color: on ? theme.brandText : theme.text }]}>{label}</Text>
+      <Text style={[styles.filterText, styles.count, { color: on ? theme.brandText : theme.muted }]}>{count}</Text>
+    </Pressable>
+  );
+}
+
 function RefineFailed() {
   const theme = useTheme();
   return <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.small, styles.inset, { color: theme.critical }]}>The list couldn’t be updated. Choose the filter again.</Text>;
@@ -803,7 +822,10 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const view = instant ? picked : 'all';
   // A heading with nothing under it is left out, unless there is nothing at all.
   const filled = block.sections.filter(s => s.count > 0 || s.items.length || s.caption);
-  const visible = later.length ? later : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
+  // Every row of a coverage review is already here, so its groups can be read one at a time without asking again.
+  const groups = block.id === 'coverage-groups' && !narrow.length && filled.length > 1 ? filled : [];
+  const [group, setGroup] = useState<string | null>(null);
+  const visible = later.length ? later : groups.some(s => s.id === group) ? groups.filter(s => s.id === group) : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
   const held = visible.reduce((n, s) => n + s.items.length, 0);
   const findable = !rooms && !later.length && held >= FIND_FROM;
   const [query, setQuery] = useState('');
@@ -841,6 +863,13 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
               </Pressable>
             );
           })}
+        </ScrollView>
+      ) : null}
+      {groups.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
+          {[{ id: null, title: 'All', count: groups.reduce((n, s) => n + s.count, 0) }, ...groups].map(s => (
+            <FilterChip key={s.id ?? 'all'} label={s.title} count={s.count} on={s.id === group} press={() => setGroup(s.id)} />
+          ))}
         </ScrollView>
       ) : null}
       {props.refineFailed ? <RefineFailed /> : null}
@@ -1274,7 +1303,7 @@ export function BlockView({ block, panel, counted, later, said, retryable, ...pr
     case 'PROACTIVE_INSIGHT': return <ProactiveInsightBlock block={block} {...props} />;
     case 'MONITOR': return <MonitorBlock block={block} {...props} />;
     // Thread groups consecutive changes into one list; a lone one is a list of one.
-    case 'CHANGE_SUMMARY': return <ChangeSummaryList blocks={[block]} {...props} />;
+    case 'CHANGE_SUMMARY': return <ChangeSummaryList blocks={[block]} introduced={!!said} {...props} />;
     case 'DECISION_PROGRESS': return <DecisionProgressBlock block={block} {...props} />;
     case 'DECISION_TRACE': return <DecisionTraceBlock block={block} {...props} />;
     case 'OUTCOME_SUMMARY': return <OutcomeSummaryBlock block={block} {...props} />;
@@ -1552,6 +1581,10 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
   const secondary = block.actions.filter(a => a.style === 'SECONDARY');
   const outline = block.outline ?? [];
   const percent = journeyPercent(block.progress);
+  // The step to do now sits in the middle of the strip, with what came before and after it on either side.
+  const rail = useRef<ComponentRef<typeof ScrollView>>(null);
+  const place = useRef<{ strip?: number; step?: { x: number; width: number } }>({});
+  const centre = () => { const { strip, step } = place.current; if (strip && step) rail.current?.scrollTo({ x: centred(step, strip), animated: false }); };
   return (
     <Card theme={theme}>
       <View style={styles.journeyHead}>
@@ -1560,7 +1593,7 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
           <Heading theme={theme}>{block.title}</Heading>
         </View>
         {quiet.length ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="More journey options" accessibilityState={{ expanded: more }}
+          <Pressable accessibilityRole="button" accessibilityLabel="More options for this guide" accessibilityState={{ expanded: more }}
             onPress={() => setMore(m => !m)} style={[styles.moreButton, { backgroundColor: theme.tint }]}>
             <Text style={[styles.small, styles.bold, { color: theme.onTint }]}>More</Text>
             <Icon name={more ? 'up' : 'down'} size={16} color={theme.onTint} />
@@ -1582,7 +1615,7 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
       ) : null}
       <Text style={[styles.body, { color: theme.text }]}>{block.summary}</Text>
       {block.progress ? (
-        <View accessible accessibilityRole="progressbar" accessibilityLabel={`Journey progress, ${block.progress.label}`}
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={`Guide progress, ${block.progress.label}`}
           accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.gapSmall}>
           <View style={[styles.track, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
             <View style={[styles.fill, { width: `${percent}%`, backgroundColor: theme.brand }]} />
@@ -1592,9 +1625,10 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
       ) : null}
       {outline.length ? (
         // One horizontal strip, so the steps never push the current step below the fold (the web's phone layout).
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Steps in this journey" contentContainerStyle={styles.rail}>
+        <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Steps in this guide" contentContainerStyle={styles.rail}
+          onLayout={e => { place.current.strip = e.nativeEvent.layout.width; centre(); }}>
           {outline.map((step, index) => (
-            <View key={step.stepId} accessible accessibilityLabel={`Step ${index + 1}, ${step.title}, ${RAIL_STATE[step.state]}${step.optional ? ', optional' : ''}`}
+            <View key={step.stepId} onLayout={step.state === 'CURRENT' ? e => { place.current.step = e.nativeEvent.layout; centre(); } : undefined} accessible accessibilityLabel={`Step ${index + 1}, ${step.title}, ${RAIL_STATE[step.state]}${step.optional ? ', optional' : ''}`}
               style={[styles.railStep, { borderColor: step.state === 'CURRENT' ? theme.brand : theme.border, backgroundColor: step.state === 'CURRENT' ? theme.surface : theme.subtle }]}>
               <Text style={[styles.small, { color: theme.text, fontWeight: step.state === 'CURRENT' ? '700' : '400' }]}>{STEP_MARK[step.state]} {index + 1}. {step.title}</Text>
               <Text style={[styles.small, { color: theme.muted }]}>{RAIL_STATE[step.state]}{step.optional ? ' · Optional' : ''}</Text>
@@ -1651,11 +1685,11 @@ function JourneyListBlock({ block, ...props }: { block: Block<'GROUPED_LIST'> } 
   if (opening) {
     return (
       <View style={styles.stack}>
-        <Pressable accessibilityRole="button" accessibilityLabel="All journeys" onPress={back} style={[styles.moreButton, { backgroundColor: theme.tint, alignSelf: 'flex-start' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="My guides" onPress={back} style={[styles.moreButton, { backgroundColor: theme.tint, alignSelf: 'flex-start' }]}>
           <Icon name="back" size={16} color={theme.onTint} />
-          <Text style={[styles.small, styles.bold, { color: theme.onTint }]}>All journeys</Text>
+          <Text style={[styles.small, styles.bold, { color: theme.onTint }]}>My guides</Text>
         </Pressable>
-        {!opened ? <View style={styles.inline}><ActivityIndicator color={theme.brand} /><Text style={[styles.small, { color: theme.muted }]}>Opening this journey…</Text></View> : (
+        {!opened ? <View style={styles.inline}><ActivityIndicator color={theme.brand} /><Text style={[styles.small, { color: theme.muted }]}>Opening this guide…</Text></View> : (
           <>
             {/* Its own actions name the read that opened it as their source. */}
             <GuidanceJourneyWorkspace block={opened.workspace} {...props} executionId={opened.answer.executionId}
@@ -2314,6 +2348,7 @@ const styles = StyleSheet.create({
   timelineDot: { position: 'absolute', left: -9, top: 1, width: 16, height: 16, borderRadius: 8, borderWidth: 3 },
   callout: { borderWidth: 1, borderRadius: 20, padding: 14, gap: 6 },
   gapSmall: { gap: 6 },
+  rowTrack: { height: 6, borderRadius: 999, overflow: 'hidden', marginVertical: 4 },
   track: { height: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 999 },
   filter: { minHeight: TOUCH, borderRadius: TOUCH / 2, paddingHorizontal: 16, justifyContent: 'center' },

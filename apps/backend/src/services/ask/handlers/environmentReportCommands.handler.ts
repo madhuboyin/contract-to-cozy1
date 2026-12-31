@@ -2,6 +2,9 @@
 // Reached only by declared actions on the Environment Report answer (`ENVIRONMENT_REPORT_COMMAND`).
 // Writes go through `startWeatherPreparation`, `updateWeatherPreparationItem`, and `recordHvacFilterMaintenance`
 // behind a review card and a confirmation bound to the current record version.
+import { getAskPropertyTimezone } from '../askExecutionContext';
+import { COMMUNITY_ACTION_IDS, COMMUNITY_MESSAGES } from '../support/communityUpdates';
+import { homeDay, loadPickup, parsePickupAnswer, pickupCapture, pickupRows, pickupVersion, savePickup } from '../support/pickupSchedule';
 import { createHash } from 'node:crypto';
 import { HouseholdRole } from '@prisma/client';
 import { type AskCaptureRequest } from '../../../productFramework/ask/ask.contract';
@@ -34,6 +37,7 @@ import {
   ENVIRONMENT_HVAC_FILTER_INVALID_MESSAGES,
   ENVIRONMENT_INSIGHT_ENTITY_TYPE,
   ENVIRONMENT_QUESTION_ENTITY_TYPE,
+  PICKUP_SCHEDULE_ENTITY_TYPE,
   ENVIRONMENT_REPORT_BACK_ACTION_ID,
   ENVIRONMENT_REPORT_COMMAND_MESSAGES,
   environmentReportCommandKindFromMessage,
@@ -346,6 +350,32 @@ export async function environmentReportCommandResult(
     const review = await environmentQuestionReview(userId, propertyId, launch.entityId, supplied.answer);
     return { ...review, parameters: { ...review.parameters, ...baseParams } };
   }
+  if (launch.kind === 'SET_PICKUP') {
+    const current = await loadPickup(propertyId);
+    const version = pickupVersion(current);
+    if (!supplied || !('answer' in supplied)) {
+      return {
+        status: 'NEEDS_CONTEXT', reasonCode: 'PICKUP_SCHEDULE_INPUT_REQUIRED', contextVersion: version,
+        parameters: { environmentReportLaunch: { kind: 'SET_PICKUP', entityId: propertyId, sourceExecutionId: launch.sourceExecutionId } },
+        blocks: [{ type: 'SUMMARY', id: 'pickup-schedule-input', title: 'When are your trash and recycling picked up?', body: 'Cozy then shows your next pickup days. It does not change anything with your town.', tone: 'DEFAULT', actions: [] }],
+        captureRequests: [pickupCapture(current)], suggestions: [],
+      };
+    }
+    const checked = parsePickupAnswer(supplied.answer);
+    if ('error' in checked) throw Object.assign(new Error(checked.error), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    const rows = pickupRows(checked.schedule, homeDay(getAskPropertyTimezone()));
+    return {
+      status: 'NEEDS_CONFIRMATION', reasonCode: 'PICKUP_SCHEDULE_CONFIRMATION_REQUIRED', contextVersion: version,
+      parameters: { environmentReportCommand: { kind: 'SET_PICKUP', entityId: propertyId }, environmentReportContextVersion: version, pickupSchedule: checked.schedule, ...baseParams },
+      blocks: [{ type: 'SUMMARY', id: 'pickup-schedule-review', title: 'Review your pickup days', body: 'Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
+      confirmation: {
+        confirmationId: `pickup-${sha(JSON.stringify([propertyId, checked.schedule])).slice(0, 12)}-1`, version: 1, title: rows.length ? 'Save these pickup days?' : 'Remove your pickup days?', description: 'A holiday can move a pickup, so check your town’s calendar around one.',
+        fields: rows.length ? rows.map((row) => ({ label: row.label, value: `${row.every}, next ${row.nextLabel === 'Today' || row.nextLabel === 'Tomorrow' ? row.nextLabel.toLowerCase() : row.nextLabel}` })) : [{ label: 'Pickup days', value: 'None' }],
+        editableFields: [], confirmLabel: rows.length ? 'Save pickup days' : 'Remove', consentText: 'I authorize saving these pickup days to the shared home record.', expiresAt: expiresAt.toISOString(),
+      },
+      captureRequests: [pickupCapture(current, checked.schedule)], suggestions: [],
+    };
+  }
   const filterForm = supplied && 'completedDate' in supplied ? supplied : undefined;
 
   // RECORD_HVAC_FILTER
@@ -438,6 +468,7 @@ registerCapabilityHandler('environment-report.command', async (envelope) => {
   }
   if (kind === 'RECORD_HVAC_FILTER' && launch.entityType !== ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE) return notRoutable();
   if (kind === 'ANSWER_QUESTION' && launch.entityType !== ENVIRONMENT_QUESTION_ENTITY_TYPE) return notRoutable();
+  if (kind === 'SET_PICKUP' && launch.entityType !== PICKUP_SCHEDULE_ENTITY_TYPE) return notRoutable();
 
   return environmentReportCommandResult(envelope.userId, envelope.propertyId!, {
     kind,
@@ -492,6 +523,15 @@ async function confirmEnvironmentReportCommand(ctx: ConfirmCapabilityContext): P
     const saved = await saveEnvironmentQuestionAnswer(userId, propertyId, execution.id, command.entityId, parameters);
     progressTitle = `${saved.label} saved`;
     progressDescription = `${saved.display} is now in your home record, and your report takes it into account.`;
+  } else if (kind === 'SET_PICKUP') {
+    if (parameters.environmentReportContextVersion !== pickupVersion(await loadPickup(propertyId))) throw stale('Your pickup days changed while this was open. Review them again.', 'ASK_CONTEXT_VERSION_CONFLICT');
+    const checked = parsePickupAnswer({ ...parameters.pickupSchedule as object, trashDay: (parameters.pickupSchedule as { trashDay?: unknown } | undefined)?.trashDay ?? 'NONE' });
+    if ('error' in checked) throw stale(checked.error);
+    await savePickup(propertyId, checked.schedule);
+    artifactId = propertyId;
+    const next = pickupRows(checked.schedule, homeDay(getAskPropertyTimezone()))[0];
+    progressTitle = next ? 'Pickup days saved' : 'Pickup days removed';
+    progressDescription = next ? `Next is ${next.label.toLowerCase()}: ${next.nextLabel}.` : 'Your home has no pickup days saved now.';
   } else {
     const context = await getPropertyContext(propertyId, { userId }, {
       scopes: ['LOCATION', 'STRUCTURE', 'EXTERIOR', 'RESPONSIBILITY', 'SYSTEMS', 'SAFETY', 'MAINTENANCE'],
@@ -520,7 +560,9 @@ async function confirmEnvironmentReportCommand(ctx: ConfirmCapabilityContext): P
         status: 'COMPLETED',
         description: progressDescription,
         details: [],
-        actions: [{ ...backToEnvironmentReport, label: 'See my Environment Report', style: 'PRIMARY' as const }],
+        actions: [kind === 'SET_PICKUP'
+          ? { id: COMMUNITY_ACTION_IDS.TRASH, label: 'See my pickup days', interactionType: 'START_WORKFLOW' as const, message: COMMUNITY_MESSAGES.TRASH, operationId: 'COMMUNITY_UPDATES' as const, style: 'PRIMARY' as const }
+          : { ...backToEnvironmentReport, label: 'See my Environment Report', style: 'PRIMARY' as const }],
       },
     ],
     suggestions: [],

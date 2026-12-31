@@ -4218,6 +4218,9 @@ model Property {
   primaryHeatingFuel String? // For Utility Nudge (Gas, Electric, etc.)
   hasSecondaryHeat   Boolean? // (Wood stove, Generator)
 
+  // The household's own trash and recycling days, as support/pickupSchedule.ts reads them; null when none were entered.
+  pickupSchedule     Json?
+
   // NEW: Equity Baseline
   lastAppraisedValue Int?
   lastAppraisalDate  DateTime?

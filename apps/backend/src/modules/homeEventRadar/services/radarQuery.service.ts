@@ -516,6 +516,24 @@ export class RadarQueryService {
     return property;
   }
 
+  /** Each kind of source watching this home: whether any of it is behind, and when it last answered. Only what is recorded; no time is guessed. */
+  async getSourceStatuses(propertyId: string): Promise<Array<{ family: string; state: 'UP_TO_DATE' | 'DELAYED' | 'NOT_COVERED' | 'UNKNOWN'; lastSuccessAt: Date | null }>> {
+    const rows: any[] = await this.db.propertyRadarCoverage.findMany({
+      where: { propertyId, status: { not: 'disabled' } },
+      select: { status: true, sourceDefinition: { select: { family: true, health: { select: { lastSuccessAt: true } } } } },
+    });
+    return FAMILY_ORDER.flatMap((family) => {
+      const own = rows.filter((row) => normalizeSourceFamily(row.sourceDefinition?.family) === family);
+      if (!own.length) return [];
+      const behind = own.filter((row) => row.status === 'failed' || row.status === 'stale');
+      const state = behind.length ? 'DELAYED' as const : own.some((row) => row.status === 'covered') ? 'UP_TO_DATE' as const
+        : own.every((row) => row.status === 'not_covered') ? 'NOT_COVERED' as const : 'UNKNOWN' as const;
+      // The time shown beside "Delayed" belongs to the source that is behind, not to another of its kind that is fine.
+      const times = (behind.length ? behind : own).map((row) => row.sourceDefinition?.health?.lastSuccessAt).filter((at): at is Date => at instanceof Date);
+      return [{ family, state, lastSuccessAt: times.length ? new Date(Math.max(...times.map((at) => at.getTime()))) : null }];
+    });
+  }
+
   async getCoverage(propertyId: string): Promise<Record<string, unknown>> {
     const [property, rows]: [any, any[]] = await Promise.all([
       this.requireProperty(propertyId),

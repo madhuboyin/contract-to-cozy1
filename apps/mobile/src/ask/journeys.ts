@@ -11,7 +11,7 @@ import type { AskRequest, DecodedAnswer, SupportedBlock } from './decode';
 export const GUIDANCE_JOURNEY_WORKSPACE_ID = 'guidance-journey-workspace';
 export const GUIDANCE_JOURNEY_LIST_ID = 'guidance-journeys-items';
 export const CONTINUE_OPERATION_ID = 'GUIDANCE_JOURNEY_CONTINUE';
-export const OPEN_FAILED = 'That journey could not be opened right now. Your journeys are listed below.';
+export const OPEN_FAILED = 'That guide could not be opened right now. Your guides are listed below.';
 
 export type JourneyWorkspace = Extract<SupportedBlock, { type: 'TASK_GUIDE' }>;
 export type OpenedJourney = { answer: DecodedAnswer; workspace: JourneyWorkspace; boundary: string | null };
@@ -26,7 +26,7 @@ export function readJourney(answer: DecodedAnswer | null): { opened: OpenedJourn
   }
   const first = answer.blocks.find(b => b.type === 'SUMMARY' || b.type === 'EMPTY_STATE');
   const text = first && (first.type === 'SUMMARY' || first.type === 'EMPTY_STATE') ? `${first.title}.` : null;
-  return { unavailable: text ? `${text} Your journeys are listed below.` : OPEN_FAILED };
+  return { unavailable: text ? `${text} Your guides are listed below.` : OPEN_FAILED };
 }
 
 /** True for the list row action that opens a journey. */
@@ -35,6 +35,15 @@ export const opensJourney = (request: AskRequest) => request.launchContext?.oper
 /** Sends a request in the current conversation without adding it as a turn. Absent where there is no conversation. */
 export const ReadInPlaceContext = createContext<((request: AskRequest) => Promise<DecodedAnswer | null>) | null>(null);
 export const useReadInPlace = () => useContext(ReadInPlaceContext);
+
+/** "Aging System · 1 of 3 steps done": how far along a guide in the list is, which its row draws as a bar. */
+export function rowProgress(item: { entityType?: string | null; description?: string | null }): { completed: number; total: number } | null {
+  const said = item.entityType === 'GUIDANCE_JOURNEY' ? /(\d+) of (\d+) steps? done$/.exec(item.description ?? '') : null;
+  return said && Number(said[2]) > 0 ? { completed: Math.min(Number(said[1]), Number(said[2])), total: Number(said[2]) } : null;
+}
+
+/** Where a strip of steps scrolls to for one of them to sit in the middle of it. */
+export const centred = (step: { x: number; width: number }, strip: number) => Math.max(0, step.x + step.width / 2 - strip / 2);
 
 /** The bar's width only; the label shown is always the producer's own. */
 export function journeyPercent(progress: JourneyWorkspace['progress']): number {

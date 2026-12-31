@@ -7,6 +7,7 @@ export const ENVIRONMENT_INSIGHT_ENTITY_TYPE = 'ENVIRONMENT_INSIGHT';
 export const WEATHER_PREPARATION_ITEM_ENTITY_TYPE = 'WEATHER_PREPARATION_ITEM';
 export const ENVIRONMENT_HVAC_FILTER_ENTITY_TYPE = 'ENVIRONMENT_HVAC_FILTER';
 export const ENVIRONMENT_QUESTION_ENTITY_TYPE = 'ENVIRONMENT_QUESTION';
+export const PICKUP_SCHEDULE_ENTITY_TYPE = 'PICKUP_SCHEDULE';
 
 export const ENVIRONMENT_REPORT_COMMAND_MESSAGES = {
   START_PREPARATION: 'Start the weather preparation checklist for this environment insight.',
@@ -15,6 +16,7 @@ export const ENVIRONMENT_REPORT_COMMAND_MESSAGES = {
   REOPEN_STEP: 'Reopen this weather preparation step.',
   RECORD_HVAC_FILTER: 'Record the last HVAC filter change for this home.',
   ANSWER_QUESTION: 'Answer this question about my home.',
+  SET_PICKUP: 'Set my trash and recycling days.',
 } as const;
 
 export type EnvironmentReportCommandKind = keyof typeof ENVIRONMENT_REPORT_COMMAND_MESSAGES;
@@ -26,6 +28,7 @@ export const ENVIRONMENT_REPORT_ACTION_IDS = {
   REOPEN_STEP: 'environment-report-step-reopen',
   RECORD_HVAC_FILTER: 'environment-report-record-hvac-filter',
   ANSWER_QUESTION: 'environment-report-answer-question',
+  SET_PICKUP: 'community-pickup-set',
   OPEN_PLANT_CARE: 'environment-report-open-plant-care',
   OPEN_PAST_HAZARDS: 'environment-report-open-past-hazards',
 } as const;

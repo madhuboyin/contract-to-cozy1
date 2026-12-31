@@ -45,6 +45,17 @@ function coverageContextLabel(value: string): string {
   return labels[value] ?? value.toLowerCase().replace(/_/g, ' ');
 }
 
+/** What the review found, said as what it means for the home: what has no current coverage on record, and what cannot be told yet. */
+export function coverageReviewTitle(groups: readonly CoverageReviewGroup[]): string {
+  const of = (...wanted: CoverageReviewGroup[]) => groups.filter((group) => wanted.includes(group)).length;
+  const none = of('NO_COVERAGE', 'EXPIRED');
+  const unclear = of('COVERAGE_UNCLEAR');
+  const items = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
+  if (none + unclear < groups.length) return `${items(groups.length)} to check for coverage`;
+  if (!none) return `${items(unclear)} need${unclear === 1 ? 's' : ''} coverage details`;
+  return `${items(none)} ${none === 1 ? 'has' : 'have'} no current coverage recorded${unclear ? `, and ${unclear} need${unclear === 1 ? 's' : ''} details` : ''}`;
+}
+
 async function coverageResult(userId: string, propertyId: string, message: string, inventoryItemId?: string | null): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   // "incomplete coverage information", "which items is coverage unclear for": the unclear state only, never confirmed gaps.
@@ -169,7 +180,7 @@ async function coverageResult(userId: string, propertyId: string, message: strin
       ? focused.length ? `${focused.length} item${focused.length === 1 ? ' has' : 's have'} incomplete coverage information${roomScope ? ` in the ${roomScope}` : ''}` : `No item${roomScope ? ` in the ${roomScope}` : ''} has incomplete coverage information`
       : missingFocus && !confirmedGapCount && unclearCount
         ? `No confirmed coverage gaps; ${unclearCount} item${unclearCount === 1 ? ' needs' : 's need'} a coverage check`
-        : focused.length ? `${focused.length} item${focused.length === 1 ? ' matches' : 's match'} this coverage review` : 'No matching coverage issue was found',
+        : focused.length ? coverageReviewTitle(focused.map((item) => item.group)) : 'No matching coverage issue was found',
     // Browser run 2026-12-28 (RI-17): an "incomplete coverage information" answer headed "1 item has incomplete coverage information in the Kitchen" while its
     // counts (and the card's badge, read from them) said "2 confirmed gaps" for the whole room. The counts now describe the items shown; confirmed gaps left out
     // by the focus are mentioned separately.

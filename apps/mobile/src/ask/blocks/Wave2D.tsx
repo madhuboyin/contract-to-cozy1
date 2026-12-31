@@ -1,24 +1,26 @@
 import { formatDay } from '../../documents/documents';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../services';
 import { RefinanceAlerts } from '../../push/RefinanceAlerts';
 import { useOnline } from '../../state/connection';
 import { Icon } from '../../ui/Icon';
 import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { currentMonitorStatus, setMonitorStatus } from '../monitor';
-import { Actions, Card, Fact, Heading, type Block, type BlockProps, Points } from './Blocks';
+import { Actions, Card, Fact, FilterChip, Heading, type Block, type BlockProps, Points } from './Blocks';
 import {
   MONITOR_STATUS_LABEL, RECOMMENDATION_CHANGE_CATEGORY, VERIFICATION_LABEL, VERIFICATION_TONE, cadenceText, changeBadge, changeDateFull,
-  changeDateHeading, changeListHeader, codeText, decisionContext, dispositionNote, lowerCode, observedText, type MonitorAction, type MonitorStatus,
+  changeDateHeading, changeFilters, changeListHeader, changeSections, codeText, decisionContext, dispositionNote, lowerCode, observedText, type ChangeFilter, type MonitorAction, type MonitorStatus,
 } from './wave2dRules';
 
 // Wave 2D: proactive insights, monitors, changes, decisions and outcomes. Each card follows its web renderer; rules live in ./wave2dRules.
 
 const toneOr = (theme: Theme, tone: string | undefined | null, fallback: string) => (tone && tone !== 'DEFAULT' ? toneColor(theme, tone) : fallback);
 
-function Pill({ label, color }: { label: string; color: string }) {
-  return <Text style={[styles.pill, { borderColor: color, color }]}>{label.charAt(0).toUpperCase() + label.slice(1)}</Text>;
+/** `filled`: needs attention now, so it is told from the rest by more than its color. */
+function Pill({ label, color, filled }: { label: string; color: string; filled?: boolean }) {
+  const theme = useTheme();
+  return <Text style={[styles.pill, { borderColor: color, color: filled ? theme.surface : color, backgroundColor: filled ? color : 'transparent' }]}>{label.charAt(0).toUpperCase() + label.slice(1)}</Text>;
 }
 
 /** Something Cozy noticed on its own: where it came from, what it affects, why now. */
@@ -124,7 +126,7 @@ function ChangeRow({ block, ...props }: { block: ChangeSummary } & BlockProps) {
         accessibilityLabel={`${block.title}, ${badge.label}, ${block.dateLabel} ${changeDateHeading(block)}. ${block.summary}`}>
         <View style={styles.inline}>
           <Text style={[styles.rowTitle, styles.grow, { color: theme.text }]}>{block.title}</Text>
-          <Pill label={badge.label} color={color} />
+          <Pill label={badge.label} color={color} filled={badge.tone === 'CRITICAL'} />
         </View>
         <Text style={[styles.small, { color: theme.muted }]}>{block.summary}</Text>
         <View style={styles.inline}>
@@ -146,20 +148,25 @@ function ChangeRow({ block, ...props }: { block: ChangeSummary } & BlockProps) {
 }
 
 /** Consecutive change summaries as one list, each row opening in place (web ChangeSummaryList). */
-export function ChangeSummaryList({ blocks, ...props }: { blocks: ChangeSummary[] } & BlockProps) {
+export function ChangeSummaryList({ blocks, introduced, ...props }: { blocks: ChangeSummary[]; /** The answer above has said what this is and how many. */ introduced?: boolean } & BlockProps) {
   const theme = useTheme();
+  const [filter, setFilter] = useState<ChangeFilter>('all');
+  const filters = changeFilters(blocks);
   const header = changeListHeader(blocks);
   return (
     <Card theme={theme} label="Recent home changes">
-      <Heading theme={theme}>{header.title}</Heading>
-      <Text style={[styles.small, { color: theme.muted }]}>{header.subtitle}</Text>
-      {header.urgent || header.important ? (
-        <View style={styles.inline}>
-          {header.urgent ? <Pill label={`${header.urgent} urgent`} color={theme.critical} /> : null}
-          {header.important ? <Pill label={`${header.important} important`} color={theme.caution} /> : null}
-        </View>
+      {introduced ? null : <View><Heading theme={theme}>{header.title}</Heading><Text style={[styles.small, { color: theme.muted }]}>{header.subtitle}</Text></View>}
+      {filters.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          {filters.map(f => <FilterChip key={f.id} label={f.label} count={f.count} on={f.id === filter} press={() => setFilter(f.id)} />)}
+        </ScrollView>
       ) : null}
-      {blocks.map(block => <ChangeRow key={block.id} block={block} {...props} />)}
+      {changeSections(blocks, filter).map(section => (
+        <View key={section.title} style={styles.changes}>
+          <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>{section.title}</Text>
+          {section.blocks.map(block => <ChangeRow key={block.id} block={block} {...props} />)}
+        </View>
+      ))}
       {header.olderHistory ? (
         <View style={[styles.callout, { borderColor: theme.border }]}>
           <Text style={[styles.small, styles.bold, { color: theme.text }]}>Looking for older history?</Text>
@@ -321,7 +328,7 @@ const styles = StyleSheet.create({
   verdict: { ...HEADING, fontSize: 18, lineHeight: 25 },
   grow: { flex: 1 },
   inline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700' },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
   callout: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
@@ -330,6 +337,8 @@ const styles = StyleSheet.create({
   rowButton: { minHeight: TOUCH, gap: 2, justifyContent: 'center' },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   section: { gap: 4 },
+  changes: { gap: 6 },
+  filters: { gap: 8 },
   more: { minHeight: TOUCH, alignContent: 'center', justifyContent: 'flex-start' },
   step: { gap: 2, paddingVertical: 4 },
 });
