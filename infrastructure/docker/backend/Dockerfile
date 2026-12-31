@@ -70,8 +70,10 @@ COPY prisma ./prisma
 # The backend's strict TypeScript graph includes the generated Prisma surface.
 # The runtime consumes compiled JavaScript, not declaration artifacts, so the
 # Docker-specific build skips .d.ts/.d.ts.map emission to keep compiler memory
-# bounded. The runner keeps its normal production limits.
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build:docker
+# bounded. The runner keeps its normal production limits. The full type check
+# outgrew 4 GB (2026-12-31); 6144 matches the workers image, which compiles the
+# same backend source.
+RUN NODE_OPTIONS=--max-old-space-size=6144 npm run build:docker
 
 # Stage 4: Runner
 FROM ${NODE_IMAGE} AS runner
