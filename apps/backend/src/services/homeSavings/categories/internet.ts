@@ -5,7 +5,7 @@ import {
   CategoryModule,
   CategoryOpportunityDraft,
 } from '../types';
-import { amountToMonthly, asNumber, daysUntil, pickStateValue, round2, toRecord } from '../helpers';
+import { amountToMonthly, asNumber, billingIntervalMonths, daysUntil, pickStateValue, round2, toRecord } from '../helpers';
 
 const DEFAULT_MONTHLY_BASELINE = 75;
 
@@ -82,7 +82,7 @@ async function generateOpportunities({
     DEFAULT_MONTHLY_BASELINE
   );
 
-  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence);
+  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence, billingIntervalMonths(account.planDetailsJson));
   if (monthlyCost === undefined) {
     return drafts;
   }

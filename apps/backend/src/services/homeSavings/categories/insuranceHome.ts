@@ -11,7 +11,7 @@ import {
   CategoryModule,
   CategoryOpportunityDraft,
 } from '../types';
-import { amountToAnnual, amountToMonthly, asNumber, daysUntil, pickStateValue, round2, toRecord } from '../helpers';
+import { amountToAnnual, amountToMonthly, asNumber, billingIntervalMonths, daysUntil, pickStateValue, round2, toRecord } from '../helpers';
 
 const DEFAULT_BASELINE_ANNUAL = 1900;
 const DEFAULT_RENEWAL_WINDOW_DAYS = 45;
@@ -144,8 +144,8 @@ async function generateOpportunities({
   const baselineAnnualByState = toRecord(metaRecord.baselineAnnualByState);
   const renewalWindowDays = asNumber(metaRecord.renewalWindowDays) ?? DEFAULT_RENEWAL_WINDOW_DAYS;
 
-  const annualCost = amountToAnnual(asNumber(account.amount), account.billingCadence);
-  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence);
+  const annualCost = amountToAnnual(asNumber(account.amount), account.billingCadence, billingIntervalMonths(account.planDetailsJson));
+  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence, billingIntervalMonths(account.planDetailsJson));
 
   if (annualCost === undefined || monthlyCost === undefined) {
     return drafts;

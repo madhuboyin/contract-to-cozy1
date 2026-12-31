@@ -3,6 +3,8 @@
 // Pure amortization-based refinance calculation engine.
 // No side effects, no DB access — deterministic and testable.
 
+import { principalAndInterest } from '../../services/tools/mortgageMath';
+
 import { RefinanceScenarioTerm } from '@prisma/client';
 import { DEFAULT_CLOSING_COST_PCT } from '../config/refinanceRadar.config';
 import { RefinanceCalcResult } from '../types/refinanceRadar.types';
@@ -72,7 +74,7 @@ export interface RefinanceScenarioInput {
   loanBalance: number;            // USD — remaining principal
   currentRatePct: number;         // Annual rate as percentage (e.g., 6.25)
   remainingTermMonths: number;    // Months left on current loan
-  currentMonthlyPayment?: number; // If provided, used directly; otherwise computed
+  currentMonthlyPayment?: number; // Used when it fits the loan's own terms; otherwise computed
 
   // Target refinance
   targetRatePct: number;          // Annual rate as percentage (e.g., 5.50)
@@ -204,10 +206,11 @@ export function calcRefinanceScenario(input: RefinanceScenarioInput): RefinanceC
   );
 
   // ── Monthly payments ──
-  const currentMonthlyPayment =
-    input.currentMonthlyPayment && input.currentMonthlyPayment > 0
-      ? input.currentMonthlyPayment
-      : calcMonthlyPayment(loanBalance, safeCurrentRatePct, safeRemainingTermMonths);
+  // Principal and interest on both sides: a recorded payment that also covers tax and insurance is set aside.
+  const currentMonthlyPayment = principalAndInterest(
+    { balanceNow: loanBalance, annualRate: safeCurrentRatePct / 100, remainingTermMonths: safeRemainingTermMonths },
+    input.currentMonthlyPayment,
+  ).payment;
 
   const newMonthlyPayment = calcMonthlyPayment(loanBalance, safeTargetRatePct, safeTargetTermMonths);
 

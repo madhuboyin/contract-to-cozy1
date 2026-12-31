@@ -21,6 +21,16 @@ export const SAVINGS_RECURRING_LABELS: Record<SavingsRecurringCategory, string> 
 export const SAVINGS_SOURCE_LABELS = { INSURANCE_POLICY: 'insurance policy record', WARRANTY: 'warranty record' } as const;
 export const SAVINGS_BILLING_CADENCES = ['MONTHLY', 'QUARTERLY', 'ANNUAL', 'OTHER'] as const;
 export const SAVINGS_BILLING_CADENCE_LABELS: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUAL: 'Annual', OTHER: 'Other' };
+/** The schedules "Other" stands for, each as the months between two bills. */
+export const SAVINGS_BILLING_INTERVALS = [
+  { value: 'WEEKLY', label: 'Every week', months: 12 / 52 }, { value: 'EVERY_2_WEEKS', label: 'Every 2 weeks', months: 12 / 26 }, { value: 'EVERY_2_MONTHS', label: 'Every 2 months', months: 2 },
+  { value: 'EVERY_4_MONTHS', label: 'Every 4 months', months: 4 }, { value: 'TWICE_A_YEAR', label: 'Twice a year', months: 6 }, { value: 'EVERY_2_YEARS', label: 'Every 2 years', months: 24 },
+  { value: 'EVERY_3_YEARS', label: 'Every 3 years', months: 36 },
+] as const;
+const INTERVAL_VALUES = SAVINGS_BILLING_INTERVALS.map((interval) => interval.value) as [string, ...string[]];
+export const savingsBillingInterval = (months: unknown) => (typeof months === 'number' ? SAVINGS_BILLING_INTERVALS.find((interval) => Math.abs(interval.months - months) < 0.001) ?? null : null);
+/** How often, in the words that follow an amount: "monthly", "twice a year". Null when "Other" was saved without saying what it is. */
+export const savingsBillingWords = (cadence: string, interval: { label: string } | null) => (cadence === 'OTHER' ? interval?.label.toLowerCase() ?? null : (SAVINGS_BILLING_CADENCE_LABELS[cadence] ?? cadence).toLowerCase());
 export const SAVINGS_RATE_TYPES = ['FIXED', 'VARIABLE'] as const;
 
 /** Which optional fields each category asks for (the desktop form's own). */
@@ -45,6 +55,7 @@ const amount = z.coerce.number().finite().min(0).max(1_000_000);
 export const SavingsPlanInputSchema = z.object({
   providerName: optionalText(200), planName: optionalText(200),
   billingCadence: z.enum(SAVINGS_BILLING_CADENCES),
+  billingInterval: z.preprocess(blank, z.enum(INTERVAL_VALUES).nullable()).optional(),
   // What you pay is required: a comparison needs it, and the desktop form's blank amount leaves a plan nothing can be compared against.
   amount,
   renewalDate: optionalDate, contractEndDate: optionalDate,
@@ -58,6 +69,8 @@ export function parseSavingsPlanAnswer(category: SavingsRecurringCategory, answe
   if (!parsed.success) return { success: false };
   const allowed = savingsPlanFields(category);
   const v = parsed.data;
+  // An amount billed on an unnamed schedule cannot be compared with anything. An answer left from another choice is dropped.
+  if (v.billingCadence !== 'OTHER') delete v.billingInterval; else if (!v.billingInterval) return { success: false };
   if ((v.renewalDate && !allowed.renewalDate) || (v.contractEndDate && !allowed.contractEndDate) || (v.speedTier && !allowed.speedTier)
     || (v.rateType && !allowed.rateType) || (v.usageKwh != null && !allowed.usageKwh)) return { success: false };
   return { success: true, data: v };
@@ -71,6 +84,8 @@ const iso = (day: string) => new Date(`${day}T00:00:00.000Z`).toISOString();
 /** The request the account route takes: the desktop form's own mapping (dates as ISO, speed in usage, rate type in plan details, monthly kWh in usage). */
 export function savingsPlanPayload(category: SavingsRecurringCategory, form: SavingsPlanForm) {
   const allowed = savingsPlanFields(category);
+  const interval = SAVINGS_BILLING_INTERVALS.find((entry) => entry.value === form.billingInterval);
+  const planDetails = { ...(category === 'ELECTRICITY_GAS' ? { rateType: form.rateType || undefined } : {}), ...(interval ? { billingIntervalMonths: interval.months } : {}) };
   // A field left blank is sent as an explicit null: the service only changes a field that is present, so an omitted one would keep its old value while the
   // review said it was cleared. Dates are cleared only for the categories that ask for them.
   return {
@@ -81,19 +96,21 @@ export function savingsPlanPayload(category: SavingsRecurringCategory, form: Sav
     ...(allowed.renewalDate ? { renewalDate: form.renewalDate ? iso(form.renewalDate) : null } : {}),
     ...(allowed.contractEndDate ? { contractEndDate: form.contractEndDate ? iso(form.contractEndDate) : null } : {}),
     ...(category === 'INTERNET' ? { usageJson: { speedTier: form.speedTier || undefined } } : {}),
-    ...(category === 'ELECTRICITY_GAS' ? { planDetailsJson: { rateType: form.rateType || undefined }, usageJson: { kwhMonthly: form.usageKwh ?? undefined } } : {}),
+    ...(category === 'ELECTRICITY_GAS' ? { usageJson: { kwhMonthly: form.usageKwh ?? undefined } } : {}),
+    ...(category === 'ELECTRICITY_GAS' || interval ? { planDetailsJson: planDetails } : {}),
   };
 }
 
 /** What the setup row says about a category: the saved plan in a line, or that nothing is set up. */
 export function savingsRecurringRow(
   category: SavingsRecurringCategory,
-  summary: { status: string; account?: { providerName?: string | null; planName?: string | null; amount?: number | null; billingCadence?: string | null; renewalDate?: string | null; canonicalSource?: 'INSURANCE_POLICY' | 'WARRANTY' | null } | null; topOpportunity?: { headline?: string | null } | null } | null,
+  summary: { status: string; account?: { providerName?: string | null; planName?: string | null; amount?: number | null; billingCadence?: string | null; planDetailsJson?: unknown; renewalDate?: string | null; canonicalSource?: 'INSURANCE_POLICY' | 'WARRANTY' | null } | null; topOpportunity?: { headline?: string | null } | null } | null,
   helpers: { money: (value: number) => string; date: (value: string) => string | null },
 ) {
   const account = summary?.account ?? null;
   const plan = account ? [account.providerName, account.planName].filter(Boolean).join(' · ') : '';
-  const cost = account?.amount != null ? `${helpers.money(account.amount)} ${(account.billingCadence ?? 'MONTHLY').toLowerCase()}` : null;
+  const words = savingsBillingWords(account?.billingCadence ?? 'MONTHLY', savingsBillingInterval((account?.planDetailsJson as { billingIntervalMonths?: unknown } | null | undefined)?.billingIntervalMonths));
+  const cost = account?.amount != null ? (words ? `${helpers.money(account.amount)} ${words}` : `${helpers.money(account.amount)}; say how often you are billed to compare it`) : null;
   const renews = account?.renewalDate ? helpers.date(account.renewalDate) : null;
   const source = account?.canonicalSource ?? null;
   return {

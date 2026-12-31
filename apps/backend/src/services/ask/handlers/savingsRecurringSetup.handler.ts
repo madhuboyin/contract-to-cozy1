@@ -14,7 +14,7 @@ import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
 import { HomeSavingsService } from '../../homeSavings.service';
 import {
-  SAVINGS_BILLING_CADENCES, SAVINGS_BILLING_CADENCE_LABELS, SAVINGS_RATE_TYPES, SAVINGS_RECURRING_ALL, SAVINGS_RECURRING_LABELS, SAVINGS_RECURRING_PLAN_CAPTURE_KEY,
+  SAVINGS_BILLING_CADENCES, SAVINGS_BILLING_CADENCE_LABELS, SAVINGS_BILLING_INTERVALS, savingsBillingInterval, savingsBillingWords, SAVINGS_RATE_TYPES, SAVINGS_RECURRING_ALL, SAVINGS_RECURRING_LABELS, SAVINGS_RECURRING_PLAN_CAPTURE_KEY,
   formatPlanAmount, SAVINGS_SOURCE_LABELS, isSavingsRecurringCategory, parseSavingsPlanAnswer, savingsPlanFields, savingsPlanPayload, type SavingsPlanForm, type SavingsRecurringCategory,
 } from '../support/savingsRecurringSetup';
 
@@ -63,6 +63,7 @@ function prefill(category: SavingsRecurringCategory, account: AccountRow | null)
   const usage = record(account.usageJson); const details = record(account.planDetailsJson);
   return {
     providerName: account.providerName ?? '', planName: account.planName ?? '', billingCadence: account.billingCadence,
+    billingInterval: account.billingCadence === 'OTHER' ? savingsBillingInterval(details.billingIntervalMonths)?.value ?? '' : '',
     amount: account.amount == null ? '' : Number(account.amount), renewalDate: day(account.renewalDate), contractEndDate: day(account.contractEndDate),
     ...(category === 'INTERNET' ? { speedTier: typeof usage.speedTier === 'string' ? usage.speedTier : '' } : {}),
     ...(category === 'ELECTRICITY_GAS' ? { rateType: typeof details.rateType === 'string' ? details.rateType : '', usageKwh: typeof usage.kwhMonthly === 'number' ? usage.kwhMonthly : '' } : {}),
@@ -89,6 +90,7 @@ function planCapture(category: SavingsRecurringCategory, contextVersion: string,
     inputSchema: { type: 'GROUP', fields: [
       text('providerName', 'Provider', 200), text('planName', 'Plan name', 200),
       { key: 'billingCadence', label: 'How often you are billed', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: SAVINGS_BILLING_CADENCES.map((value) => ({ label: SAVINGS_BILLING_CADENCE_LABELS[value], value })) } },
+      { key: 'billingInterval', label: 'Billed every', required: true, when: { fieldKey: 'billingCadence', operator: 'EQUALS' as const, value: 'OTHER' }, inputSchema: { type: 'SINGLE_SELECT' as const, options: SAVINGS_BILLING_INTERVALS.map(({ value, label: name }) => ({ value, label: name })) } },
       number('amount', 'Amount per billing period ($)', true, 'What you pay each time you are billed.'),
       ...(allowed.renewalDate ? [date('renewalDate', 'Renewal date')] : []),
       ...(allowed.contractEndDate ? [date('contractEndDate', 'Contract end date')] : []),
@@ -168,7 +170,7 @@ export async function recurringSetupResult(userId: string, propertyId: string, l
       description: `This saves the plan to the shared home record and compares it with benchmarks for this home and area, which refreshes your savings list. The result is an estimate, not a quote, and nothing is sent to a provider.${account ? ' A field you leave blank is cleared from the saved plan.' : ''}`,
       fields: [
         { label: 'Cost', value: label }, ...row('Provider', supplied.providerName ?? null), ...row('Plan', supplied.planName ?? null),
-        { label: 'You pay', value: `${formatPlanAmount(supplied.amount)} ${SAVINGS_BILLING_CADENCE_LABELS[supplied.billingCadence].toLowerCase()}` },
+        { label: 'You pay', value: `${formatPlanAmount(supplied.amount)} ${savingsBillingWords(supplied.billingCadence, SAVINGS_BILLING_INTERVALS.find((entry) => entry.value === supplied.billingInterval) ?? null)}` },
         ...row('Renews', date(supplied.renewalDate)), ...row('Contract ends', date(supplied.contractEndDate)), ...row('Speed', supplied.speedTier ?? null),
         ...row('Clearing', cleared.length ? cleared.join(', ') : null), ...row('Rate type', supplied.rateType ? (supplied.rateType === 'FIXED' ? 'Fixed' : 'Variable') : null), ...row('Monthly usage', supplied.usageKwh != null ? `${supplied.usageKwh} kWh` : null),
       ],

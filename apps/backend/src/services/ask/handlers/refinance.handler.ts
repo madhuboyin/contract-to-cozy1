@@ -24,7 +24,7 @@ import { humanDate, money } from '../askFormatting';
 import { BREAK_EVEN_WHAT_IF_LABELS, parseBreakEvenWhatIf, type BreakEvenWhatIf } from '../support/breakEvenWhatIf';
 import { missingCostNames } from '../support/missingCosts';
 import { askContextFingerprint, durableFreeTextClarification, ensurePropertyAccess } from '../askHandlerSupport';
-import { FINANCING_PROFILE_ACTION_ID, FINANCING_PROFILE_COMMAND_MESSAGE, FINANCING_PROFILE_ENTITY_TYPE } from '../support/financingProfileCommand';
+import { FINANCING_PROFILE_ACTION_ID, FINANCING_PROFILE_COMMAND_MESSAGE, FINANCING_PROFILE_ENTITY_TYPE, recordedPaymentNote } from '../support/financingProfileCommand';
 import { REFINANCE_BRIEF_ACKNOWLEDGEMENTS, REFINANCE_COMMAND_ACTIONS, REFINANCE_LENDER_BRIEF_ACTION_ID, REFINANCE_LENDER_BRIEF_CAPTURE_KEY, refinanceLenderBriefAnswerSchema } from '../support/refinanceCommand';
 import { REFINANCE_SCENARIO_CAPTURE_KEY, refinanceScenarioCaptureSchema, refinanceScenarioMessage, type RefinanceScenarioCaptureAnswer } from '../support/refinanceScenario';
 
@@ -863,6 +863,7 @@ export function refinanceScenarioAnswer(input: {
   mortgageObservedAt: string | null;
   mortgageUpdatedAt: string;
   contextVersion: string;
+  paymentNote?: AskPresentationBlock | null;
 }): AskOperationResult {
   const { current, scenario, scenarioEdit, targetRatePct, termLabel, benchmark } = input;
   const tradeoff = refinanceScenarioTradeoff(scenario, targetRatePct, termLabel);
@@ -885,7 +886,7 @@ export function refinanceScenarioAnswer(input: {
         refinanceCommandAction(REFINANCE_COMMAND_ACTIONS.SAVE_SCENARIO, 'Save this loan scenario', `What if I refinanced at ${targetRatePct}% for ${termLabel} with $${scenario.closingCostUsd} closing costs, with a ${scenario.objective.replace(/_/g, ' ').toLowerCase()} objective? Save this scenario.`),
         refinanceWorkflowAction('refinance-compare-offers', 'Compare Loan Estimates', 'Help me compare official Loan Estimates for this refinance.'),
       ],
-    }, refinanceScenarioComparison(current, scenario, targetRatePct, termLabel), {
+    }, ...(input.paymentNote ? [input.paymentNote] : []), refinanceScenarioComparison(current, scenario, targetRatePct, termLabel), {
       type: 'TABLE', id: 'refinance-scenario-details', title: 'Scenario details and tradeoffs',
       description: 'Worked out the same way as your main refinance comparison.',
       columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Scenario' }, { key: 'context', label: 'What it means' }],
@@ -927,6 +928,7 @@ export function refinanceCanonicalAnswer(input: {
   marketSnapshot: { date: string; source: string; sourceRef?: string | null };
   profile: { mortgageBalanceAsOfDate: Date | null; updatedAt: Date };
   contextVersion: string;
+  paymentNote?: AskPresentationBlock | null;
 }): AskOperationResult {
   const { result, marketSnapshot, profile, contextVersion } = input;
   const missedWindow = refinanceMissedWindowBlock(result.missedOpportunitySummary);
@@ -953,7 +955,7 @@ export function refinanceCanonicalAnswer(input: {
       actions: favorable
         ? [refinanceWorkflowAction('refinance-compare-offers', 'Compare Loan Estimates', 'Help me compare official Loan Estimates for this refinance.'), refinanceCommandAction(REFINANCE_COMMAND_ACTIONS.ALERT_SETTINGS, 'Alert settings', 'Review my refinance alert settings.')]
         : refinanceNextActions(false, result.triggerRatePct).slice(1),
-    }, refinanceScenarioPlannerBlock(), {
+    }, ...(input.paymentNote ? [input.paymentNote] : []), refinanceScenarioPlannerBlock(), {
       type: 'TABLE', id: 'refinance-analysis-table', title: 'Your current loan vs. market benchmark',
       description: 'The benchmark is not a personalized lender offer or guaranteed available rate.',
       columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Estimate' }, { key: 'meaning', label: 'What it represents' }], rows, actions: [],
@@ -1003,7 +1005,7 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
       ...(missing.includes('currentMortgageBalanceUsd') ? [{ key: 'currentMortgageBalanceUsd', label: 'Current mortgage balance', helpText: 'An approximate current principal balance is acceptable.', required: true, inputSchema: { type: 'DECIMAL' as const, min: 1_000, max: 100_000_000, unit: 'USD' } }] : []),
       ...(missing.includes('interestRatePct') ? [{ key: 'interestRatePct', label: 'Current interest rate', helpText: 'Enter the note rate on your existing mortgage, not a market quote.', required: true, inputSchema: { type: 'DECIMAL' as const, min: 0.01, max: 30, unit: '%' } }] : []),
       ...(missing.includes('remainingTermYears') ? [{ key: 'remainingTermYears', label: 'Remaining loan term', helpText: 'An estimate in years is fine.', required: true, inputSchema: { type: 'DECIMAL' as const, min: 0.1, max: 50, unit: 'years' } }] : []),
-      ...(profile?.monthlyPaymentCents == null ? [{ key: 'monthlyPaymentUsd', label: 'Monthly principal and interest payment', helpText: 'Optional. Leave blank and the analysis will calculate an amortized estimate.', required: false, inputSchema: { type: 'DECIMAL' as const, min: 1, max: 1_000_000, unit: 'USD/month' } }] : []),
+      ...(profile?.monthlyPaymentCents == null ? [{ key: 'monthlyPaymentUsd', label: 'Monthly principal and interest payment', helpText: 'Optional. Leave out property tax and insurance, or leave it blank and it is worked out from the loan.', required: false, inputSchema: { type: 'DECIMAL' as const, min: 1, max: 1_000_000, unit: 'USD/month' } }] : []),
     ];
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'MORTGAGE_PROFILE_INCOMPLETE', contextVersion: financialContext.contextVersion,
@@ -1045,6 +1047,11 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
       : 'Ask could not complete a property-specific comparison. Only an owner can review or change the home\u2019s financing profile; try the analysis again later.', tone: 'CAUTION', actions: profileActions }], suggestions: [] };
   }
 
+  const paymentProblem = recordedPaymentNote(profile);
+  const paymentNote: AskPresentationBlock | null = paymentProblem ? {
+    type: 'SUMMARY', id: 'refinance-payment-note', title: 'Check your recorded mortgage payment', body: paymentProblem, tone: 'CAUTION', actions: profileActions,
+  } : null;
+
   // F02 fix (see parseRefinanceScenarioEdit above): a real, isolated what-if
   // recalculation -- RefinanceRadarService.runScenario with saveScenario:
   // false, confirmed by direct read, never writes RefinanceScenarioSnapshot
@@ -1083,7 +1090,7 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
         benchmark: { date: marketSnapshot.date, source: marketSnapshot.source, sourceRef: marketSnapshot.sourceRef ?? null },
         mortgageObservedAt: profile!.mortgageBalanceAsOfDate?.toISOString() ?? null,
         mortgageUpdatedAt: profile!.updatedAt.toISOString(),
-        contextVersion: financialContext.contextVersion,
+        contextVersion: financialContext.contextVersion, paymentNote,
       });
     } catch (error) {
       // Best-effort: a scenario computation failure must not break the
@@ -1092,7 +1099,7 @@ async function refinanceAnalysisResult(userId: string, propertyId: string, messa
     }
   }
 
-  return refinanceCanonicalAnswer({ result, marketSnapshot, profile: profile!, contextVersion: financialContext.contextVersion });
+  return refinanceCanonicalAnswer({ result, marketSnapshot, profile: profile!, contextVersion: financialContext.contextVersion, paymentNote });
 }
 
 export function parseRateThreshold(message: string): number | null {

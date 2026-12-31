@@ -7,7 +7,7 @@ import {
   CategoryOpportunityDraft,
 } from '../types';
 import { warrantyPlanName } from '../planNames';
-import { amountToAnnual, amountToMonthly, asNumber, daysUntil, round2, toRecord } from '../helpers';
+import { amountToAnnual, amountToMonthly, asNumber, billingIntervalMonths, daysUntil, round2, toRecord } from '../helpers';
 
 const DEFAULT_BASELINE_ANNUAL = 720;
 const DEFAULT_RENEWAL_WINDOW_DAYS = 45;
@@ -121,8 +121,8 @@ async function generateOpportunities({
   const baselineAnnual = asNumber(metaRecord.baselineAnnual) ?? DEFAULT_BASELINE_ANNUAL;
   const renewalWindowDays = asNumber(metaRecord.renewalWindowDays) ?? DEFAULT_RENEWAL_WINDOW_DAYS;
 
-  const annualCost = amountToAnnual(asNumber(account.amount), account.billingCadence);
-  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence);
+  const annualCost = amountToAnnual(asNumber(account.amount), account.billingCadence, billingIntervalMonths(account.planDetailsJson));
+  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence, billingIntervalMonths(account.planDetailsJson));
 
   if (annualCost === undefined || monthlyCost === undefined) {
     return drafts;

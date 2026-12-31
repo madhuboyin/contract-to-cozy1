@@ -9,7 +9,7 @@ import {
   hasFinancialAssumptionInput,
 } from './financialAssumption.service';
 import { buildAnnualCostSeries, buildAnnualGainSeries } from './tools/financialProjectionMath';
-import { computeMonthlyPayment } from './tools/mortgageMath';
+import { computeMonthlyPayment, principalAndInterest } from './tools/mortgageMath';
 import { getCanonicalMortgage } from './canonicalFinanceAdapter.service';
 import { assertMortgageRateInput, resolveMortgageRate, type MortgageRateSource } from './mortgageRate';
 import {
@@ -375,7 +375,10 @@ export class BreakEvenService {
     const mortgageAnnualRate = mortgageRate.rate;
     for (const issue of mortgageRate.ignored) notes.push(issue.detail);
     const monthlyPaymentInput =
-      input.monthlyPayment ?? canonicalMortgage?.monthlyPayment ?? null;
+      input.monthlyPayment
+      ?? (mortgageBalanceNow !== null && mortgageAnnualRate !== null && remainingTermMonths
+        ? principalAndInterest({ balanceNow: mortgageBalanceNow, annualRate: mortgageAnnualRate, remainingTermMonths }, canonicalMortgage?.monthlyPayment).payment
+        : null);
     const debtMode: 'ON' | 'OFF' =
       mortgageBalanceNow !== null &&
       mortgageAnnualRate !== null &&

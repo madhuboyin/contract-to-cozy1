@@ -18,7 +18,7 @@ import { getProfile } from '../../financing.service';
 import { planFinancingProfileChange, updateFinancingProfile, type FinancingProfileField } from '../../financingProfile/financingProfileWriter';
 import {
   FIELD_LABELS, FINANCING_PROFILE_CAPTURE_KEY, FINANCING_PROFILE_COMMAND_MESSAGE, FINANCING_PROFILE_ENTITY_TYPE, MORTGAGE_STATUS_CHOICES, MORTGAGE_STATUS_CHOICE_LABELS,
-  MORTGAGE_TYPE_CHOICES, MORTGAGE_TYPE_CHOICE_LABELS, parseFinancingProfileAnswer,
+  MORTGAGE_TYPE_CHOICES, MORTGAGE_TYPE_CHOICE_LABELS, parseFinancingProfileAnswer, recordedPaymentNote,
 } from '../support/financingProfileCommand';
 import { isFinancingScenarioActionId } from '../support/financingScenarioCommand';
 import { confirmFinancingScenarioCommand, financingScenarioCommandResult } from './financingScenarioCommands.handler';
@@ -87,7 +87,7 @@ function formCapture(contextVersion: string, current: Record<string, unknown>, e
       { ...date$('balanceAsOf', 'Balance as of'), when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' } },
       { key: 'ratePct', label: 'Interest rate (%)', required: false, when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' }, inputSchema: { type: 'NUMBER' as const, min: 0, max: 50 } },
       { key: 'remainingYears', label: 'Remaining term (years)', required: false, when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' }, inputSchema: { type: 'NUMBER' as const, min: 0.1, max: 50 } },
-      { ...money$('monthlyPayment', 'Monthly payment ($)'), when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' } },
+      { ...money$('monthlyPayment', 'Principal and interest ($)'), helpText: 'Each month, without property tax, insurance or PMI. Your statement lists it on its own line.', when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' } },
       { ...yesNo('hasSecondMortgage', 'Second mortgage'), when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' } },
       { ...money$('secondBalance', 'Second mortgage balance ($)'), when: { fieldKey: 'hasSecondMortgage', operator: 'EQUALS' as const, value: 'YES' } },
       { ...yesNo('hasPMI', 'Private mortgage insurance (PMI)'), when: { fieldKey: 'mortgageStatus', operator: 'EQUALS' as const, value: 'MORTGAGED' } },
@@ -136,9 +136,15 @@ export async function financingProfileCommandResult(userId: string, propertyId: 
   if (!plan.diff.length) return unavailable('FINANCING_PROFILE_NO_CHANGE', 'Nothing to change', 'The details match what is already recorded. Nothing has changed.');
   const clearing = plan.diff.some((d) => d.field === 'mortgageStatus' && d.after === 'NO_MORTGAGE');
   const expiresAt = new Date(Date.now() + CONFIRMATION_MINUTES * 60 * 1000);
+  // A payment that does not fit the loan is saved as entered, and named here: the usual reason is that it includes tax and insurance.
+  const entered = parsed.changes; const known = <K extends 'currentMortgageBalanceCents' | 'interestRateBps' | 'remainingTermMonths' | 'monthlyPaymentCents'>(key: K) => entered[key] ?? profile?.[key] ?? null;
+  const paymentNote = clearing ? null : recordedPaymentNote({
+    currentMortgageBalanceCents: known('currentMortgageBalanceCents'), interestRateBps: known('interestRateBps'), remainingTermMonths: known('remainingTermMonths'), monthlyPaymentCents: known('monthlyPaymentCents'),
+  });
   const description = [
     'This changes the home’s financing profile, which feeds equity, refinance and sale analysis. Cozy does not contact your lender.',
     clearing ? 'Recording no mortgage also clears every loan detail listed below, in the same save.' : null,
+    paymentNote,
     caution ? 'Caution: the current balance is higher than the original balance. That can be right, for example with capitalized interest. Confirming says it is intended.' : null,
   ].filter(Boolean).join(' ');
   return {

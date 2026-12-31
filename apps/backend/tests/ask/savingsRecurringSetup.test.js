@@ -104,7 +104,7 @@ test('the plan form opens empty for a new plan and prefilled from the saved one;
     assert.equal(empty.status, 'NEEDS_CONTEXT');
     assert.equal(empty.captureRequests[0].captureKey, setup.SAVINGS_RECURRING_PLAN_CAPTURE_KEY);
     assert.deepEqual(empty.captureRequests[0].currentAnswer, {});
-    assert.deepEqual(empty.captureRequests[0].inputSchema.fields.map((field) => field.key), ['providerName', 'planName', 'billingCadence', 'amount', 'contractEndDate', 'speedTier']);
+    assert.deepEqual(empty.captureRequests[0].inputSchema.fields.map((field) => field.key), ['providerName', 'planName', 'billingCadence', 'billingInterval', 'amount', 'contractEndDate', 'speedTier']);
     w.restore(); w = withData({ account });
     const filled = await invoke('PLAN', 'INTERNET');
     assert.deepEqual(filled.captureRequests[0].currentAnswer, { providerName: 'Comcast', planName: 'Old plan', billingCadence: 'MONTHLY', amount: 99, contractEndDate: '2027-01-01', speedTier: '500 Mbps' });

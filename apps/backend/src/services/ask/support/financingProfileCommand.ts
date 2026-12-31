@@ -3,6 +3,7 @@
 //
 // The profile is owner-only as a whole and has one canonical writer (financingProfileWriter). A blank in the form keeps the recorded value. The form never
 // takes a user id, and the change is bound to the version of the profile the person was shown.
+import { principalAndInterest } from '../../tools/mortgageMath';
 import { z } from 'zod';
 import type { FinancingProfileChanges } from '../../financingProfile/financingProfileWriter';
 
@@ -16,7 +17,7 @@ export const MORTGAGE_TYPE_CHOICES = ['FIXED_30', 'FIXED_15', 'FIXED_20', 'ARM_5
 export const FIELD_LABELS = {
   mortgageStatus: 'Mortgage', mortgageType: 'Mortgage type', purchasePriceCents: 'Purchase price', purchaseDate: 'Purchase date',
   originalMortgageBalanceCents: 'Original balance', currentMortgageBalanceCents: 'Current balance', mortgageBalanceAsOfDate: 'Balance as of',
-  interestRateBps: 'Interest rate', remainingTermMonths: 'Remaining term', monthlyPaymentCents: 'Monthly payment',
+  interestRateBps: 'Interest rate', remainingTermMonths: 'Remaining term', monthlyPaymentCents: 'Monthly principal and interest',
   hasSecondMortgage: 'Second mortgage', secondMortgageBalanceCents: 'Second mortgage balance', hasPMI: 'PMI',
 } as const;
 
@@ -71,3 +72,17 @@ export const MORTGAGE_TYPE_CHOICE_LABELS: Record<string, string> = {
   FHA_30: '30-year FHA', VA_30: '30-year VA', JUMBO_30: '30-year jumbo', OTHER: 'Something else',
 };
 export const MORTGAGE_STATUS_CHOICE_LABELS: Record<string, string> = { MORTGAGED: 'I have a mortgage', NO_MORTGAGE: 'I have no mortgage', UNKNOWN: 'Not recorded' };
+
+/**
+ * Says when the recorded payment is not what the loan's balance, rate and term work out to, and what is used instead. Null when it fits, or when there is not
+ * enough recorded to tell.
+ */
+export function recordedPaymentNote(profile: { currentMortgageBalanceCents: number | null; interestRateBps: number | null; remainingTermMonths: number | null; monthlyPaymentCents: number | null } | null | undefined): string | null {
+  if (!profile?.currentMortgageBalanceCents || profile.interestRateBps == null || !profile.remainingTermMonths || !profile.monthlyPaymentCents) return null;
+  const { payment, recordedFits } = principalAndInterest({ balanceNow: profile.currentMortgageBalanceCents / 100, annualRate: profile.interestRateBps / 10_000, remainingTermMonths: profile.remainingTermMonths }, profile.monthlyPaymentCents / 100);
+  if (recordedFits !== false) return null;
+  const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
+  const recorded = profile.monthlyPaymentCents / 100;
+  return `Your recorded payment is ${dollars(recorded)} a month, but this balance, rate and term work out to about ${dollars(payment)} in principal and interest. ${recorded > payment
+    ? 'The recorded amount may include property tax, insurance or extra principal.' : 'One of those details may be out of date.'} Comparisons use ${dollars(payment)}.`;
+}

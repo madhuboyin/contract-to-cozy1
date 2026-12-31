@@ -13,7 +13,7 @@ import {
   hasFinancialAssumptionInput,
 } from './financialAssumption.service';
 
-import { amortizeYears, computeMonthlyPayment } from '../services/tools/mortgageMath';
+import { amortizeYears, computeMonthlyPayment, principalAndInterest } from '../services/tools/mortgageMath';
 import { projectValueAtYear } from './tools/financialProjectionMath';
 import {
   confidenceWithMissingCosts,
@@ -430,7 +430,10 @@ export class SellHoldRentService {
     });
     const mortgageAnnualRate = mortgageRate.rate;
     const monthlyPaymentOverride =
-      input.monthlyPayment ?? savedOv.monthlyPayment ?? snap?.monthlyPayment ?? null;
+      input.monthlyPayment ?? savedOv.monthlyPayment
+      ?? (mortgageBalanceNow && mortgageAnnualRate !== null && remainingTermMonths
+        ? principalAndInterest({ balanceNow: mortgageBalanceNow, annualRate: mortgageAnnualRate, remainingTermMonths }, snap?.monthlyPayment).payment
+        : snap?.monthlyPayment ?? null);
 
     const debtMode: 'ON' | 'OFF' =
       mortgageBalanceNow && mortgageAnnualRate !== null && remainingTermMonths ? 'ON' : 'OFF';

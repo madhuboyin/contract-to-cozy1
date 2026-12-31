@@ -5,7 +5,7 @@ import {
   CategoryModule,
   CategoryOpportunityDraft,
 } from '../types';
-import { amountToMonthly, asNumber, pickStateValue, round2, toRecord } from '../helpers';
+import { amountToMonthly, asNumber, billingIntervalMonths, pickStateValue, round2, toRecord } from '../helpers';
 
 const DEFAULT_MONTHLY_BASELINE = 220;
 
@@ -44,7 +44,7 @@ async function generateOpportunities({
   const pctMin = asNumber(savingsPctRange.min) ?? 5;
   const pctMax = asNumber(savingsPctRange.max) ?? 15;
 
-  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence);
+  const monthlyCost = amountToMonthly(asNumber(account.amount), account.billingCadence, billingIntervalMonths(account.planDetailsJson));
   if (monthlyCost === undefined) {
     return drafts;
   }

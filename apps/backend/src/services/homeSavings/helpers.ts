@@ -52,7 +52,14 @@ export function highestSingleAnnualSavings(
   }, 0));
 }
 
-export function amountToMonthly(amount: number | undefined, cadence: HomeSavingsBillingCadence): number | undefined {
+/** Months between bills when a plan is billed on some other schedule. Kept with the plan's details; absent on plans saved before it was asked for. */
+export function billingIntervalMonths(planDetailsJson: unknown): number | undefined {
+  const months = asNumber(toRecord(planDetailsJson).billingIntervalMonths);
+  return months !== undefined && months > 0 ? months : undefined;
+}
+
+/** `OTHER` needs its interval: without one the amount is not known per month, and is never taken for a monthly one. */
+export function amountToMonthly(amount: number | undefined, cadence: HomeSavingsBillingCadence, intervalMonths?: number): number | undefined {
   if (amount === undefined || !Number.isFinite(amount) || amount < 0) return undefined;
 
   switch (cadence) {
@@ -64,11 +71,11 @@ export function amountToMonthly(amount: number | undefined, cadence: HomeSavings
       return amount / 12;
     case HomeSavingsBillingCadence.OTHER:
     default:
-      return amount;
+      return intervalMonths ? amount / intervalMonths : undefined;
   }
 }
 
-export function amountToAnnual(amount: number | undefined, cadence: HomeSavingsBillingCadence): number | undefined {
+export function amountToAnnual(amount: number | undefined, cadence: HomeSavingsBillingCadence, intervalMonths?: number): number | undefined {
   if (amount === undefined || !Number.isFinite(amount) || amount < 0) return undefined;
 
   switch (cadence) {
@@ -80,7 +87,7 @@ export function amountToAnnual(amount: number | undefined, cadence: HomeSavingsB
       return amount;
     case HomeSavingsBillingCadence.OTHER:
     default:
-      return amount * 12;
+      return intervalMonths ? (amount / intervalMonths) * 12 : undefined;
   }
 }
 

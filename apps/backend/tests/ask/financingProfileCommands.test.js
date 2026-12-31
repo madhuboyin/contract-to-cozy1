@@ -106,7 +106,7 @@ test('the review shows the exact before and after, states the balance caution, a
     const none = await handler.financingProfileCommandResult('user-1', 'prop-1', { entityId: 'prop-1', sourceExecutionId: null }, { mortgageStatus: 'NO_MORTGAGE' });
     assert.match(none.confirmation.description, /also clears every loan detail/);
     const labels = none.confirmation.fields.map((f) => f.label);
-    for (const l of ['Mortgage', 'Interest rate', 'Current balance', 'Original balance', 'Monthly payment']) assert.ok(labels.includes(l), l);
+    for (const l of ['Mortgage', 'Interest rate', 'Current balance', 'Original balance', 'Monthly principal and interest']) assert.ok(labels.includes(l), l);
     assert.ok(!labels.includes('Purchase price'));
 
     const conflict = await handler.financingProfileCommandResult('user-1', 'prop-1', { entityId: 'prop-1', sourceExecutionId: null }, { mortgageStatus: 'NO_MORTGAGE', ratePct: 5 });

@@ -25,6 +25,7 @@ import {
 import {
   amountToAnnual,
   amountToMonthly,
+  billingIntervalMonths,
   asNumber,
   calculateEstimatedPaybackMonths,
   highestSingleAnnualSavings,
@@ -233,8 +234,8 @@ function effectiveAccountFacts(account: HomeSavingsAccountWithCanonical) {
 function serializeAccount(account: HomeSavingsAccountWithCanonical): HomeSavingsAccountDTO {
   const facts = effectiveAccountFacts(account);
   const amount = facts.amount;
-  const monthlyAmount = amount !== null ? amountToMonthly(amount, facts.billingCadence) ?? null : null;
-  const annualAmount = amount !== null ? amountToAnnual(amount, facts.billingCadence) ?? null : null;
+  const monthlyAmount = amount !== null ? amountToMonthly(amount, facts.billingCadence, billingIntervalMonths(facts.planDetailsJson)) ?? null : null;
+  const annualAmount = amount !== null ? amountToAnnual(amount, facts.billingCadence, billingIntervalMonths(facts.planDetailsJson)) ?? null : null;
 
   return {
     id: account.id,
