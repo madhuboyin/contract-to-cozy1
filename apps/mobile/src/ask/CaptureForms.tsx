@@ -319,7 +319,8 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
           </FormRow>
         );
       }
-      if (s.type === 'SINGLE_SELECT' && !narrow && !listed && s.options.length > CHOICES_IN_ROW && s.options.length <= 10 && s.options.every(o => o.label.length <= 14)) {
+      if (s.type === 'SINGLE_SELECT' && !narrow && !listed && s.options.length > CHOICES_IN_ROW
+        && ((s.options.length <= 10 && s.options.every(o => o.label.length <= 14)) || (s.options.length <= 6 && s.options.every(o => o.label.length <= 22)))) {
         return (
           <FormRow {...shared} name={<RowName theme={theme} label={field.label} required={field.required} />}>
             <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
@@ -476,7 +477,7 @@ function Consent({ request, value, onChange, theme, disabled }: {
 }) {
   const label = request.confirmationText ?? 'I confirm this information can be saved to the home record.';
   return (
-    <View style={styles.consent}>
+    <View style={[styles.consent, { backgroundColor: value ? theme.tint : theme.subtle, borderColor: value ? theme.brand : theme.border }]}>
       <Switch accessibilityLabel={label} value={value} onValueChange={onChange} disabled={disabled} />
       <Text style={[styles.small, { color: theme.text, flex: 1 }]}>{label}</Text>
     </View>
@@ -714,8 +715,23 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
         </View>
       </FormRow>
     );
-    return <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} min={firstEndDay(f.key, key => state.normalized[key])} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
+    const row = <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} min={firstEndDay(f.key, key => state.normalized[key])} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
       changed={!state.adding && state.changed.has(f.key)} onChange={v => setEntered(c => answered(c, field, v))} /></TypingContext.Provider>;
+    if (request.captureKey === 'MATERIAL_SPEC_INPUTS' && f.key === 'finish' && values.category === 'PAINT' && !f.disabledReason) {
+      const current = (values[f.key] ?? '').trim().toLowerCase();
+      return (
+        <View key={f.key}>
+          {row}
+          <View accessibilityLabel="Common paint finishes" style={[styles.options, styles.inCard]}>
+            {['Flat', 'Eggshell', 'Satin', 'Semi-gloss', 'Gloss'].map(fin => (
+              <Choice key={fin} theme={theme} label={fin} selected={current === fin.toLowerCase()} disabled={busy}
+                onPress={() => setEntered(c => answered(c, field, current === fin.toLowerCase() ? '' : fin))} />
+            ))}
+          </View>
+        </View>
+      );
+    }
+    return row;
   };
   const lay = (list: EditorField[]) => (list.length ? (
     <FormCard theme={theme}>
@@ -788,5 +804,5 @@ const styles = StyleSheet.create({
   settledValue: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   finish: { gap: 2, marginTop: 4 },
-  consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  consent: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10 },
 });

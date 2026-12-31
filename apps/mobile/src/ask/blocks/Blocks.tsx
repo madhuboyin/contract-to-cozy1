@@ -511,12 +511,19 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
         </Pressable>
       ) : <View accessible accessibilityLabel={spoken} style={main}><IconTile name={itemIcon(item)} />{words}</View>}
       {inline ? (
-        <View style={[styles.rowActions, styles.underWords]}>
-          {actions.map(action => (
-            <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
-              primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
-          ))}
-        </View>
+        actions.length === 1 && actions[0].style === 'PRIMARY' ? (
+          <View style={styles.loneAction}>
+            <ActionButton label={actions[0].label} support={itemActionSupport(actions[0], item, context)}
+              primary compact={false} busy={props.busy} onAsk={props.onAsk} />
+          </View>
+        ) : (
+          <View style={[styles.rowActions, styles.underWords]}>
+            {actions.map(action => (
+              <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, item, context)}
+                primary={action.style === 'PRIMARY'} compact busy={props.busy} onAsk={props.onAsk} />
+            ))}
+          </View>
+        )
       ) : null}
       {opens && !direct ? <ItemSheet item={item} sheet={sheet} near={near} {...props}>{doc && props.propertyId ? <DocumentDetail propertyId={props.propertyId} doc={doc} /> : null}</ItemSheet> : null}
     </View>
@@ -890,7 +897,7 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
           {order.length ? <OrderControl order={order} ask={refine} off={off} /> : null}
         </View>
         {/* One section is the list: its name reads as the heading's own second line. */}
-        {single && !repeats && !rooms && !/^living home record$/i.test(single.title.trim()) && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
+        {single && !repeats && !rooms && !/^(?:living home record|timeline actions)$/i.test(single.title.trim()) && !(block.description && isFacts(single.items)) ? <Text accessibilityRole="header" style={[styles.small, { color: theme.muted }]}>{single.title}{single.count > 1 ? ` (${single.count})` : ''}</Text> : null}
         {about ? <Intro text={about} /> : null}
         {view === 'all' ? null : (
           <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>
@@ -1104,6 +1111,7 @@ function EmergencyCard({ block, ...props }: { block: Block<'BOUNDARY'> } & Block
 
 export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } & BlockProps) {
   const theme = useTheme();
+  const [showDetail, setShowDetail] = useState(false);
   if (block.severity === 'INFO' && !block.detail && !block.suggestions.length && !block.actions?.length) return <Note title={block.title} body={block.body} />;
   if (block.severity === 'EMERGENCY') return <EmergencyCard block={block} {...props} />;
   const danger = /\bcall 911\b/i.test(block.body);
@@ -1134,7 +1142,17 @@ export function BoundaryBlock({ block, ...props }: { block: Block<'BOUNDARY'> } 
       <Heading theme={theme}>{block.title}</Heading>
       <Prose text={block.body} color={theme.text} theme={theme} />
       {advice.map(s => <Text key={s} style={[styles.small, { color: theme.muted }]}>{s}</Text>)}
-      {block.detail ? <Text style={[styles.small, { color: theme.muted }]}>{block.detail}</Text> : null}
+      {block.detail ? (
+        block.detail.length > 110 ? (
+          <View style={styles.gapSmall}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDetail }} onPress={() => setShowDetail(v => !v)} style={styles.inline}>
+              <Text style={[styles.small, styles.bold, { color: theme.brand }]}>{showDetail ? 'Hide details' : 'More details'}</Text>
+              <Icon name={showDetail ? 'up' : 'down'} size={14} color={theme.brand} />
+            </Pressable>
+            {showDetail ? <Text style={[styles.small, { color: theme.muted }]}>{block.detail}</Text> : null}
+          </View>
+        ) : <Text style={[styles.small, { color: theme.muted }]}>{block.detail}</Text>
+      ) : null}
       {asks.length ? (
         <View style={styles.actions}>
           {asks.map(s => (
@@ -2345,6 +2363,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   rowTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  loneAction: { marginTop: 4 },
   underWords: { paddingLeft: 54 },
   more: { minHeight: TOUCH, justifyContent: 'center' },
   evidence: { gap: 2 },

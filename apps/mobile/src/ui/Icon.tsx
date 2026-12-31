@@ -87,8 +87,8 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.9 }: { name: Icon
 }
 
 const TINT_OF: Partial<Record<IconName, number>> = {
-  filter: 0, washer: 0, fridge: 0, stove: 0, mail: 0, window: 0, drop: 0, document: 0, flame: 1, wrench: 1, bell: 1, alert: 1, trash: 1, calendar: 2, leaf: 2, plus: 2,
-  money: 2, fan: 3, shield: 3, face: 3, archive: 3, sofa: 4, lock: 4, box: 4, bolt: 4, home: 5, chat: 5,
+  filter: 0, washer: 0, fridge: 0, stove: 0, mail: 0, window: 0, drop: 0, document: 0, flame: 1, wrench: 1, bell: 1, alert: 1, trash: 1, calendar: 2, leaf: 2, plus: 2, share: 2,
+  money: 2, fan: 3, shield: 3, face: 3, archive: 3, history: 3, sofa: 4, lock: 4, box: 4, bolt: 4, paint: 4, home: 5, chat: 5,
 };
 
 export function iconTint(theme: ReturnType<typeof useTheme>, name: IconName) {
@@ -105,13 +105,16 @@ export function IconTile({ name, size = 42 }: { name: IconName; size?: number })
 }
 
 const WORDS: Array<[RegExp, IconName]> = [
-  [/\bemergenc/, 'alert'], [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
+  [/\bemergenc|\b(earthquakes?|hazards?|wildfires?|floods?|storms?|tornado\w*|hurricanes?)\b/, 'alert'], [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
   [/\b(refrigerator|fridge|freezer)\b/, 'fridge'],
   [/\b(ovens?|ranges?|stoves?|cooktop|microwave)\b/, 'stove'],
   [/\b(washer|dryer|dishwasher|laundry|appliances?|dehumidifier)\b/, 'washer'], [/\bwindows?\b/, 'window'],
+  [/\b(paint\w*|materials?|tile|flooring|grout|countertop|wallpaper)\b/, 'paint'],
+  [/\b(timeline|history|log\s+an?\s+event)\b/, 'history'],
+  [/\b(property\s+briefs?)\b/, 'share'],
   [/\b(water|gutters?|leaks?|plumbing|pipes?|sump|tanks?|humidity)\b/, 'drop'], [/\b(electric\w*|panel|energy|outlets?|solar|generator)\b/, 'bolt'],
   [/\b(lawn|yard|trees?|plants?|garden|season\w*|winter|spring|summer|fall)\b/, 'leaf'],
-  [/\b(warrant\w+|insurance|coverage|covered|protect\w*|recalls?|safety)\b/, 'shield'],
+  [/\b(warrant\w+|insurance|coverage|covered|protect\w*|recalls?|safety|continuity)\b/, 'shield'],
   [/\b(roof\w*|attic|insulation|siding|driveway|garage|deck|foundation|exterior|structur\w*|property\s+details?)\b/, 'home'],
   [/\b(sell\w*|costs?|sav(e|ings?)|refinanc\w+|mortgage|tax\w*|budget\w*|spend\w*|money|price\w*|quotes?|expenses?|loans?|payments?|equity|dues|utilit(y|ies)|financ\w+)\b/, 'money'],
   [/\brooms?\b|\bkitchen\b|\bbedroom\b/, 'sofa'], [/\b(documents?|records?|files?|permits?|report)\b/, 'document'],
