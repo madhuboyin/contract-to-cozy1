@@ -192,7 +192,9 @@ function entryAnswer(entered: InsurancePolicyEntry): Record<string, unknown> {
   return { ...entered, premiumPeriod: entered.premiumPeriod ?? 'YEAR', deductibleKind: percent ? 'PERCENT' : 'AMOUNT', ...(percent ? { deductible: null } : {}) };
 }
 
-function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered: InsurancePolicyEntry = {}): AskCaptureRequest {
+const LIMITS_GROUP = { id: 'limits', title: 'What it pays, at most', description: 'From the declarations page. Leave a limit blank if you don’t have it.', fieldKeys: ['dwellingLimit', 'personalPropertyLimit', 'liabilityLimit'] };
+
+function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered: InsurancePolicyEntry = {}, limitsFirst = false): AskCaptureRequest {
   // IP-09: the date inputs take { precision, value }; a bare "2027-06-30" left both dates blank in the edit form. validateInsurancePolicyForm accepts either shape.
   const answer = Object.fromEntries(Object.entries(entryAnswer(entered)).filter(([key, value]) => value !== undefined && value !== null && value !== '' && (value !== 0 || key === 'deductible'))
     .map(([key, value]) => ((key === 'startDate' || key === 'expiryDate') && typeof value === 'string' ? [key, { precision: 'EXACT_DATE', value: value.slice(0, 10) }] : [key, value])));
@@ -216,9 +218,10 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered: Insu
       { key: 'liabilityLimit', label: 'Liability limit', helpText: 'Personal liability, often “Coverage E”.', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000, unit: 'USD' } },
       { key: 'windHailPercent', label: 'Wind and hail deductible (%)', helpText: 'Only if the policy has a separate one.', required: false, inputSchema: { type: 'NUMBER', min: 0.01, max: 100, unit: '%' } },
     ], groups: [
+      ...(limitsFirst ? [LIMITS_GROUP] : []),
       { id: 'policy', title: 'The policy', fieldKeys: ['carrierName', 'policyNumber', 'coverageType', 'startDate', 'expiryDate'] },
       { id: 'cost', title: 'What you pay', fieldKeys: ['premiumAmount', 'premiumPeriod', 'deductibleKind', 'deductible', 'deductiblePercent', 'windHailPercent'] },
-      { id: 'limits', title: 'What it pays, at most', description: 'From the declarations page. Leave a limit blank if you don’t have it.', fieldKeys: ['dwellingLimit', 'personalPropertyLimit', 'liabilityLimit'] },
+      ...(limitsFirst ? [] : [LIMITS_GROUP]),
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: { coverageType: 'Homeowner', ...answer }, allowNotSure: false, destinationLabel: null, confirmationText: null, expectedContextVersion: contextVersion,
   } as AskCaptureRequest;
@@ -227,7 +230,10 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, entered: Insu
 /** A premium given by the month says how the year was worked out. */
 const annual = (form: InsurancePolicyForm, monthly?: number) => `${money(form.premiumAmount)}${monthly != null ? ` (${money(monthly)} a month × 12)` : ''}`;
 
-type Launch = { kind: InsurancePolicyKind; entityId?: string | null; sourceExecutionId?: string | null };
+type Launch = { kind: InsurancePolicyKind; entityId?: string | null; sourceExecutionId?: string | null; /** The insurer question the form was opened to answer. */ answering?: string | null };
+
+/** The questions whose answer is a limit, so the limits come first on the form. */
+const LIMIT_QUESTIONS = new Set(['CONFIRM_MATERIAL_LIMITS', 'CONFIRM_REVIEWED_FIELDS']);
 
 export async function insurancePolicyCommandResult(userId: string, propertyId: string, launch: Launch, supplied?: Record<string, unknown>, message = ''): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
@@ -298,7 +304,7 @@ export async function insurancePolicyCommandResult(userId: string, propertyId: s
     blocks: [{ type: 'SUMMARY', id: 'insurance-policy-edit-input', title: `Change the ${row.carrierName} policy`,
       body: `${unreadable ? `“${unreadable.text}” isn’t an amount, so the ${unreadable.label} was not changed. ` : ''}The form shows what is recorded. Change what is wrong, then review the changes.`,
       tone: unreadable ? 'CAUTION' : 'DEFAULT', actions: [] }],
-    captureRequests: [formCapture('EDIT', contextVersion, { ...current, ...insurancePolicySeedFromMessage(message) })], suggestions: [],
+    captureRequests: [formCapture('EDIT', contextVersion, { ...current, ...insurancePolicySeedFromMessage(message) }, LIMIT_QUESTIONS.has(launch.answering ?? ''))], suggestions: [],
   };
   const parsed = parseInsurancePolicyAnswer(supplied);
   if (!parsed.success) return invalid(parsed);

@@ -63,7 +63,7 @@ test('tasks that are due are kept apart from what changed, and neither pushes th
   assert.deepEqual(sizes(20, 20), [6, 4]);
   assert.deepEqual(sizes(20, 1), [9, 1]);
   assert.deepEqual(sizes(0, 12), [0, 10]);
-  assert.equal(recentChangesTitle(['URGENT', 'MEANINGFUL', 'MEANINGFUL'], 7), '3 recent changes, 1 marked important, and 7 tasks due');
+  assert.equal(recentChangesTitle(['URGENT', 'MEANINGFUL', 'MEANINGFUL'], 7), '3 recent changes (1 urgent) and 7 tasks due');
   assert.equal(recentChangesTitle(['MEANINGFUL'], 1), '1 recent change and 1 task due');
   assert.equal(recentChangesTitle([], 2), '2 tasks due');
 });

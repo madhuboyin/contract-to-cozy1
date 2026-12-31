@@ -37,6 +37,12 @@ export function buildEventKey(ev: {
   ].join('|');
 }
 
+/** Events are listed under a place's own name: "Plainsboro", never "Plainsboro Township". */
+export function eventCity(city: string): string {
+  const plain = city.trim().replace(/^(?:township|borough|city|town|village) of /i, '').replace(/ (?:charter township|township|twp\.?|borough)$/i, '').trim();
+  return plain || city;
+}
+
 export async function fetchTicketmasterEvents(params: {
   city: string;
   state: string;
@@ -59,7 +65,7 @@ export async function fetchTicketmasterEvents(params: {
     url.searchParams.set('size', String(size));
     url.searchParams.set('page', String(page));
     url.searchParams.set('sort', 'date,asc');
-    url.searchParams.set('city', params.city);
+    url.searchParams.set('city', eventCity(params.city));
     url.searchParams.set('stateCode', params.state);
 
     if (params.keyword) url.searchParams.set('keyword', params.keyword);

@@ -115,7 +115,7 @@ test('consecutive changes are one list; rows open in place without desktop links
   await fireEvent.press(screen.getByRole('button', { name: 'All, 3' }));
   expect(screen.getByText('Overdue')).toBeTruthy();
   // A recorded row is dated by when it was recorded, not by the purchase date it carries.
-  expect(screen.getByText(/^Recorded Yesterday/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /, Recorded Yesterday\./ })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: /^Furnace filter, Overdue/ }));
   expect(screen.getByLabelText('Why this matters: It changes what Cozy suggests next.')).toBeTruthy();
   expect(screen.queryByText('View full record')).toBeNull();

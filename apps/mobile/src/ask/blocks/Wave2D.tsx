@@ -7,10 +7,10 @@ import { useOnline } from '../../state/connection';
 import { Icon } from '../../ui/Icon';
 import { HEADING, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { currentMonitorStatus, setMonitorStatus } from '../monitor';
-import { Actions, Card, Fact, FilterChip, Heading, type Block, type BlockProps, Points } from './Blocks';
+import { Actions, Card, Fact, FilterChip, Heading, type Block, type BlockProps, Points, useChosenInView } from './Blocks';
 import {
   MONITOR_STATUS_LABEL, RECOMMENDATION_CHANGE_CATEGORY, VERIFICATION_LABEL, VERIFICATION_TONE, cadenceText, changeBadge, changeDateFull,
-  changeDateHeading, changeFilters, changeListHeader, changeSections, codeText, decisionContext, dispositionNote, lowerCode, observedText, type ChangeFilter, type MonitorAction, type MonitorStatus,
+  changeDateHeading, changeFilters, changeListHeader, changeSays, changeSections, codeText, decisionContext, dispositionNote, lowerCode, observedText, type ChangeFilter, type MonitorAction, type MonitorStatus,
 } from './wave2dRules';
 
 // Wave 2D: proactive insights, monitors, changes, decisions and outcomes. Each card follows its web renderer; rules live in ./wave2dRules.
@@ -115,22 +115,23 @@ export function MonitorBlock({ block, ...props }: { block: Block<'MONITOR'> } & 
 
 type ChangeSummary = Block<'CHANGE_SUMMARY'>;
 
-function ChangeRow({ block, ...props }: { block: ChangeSummary } & BlockProps) {
+function ChangeRow({ block, under, ...props }: { block: ChangeSummary; /** The heading it is listed under. */ under: string } & BlockProps) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const badge = changeBadge(block);
+  const said = changeSays(block, under);
   const color = toneOr(theme, badge.tone, theme.muted);
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(o => !o)} style={styles.rowButton}
-        accessibilityLabel={`${block.title}, ${badge.label}, ${block.dateLabel} ${changeDateHeading(block)}. ${block.summary}`}>
+        accessibilityLabel={`${block.title}, ${said.badge ? `${badge.label}, ` : ''}${block.dateLabel} ${changeDateHeading(block)}. ${block.summary}`}>
         <View style={styles.inline}>
           <Text style={[styles.rowTitle, styles.grow, { color: theme.text }]}>{block.title}</Text>
-          <Pill label={badge.label} color={color} filled={badge.tone === 'CRITICAL'} />
+          {said.badge ? <Pill label={badge.label} color={color} filled={badge.tone === 'CRITICAL'} /> : null}
         </View>
-        <Text style={[styles.small, { color: theme.muted }]}>{block.summary}</Text>
+        {said.summary ? <Text style={[styles.small, { color: theme.muted }]}>{block.summary}</Text> : null}
         <View style={styles.inline}>
-          <Text style={[styles.small, { color: theme.muted }]}>{block.dateLabel} {changeDateHeading(block)}</Text>
+          {said.date ? <Text style={[styles.small, { color: theme.muted }]}>{block.dateLabel} {changeDateHeading(block)}</Text> : null}
           <Icon name={open ? 'up' : 'down'} size={14} color={theme.muted} />
         </View>
       </Pressable>
@@ -152,19 +153,20 @@ export function ChangeSummaryList({ blocks, introduced, ...props }: { blocks: Ch
   const theme = useTheme();
   const [filter, setFilter] = useState<ChangeFilter>('all');
   const filters = changeFilters(blocks);
+  const strip = useChosenInView();
   const header = changeListHeader(blocks);
   return (
     <Card theme={theme} label="Recent home changes">
       {introduced ? null : <View><Heading theme={theme}>{header.title}</Heading><Text style={[styles.small, { color: theme.muted }]}>{header.subtitle}</Text></View>}
       {filters.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {filters.map(f => <FilterChip key={f.id} label={f.label} count={f.count} on={f.id === filter} press={() => setFilter(f.id)} />)}
+        <ScrollView ref={strip.ref} onLayout={strip.onLayout} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          {filters.map(f => <FilterChip key={f.id} label={f.label} count={f.count} on={f.id === filter} press={() => { setFilter(f.id); strip.show(f.id); }} place={strip.place(f.id)} />)}
         </ScrollView>
       ) : null}
       {changeSections(blocks, filter).map(section => (
         <View key={section.title} style={styles.changes}>
           <Text accessibilityRole="header" style={[styles.small, styles.bold, { color: theme.muted }]}>{section.title}</Text>
-          {section.blocks.map(block => <ChangeRow key={block.id} block={block} {...props} />)}
+          {section.blocks.map(block => <ChangeRow key={block.id} block={block} under={section.title} {...props} />)}
         </View>
       ))}
       {header.olderHistory ? (

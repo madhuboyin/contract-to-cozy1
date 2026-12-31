@@ -157,6 +157,9 @@ async function defaultLoadExecutionExpiresAt(executionId: string): Promise<Date 
   return row?.expiresAt ?? null;
 }
 
+/** Something went wrong while choosing. A short row for any other reason only means nothing else belongs under this answer. */
+const FAILED_SHORTAGE: ReadonlySet<string> = new Set(['INVALID_CANDIDATES', 'PRODUCER_DROPPED', 'CONTEXT_FAILED', 'COMPLETENESS_UNKNOWN']);
+
 export interface FinalizeSuggestedNextActionsReport {
   mode: SuggestedNextActionMode;
   durationMs: number;
@@ -216,7 +219,7 @@ export async function finalizeSuggestedNextActionsWithReport(
     const pending = resultOwnsPendingInteraction(input.result, optionalEscapeRoutes);
     const suggestedNextActionsStatus = exactFour?.applicability === 'EXEMPT'
       ? { state: 'EXEMPT' as const, shownCount, expectedCount: 0, reasonCodes: [exactFour.exemptReason] }
-      : exactFour?.applicability === 'EXACT_FOUR' && exactFour.shortage > 0
+      : exactFour?.applicability === 'EXACT_FOUR' && exactFour.shortage > 0 && exactFour.shortageReasons.some((reason) => FAILED_SHORTAGE.has(reason))
         ? { state: 'DEGRADED' as const, shownCount, expectedCount: 4, reasonCodes: exactFour.shortageReasons.slice(0, 8) }
         : report.contextFailed
           ? { state: 'DEGRADED' as const, shownCount, expectedCount: 4, reasonCodes: ['CONTEXT_FAILED'] }
@@ -226,7 +229,7 @@ export async function finalizeSuggestedNextActionsWithReport(
               ? { state: 'EXEMPT' as const, shownCount, expectedCount: 0, reasonCodes: ['NO_PROPERTY'] }
               : pending
                 ? { state: 'EXEMPT' as const, shownCount, expectedCount: 0, reasonCodes: ['PENDING_INTERACTION'] }
-                : shownCount < 4
+                : shownCount < 4 && exactFour?.applicability !== 'EXACT_FOUR'
                   ? { state: 'DEGRADED' as const, shownCount, expectedCount: 4, reasonCodes: ['NO_CANDIDATES'] }
                   : { state: 'READY' as const, shownCount, expectedCount: 4, reasonCodes: [] };
     report.durationMs = nowMs() - startedAt;

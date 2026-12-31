@@ -108,7 +108,7 @@ test('each guided journey is offered by name, once', async () => {
   const labels = (await activePlanCandidates({ propertyId: 'p1' }, async () => ({ sellHoldRentActive: false, hvacThreads: [], guidanceJourneys: [
     { id: 'a', contextVersion: '1', title: 'Replace the dishwasher' }, { id: 'b', contextVersion: '1', title: 'Replace the dishwasher' }, { id: 'c', contextVersion: '1' },
   ] }))).map((candidate) => candidate.label);
-  assert.deepEqual(labels, ['Continue: Replace the dishwasher', 'Continue an active guided journey']);
+  assert.deepEqual(labels, ['Continue: Replace the dishwasher', 'Continue an active guide']);
 });
 
 test('an appliance has one age: whole years since the day it was bought', async () => {

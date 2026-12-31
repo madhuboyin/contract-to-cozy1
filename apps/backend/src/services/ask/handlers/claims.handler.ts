@@ -113,7 +113,7 @@ export async function claimFileResult(propertyId: string, message: string, suppl
         requirementId: `claim-file-${digest}`,
         captureKey: 'CLAIM_FILE_INPUTS', classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
         title: 'Claim details', question: 'What happened, and what type of incident is this?',
-        helpText: 'You review the draft before it is created.',
+        helpText: 'This is a draft for your own records. Nothing is sent to your insurer. You review it before it is saved.',
         inputSchema: { type: 'GROUP', fields: [
           { key: 'type', label: 'Incident type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: CLAIM_TYPE_OPTIONS } },
           { key: 'description', label: 'What happened', helpText: 'Where you noticed it, and what was affected.', required: true, inputSchema: { type: 'LONG_TEXT', maxLength: CLAIM_DESCRIPTION_MAX } },
@@ -200,7 +200,7 @@ async function claimTransitionResult(propertyId: string, message: string, launch
 // Starting a draft claim is the in-Ask next step wherever an answer used to link to the Claims page (Ask never links to a desktop page,
 // owner decision 2026-10-10). CLAIM_FILE collects the incident type and details inline and only creates a draft after confirmation.
 export const CLAIM_FILE_START_ACTION = {
-  id: 'claim-file-start', label: 'Start a claim', interactionType: 'START_WORKFLOW' as const,
+  id: 'claim-file-start', label: 'Record a claim', interactionType: 'START_WORKFLOW' as const,
   message: 'Start a claim', operationId: 'CLAIM_FILE', style: 'SECONDARY' as const,
 };
 
@@ -438,7 +438,7 @@ async function incidentClaimStatusResult(
     description: incident.summary ?? (addsToTitle(incident.title, humanizeEnum(incident.typeKey)) ? humanizeEnum(incident.typeKey) : null),
     meta: [sentenceCase(humanizeEnum(incident.status)), ...(dateLabel === 'Opened' && incident.severity ? [humanizeEnum(incident.severity)] : []), humanDate(date) ? `${dateLabel} ${humanDate(date)}` : null].filter((value): value is string => Boolean(value)),
     status: incident.status, href: null, entityType: 'INCIDENT',
-    actions: canStartClaim ? [{ ...CLAIM_FILE_START_ACTION, label: 'Start a claim for this incident', interactionType: 'CONVERSATION_CONTINUE' as const }] : [],
+    actions: canStartClaim ? [{ ...CLAIM_FILE_START_ACTION, label: 'Record a claim for this incident', interactionType: 'CONVERSATION_CONTINUE' as const }] : [],
   });
   const claimRow = (claim: (typeof activeClaims)[number], dateLabel: string, date: Date | null) => ({
     id: claim.id, title: claim.title,

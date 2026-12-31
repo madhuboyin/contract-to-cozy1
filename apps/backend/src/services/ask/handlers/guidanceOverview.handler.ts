@@ -205,6 +205,12 @@ export function journeyTitleFor(journey: any): string {
   return `${subject}: ${title}`;
 }
 
+/** What finishes a step, without how it is stored. */
+export const stepFinish = (outcome: string) => outcome
+  .replace(/, (?:recorded with the time and the signal version|with its exact wording, who and when),/, '')
+  .replace(/^A fresh, saved coverage evaluation for this journey's subject/, 'A new, saved coverage check')
+  .replace(/ (?:is recorded as|are recorded as|records|is) this step's proof\b/, '');
+
 export function guidanceJourneyContinuation(journey: any, propertyId: string, options: { requestedJourneyId: string; guard?: ContinueGuard; canContribute?: boolean }): AskOperationResult {
   const boundary = (body: string): AskPresentationBlock => ({
     type: 'BOUNDARY', id: 'guidance-journey-boundary', title: 'Guidance, not a professional assessment', body, severity: 'INFO', suggestions: [],
@@ -286,8 +292,9 @@ export function guidanceJourneyContinuation(journey: any, propertyId: string, op
     .filter((row) => row.status !== 'REJECTED' && row.status !== 'SUPERSEDED' && !row.invalidatedAt);
   const stepLabel = new Map(steps.map((step) => [step.id, step.label]));
   const facts = current ? [
-    { label: 'Here', value: currentInAsk ? 'You can finish this step here' : canSkip ? 'You can’t finish this step here yet. You can skip it and carry on.' : 'You can’t finish this step here yet.' },
-    ...(currentInAsk ? [{ label: 'Records', value: currentInAsk.outcome }] : []),
+    // A step that can be finished here has its own button, so only what finishes it needs saying.
+    ...(currentInAsk ? [{ label: 'What finishes this step', value: stepFinish(currentInAsk.outcome) }]
+      : [{ label: 'Not in the app yet', value: canSkip ? 'You can skip this step and carry on.' : 'You can’t finish this step here yet.' }]),
     ...(blockedReason ? [{ label: 'Blocked', value: blockedReason.slice(0, 200) }] : []),
     ...(unavailable ? [{ label: 'Not available yet', value: unavailable.slice(0, 200) }] : []),
     ...shownMissing.slice(0, 3).map((item) => ({

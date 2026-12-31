@@ -6,6 +6,7 @@ import { Icon } from '../ui/Icon';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import type { AskConfirmation } from './contracts';
+import { journeyWords } from './plainWords';
 import { FormSheet } from '../ui/FormSheet';
 import { dateWords } from '../ui/DateField';
 import { editorFieldProblem, normalizeEditorValue, type EditorField } from './capture';
@@ -244,6 +245,7 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step
   const busy = isBusy(work);
   const isExpired = expired(confirmation.expiresAt);
   const needsConsent = EXPLICIT_CONSENT.test(`${confirmation.confirmLabel} ${confirmation.title}`);
+  const said = /^guidance-/.test(confirmation.confirmationId) ? journeyWords : (text: string) => text;
   const destructive = /^delete\b/i.test(confirmation.confirmLabel);
   const missing = editable.filter(f => !f.optional && !f.value);
   const correct = editable.length === 1 ? `${missing.length ? 'Add' : 'Change'} ${lower(editable[0].label)}` : missing.length ? 'Add what’s missing' : 'Change details';
@@ -256,8 +258,8 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step
         </Text>
         {step ? <Text accessibilityLabel={`Step ${step} of ${step}`} style={[styles.eyebrow, { color: theme.muted }]}>{step} of {step}</Text> : null}
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{confirmation.title}</Text>
-      <Text style={[styles.small, { color: theme.text }]}>{confirmation.description}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{said(confirmation.title)}</Text>
+      <Text style={[styles.small, { color: theme.text }]}>{said(confirmation.description)}</Text>
       {confirmation.fields.length || editable.length ? (
         <View style={[styles.fields, { borderColor: theme.border, backgroundColor: theme.subtle }]}>
           {confirmation.fields.map(field => (
@@ -283,15 +285,15 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step
       ) : null}
       {needsConsent && !missing.length ? (
         <View style={styles.consent}>
-          <Switch accessibilityLabel={confirmation.consentText} value={consent} onValueChange={setConsent} disabled={busy || isExpired} />
-          <Text style={[styles.small, { color: theme.text, flex: 1 }]}>{confirmation.consentText}</Text>
+          <Switch accessibilityLabel={said(confirmation.consentText)} value={consent} onValueChange={setConsent} disabled={busy || isExpired} />
+          <Text style={[styles.small, { color: theme.text, flex: 1 }]}>{said(confirmation.consentText)}</Text>
         </View>
       ) : null}
       {isExpired ? <Text style={[styles.small, { color: theme.caution }]}>This review expired. Ask again to use current settings.</Text> : null}
       <WorkStatus work={work} onCheckAgain={onCheckAgain} theme={theme} />
       {/* While something is still missing, adding it is the one thing to do; agreeing and confirming come after it. */}
       <View style={styles.finish}>
-        {missing.length ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={/^save area details$/i.test(confirmation.confirmLabel) ? 'Save home details' : confirmation.confirmLabel} disabled={!canConfirm}
+        {missing.length ? null : <Btn theme={theme} wide kind={destructive ? 'danger' : 'primary'} label={/^save area details$/i.test(confirmation.confirmLabel) ? 'Save home details' : said(confirmation.confirmLabel)} disabled={!canConfirm}
           onPress={() => onAct('confirm', { confirmationVersion: confirmation.version, consentConfirmed: true })} />}
         <Btn theme={theme} wide kind="quiet" label="Cancel" disabled={busy} onPress={() => onAct('cancel', {})} />
       </View>

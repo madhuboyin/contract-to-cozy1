@@ -274,7 +274,7 @@ registerCapabilityHandler('coverage.command', async (envelope) => {
   const policyKind = insurancePolicyKindFromTypedMessage(envelope.message);
   if (policyKind) {
     if (launch?.surface === 'ASK_REFRESH' || (launch?.operationId && launch.operationId !== 'COVERAGE_COMMAND')) return notRoutable();
-    return insurancePolicyCommandResult(envelope.userId, envelope.propertyId!, { kind: policyKind, entityId: launch?.entityId ?? null, sourceExecutionId: launch?.sourceExecutionId ?? null }, undefined, envelope.message);
+    return insurancePolicyCommandResult(envelope.userId, envelope.propertyId!, { kind: policyKind, entityId: launch?.entityId ?? null, sourceExecutionId: launch?.sourceExecutionId ?? null, answering: launch?.actionId ?? null }, undefined, envelope.message);
   }
   const kind = coverageCommandKindFromMessage(envelope.message);
   if (!kind || launch?.operationId !== 'COVERAGE_COMMAND' || launch.surface === 'ASK_REFRESH' || !launch.entityId) return notRoutable();

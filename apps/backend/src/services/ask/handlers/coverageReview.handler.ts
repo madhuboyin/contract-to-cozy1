@@ -135,7 +135,7 @@ export function coverageReviewFromView(read: ReviewResult, canGenerate: boolean,
             status: null, href: null,
             // With no policy term on file the question asks for the policy itself; Ask's own Add flow is the way to supply it (home-record owner only).
             ...(canAddPolicy && read.isCurrent && question.plainLanguageQuestion === ADD_POLICY_TERM_QUESTION ? { actions: [addPolicyAction()] }
-              : canAddPolicy && worded?.answerable && policyId ? { actions: [{ ...addPolicyAction(), id: INSURANCE_POLICY_ACTION_IDS.EDIT, label: 'Add the answer', message: INSURANCE_POLICY_MESSAGES.EDIT, style: 'SECONDARY' as const, entityType: INSURANCE_POLICY_ENTITY_TYPE, entityId: policyId }] } : {}),
+              : canAddPolicy && worded?.answerable && policyId ? { actions: [{ ...addPolicyAction(), id: INSURANCE_POLICY_ACTION_IDS.EDIT, label: 'Add the answer', message: INSURANCE_POLICY_MESSAGES.EDIT, ...(question.questionKey ? { actionId: question.questionKey } : {}), style: 'SECONDARY' as const, entityType: INSURANCE_POLICY_ENTITY_TYPE, entityId: policyId }] } : {}),
           };
         }),
       }],
@@ -151,6 +151,17 @@ const ANALYSIS_STATE_LABELS: Record<string, string> = {
   PLAN_COST_EXCEEDS_MODELED_EXPOSURE: 'The plan costs more than the modeled repairs', INSUFFICIENT_DATA: 'Not enough recorded to compare',
 };
 type AnalysisRead = { exists: false } | { exists: true; analysis: { id: string; status: string; computedAt: string; confidence: string; scenarioState: string; summary?: string; insuranceReviewState: string; nextSteps?: Array<{ title: string; detail?: string; action?: { targetTool?: string } }> } };
+
+/** A saved comparison keeps the words of the day it ran, so the older ones are put plainly here. */
+function plainStep(step: { title: string; detail?: string }): { title: string; description: string | null } {
+  const gaps = /^(\d+) high-value item\(s\)/.exec(step.detail ?? '');
+  if (gaps) return { title: 'Check what protects your valuable items', description: gaps[1] === '1' ? '1 valuable item has no warranty or insurance recorded.' : `${gaps[1]} valuable items have no warranty or insurance recorded.` };
+  if (/^Review optional protection add-ons/.test(step.title)) return { title: 'Ask about optional cover when you renew', description: 'Your insurance or warranty company can say what each extra costs.' };
+  if (/^Review deductible vs/.test(step.title)) return { title: 'Check that you could pay your deductible', description: 'It is large compared with your savings on record. A lower one costs more each year.' };
+  if (/^Re-evaluate warranty spend/.test(step.title)) return { title: 'Check whether each warranty is worth its cost', description: 'The repairs expected cost less than the warranties do each year.' };
+  if (/^Add your primary homeowner policy/.test(step.title)) return { title: 'Add your homeowners policy', description: 'Its premium and deductible make this comparison more accurate.' };
+  return { title: step.title, description: step.detail ?? null };
+}
 
 /** Pure: the latest saved whole-home analysis beside the review (Desktop's Coverage Intelligence page), with the on-demand run for a contributor or owner. Text only; no link. */
 export function coverageAnalysisBlocks(read: AnalysisRead | null, canRun: boolean, propertyId: string, canAddPolicy = false): AskPresentationBlock[] {
@@ -169,14 +180,14 @@ export function coverageAnalysisBlocks(read: AnalysisRead | null, canRun: boolea
   const earlier = Date.now() - new Date(a.computedAt).getTime() > 30 * 86_400_000;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'coverage-analysis-summary', title: `${earlier ? 'Earlier cost comparison' : 'Coverage analysis'}${computed ? ` · ${computed}` : ''}`,
-    body: [a.summary, `${ANALYSIS_STATE_LABELS[a.scenarioState] ?? 'Not enough recorded to compare'}. Confidence: ${String(a.confidence).toLowerCase()}. It is an estimate from what is recorded, not advice.`].filter(Boolean).join(' '),
+    body: `${ANALYSIS_STATE_LABELS[a.scenarioState] ?? 'Not enough recorded to compare'}. Confidence: ${String(a.confidence).toLowerCase()}. It is an estimate from what is recorded, not advice.`,
     tone: stale ? 'CAUTION' : 'DEFAULT', actions: run,
   }];
   if (stale) blocks.push({ type: 'LIMITATION', id: 'coverage-analysis-stale', severity: 'CAUTION', title: 'Your records have changed since this ran', body: 'Run a new analysis to include what changed.' });
   const steps = (a.nextSteps ?? []).slice(0, 4);
   if (steps.length) {
     blocks.push({ type: 'GROUPED_LIST', filters: [], id: 'coverage-analysis-next-steps', title: 'What the analysis suggests', description: null,
-      sections: [{ id: 'coverage-analysis-steps', title: 'Next steps', count: steps.length, items: steps.map((step, index) => ({ id: `coverage-analysis-step-${index}`, title: step.title, description: step.detail ?? null, meta: [], status: null, href: null,
+      sections: [{ id: 'coverage-analysis-steps', title: 'Next steps', count: steps.length, items: steps.map((step, index) => ({ id: `coverage-analysis-step-${index}`, ...plainStep(step), meta: [], status: null, href: null,
         // The service points this step at the Insurance page; Ask offers its own Add flow instead (owner of the home record only, as the add refuses anyone else).
         ...(canAddPolicy && step.action?.targetTool === 'insurance' ? { actions: [addPolicyAction()] } : {}) })) }], actions: [] });
   }

@@ -1,3 +1,4 @@
+import { askedText } from './plainWords';
 import { useUploadHome } from './UploadHome';
 import { PhotoPlan } from './PhotoPlan';
 import { useEffect, useRef, useState } from 'react';
@@ -127,8 +128,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
       keyboardShouldPersistTaps="handled"
       renderItem={({ item: turn }) => (
         <View style={styles.turn}>
-          <View accessible accessibilityLabel={'You asked: ' + turn.question} style={[styles.question, { backgroundColor: theme.tint }]}>
-            <Text style={[styles.body, { color: theme.onTint }]}>{turn.question}</Text>
+          <View accessible accessibilityLabel={'You asked: ' + askedText(turn.question)} style={[styles.question, { backgroundColor: theme.tint }]}>
+            <Text style={[styles.body, { color: theme.onTint }]}>{askedText(turn.question)}</Text>
           </View>
           {turn.state === 'sending' ? (
             <Thinking />

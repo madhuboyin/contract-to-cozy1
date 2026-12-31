@@ -34,8 +34,8 @@ export const IN_VIEW: Record<string, string[]> = {
   MATERIAL_SPEC_INPUTS: ['roomId', 'manufacturer', 'productName', 'colorCode', 'finish', 'surface'],
   /** When it is due says as much about a repeating task as how often. */
   MAINTENANCE_TASK_INPUTS: ['nextDueDate'],
-  /** A percentage deductible is a share of this, and a comparison needs it most. */
-  INSURANCE_POLICY_INPUTS: ['dwellingLimit'],
+  /** A percentage deductible is a share of the first, and a coverage review asks for both. */
+  INSURANCE_POLICY_INPUTS: ['dwellingLimit', 'liabilityLimit'],
   CAPTURE_EVENT_ADD: ['summary', 'amount', 'providerName', 'inventoryItemId', 'roomId', 'visibility'],
 };
 

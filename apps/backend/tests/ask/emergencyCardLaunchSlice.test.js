@@ -70,7 +70,7 @@ test('a contributor is offered starting a claim in Ask, a viewer is offered noth
     const result = { ...raw, parameters: { ...raw.parameters, audiencePresentation: { householdRole: role } } };
     const summary = result.blocks.find((block) => block.id === 'incident-claim-summary');
     assert.deepEqual(summary.actions.map((action) => [action.id, action.label, action.interactionType, action.operationId, action.href]), [
-      ['claim-file-start', 'Start a claim', 'START_WORKFLOW', 'CLAIM_FILE', undefined],
+      ['claim-file-start', 'Record a claim', 'START_WORKFLOW', 'CLAIM_FILE', undefined],
     ], role);
     const list = result.blocks.find((block) => block.id === 'incident-claim-list');
     assert.deepEqual(list.actions.map((action) => action.id), ['claim-file-start'], role);

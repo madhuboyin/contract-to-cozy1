@@ -393,6 +393,8 @@ export function needsSensitiveConsent(request: CaptureRequest): boolean {
 
 export function saveLabelOf(request: CaptureRequest): string {
   if (request.captureKey === 'REFINANCE_SCENARIO_INPUTS') return 'Run this scenario';
+  // The form itself comes next, not the review.
+  if (request.captureKey === 'CAPTURE_WARRANTY_TARGET') return 'Continue';
   if (request.captureKey === 'REPAIR_REPLACE_WHAT_IF_INPUTS') return 'See the difference';
   return request.classification === 'WORKFLOW_INPUT' ? 'Continue to review' : 'Save and update answer';
 }
@@ -411,6 +413,7 @@ export function narrowed(schema: FieldSchema, values: Values): { all: Option[]; 
 /** Which step of how many a longer form is, when it is known that a review follows it. */
 export function stepOf(form: CaptureForm): { at: number; of: number } | null {
   const { request } = form;
+  if (request.captureKey === 'CAPTURE_WARRANTY_TARGET') return { at: 1, of: 3 };
   if (form.kind === 'editor') {
     const label = form.editor.saveLabel ?? 'Continue to review';
     // A material's type is asked before the rest of it.

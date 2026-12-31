@@ -403,7 +403,7 @@ export function warrantyTargetCaptureRequest(contextVersion: string, items: Read
   const repeated = (name: string) => items.filter((item) => item.name.trim().toLowerCase() === name.trim().toLowerCase()).length > 1;
   return {
     requirementId: 'capture-warranty-target', captureKey: WARRANTY_TARGET_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: 'Add a warranty', question: 'What does it cover?', helpText: 'If it covers something that isn’t listed, add that item to your home first.',
+    title: 'What does the warranty cover?', question: 'What does it cover?', helpText: 'If it covers something that isn’t listed, add that item to your home first.',
     inputSchema: { type: 'GROUP', fields: [{ key: 'target', label: 'What it covers', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [
       { label: 'My whole home (a home warranty plan)', value: WARRANTY_WHOLE_HOME },
       ...items.map((item) => ({ label: repeated(item.name) && item.room?.name ? `${item.name} (${item.room.name})` : item.name, value: item.id })),

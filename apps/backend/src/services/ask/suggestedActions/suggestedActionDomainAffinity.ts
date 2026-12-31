@@ -103,6 +103,53 @@ export const PROFILE_AREA_DOMAINS: Readonly<Partial<Record<ProfileArea, readonly
   SAFETY: Object.freeze<SuggestedActionDomain[]>(['SAFETY', 'SEASONAL']),
 });
 
+/** Answers about the whole home, or that lead nowhere by themselves: anything the home could do next belongs under them. */
+const GENERAL_OPERATIONS: ReadonlySet<string> = new Set<AskOperationId>(['HOME_ACTIONS', 'HOME_BRIEFING_VIEW', 'CAPABILITY_DISCOVERY', 'OUT_OF_SCOPE_BOUNDARY']);
+/** General home reading: one leads on to another. */
+const GENERAL_READING: ReadonlySet<string> = new Set<AskOperationId>(['HOME_BASICS_GUIDE', 'HIRING_GUIDE', 'GROUNDED_GUIDANCE']);
+const JOURNEY_OPERATIONS: ReadonlySet<string> = new Set<AskOperationId>(['GUIDANCE_JOURNEYS_LIST', 'GUIDANCE_JOURNEY_CONTINUE', 'GUIDANCE_JOURNEY_CREATE', 'GUIDANCE_STEP_SKIP', 'GUIDANCE_STEP_ACKNOWLEDGE', 'GUIDANCE_STEP_DECLARE', 'GUIDANCE_JOURNEY_DISMISS']);
+
+/** What each curated starter is about. A starter under an answer about something else is filler, so it is not offered there (owner decision 2026-12-31). */
+const STARTER_TOPICS: Readonly<Record<string, readonly SuggestedActionDomain[]>> = Object.freeze({
+  REVIEW_THIS_SEASON: ['SEASONAL', 'MAINTENANCE'],
+  PREPARE_NEXT_SEASON: ['SEASONAL', 'MAINTENANCE'],
+  REVIEW_SAFETY_BASICS: ['SAFETY'],
+  REVIEW_MONTHLY_ROUTINE: ['MAINTENANCE', 'SEASONAL'],
+  REVIEW_HIRING_CHECKLIST: ['MAINTENANCE', 'INSPECTION'],
+  REVIEW_HOME_SUMMARY: ['HOME_RECORD'],
+  REVIEW_COMPLETENESS: ['HOME_RECORD'],
+});
+
+/** The home record's own summary covers the whole home, so every starter belongs under it; a guide or a plan still needs its subject. */
+const WHOLE_HOME_RECORD = 'PROPERTY_SUMMARY';
+/** Answers with no topic of their own above, whose subject the starters still share. */
+const STARTER_ONLY_TOPIC: Readonly<Partial<Record<AskOperationId, SuggestedActionDomain>>> = Object.freeze({
+  HOME_HABITS: 'MAINTENANCE', HOME_HABIT_UPDATE: 'MAINTENANCE', HOME_HABITS_GENERATE: 'MAINTENANCE', HOA_COMPLIANCE_STATUS: 'HOME_RECORD',
+});
+
+/** Whether a curated starter is about what the current answer is about, by the answer's main topic only. With no current operation there is nothing to be off topic from. */
+export function starterFits(currentOperationId: string | null | undefined, outcomeKey: string): boolean {
+  if (!currentOperationId || currentOperationId === WHOLE_HOME_RECORD || GENERAL_OPERATIONS.has(currentOperationId) || GENERAL_READING.has(currentOperationId)) return true;
+  const base = BASE_OPERATION_DOMAIN[currentOperationId as AskOperationId] ?? STARTER_ONLY_TOPIC[currentOperationId as AskOperationId];
+  return Boolean(base && STARTER_TOPICS[outcomeKey]?.includes(base));
+}
+
+/** A guide's own subject, in the same topics as the answers. */
+const JOURNEY_TOPICS: Readonly<Record<string, readonly SuggestedActionDomain[]>> = Object.freeze({
+  SAFETY: ['SAFETY'], MAINTENANCE: ['MAINTENANCE', 'INSPECTION'], INSURANCE: ['COVERAGE'], CLAIMS: ['COVERAGE'], FINANCIAL: ['FINANCE'],
+  ASSET_LIFECYCLE: ['MAINTENANCE'], WEATHER: ['SAFETY', 'SEASONAL'], COMPLIANCE: ['SAFETY'], ENERGY: ['MAINTENANCE', 'FINANCE'],
+});
+
+/** Whether unfinished work is about what the current answer is about: a guide by its subject, anything else by the operation that continues it. */
+export function planFits(currentOperationId: string | null | undefined, plan: { operationId: string; issueDomain?: string | null }): boolean {
+  if (!currentOperationId || GENERAL_OPERATIONS.has(currentOperationId)) return true;
+  const journey = plan.operationId === 'GUIDANCE_JOURNEY_CONTINUE';
+  if (journey && JOURNEY_OPERATIONS.has(currentOperationId)) return true;
+  const topics = journey ? JOURNEY_TOPICS[plan.issueDomain ?? ''] : OPERATION_DOMAINS[plan.operationId as AskOperationId];
+  const current = OPERATION_DOMAINS[currentOperationId as AskOperationId];
+  return Boolean(topics && current?.some((domain) => topics.includes(domain)));
+}
+
 /**
  * 1 when any of the trusted current operation's domains overlaps the candidate's, else 0. A profile-area capture matches through its area's
  * domains; any other candidate (home opportunity, curated starter) matches through its destination operation's own domain.

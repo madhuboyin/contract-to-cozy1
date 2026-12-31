@@ -220,7 +220,7 @@ test('the coverage answer shows the latest saved analysis as text with the run a
     nextSteps: [{ title: 'Confirm your deductible', detail: 'It changes the result.' }] } };
   const own = coverageAnalysisBlocks(read, true, 'p1');
   assert.match(own[0].title, /(?:Coverage analysis|Earlier cost comparison) · /);
-  assert.match(own[0].body, /roughly breaks even.*close.*Confidence: medium.*not advice/);
+  assert.match(own[0].body, /close.*Confidence: medium.*not advice/);
   assert.equal(own[0].actions[0].label, 'Run a new analysis');
   assert.equal(own[0].actions[0].entityId, 'p1');
   assert.equal(own[1].id, 'coverage-analysis-stale');

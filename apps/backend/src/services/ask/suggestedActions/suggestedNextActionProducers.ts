@@ -16,6 +16,7 @@ import { loadActionableProfileState } from './actionableCompletenessLoader';
 import { SKILL_HANDOFF_PRODUCER_ID, skillHandoffCandidates } from './skillHandoffCandidates';
 import { URGENT_WORK_PRODUCER_ID, loadUrgentHomeActionState, urgentWorkCandidates } from './urgentWorkCandidates';
 import { HOME_OPPORTUNITY_PRODUCER_ID, homeOpportunityCandidates, loadHomeOpportunityState } from './homeOpportunityCandidates';
+import { starterFits } from './suggestedActionDomainAffinity';
 import { ACTIVE_PLAN_PRODUCER_ID, activePlanCandidates, loadActivePlanState } from './activePlanCandidates';
 import { CAPABILITY_RECOMMENDATION_PRODUCER_ID, capabilityRecommendationCandidates } from './capabilityRecommendationCandidates';
 import {
@@ -100,10 +101,11 @@ export const operationSpecificContinuationProducer: SuggestedNextActionProducer 
  * budget and are never dropped for it). Each nominates only for a property-scoped
  * turn and reads nothing: the candidates are static, and the shared finalizer's eligibility, lifecycle and policy decide visibility.
  */
-const starterProducer = (id: string, nominate: (propertyId: string) => readonly unknown[]): SuggestedNextActionProducer => ({
+const starterProducer = (id: string, nominate: (propertyId: string) => ReadonlyArray<{ outcomeKey: string }>): SuggestedNextActionProducer => ({
   // Static and synchronous: these preserve exact-four when optional enrichment has consumed the budget without adding latency.
   id, source: 'CAPABILITY_RECOMMENDATION', essential: true,
-  nominate: ({ propertyId }) => (propertyId ? nominate(propertyId) : []),
+  // Only where it is about the same thing as the answer: a row of fewer than four is better than one with fillers.
+  nominate: ({ propertyId, sourceOperationId }) => (propertyId ? nominate(propertyId).filter((starter) => starterFits(sourceOperationId, starter.outcomeKey)) : []),
 });
 export const starterProducers: readonly SuggestedNextActionProducer[] = [
   starterProducer(STARTER_PROPERTY_SUMMARY_PRODUCER_ID, propertySummaryStarters),
@@ -148,8 +150,8 @@ export const activePlanProducer: SuggestedNextActionProducer = {
   id: ACTIVE_PLAN_PRODUCER_ID,
   source: 'ACTIVE_GOAL',
   essential: false,
-  nominate: ({ propertyId, loadActivePlanState: loadState }) => propertyId
-    ? activePlanCandidates({ propertyId }, loadState)
+  nominate: ({ propertyId, sourceOperationId, loadActivePlanState: loadState }) => propertyId
+    ? activePlanCandidates({ propertyId, sourceOperationId }, loadState)
     : [],
 };
 

@@ -66,6 +66,17 @@ export function changeBadge(block: ChangeSummary): { label: string; tone: 'CRITI
   return { label: dueStatus ?? block.materiality.toLowerCase(), tone };
 }
 
+/** What a row still has to say under its heading: not the day again, not "overdue" twice, and no mark on a change that is neither urgent nor important. */
+export function changeSays(block: ChangeSummary, under: string): { badge: boolean; summary: boolean; date: boolean } {
+  const due = changeBadge(block).label;
+  const status = block.dateLabel === 'Due' && /^(?:Overdue|Due today|Due soon)$/.test(due);
+  return {
+    badge: status || block.materiality === 'URGENT' || block.materiality === 'IMPORTANT',
+    summary: !(status && block.summary.trim().toLowerCase().replace(/\.$/, '') === `this task is ${due.toLowerCase()}`),
+    date: changeDateHeading(block) !== under,
+  };
+}
+
 export type ChangeFilter = 'all' | 'urgent' | 'important' | 'due';
 /** What each filter shows. A task reaching its date is due, not urgent news, so it is counted only as a task. */
 const inFilter = (filter: ChangeFilter, b: ChangeSummary) => filter === 'all' || (b.dateLabel === 'Due' ? filter === 'due' : filter === b.materiality.toLowerCase());

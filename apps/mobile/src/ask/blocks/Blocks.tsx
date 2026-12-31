@@ -9,6 +9,7 @@ import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents'
 import { useOpenConsidered, useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
 import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney, centred, rowProgress } from '../journeys';
+import { journeyWords } from '../plainWords';
 import { noTownFeed, openTownSites } from '../townSite';
 import { api } from '../../services';
 import { FlatContext } from '../../ui/flat';
@@ -273,8 +274,8 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
         </View>
       ))}
       <OpenConsidered said={block.body} />
+      {block.id === 'community-summary' && noTownFeed(full) ? <Btn theme={theme} wide kind={block.actions.some(a => a.style === 'PRIMARY') ? 'secondary' : 'primary'} label="Find my town’s website" hint="Opens USA.gov, the federal list of local government sites" onPress={openTownSites} /> : null}
       <Actions actions={block.actions} raised={panel} {...props} />
-      {block.id === 'community-summary' && noTownFeed(full) ? <Btn theme={theme} label="Find my town’s website" hint="Opens USA.gov, the federal list of local government sites" onPress={openTownSites} /> : null}
     </View>
   );
 }
@@ -775,6 +776,19 @@ function useActiveInView() {
   return [strip, show] as const;
 }
 
+/** A strip whose chosen filter is brought to the middle, so it is never left cut off at the edge. */
+export function useChosenInView() {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const width = useRef(0);
+  const places = useRef<Record<string, { x: number; width: number }>>({});
+  return {
+    ref,
+    onLayout: (e: LayoutChangeEvent) => { width.current = e.nativeEvent.layout.width; },
+    place: (id: string) => (e: LayoutChangeEvent) => { places.current[id] = e.nativeEvent.layout; },
+    show: (id: string) => { const at = places.current[id]; if (at && width.current) ref.current?.scrollTo({ x: centred(at, width.current), animated: true }); },
+  };
+}
+
 /** The filter in use, counting one just chosen; only one lights up in the group it belongs to. */
 const chosen = (filter: { id: string; message: string; active: boolean }, all: Array<{ id: string; message: string }>, refining?: string) => {
   if (!refining) return filter.active;
@@ -786,10 +800,10 @@ const chosen = (filter: { id: string; message: string; active: boolean }, all: A
 };
 
 /** A filter answered from what is already on the screen. */
-export function FilterChip({ label, count, on, press }: { label: string; count: number; on: boolean; press(): void }) {
+export function FilterChip({ label, count, on, press, place }: { label: string; count: number; on: boolean; press(): void; place?: (e: LayoutChangeEvent) => void }) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${count}`} accessibilityState={{ selected: on }} onPress={() => { haptics.choose(); press(); }}
+    <Pressable onLayout={place} accessibilityRole="button" accessibilityLabel={`${label}, ${count}`} accessibilityState={{ selected: on }} onPress={() => { haptics.choose(); press(); }}
       style={[styles.filter, styles.inline, { backgroundColor: on ? theme.brand : theme.subtle }]}>
       <Text style={[styles.filterText, { color: on ? theme.brandText : theme.text }]}>{label}</Text>
       <Text style={[styles.filterText, styles.count, { color: on ? theme.brandText : theme.muted }]}>{count}</Text>
@@ -811,6 +825,7 @@ const fileText = (name: string) => `${name} ${name.replace(/[_.-]+/g, ' ')}`;
 
 function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
   const [strip, show] = useActiveInView();
+  const groupStrip = useChosenInView();
   const theme = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const documents = DOCUMENT_LIST_BLOCK_IDS.has(block.id) && Boolean(props.propertyId);
@@ -881,9 +896,9 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
         </ScrollView>
       ) : null}
       {groups.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
+        <ScrollView ref={groupStrip.ref} onLayout={groupStrip.onLayout} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {[{ id: null, title: 'All', count: groups.reduce((n, s) => n + s.count, 0) }, ...groups].map(s => (
-            <FilterChip key={s.id ?? 'all'} label={s.title} count={s.count} on={s.id === group} press={() => setGroup(s.id)} />
+            <FilterChip key={s.id ?? 'all'} label={s.title} count={s.count} on={s.id === group} press={() => { setGroup(s.id); groupStrip.show(s.id ?? 'all'); }} place={groupStrip.place(s.id ?? 'all')} />
           ))}
         </ScrollView>
       ) : null}
@@ -1615,7 +1630,7 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
     <Card theme={theme}>
       <View style={styles.journeyHead}>
         <View style={styles.fillRow}>
-          {block.eyebrow.length ? <Text style={[styles.small, styles.bold, { color: theme.brand }]}>{block.eyebrow.join(' · ')}</Text> : null}
+          {block.eyebrow.length ? <Text style={[styles.small, styles.bold, { color: theme.brand }]}>{journeyWords(block.eyebrow.join(' · '))}</Text> : null}
           <Heading theme={theme}>{block.title}</Heading>
         </View>
         {quiet.length ? (
@@ -1634,7 +1649,7 @@ export function GuidanceJourneyWorkspace({ block, ...props }: { block: Block<'TA
       {more && quiet.length ? (
         <View style={styles.actions}>
           {quiet.map(action => (
-            <ActionButton key={action.id} label={action.label} support={actionSupport(action, context)} busy={props.busy}
+            <ActionButton key={action.id} label={journeyWords(action.label)} support={actionSupport(action, context)} busy={props.busy}
               onAsk={request => { setMore(false); props.onAsk(request); }} />
           ))}
         </View>

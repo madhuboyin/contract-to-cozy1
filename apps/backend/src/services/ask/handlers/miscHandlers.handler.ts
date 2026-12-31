@@ -841,11 +841,14 @@ export function recentChangesTitle(materialities: ReadonlyArray<string | undefin
   const total = materialities.length;
   const tasks = `${due} task${due === 1 ? '' : 's'} due`;
   if (due && !total) return tasks;
-  const important = materialities.filter((value) => value === 'IMPORTANT' || value === 'URGENT').length;
+  const urgent = materialities.filter((value) => value === 'URGENT').length;
+  const important = materialities.filter((value) => value === 'IMPORTANT').length;
+  // Counted the way the filters under it are.
+  const marked = [urgent ? `${urgent} urgent` : null, important ? `${important} important` : null].filter(Boolean).join(' and ');
   const noun = total === 1 ? 'change' : 'changes';
-  if (due) return `${total} recent ${noun}${important ? `, ${important} marked important,` : ''} and ${tasks}`;
-  if (important === total) return `${total} important ${noun} from the last 30 days`;
-  return `${total} recent ${noun} from the last 30 days${important ? `, ${important} marked important` : ''}`;
+  if (due) return `${total} recent ${noun}${marked ? ` (${marked})` : ''} and ${tasks}`;
+  if (total && important === total) return `${total} important ${noun} from the last 30 days`;
+  return `${total} recent ${noun} from the last 30 days${marked ? `, ${marked}` : ''}`;
 }
 
 function emergencyResult(message?: string): AskOperationResult {

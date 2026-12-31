@@ -7,13 +7,14 @@ import {
   DEFAULT_CANDIDATE_SIGNALS, DEFAULT_CANDIDATE_TRAITS, SuggestedNextActionCandidateSchema,
   type SuggestedNextActionCandidate,
 } from './suggestedNextActionCandidate';
+import { planFits } from './suggestedActionDomainAffinity';
 
 export const ACTIVE_PLAN_PRODUCER_ID = 'active-plan.decision-thread';
 
 export interface ActivePlanState {
   sellHoldRentActive: boolean;
   hvacThreads: Array<{ id: string; contextVersion: string }>;
-  guidanceJourneys: Array<{ id: string; contextVersion: string; /** What it is about, as the journeys list names it. */ title?: string | null }>;
+  guidanceJourneys: Array<{ id: string; contextVersion: string; /** What it is about, as the journeys list names it. */ title?: string | null; issueDomain?: string | null }>;
 }
 
 function journeyTitle(journey: { journeyTypeKey?: string | null; issueType?: string | null; inventoryItem?: { name?: string | null; assetType?: string | null; category?: string | null } | null }): string | null {
@@ -27,7 +28,7 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 /** One suggestion per name: two rows that read the same can't be told apart, so only the most recent is offered. */
 function namedJourneys(journeys: ActivePlanState['guidanceJourneys']) {
   const seen = new Set<string>();
-  return journeys.map((journey) => ({ ...journey, label: journey.title ? clip(`Continue: ${journey.title}`, 80) : 'Continue an active guided journey' }))
+  return journeys.map((journey) => ({ ...journey, label: journey.title ? clip(`Continue: ${journey.title}`, 80) : 'Continue an active guide' }))
     .filter((journey) => !seen.has(journey.label) && seen.add(journey.label));
 }
 
@@ -43,17 +44,19 @@ export async function loadActivePlanState(input: { propertyId: string }): Promis
   return {
     sellHoldRentActive: selection.kind === 'UNIQUE',
     hvacThreads: threads.filter((thread) => thread.decisionDefinitionId === 'HVAC_REPAIR_REPLACE').map((thread) => ({ id: thread.id, contextVersion: thread.updatedAt.toISOString() })),
-    guidanceJourneys: journeys.filter((journey: any) => !waiting(journey)).slice(0, 10).map((journey: any) => ({ id: journey.id, contextVersion: journey.updatedAt.toISOString(), title: journeyTitle(journey) })),
+    guidanceJourneys: journeys.filter((journey: any) => !waiting(journey)).slice(0, 10).map((journey: any) => ({ id: journey.id, contextVersion: journey.updatedAt.toISOString(), title: journeyTitle(journey), issueDomain: journey.issueDomain ?? null })),
   };
 }
 
 export async function activePlanCandidates(
-  input: { propertyId: string },
+  input: { propertyId: string; sourceOperationId?: string | null },
   loadState: typeof loadActivePlanState = loadActivePlanState,
 ): Promise<SuggestedNextActionCandidate[]> {
   const state = await loadState(input);
   const candidates: unknown[] = [];
-  if (state.sellHoldRentActive) candidates.push({
+  // Unfinished work is offered where it belongs: under an answer about the same thing, or one about the whole home.
+  const fits = (operationId: string, issueDomain?: string | null) => planFits(input.sourceOperationId, { operationId, issueDomain });
+  if (state.sellHoldRentActive && fits('SELL_HOLD_RENT_ANALYSIS')) candidates.push({
     source: 'ACTIVE_GOAL', sourceOperationId: null,
     label: 'Continue your sell, hold, or rent plan', message: 'Show the latest on my sell, hold, or rent plan.',
     operationId: 'SELL_HOLD_RENT_ANALYSIS', interactionType: 'CONVERSATION_CONTINUE', outcomeKey: 'CONTINUE_SELL_HOLD_RENT_PLAN',
@@ -62,14 +65,14 @@ export async function activePlanCandidates(
     signals: { ...DEFAULT_CANDIDATE_SIGNALS, activeGoalMatch: true, materiality: 2, sourceConfidence: 1 },
     traits: { ...DEFAULT_CANDIDATE_TRAITS },
   });
-  for (const thread of state.hvacThreads ?? []) candidates.push({
+  for (const thread of fits('HVAC_DECISION_CONTINUE') ? state.hvacThreads ?? [] : []) candidates.push({
     source: 'ACTIVE_GOAL', sourceOperationId: null, label: 'Continue an active HVAC decision', message: 'Continue this HVAC decision.',
     operationId: 'HVAC_DECISION_CONTINUE', interactionType: 'CONVERSATION_CONTINUE', outcomeKey: 'CONTINUE_ACTIVE_HVAC_DECISION',
     entityContext: { propertyId: input.propertyId, entityType: 'DECISION_THREAD', entityId: thread.id, contextVersion: thread.contextVersion },
     tier: 'CONTINUE', slotClass: 'CONTINUE_WORK', requiredFacts: [], reasonCodes: ['ACTIVE_DECISION_THREAD'],
     signals: { ...DEFAULT_CANDIDATE_SIGNALS, exactEntityMatch: true, activeGoalMatch: true, materiality: 2, sourceConfidence: 1 }, traits: { ...DEFAULT_CANDIDATE_TRAITS },
   });
-  for (const journey of namedJourneys(state.guidanceJourneys ?? [])) candidates.push({
+  for (const journey of namedJourneys((state.guidanceJourneys ?? []).filter((row) => fits('GUIDANCE_JOURNEY_CONTINUE', row.issueDomain)))) candidates.push({
     source: 'ACTIVE_GOAL', sourceOperationId: null, label: journey.label, message: 'Continue this guided journey.',
     operationId: 'GUIDANCE_JOURNEY_CONTINUE', interactionType: 'CONVERSATION_CONTINUE', outcomeKey: 'CONTINUE_ACTIVE_GUIDANCE_JOURNEY',
     entityContext: { propertyId: input.propertyId, entityType: 'GUIDANCE_JOURNEY', entityId: journey.id, contextVersion: journey.contextVersion },
