@@ -6,6 +6,7 @@ import type {
   AskExecutionResponse, AskIntakeView, AskNotificationOpenResult, AskRecentSessionPage, ConciergeHomeView, MobileOperationStatus,
 } from '../ask/contracts';
 import type { AskRequest, LaunchContext } from '../ask/decode';
+import type { TimelineItem } from '../ask/timeline';
 
 /** The Ask execution actions that run through the Phase 0A recovery ledger (`recoverAsk('execution')`). */
 export interface AskTargetSelection {
@@ -230,6 +231,12 @@ export function createEndpoints(http: Http) {
       confirmEvent: async (propertyId: string, eventId: string) => {
         await http.request(`/api/properties/${enc(propertyId)}/home-events/${enc(eventId)}/confirmation`, { method: 'POST', body: { status: 'HOMEOWNER_CONFIRMED', reason: 'Confirmed by homeowner in Ask Cozy timeline review.' } });
       },
+      /** What the timeline's events say now, for an answer given earlier. */
+      timelineNow: async (propertyId: string, years: { from: string; to: string } | null, signal?: AbortSignal) =>
+        (await get<{ items: TimelineItem[] }>(`/api/ask/properties/${enc(propertyId)}/home-timeline${years ? `?fromYear=${enc(years.from)}&toYear=${enc(years.to)}` : ''}`, signal)).items,
+      /** Keeps a file for a timeline event (web uploadAskEvidence). It is attached to nothing until its review is confirmed. */
+      uploadEventFile: async (propertyId: string, form: UploadForm) =>
+        (await http.request<{ document: { id: string } }>(`/api/documents/property/${enc(propertyId)}/evidence-upload`, { method: 'POST', form })).data.document.id,
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
       repairWhatIf: async (propertyId: string, itemId: string, answer: Record<string, unknown>, signal: AbortSignal) =>

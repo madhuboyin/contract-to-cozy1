@@ -23,6 +23,9 @@ import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../R
 import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter } from '../instantFilters';
 import type { ItemCardAsk, OpenTaskStatus } from '../../api/endpoints';
 import { useUploadHome } from '../UploadHome';
+import { useQuery } from '@tanstack/react-query';
+import { EVENT_FILE_MESSAGE, EventFile } from '../EventFile';
+import { asOfNow, kindsOf, narrowed as narrowedEvents, TIMELINE_FIND_FROM, TIMELINE_SHOWN, yearsOf, type TimelineItem } from '../timeline';
 import { morningOf, offersCommand, reminderAt, reminderChoices, reminderWords, runHomeActionCommand, type CommandOutcome, type HomeActionCommand } from '../homeActionCommand';
 import { Icon, IconTile, iconFor, iconTint, type IconName } from '../../ui/Icon';
 import { RoomArt } from '../../ui/RoomArt';
@@ -1365,13 +1368,12 @@ export function formatRecordedDate(date: string, precision?: string | null): str
   return new Intl.DateTimeFormat('en-US', { ...(PRECISION[precision ?? 'DAY'] ?? PRECISION.DAY), timeZone: 'UTC' }).format(time);
 }
 
-type TimelineItem = Block<'TIMELINE'>['items'][number];
 const CONFIRMED = 'Confirmed by you';
 /** Somebody has already said it is right, or a document has. */
 const isSettled = (status?: string | null) => /^(?:homeowner confirmed|evidence verified|confirmed by you)$/i.test(status ?? '');
 
 /** One event. With its record here, pressing it opens what is known about it and what can be done; without, its actions are under it. */
-function TimelineRow({ item, ...props }: { item: TimelineItem } & BlockProps) {
+function TimelineRow({ item, onOpen, ...props }: { item: TimelineItem; /** Reads again what is recorded. */ onOpen?(): void } & BlockProps) {
   const theme = useTheme();
   const sheet = useSheet();
   const home = useUploadHome();
@@ -1391,7 +1393,7 @@ function TimelineRow({ item, ...props }: { item: TimelineItem } & BlockProps) {
   const asks = !!detail?.canReviewVerification && !!home && !isSettled(item.status);
   const send = async () => {
     setConfirm('busy');
-    try { await api.ask.confirmEvent(home!, item.id); haptics.done(); setConfirm('done'); } catch { setConfirm('failed'); }
+    try { await api.ask.confirmEvent(home!, item.id); haptics.done(); setConfirm('done'); onOpen?.(); } catch { setConfirm('failed'); }
   };
   const shown = (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
@@ -1399,7 +1401,7 @@ function TimelineRow({ item, ...props }: { item: TimelineItem } & BlockProps) {
     <View style={[styles.timelineItem, { borderColor: theme.border }]}>
       <View style={[styles.timelineDot, { backgroundColor: theme.brand, borderColor: theme.surface }]} />
       {detail ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Shows what is recorded" onPress={sheet.open} style={({ pressed }) => [styles.eventRow, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Shows what is recorded" onPress={() => { onOpen?.(); sheet.open(); }} style={({ pressed }) => [styles.eventRow, pressed && styles.pressed]}>
           <View style={styles.grow}>{words}</View>
           <Icon name="next" size={18} color={theme.muted} />
         </Pressable>
@@ -1430,6 +1432,10 @@ function TimelineRow({ item, ...props }: { item: TimelineItem } & BlockProps) {
               <ActionButton key={action.id} label={action.label} support={itemActionSupport(action, { id: item.id, entityType: item.entityType }, context)}
                 busy={props.busy} onAsk={props.onAsk} before={run => sheet.close(run)} />
             ))}
+            {detail.canAttachEvidence && home ? (
+              <EventFile propertyId={home} theme={theme} disabled={!!props.busy || props.pendingUnsupported}
+                onUploaded={documentId => sheet.close(() => props.onAsk({ message: EVENT_FILE_MESSAGE, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'CAPTURE_EVIDENCE_CONFIRM', entityType: 'HOME_EVENT', entityId: item.id, documentId } }))} />
+            ) : null}
           </View>
         </Sheet>
       ) : <ItemActions actions={item.actions} item={{ id: item.id, entityType: item.entityType }} {...props} />}
@@ -1438,12 +1444,64 @@ function TimelineRow({ item, ...props }: { item: TimelineItem } & BlockProps) {
 }
 
 export function TimelineBlock({ block, ...props }: { block: Block<'TIMELINE'> } & BlockProps) {
+  const home = useUploadHome();
+  return block.id === 'home-timeline-events' && home ? <HomeTimelineNow block={block} home={home} {...props} /> : <TimelineCard block={block} {...props} />;
+}
+
+/** The home's own history is read again when it is shown or opened: an answer kept from before says what is recorded now. If that fails it stays as it was. */
+function HomeTimelineNow({ block, home, ...props }: { block: Block<'TIMELINE'>; home: string } & BlockProps) {
+  const years = yearsOf(block.items);
+  const span = years.length ? { from: years[years.length - 1], to: years[0] } : null;
+  const { data, refetch } = useQuery({ queryKey: ['home-timeline', home, span?.from, span?.to], queryFn: ({ signal }) => api.ask.timelineNow(home, span, signal), staleTime: 0, retry: false });
+  return <TimelineCard block={{ ...block, items: asOfNow(block.items, data) }} onOpen={() => void refetch()} {...props} />;
+}
+
+function TimelineCard({ block, onOpen, ...props }: { block: Block<'TIMELINE'>; onOpen?(): void } & BlockProps) {
   const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState('');
+  const [year, setYear] = useState('');
+  const [all, setAll] = useState(false);
+  const findable = !!block.controls?.search && block.items.length >= TIMELINE_FIND_FROM;
+  const kinds = findable && block.controls?.typeFilter ? kindsOf(block.items) : [];
+  const years = findable && block.controls?.dateFilter ? yearsOf(block.items) : [];
+  const narrowing = findable && !!(query.trim() || kind || year);
+  const found = narrowing ? narrowedEvents(block.items, { query, kind, year }) : block.items;
+  const items = all ? found : found.slice(0, TIMELINE_SHOWN);
+  const choose = (set: (value: string) => void) => (value: string) => { haptics.choose(); setAll(false); set(value); };
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Intro text={block.description} /> : null}
-      {block.items.map(item => <TimelineRow key={item.id} item={item} {...props} />)}
+      {findable ? (
+        <View style={styles.find}>
+          <TextInput accessibilityLabel={`Search ${block.title}`} value={query} onChangeText={text => { setAll(false); setQuery(text); }} placeholder="Search events" placeholderTextColor={theme.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
+            style={[styles.findInput, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+          {kinds.length > 1 || years.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timelineFilters}>
+              {years.length > 1 ? <FilterMenu options={[{ id: 'year-all', label: 'All years', message: '', active: !year }, ...years.map(y => ({ id: `year-${y}`, label: y, message: y, active: y === year }))]} on={o => o.message === year} ask={choose(setYear)} off={false} /> : null}
+              {kinds.length > 1 ? ['', ...kinds].map(k => (
+                <Pressable key={k || 'all'} accessibilityRole="button" accessibilityLabel={k || 'All kinds'} accessibilityState={{ selected: k === kind }} onPress={() => choose(setKind)(k)}
+                  style={[styles.filter, styles.inline, { backgroundColor: k === kind ? theme.brand : theme.subtle }]}>
+                  <Text style={[styles.filterText, { color: k === kind ? theme.brandText : theme.text }]}>{k || 'All'}</Text>
+                </Pressable>
+              )) : null}
+            </ScrollView>
+          ) : null}
+          {narrowing ? (
+            <View style={styles.timelineFound}>
+              <Text accessibilityLiveRegion="polite" style={[styles.small, styles.grow, { color: theme.muted }]}>{found.length ? `Showing ${found.length} of ${block.items.length} events.` : 'No event here matches.'}</Text>
+              <Btn theme={theme} kind="quiet" label="Clear filters" onPress={() => { setQuery(''); setKind(''); setYear(''); setAll(false); }} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {items.map(item => <TimelineRow key={item.id} item={item} onOpen={onOpen} {...props} />)}
+      {found.length > TIMELINE_SHOWN ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)} style={styles.more}>
+          <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show ${found.length - TIMELINE_SHOWN} more`}</Text>
+        </Pressable>
+      ) : null}
       {!block.items.length ? <Text style={[styles.small, { color: theme.muted }]}>Nothing recorded yet.</Text> : null}
       <Actions actions={block.actions} {...props} />
     </Card>
@@ -2106,6 +2164,8 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: 6 },
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   filters: { gap: 8, paddingHorizontal: 16 },
+  timelineFilters: { gap: 8 },
+  timelineFound: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   updating: { opacity: 0.45 },
   find: { gap: 6 },
   findInput: { minHeight: 48, borderWidth: 1, borderRadius: 24, paddingHorizontal: 18, fontSize: 16 },

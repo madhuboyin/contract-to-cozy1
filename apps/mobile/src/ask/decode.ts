@@ -26,6 +26,8 @@ export interface LaunchContext {
   entityId?: string;
   actionId?: string;
   guidanceStepId?: string;
+  /** A file already uploaded for the record named here. The server looks it up again in this home. */
+  documentId?: string;
   /** The idea in Explore this came from. The server checks it against its own list. */
   discovery?: { entryId: string; surface: 'TOPIC' | 'EXPLORER'; topicId?: string };
 }

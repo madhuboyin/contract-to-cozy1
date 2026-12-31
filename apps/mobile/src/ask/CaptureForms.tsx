@@ -581,17 +581,26 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, notice }: CaptureC
 }
 
 const WORTH_HEADINGS = 7;
-/** What a choice says about another field, unless the person has already answered that one themselves. */
-function suggested(field: EditorField, now: Record<string, string>, value: string): Record<string, string> {
-  const fills = field.options?.find(o => o.value === value)?.fills;
-  const before = field.options?.find(o => o.value === now[field.key])?.fills;
-  return fills && (!now[fills.field] || (before?.field === fills.field && before.value === now[fills.field])) ? { [fills.field]: fills.value } : {};
+type Entered = { values: Record<string, string>; /** The fields a choice filled in, which another choice may change. What a person answered is never among them. */ filled: ReadonlySet<string> };
+/** One answer, and what it says about another field unless the person has answered that one themselves. */
+function answered({ values, filled }: Entered, field: EditorField, value: string): Entered {
+  const next = { ...values, [field.key]: value };
+  const auto = new Set(filled);
+  auto.delete(field.key);
+  const target = field.options?.find(o => o.fills)?.fills?.field;
+  if (target && (!values[target] || auto.has(target))) {
+    const fills = field.options?.find(o => o.value === value)?.fills;
+    // Another thing, with no place of its own: the last one's place goes too.
+    if (fills) { next[target] = fills.value; auto.add(target); } else if (auto.delete(target)) next[target] = '';
+  }
+  return { values: next, filled: auto };
 }
 /** One existing record edited as a whole (web RecordEditor): what it holds, what changed, and a save of the full record. */
 function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps & { form: Extract<CaptureForm, { kind: 'editor' }> }) {
   const theme = useTheme();
   const { editor, request } = form;
-  const [values, setValues] = useState<Record<string, string>>(form.initial);
+  const [{ values }, setEntered] = useState<Entered>({ values: form.initial, filled: new Set() });
+  const setValues = (next: Record<string, string> | ((now: Record<string, string>) => Record<string, string>)) => setEntered(c => ({ values: typeof next === 'function' ? next(c.values) : next, filled: typeof next === 'function' ? c.filled : new Set() }));
   const [attempted, setAttempted] = useState(false);
   const [consent, setConsent] = useState(false);
   const { page, fieldRef, inputRef, jumpTo } = useJump();
@@ -647,7 +656,7 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet }: CaptureCardProps
       </FormRow>
     );
     return <TypingContext.Provider key={f.key} value={inputRef(f.key)}><EditorRow field={f} first={first} half={half} theme={theme} value={values[f.key] ?? ''} disabled={busy || Boolean(f.disabledReason)} view={fieldRef(f.key)} problem={problemOf(f)}
-      changed={!state.adding && state.changed.has(f.key)} onChange={v => setValues(c => ({ ...c, [f.key]: v, ...suggested(field, c, v) }))} /></TypingContext.Provider>;
+      changed={!state.adding && state.changed.has(f.key)} onChange={v => setEntered(c => answered(c, field, v))} /></TypingContext.Provider>;
   };
   const lay = (list: EditorField[]) => (list.length ? (
     <FormCard theme={theme}>
