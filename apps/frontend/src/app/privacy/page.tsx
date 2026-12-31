@@ -38,6 +38,11 @@ export default function PrivacyPage() {
           <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.
         </li>
         <li>
+          <strong>Flood-zone suggestions:</strong> when you fill in your home&apos;s location details in
+          Ask, we send its street address to the U.S. Census Bureau to find it on the map, and that map
+          location to FEMA to look up its flood zone.
+        </li>
+        <li>
           <strong>Financial-planning inputs:</strong> reserve fund contributions, coverage and
           insurance details, and similar figures you enter for budgeting and risk tools. We do not
           collect full payment card numbers directly — payment processing, if and when introduced,

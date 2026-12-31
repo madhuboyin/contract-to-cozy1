@@ -376,3 +376,23 @@ test('a review that cannot be shown gives the form back with what was entered', 
   assert.equal(broken.blocks[0].title, 'We couldn’t prepare your review');
   assert.deepEqual(broken.captureRequests[0].currentAnswer, answer);
 });
+
+test('the flood-zone question says what the map shows at the address, on the form and again beside the review, and fills nothing in', async (t) => {
+  const realFetch = global.fetch;
+  t.after(() => { global.fetch = realFetch; });
+  global.fetch = async (url) => ({ ok: true, json: async () => (url.includes('census.gov')
+    ? { result: { addressMatches: [{ coordinates: { x: -74.5, y: 40.3 }, addressComponents: { zip: '08536' } }] } }
+    : { features: [{ attributes: { FLD_ZONE: 'AE', SFHA_TF: 'T' } }] }) });
+  models.property = { findUnique: async () => ({ name: null, address: '77 River Rd', city: 'Plainsboro', state: 'NJ', zipCode: '08536' }) };
+  const prompt = await startArea('LOCATION');
+  const flood = (result) => result.captureRequests[0].inputSchema.fields.find((field) => field.key === keyFor(prompt, 'location.inFloodZone'));
+  assert.match(flood(prompt).helpText, /high-risk flood zone \(AE\), so this is likely Yes/);
+  assert.equal(prompt.captureRequests[0].currentAnswer, undefined);
+  const card = await submitArea('LOCATION', prompt, { [keyFor(prompt, 'location.city')]: 'Plainsboro' });
+  assert.equal(flood(card).helpText, flood(prompt).helpText);
+  assert.match(card.confirmation.fields.find((field) => field.label === 'Left blank for now').value, /Flood zone/);
+
+  global.fetch = async () => { throw new Error('offline'); };
+  models.property = { findUnique: async () => ({ name: null, address: '78 River Rd', city: 'Plainsboro', state: 'NJ', zipCode: '08536' }) };
+  assert.equal(flood(await startArea('LOCATION')).helpText, undefined);
+});

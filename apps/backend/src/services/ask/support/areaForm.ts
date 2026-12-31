@@ -66,7 +66,8 @@ const scalar = (requirement: AreaRequirement) => {
   return { factKey: definition.factKeys[0], title: definition.title, question: definition.question, schema: definition.inputSchema as Schema };
 };
 
-export function areaFormFields(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[]) {
+/** `notes`: what was found out about this home for one question, by fact, shown under it. */
+export function areaFormFields(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], notes: Record<string, string> = {}) {
   const asked = requirements.map((requirement, index) => ({ ...scalar(requirement), key: slotted(index) }));
   const keyOf = (factKey: string) => asked.find((entry) => entry.factKey === factKey)?.key;
   const known = new Set(SECTIONS[scope].flatMap((section) => section.facts));
@@ -81,7 +82,7 @@ export function areaFormFields(scope: PropertyAreaCaptureScope, requirements: Ar
     const parent = when ? keyOf(when.factKey) : undefined;
     return {
       key: entry.key, label: entry.title, prompt: entry.question, required: false, inputSchema: entry.schema,
-      ...(HELP[entry.factKey] ? { helpText: HELP[entry.factKey] } : {}),
+      ...(notes[entry.factKey] ?? HELP[entry.factKey] ? { helpText: notes[entry.factKey] ?? HELP[entry.factKey] } : {}),
       ...(when && parent ? { when: { fieldKey: parent, operator: 'EQUALS' as const, value: when.value } } : {}),
     };
   });

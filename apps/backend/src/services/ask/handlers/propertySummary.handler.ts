@@ -18,6 +18,7 @@ import { normalizeAnswers } from '../../../modules/propertyContext/application/c
 import { getPropertyContext } from '../../../modules/propertyContext/application/getPropertyContext';
 import { getPropertyRecordOverview } from '../../propertyRecordOverview.service';
 import { humanDate } from '../askFormatting';
+import { floodAtAddress, floodNote } from '../../environment/addressFloodZone.service';
 import { areaFormFields, areaOf, areaSensitivity, areaValueDisplay, readAreaAnswers, type AreaRequirement } from '../support/areaForm';
 import { answerableUnmetFacts, areaFormTitle, AREA_CAPTURE_MESSAGES, areaCaptureProgress, otherAreasWithAskableFacts, derivedFactsNote, areaLabel, areaProgressBlock, ensurePropertyAccess, isAreaCaptureScope, PROPERTY_SCOPE_LABELS, readablePropertyValue } from '../askHandlerSupport';
 import { ROOM_ADD_MESSAGE, roomRenameItemActions } from '../handlers/homeRecordWrites.handler';
@@ -593,14 +594,22 @@ const answerProblem = (error: unknown): string => {
   return Array.isArray(issues) || !(error instanceof Error) ? 'Check this answer and try again.' : error.message;
 };
 
-function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, currentAnswer?: Record<string, unknown>): AskCaptureRequest {
+/** What public maps say about this address, for the questions being asked. */
+async function areaNotes(propertyId: string, requirements: AreaRequirement[]): Promise<Record<string, string>> {
+  if (!requirements.some((entry) => entry.capture.factKeys.includes('location.inFloodZone'))) return {};
+  const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { address: true, city: true, state: true, zipCode: true } });
+  const note = floodNote(await floodAtAddress(property));
+  return note ? { 'location.inFloodZone': note } : {};
+}
+
+function areaBatchRequest(scope: PropertyAreaCaptureScope, requirements: AreaRequirement[], contextVersion: string, notes: Record<string, string>, currentAnswer?: Record<string, unknown>): AskCaptureRequest {
   return {
     requirementId: `area-batch-${scope.toLowerCase()}`, captureKey: AREA_BATCH_CAPTURE_KEY,
     classification: 'WORKFLOW_INPUT',
     state: requirements.some((entry) => entry.state === 'CONFLICTED') ? 'CONFLICTED' : requirements.some((entry) => entry.state === 'STALE') ? 'STALE' : 'UNKNOWN',
     title: areaFormTitle(scope), question: `Add the missing ${areaLabel(scope).toLowerCase()} details.`.replace('details details', 'details'),
     helpText: 'Fill in what you know and leave the rest blank. You will review everything once before anything is saved.',
-    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements) }, allowNotSure: true,
+    inputSchema: { type: 'GROUP', ...areaFormFields(scope, requirements, notes) }, allowNotSure: true,
     // What was entered comes back with the review, so going back to the form never means starting over.
     ...(currentAnswer ? { currentAnswer } : {}),
     sensitivity: areaSensitivity(scope, requirements),
@@ -626,7 +635,7 @@ export async function areaCapturePrompt(
       blocks: [...noticeBlock, areaProgressBlock(propertyId, scope, progress, true, false, await otherAreasWithAskableFacts(userId, propertyId, scope))], suggestions: [],
     };
   }
-  const request = areaBatchRequest(scope, batchResult.requirements, batchResult.contextVersion);
+  const request = areaBatchRequest(scope, batchResult.requirements, batchResult.contextVersion, await areaNotes(propertyId, batchResult.requirements));
   return {
     status: 'NEEDS_CONTEXT', reasonCode: 'AREA_CAPTURE_INPUT_REQUIRED', contextVersion: batchResult.contextVersion, parameters,
     blocks: [...noticeBlock, areaProgressBlock(propertyId, scope, progress, false, false)], captureRequests: [request], suggestions: [],
@@ -687,7 +696,7 @@ export async function areaCaptureSubmitResult(
         fields: [{ label: 'Property', value: propertyName }, ...rows, ...(read.leftBlank.length ? [{ label: 'Left blank for now', value: read.leftBlank.join(', ') }] : [])],
         editableFields: [], confirmLabel: 'Save area details', consentText: 'I authorize saving these details to the shared home record.', expiresAt: expiresAt.toISOString(),
       },
-      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, submitted.answer)], suggestions: [],
+      captureRequests: [areaBatchRequest(scope, current.requirements, current.contextVersion, await areaNotes(propertyId, current.requirements), submitted.answer)], suggestions: [],
     };
   }
   const evaluation = await evaluateFeatureContext(propertyId, userId, { featureKey: PROPERTY_AREA_CAPTURE_FEATURE, operationKey: PROPERTY_AREA_CAPTURE_OPERATION, operationInput: { scope, skipFactKeys: areaEffectiveSkip(skip, excluded) } });
