@@ -97,6 +97,8 @@ export interface AskIntakeView {
   recordId: string;
   versionId: string;
   title: string;
+  /** Who can open the file now, as recorded: a file that was already kept stays as it was, whatever was chosen for the new upload. */
+  visibility: AskIntakeVisibility | 'RECIPIENT_SELECTED';
   state: AskIntakeState;
   kind: AskIntakeKind | null;
   /** Present when the file could not be placed with enough confidence: the only question that is asked. */

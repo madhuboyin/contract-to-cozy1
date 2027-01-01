@@ -2702,6 +2702,7 @@ type Shape338 = {
   "recordId": string;
   "versionId": string;
   "title": string;
+  "visibility": "OWNER_ONLY" | "HOUSEHOLD" | "RECIPIENT_SELECTED";
   "state": "COMPLETED" | "UPLOADED" | "REVIEW" | "DISCARDED";
   "kind": null | "WARRANTY" | "INSURANCE_POLICY" | "RECEIPT" | "APPLIANCE_LABEL" | "INSPECTION_REPORT";
   "choice": null | Shape328;

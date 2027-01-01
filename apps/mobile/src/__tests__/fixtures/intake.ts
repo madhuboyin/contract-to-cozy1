@@ -33,7 +33,7 @@ export const intakeConfig: IntakeConfig = {
 
 const base = (over: Partial<AskIntakeView>): AskIntakeView => ({
   contractVersion: 'ask-intake-v1', generatedAt: '2026-12-29T10:00:00.000Z', propertyId: 'p1', recordId: 'r1', versionId: 'v1',
-  title: 'warranty.pdf', state: 'UPLOADED', kind: null, choice: null, needsDetails: null, classification: null,
+  title: 'warranty.pdf', visibility: 'HOUSEHOLD', state: 'UPLOADED', kind: null, choice: null, needsDetails: null, classification: null,
   candidates: [], missingRequired: [], missingRequiredFields: [], labelDraft: null, inspection: null, result: null,
   provenance: {
     original: {

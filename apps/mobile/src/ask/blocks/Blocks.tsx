@@ -849,8 +849,6 @@ function RefineFailed() {
 
 /** A list with this many rows here can be searched. */
 const FIND_FROM = 10;
-/** A document is looked for by name however few there are. */
-const FIND_DOCUMENTS_FROM = 2;
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** "carrier_59mn7.pdf" is found as typed and as words. */
@@ -903,7 +901,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   const [group, setGroup] = useState<string | null>(null);
   const visible = later.length ? later : groups.some(s => s.id === group) ? groups.filter(s => s.id === group) : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
   const held = visible.reduce((n, s) => n + s.items.length, 0);
-  const findable = !rooms && !later.length && held >= (fileList ? FIND_DOCUMENTS_FROM : FIND_FROM);
+  const findable = !rooms && !later.length && held >= (fileList ? 1 : FIND_FROM);
   const [query, setQuery] = useState('');
   const term = query.replace(/["“”]/g, '').trim().slice(0, 80);
   const words = findable ? plain(term).split(/\s+/).filter(Boolean) : [];

@@ -473,3 +473,8 @@ test('a label read for an item that exists already answers with what it says and
   const line = fs.readFileSync(path.join(__dirname, '../../src/routes/ask.routes.ts'), 'utf8').split('\n').find((row) => row.includes("intake-labels/read'"));
   for (const guard of ['intakeContributor', 'uploadRateLimiter', 'validateDocumentUpload', 'scanIntakeUpload']) assert.ok(line.includes(guard), guard);
 });
+
+test('the view says who can open the file as recorded', async () => {
+  install({ record: { visibility: 'OWNER_ONLY' } });
+  assert.equal((await intake.getAskIntake(ctx, 'r1')).visibility, 'OWNER_ONLY');
+});

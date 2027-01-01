@@ -17,7 +17,7 @@ export type IntakeKind = NonNullable<AskIntakeView['kind']>;
 type Pending = { type: 'upload'; input: UploadInput } | { type: 'step'; input: StepInput };
 
 /** Several files added together, each kept on its own. Their reading is left for later, one at a time. */
-export interface Batch { total: number; saved: Array<{ recordId: string; title: string }>; failed: Array<{ file: PickedFile; name: string; message: string }> }
+export interface Batch { total: number; saved: Array<{ recordId: string; title: string; /** From the record, not from what was chosen for these files. */ visibility?: string; /** Kept before; nothing about it changed. */ existing: boolean }>; failed: Array<{ file: PickedFile; name: string; message: string }> }
 
 const PENDING_MESSAGE = 'We lost the connection before hearing back. Checking picks up the result and won’t do it twice.';
 const UNRESOLVED_MESSAGE = 'We couldn’t confirm whether that went through. Check again, or try again: trying again reuses the same request, so it can’t happen twice.';
@@ -46,6 +46,8 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
   // The revision of the view on screen, read with it. Every step names it; none is sent without one.
   const revision = useRef<string | null>(null);
   const inFlight = useRef(false);
+  // The file on screen was kept before this upload.
+  const [existing, setExisting] = useState(false);
   const [batch, setBatch] = useState<Batch | null>(null);
   // What is still to be sent, read by the loop that sends it; `batch` is what is shown.
   const queue = useRef<{ files: PickedFile[]; visibility: string } | null>(null);
@@ -77,6 +79,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     for (const file of unsent) void nativeMedia.remove(file.uri).catch(() => undefined);
     queue.current = null;
     setBatch(b => { for (const { file } of b?.failed ?? []) void nativeMedia.remove(file.uri).catch(() => undefined); return null; });
+    setExisting(false);
     setView(null); setBusy(null); setError(null); setNotice(null); setPending(null); setUnresolved(false);
     if (inTheAir) prepared.current = null; else void dropPrepared();
   }, [dropPrepared]);
@@ -144,7 +147,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
       // The phone's own copy of a photo is gone once it was prepared, so what is sent again is the prepared one.
       const { uri, mimeType, name, size } = retry.input.file;
       const file = { uri, mimeType, name, size };
-      setBatch(b => b && (raw.kind === 'view' ? { ...b, saved: [...b.saved, { recordId: raw.view.recordId, title: raw.view.title }] }
+      setBatch(b => b && (raw.kind === 'view' ? { ...b, saved: [...b.saved, { recordId: raw.view.recordId, title: raw.view.title, visibility: raw.view.visibility, existing: !!raw.existing }] }
         : { ...b, failed: [...b.failed, { file, name, message: raw.kind === 'failed' ? raw.message : 'It could not be saved.' }] }));
       prepared.current = null;
       if (retry.input.file.temporary && raw.kind === 'view') await nativeMedia.remove(retry.input.file.uri).catch(() => undefined);
@@ -157,7 +160,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     switch (outcome.kind) {
       case 'view':
         showView(outcome.view, outcome.revision); setPending(null); setNotice(outcome.notice ?? null); haptics.tap();
-        if (retry.type === 'upload') void dropPrepared();
+        if (retry.type === 'upload') { setExisting(!!outcome.existing); void dropPrepared(); }
         return;
       case 'changed':
         if (outcome.view) showView(outcome.view, outcome.revision);
@@ -333,7 +336,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
 
   return {
     config, configFailed, view, busy, error, notice, pending: pending !== null, unresolved,
-    reloadConfig: loadConfig, reset, upload, uploadAll, batch, describe, setReadAside, checkAgain, tryAgain, resume,
+    reloadConfig: loadConfig, reset, upload, uploadAll, batch, existing, describe, setReadAside, checkAgain, tryAgain, resume,
     read: (kind: IntakeKind | 'AUTO', acknowledgedProcessing: boolean, inspection?: { reportType: string; inspectionDate: string }) =>
       step('READING', { path: 'analyze', method: 'POST' }, { kind, acknowledgedProcessing, ...(inspection ? { inspection } : {}) }),
     review: (candidateId: string, action: 'CONFIRM' | 'CORRECT' | 'REJECT', value?: string) =>

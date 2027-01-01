@@ -184,7 +184,7 @@ export async function getAskIntake(ctx: AskIntakeContext, recordId: string): Pro
 
   return {
     contractVersion: ASK_INTAKE_CONTRACT_VERSION, generatedAt: new Date().toISOString(), propertyId: ctx.propertyId, recordId: record.id, versionId: version.id, title: record.title,
-    state, kind,
+    visibility: record.visibility, state, kind,
     choice: null, needsDetails: null,
     classification: classificationRow ? { kind, modelLabel: classificationRow.proposedValue, confidence: classificationRow.confidence } : null,
     candidates, missingRequired: missingRequired.map((key) => FIELD_LABELS[key] ?? key), missingRequiredFields, labelDraft,

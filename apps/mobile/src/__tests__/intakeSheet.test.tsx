@@ -427,3 +427,160 @@ test('a lost answer stops the rest until it is checked, then they go on', async 
   expect(await screen.findByText('2 documents saved to your Home Records')).toBeTruthy();
   expect(mockApi.intake.upload).toHaveBeenCalledTimes(3);
 });
+
+// ---- What is said about a file kept before, and what closing does ----
+const duplicate = (recordId: string) => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  return new ApiError('This file is already stored.', 409, 'PROPERTY_RECORD_DUPLICATE_CONTENT', { error: { details: { recordId } } });
+};
+const chooseOnlyOwners = async () => {
+  await fireEvent.press(await screen.findByRole('button', { name: /^Who can see this file/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Only owners/ }));
+};
+const alerts = () => jest.spyOn(jest.requireActual('react-native').Alert, 'alert').mockImplementation(() => undefined);
+type Answer = { text: string; onPress?(): void };
+const answer = async (spy: jest.SpyInstance, text: string) => {
+  const choices = spy.mock.calls[spy.mock.calls.length - 1][2] as Answer[];
+  await act(async () => { choices.find(c => c.text === text)!.onPress?.(); });
+};
+
+test('a batch says who can open each file as recorded, and never that an older one changed', async () => {
+  const onEdit = jest.fn();
+  await sheet({ onEdit });
+  await chooseOnlyOwners();
+  twoPdfs();
+  mockApi.intake.upload.mockReset().mockRejectedValueOnce(duplicate('old')).mockResolvedValueOnce({ status: 201, data: { ...uploaded, recordId: 'new', title: 'New deed', visibility: 'OWNER_ONLY' } });
+  mockApi.intake.view.mockResolvedValue({ ...uploaded, recordId: 'old', title: 'Old receipt', visibility: 'HOUSEHOLD' });
+  await press('Browse files');
+  expect(await screen.findByText('1 document saved to your Home Records')).toBeTruthy();
+  expect(screen.getByText(/^1 was already in your Home Records, and is unchanged\./)).toBeTruthy();
+  expect(screen.getByText('Already saved, not changed · Everyone in the household')).toBeTruthy();
+  expect(screen.getByText('Only owners')).toBeTruthy();
+  expect(screen.queryByText(/can open them/)).toBeNull();
+  expect(screen.getByText(/You chose “Only owners”, but this file was saved before.*everyone in the household can open it/)).toBeTruthy();
+  await press('Change who can see Old receipt');
+  expect(onEdit).toHaveBeenCalledWith('old');
+});
+
+test('one file kept before says so, with its own audience; a server that does not say is not guessed for', async () => {
+  await sheet({ onEdit: jest.fn() });
+  await chooseOnlyOwners();
+  mockApi.intake.upload.mockReset().mockRejectedValueOnce(duplicate('old'));
+  mockApi.intake.view.mockResolvedValue({ ...uploaded, recordId: 'old', visibility: 'HOUSEHOLD' });
+  await press('Browse files');
+  expect(await screen.findByText('Already in your Home Records')).toBeTruthy();
+  expect(screen.getByText(/^PDF · .* · Everyone in the household$/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Change who can see/ })).toBeTruthy();
+  await screen.unmount();
+  await sheet();
+  await chooseOnlyOwners();
+  mockApi.intake.upload.mockReset().mockResolvedValueOnce({ status: 201, data: { ...uploaded, visibility: undefined } });
+  mockApi.intake.view.mockResolvedValue({ ...uploaded, visibility: undefined });
+  await press('Browse files');
+  expect(await screen.findByText('Saved to your Home Records')).toBeTruthy();
+  expect(screen.queryByText(/Only owners/)).toBeNull();
+});
+
+test('closing saves a new name; when that fails it asks instead of dropping it', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  const spy = alerts();
+  const { onClose } = await sheet();
+  await press('Browse files');
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Roof warranty');
+  mockApi.homeRecords.setDetails.mockReset().mockRejectedValueOnce(new ApiError('raw', 503, 'X')).mockResolvedValueOnce({});
+  await press('Close');
+  expect(onClose).not.toHaveBeenCalled();
+  expect(spy).toHaveBeenLastCalledWith('Leave without saving?', expect.stringMatching(/couldn’t be saved/), expect.any(Array));
+  await answer(spy, 'Keep editing');
+  expect(screen.getByLabelText('Name').props.value).toBe('Roof warranty');
+  await press('Close');
+  expect(mockApi.homeRecords.setDetails).toHaveBeenLastCalledWith('p1', uploaded.recordId, { title: 'Roof warranty' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  spy.mockRestore();
+});
+
+test('closing with nothing typed asks nothing', async () => {
+  const spy = alerts();
+  const { onClose } = await sheet();
+  await press('Browse files');
+  await press('Close');
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(spy).not.toHaveBeenCalled();
+  spy.mockRestore();
+});
+
+test('closing while files are being sent, or after some failed, says what is not saved', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  const spy = alerts();
+  const { onClose } = await sheet();
+  twoPdfs();
+  let send!: (v: unknown) => void;
+  mockApi.intake.upload.mockReset().mockReturnValueOnce(new Promise(r => { send = r; })).mockRejectedValueOnce(new ApiError('Too many uploads.', 429, 'RATE_LIMITED'));
+  await press('Browse files');
+  await screen.findByText('Saving 1 of 2…');
+  await press('Close');
+  expect(spy).toHaveBeenLastCalledWith('Stop adding files?', expect.stringMatching(/^2 of 2 files aren’t saved yet/), expect.any(Array));
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => { send({ status: 201, data: uploaded }); });
+  await screen.findByText('1 of 2 documents saved');
+  await press('Close');
+  expect(spy).toHaveBeenLastCalledWith('Leave without them?', '1 of 2 files wasn’t saved.', expect.any(Array));
+  await answer(spy, 'Leave');
+  expect(onClose).toHaveBeenCalledTimes(1);
+  spy.mockRestore();
+});
+
+test('a photo called an inspection report is not offered to be read, but the report itself can be added', async () => {
+  await sheet();
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: labelPhoto });
+  mockApi.intake.view.mockResolvedValue({ ...labelPhoto, kind: 'INSPECTION_REPORT' });
+  mockApi.homeRecords.setDetails.mockReset().mockResolvedValue({});
+  await press('Take a photo');
+  await screen.findByRole('button', { name: 'Save this photo' });
+  await press('Save this photo');
+  await screen.findByText('Saved to your Home Records');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Inspection report' }));
+  expect(screen.getByText(/can’t read photos of an inspection report yet/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Read it with Cozy' })).toBeNull();
+  // Another kind of document in a photo can still be read.
+  await fireEvent.press(screen.getByRole('radio', { name: 'Receipt' }));
+  expect(screen.getByRole('button', { name: 'Read it with Cozy' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Inspection report' }));
+  await press('Add the inspector’s PDF');
+  expect(await screen.findByText('Add an inspection report')).toBeTruthy();
+  expect(screen.getByText(/The PDF they sent works best/)).toBeTruthy();
+});
+
+test('a report made from photos is kept and explained, not led to a reading that cannot work', async () => {
+  const scan = { ...uploaded, provenance: { ...uploaded.provenance, original: { ...uploaded.provenance.original, fileName: 'Scan 2027-01-01.pdf' } } };
+  mockApi.intake.upload.mockResolvedValue({ status: 201, data: scan });
+  mockApi.intake.view.mockResolvedValue(scan);
+  await sheet({ presetKind: 'INSPECTION_REPORT' });
+  await press('Browse files');
+  expect(await screen.findByText('Saved, but it can’t be read')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Read this file' })).toBeNull();
+  // Called something else, it goes on to be read as that.
+  mockApi.homeRecords.setDetails.mockReset().mockResolvedValue({});
+  mockApi.intake.view.mockResolvedValue({ ...scan, kind: 'RECEIPT' });
+  await fireEvent.press(screen.getByRole('radio', { name: 'Receipt' }));
+  await press('Read it with Cozy');
+  expect(await screen.findByRole('button', { name: 'Read this file' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Receipt or invoice' }).props.accessibilityState.selected).toBe(true);
+});
+
+test('every saved PDF can be reached, by looking further or by name', async () => {
+  mockApi.homeRecords.list.mockResolvedValue(Array.from({ length: 35 }, (_, i) => ({ id: `s${i}`, title: `File ${i}`, createdAt: '2026-11-02T15:00:00.000Z', currentVersion: { mimeType: 'application/pdf', availability: 'AVAILABLE', originalFileName: i === 34 ? 'attic_report.pdf' : `f${i}.pdf` } })));
+  await sheet({ presetKind: 'INSPECTION_REPORT' });
+  await press('Choose one already saved');
+  await screen.findByText('10 of 35 are shown.');
+  await press('Show more');
+  await press('Show more');
+  expect(screen.getByText('File 33')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  const box = screen.getByLabelText('Search your saved PDFs');
+  await fireEvent.changeText(box, 'zebra');
+  expect(screen.getByText('None of your saved PDFs is named “zebra”.')).toBeTruthy();
+  await fireEvent.changeText(box, 'attic report');
+  await fireEvent.press(screen.getByRole('radio', { name: /^File 34/ }));
+  await waitFor(() => expect(mockApi.intake.view).toHaveBeenCalledWith('p1', 's34'));
+});

@@ -1,3 +1,4 @@
+import { REPORT_IN_PHOTOS, reportInPhotos } from '../intake/intakeFlow';
 import { Bone, Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -76,7 +77,8 @@ export function DocumentDetail({ propertyId, doc, onRead }: { propertyId: string
   const file = detail ? fileOf(detail) : null;
   const record = detail?.kind === 'record' ? detail.record : null;
   // Reading is offered once: what was read before is checked, not read again.
-  const canRead = onRead && record?.allowedActions?.verify && file && 'url' in file && record.versions && (record.needsReview || !record.versions.some(v => v.extractedFacts?.length));
+  const photographed = record?.recordType === 'INSPECTION_REPORT' && !record.needsReview && !!record.currentVersion && reportInPhotos(record.currentVersion.mimeType, record.currentVersion.originalFileName);
+  const canRead = onRead && !photographed && record?.allowedActions?.verify && file && 'url' in file && record.versions && (record.needsReview || !record.versions.some(v => v.extractedFacts?.length));
   return (
     <View style={styles.detail} accessibilityLiveRegion="polite">
       {!outcome ? <Skeleton label="Loading the current record"><Bone width="58%" /><Bone width="82%" /><Bone width="46%" /></Skeleton> : null}
@@ -127,6 +129,7 @@ export function DocumentDetail({ propertyId, doc, onRead }: { propertyId: string
         <Btn theme={theme} primary label={opening ? 'Opening…' : opensInApp(detail) ? 'Open the file' : 'Open outside the app'} disabled={opening} hint={opensInApp(detail) ? 'Shows the document' : 'Leaves this app'} onPress={() => void open()} />
       ) : null}
       {problem ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{problem}</Text> : null}
+      {photographed ? <Text style={[styles.small, { color: theme.muted }]}>{REPORT_IN_PHOTOS}</Text> : null}
       {canRead ? <Btn theme={theme} label={record!.needsReview ? 'Check the details' : 'Read it with Cozy'} disabled={opening} onPress={() => onRead!(record!.id)} /> : null}
       {preview ? <FilePreview file={preview} onClose={closePreview} onOutside={() => { closePreview(); void open(true); }} /> : null}
     </View>

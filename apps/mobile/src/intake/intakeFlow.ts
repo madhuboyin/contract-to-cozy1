@@ -41,7 +41,7 @@ export interface UploadInput {
 
 /** `revision` is set when the view was read with its revision; otherwise it is bound before the next step. */
 export type IntakeOutcome =
-  | { kind: 'view'; view: AskIntakeView; notice?: string; revision?: string }
+  | { kind: 'view'; view: AskIntakeView; notice?: string; /** The same file was kept before: nothing was added or changed. */ existing?: true; revision?: string }
   /** The file changed since it was shown (another device). Nothing was done; show the fresh view. */
   | { kind: 'changed'; view: AskIntakeView | null; revision?: string }
   /** Not known yet whether it happened. Check again under the same operation; never resend under a new ID. */
@@ -147,7 +147,7 @@ export async function uploadIntake(api: IntakeApi & OperationApi, input: UploadI
     const recordId = (error.payload as { error?: { details?: { recordId?: unknown } } } | null)?.error?.details?.recordId;
     if (error.code === 'PROPERTY_RECORD_DUPLICATE_CONTENT' && typeof recordId === 'string') {
       const view = await reload(api, input.propertyId, recordId);
-      if (view && view !== 'gone') return { kind: 'view', view: view.view, revision: view.revision, notice: 'This file is already in your Home Records, so Cozy picked it up where you left off.' };
+      if (view && view !== 'gone') return { kind: 'view', view: view.view, revision: view.revision, existing: true, notice: 'This file is already in your Home Records, so Cozy picked it up where you left off.' };
     }
     if (uncertain(error) && !answered(error)) return checkUpload(api, input);
     if (lost(error)) return { kind: 'gone' };
@@ -263,6 +263,16 @@ export const VISIBILITY_CHOICES = [
   { value: 'HOUSEHOLD', label: 'Everyone in the household', hint: 'All members of this home can open it.' },
   { value: 'OWNER_ONLY', label: 'Only owners', hint: 'Other members can’t open the file. Anything you add from it, such as a warranty, is still shared with the household.' },
 ];
+
+/** Who can open a kept file, from the record itself. Null when the server did not say: nothing is assumed. */
+export const audienceOf = (visibility: string | null | undefined): string | null =>
+  VISIBILITY_CHOICES.find(c => c.value === visibility)?.label ?? (visibility === 'RECIPIENT_SELECTED' ? 'Chosen people' : null);
+
+/** The name this app gives a PDF it makes from photos (media/pages). */
+const MADE_FROM_PHOTOS = /^Scan \d{4}-\d{2}-\d{2}\.pdf$/;
+/** A report in photos: its words cannot be read yet, as a photo or as the PDF made from several. Other scanned PDFs are only found out when they are read. */
+export const reportInPhotos = (mimeType: string, fileName: string) => mimeType !== 'application/pdf' || MADE_FROM_PHOTOS.test(fileName);
+export const REPORT_IN_PHOTOS = 'Cozy can’t read photos of an inspection report yet. Your photos stay saved here; to have the findings read, add the PDF the inspector sent.';
 
 export const REPORT_TYPE_LABELS: Record<string, string> = {
   GENERAL: 'General home inspection', ROOF: 'Roof', HVAC: 'Heating and cooling', SEWER: 'Sewer line', ELECTRICAL: 'Electrical', FOUNDATION: 'Foundation',

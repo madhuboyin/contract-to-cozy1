@@ -99,3 +99,8 @@ test('a short document list can be searched too, by what a file is, and says thi
   await fireEvent.changeText(box, 'zebra');
   screen.getByText(/not the words inside a file/);
 });
+
+test('one document can be searched for too', async () => {
+  await show(list([{ id: 'r', title: 'Receipts', count: 1, items: [row('a', 'Dishwasher')] }], 'document-lookup-groups'));
+  expect(screen.getByLabelText('Search Your documents')).toBeTruthy();
+});

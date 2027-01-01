@@ -1,6 +1,6 @@
 import { formatDay } from '../documents/documents';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { IntakeConfig } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
@@ -18,7 +18,7 @@ import { DateField } from '../ui/DateField';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
-  RESULT_DONE, resultQuestion, VISIBILITY_CHOICES, statusLabel,
+  audienceOf, REPORT_IN_PHOTOS, reportInPhotos, RESULT_DONE, resultQuestion, VISIBILITY_CHOICES, statusLabel,
 } from './intakeFlow';
 import { useIntake, type Batch, type IntakeKind } from './useIntake';
 
@@ -30,6 +30,8 @@ export interface IntakeSheetProps {
   onClose(): void;
   /** Asks about what was added, as the next turn of the conversation behind the sheet (the sheet closes first). */
   onAsk(question: string): void;
+  /** Opens the reviewed edit of a kept file, where an owner changes who can see it. */
+  onEdit?(recordId: string): void;
   /** The signed-in account. Every upload and step is kept on the device under it before it is sent. */
   accountId: string | null;
   /** Opens this kept file where it was left (a step recovered after the app was closed). */
@@ -42,9 +44,9 @@ export interface IntakeSheetProps {
   held?: ReadonlySet<string>;
 }
 
-function Btn({ label, onPress, disabled, primary, center, theme, hint }: { /** A button as wide as the screen, with its words in the middle. */ center?: boolean; label: string; onPress(): void; disabled?: boolean; primary?: boolean; theme: Theme; hint?: string }) {
+function Btn({ label, spoken, onPress, disabled, primary, center, theme, hint }: { /** A button as wide as the screen, with its words in the middle. */ center?: boolean; label: string; /** Said instead, where several buttons read the same. */ spoken?: string; onPress(): void; disabled?: boolean; primary?: boolean; theme: Theme; hint?: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken ?? label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
       style={[styles.button, center && styles.middle, { backgroundColor: primary ? theme.brand : theme.tint, opacity: disabled ? 0.5 : 1 }]}>
       <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.onTint }]}>{label}</Text>
@@ -126,27 +128,37 @@ function Picker({ onFiles, config, busy, saving, labelScan, inspection, saved, v
 
 /** PDFs already in Home Records, so a report saved earlier is not added twice. Looked up only when asked for. */
 const SAVED_SHOWN = 10;
+const FIND_SAVED_FROM = 5;
 function SavedFiles({ propertyId, busy, onPick, theme }: { propertyId: string; busy: boolean; onPick(recordId: string): void; theme: Theme }) {
-  const [files, setFiles] = useState<Array<{ id: string; title: string; added: string }> | null>(null);
+  const [files, setFiles] = useState<Array<{ id: string; title: string; added: string; words: string }> | null>(null);
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(SAVED_SHOWN);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let gone = false;
     void api.homeRecords.list(propertyId).then(records => {
       if (gone) return;
       setFiles(records.filter(r => r.currentVersion?.mimeType === 'application/pdf' && r.currentVersion.availability === 'AVAILABLE')
-        .map(r => ({ id: r.id, title: r.title, added: formatDay(r.createdAt) })));
+        .map(r => ({ id: r.id, title: r.title, added: formatDay(r.createdAt), words: `${r.title} ${r.currentVersion?.originalFileName ?? ''}`.toLowerCase().replace(/_/g, ' ') })));
     }).catch(() => { if (!gone) setFailed(true); });
     return () => { gone = true; };
   }, [propertyId]);
   if (failed) return <Note theme={theme} tone="caution">Your saved files could not be loaded. Close this and open it again to retry.</Note>;
   if (!files) return <ActivityIndicator color={theme.brand} />;
   if (!files.length) return <Note theme={theme}>There are no PDFs in Home Records yet.</Note>;
+  const words = query.toLowerCase().replace(/_/g, ' ').split(/\s+/).filter(Boolean);
+  const found = files.filter(f => words.every(w => f.words.includes(w)));
   return (
     <View style={styles.gap}>
-      {files.slice(0, SAVED_SHOWN).map(file => (
+      {files.length >= FIND_SAVED_FROM ? (
+        <TextInput accessibilityLabel="Search your saved PDFs" placeholder="Search by name or file name" placeholderTextColor={theme.muted} value={query} onChangeText={setQuery} autoCorrect={false} clearButtonMode="while-editing" returnKeyType="search"
+          style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+      ) : null}
+      {found.slice(0, shown).map(file => (
         <Radio key={file.id} theme={theme} label={file.title} detail={`Added ${file.added}`} selected={false} disabled={busy} onPress={() => onPick(file.id)} />
       ))}
-      {files.length > SAVED_SHOWN ? <Note theme={theme}>The {SAVED_SHOWN} newest of {files.length} are shown.</Note> : null}
+      {!found.length ? <Note theme={theme}>None of your saved PDFs is named “{query.trim()}”.</Note> : null}
+      {found.length > shown ? <><Note theme={theme}>{shown} of {found.length} are shown.</Note><Btn theme={theme} label="Show more" onPress={() => setShown(n => n + 20)} /></> : null}
     </View>
   );
 }
@@ -185,26 +197,39 @@ function Chips({ label, options, value, onChange, disabled, theme }: { label: st
   );
 }
 
+/** What closing now would lose; null when nothing. `save` is there when it can be saved instead. */
+type Leaving = { current: { busy: boolean; save?(): Promise<boolean> } | null };
+
 /** The file is saved and nothing else has to happen. Naming it and having it read are both up to the person. */
-function SavedStep({ view, audience, busy, online, onDescribe, onDone, onRead, onShow, onAnother, onDiscard, theme }: {
-  view: AskIntakeView; /** Who can open it, when it was chosen just now. */ audience: string | null; busy: boolean; online: boolean; theme: Theme;
+function SavedStep({ view, existing, asReport, leaving, onReplace, busy, online, onDescribe, onDone, onRead, onShow, onAnother, onDiscard, theme }: {
+  view: AskIntakeView; /** It was kept before this upload. */ existing: boolean; /** It was added as an inspection report. */ asReport: boolean; leaving: Leaving;
+  /** Starts again with the inspector's own PDF. */ onReplace(): void; busy: boolean; online: boolean; theme: Theme;
   onDescribe(details: { title?: string; recordType?: string }): Promise<boolean>; onDone(): void; onRead(): void; onShow(): void; onAnother(): void; onDiscard(): void;
 }) {
   const [title, setTitle] = useState(view.title);
-  const [type, setType] = useState('');
-  const { mimeType, sizeBytes } = view.provenance.original;
+  // Tapping a choice again takes it back to what is recorded; that itself can be changed but not cleared.
+  const recorded = view.kind && TYPES.some(([v]) => v === view.kind) ? view.kind : '';
+  const [type, setType] = useState<string>(recorded || (asReport ? 'INSPECTION_REPORT' : ''));
+  const { mimeType, sizeBytes, fileName } = view.provenance.original;
+  const unreadable = type === 'INSPECTION_REPORT' && reportInPhotos(mimeType, fileName);
   const off = busy || !online;
   const named = title.trim();
-  const changes = { ...(named && named !== view.title ? { title: named } : {}), ...(type ? { recordType: type } : {}) };
+  const changes = { ...(named && named !== view.title ? { title: named } : {}), ...(type && type !== view.kind ? { recordType: type } : {}) };
+  const edited = Object.keys(changes).length > 0;
+  // The sheet's own Close saves the same way "Done" does.
+  useEffect(() => {
+    leaving.current = edited ? { busy, save: online ? () => onDescribe(changes) : undefined } : null;
+    return () => { leaving.current = null; };
+  });
   // What was typed is saved on the way out, whichever way that is.
-  const then = (go: () => void) => { if (!Object.keys(changes).length) go(); else void onDescribe(changes).then(ok => { if (ok) go(); }); };
+  const then = (go: () => void) => { if (!edited) go(); else void onDescribe(changes).then(ok => { if (ok) go(); }); };
   return (
     <View style={styles.gap}>
       <View style={styles.savedHead}>
         <IconTile name="check" />
         <View style={styles.fill}>
-          <Text accessibilityRole="header" style={[styles.body, styles.bold, { color: theme.text }]}>Saved to your Home Records</Text>
-          <Note theme={theme}>{[mimeType === 'application/pdf' ? 'PDF' : 'Photo', formatBytes(sizeBytes), audience].filter(Boolean).join(' · ')}</Note>
+          <Text accessibilityRole="header" style={[styles.body, styles.bold, { color: theme.text }]}>{existing ? 'Already in your Home Records' : 'Saved to your Home Records'}</Text>
+          <Note theme={theme}>{[mimeType === 'application/pdf' ? 'PDF' : 'Photo', formatBytes(sizeBytes), audienceOf(view.visibility)].filter(Boolean).join(' · ')}</Note>
         </View>
       </View>
       <View style={styles.gapSmall}>
@@ -213,12 +238,13 @@ function SavedStep({ view, audience, busy, online, onDescribe, onDone, onRead, o
           style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
       </View>
       <Text style={[styles.label, { color: theme.text }]}>What is it? <Text style={[styles.small, { color: theme.muted }]}>Optional</Text></Text>
-      <Chips label="What is it?" theme={theme} options={TYPES} value={type} disabled={busy} onChange={v => setType(t => (t === v ? '' : v))} />
-      <Btn theme={theme} primary center label={busy ? 'Saving…' : 'Done'} disabled={busy || (!online && Object.keys(changes).length > 0)} onPress={() => then(onDone)} />
+      <Chips label="What is it?" theme={theme} options={TYPES} value={type} disabled={busy} onChange={v => setType(t => (t === v ? recorded : v))} />
+      <Btn theme={theme} primary center label={busy ? 'Saving…' : 'Done'} disabled={busy || (!online && edited)} onPress={() => then(onDone)} />
       <View style={[styles.callout, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
-        <Text style={[styles.body, styles.semibold, { color: theme.text }]}>Would you like Cozy to read it?</Text>
-        <Note theme={theme}>It can pick out dates, amounts and findings for you to check. You say yes on the next step before anything is sent.</Note>
-        <View style={styles.row}><Btn theme={theme} label="Read it with Cozy" disabled={off} onPress={() => then(onRead)} /></View>
+        <Text style={[styles.body, styles.semibold, { color: theme.text }]}>{unreadable ? 'Saved, but it can’t be read' : 'Would you like Cozy to read it?'}</Text>
+        <Note theme={theme}>{unreadable ? REPORT_IN_PHOTOS : 'It can pick out dates, amounts and findings for you to check. You say yes on the next step before anything is sent.'}</Note>
+        <View style={styles.row}>{unreadable ? <Btn theme={theme} label="Add the inspector’s PDF" disabled={off} onPress={() => then(onReplace)} />
+          : <Btn theme={theme} label="Read it with Cozy" disabled={off} onPress={() => then(onRead)} />}</View>
       </View>
       <View style={styles.row}>
         <Btn theme={theme} label="Show it in my documents" disabled={busy} onPress={() => then(onShow)} />
@@ -229,23 +255,46 @@ function SavedStep({ view, audience, busy, online, onDescribe, onDone, onRead, o
   );
 }
 
+/** A file kept before keeps its own audience, which may not be the one just chosen. */
+function OtherAudience({ visibility, chosen, title, disabled, onEdit, theme }: { visibility?: string; chosen: string; title: string; disabled: boolean; onEdit?(): void; theme: Theme }) {
+  const now = audienceOf(visibility);
+  if (!now || visibility === chosen) return null;
+  return (
+    <View style={styles.gapSmall}>
+      <Note theme={theme} tone="caution">You chose “{audienceOf(chosen)}”, but this file was saved before and that didn’t change: {now.toLowerCase()} can open it.</Note>
+      {onEdit ? <View style={styles.row}><Btn theme={theme} label="Change who can see it" spoken={`Change who can see ${title}`} disabled={disabled} onPress={onEdit} /></View> : null}
+    </View>
+  );
+}
+
 /** Several separate documents: which were kept, which were not, and another try for those. */
-function BatchStep({ batch, sending, busy, audience, onRetry, onShow, onAnother, theme }: {
-  batch: Batch; sending: boolean; busy: boolean; audience: string | null; onRetry(): void; onShow(): void; onAnother(): void; theme: Theme;
+function BatchStep({ batch, sending, busy, chosen, onEdit, onRetry, onShow, onAnother, theme }: {
+  batch: Batch; sending: boolean; busy: boolean; /** What was chosen for the new files. */ chosen: string; onEdit?(recordId: string): void; onRetry(): void; onShow(): void; onAnother(): void; theme: Theme;
 }) {
   const { total, saved, failed } = batch;
+  const before = saved.filter(f => f.existing).length;
+  const added = saved.length - before;
   return (
     <View style={styles.gap}>
       <View style={styles.savedHead}>
         {sending ? <ActivityIndicator color={theme.brand} /> : <IconTile name={failed.length ? 'alert' : 'check'} />}
         <View style={styles.fill}>
           <Text accessibilityRole="header" style={[styles.body, styles.bold, { color: theme.text }]}>
-            {sending ? `Saving ${Math.min(saved.length + failed.length + 1, total)} of ${total}…` : failed.length ? `${saved.length} of ${total} documents saved` : `${total} documents saved to your Home Records`}
+            {sending ? `Saving ${Math.min(saved.length + failed.length + 1, total)} of ${total}…` : failed.length ? `${added} of ${total} documents saved` : added ? `${added} ${added === 1 ? 'document' : 'documents'} saved to your Home Records` : 'These were already in your Home Records'}
           </Text>
-          <Note theme={theme}>{sending ? 'Keep this open until they are all saved.' : audience ? `${audience} can open them. You can rename each one in your documents.` : 'You can rename each one in your documents.'}</Note>
+          <Note theme={theme}>{sending ? 'Keep this open until they are all saved.' : `${before && (added || failed.length) ? `${before} ${before === 1 ? 'was' : 'were'} already in your Home Records, and ${before === 1 ? 'is' : 'are'} unchanged. ` : ''}You can rename each one in your documents.`}</Note>
         </View>
       </View>
-      {saved.map(f => <View key={f.recordId} style={styles.savedHead}><Icon name="check" size={18} color={theme.positive} /><Text style={[styles.small, styles.fill, { color: theme.text }]}>{f.title}</Text></View>)}
+      {saved.map((f, i) => (
+        <View key={f.recordId + i} style={styles.savedHead}>
+          <Icon name="check" size={18} color={f.existing ? theme.muted : theme.positive} />
+          <View style={styles.fill}>
+            <Text style={[styles.small, styles.semibold, { color: theme.text }]}>{f.title}</Text>
+            {f.existing || audienceOf(f.visibility) ? <Note theme={theme}>{[f.existing ? 'Already saved, not changed' : null, audienceOf(f.visibility)].filter(Boolean).join(' · ')}</Note> : null}
+            {f.existing && !sending ? <OtherAudience theme={theme} title={f.title} visibility={f.visibility} chosen={chosen} disabled={busy} onEdit={onEdit && (() => onEdit(f.recordId))} /> : null}
+          </View>
+        </View>
+      ))}
       {failed.map((f, i) => (
         <View key={f.name + i} style={styles.savedHead}>
           <Icon name="alert" size={18} color={theme.caution} />
@@ -264,9 +313,9 @@ function BatchStep({ batch, sending, busy, audience, onRetry, onShow, onAnother,
 }
 
 /** Say what the file is and agree to it being read. The one question asked is the one the server could not answer. */
-function ReadStep({ view, config, busy, presetKind, onRead, onKeep, theme }: {
+function ReadStep({ view, config, busy, presetKind, onRead, onKeep, onReplace, theme }: {
   view: AskIntakeView; config: IntakeConfig; busy: boolean; presetKind?: IntakeKind; theme: Theme;
-  onRead(kind: IntakeKind | 'AUTO', acknowledged: boolean, inspection?: { reportType: string; inspectionDate: string }): void; onKeep(): void;
+  onRead(kind: IntakeKind | 'AUTO', acknowledged: boolean, inspection?: { reportType: string; inspectionDate: string }): void; onKeep(): void; onReplace(): void;
 }) {
   const isPdf = view.provenance.original.mimeType === 'application/pdf';
   const fixed = view.choice?.options.map(o => o.kind);
@@ -281,6 +330,7 @@ function ReadStep({ view, config, busy, presetKind, onRead, onKeep, theme }: {
   const readsLocally = kind === 'APPLIANCE_LABEL';
   const needsDate = kind === 'INSPECTION_REPORT';
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(inspectionDate) && !Number.isNaN(Date.parse(inspectionDate));
+  const unreadable = needsDate && reportInPhotos(view.provenance.original.mimeType, view.provenance.original.fileName);
   const ready = (readsLocally || acknowledged) && (!needsDate || dateOk);
   return (
     <View style={styles.gap}>
@@ -295,6 +345,15 @@ function ReadStep({ view, config, busy, presetKind, onRead, onKeep, theme }: {
             options={[...(fixed ? [] : [['AUTO', 'Let Cozy decide'] as [string, string]]), ...options.map((o): [string, string] => [o.kind, o.label])]} />
         </>
       )}
+      {unreadable ? (
+        <>
+          <Note theme={theme} tone="caution">{REPORT_IN_PHOTOS}</Note>
+          <View style={styles.row}>
+            <Btn theme={theme} primary label="Add the inspector’s PDF" disabled={busy} onPress={onReplace} />
+            <Btn theme={theme} label="Keep without reading" disabled={busy} onPress={onKeep} />
+          </View>
+        </>
+      ) : <>
       {needsDate ? (
         <>
           <Text style={[styles.label, { color: theme.text }]}>Inspection date <Text style={[styles.small, { color: theme.muted }]}>Needed</Text></Text>
@@ -317,6 +376,7 @@ function ReadStep({ view, config, busy, presetKind, onRead, onKeep, theme }: {
         <Btn theme={theme} label="Keep without reading" disabled={busy} onPress={onKeep} />
       </View>
       <Disclosure theme={theme} title="What happens to what it finds"><Note theme={theme} tone="text">{config.disclosures.confirmation}</Note></Disclosure>
+      </>}
     </View>
   );
 }
@@ -418,8 +478,8 @@ function Candidates({ view, busy, onReview, onSupply, onAdd, onDiscard, theme }:
 }
 
 /** Step 3 (label): the draft inventory item. It is only an inventory item after "Add to inventory". */
-function LabelReview({ view, busy, onSave, onConfirm, onReject, theme }: {
-  view: AskIntakeView; busy: boolean; theme: Theme; onSave(patch: Record<string, string | null>): void; onConfirm(): void; onReject(): void;
+function LabelReview({ leaving, view, busy, onSave, onConfirm, onReject, theme }: {
+  leaving: Leaving; view: AskIntakeView; busy: boolean; theme: Theme; onSave(patch: Record<string, string | null>): void; onConfirm(): void; onReject(): void;
 }) {
   const draft = view.labelDraft!;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(draft.fields.map(f => [f.key, f.value ?? ''])));
@@ -429,6 +489,7 @@ function LabelReview({ view, busy, onSave, onConfirm, onReject, theme }: {
   const nameChanged = name.trim() !== (draft.name ?? '').trim();
   const roomChanged = roomId !== (draft.roomId ?? '');
   const dirty = draft.fields.some(f => (values[f.key] ?? '') !== (f.value ?? '')) || roomChanged || nameChanged;
+  useEffect(() => { leaving.current = dirty ? { busy } : null; return () => { leaving.current = null; }; });
   const empty = draft.fields.every(f => !(values[f.key] ?? '').trim());
   const save = () => onSave({
     ...Object.fromEntries(draft.fields.map(f => [f.key, values[f.key]?.trim() || null])),
@@ -482,7 +543,7 @@ function Provenance({ view, onOriginal, theme }: { view: AskIntakeView; onOrigin
 }
 
 /** Add a file to the home (web AskIntakeDialog): kept first, read only with consent, reviewed detail by detail, then added. */
-export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, accountId, resumeRecordId = null, toRead = false, onResumed, held }: IntakeSheetProps) {
+export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAsk, onEdit, accountId, resumeRecordId = null, toRead = false, onResumed, held }: IntakeSheetProps) {
   const theme = useTheme();
   const insets = useInsets();
   const intake = useIntake(propertyId, open, accountId);
@@ -502,9 +563,13 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   const [reading, setReading] = useState<boolean | null>(null);
   // Kept for every file added in one sitting: going back to everyone without saying so would share a private file.
   const [visibility, setVisibility] = useState('HOUSEHOLD');
+  // A report in photos was kept, and its PDF is being added instead.
+  const [report, setReport] = useState(false);
+  const presetKind = report ? 'INSPECTION_REPORT' as const : asked;
+  const leaving: Leaving = useRef(null);
   const labelScan = presetKind === 'APPLIANCE_LABEL';
   const inspection = presetKind === 'INSPECTION_REPORT';
-  useEffect(() => { if (!open) { setReading(null); setVisibility('HOUSEHOLD'); } }, [open]);
+  useEffect(() => { if (!open) { setReading(null); setReport(false); setVisibility('HOUSEHOLD'); } }, [open]);
   useEffect(() => { setVisibility('HOUSEHOLD'); }, [propertyId]);
   // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
   const autoRead = useRef<string | null>(null);
@@ -515,10 +580,32 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
     void intake.read('APPLIANCE_LABEL', false);
   }, [open, labelScan, view, busy, waiting, online]); // eslint-disable-line react-hooks/exhaustive-deps
   const askAbout = (question: string) => { onClose(); onAsk(question); };
-  const startOver = () => { intake.reset(); setReading(null); };
+  const startOver = () => { intake.reset(); setReading(null); setReport(false); };
+  const replace = () => { startOver(); setReport(true); };
+  const edit = onEdit && (config?.visibilities?.length ?? 0) > 1 ? (recordId: string) => { onClose(); onEdit(recordId); } : undefined;
   const saving = busy === 'SAVING';
-  // Said only for a file added here just now: one opened again may have been shared differently.
-  const audience = resumeRecordId || intake.notice || !config || (config.visibilities?.length ?? 0) < 2 ? null : VISIBILITY_CHOICES.find(c => c.value === visibility)?.label ?? null;
+  /** Close, a swipe and Android back: nothing typed and no file still to be sent is dropped without a word. */
+  const close = () => {
+    const { batch } = intake;
+    const unsent = batch && !view ? batch.total - batch.saved.length : 0;
+    if (batch && unsent > 0) {
+      const sending = busy === 'UPLOADING' || intake.pending;
+      const files = `${unsent} of ${batch.total} ${batch.total === 1 ? 'file' : 'files'}`;
+      Alert.alert(sending ? 'Stop adding files?' : 'Leave without them?', sending ? `${files} ${unsent === 1 ? 'isn’t' : 'aren’t'} saved yet. One that is on its way may still be saved; the rest won’t be.` : `${files} ${unsent === 1 ? 'wasn’t' : 'weren’t'} saved.`,
+        [{ text: sending ? 'Keep adding' : 'Stay', style: 'cancel' }, { text: sending ? 'Stop' : 'Leave', style: 'destructive', onPress: onClose }]);
+      return;
+    }
+    const edits = leaving.current;
+    if (!edits) return onClose();
+    // Already being saved: it closes, or says why not, when that is done.
+    if (edits.busy) return;
+    const ask = (why: string) => Alert.alert('Leave without saving?', why, [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard changes', style: 'destructive', onPress: onClose }]);
+    if (!edits.save) return ask(online ? 'What you changed here hasn’t been saved.' : 'You’re offline, so your changes can’t be saved now. The file itself is saved.');
+    void edits.save().then(ok => { if (ok) onClose(); else ask('Your changes couldn’t be saved. The file itself is saved.'); });
+  };
+  const original = view?.provenance.original;
+  // Nothing that step could do: the words of a report in photos can't be read.
+  const unreadable = !!original && (view?.kind === 'INSPECTION_REPORT' || (inspection && !reading)) && reportInPhotos(original.mimeType, original.fileName);
   const asksMore = Boolean(view?.choice || view?.needsDetails);
   const question = view ? resultQuestion(view) : null;
 
@@ -532,7 +619,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
     ? 'A step you sent earlier on this file hasn’t been confirmed yet. You can go on with it once that’s settled.'
     : 'A file you added earlier hasn’t been confirmed yet. You can add another once that’s settled. Close this to see where it stands.'}</Note>;
   else if (!view && intake.batch) body = (
-    <BatchStep theme={theme} batch={intake.batch} sending={busy === 'UPLOADING' || intake.pending} busy={Boolean(busy) || intake.pending || !online} audience={audience}
+    <BatchStep theme={theme} batch={intake.batch} sending={busy === 'UPLOADING' || intake.pending} busy={Boolean(busy) || intake.pending || !online} chosen={visibility} onEdit={edit}
       onRetry={() => void intake.uploadAll(intake.batch!.failed.map(f => f.file), visibility)} onShow={() => askAbout(ORIGINAL_QUESTION)} onAnother={startOver} />
   );
   else if (!view) body = <Picker theme={theme} visibility={visibility} onVisibility={setVisibility} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} inspection={inspection}
@@ -544,17 +631,17 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
     </View>
   );
   else if (busy === 'READING' && (labelScan || view.kind === 'APPLIANCE_LABEL')) body = <Note theme={theme} tone="text">Reading the label…</Note>;
-  else if (view.state === 'UPLOADED' && !(reading ?? (inspection || labelScan || toRead || asksMore))) body = (
-    <SavedStep key={view.recordId} theme={theme} view={view} audience={audience} busy={saving} online={online} onDescribe={intake.describe} onDone={onClose} onRead={() => setReading(true)}
+  else if (view.state === 'UPLOADED' && (unreadable || !(reading ?? (inspection || labelScan || toRead || asksMore)))) body = (
+    <SavedStep key={view.recordId} theme={theme} view={view} existing={intake.existing} asReport={inspection} leaving={leaving} onReplace={replace} busy={saving} online={online} onDescribe={intake.describe} onDone={onClose} onRead={() => setReading(true)}
       onShow={() => askAbout(ORIGINAL_QUESTION)} onAnother={startOver} onDiscard={() => void intake.discard()} />
   );
   else if (view.state === 'UPLOADED') body = (
     <ReadStep key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} theme={theme} view={view} config={config}
-      busy={busy === 'READING' || saving || !online} presetKind={presetKind}
-      onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => { intake.setReadAside(); setReading(false); }} />
+      busy={busy === 'READING' || saving || !online} presetKind={view.kind ?? presetKind}
+      onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => { intake.setReadAside(); setReading(false); }} onReplace={replace} />
   );
   else if (view.state === 'REVIEW' && view.labelDraft) body = (
-    <LabelReview key={view.generatedAt} theme={theme} view={view} busy={saving || !online}
+    <LabelReview leaving={leaving} key={view.generatedAt} theme={theme} view={view} busy={saving || !online}
       onSave={patch => void intake.saveLabel(patch)} onConfirm={() => void intake.confirmLabel()} onReject={() => void intake.rejectLabel()} />
   );
   else if (view.state === 'REVIEW' && view.inspection) body = (
@@ -588,19 +675,20 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   );
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
           <View style={styles.fill}>
             <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{labelScan ? 'Scan an appliance label' : inspection ? 'Add an inspection report' : 'Add a file to your home'}</Text>
             <Note theme={theme}>{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : inspection ? 'Cozy lists what the inspector found; you decide what is kept.' : 'It is kept in your Home Records. Having Cozy read it is up to you.'}</Note>
           </View>
-          <RoundButton icon="close" label="Close" onPress={onClose} />
+          <RoundButton icon="close" label="Close" onPress={close} />
         </View>
         <ConnectionBanner />
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
           <View accessibilityLiveRegion="polite" style={styles.gap}>
             {intake.notice ? <Note theme={theme} tone="text">{intake.notice}</Note> : null}
+            {view && intake.existing ? <OtherAudience theme={theme} title={view.title} visibility={view.visibility} chosen={visibility} disabled={Boolean(busy) || !online} onEdit={edit && (() => edit(view.recordId))} /> : null}
             {body}
             {intake.error ? <Text accessibilityRole="alert" style={[styles.small, { color: intake.pending ? theme.text : theme.critical }]}>{intake.error}</Text> : null}
             {intake.pending ? <Btn theme={theme} label="Check again" disabled={Boolean(busy) || !online} onPress={() => void intake.checkAgain()} /> : null}

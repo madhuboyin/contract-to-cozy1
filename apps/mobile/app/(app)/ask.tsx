@@ -205,6 +205,7 @@ export default function Ask() {
         onResumed={() => { if (resume?.operationId) void recovery.dismiss(resume.operationId); }}
         held={recovery.held}
         onAsk={question => void send(question)}
+        onEdit={recordId => void send({ message: 'Edit the details of this home record.', launchContext: { surface: 'MOBILE_ASK', operationId: 'HOME_RECORD_STATE_COMMAND', entityType: 'PROPERTY_RECORD', entityId: recordId } })}
       />
       <WalkSheet open={walkIn !== undefined} propertyId={home.id} startIn={walkIn ?? null} walk={labels.walk} state={labels.state} onClose={() => setWalkIn(undefined)} onAsk={question => void send(question)} />
       <ConsideredHomes key={accountId} open={considered} accountId={accountId} online={online} onClose={() => setConsidered(false)} onAsk={question => void send(question)} />
