@@ -2236,6 +2236,7 @@
       "safetyClass": "STANDARD",
       "allowedBlockTypes": [
         "BOUNDARY",
+        "GROUPED_LIST",
         "LIMITATION",
         "SUMMARY",
         "WORKFLOW_PROGRESS"
@@ -2535,6 +2536,7 @@
       "safetyClass": "STANDARD",
       "allowedBlockTypes": [
         "BOUNDARY",
+        "EMPTY_STATE",
         "EVIDENCE",
         "GROUPED_LIST",
         "SUMMARY"
@@ -2629,6 +2631,7 @@
       "safetyClass": "STANDARD",
       "allowedBlockTypes": [
         "BOUNDARY",
+        "EMPTY_STATE",
         "GROUPED_LIST",
         "LIMITATION",
         "SUMMARY"

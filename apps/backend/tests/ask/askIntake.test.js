@@ -359,7 +359,7 @@ test('every kind is declared with how it is read, and the disclosures cover rete
 test('every intake route is property-scoped behind a contributor floor, and the upload is validated before it is stored', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../../src/routes/ask.routes.ts'), 'utf8');
   const lines = routes.split('\n').filter((line) => line.includes('/properties/:propertyId/intake/'));
-  assert.equal(lines.length, 10, 'nine plus the typed-in detail route');
+  assert.equal(lines.length, 11, 'nine plus the typed-in detail route and the settings for this home');
   for (const line of lines) assert.match(line, /\.\.\.intakeContributor/, line);
   const upload = lines.find((line) => line.includes('/intake/files'));
   assert.ok(upload.indexOf('uploadRateLimiter') < upload.indexOf('intakeUpload.single') && upload.indexOf('intakeUpload.single') < upload.indexOf('validateDocumentUpload') && upload.indexOf('validateDocumentUpload') < upload.indexOf('postAskIntakeFile'));

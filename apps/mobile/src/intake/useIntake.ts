@@ -30,7 +30,9 @@ const deps = () => ({ ...api.intake, operation: api.ask.operation });
  * new ID. A home switch or closing the sheet drops late results.
  */
 export function useIntake(propertyId: string | null, open: boolean, accountId: string | null) {
-  const [config, setConfig] = useState<IntakeConfig | null>(null);
+  const [loaded, setLoaded] = useState<{ propertyId: string; config: IntakeConfig } | null>(null);
+  // What can be chosen depends on the person's role in this home, so another home's settings are never used.
+  const config = loaded && loaded.propertyId === propertyId ? loaded.config : null;
   const [configFailed, setConfigFailed] = useState(false);
   const [view, setView] = useState<AskIntakeView | null>(null);
   const [busy, setBusy] = useState<IntakeBusy>(null);
@@ -102,8 +104,8 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
 
   const loadConfig = useCallback(() => {
     setConfigFailed(false);
-    api.intake.config().then(setConfig).catch(() => setConfigFailed(true));
-  }, []);
+    if (propertyId) api.intake.config(propertyId).then(next => setLoaded({ propertyId, config: next })).catch(() => setConfigFailed(true));
+  }, [propertyId]);
   useEffect(() => { if (open && !config) loadConfig(); }, [open, config, loadConfig]);
 
   const apply = useCallback(async (raw: IntakeOutcome, started: number, retry: Pending) => {
@@ -161,7 +163,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     }
   }, []);
 
-  const upload = useCallback((file: PickedFile, sensitivity: string) => guarded('UPLOADING', async started => {
+  const upload = useCallback((file: PickedFile, visibility: string) => guarded('UPLOADING', async started => {
     if (!propertyId || view) return;
     let ready: PreparedUpload;
     try {
@@ -172,7 +174,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     }
     if (started !== generation.current) { if (ready.temporary) await nativeMedia.remove(ready.uri).catch(() => undefined); return; }
     prepared.current = ready;
-    const input: UploadInput = { propertyId, file: ready, sensitivity, operationId: randomUUID() };
+    const input: UploadInput = { propertyId, file: ready, sensitivity: 'STANDARD', visibility, operationId: randomUUID() };
     if (!(await track({ type: 'upload', input }, started))) return;
     await apply(await uploadIntake(deps(), input).catch(unconfirmed), started, { type: 'upload', input });
   }), [propertyId, view, guarded, apply, track]);

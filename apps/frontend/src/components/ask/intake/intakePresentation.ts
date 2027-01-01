@@ -2,7 +2,7 @@ import type { AskIntakeCandidate, AskIntakeKind, AskIntakeView } from '@/feature
 import { askFailureCode } from '../workspace/support';
 
 export const SENSITIVITY_CHOICES: Array<{ value: string; label: string; hint: string }> = [
-  { value: 'STANDARD', label: 'Standard', hint: 'Anyone in the household can see it.' },
+  { value: 'STANDARD', label: 'Standard', hint: 'No sensitive details.' },
   { value: 'PERSONAL', label: 'Personal', hint: 'Contains personal details.' },
   { value: 'FINANCIAL', label: 'Financial', hint: 'Contains payment or account details.' },
   { value: 'INSURANCE', label: 'Insurance', hint: 'An insurance document.' },

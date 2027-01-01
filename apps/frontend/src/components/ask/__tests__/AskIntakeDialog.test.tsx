@@ -71,7 +71,7 @@ describe('AskIntakeDialog', () => {
     expect(screen.getByText(/Household members can see the file/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Choose and save a file' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Take and save a photo' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Who can see this file')).toHaveValue('STANDARD');
+    expect(screen.getByLabelText('What the file contains')).toHaveValue('STANDARD');
     expect(mocks.uploadAskIntakeFile).not.toHaveBeenCalled();
     expect(mocks.analyzeAskIntake).not.toHaveBeenCalled();
   });
@@ -80,7 +80,7 @@ describe('AskIntakeDialog', () => {
     mocks.uploadAskIntakeFile.mockResolvedValue(ok(view()));
     mocks.analyzeAskIntake.mockResolvedValue(ok(view({ state: 'REVIEW', kind: 'RECEIPT', candidates: [candidate({})] })));
     renderDialog();
-    fireEvent.change(await screen.findByLabelText('Who can see this file'), { target: { value: 'FINANCIAL' } });
+    fireEvent.change(await screen.findByLabelText('What the file contains'), { target: { value: 'FINANCIAL' } });
     await upload();
     await waitFor(() => expect(mocks.uploadAskIntakeFile).toHaveBeenCalledWith('home-1', expect.any(File), 'FINANCIAL'));
     expect(await screen.findByText(/It has not been read yet/)).toBeInTheDocument();

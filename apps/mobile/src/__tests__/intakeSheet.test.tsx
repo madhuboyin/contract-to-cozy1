@@ -63,12 +63,31 @@ const sheet = async (props: Record<string, unknown> = {}) => {
 const press = async (label: string) => { await fireEvent.press(screen.getByRole('button', { name: label })); };
 const stepCall = (n: number) => mockApi.intake.step.mock.calls[n];
 
+test('an owner can keep a file to owners; anyone else is told everyone can open it', async () => {
+  await sheet();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Who can see this file/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Only owners/ }));
+  await press('Choose a PDF');
+  await waitFor(() => expect(mockApi.intake.upload).toHaveBeenCalled());
+  expect(Object.fromEntries(mockApi.intake.upload.mock.calls[0][1]._parts).visibility).toBe('OWNER_ONLY');
+});
+
+test('without that choice the sheet says who can open the file', async () => {
+  for (const visibilities of [undefined, ['HOUSEHOLD']]) {
+    mockApi.intake.config.mockResolvedValue({ ...intakeConfig, visibilities });
+    await sheet();
+    expect(await screen.findByText('Everyone in your household can open this file.')).toBeTruthy();
+    expect(screen.queryByText('Who can see this file')).toBeNull();
+    await screen.unmount();
+  }
+});
+
 test('a PDF is kept, read only after consent, reviewed, and added to the home', async () => {
   const { onAsk, onClose } = await sheet();
   await press('Choose a PDF');
   expect(await screen.findByText(/It has not been read yet/)).toBeTruthy();
   const file = Object.fromEntries(mockApi.intake.upload.mock.calls[0][1]._parts);
-  expect(file.sensitivity).toBe('STANDARD');
+  expect([file.sensitivity, file.visibility]).toEqual(['STANDARD', 'HOUSEHOLD']);
 
   // Reading sends the file to an AI service: the button stays off until the person agrees.
   const read = screen.getByRole('button', { name: 'Read this file' });

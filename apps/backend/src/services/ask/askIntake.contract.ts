@@ -21,14 +21,17 @@ export const ASK_INTAKE_KIND_OPTIONS: ReadonlyArray<{ kind: AskIntakeKind; label
 
 export const ASK_INTAKE_INSPECTION_REPORT_TYPES = ['GENERAL', 'ROOF', 'HVAC', 'SEWER', 'ELECTRICAL', 'FOUNDATION', 'PRE_PURCHASE', 'PRE_LISTING', 'ANNUAL', 'OTHER'] as const;
 export type AskIntakeInspectionReportType = (typeof ASK_INTAKE_INSPECTION_REPORT_TYPES)[number];
-/** Sensitivity a person can choose when they add a file; the stricter ones narrow who in the household can see it. */
+/** What kind of details a file holds. It is shown with the record and keeps personal and legal files out of letters; it does not change who can open the file (see ASK_INTAKE_VISIBILITIES). */
 export const ASK_INTAKE_SENSITIVITIES = ['STANDARD', 'PERSONAL', 'FINANCIAL', 'INSURANCE', 'LEGAL'] as const;
+/** Who in the household can open a file. Only an owner can limit one to owners: anyone else would lock themselves out of their own file. */
+export const ASK_INTAKE_VISIBILITIES = ['HOUSEHOLD', 'OWNER_ONLY'] as const;
+export type AskIntakeVisibility = (typeof ASK_INTAKE_VISIBILITIES)[number];
 export type AskIntakeSensitivity = (typeof ASK_INTAKE_SENSITIVITIES)[number];
 
 /** FR-INPUT-004: what is said before anything is read. Plain statements of what the code does. */
 export const ASK_INTAKE_DISCLOSURES = Object.freeze({
   retention: 'The original file is kept in your Home Records until you remove it. Removing it moves it to the trash for 30 days, then it is deleted unless a retention rule or legal hold keeps it.',
-  sharing: 'Household members can see the file according to the sensitivity you choose. It is not shared outside your household.',
+  sharing: 'Everyone in your household can open the file, unless an owner limits it to owners. It is not shared outside your household.',
   modelProcessing: 'To read a warranty, receipt, insurance policy or inspection report, the file is sent to Google Gemini, an AI service, to extract the details. Nothing is sent until you choose to read it.',
   localProcessing: 'An appliance label photo is read on our server with text recognition. It is not sent to an AI service. The photo is kept as the original; the text it contains is kept for 7 days to build the draft.',
   confirmation: 'Reading a file only proposes details. Nothing is added to your home until you accept it. Anything you reject, or leave undecided, is never added.',

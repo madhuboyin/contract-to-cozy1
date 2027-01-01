@@ -105,7 +105,7 @@ describe('ComposerAttachButton', () => {
     expect(screen.getByText(/removing the chat copy later will not remove that record/)).toBeVisible();
     expect(screen.queryByLabelText('Document type')).toBeNull();
     expect(mocked.promoteAskAttachment).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText(/Who can see this file/), { target: { value: 'FINANCIAL' } });
+    fireEvent.change(screen.getByLabelText(/What the file contains/), { target: { value: 'FINANCIAL' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(mocked.promoteAskAttachment).toHaveBeenCalledWith('att1', { confirmed: true, title: 'receipt dishwasher 2026', recordType: 'OTHER', sensitivity: 'FINANCIAL', visibility: 'HOUSEHOLD' }));
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith('record-1'));

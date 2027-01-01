@@ -16,7 +16,7 @@ import { InventoryDraftService } from '../inventoryDraft.service';
 import { downloadObjectBuffer } from '../storage/reportStorage';
 import {
   ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_CLASSIFICATION_FLOOR, ASK_INTAKE_CONTRACT_VERSION, ASK_INTAKE_DISCLOSURES, ASK_INTAKE_INSPECTION_REPORT_TYPES, ASK_INTAKE_KIND_OPTIONS,
-  ASK_INTAKE_MAX_BYTES, ASK_INTAKE_SENSITIVITIES,
+  ASK_INTAKE_MAX_BYTES, ASK_INTAKE_SENSITIVITIES, ASK_INTAKE_VISIBILITIES, type AskIntakeVisibility,
   type AskIntakeCandidate, type AskIntakeEvidence, type AskIntakeFacet, type AskIntakeFindingDetail, type AskIntakeInspectionReportType, type AskIntakeKind, type AskIntakeSensitivity, type AskIntakeState, type AskIntakeView,
 } from './askIntake.contract';
 
@@ -205,15 +205,20 @@ export async function getAskIntake(ctx: AskIntakeContext, recordId: string): Pro
   };
 }
 
+/** Who this person can let open a file they add. */
+export const askIntakeVisibilities = (role: AskIntakeContext['role']): readonly AskIntakeVisibility[] => (role === 'OWNER' ? ASK_INTAKE_VISIBILITIES : ['HOUSEHOLD']);
+
 /** FR-INPUT-002: keep the original as a Home Record before anything is read. The upload itself has already passed the route's content validation. */
-export async function stageAskIntakeFile(ctx: AskIntakeContext, file: { buffer: Buffer; originalname: string; mimetype: string; size: number }, options: { reservedId?: string; sensitivity?: string }): Promise<AskIntakeView> {
+export async function stageAskIntakeFile(ctx: AskIntakeContext, file: { buffer: Buffer; originalname: string; mimetype: string; size: number }, options: { reservedId?: string; sensitivity?: string; visibility?: string }): Promise<AskIntakeView> {
   if (!(ASK_INTAKE_ACCEPTED_TYPES as readonly string[]).includes(file.mimetype)) throw invalid('Choose a PDF, JPEG, PNG or WEBP file.', 'ASK_INTAKE_TYPE_UNSUPPORTED');
   if (file.size > ASK_INTAKE_MAX_BYTES) throw invalid('That file is larger than 10MB.', 'ASK_INTAKE_TOO_LARGE');
   const sensitivity = (options.sensitivity ?? 'STANDARD') as AskIntakeSensitivity;
   if (!ASK_INTAKE_SENSITIVITIES.includes(sensitivity)) throw invalid('Choose how sensitive this file is from the list.');
+  const visibility = (options.visibility ?? 'HOUSEHOLD') as AskIntakeVisibility;
+  if (!askIntakeVisibilities(ctx.role).includes(visibility)) throw invalid('Only an owner can limit a file to owners.');
   const title = file.originalname.replace(/\.[^.]+$/, '').trim().slice(0, 240) || 'Uploaded file';
   const { record } = await homeRecordsService.create({
-    propertyId: ctx.propertyId, role: ctx.role, userId: ctx.userId, file, title, recordType: 'OTHER', sensitivity, visibility: 'HOUSEHOLD',
+    propertyId: ctx.propertyId, role: ctx.role, userId: ctx.userId, file, title, recordType: 'OTHER', sensitivity, visibility,
     // The dialog says nothing is sent to an AI service until the person agrees; full text is extracted in analyzeAskIntake after that.
     deferTextExtraction: true,
   }, options.reservedId);

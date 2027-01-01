@@ -1,0 +1,639 @@
+{
+  "project": {
+    "requirementId": "project-tracker-create-inputs",
+    "captureKey": "PROJECT_TRACKER_CREATE_INPUTS",
+    "classification": "WORKFLOW_INPUT",
+    "state": "UNKNOWN",
+    "presentation": "FORM",
+    "title": "Start a project",
+    "question": "What work are you planning, and what is the first milestone?",
+    "helpText": "Cozy keeps the project’s dates, costs and milestones together. Add one real first step so the plan has somewhere to start.",
+    "inputSchema": {
+      "type": "GROUP",
+      "groups": [
+        {
+          "id": "project",
+          "title": "Project",
+          "description": "Name the work and choose the closest project type.",
+          "fieldKeys": [
+            "name",
+            "projectType"
+          ]
+        },
+        {
+          "id": "team-budget",
+          "title": "Team and budget",
+          "description": "Who is doing the work and the amount you are planning around.",
+          "fieldKeys": [
+            "fulfillmentMode",
+            "contractorName",
+            "contractAmountDollars"
+          ]
+        },
+        {
+          "id": "schedule",
+          "title": "Schedule and milestone",
+          "description": "Set the working dates and the first concrete checkpoint.",
+          "fieldKeys": [
+            "startDate",
+            "expectedEndDate",
+            "initialMilestoneName",
+            "initialMilestoneDate"
+          ]
+        },
+        {
+          "id": "requirements",
+          "title": "Requirements and documents",
+          "description": "Record permit and HOA decisions, then attach a contract if you have one.",
+          "fieldKeys": [
+            "permitApplicability",
+            "permitApplicabilityBasis",
+            "hoaApplicability",
+            "hoaApplicabilityBasis",
+            "contractDocumentIds"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "label": "Project name",
+          "required": true,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "projectType",
+          "label": "Project type",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "ROOF_REPLACEMENT",
+                "label": "Roof Replacement"
+              },
+              {
+                "value": "HVAC_REPLACEMENT",
+                "label": "HVAC Replacement"
+              },
+              {
+                "value": "HVAC_REPAIR",
+                "label": "HVAC Repair"
+              },
+              {
+                "value": "KITCHEN_REMODEL",
+                "label": "Kitchen Remodel"
+              },
+              {
+                "value": "BATHROOM_REMODEL",
+                "label": "Bathroom Remodel"
+              },
+              {
+                "value": "ELECTRICAL_PANEL",
+                "label": "Electrical Panel"
+              },
+              {
+                "value": "PLUMBING_REPIPING",
+                "label": "Plumbing Repiping"
+              },
+              {
+                "value": "WATER_HEATER",
+                "label": "Water Heater"
+              },
+              {
+                "value": "FOUNDATION_WORK",
+                "label": "Foundation Work"
+              },
+              {
+                "value": "WINDOW_REPLACEMENT",
+                "label": "Window Replacement"
+              },
+              {
+                "value": "FLOORING",
+                "label": "Flooring"
+              },
+              {
+                "value": "PAINTING_INTERIOR",
+                "label": "Interior Painting"
+              },
+              {
+                "value": "PAINTING_EXTERIOR",
+                "label": "Exterior Painting"
+              },
+              {
+                "value": "DECK_PATIO",
+                "label": "Deck / Patio"
+              },
+              {
+                "value": "ADDITION",
+                "label": "Addition"
+              },
+              {
+                "value": "SEWER_LINE",
+                "label": "Sewer Line"
+              },
+              {
+                "value": "SOLAR_INSTALLATION",
+                "label": "Solar Installation"
+              },
+              {
+                "value": "LANDSCAPING_MAJOR",
+                "label": "Major Landscaping"
+              },
+              {
+                "value": "GENERAL_REPAIR",
+                "label": "General Repair"
+              },
+              {
+                "value": "CUSTOM",
+                "label": "Custom Project"
+              }
+            ]
+          }
+        },
+        {
+          "key": "fulfillmentMode",
+          "label": "Who will do the work?",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "PROVIDER",
+                "label": "A contractor"
+              },
+              {
+                "value": "DIY",
+                "label": "You or your household"
+              }
+            ]
+          }
+        },
+        {
+          "key": "contractorName",
+          "label": "Contractor or company",
+          "required": true,
+          "when": {
+            "fieldKey": "fulfillmentMode",
+            "operator": "EQUALS",
+            "value": "PROVIDER"
+          },
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "contractAmountDollars",
+          "label": "Contract or project amount ($)",
+          "required": true,
+          "inputSchema": {
+            "type": "NUMBER",
+            "min": 0,
+            "max": 100000000
+          }
+        },
+        {
+          "key": "startDate",
+          "label": "Start date",
+          "required": true,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": true
+          }
+        },
+        {
+          "key": "expectedEndDate",
+          "label": "Expected end date",
+          "required": false,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": true
+          }
+        },
+        {
+          "key": "permitApplicability",
+          "label": "Permit",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "REQUIRED",
+                "label": "Required"
+              },
+              {
+                "value": "NOT_REQUIRED",
+                "label": "Not required"
+              },
+              {
+                "value": "UNKNOWN",
+                "label": "Not sure yet"
+              }
+            ]
+          }
+        },
+        {
+          "key": "permitApplicabilityBasis",
+          "label": "Permit source or rationale",
+          "required": true,
+          "when": {
+            "fieldKey": "permitApplicability",
+            "operator": "NOT_EQUALS",
+            "value": "UNKNOWN"
+          },
+          "inputSchema": {
+            "type": "LONG_TEXT",
+            "maxLength": 2000
+          }
+        },
+        {
+          "key": "hoaApplicability",
+          "label": "HOA approval",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "REQUIRED",
+                "label": "Required"
+              },
+              {
+                "value": "NOT_REQUIRED",
+                "label": "Not required"
+              },
+              {
+                "value": "UNKNOWN",
+                "label": "Not sure yet"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hoaApplicabilityBasis",
+          "label": "HOA source or rationale",
+          "required": true,
+          "when": {
+            "fieldKey": "hoaApplicability",
+            "operator": "NOT_EQUALS",
+            "value": "UNKNOWN"
+          },
+          "inputSchema": {
+            "type": "LONG_TEXT",
+            "maxLength": 2000
+          }
+        },
+        {
+          "key": "initialMilestoneName",
+          "label": "First milestone",
+          "required": true,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "initialMilestoneDate",
+          "label": "Milestone date",
+          "required": false,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": true
+          }
+        },
+        {
+          "key": "contractDocumentIds",
+          "label": "Contract document",
+          "required": false,
+          "inputSchema": {
+            "type": "DOCUMENT_MULTI_SELECT",
+            "options": [],
+            "maxItems": 1,
+            "allowUpload": true,
+            "uploadTarget": "HOME_RECORDS"
+          }
+        }
+      ]
+    },
+    "currentAnswer": {
+      "name": "Deck",
+      "projectType": "DECK_PATIO",
+      "fulfillmentMode": "DIY",
+      "contractAmountDollars": 1250.5,
+      "startDate": "2026-12-31",
+      "expectedEndDate": null,
+      "permitApplicability": "UNKNOWN",
+      "hoaApplicability": "UNKNOWN",
+      "initialMilestoneName": "Order lumber",
+      "initialMilestoneDate": "2027-01-05",
+      "contractDocumentIds": []
+    },
+    "allowNotSure": false,
+    "sensitivity": "STANDARD",
+    "destinationLabel": "Used to prepare this project; nothing is created until you confirm",
+    "confirmationText": null,
+    "expectedContextVersion": "v1"
+  },
+  "hoa": {
+    "requirementId": "hoa-association-inputs",
+    "captureKey": "HOA_ASSOCIATION",
+    "classification": "WORKFLOW_INPUT",
+    "state": "UNKNOWN",
+    "title": "Set up HOA details",
+    "question": "Add the association, contact, and dues details you know.",
+    "helpText": "You will review only what changed before anything is saved.",
+    "inputSchema": {
+      "type": "GROUP",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Association name",
+          "required": true,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "managementCompany",
+          "label": "Management company",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "contactName",
+          "label": "Contact name",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "contactEmail",
+          "label": "Contact email",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "contactPhone",
+          "label": "Contact phone",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 60
+          }
+        },
+        {
+          "key": "duesAmount",
+          "label": "Dues amount",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 160
+          }
+        },
+        {
+          "key": "duesFrequency",
+          "label": "Payment frequency",
+          "required": false,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "label": "Monthly",
+                "value": "MONTHLY"
+              },
+              {
+                "label": "Quarterly",
+                "value": "QUARTERLY"
+              },
+              {
+                "label": "Yearly",
+                "value": "ANNUAL"
+              }
+            ]
+          }
+        },
+        {
+          "key": "nextDueDate",
+          "label": "Next due date",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 10
+          }
+        },
+        {
+          "key": "notes",
+          "label": "Notes",
+          "required": false,
+          "inputSchema": {
+            "type": "LONG_TEXT",
+            "maxLength": 2000
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "association",
+          "title": "Association",
+          "fieldKeys": [
+            "name",
+            "managementCompany"
+          ]
+        },
+        {
+          "id": "contact",
+          "title": "Contact",
+          "fieldKeys": [
+            "contactName",
+            "contactEmail",
+            "contactPhone"
+          ]
+        },
+        {
+          "id": "dues",
+          "title": "Dues",
+          "fieldKeys": [
+            "duesAmount",
+            "duesFrequency",
+            "nextDueDate"
+          ]
+        },
+        {
+          "id": "additional",
+          "title": "Additional information",
+          "fieldKeys": [
+            "notes"
+          ]
+        }
+      ]
+    },
+    "currentAnswer": {
+      "name": "",
+      "managementCompany": "",
+      "contactName": "",
+      "contactEmail": "",
+      "contactPhone": "",
+      "duesAmount": "",
+      "duesFrequency": "",
+      "nextDueDate": "",
+      "notes": ""
+    },
+    "allowNotSure": false,
+    "sensitivity": "FINANCIAL",
+    "saves": "AFTER_REVIEW",
+    "destinationLabel": null,
+    "confirmationText": null,
+    "expectedContextVersion": "v1",
+    "presentation": "FORM",
+    "editor": {
+      "recordLabel": "HOA details",
+      "sections": [
+        {
+          "id": "association",
+          "title": "Association"
+        },
+        {
+          "id": "contact",
+          "title": "Contact"
+        },
+        {
+          "id": "dues",
+          "title": "Dues"
+        },
+        {
+          "id": "additional",
+          "title": "Additional information"
+        }
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "label": "Association name",
+          "kind": "TEXT",
+          "section": "association",
+          "required": true,
+          "maxLength": 200
+        },
+        {
+          "key": "managementCompany",
+          "label": "Management company",
+          "kind": "TEXT",
+          "section": "association",
+          "required": false,
+          "maxLength": 200
+        },
+        {
+          "key": "contactName",
+          "label": "Contact name",
+          "kind": "TEXT",
+          "section": "contact",
+          "required": false,
+          "maxLength": 200
+        },
+        {
+          "key": "contactEmail",
+          "label": "Contact email",
+          "kind": "TEXT",
+          "inputType": "email",
+          "section": "contact",
+          "required": false,
+          "maxLength": 200
+        },
+        {
+          "key": "contactPhone",
+          "label": "Contact phone",
+          "kind": "TEXT",
+          "inputType": "tel",
+          "section": "contact",
+          "required": false,
+          "maxLength": 60
+        },
+        {
+          "key": "duesAmount",
+          "label": "Dues amount",
+          "kind": "MONEY",
+          "section": "dues",
+          "required": false,
+          "requiredWith": {
+            "field": "duesFrequency",
+            "message": "Enter the dues amount, or clear the payment frequency."
+          }
+        },
+        {
+          "key": "duesFrequency",
+          "label": "Payment frequency",
+          "kind": "SELECT",
+          "section": "dues",
+          "required": false,
+          "options": [
+            {
+              "value": "MONTHLY",
+              "label": "Monthly"
+            },
+            {
+              "value": "QUARTERLY",
+              "label": "Quarterly"
+            },
+            {
+              "value": "ANNUAL",
+              "label": "Yearly"
+            }
+          ],
+          "emptyLabel": "Not recorded",
+          "requiredWith": {
+            "field": "duesAmount",
+            "message": "Choose how often these dues are paid."
+          }
+        },
+        {
+          "key": "nextDueDate",
+          "label": "Next due date",
+          "kind": "DATE",
+          "section": "dues",
+          "required": false
+        },
+        {
+          "key": "notes",
+          "label": "Notes",
+          "kind": "TEXTAREA",
+          "section": "additional",
+          "required": false,
+          "maxLength": 2000,
+          "placeholder": "Add useful payment, portal, or contact context."
+        }
+      ],
+      "original": {
+        "name": "",
+        "managementCompany": "",
+        "contactName": "",
+        "contactEmail": "",
+        "contactPhone": "",
+        "duesAmount": "",
+        "duesFrequency": "",
+        "nextDueDate": "",
+        "notes": ""
+      }
+    }
+  }
+}

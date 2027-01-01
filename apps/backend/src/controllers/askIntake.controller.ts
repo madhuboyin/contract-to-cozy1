@@ -7,7 +7,7 @@ import {
   ASK_INTAKE_ACCEPTED_TYPES, ASK_INTAKE_CONTRACT_VERSION, ASK_INTAKE_DISCLOSURES, ASK_INTAKE_INSPECTION_REPORT_TYPES, ASK_INTAKE_KIND_OPTIONS, ASK_INTAKE_MAX_BYTES, ASK_INTAKE_SENSITIVITIES,
 } from '../services/ask/askIntake.contract';
 import {
-  analyzeAskIntake, supplyAskIntakeDetail, confirmAskIntakeLabel, discardAskIntake, dismissAskIntakeLabel, getAskIntake, listAskIntakeLabelsWaiting, promoteAskIntake, reviewAskIntakeCandidate, stageAskIntakeFile, updateAskIntakeLabel,
+  analyzeAskIntake, supplyAskIntakeDetail, confirmAskIntakeLabel, discardAskIntake, dismissAskIntakeLabel, getAskIntake, listAskIntakeLabelsWaiting, promoteAskIntake, reviewAskIntakeCandidate, askIntakeVisibilities, stageAskIntakeFile, updateAskIntakeLabel,
   type AskIntakeContext,
 } from '../services/ask/askIntake.service';
 
@@ -35,11 +35,13 @@ function badRequest(res: Response, message: string) {
   return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message } });
 }
 
-export function getAskIntakeConfigHandler(_req: CustomRequest, res: Response) {
+/** With a home, also who this person can let open a file they add there. */
+export function getAskIntakeConfigHandler(req: CustomRequest, res: Response) {
   return res.status(200).json({
     success: true,
     data: {
       contractVersion: ASK_INTAKE_CONTRACT_VERSION, acceptedTypes: ASK_INTAKE_ACCEPTED_TYPES, maxBytes: ASK_INTAKE_MAX_BYTES, sensitivities: ASK_INTAKE_SENSITIVITIES,
+      ...(req.householdRole ? { visibilities: askIntakeVisibilities(req.householdRole) } : {}),
       kinds: ASK_INTAKE_KIND_OPTIONS.map(({ kind, label, description, acceptsImages, readsWith }) => ({ kind, label, description, acceptsImages, readsWith })),
       reportTypes: ASK_INTAKE_INSPECTION_REPORT_TYPES, disclosures: ASK_INTAKE_DISCLOSURES, safetyChecks: { engine: contentScanEngine(), statement: contentScanStatement() },
     },
@@ -49,7 +51,8 @@ export function getAskIntakeConfigHandler(_req: CustomRequest, res: Response) {
 export async function postAskIntakeFile(req: CustomRequest, res: Response, next: NextFunction) {
   try {
     if (!req.file) return badRequest(res, 'Choose a file to add.');
-    return res.status(201).json({ success: true, data: await stageAskIntakeFile(context(req), req.file, { reservedId: res.locals?.mobileUploadId, sensitivity: typeof req.body?.sensitivity === 'string' ? req.body.sensitivity : undefined }) });
+    return res.status(201).json({ success: true, data: await stageAskIntakeFile(context(req), req.file, { reservedId: res.locals?.mobileUploadId, sensitivity: typeof req.body?.sensitivity === 'string' ? req.body.sensitivity : undefined,
+      visibility: typeof req.body?.visibility === 'string' ? req.body.visibility : undefined }) });
   } catch (error) { return next(error); }
 }
 

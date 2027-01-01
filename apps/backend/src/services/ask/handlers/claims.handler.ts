@@ -481,11 +481,13 @@ async function incidentClaimStatusResult(
       status: 'ANSWERED', reasonCode: 'INCIDENT_CLAIM_NONE_RECORDED',
       blocks: [...(emergencyFollowUp ? [INCIDENT_CONTINUATION_BOUNDARY] : []), {
         type: 'EMPTY_STATE', id: 'incident-claim-empty',
-        title: hasDrafts ? 'No open claims for this home' : claimFocus ? 'No claims are recorded for this home' : incidentFocus ? 'No incidents are recorded for this home' : 'No incidents or claims are recorded for this home',
+        title: emergencyFollowUp && canStartClaim && !hasDrafts ? 'Record what happened' : hasDrafts ? 'No open claims for this home' : claimFocus ? 'No claims are recorded for this home' : incidentFocus ? 'No incidents are recorded for this home' : 'No incidents or claims are recorded for this home',
         body: hasDrafts
           ? `${draftNoteCount} draft claim record${draftNoteCount === 1 ? ' is' : 's are'} on file and not counted as open.`
-          : 'This reflects what has been logged in the home record; it is not confirmation that nothing has ever happened at this property.',
-        actions: canStartClaim ? [{ ...CLAIM_FILE_START_ACTION, style: 'PRIMARY' as const }] : [],
+          : emergencyFollowUp && canStartClaim
+            ? 'Nothing is recorded for this home yet. If there was damage or a loss, keep the date, what happened and the costs in one place. This is your own record; nothing is sent to your insurer.'
+            : 'This reflects what has been logged in the home record; it is not confirmation that nothing has ever happened at this property.',
+        actions: canStartClaim ? [{ ...CLAIM_FILE_START_ACTION, ...(emergencyFollowUp ? { label: 'Record damage or a loss' } : {}), style: 'PRIMARY' as const }] : [],
       }, claimsAllowed ? CLAIM_STATUS_BOUNDARY : INCIDENT_ONLY_BOUNDARY],
       suggestions: [],
     };

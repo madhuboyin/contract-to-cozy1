@@ -72,9 +72,18 @@ export const HOA_FORM_SCHEMAS = {
   }).strict(),
 } as const;
 export type HoaFormValues = Record<string, unknown>;
-export function parseHoaFormAnswer(kind: HoaFormKind, answer: unknown): { success: true; data: HoaFormValues } | { success: false; reason: 'INVALID' | 'NOTHING' } {
+/** What to fix, by field: "Check the form" does not say where. */
+const HOA_FIELD_PROBLEMS: Record<string, string> = {
+  workType: 'Choose the type of work.', summary: 'Say what the notice is about, in up to 200 characters.', description: 'Shorten the description.', notes: 'Shorten the notes.',
+  reportedStatus: 'Choose where the request stands.', submittedDate: 'Enter the submitted date as a full date.', expirationDate: 'Enter the expiry date as a full date.',
+  cureDeadline: 'Enter the deadline as a full date.', fine: 'Enter the fine as an amount in dollars.', severity: 'Choose how urgent it is.',
+};
+export function parseHoaFormAnswer(kind: HoaFormKind, answer: unknown): { success: true; data: HoaFormValues } | { success: false; reason: 'INVALID' | 'NOTHING'; message?: string } {
   const parsed = (HOA_FORM_SCHEMAS[kind] as z.ZodType).safeParse(answer);
-  if (!parsed.success) return { success: false, reason: 'INVALID' };
+  if (!parsed.success) {
+    const problem = HOA_FIELD_PROBLEMS[String(parsed.error.issues[0]?.path[0] ?? '')];
+    return { success: false, reason: 'INVALID', ...(problem ? { message: problem } : {}) };
+  }
   const data = Object.fromEntries(Object.entries(parsed.data as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined));
   if (kind === 'APPROVAL_EDIT' && !Object.keys(data).length) return { success: false, reason: 'NOTHING' };
   return { success: true, data };

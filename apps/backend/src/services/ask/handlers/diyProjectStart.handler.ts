@@ -22,6 +22,7 @@ import {
 } from '../../diy/projectGuide';
 import { diyProjectGuideCandidate, diyTemplateStartCandidate } from '../suggestedActions/diyProjectCandidates';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { PROJECT_TRACKER_CREATE_DIY_ACTION } from '../support/projectTrackerConstants';
 import { DIY_DIFFICULTY_LABELS, DIY_FILTER_CLEAR_ACTION_ID, diyBrowseFilterMessage, diyFilterActionId, parseDiyBrowseFilter, type DiyBrowseFilter } from '../support/diyTemplateBrowseFilter';
 
 const BOUNDARY_ID = 'diy-template-boundary';
@@ -80,8 +81,8 @@ export function diyTemplateBrowseFromItems(view: { items: StartableTemplate[]; h
       blocks: [{
         type: 'EMPTY_STATE', id: 'diy-template-browse-empty',
         title: filtered && visibleItems.length ? `No projects match ${filterLabel}` : 'No reviewed projects to start yet',
-        body: filtered && visibleItems.length ? 'Try another category or difficulty, or show every project.' : 'There are no reviewed DIY projects that fit this home right now. Check back once one is published.',
-        actions: filtered && visibleItems.length ? clearChip : [{ ...DIY_SEASONAL_CARE_ACTION, style: 'SECONDARY' }],
+        body: filtered && visibleItems.length ? 'Try another category or difficulty, or show every project.' : `There are no reviewed DIY projects that fit this home right now.${canStart ? ' You can still start and track a project of your own.' : ''}`,
+        actions: filtered && visibleItems.length ? clearChip : [...(canStart ? [{ ...PROJECT_TRACKER_CREATE_DIY_ACTION, style: 'PRIMARY' as const }] : []), { ...DIY_SEASONAL_CARE_ACTION, style: 'SECONDARY' as const }],
       }, scope],
       suggestions: SUGGESTIONS,
     };

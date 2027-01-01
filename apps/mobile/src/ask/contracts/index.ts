@@ -1976,6 +1976,10 @@ type Shape246 = {
   "in": Array<string>;
 };
 type Shape247 = {
+  "field": string;
+  "message": string;
+};
+type Shape248 = {
   "key": string;
   "label": string;
   "kind": "DATE" | "TEXT" | "TEXTAREA" | "SELECT" | "MONEY" | "APPROX_DATE";
@@ -1991,17 +1995,18 @@ type Shape247 = {
   "emptyLabel"?: undefined | string;
   "disabledReason"?: undefined | string;
   "visibleWhen"?: undefined | Shape246;
+  "requiredWith"?: undefined | Shape247;
 };
-type Shape248 = {
+type Shape249 = {
   "recordLabel": string;
   "sections": Array<Shape242>;
-  "fields": Array<Shape247>;
+  "fields": Array<Shape248>;
   "original": Shape40;
   "mode"?: undefined | "add" | "edit";
   "saveLabel"?: undefined | string;
   "errors"?: undefined | Shape40;
 };
-type Shape249 = {
+type Shape250 = {
   "requirementId": string;
   "captureKey": string;
   "classification": "REQUIRED_APPLICABILITY" | "REQUIRED_SAFETY" | "REQUIRED_CALCULATION" | "ENHANCEMENT_ACCURACY" | "SCENARIO_INPUT" | "PREFERENCE_INPUT" | "WORKFLOW_INPUT";
@@ -2021,9 +2026,9 @@ type Shape249 = {
   "fallbackHref"?: undefined | null | string;
   "presentation"?: undefined | "CONVERSATIONAL" | "FORM";
   "skippable"?: undefined | false | true;
-  "editor"?: undefined | Shape248;
+  "editor"?: undefined | Shape249;
 };
-type Shape250 = {
+type Shape251 = {
   "requirementId": string;
   "captureKey": string;
   "classification": "REQUIRED_APPLICABILITY" | "REQUIRED_SAFETY" | "REQUIRED_CALCULATION" | "ENHANCEMENT_ACCURACY" | "SCENARIO_INPUT" | "PREFERENCE_INPUT" | "WORKFLOW_INPUT";
@@ -2043,86 +2048,86 @@ type Shape250 = {
   "confirmationText"?: undefined | null | string;
   "presentation"?: undefined | "CONVERSATIONAL" | "FORM";
   "skippable"?: undefined | false | true;
-  "editor"?: undefined | Shape248;
-};
-type Shape251 = {
-  [key: string]: unknown;
+  "editor"?: undefined | Shape249;
 };
 type Shape252 = {
-  "requirementId": string;
-  "captureKey": string;
-  "expectedContextVersion": string;
-  "idempotencyKey": string;
-  "answer": Shape251;
-  "sensitiveDataConfirmed"?: undefined | false | true;
+  [key: string]: unknown;
 };
 type Shape253 = {
   "requirementId": string;
   "captureKey": string;
-  "event": "DISMISSED" | "FULL_FORM_OPENED";
+  "expectedContextVersion": string;
+  "idempotencyKey": string;
+  "answer": Shape252;
+  "sensitiveDataConfirmed"?: undefined | false | true;
 };
 type Shape254 = {
+  "requirementId": string;
+  "captureKey": string;
+  "event": "DISMISSED" | "FULL_FORM_OPENED";
+};
+type Shape255 = {
   "state": "READY" | "EXEMPT" | "DEGRADED";
   "shownCount": number;
   "expectedCount": number;
   "reasonCodes": Array<string>;
 };
-type Shape255 = {
+type Shape256 = {
   "propertyId": null | string;
   "entityType": null | string;
   "entityId": null | string;
   "contextVersion": null | string;
 };
-type Shape256 = {
+type Shape257 = {
   "state": "NEEDS_CONTEXT" | "ELIGIBLE";
   "reasonCodes": Array<string>;
   "missingFactKeys": Array<string>;
 };
-type Shape257 = {
+type Shape258 = {
   "source": "OPERATION_RESULT" | "ENTITY_ACTION" | "MISSING_DETAIL" | "PENDING_WORK" | "SKILL_HANDOFF" | "CAPABILITY_RECOMMENDATION" | "ACTIVE_GOAL" | "PLATFORM_STATE";
   "sourceOperationId": null | string;
   "sourceExecutionId": null | string;
   "reasonCodes": Array<string>;
 };
-type Shape258 = {
+type Shape259 = {
   "tier": "CONTINUE" | "RECORD_ACTION" | "RELATED" | "DISCOVERY";
   "score": number;
 };
-type Shape259 = {
+type Shape260 = {
   "id": string;
   "outcomeKey": string;
   "label": string;
   "message": string;
   "operationId": string;
   "interactionType": "START_WORKFLOW" | "CONVERSATION_CONTINUE" | "MUTATE_RECORD";
-  "entityContext": Shape255;
-  "eligibility": Shape256;
-  "provenance": Shape257;
+  "entityContext": Shape256;
+  "eligibility": Shape257;
+  "provenance": Shape258;
   "createdAt": string;
   "expiresAt": string;
-  "priority": Shape258;
-};
-type Shape260 = {
-  "reason": "NOT_NOW" | "NOT_RELEVANT";
+  "priority": Shape259;
 };
 type Shape261 = {
+  "reason": "NOT_NOW" | "NOT_RELEVANT";
+};
+type Shape262 = {
   "suggestedActionId": string;
   "suggestedActionFromExecutionId": string;
   "message": string;
 };
-type Shape262 = {
+type Shape263 = {
   [key: string]: null | string | number | false | true;
 };
-type Shape263 = {
+type Shape264 = {
   "entityId": string;
   "actionId": string;
 };
-type Shape264 = {
+type Shape265 = {
   "entryId": string;
   "surface": "TOPIC" | "EXPLORER" | "LANDING_PROMPT";
   "topicId"?: undefined | null | string;
 };
-type Shape265 = {
+type Shape266 = {
   "surface": string;
   "capabilityId"?: undefined | null | string;
   "entityType"?: undefined | null | string;
@@ -2138,29 +2143,29 @@ type Shape265 = {
   "handoffFromExecutionId"?: undefined | null | string;
   "operationId"?: undefined | null | string;
   "dataPointId"?: undefined | null | string;
-  "dataPointParameters"?: undefined | Shape262;
+  "dataPointParameters"?: undefined | Shape263;
   "dataPointRequiredSlots"?: undefined | Array<string>;
   "dataPointEntityRef"?: undefined | null | string;
   "outcomeKey"?: undefined | null | string;
   "documentId"?: undefined | null | string;
-  "batchDecisions"?: undefined | null | Array<Shape263>;
-  "discovery"?: undefined | null | Shape264;
+  "batchDecisions"?: undefined | null | Array<Shape264>;
+  "discovery"?: undefined | null | Shape265;
 };
-type Shape266 = {
+type Shape267 = {
   "clientRequestId": string;
   "sessionId": string;
   "message": string;
   "propertyId"?: undefined | null | string;
   "lifecycleMode"?: undefined | null | "PROSPECTIVE_BUYER";
-  "suggestedActionSelection"?: undefined | Shape261;
-  "launchContext"?: undefined | Shape265;
+  "suggestedActionSelection"?: undefined | Shape262;
+  "launchContext"?: undefined | Shape266;
 };
-type Shape267 = {
+type Shape268 = {
   "id": string;
   "version": string;
   "domain": string;
 };
-type Shape268 = {
+type Shape269 = {
   "propertyId": null | string;
   "sourceEntityType": null | string;
   "sourceEntityId": null | string;
@@ -2171,24 +2176,24 @@ type Shape268 = {
   "contextVersion": null | string;
   "returnDestination": null | string;
 };
-type Shape269 = {
+type Shape270 = {
   "suggestedNextSkillId": string;
   "suggestedGoal": string;
   "suggestedLabel": null | string;
   "reasonCodes": Array<string>;
   "contextReferenceIds": Array<string>;
-  "continuity": Shape268;
+  "continuity": Shape269;
 };
-type Shape270 = {
+type Shape271 = {
   "id": string;
   "version": string;
   "family": string;
 };
-type Shape271 = {
+type Shape272 = {
   "blocks": Array<Shape6 | Shape14 | Shape17 | Shape38 | Shape42 | Shape45 | Shape48 | Shape49 | Shape50 | Shape51 | Shape55 | Shape59 | Shape61 | Shape67 | Shape72 | Shape74 | Shape75 | Shape78 | Shape79 | Shape80 | Shape81 | Shape82 | Shape90 | Shape92 | Shape93 | Shape94 | Shape95 | Shape96 | Shape100 | Shape102 | Shape108 | Shape111 | Shape151>;
   "observedAt": string;
 };
-type Shape272 = {
+type Shape273 = {
   "resultId": string;
   "domainScopePhrase": null | string;
   "dateScopePhrase": null | string;
@@ -2198,71 +2203,33 @@ type Shape272 = {
   "queryMessage"?: undefined | null | string;
   "collectionOffsets"?: undefined | Shape130;
 };
-type Shape273 = {
+type Shape274 = {
   "intent": false | true;
   "entity": false | true;
   "homeRecord": false | true;
   "retryResponse": false | true;
   "regenerate": false | true;
 };
-type Shape274 = {
+type Shape275 = {
   "rating": "UP" | "DOWN";
   "attemptExecutionId": string;
   "comment": null | string;
   "submittedAt": string;
 };
-type Shape275 = {
+type Shape276 = {
   "blockIdPrefix": string;
   "operationId": string;
   "clause": string;
   "mode": null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
   "asOf"?: undefined | null | string;
 };
-type Shape276 = {
+type Shape277 = {
   "freshestAt": string;
   "stalestAt": string;
 };
-type Shape277 = {
+type Shape278 = {
   "staleExecutionIds": Array<string>;
   "markedElsewhere": number;
-};
-type Shape278 = {
-  "schemaVersion": "1.0";
-  "executionId": string;
-  "sessionId": string;
-  "question": string;
-  "status": "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
-  "property": null | Shape62;
-  "skill": null | Shape267;
-  "skillHandoff": null | Shape269;
-  "operation": null | Shape270;
-  "presentationFamily": null | "DIRECT_ANSWER" | "ENTITY_LIST" | "ANALYSIS" | "COMPARISON" | "CLARIFICATION" | "BOUNDARY" | "WORKFLOW";
-  "declaredOperationId": null | string;
-  "continuesExecutionId": null | string;
-  "viewContinuation": null | "PAGE" | "FILTER";
-  "originalResponse": null | Shape271;
-  "viewState": null | Shape272;
-  "contextVersion": null | string;
-  "blocks": Array<Shape6 | Shape14 | Shape17 | Shape38 | Shape42 | Shape45 | Shape48 | Shape49 | Shape50 | Shape51 | Shape55 | Shape59 | Shape61 | Shape67 | Shape72 | Shape74 | Shape75 | Shape78 | Shape79 | Shape80 | Shape81 | Shape82 | Shape90 | Shape92 | Shape93 | Shape94 | Shape95 | Shape96 | Shape100 | Shape102 | Shape108 | Shape111 | Shape151>;
-  "captureRequests": Array<Shape249>;
-  "clarification": null | Shape239;
-  "confirmation": null | Shape228;
-  "correctionCapabilities": Shape273;
-  "regeneratedFromExecutionId": null | string;
-  "answerMode": null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
-  "suggestions": Array<string>;
-  "suggestedNextActions": Array<Shape259>;
-  "createdAt": string;
-  "updatedAt": string;
-  "feedback": null | Shape274;
-  "childExecutions": [];
-  "answerAsOf"?: undefined | string;
-  "facetModes"?: undefined | Array<Shape275>;
-  "compositeFreshness"?: undefined | Shape276;
-  "suggestedNextActionsGoverned"?: undefined | false | true;
-  "suggestedNextActionsStatus"?: undefined | Shape254;
-  "staleSince"?: undefined | null | string;
-  "reconciliation"?: undefined | Shape277;
 };
 type Shape279 = {
   "schemaVersion": "1.0";
@@ -2271,99 +2238,99 @@ type Shape279 = {
   "question": string;
   "status": "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
   "property": null | Shape62;
-  "skill": null | Shape267;
-  "skillHandoff": null | Shape269;
-  "operation": null | Shape270;
+  "skill": null | Shape268;
+  "skillHandoff": null | Shape270;
+  "operation": null | Shape271;
   "presentationFamily": null | "DIRECT_ANSWER" | "ENTITY_LIST" | "ANALYSIS" | "COMPARISON" | "CLARIFICATION" | "BOUNDARY" | "WORKFLOW";
   "declaredOperationId": null | string;
   "continuesExecutionId": null | string;
   "viewContinuation": null | "PAGE" | "FILTER";
-  "originalResponse": null | Shape271;
-  "viewState": null | Shape272;
+  "originalResponse": null | Shape272;
+  "viewState": null | Shape273;
   "contextVersion": null | string;
   "blocks": Array<Shape6 | Shape14 | Shape17 | Shape38 | Shape42 | Shape45 | Shape48 | Shape49 | Shape50 | Shape51 | Shape55 | Shape59 | Shape61 | Shape67 | Shape72 | Shape74 | Shape75 | Shape78 | Shape79 | Shape80 | Shape81 | Shape82 | Shape90 | Shape92 | Shape93 | Shape94 | Shape95 | Shape96 | Shape100 | Shape102 | Shape108 | Shape111 | Shape151>;
-  "captureRequests": Array<Shape249>;
+  "captureRequests": Array<Shape250>;
   "clarification": null | Shape239;
   "confirmation": null | Shape228;
-  "correctionCapabilities": Shape273;
+  "correctionCapabilities": Shape274;
   "regeneratedFromExecutionId": null | string;
   "answerMode": null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
   "suggestions": Array<string>;
-  "suggestedNextActions": Array<Shape259>;
+  "suggestedNextActions": Array<Shape260>;
   "createdAt": string;
   "updatedAt": string;
-  "feedback": null | Shape274;
-  "childExecutions": Array<Shape278>;
+  "feedback": null | Shape275;
+  "childExecutions": [];
   "answerAsOf"?: undefined | string;
-  "facetModes"?: undefined | Array<Shape275>;
-  "compositeFreshness"?: undefined | Shape276;
+  "facetModes"?: undefined | Array<Shape276>;
+  "compositeFreshness"?: undefined | Shape277;
   "suggestedNextActionsGoverned"?: undefined | false | true;
-  "suggestedNextActionsStatus"?: undefined | Shape254;
+  "suggestedNextActionsStatus"?: undefined | Shape255;
   "staleSince"?: undefined | null | string;
-  "reconciliation"?: undefined | Shape277;
+  "reconciliation"?: undefined | Shape278;
 };
 type Shape280 = {
-  "suggestedNextSkillId": string;
-  "suggestedGoal": string;
-  "reasonCodes": Array<string>;
-  "contextReferenceIds": Array<string>;
-  "suggestedLabel"?: undefined | null | string;
-  "continuity"?: undefined | Shape268;
-};
-type Shape281 = {
-  "blocks": Array<Shape154 | Shape158 | Shape159 | Shape163 | Shape164 | Shape166 | Shape169 | Shape170 | Shape171 | Shape172 | Shape175 | Shape177 | Shape179 | Shape182 | Shape185 | Shape74 | Shape186 | Shape187 | Shape79 | Shape80 | Shape81 | Shape188 | Shape192 | Shape92 | Shape93 | Shape94 | Shape193 | Shape194 | Shape197 | Shape198 | Shape203 | Shape206 | Shape226>;
-  "observedAt": string;
-};
-type Shape282 = {
-  "intent": false | true;
-  "entity": false | true;
-  "homeRecord": false | true;
-  "retryResponse": false | true;
-  "regenerate"?: undefined | false | true;
-};
-type Shape283 = {
-  "rating": "UP" | "DOWN";
-  "attemptExecutionId": string;
-  "submittedAt": string;
-  "comment"?: undefined | null | string;
-};
-type Shape284 = {
   "schemaVersion": "1.0";
   "executionId": string;
   "sessionId": string;
   "question": string;
   "status": "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
   "property": null | Shape62;
-  "operation": null | Shape270;
+  "skill": null | Shape268;
+  "skillHandoff": null | Shape270;
+  "operation": null | Shape271;
+  "presentationFamily": null | "DIRECT_ANSWER" | "ENTITY_LIST" | "ANALYSIS" | "COMPARISON" | "CLARIFICATION" | "BOUNDARY" | "WORKFLOW";
+  "declaredOperationId": null | string;
+  "continuesExecutionId": null | string;
+  "viewContinuation": null | "PAGE" | "FILTER";
+  "originalResponse": null | Shape272;
+  "viewState": null | Shape273;
   "contextVersion": null | string;
-  "blocks": Array<Shape154 | Shape158 | Shape159 | Shape163 | Shape164 | Shape166 | Shape169 | Shape170 | Shape171 | Shape172 | Shape175 | Shape177 | Shape179 | Shape182 | Shape185 | Shape74 | Shape186 | Shape187 | Shape79 | Shape80 | Shape81 | Shape188 | Shape192 | Shape92 | Shape93 | Shape94 | Shape193 | Shape194 | Shape197 | Shape198 | Shape203 | Shape206 | Shape226>;
+  "blocks": Array<Shape6 | Shape14 | Shape17 | Shape38 | Shape42 | Shape45 | Shape48 | Shape49 | Shape50 | Shape51 | Shape55 | Shape59 | Shape61 | Shape67 | Shape72 | Shape74 | Shape75 | Shape78 | Shape79 | Shape80 | Shape81 | Shape82 | Shape90 | Shape92 | Shape93 | Shape94 | Shape95 | Shape96 | Shape100 | Shape102 | Shape108 | Shape111 | Shape151>;
+  "captureRequests": Array<Shape250>;
+  "clarification": null | Shape239;
+  "confirmation": null | Shape228;
+  "correctionCapabilities": Shape274;
+  "regeneratedFromExecutionId": null | string;
+  "answerMode": null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
   "suggestions": Array<string>;
+  "suggestedNextActions": Array<Shape260>;
   "createdAt": string;
   "updatedAt": string;
-  "skill"?: undefined | null | Shape267;
-  "skillHandoff"?: undefined | null | Shape280;
-  "presentationFamily"?: undefined | null | "DIRECT_ANSWER" | "ENTITY_LIST" | "ANALYSIS" | "COMPARISON" | "CLARIFICATION" | "BOUNDARY" | "WORKFLOW";
-  "declaredOperationId"?: undefined | null | string;
-  "continuesExecutionId"?: undefined | null | string;
-  "viewContinuation"?: undefined | null | "PAGE" | "FILTER";
-  "originalResponse"?: undefined | null | Shape281;
-  "viewState"?: undefined | null | Shape272;
-  "captureRequests"?: undefined | Array<Shape250>;
-  "clarification"?: undefined | null | Shape239;
-  "confirmation"?: undefined | null | Shape229;
-  "correctionCapabilities"?: undefined | Shape282;
-  "regeneratedFromExecutionId"?: undefined | null | string;
-  "answerMode"?: undefined | null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
+  "feedback": null | Shape275;
+  "childExecutions": Array<Shape279>;
   "answerAsOf"?: undefined | string;
-  "facetModes"?: undefined | Array<Shape275>;
-  "compositeFreshness"?: undefined | Shape276;
+  "facetModes"?: undefined | Array<Shape276>;
+  "compositeFreshness"?: undefined | Shape277;
   "suggestedNextActionsGoverned"?: undefined | false | true;
-  "suggestedNextActionsStatus"?: undefined | Shape254;
-  "suggestedNextActions"?: undefined | Array<Shape259>;
+  "suggestedNextActionsStatus"?: undefined | Shape255;
   "staleSince"?: undefined | null | string;
-  "feedback"?: undefined | null | Shape283;
-  "reconciliation"?: undefined | Shape277;
-  "childExecutions"?: undefined | [];
+  "reconciliation"?: undefined | Shape278;
+};
+type Shape281 = {
+  "suggestedNextSkillId": string;
+  "suggestedGoal": string;
+  "reasonCodes": Array<string>;
+  "contextReferenceIds": Array<string>;
+  "suggestedLabel"?: undefined | null | string;
+  "continuity"?: undefined | Shape269;
+};
+type Shape282 = {
+  "blocks": Array<Shape154 | Shape158 | Shape159 | Shape163 | Shape164 | Shape166 | Shape169 | Shape170 | Shape171 | Shape172 | Shape175 | Shape177 | Shape179 | Shape182 | Shape185 | Shape74 | Shape186 | Shape187 | Shape79 | Shape80 | Shape81 | Shape188 | Shape192 | Shape92 | Shape93 | Shape94 | Shape193 | Shape194 | Shape197 | Shape198 | Shape203 | Shape206 | Shape226>;
+  "observedAt": string;
+};
+type Shape283 = {
+  "intent": false | true;
+  "entity": false | true;
+  "homeRecord": false | true;
+  "retryResponse": false | true;
+  "regenerate"?: undefined | false | true;
+};
+type Shape284 = {
+  "rating": "UP" | "DOWN";
+  "attemptExecutionId": string;
+  "submittedAt": string;
+  "comment"?: undefined | null | string;
 };
 type Shape285 = {
   "schemaVersion": "1.0";
@@ -2372,48 +2339,86 @@ type Shape285 = {
   "question": string;
   "status": "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
   "property": null | Shape62;
-  "operation": null | Shape270;
+  "operation": null | Shape271;
   "contextVersion": null | string;
   "blocks": Array<Shape154 | Shape158 | Shape159 | Shape163 | Shape164 | Shape166 | Shape169 | Shape170 | Shape171 | Shape172 | Shape175 | Shape177 | Shape179 | Shape182 | Shape185 | Shape74 | Shape186 | Shape187 | Shape79 | Shape80 | Shape81 | Shape188 | Shape192 | Shape92 | Shape93 | Shape94 | Shape193 | Shape194 | Shape197 | Shape198 | Shape203 | Shape206 | Shape226>;
   "suggestions": Array<string>;
   "createdAt": string;
   "updatedAt": string;
-  "skill"?: undefined | null | Shape267;
-  "skillHandoff"?: undefined | null | Shape280;
+  "skill"?: undefined | null | Shape268;
+  "skillHandoff"?: undefined | null | Shape281;
   "presentationFamily"?: undefined | null | "DIRECT_ANSWER" | "ENTITY_LIST" | "ANALYSIS" | "COMPARISON" | "CLARIFICATION" | "BOUNDARY" | "WORKFLOW";
   "declaredOperationId"?: undefined | null | string;
   "continuesExecutionId"?: undefined | null | string;
   "viewContinuation"?: undefined | null | "PAGE" | "FILTER";
-  "originalResponse"?: undefined | null | Shape281;
-  "viewState"?: undefined | null | Shape272;
-  "captureRequests"?: undefined | Array<Shape250>;
+  "originalResponse"?: undefined | null | Shape282;
+  "viewState"?: undefined | null | Shape273;
+  "captureRequests"?: undefined | Array<Shape251>;
   "clarification"?: undefined | null | Shape239;
   "confirmation"?: undefined | null | Shape229;
-  "correctionCapabilities"?: undefined | Shape282;
+  "correctionCapabilities"?: undefined | Shape283;
   "regeneratedFromExecutionId"?: undefined | null | string;
   "answerMode"?: undefined | null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
   "answerAsOf"?: undefined | string;
-  "facetModes"?: undefined | Array<Shape275>;
-  "compositeFreshness"?: undefined | Shape276;
+  "facetModes"?: undefined | Array<Shape276>;
+  "compositeFreshness"?: undefined | Shape277;
   "suggestedNextActionsGoverned"?: undefined | false | true;
-  "suggestedNextActionsStatus"?: undefined | Shape254;
-  "suggestedNextActions"?: undefined | Array<Shape259>;
+  "suggestedNextActionsStatus"?: undefined | Shape255;
+  "suggestedNextActions"?: undefined | Array<Shape260>;
   "staleSince"?: undefined | null | string;
-  "feedback"?: undefined | null | Shape283;
-  "reconciliation"?: undefined | Shape277;
-  "childExecutions"?: undefined | Array<Shape284>;
+  "feedback"?: undefined | null | Shape284;
+  "reconciliation"?: undefined | Shape278;
+  "childExecutions"?: undefined | [];
 };
 type Shape286 = {
-  "pendingKind": "CLARIFICATION" | "PROPERTY_SELECTION" | "ENTITY_SELECTION" | "CONTEXT_CAPTURE" | "CONFIRMATION" | "COMMAND_RECOVERY";
-  "actionLabel": string;
-  "execution": Shape279;
+  "schemaVersion": "1.0";
+  "executionId": string;
+  "sessionId": string;
+  "question": string;
+  "status": "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
+  "property": null | Shape62;
+  "operation": null | Shape271;
+  "contextVersion": null | string;
+  "blocks": Array<Shape154 | Shape158 | Shape159 | Shape163 | Shape164 | Shape166 | Shape169 | Shape170 | Shape171 | Shape172 | Shape175 | Shape177 | Shape179 | Shape182 | Shape185 | Shape74 | Shape186 | Shape187 | Shape79 | Shape80 | Shape81 | Shape188 | Shape192 | Shape92 | Shape93 | Shape94 | Shape193 | Shape194 | Shape197 | Shape198 | Shape203 | Shape206 | Shape226>;
+  "suggestions": Array<string>;
+  "createdAt": string;
+  "updatedAt": string;
+  "skill"?: undefined | null | Shape268;
+  "skillHandoff"?: undefined | null | Shape281;
+  "presentationFamily"?: undefined | null | "DIRECT_ANSWER" | "ENTITY_LIST" | "ANALYSIS" | "COMPARISON" | "CLARIFICATION" | "BOUNDARY" | "WORKFLOW";
+  "declaredOperationId"?: undefined | null | string;
+  "continuesExecutionId"?: undefined | null | string;
+  "viewContinuation"?: undefined | null | "PAGE" | "FILTER";
+  "originalResponse"?: undefined | null | Shape282;
+  "viewState"?: undefined | null | Shape273;
+  "captureRequests"?: undefined | Array<Shape251>;
+  "clarification"?: undefined | null | Shape239;
+  "confirmation"?: undefined | null | Shape229;
+  "correctionCapabilities"?: undefined | Shape283;
+  "regeneratedFromExecutionId"?: undefined | null | string;
+  "answerMode"?: undefined | null | "UNAVAILABLE" | "HOME_RECORD" | "USER_DOCUMENT" | "CALCULATION" | "ESTIMATE" | "RECOMMENDATION" | "GENERAL_GUIDANCE";
+  "answerAsOf"?: undefined | string;
+  "facetModes"?: undefined | Array<Shape276>;
+  "compositeFreshness"?: undefined | Shape277;
+  "suggestedNextActionsGoverned"?: undefined | false | true;
+  "suggestedNextActionsStatus"?: undefined | Shape255;
+  "suggestedNextActions"?: undefined | Array<Shape260>;
+  "staleSince"?: undefined | null | string;
+  "feedback"?: undefined | null | Shape284;
+  "reconciliation"?: undefined | Shape278;
+  "childExecutions"?: undefined | Array<Shape285>;
 };
 type Shape287 = {
   "pendingKind": "CLARIFICATION" | "PROPERTY_SELECTION" | "ENTITY_SELECTION" | "CONTEXT_CAPTURE" | "CONFIRMATION" | "COMMAND_RECOVERY";
   "actionLabel": string;
-  "execution": Shape285;
+  "execution": Shape280;
 };
 type Shape288 = {
+  "pendingKind": "CLARIFICATION" | "PROPERTY_SELECTION" | "ENTITY_SELECTION" | "CONTEXT_CAPTURE" | "CONFIRMATION" | "COMMAND_RECOVERY";
+  "actionLabel": string;
+  "execution": Shape286;
+};
+type Shape289 = {
   "sessionId": string;
   "title": string;
   "property": Shape62;
@@ -2425,167 +2430,167 @@ type Shape288 = {
   "archived": false | true;
   "titleSetByUser": false | true;
 };
-type Shape289 = {
-  "items": Array<Shape288>;
-  "nextCursor": null | string;
-  "pinned"?: undefined | Array<Shape288>;
-};
 type Shape290 = {
-  "title": string;
+  "items": Array<Shape289>;
+  "nextCursor": null | string;
+  "pinned"?: undefined | Array<Shape289>;
 };
 type Shape291 = {
-  "pinned": false | true;
+  "title": string;
 };
 type Shape292 = {
-  "archived": false | true;
+  "pinned": false | true;
 };
 type Shape293 = {
+  "archived": false | true;
+};
+type Shape294 = {
   "sessionIds": Array<string>;
   "action": "ARCHIVE" | "DELETE";
 };
-type Shape294 = {
+type Shape295 = {
   "query": string;
   "propertyId": string;
   "cursor"?: undefined | string;
 };
-type Shape295 = {
+type Shape296 = {
   "query": string;
   "scope": "ALL_HOMES";
   "cursor"?: undefined | string;
 };
-type Shape296 = {
+type Shape297 = {
   "type": "BOOLEAN";
   "trueLabel": string;
   "falseLabel": string;
 };
-type Shape297 = {
+type Shape298 = {
   "type": "SINGLE_SELECT";
   "options": Array<Shape8>;
 };
-type Shape298 = {
+type Shape299 = {
   "type": "MULTI_SELECT";
   "options": Array<Shape8>;
   "maxItems"?: undefined | number;
 };
-type Shape299 = {
+type Shape300 = {
   "fieldKey": string;
   "byValue": Shape40;
 };
-type Shape300 = {
+type Shape301 = {
   "description"?: undefined | string;
   "notice"?: undefined | string;
   "recordType"?: undefined | string;
   "sensitivity"?: undefined | string;
-  "recordTypeFrom"?: undefined | Shape299;
+  "recordTypeFrom"?: undefined | Shape300;
 };
-type Shape301 = {
+type Shape302 = {
   "type": "DOCUMENT_MULTI_SELECT";
   "options": Array<Shape8>;
   "maxItems"?: undefined | number;
   "allowUpload"?: undefined | false | true;
   "uploadLabel"?: undefined | string;
   "uploadTarget"?: undefined | "HOME_RECORDS";
-  "uploadRecord"?: undefined | Shape300;
+  "uploadRecord"?: undefined | Shape301;
 };
-type Shape302 = {
+type Shape303 = {
   "type": "INTEGER";
   "min"?: undefined | number;
   "max"?: undefined | number;
   "unit"?: undefined | string;
 };
-type Shape303 = {
+type Shape304 = {
   "type": "DECIMAL";
   "min"?: undefined | number;
   "max"?: undefined | number;
   "unit"?: undefined | string;
 };
-type Shape304 = {
+type Shape305 = {
   "type": "SHORT_TEXT";
   "maxLength": number;
   "suggestions"?: undefined | Array<string>;
 };
-type Shape305 = {
+type Shape306 = {
   "type": "TIME";
 };
-type Shape306 = {
+type Shape307 = {
   "type": "APPROXIMATE_DATE";
   "allowedPrecisions"?: undefined | Array<"MONTH" | "YEAR" | "UNKNOWN" | "EXACT_DATE" | "RANGE">;
   "allowFuture"?: undefined | false | true;
 };
-type Shape307 = {
+type Shape308 = {
   "fieldKey": string;
   "operator": "EQUALS" | "NOT_EQUALS";
   "value": string | number | false | true;
 };
-type Shape308 = {
+type Shape309 = {
   "key": string;
   "label": string;
   "helpText"?: undefined | string;
   "required": false | true;
-  "inputSchema": Shape296 | Shape297 | Shape298 | Shape301 | Shape302 | Shape303 | Shape304 | Shape305 | Shape306;
-  "when"?: undefined | Shape307;
+  "inputSchema": Shape297 | Shape298 | Shape299 | Shape302 | Shape303 | Shape304 | Shape305 | Shape306 | Shape307;
+  "when"?: undefined | Shape308;
 };
-type Shape309 = {
+type Shape310 = {
   "id": string;
   "title": string;
   "description"?: undefined | string;
   "fieldKeys": Array<string>;
 };
-type Shape310 = {
-  "type": "GROUP";
-  "fields": Array<Shape308>;
-  "groups"?: undefined | Array<Shape309>;
-};
 type Shape311 = {
+  "type": "GROUP";
+  "fields": Array<Shape309>;
+  "groups"?: undefined | Array<Shape310>;
+};
+type Shape312 = {
   "id": string;
   "label": string;
   "description"?: undefined | string;
 };
-type Shape312 = {
+type Shape313 = {
   "type": "RELATIONAL_SELECT_CREATE";
   "entityType": "INVENTORY_ITEM" | "WARRANTY" | "INSURANCE_POLICY";
   "selectLabel": string;
   "createLabel": string;
-  "options": Array<Shape311>;
-  "createFields": Array<Shape308>;
+  "options": Array<Shape312>;
+  "createFields": Array<Shape309>;
 };
-type Shape313 = {
+type Shape314 = {
   "type": "RELATIONAL_UPDATE";
   "entityType": "INVENTORY_ITEM";
   "entityId": string;
   "updateLabel": string;
-  "fields": Array<Shape308>;
-  "currentValues": Shape251;
+  "fields": Array<Shape309>;
+  "currentValues": Shape252;
 };
-type Shape314 = {
+type Shape315 = {
   "low": null | number;
   "high": null | number;
 };
-type Shape315 = {
+type Shape316 = {
   "homeSystem": string;
   "severity": string;
   "conditionRating": string;
   "recommendation": string;
   "interpretation": string;
   "location": null | string;
-  "costRangeCents": Shape314;
+  "costRangeCents": Shape315;
 };
-type Shape316 = {
+type Shape317 = {
   "page": null | number;
   "box": null | Array<number>;
   "excerpt": null | string;
   "basis": "TEXT_MATCH" | "MODEL_REPORTED";
   "description": string;
 };
-type Shape317 = {
+type Shape318 = {
   "status": "NOT_RECORDED";
   "reason": string;
 };
-type Shape318 = {
-  "status": "AVAILABLE";
-  "value": Shape316;
-};
 type Shape319 = {
+  "status": "AVAILABLE";
+  "value": Shape317;
+};
+type Shape320 = {
   "id": string;
   "fieldKey": string;
   "label": string;
@@ -2597,10 +2602,10 @@ type Shape319 = {
   "reviewStatus": "PENDING" | "REJECTED" | "CONFIRMED" | "CORRECTED";
   "citation": null | string;
   "promoted": false | true;
-  "evidence": Shape317 | Shape318;
-  "finding"?: undefined | Shape315;
+  "evidence": Shape318 | Shape319;
+  "finding"?: undefined | Shape316;
 };
-type Shape320 = {
+type Shape321 = {
   "recordId": string;
   "versionId": string;
   "fileName": string;
@@ -2611,86 +2616,86 @@ type Shape320 = {
   "scanStatus": string;
   "contentChecks": string;
 };
-type Shape321 = {
+type Shape322 = {
   "kind": "MODEL" | "LOCAL_OCR";
   "name": string;
 };
-type Shape322 = {
-  "status": "AVAILABLE";
-  "value": Shape321;
-};
 type Shape323 = {
+  "status": "AVAILABLE";
+  "value": Shape322;
+};
+type Shape324 = {
   "located": number;
   "total": number;
 };
-type Shape324 = {
-  "status": "AVAILABLE";
-  "value": Shape323;
-};
 type Shape325 = {
-  "original": Shape320;
-  "reader": Shape317 | Shape322;
-  "pageAndRegion": Shape317 | Shape324;
+  "status": "AVAILABLE";
+  "value": Shape324;
 };
 type Shape326 = {
+  "original": Shape321;
+  "reader": Shape318 | Shape323;
+  "pageAndRegion": Shape318 | Shape325;
+};
+type Shape327 = {
   "kind": "WARRANTY" | "INSURANCE_POLICY" | "RECEIPT" | "APPLIANCE_LABEL" | "INSPECTION_REPORT";
   "label": string;
   "description": string;
 };
-type Shape327 = {
-  "reason": string;
-  "options": ReadonlyArray<Shape326>;
-};
 type Shape328 = {
+  "reason": string;
+  "options": ReadonlyArray<Shape327>;
+};
+type Shape329 = {
   "kind": "INSPECTION_REPORT";
   "reportTypes": ReadonlyArray<"OTHER" | "HVAC" | "ELECTRICAL" | "ROOF" | "GENERAL" | "SEWER" | "FOUNDATION" | "PRE_PURCHASE" | "PRE_LISTING" | "ANNUAL">;
 };
-type Shape329 = {
+type Shape330 = {
   "kind": null | "WARRANTY" | "INSURANCE_POLICY" | "RECEIPT" | "APPLIANCE_LABEL" | "INSPECTION_REPORT";
   "modelLabel": null | string;
   "confidence": number;
 };
-type Shape330 = {
+type Shape331 = {
   "fieldKey": string;
   "label": string;
   "hasRow": false | true;
 };
-type Shape331 = {
+type Shape332 = {
   "key": string;
   "label": string;
   "value": null | string;
   "confidence": null | number;
 };
-type Shape332 = {
+type Shape333 = {
   "id": string;
   "name": string;
 };
-type Shape333 = {
+type Shape334 = {
   "id": string;
   "status": "DRAFT" | "CONFIRMED" | "DISMISSED";
-  "fields": Array<Shape331>;
+  "fields": Array<Shape332>;
   "itemId": null | string;
   "roomId": null | string;
-  "rooms": Array<Shape332>;
+  "rooms": Array<Shape333>;
   "name": null | string;
 };
-type Shape334 = {
+type Shape335 = {
   "reportId": string;
   "status": string;
   "findingCount": number;
 };
-type Shape335 = {
+type Shape336 = {
   "entityType": "INVENTORY_ITEM" | "WARRANTY" | "INSURANCE_POLICY" | "EXPENSE";
   "entityId": string;
 };
-type Shape336 = {
+type Shape337 = {
   "retention": "The original file is kept in your Home Records until you remove it. Removing it moves it to the trash for 30 days, then it is deleted unless a retention rule or legal hold keeps it.";
-  "sharing": "Household members can see the file according to the sensitivity you choose. It is not shared outside your household.";
+  "sharing": "Everyone in your household can open the file, unless an owner limits it to owners. It is not shared outside your household.";
   "modelProcessing": "To read a warranty, receipt, insurance policy or inspection report, the file is sent to Google Gemini, an AI service, to extract the details. Nothing is sent until you choose to read it.";
   "localProcessing": "An appliance label photo is read on our server with text recognition. It is not sent to an AI service. The photo is kept as the original; the text it contains is kept for 7 days to build the draft.";
   "confirmation": "Reading a file only proposes details. Nothing is added to your home until you accept it. Anything you reject, or leave undecided, is never added.";
 };
-type Shape337 = {
+type Shape338 = {
   "contractVersion": "ask-intake-v1";
   "generatedAt": string;
   "propertyId": string;
@@ -2699,25 +2704,25 @@ type Shape337 = {
   "title": string;
   "state": "COMPLETED" | "UPLOADED" | "REVIEW" | "DISCARDED";
   "kind": null | "WARRANTY" | "INSURANCE_POLICY" | "RECEIPT" | "APPLIANCE_LABEL" | "INSPECTION_REPORT";
-  "choice": null | Shape327;
-  "needsDetails": null | Shape328;
-  "classification": null | Shape329;
-  "candidates": Array<Shape319>;
+  "choice": null | Shape328;
+  "needsDetails": null | Shape329;
+  "classification": null | Shape330;
+  "candidates": Array<Shape320>;
   "missingRequired": Array<string>;
-  "missingRequiredFields": Array<Shape330>;
-  "labelDraft": null | Shape333;
-  "inspection": null | Shape334;
-  "result": null | Shape335;
-  "provenance": Shape325;
-  "disclosures": Shape336;
+  "missingRequiredFields": Array<Shape331>;
+  "labelDraft": null | Shape334;
+  "inspection": null | Shape335;
+  "result": null | Shape336;
+  "provenance": Shape326;
+  "disclosures": Shape337;
 };
-type Shape338 = {
+type Shape339 = {
   "label": string;
   "value": string;
   "fills"?: undefined | Shape244;
   "notFor"?: undefined | Shape243;
 };
-type Shape339 = {
+type Shape340 = {
   "key": string;
   "label": string;
   "shortLabel"?: undefined | string;
@@ -2725,36 +2730,37 @@ type Shape339 = {
   "section": string;
   "required": false | true;
   "maxLength"?: undefined | number;
-  "options"?: undefined | ReadonlyArray<Shape338>;
+  "options"?: undefined | ReadonlyArray<Shape339>;
   "helpText"?: undefined | string;
   "placeholder"?: undefined | string;
   "inputType"?: undefined | "email" | "tel";
   "pastDateNote"?: undefined | string;
   "emptyLabel"?: undefined | string;
   "visibleWhen"?: undefined | Shape246;
+  "requiredWith"?: undefined | Shape247;
   "disabledReason"?: undefined | string;
 };
-type Shape340 = {
+type Shape341 = {
   "recordLabel": string;
   "sections": ReadonlyArray<Shape242>;
-  "fields": ReadonlyArray<Shape339>;
+  "fields": ReadonlyArray<Shape340>;
   "original": Shape40;
   "version": string;
 };
-type Shape341 = {
+type Shape342 = {
   "key": string;
   "label": string;
   "before": string;
   "after": string;
 };
-type Shape342 = {
+type Shape343 = {
   "source"?: undefined | string;
   "asOf"?: undefined | string;
 };
-type Shape343 = {
-  [key: string]: undefined | Shape342;
-};
 type Shape344 = {
+  [key: string]: undefined | Shape343;
+};
+type Shape345 = {
   "id": string;
   "label": string;
   "listPriceCents"?: undefined | null | number;
@@ -2771,50 +2777,50 @@ type Shape344 = {
   "mortgageRatePercent"?: undefined | null | number;
   "mortgageTermMonths"?: undefined | null | number;
   "closingCostPercent"?: undefined | null | number;
-  "provenance"?: undefined | null | Shape343;
+  "provenance"?: undefined | null | Shape344;
 };
-type Shape345 = {
+type Shape346 = {
   "candidateId": string;
   "value": null | number;
   "source": null | string;
   "asOf": null | string;
   "isBest": false | true;
 };
-type Shape346 = {
+type Shape347 = {
   "key": "listPriceCents" | "bedrooms" | "bathrooms" | "livingAreaSqFt" | "yearBuilt" | "annualPropertyTaxCents" | "annualInsuranceCents" | "hoaMonthlyCents" | "monthlyUtilitiesCents" | "oneTimeWorkEstimateCents";
   "label": string;
   "unit": string;
-  "cells": Array<Shape345>;
+  "cells": Array<Shape346>;
   "missingFor": Array<string>;
   "fullyComparable": false | true;
 };
-type Shape347 = {
+type Shape348 = {
   "candidates": Array<Shape62>;
-  "rows": Array<Shape346>;
+  "rows": Array<Shape347>;
   "disclosure": string;
   "unknownDimensions": Array<string>;
 };
-type Shape348 = {
+type Shape349 = {
   "key": string;
   "label": string;
   "cents": null | number;
   "basis": "ENTERED" | "ESTIMATED_FROM_ENTERED" | "MISSING";
   "missing": Array<string>;
 };
-type Shape349 = {
+type Shape350 = {
   "cents": null | number;
-  "lines": Array<Shape348>;
+  "lines": Array<Shape349>;
   "missing": Array<string>;
 };
-type Shape350 = {
+type Shape351 = {
   "candidateId": string;
-  "purchasePrice": Shape348;
-  "estimatedCashToClose": Shape349;
-  "estimatedMonthlyOwnership": Shape349;
-  "oneTimeWork": Shape348;
+  "purchasePrice": Shape349;
+  "estimatedCashToClose": Shape350;
+  "estimatedMonthlyOwnership": Shape350;
+  "oneTimeWork": Shape349;
   "disclaimer": string;
 };
-type Shape351 = {
+type Shape352 = {
   "id": string;
   "fileName": string;
   "type": string;
@@ -2827,25 +2833,25 @@ type Shape351 = {
   "deleteAfter": string;
   "promotedRecordId"?: undefined | null | string;
 };
-type Shape352 = {
+type Shape353 = {
   "type": string;
   "id": string;
 };
-type Shape353 = {
+type Shape354 = {
   "canonical": string;
   "label": string;
 };
-type Shape354 = {
+type Shape355 = {
   "label": string;
   "operationId": null | string;
   "allowed": false | true;
   "retryExecutionId"?: undefined | string;
 };
-type Shape355 = {
+type Shape356 = {
   "version": string;
   "asOf": string;
 };
-type Shape356 = {
+type Shape357 = {
   "operationId": null | string;
   "entityType": null | string;
   "entityId": null | string;
@@ -2855,42 +2861,42 @@ type Shape356 = {
   "journeyId": null | string;
   "contextVersion": null | string;
 };
-type Shape357 = {
+type Shape358 = {
   "kind": "CONFIRMATION" | "CONVERSATION" | "WORKSPACE";
   "executionId": null | string;
   "sessionId": null | string;
-  "launch": Shape356;
+  "launch": Shape357;
   "unavailableReason"?: undefined | null | string;
 };
-type Shape358 = {
+type Shape359 = {
   "workKey": string;
   "sourceAliases": Array<string>;
   "providerId": "DIY_PROJECTS" | "PENDING_EXECUTIONS" | "OPERATIONAL_WORK_ITEMS" | "DECISION_THREADS" | "INCIDENTS" | "CLAIMS" | "PROJECTS" | "GUIDANCE_JOURNEYS" | "RENOVATION_CASES" | "REPAIRS" | "MONITORS" | "QUEUED_JOBS" | "RETRYABLE_EXECUTIONS" | "UNKNOWN_OUTCOME_EXECUTIONS" | "SCHEDULED_FOLLOW_UPS";
   "workType": "CLAIM" | "PROJECT" | "MONITOR" | "DIY_PROJECT" | "GUIDANCE_JOURNEY" | "DECISION_THREAD" | "PENDING_EXECUTION" | "HOME_WORK_ITEM" | "INCIDENT" | "RENOVATION_CASE" | "REPAIR" | "QUEUED_JOB" | "RETRYABLE_EXECUTION" | "UNKNOWN_OUTCOME_EXECUTION" | "SCHEDULED_FOLLOW_UP";
   "propertyId": null | string;
-  "entity": Shape352;
+  "entity": Shape353;
   "title": string;
   "summary": null | string;
-  "status": Shape353;
+  "status": Shape354;
   "lifecycleView": "COMPLETED" | "ACTIVE" | "ARCHIVED" | "NEEDS_YOU" | "WAITING" | "SCHEDULED";
-  "nextAction": null | Shape354;
+  "nextAction": null | Shape355;
   "sortAt": string;
   "dueAt"?: undefined | null | string;
-  "freshness": Shape355;
+  "freshness": Shape356;
   "sourceOwner": string;
-  "resume": Shape357;
+  "resume": Shape358;
 };
-type Shape359 = {
+type Shape360 = {
   "contractVersion": "ask-work-v1";
   "propertyId": string;
   "workKey": string;
   "outcome": "COMPLETED" | "AVAILABLE" | "STALE" | "SUPERSEDED" | "DELETED" | "ACCESS_LOST";
-  "row": null | Shape358;
+  "row": null | Shape359;
   "currentVersion": null | string;
   "supersededBy": null | string;
   "message": string;
 };
-type Shape360 = {
+type Shape361 = {
   "providerId": "DIY_PROJECTS" | "PENDING_EXECUTIONS" | "OPERATIONAL_WORK_ITEMS" | "DECISION_THREADS" | "INCIDENTS" | "CLAIMS" | "PROJECTS" | "GUIDANCE_JOURNEYS" | "RENOVATION_CASES" | "REPAIRS" | "MONITORS" | "QUEUED_JOBS" | "RETRYABLE_EXECUTIONS" | "UNKNOWN_OUTCOME_EXECUTIONS" | "SCHEDULED_FOLLOW_UPS";
   "label": string;
   "workType": "CLAIM" | "PROJECT" | "MONITOR" | "DIY_PROJECT" | "GUIDANCE_JOURNEY" | "DECISION_THREAD" | "PENDING_EXECUTION" | "HOME_WORK_ITEM" | "INCIDENT" | "RENOVATION_CASE" | "REPAIR" | "QUEUED_JOB" | "RETRYABLE_EXECUTION" | "UNKNOWN_OUTCOME_EXECUTION" | "SCHEDULED_FOLLOW_UP";
@@ -2900,7 +2906,7 @@ type Shape360 = {
   "delivered": number;
   "required": false | true;
 };
-type Shape361 = {
+type Shape362 = {
   "COMPLETED": null | number;
   "ACTIVE": null | number;
   "ARCHIVED": null | number;
@@ -2908,26 +2914,26 @@ type Shape361 = {
   "WAITING": null | number;
   "SCHEDULED": null | number;
 };
-type Shape362 = {
+type Shape363 = {
   "key": "sortAt";
   "label": string;
 };
-type Shape363 = {
+type Shape364 = {
   "workType": null | "CLAIM" | "PROJECT" | "MONITOR" | "DIY_PROJECT" | "GUIDANCE_JOURNEY" | "DECISION_THREAD" | "PENDING_EXECUTION" | "HOME_WORK_ITEM" | "INCIDENT" | "RENOVATION_CASE" | "REPAIR" | "QUEUED_JOB" | "RETRYABLE_EXECUTION" | "UNKNOWN_OUTCOME_EXECUTION" | "SCHEDULED_FOLLOW_UP";
   "status": null | string;
 };
-type Shape364 = {
+type Shape365 = {
   "value": string;
   "label": string;
 };
-type Shape365 = {
-  [key: string]: Array<Shape364>;
-};
 type Shape366 = {
-  "workTypes": Array<Shape364>;
-  "statusesByWorkType": Shape365;
+  [key: string]: Array<Shape365>;
 };
 type Shape367 = {
+  "workTypes": Array<Shape365>;
+  "statusesByWorkType": Shape366;
+};
+type Shape368 = {
   "contractVersion": "ask-work-v1";
   "propertyId": string;
   "generatedAt": string;
@@ -2938,54 +2944,54 @@ type Shape367 = {
   "delivered": number;
   "nextCursor": null | string;
   "truncated": false | true;
-  "viewCounts": Shape361;
-  "sort": Shape362;
-  "query": Shape363;
-  "providers": Array<Shape360>;
-  "filterOptions": Shape366;
-  "unscopedPending": Array<Shape358>;
-  "rows": Array<Shape358>;
+  "viewCounts": Shape362;
+  "sort": Shape363;
+  "query": Shape364;
+  "providers": Array<Shape361>;
+  "filterOptions": Shape367;
+  "unscopedPending": Array<Shape359>;
+  "rows": Array<Shape359>;
 };
-type Shape368 = {
+type Shape369 = {
   "sortAt": string;
   "workKey": string;
 };
-type Shape369 = {
+type Shape370 = {
   "behavior": "NEW_VERSION_RETAINED" | "UPDATES_IN_PLACE_WITH_HISTORY" | "UPDATES_IN_PLACE";
   "superseded": false | true;
   "supersededBy": null | string;
   "supersedes": null | string;
   "label": string;
 };
-type Shape370 = {
+type Shape371 = {
   "state": "EXPIRED" | "CURRENT" | "STALE" | "SUPERSEDED";
   "reason": null | string;
 };
-type Shape371 = {
+type Shape372 = {
   "scope": "HOUSEHOLD" | "REQUESTER_ONLY";
   "sensitivity": "STANDARD" | "SENSITIVE";
 };
-type Shape372 = {
+type Shape373 = {
   "byOwner": false | true;
   "byYou": false | true;
 };
-type Shape373 = {
+type Shape374 = {
   "operationId": string;
   "entityType": string;
   "entityId": string;
   "decisionThreadId": null | string;
   "contextVersion": null | string;
 };
-type Shape374 = {
+type Shape375 = {
   "export": false | true;
   "share": false | true;
 };
-type Shape375 = {
+type Shape376 = {
   "artifactKey": string;
   "artifactType": "SEASONAL_CHECKLIST" | "HOME_REPORT_EXPORT" | "QUOTE_COMPARISON" | "DECISION_RECOMMENDATION" | "PROPERTY_BRIEF" | "SELL_HOLD_RENT_ANALYSIS" | "COVERAGE_COMPARISON" | "FINANCING_SCENARIO" | "REPLACE_REPAIR_ANALYSIS" | "CAPITAL_TIMELINE_ANALYSIS" | "HOME_SCORE_REPORT" | "NEGOTIATION_SHIELD_ANALYSIS" | "REFINANCE_SCENARIO" | "BUYER_WORKSPACE" | "SELLER_PREP_PLAN" | "MOVING_PLAN" | "HOME_DIGITAL_WILL" | "ROOM_AND_PLANT_CHECKLIST" | "RENOVATION_COMPLIANCE_CHECKLIST" | "ANNOTATED_IMAGE";
   "category": "ANALYSIS" | "COMPARISON" | "OTHER" | "PLAN" | "CHECKLIST" | "REPORT" | "DECISION_OUTPUT" | "BRIEFING" | "IMAGE";
   "owner": string;
-  "entity": Shape352;
+  "entity": Shape353;
   "propertyId": string;
   "sourceExecutionId": null | string;
   "title": string;
@@ -2993,16 +2999,16 @@ type Shape375 = {
   "createdAt": string;
   "updatedAt": string;
   "sourceAsOf": string;
-  "version": Shape369;
-  "freshness": Shape370;
-  "visibility": Shape371;
-  "archived": Shape372;
-  "reopen": null | Shape373;
+  "version": Shape370;
+  "freshness": Shape371;
+  "visibility": Shape372;
+  "archived": Shape373;
+  "reopen": null | Shape374;
   "reopenUnavailableReason": null | string;
-  "capabilities": Shape374;
+  "capabilities": Shape375;
   "sortAt": string;
 };
-type Shape376 = {
+type Shape377 = {
   "artifactType": "SEASONAL_CHECKLIST" | "HOME_REPORT_EXPORT" | "QUOTE_COMPARISON" | "DECISION_RECOMMENDATION" | "PROPERTY_BRIEF" | "SELL_HOLD_RENT_ANALYSIS" | "COVERAGE_COMPARISON" | "FINANCING_SCENARIO" | "REPLACE_REPAIR_ANALYSIS" | "CAPITAL_TIMELINE_ANALYSIS" | "HOME_SCORE_REPORT" | "NEGOTIATION_SHIELD_ANALYSIS" | "REFINANCE_SCENARIO" | "BUYER_WORKSPACE" | "SELLER_PREP_PLAN" | "MOVING_PLAN" | "HOME_DIGITAL_WILL" | "ROOM_AND_PLANT_CHECKLIST" | "RENOVATION_COMPLIANCE_CHECKLIST" | "ANNOTATED_IMAGE";
   "label": string;
   "state": "NOT_APPLICABLE" | "UNAVAILABLE" | "AVAILABLE" | "FAILED" | "RESTRICTED" | "CONTEXT_REQUIRED";
@@ -3010,20 +3016,20 @@ type Shape376 = {
   "total": null | number;
   "delivered": number;
 };
-type Shape377 = {
+type Shape378 = {
   "active": null | number;
   "archived": null | number;
 };
-type Shape378 = {
+type Shape379 = {
   "search": null | string;
   "artifactType": null | "SEASONAL_CHECKLIST" | "HOME_REPORT_EXPORT" | "QUOTE_COMPARISON" | "DECISION_RECOMMENDATION" | "PROPERTY_BRIEF" | "SELL_HOLD_RENT_ANALYSIS" | "COVERAGE_COMPARISON" | "FINANCING_SCENARIO" | "REPLACE_REPAIR_ANALYSIS" | "CAPITAL_TIMELINE_ANALYSIS" | "HOME_SCORE_REPORT" | "NEGOTIATION_SHIELD_ANALYSIS" | "REFINANCE_SCENARIO" | "BUYER_WORKSPACE" | "SELLER_PREP_PLAN" | "MOVING_PLAN" | "HOME_DIGITAL_WILL" | "ROOM_AND_PLANT_CHECKLIST" | "RENOVATION_COMPLIANCE_CHECKLIST" | "ANNOTATED_IMAGE";
   "freshness": null | "EXPIRED" | "CURRENT" | "STALE" | "SUPERSEDED";
 };
-type Shape379 = {
-  "types": Array<Shape364>;
-  "freshness": Array<Shape364>;
-};
 type Shape380 = {
+  "types": Array<Shape365>;
+  "freshness": Array<Shape365>;
+};
+type Shape381 = {
   "contractVersion": "ask-saved-v1";
   "propertyId": string;
   "generatedAt": string;
@@ -3034,55 +3040,55 @@ type Shape380 = {
   "delivered": number;
   "nextCursor": null | string;
   "truncated": false | true;
-  "counts": Shape377;
-  "sort": Shape362;
-  "query": Shape378;
-  "filterOptions": Shape379;
-  "types": Array<Shape376>;
-  "rows": Array<Shape375>;
+  "counts": Shape378;
+  "sort": Shape363;
+  "query": Shape379;
+  "filterOptions": Shape380;
+  "types": Array<Shape377>;
+  "rows": Array<Shape376>;
 };
-type Shape381 = {
+type Shape382 = {
   "contractVersion": "ask-saved-v1";
   "propertyId": string;
   "artifactKey": string;
   "outcome": "UNAVAILABLE" | "AVAILABLE" | "DELETED" | "ACCESS_LOST";
-  "artifact": null | Shape375;
+  "artifact": null | Shape376;
   "message": string;
 };
-type Shape382 = {
+type Shape383 = {
   "question": string;
   "operationId"?: undefined | string;
   "entityType"?: undefined | string;
   "entityId"?: undefined | string;
   "contextVersion"?: undefined | string;
 };
-type Shape383 = {
+type Shape384 = {
   "kind": "RECORD";
   "sectionId": string;
   "recordId": string;
-  "open": Shape382;
-};
-type Shape384 = {
-  "kind": "WORK";
-  "workKey": string;
-  "open": Shape382;
+  "open": Shape383;
 };
 type Shape385 = {
-  "kind": "SAVED";
-  "artifactKey": string;
-  "open": Shape382;
+  "kind": "WORK";
+  "workKey": string;
+  "open": Shape383;
 };
 type Shape386 = {
+  "kind": "SAVED";
+  "artifactKey": string;
+  "open": Shape383;
+};
+type Shape387 = {
   "kind": "HISTORY";
   "sessionId": string;
   "executionId": string;
 };
-type Shape387 = {
+type Shape388 = {
   "kind": "CAPABILITY";
   "question": string;
   "entryId": string;
 };
-type Shape388 = {
+type Shape389 = {
   "resultKey": string;
   "group": "RECORD" | "WORK" | "SAVED" | "HISTORY" | "CAPABILITY";
   "providerId": string;
@@ -3093,9 +3099,9 @@ type Shape388 = {
   "status": null | string;
   "asOf": null | string;
   "freshness": null | string;
-  "destination": Shape383 | Shape384 | Shape385 | Shape386 | Shape387;
+  "destination": Shape384 | Shape385 | Shape386 | Shape387 | Shape388;
 };
-type Shape389 = {
+type Shape390 = {
   "providerId": string;
   "group": "RECORD" | "WORK" | "SAVED" | "HISTORY" | "CAPABILITY";
   "label": string;
@@ -3104,22 +3110,22 @@ type Shape389 = {
   "returned": number;
   "more": false | true;
 };
-type Shape390 = {
+type Shape391 = {
   "group": "RECORD" | "WORK" | "SAVED" | "HISTORY" | "CAPABILITY";
   "label": string;
-  "results": Array<Shape388>;
+  "results": Array<Shape389>;
   "more": false | true;
 };
-type Shape391 = {
+type Shape392 = {
   "contractVersion": "ask-search-v1";
   "propertyId": string;
   "generatedAt": string;
   "partial": false | true;
   "totalResults": number;
-  "groups": Array<Shape390>;
-  "providers": Array<Shape389>;
+  "groups": Array<Shape391>;
+  "providers": Array<Shape390>;
 };
-type Shape392 = {
+type Shape393 = {
   "id": string;
   "type": string;
   "category": "WORKFLOW" | "PROJECT" | "RECALL" | "SAFETY" | "MAINTENANCE" | "GENERAL" | "ACTIVE_DAMAGE" | "MATERIAL_DEADLINE" | "COVERAGE" | "ACCOUNT" | "NEIGHBORHOOD" | "ALL" | "REFINANCE" | "SAVINGS_BENEFITS";
@@ -3141,16 +3147,16 @@ type Shape392 = {
   "continuationKind": "WORK" | "SAVED" | "NONE" | "CONVERSATION" | "QUESTION" | "LEGACY_LINK";
   "deliveryPaused": null | "MUTED" | "SNOOZED";
 };
-type Shape393 = {
+type Shape394 = {
   "unreadOnly": false | true;
   "category": null | "WORKFLOW" | "PROJECT" | "RECALL" | "SAFETY" | "MAINTENANCE" | "GENERAL" | "ACTIVE_DAMAGE" | "MATERIAL_DEADLINE" | "COVERAGE" | "ACCOUNT" | "NEIGHBORHOOD" | "ALL" | "REFINANCE" | "SAVINGS_BENEFITS";
   "propertyId": null | string;
 };
-type Shape394 = {
-  "categories": Array<Shape364>;
-  "properties": Array<Shape364>;
-};
 type Shape395 = {
+  "categories": Array<Shape365>;
+  "properties": Array<Shape365>;
+};
+type Shape396 = {
   "contractVersion": "ask-notification-v1";
   "generatedAt": string;
   "view": "DISMISSED" | "INBOX";
@@ -3159,46 +3165,46 @@ type Shape395 = {
   "dismissedCount": number;
   "nextCursor": null | string;
   "truncated": false | true;
-  "query": Shape393;
-  "filterOptions": Shape394;
-  "items": Array<Shape392>;
+  "query": Shape394;
+  "filterOptions": Shape395;
+  "items": Array<Shape393>;
 };
-type Shape396 = {
+type Shape397 = {
   "kind": "WORK";
   "workKey": string;
 };
-type Shape397 = {
+type Shape398 = {
   "kind": "SAVED";
   "artifactKey": string;
 };
-type Shape398 = {
+type Shape399 = {
   "kind": "CONVERSATION";
   "sessionId": string;
   "executionId": string;
 };
-type Shape399 = {
+type Shape400 = {
   "kind": "QUESTION";
   "question": string;
 };
-type Shape400 = {
+type Shape401 = {
   "kind": "LEGACY_LINK";
   "path": string;
 };
-type Shape401 = {
+type Shape402 = {
   "contractVersion": "ask-notification-v1";
   "notificationId": string;
   "outcome": "UNAVAILABLE" | "AVAILABLE" | "DELETED" | "ACCESS_LOST";
-  "destination": null | Shape396 | Shape397 | Shape398 | Shape399 | Shape400;
+  "destination": null | Shape397 | Shape398 | Shape399 | Shape400 | Shape401;
   "propertyId": null | string;
   "legacy": false | true;
   "message": string;
 };
-type Shape402 = {
+type Shape403 = {
   "version": 1;
   "operationId": string;
   "expectedRevision"?: undefined | string;
 };
-type Shape403 = {
+type Shape404 = {
   "operationId": string;
   "state": "PENDING" | "REJECTED" | "UNKNOWN" | "ACCEPTED";
   "httpStatus": null | number;
@@ -3206,31 +3212,31 @@ type Shape403 = {
   "resourceId": null | string;
   "revision": null | string;
 };
-type Shape404 = {
+type Shape405 = {
   "operationId": string;
   "message": string;
   "entityType": string;
   "entityId": string;
 };
-type Shape405 = {
+type Shape406 = {
   "targetId": string;
   "label": string;
   "summary": null | string;
   "availability": "UNAVAILABLE" | "AVAILABLE";
   "reasonCodes": Array<string>;
-  "launch": Shape404;
+  "launch": Shape405;
 };
-type Shape406 = {
+type Shape407 = {
   "selectorId": "PROPERTY_AREA" | "DIY_PROJECT";
   "propertyId": string;
   "state": "UNAVAILABLE" | "OPTIONS" | "NONE_ELIGIBLE";
   "title": string;
-  "options": Array<Shape405>;
+  "options": Array<Shape406>;
   "explanation": null | string;
   "truncated": false | true;
   "generatedAt": string;
 };
-type Shape407 = {
+type Shape408 = {
   "id": string;
   "entryId": string;
   "capabilityId": string;
@@ -3243,20 +3249,20 @@ type Shape407 = {
   "reasonCodes": Array<string>;
   "entityContext": null | Shape40;
 };
-type Shape408 = {
+type Shape409 = {
   "label": string;
   "value": string | number;
   "sourceVersion": null | string;
   "freshness": "UNAVAILABLE" | "CURRENT" | "STALE";
 };
-type Shape409 = {
+type Shape410 = {
   "id": "HOME_RECORD" | "HOME_CARE" | "DIY_PROJECTS";
   "label": string;
   "order": number;
-  "indicator": null | Shape408;
-  "starters": Array<Shape407>;
+  "indicator": null | Shape409;
+  "starters": Array<Shape408>;
 };
-type Shape410 = {
+type Shape411 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "UNKNOWN";
   "ownershipState": null | "UNKNOWN" | "SHOPPING" | "UNDER_CONTRACT" | "RECENT_OWNER" | "ESTABLISHED_OWNER" | "PREPARING_TRANSFER";
   "operatingMode": "UNKNOWN" | "BUYING" | "OWNING" | "SELLING";
@@ -3265,18 +3271,18 @@ type Shape410 = {
   "contextVersion": null | string;
   "capturedAt": null | string;
 };
-type Shape411 = {
+type Shape412 = {
   "kind": "INVENTORY_ITEM" | "PROPERTY" | "CHECKLIST" | "EVENT" | "SALE_READINESS_ITEM" | "GUIDANCE_JOURNEY" | "WORK_ITEM";
   "id": string;
   "label": string;
 };
-type Shape412 = {
+type Shape413 = {
   "homeActionId": string;
   "title": string;
   "askQuestion": string;
   "askCategoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR";
   "askCategoryLabel": "Maintain" | "Protect" | "Save" | "Plan";
-  "subject": null | Shape411;
+  "subject": null | Shape412;
   "rawPriority": "NOW" | "SOON" | "PLAN" | "CONSIDER";
   "consumerPriority": "DO_NOW" | "PLAN_SOON" | "WATCH" | "OPTIONAL" | "NO_ACTION";
   "comparativeReasonCodes": Array<string>;
@@ -3289,20 +3295,20 @@ type Shape412 = {
   "unavailable": false | true;
   "stale": false | true;
 };
-type Shape413 = {
+type Shape414 = {
   "now": number;
   "soon": number;
 };
-type Shape414 = {
+type Shape415 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "NO_ACTION";
   "rankingPolicyVersion": null | string;
   "generatedAt": null | string;
-  "items": Array<Shape412>;
+  "items": Array<Shape413>;
   "truncated": false | true;
   "href": string;
-  "attentionCounts"?: undefined | Shape413;
+  "attentionCounts"?: undefined | Shape414;
 };
-type Shape415 = {
+type Shape416 = {
   "id": string;
   "source": string;
   "summary": string;
@@ -3310,28 +3316,28 @@ type Shape415 = {
   "detectedAt": string;
   "effectiveAt": null | string;
 };
-type Shape416 = {
+type Shape417 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "NO_CHANGE";
   "windowDays": number;
-  "items": Array<Shape415>;
+  "items": Array<Shape416>;
   "href": string;
 };
-type Shape417 = {
+type Shape418 = {
   "decisionThreadId": string;
   "title": string;
   "lifecycleStatus": string;
   "contextStatus": string;
   "verdict": null | string;
   "confidenceLabel": null | "HIGH" | "MEDIUM" | "LOW";
-  "subject": null | Shape411;
+  "subject": null | Shape412;
   "updatedAt": string;
 };
-type Shape418 = {
+type Shape419 = {
   "state": "UNAVAILABLE" | "AVAILABLE" | "NO_DECISIONS";
-  "items": Array<Shape417>;
+  "items": Array<Shape418>;
   "href": string;
 };
-type Shape419 = {
+type Shape420 = {
   "id": string;
   "title": string;
   "summary": null | string;
@@ -3340,7 +3346,7 @@ type Shape419 = {
   "askCategoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR";
   "askCategoryLabel": "Maintain" | "Protect" | "Save" | "Plan";
 };
-type Shape420 = {
+type Shape421 = {
   "kind": "PROJECT" | "GUIDANCE_JOURNEY";
   "id": string;
   "title": string;
@@ -3350,26 +3356,26 @@ type Shape420 = {
   "nextMilestone": string;
   "href": string;
 };
-type Shape421 = {
-  "state": "UNAVAILABLE" | "AVAILABLE";
-  "decisions": Array<Shape419>;
-  "activeMajorMoment": null | Shape420;
-};
 type Shape422 = {
+  "state": "UNAVAILABLE" | "AVAILABLE";
+  "decisions": Array<Shape420>;
+  "activeMajorMoment": null | Shape421;
+};
+type Shape423 = {
   "kind": "ATTENTION";
   "entityId": string;
 };
-type Shape423 = {
+type Shape424 = {
   "kind": "DECISION";
   "entityId": string;
 };
-type Shape424 = {
+type Shape425 = {
   "entityType": "INVENTORY_ITEM" | "HOME_ACTION" | "DECISION_THREAD";
   "entityId": string;
   "actionId"?: undefined | string;
   "capabilityId"?: undefined | string;
 };
-type Shape425 = {
+type Shape426 = {
   "id": string;
   "categoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR" | "UNDERSTAND" | "DECIDE";
   "categoryLabel": string;
@@ -3378,17 +3384,17 @@ type Shape425 = {
   "operationId"?: undefined | string;
   "aliases"?: undefined | Array<string>;
   "note"?: undefined | string;
-  "subject"?: undefined | Shape411;
-  "context"?: undefined | Shape424;
+  "subject"?: undefined | Shape412;
+  "context"?: undefined | Shape425;
 };
-type Shape426 = {
+type Shape427 = {
   "id": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR" | "UNDERSTAND" | "DECIDE";
   "label": string;
   "description": string;
   "capabilityIds": Array<string>;
-  "prompts": Array<Shape425>;
+  "prompts": Array<Shape426>;
 };
-type Shape427 = {
+type Shape428 = {
   "id": string;
   "categoryId": "MAINTAIN" | "PROTECT" | "SAVE" | "PLAN_MONITOR" | "UNDERSTAND" | "DECIDE";
   "categoryLabel": string;
@@ -3398,10 +3404,10 @@ type Shape427 = {
   "operationId"?: undefined | string;
   "aliases"?: undefined | Array<string>;
   "note"?: undefined | string;
-  "subject"?: undefined | Shape411;
-  "context"?: undefined | Shape424;
+  "subject"?: undefined | Shape412;
+  "context"?: undefined | Shape425;
 };
-type Shape428 = {
+type Shape429 = {
   "rooms": number;
   "items": number;
   "materials": number;
@@ -3419,20 +3425,20 @@ type Shape428 = {
   "expenses"?: undefined | number;
   "taxAssessment"?: undefined | "MATCHED" | "NOT_MATCHED";
 };
-type Shape429 = {
+type Shape430 = {
   "propertyId": string;
   "generatedAt": string;
-  "journeyContext": Shape410;
-  "priorityList": Shape414;
-  "changes": Shape416;
-  "decisions": Shape418;
-  "homeContinuity": Shape421;
-  "landingSpotlight": null | Shape422 | Shape423;
-  "capabilityGroups": Array<Shape426>;
-  "discoveryTopics": Array<Shape409>;
-  "featuredPrompts": Array<Shape427>;
+  "journeyContext": Shape411;
+  "priorityList": Shape415;
+  "changes": Shape417;
+  "decisions": Shape419;
+  "homeContinuity": Shape422;
+  "landingSpotlight": null | Shape423 | Shape424;
+  "capabilityGroups": Array<Shape427>;
+  "discoveryTopics": Array<Shape410>;
+  "featuredPrompts": Array<Shape428>;
   "suggestedQuestions": Array<string>;
-  "recordCounts"?: undefined | null | Shape428;
+  "recordCounts"?: undefined | null | Shape429;
 };
 export type AskExecutionStatus = "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
 export type AskExecutionStatusInput = "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
@@ -3464,102 +3470,103 @@ export type AskClarification = Shape239;
 export type AskClarificationInput = Shape239;
 export type SubmitAskClarification = Shape240;
 export type SubmitAskClarificationInput = Shape240;
-export type AskCaptureRequest = Shape249;
-export type AskCaptureRequestInput = Shape250;
-export type SubmitAskCaptureRequest = Shape252;
-export type SubmitAskCaptureRequestInput = Shape252;
-export type RecordAskCaptureEvent = Shape253;
-export type RecordAskCaptureEventInput = Shape253;
-export type SuggestedNextActionsStatus = Shape254;
-export type SuggestedNextActionsStatusInput = Shape254;
-export type SuggestedNextAction = Shape259;
-export type SuggestedNextActionInput = Shape259;
-export type DismissSuggestedAction = Shape260;
-export type DismissSuggestedActionInput = Shape260;
-export type SuggestedNextActionSelection = Shape261;
-export type SuggestedNextActionSelectionInput = Shape261;
-export type CreateAskExecutionRequest = Shape266;
-export type CreateAskExecutionRequestInput = Shape266;
-export type AskExecutionResponse = Shape279;
-export type AskExecutionResponseInput = Shape285;
-export type AskPendingWorkItem = Shape286;
-export type AskPendingWorkItemInput = Shape287;
-export type AskRecentSessionSummary = Shape288;
-export type AskRecentSessionSummaryInput = Shape288;
-export type AskRecentSessionPage = Shape289;
-export type AskRecentSessionPageInput = Shape289;
-export type AskSessionUpdateRequest = Shape290 | Shape291 | Shape292;
-export type AskSessionUpdateRequestInput = Shape290 | Shape291 | Shape292;
-export type AskSessionBulkActionRequest = Shape293;
-export type AskSessionBulkActionRequestInput = Shape293;
-export type AskSessionSearchRequest = Shape294 | Shape295;
-export type AskSessionSearchRequestInput = Shape294 | Shape295;
-export type CaptureInputSchema = Shape296 | Shape297 | Shape298 | Shape301 | Shape302 | Shape303 | Shape304 | Shape305 | Shape306 | Shape310 | Shape312 | Shape313;
+export type AskCaptureRequest = Shape250;
+export type AskCaptureRequestInput = Shape251;
+export type SubmitAskCaptureRequest = Shape253;
+export type SubmitAskCaptureRequestInput = Shape253;
+export type RecordAskCaptureEvent = Shape254;
+export type RecordAskCaptureEventInput = Shape254;
+export type SuggestedNextActionsStatus = Shape255;
+export type SuggestedNextActionsStatusInput = Shape255;
+export type SuggestedNextAction = Shape260;
+export type SuggestedNextActionInput = Shape260;
+export type DismissSuggestedAction = Shape261;
+export type DismissSuggestedActionInput = Shape261;
+export type SuggestedNextActionSelection = Shape262;
+export type SuggestedNextActionSelectionInput = Shape262;
+export type CreateAskExecutionRequest = Shape267;
+export type CreateAskExecutionRequestInput = Shape267;
+export type AskExecutionResponse = Shape280;
+export type AskExecutionResponseInput = Shape286;
+export type AskPendingWorkItem = Shape287;
+export type AskPendingWorkItemInput = Shape288;
+export type AskRecentSessionSummary = Shape289;
+export type AskRecentSessionSummaryInput = Shape289;
+export type AskRecentSessionPage = Shape290;
+export type AskRecentSessionPageInput = Shape290;
+export type AskSessionUpdateRequest = Shape291 | Shape292 | Shape293;
+export type AskSessionUpdateRequestInput = Shape291 | Shape292 | Shape293;
+export type AskSessionBulkActionRequest = Shape294;
+export type AskSessionBulkActionRequestInput = Shape294;
+export type AskSessionSearchRequest = Shape295 | Shape296;
+export type AskSessionSearchRequestInput = Shape295 | Shape296;
+export type CaptureInputSchema = Shape297 | Shape298 | Shape299 | Shape302 | Shape303 | Shape304 | Shape305 | Shape306 | Shape307 | Shape311 | Shape313 | Shape314;
 export type AskIntakeKind = "WARRANTY" | "INSURANCE_POLICY" | "RECEIPT" | "APPLIANCE_LABEL" | "INSPECTION_REPORT";
 export type AskIntakeInspectionReportType = "OTHER" | "HVAC" | "ELECTRICAL" | "ROOF" | "GENERAL" | "SEWER" | "FOUNDATION" | "PRE_PURCHASE" | "PRE_LISTING" | "ANNUAL";
+export type AskIntakeVisibility = "OWNER_ONLY" | "HOUSEHOLD";
 export type AskIntakeSensitivity = "STANDARD" | "FINANCIAL" | "PERSONAL" | "INSURANCE" | "LEGAL";
 export type AskIntakeState = "COMPLETED" | "UPLOADED" | "REVIEW" | "DISCARDED";
-export type AskIntakeFindingDetail = Shape315;
-export type AskIntakeEvidence = Shape316;
-export type AskIntakeCandidate = Shape319;
-export type AskIntakeProvenance = Shape325;
-export type AskIntakeView = Shape337;
+export type AskIntakeFindingDetail = Shape316;
+export type AskIntakeEvidence = Shape317;
+export type AskIntakeCandidate = Shape320;
+export type AskIntakeProvenance = Shape326;
+export type AskIntakeView = Shape338;
 export type RecordEditorFieldKind = "DATE" | "TEXT" | "TEXTAREA" | "SELECT" | "MONEY" | "APPROX_DATE";
 export type RecordEditorSection = Shape242;
 export type RecordEditorVisibility = Shape246;
-export type RecordEditorField = Shape339;
-export type RecordEditorDescriptor = Shape340;
-export type RecordEditorChange = Shape341;
+export type RecordEditorField = Shape340;
+export type RecordEditorDescriptor = Shape341;
+export type RecordEditorChange = Shape342;
 export type RecordEditorErrors = Shape40;
-export type CandidateFacts = Shape344;
+export type CandidateFacts = Shape345;
 export type ComparisonDimensionKey = "listPriceCents" | "bedrooms" | "bathrooms" | "livingAreaSqFt" | "yearBuilt" | "annualPropertyTaxCents" | "annualInsuranceCents" | "hoaMonthlyCents" | "monthlyUtilitiesCents" | "oneTimeWorkEstimateCents";
-export type ComparisonCell = Shape345;
-export type ComparisonRow = Shape346;
-export type ComparisonResult = Shape347;
+export type ComparisonCell = Shape346;
+export type ComparisonRow = Shape347;
+export type ComparisonResult = Shape348;
 export type LineBasis = "ENTERED" | "ESTIMATED_FROM_ENTERED" | "MISSING";
-export type CostLine = Shape348;
-export type BuyerCostBreakdown = Shape350;
-export type AttachmentView = Shape351;
+export type CostLine = Shape349;
+export type BuyerCostBreakdown = Shape351;
+export type AttachmentView = Shape352;
 export type AskWorkResumeOutcome = "COMPLETED" | "AVAILABLE" | "STALE" | "SUPERSEDED" | "DELETED" | "ACCESS_LOST";
-export type AskWorkResolution = Shape359;
-export type AskWorkLaunch = Shape356;
-export type AskWorkResume = Shape357;
-export type AskWorkNextAction = Shape354;
-export type AskWorkRow = Shape358;
+export type AskWorkResolution = Shape360;
+export type AskWorkLaunch = Shape357;
+export type AskWorkResume = Shape358;
+export type AskWorkNextAction = Shape355;
+export type AskWorkRow = Shape359;
 export type AskWorkProviderState = "NOT_APPLICABLE" | "UNAVAILABLE" | "AVAILABLE" | "FAILED" | "RESTRICTED" | "CONTEXT_REQUIRED";
-export type AskWorkProviderStatus = Shape360;
-export type AskWorkPage = Shape367;
-export type AskWorkFilterOption = Shape364;
-export type AskWorkBoundary = Shape368;
+export type AskWorkProviderStatus = Shape361;
+export type AskWorkPage = Shape368;
+export type AskWorkFilterOption = Shape365;
+export type AskWorkBoundary = Shape369;
 export type AskSavedResolveOutcome = "UNAVAILABLE" | "AVAILABLE" | "DELETED" | "ACCESS_LOST";
-export type AskSavedArtifact = Shape375;
+export type AskSavedArtifact = Shape376;
 export type AskSavedTypeState = "NOT_APPLICABLE" | "UNAVAILABLE" | "AVAILABLE" | "FAILED" | "RESTRICTED" | "CONTEXT_REQUIRED";
-export type AskSavedTypeStatus = Shape376;
-export type AskSavedFilterOption = Shape364;
-export type AskSavedPage = Shape380;
-export type AskSavedResolution = Shape381;
+export type AskSavedTypeStatus = Shape377;
+export type AskSavedFilterOption = Shape365;
+export type AskSavedPage = Shape381;
+export type AskSavedResolution = Shape382;
 export type AskSearchGroup = "RECORD" | "WORK" | "SAVED" | "HISTORY" | "CAPABILITY";
-export type AskSearchOpen = Shape382;
-export type AskSearchDestination = Shape383 | Shape384 | Shape385 | Shape386 | Shape387;
-export type AskSearchResult = Shape388;
+export type AskSearchOpen = Shape383;
+export type AskSearchDestination = Shape384 | Shape385 | Shape386 | Shape387 | Shape388;
+export type AskSearchResult = Shape389;
 export type AskSearchProviderState = "NOT_APPLICABLE" | "UNAVAILABLE" | "AVAILABLE" | "FAILED" | "RESTRICTED" | "CONTEXT_REQUIRED" | "TIMED_OUT";
-export type AskSearchProviderStatus = Shape389;
-export type AskSearchGroupResults = Shape390;
-export type AskSearchResponse = Shape391;
-export type AskNotificationItem = Shape392;
-export type AskNotificationPage = Shape395;
+export type AskSearchProviderStatus = Shape390;
+export type AskSearchGroupResults = Shape391;
+export type AskSearchResponse = Shape392;
+export type AskNotificationItem = Shape393;
+export type AskNotificationPage = Shape396;
 export type AskNotificationOpenOutcome = "UNAVAILABLE" | "AVAILABLE" | "DELETED" | "ACCESS_LOST";
-export type AskNotificationOpenResult = Shape401;
-export type MobileRecovery = Shape402;
+export type AskNotificationOpenResult = Shape402;
+export type MobileRecovery = Shape403;
 export type MobileRecoveryTarget = "execution" | "attachment" | "intake" | "candidate";
-export type MobileOperationStatus = Shape403;
+export type MobileOperationStatus = Shape404;
 export type AskTargetSelectorId = "PROPERTY_AREA" | "DIY_PROJECT";
-export type AskTargetOption = Shape405;
-export type AskTargetSelection = Shape406;
+export type AskTargetOption = Shape406;
+export type AskTargetSelection = Shape407;
 export type AskDiscoveryTopicId = "HOME_RECORD" | "HOME_CARE" | "DIY_PROJECTS";
-export type AskDiscoveryStarter = Shape407;
-export type AskDiscoveryTopic = Shape409;
-export type ConciergeHomeView = Shape429;
+export type AskDiscoveryStarter = Shape408;
+export type AskDiscoveryTopic = Shape410;
+export type ConciergeHomeView = Shape430;
 export type AskRecordEditor = RecordEditorDescriptor;
 export type AskRecordEditorField = RecordEditorField;
 export type AskRecordEditorFieldKind = RecordEditorFieldKind;

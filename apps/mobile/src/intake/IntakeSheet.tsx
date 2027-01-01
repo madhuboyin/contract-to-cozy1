@@ -17,7 +17,7 @@ import { DateField } from '../ui/DateField';
 import { HEADING, lift, TOUCH, useTheme, type Theme } from '../ui/theme';
 import {
   canAddToHome, confidenceLabel, formatBytes, formatCostRange, kindLabel, ORIGINAL_QUESTION, RECOMMENDATION_LABELS, REPORT_TYPE_LABELS,
-  RESULT_DONE, resultQuestion, SENSITIVITY_CHOICES, statusLabel,
+  RESULT_DONE, resultQuestion, VISIBILITY_CHOICES, statusLabel,
 } from './intakeFlow';
 import { useIntake, type IntakeKind } from './useIntake';
 
@@ -69,11 +69,12 @@ function Note({ children, theme, tone = 'muted' }: { children: React.ReactNode; 
 }
 
 /** Step 1: choose a file and who can see it. The camera is one way in, never the only one. */
-function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; onFile(file: PickedFile, sensitivity: string): void; theme: Theme }) {
-  const [sensitivity, setSensitivity] = useState('STANDARD');
+function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; onFile(file: PickedFile, visibility: string): void; theme: Theme }) {
+  const [visibility, setVisibility] = useState('HOUSEHOLD');
+  const choices = VISIBILITY_CHOICES.filter(c => config.visibilities?.includes(c.value));
   const [problem, setProblem] = useState<Picked | null>(null);
   // A label is read from one photo; a document can be several pages.
-  const files = useFilePick({ purpose: 'save', single: labelScan, onFile: file => onFile(file, sensitivity), onProblem: setProblem });
+  const files = useFilePick({ purpose: 'save', single: labelScan, onFile: file => onFile(file, visibility), onProblem: setProblem });
   const choose = (source: PickSource) => { setProblem(null); void files.choose(source); };
   return (
     <View style={styles.gap}>
@@ -86,15 +87,16 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
       {problem ? <Note theme={theme} tone="critical">{problem.problem}</Note> : null}
       {problem?.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
       {/* Chosen before the file: a PDF is saved as soon as it is picked, and photos once they have been checked. */}
-      <Disclosure theme={theme} title="Who can see this file" value={SENSITIVITY_CHOICES.find(c => c.value === sensitivity)?.label}>
-      <View accessibilityRole="radiogroup" style={styles.gap}>
-        {SENSITIVITY_CHOICES.filter(c => config.sensitivities.includes(c.value)).map(choice => (
-          <Radio key={choice.value} theme={theme} label={choice.label} detail={choice.hint} selected={sensitivity === choice.value}
-            disabled={busy} onPress={() => setSensitivity(choice.value)} />
-        ))}
-      </View>
-      <Note theme={theme}>This setting controls which household members can open the saved file.</Note>
-      </Disclosure>
+      {choices.length > 1 ? (
+        <Disclosure theme={theme} title="Who can see this file" value={choices.find(c => c.value === visibility)?.label}>
+          <View accessibilityRole="radiogroup" style={styles.gap}>
+            {choices.map(choice => (
+              <Radio key={choice.value} theme={theme} label={choice.label} detail={choice.hint} selected={visibility === choice.value}
+                disabled={busy} onPress={() => setVisibility(choice.value)} />
+            ))}
+          </View>
+        </Disclosure>
+      ) : <Note theme={theme}>Everyone in your household can open this file.</Note>}
       <View style={styles.sources}>
         {SOURCES.filter(s => !labelScan || s.source !== 'pdf').map(({ source, icon, name, label }) => (
           <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => choose(source)}
@@ -395,7 +397,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (waiting) body = <Note theme={theme} tone="text">{view
     ? 'A step you sent earlier on this file hasn’t been confirmed yet. You can go on with it once that’s settled.'
     : 'A file you added earlier hasn’t been confirmed yet. You can add another once that’s settled. Close this to see where it stands.'}</Note>;
-  else if (!view) body = <Picker theme={theme} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} onFile={(file, sensitivity) => void intake.upload(file, sensitivity)} />;
+  else if (!view) body = <Picker theme={theme} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} onFile={(file, visibility) => void intake.upload(file, visibility)} />;
   else if (view.state === 'DISCARDED') body = (
     <View style={styles.gap}>
       <Note theme={theme} tone="text">The file was removed. It stays in the Home Records trash for 30 days in case you change your mind.</Note>

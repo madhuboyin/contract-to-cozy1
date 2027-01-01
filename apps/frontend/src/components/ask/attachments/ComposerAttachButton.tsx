@@ -207,8 +207,8 @@ export function ComposerAttachButton({ propertyId, candidateId, buyerMode = fals
           {promoting && (
             <section className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3" aria-label={`Save ${promoting.fileName} to Home Records`}>
               <p className="text-sm font-semibold text-slate-900">Save {promoting.fileName} to Home Records</p>
-              <p className="text-xs text-slate-600">It is kept as a separate record; removing the chat copy later will not remove that record. Next you can say what it is and choose whether Cozy reads it.</p>
-              <label className="block text-sm font-medium text-slate-800">Who can see this file
+              <p className="text-xs text-slate-600">It is kept as a separate record; removing the chat copy later will not remove that record. Everyone in your household can open it. Next you can say what it is and choose whether Cozy reads it.</p>
+              <label className="block text-sm font-medium text-slate-800">What the file contains
                 <select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" value={sensitivity} onChange={(event) => setSensitivity(event.target.value)}>
                   {SENSITIVITY_CHOICES.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}: {choice.hint}</option>)}
                 </select></label>

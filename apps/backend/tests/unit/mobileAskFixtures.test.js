@@ -60,3 +60,12 @@ test('the mobile copy of the expense and recurring bill forms matches the live f
   const live = { expense: formCapture('ADD', 'v1', { rooms: [], items: [], records: [] }), recurring: planCapture('ELECTRICITY_GAS', 'v1', {}) };
   assert.deepEqual(require(path.join(__dirname, '../../../mobile/src/__tests__/fixtures/moneyForms.json')), JSON.parse(JSON.stringify(live)));
 });
+
+// The project form reopened to change something, and the HOA form (app dates and paired answers, FRD 1.693).
+const PROJECT = { name: 'Deck', projectType: 'DECK_PATIO', fulfillmentMode: 'DIY', contractAmountDollars: 1250.5, startDate: '2026-12-31', expectedEndDate: null, permitApplicability: 'UNKNOWN', hoaApplicability: 'UNKNOWN', initialMilestoneName: 'Order lumber', initialMilestoneDate: '2027-01-05', contractDocumentIds: [] };
+test('the mobile project and HOA form fixtures are what the server sends', () => {
+  const { projectCaptureRequest } = require('../../src/services/ask/handlers/projectTracker.handler');
+  const { formCapture } = require('../../src/services/ask/handlers/hoaComplianceCommands.handler');
+  const live = { project: projectCaptureRequest('v1', PROJECT), hoa: formCapture('ASSOCIATION', 'v1', {}) };
+  assert.deepEqual(require(path.join(__dirname, '../../../mobile/src/__tests__/fixtures/planForms.json')), JSON.parse(JSON.stringify(live)));
+});

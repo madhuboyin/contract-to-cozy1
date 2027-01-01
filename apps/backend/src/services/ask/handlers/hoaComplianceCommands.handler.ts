@@ -51,7 +51,7 @@ const approvalVersion = (kind: HoaCommandKind, r: ApprovalRow) => sha(`hoa:${kin
 const approvalLabel = (r: ApprovalRow) => `${HOA_WORK_TYPE_LABELS[r.workType] ?? r.workType} request`;
 const day = (value: unknown) => (typeof value === 'string' ? humanDate(new Date(`${value}T12:00:00.000Z`)) ?? value : null);
 
-function formCapture(kind: HoaFormKind, contextVersion: string, entered: HoaFormValues, label?: string, canonicalAssociation?: HoaAssociationEditorRow | null, errors?: Record<string, string>): AskCaptureRequest {
+export function formCapture(kind: HoaFormKind, contextVersion: string, entered: HoaFormValues, label?: string, canonicalAssociation?: HoaAssociationEditorRow | null, errors?: Record<string, string>): AskCaptureRequest {
   if (kind === 'ASSOCIATION') {
     const descriptor = hoaAssociationEditorDescriptor(canonicalAssociation ?? null, contextVersion);
     const initial = Object.keys(entered).length ? validateHoaAssociationEditorAnswer(entered).values : descriptor.original;

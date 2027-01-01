@@ -7,7 +7,7 @@ import type { AskIntakeCandidate, AskIntakeView } from '../../ask/contracts';
  */
 const disclosures: AskIntakeView['disclosures'] = {
   retention: 'The original file is kept in your Home Records until you remove it. Removing it moves it to the trash for 30 days, then it is deleted unless a retention rule or legal hold keeps it.',
-  sharing: 'Household members can see the file according to the sensitivity you choose. It is not shared outside your household.',
+  sharing: 'Everyone in your household can open the file, unless an owner limits it to owners. It is not shared outside your household.',
   modelProcessing: 'To read a warranty, receipt, insurance policy or inspection report, the file is sent to Google Gemini, an AI service, to extract the details. Nothing is sent until you choose to read it.',
   localProcessing: 'An appliance label photo is read on our server with text recognition. It is not sent to an AI service. The photo is kept as the original; the text it contains is kept for 7 days to build the draft.',
   confirmation: 'Reading a file only proposes details. Nothing is added to your home until you accept it. Anything you reject, or leave undecided, is never added.',
@@ -18,6 +18,7 @@ export const intakeConfig: IntakeConfig = {
   acceptedTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
   maxBytes: 10 * 1024 * 1024,
   sensitivities: ['STANDARD', 'PERSONAL', 'FINANCIAL', 'INSURANCE', 'LEGAL'],
+  visibilities: ['HOUSEHOLD', 'OWNER_ONLY'],
   kinds: [
     { kind: 'WARRANTY', label: 'Warranty', description: 'A product or home warranty.', acceptsImages: true, readsWith: 'MODEL' },
     { kind: 'RECEIPT', label: 'Receipt or invoice', description: 'A purchase or service receipt.', acceptsImages: true, readsWith: 'MODEL' },

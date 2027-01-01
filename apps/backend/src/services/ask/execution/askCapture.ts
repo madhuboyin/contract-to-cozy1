@@ -1949,11 +1949,12 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const associationEditor = hoaKind === 'ASSOCIATION' ? validateHoaAssociationEditorAnswer(input.answer) : null;
     const hoaAnswer = associationEditor
       ? Object.keys(associationEditor.errors).length
-        ? { success: false as const, reason: 'INVALID' as const }
+        // The form comes back with each problem on its own field, and everything entered still in it.
+        ? { success: true as const, data: associationEditor.values }
         : { success: true as const, data: hoaAssociationEditorFormValues(associationEditor.values) }
       : parseHoaFormAnswer(hoaKind, input.answer);
     if (!hoaAnswer.success) {
-      throw Object.assign(new Error(hoaAnswer.reason === 'NOTHING' ? 'Change at least one thing.' : 'Check the form and try again.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+      throw Object.assign(new Error(hoaAnswer.reason === 'NOTHING' ? 'Change at least one thing.' : hoaAnswer.message ?? 'Check the form and try again.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     }
     result = await hoaCommandResult(userId, execution.propertyId, {
       kind: hoaKind, entityId: hoaLaunch.entityId, sourceExecutionId: typeof hoaLaunch.sourceExecutionId === 'string' ? hoaLaunch.sourceExecutionId : null,

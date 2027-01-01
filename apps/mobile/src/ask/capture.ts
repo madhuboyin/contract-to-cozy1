@@ -71,6 +71,8 @@ export interface EditorField {
   emptyLabel?: string;
   disabledReason?: string;
   visibleWhen?: { field: string; in: string[] };
+  /** Needed once the other field is filled in, and what to say when it is not. */
+  requiredWith?: { field: string; message: string };
 }
 
 export interface RecordEditorSpec {
@@ -152,18 +154,28 @@ const EDITOR_KINDS = new Set(['TEXT', 'TEXTAREA', 'SELECT', 'DATE', 'MONEY', 'AP
 function validEditor(e: unknown): e is RecordEditorSpec {
   return isObject(e) && str(e.recordLabel) && arr(e.sections) && e.sections.every(s => isObject(s) && str(s.id) && str(s.title))
     && arr(e.fields) && e.fields.every(f => isObject(f) && str(f.key) && str(f.label) && str(f.kind) && EDITOR_KINDS.has(f.kind)
-      && str(f.section) && typeof f.required === 'boolean' && (f.kind !== 'SELECT' || options(f.options)))
+      && str(f.section) && typeof f.required === 'boolean' && (f.kind !== 'SELECT' || options(f.options))
+      && (f.requiredWith === undefined || (isObject(f.requiredWith) && str(f.requiredWith.field) && str(f.requiredWith.message))))
     && isObject(e.original) && Object.values(e.original).every(str)
     && (e.errors === undefined || (isObject(e.errors) && Object.values(e.errors).every(str)));
 }
 
-/** Holds numbers as text for the input, and leaves everything else as the server sent it. */
+/** A recorded day, month or year as the date field holds it. The server sends one back as plain text once it has been read from a form. */
+function dateValue(value: unknown): unknown {
+  if (!str(value)) return value;
+  const text = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(text)) return { precision: 'EXACT_DATE', value: text.slice(0, 10) };
+  if (/^\d{4}-\d{2}$/.test(text)) return { precision: 'MONTH', value: text };
+  return /^\d{4}$/.test(text) ? { precision: 'YEAR', value: text } : value;
+}
+
+/** Holds numbers as text and dates with their precision for the inputs, and leaves everything else as the server sent it. */
 function toFormValues(fields: CaptureField[], source: Record<string, unknown>): Values {
   const out: Values = {};
   for (const field of fields) {
     if (!(field.key in source)) continue;
     const value = source[field.key];
-    out[field.key] = NUMERIC.has(field.inputSchema.type) && num(value) ? String(value) : value;
+    out[field.key] = NUMERIC.has(field.inputSchema.type) && num(value) ? String(value) : field.inputSchema.type === 'APPROXIMATE_DATE' ? dateValue(value) : value;
   }
   return out;
 }
@@ -535,7 +547,8 @@ export function editorState(form: Extract<CaptureForm, { kind: 'editor' }>, valu
   const problems: Record<string, string> = {};
   for (const f of editor.fields) {
     if (!shown.has(f.key)) continue;
-    const p = offeredOptions(f.options ?? [], normalized[f.key], key => normalized[key]).problem ?? editorFieldProblem(f, normalized[f.key]) ?? endProblem(f.key, key => normalized[key]);
+    const p = offeredOptions(f.options ?? [], normalized[f.key], key => normalized[key]).problem ?? editorFieldProblem(f, normalized[f.key])
+      ?? (f.requiredWith && !normalized[f.key] && normalized[f.requiredWith.field] ? f.requiredWith.message : null) ?? endProblem(f.key, key => normalized[key]);
     if (p) problems[f.key] = p;
   }
   const adding = (editor.mode ?? (form.request.captureKey === 'HOA_ASSOCIATION' && !editor.original.name ? 'add' : 'edit')) === 'add';

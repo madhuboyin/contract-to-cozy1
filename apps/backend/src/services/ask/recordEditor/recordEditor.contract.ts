@@ -48,6 +48,8 @@ export interface RecordEditorField {
   readonly emptyLabel?: string;
   /** The field appears only once another field has one of these values; while hidden its value is read as empty. */
   readonly visibleWhen?: RecordEditorVisibility;
+  /** The field is needed once another one is filled in, and what to say when it is not. The record's own module enforces it; this lets the form say so before it is sent. */
+  readonly requiredWith?: { readonly field: string; readonly message: string };
   /** The field is shown but cannot be changed; the reason is printed under it and a submitted change is refused. */
   readonly disabledReason?: string;
 }

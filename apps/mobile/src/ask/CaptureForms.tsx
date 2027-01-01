@@ -749,7 +749,9 @@ function EditorCard({ form, work, onAct, onCheckAgain, sheet, opener }: CaptureC
   };
   /** What a label said goes into its fields, shown even when they were waiting out of sight. */
   const fillIn = (read: Record<string, string>) => { setValues(c => ({ ...c, ...read })); if (Object.keys(read).some(key => away.has(key))) setMore(true); };
-  const problemOf = (f: EditorField) => editor.errors?.[f.key] ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
+  /** What the server found wrong with an answer stands until that answer, or the one it depends on, changes. */
+  const asSent = (key: string) => (values[key] ?? '') === (form.initial[key] ?? '');
+  const problemOf = (f: EditorField) => (asSent(f.key) && (!f.requiredWith || asSent(f.requiredWith.field)) ? editor.errors?.[f.key] : undefined) ?? ((attempted || (state.normalized[f.key] && !state.problems[f.key]?.endsWith('is required.'))) ? state.problems[f.key] : undefined);
   const draw = (field: EditorField, first: boolean, half?: boolean) => {
     if (request.captureKey === 'MATERIAL_SPEC_INPUTS' && field.key === 'category' && !field.disabledReason) return (
       <FormRow key={field.key} first={first} view={fieldRef(field.key)} theme={theme} problem={problemOf(field)}>

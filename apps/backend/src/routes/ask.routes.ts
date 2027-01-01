@@ -84,6 +84,7 @@ router.post('/ask/executions/:executionId/corrections', recoverAsk('execution'),
 router.get('/ask/executions/:executionId', getAskExecutionById);
 router.get('/ask/pending', getAskPendingExecutions);
 router.get('/ask/intake/config', getAskIntakeConfigHandler);
+router.get('/ask/properties/:propertyId/intake/config', ...intakeContributor, getAskIntakeConfigHandler);
 router.post('/ask/properties/:propertyId/intake/files', ...intakeContributor, uploadRateLimiter, intakeUpload.single('file'), validateDocumentUpload, scanIntakeUpload, recoverAsk('intake'), postAskIntakeFile);
 // The live result under "Try different numbers": computed, never saved, so it needs no recovery envelope.
 router.post('/ask/properties/:propertyId/repair-or-replace/:itemId/what-if', ...intakeContributor, postRepairReplaceWhatIf);

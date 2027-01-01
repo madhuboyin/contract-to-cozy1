@@ -34,6 +34,8 @@ export interface UploadInput {
   propertyId: string;
   file: PreparedUpload;
   sensitivity: string;
+  /** Left out, everyone in the household can open it. */
+  visibility?: string;
   operationId: string;
 }
 
@@ -118,6 +120,7 @@ export async function bindIntakeOutcome(api: IntakeApi, propertyId: string, outc
 function uploadForm(input: UploadInput): UploadForm {
   const form = new UploadForm();
   form.append('sensitivity', input.sensitivity);
+  if (input.visibility) form.append('visibility', input.visibility);
   form.append('mobileRecovery', JSON.stringify({ version: 1, operationId: input.operationId } satisfies RecoveryEnvelope));
   appendFile(form, input.file);
   return form;
@@ -246,12 +249,9 @@ async function reloadAs(api: IntakeApi, input: StepInput, kind: 'view' | 'change
 
 // ---- Presentation rules (web intakePresentation) ----
 
-export const SENSITIVITY_CHOICES = [
-  { value: 'STANDARD', label: 'Standard', hint: 'Anyone in the household can see it.' },
-  { value: 'PERSONAL', label: 'Personal', hint: 'Contains personal details.' },
-  { value: 'FINANCIAL', label: 'Financial', hint: 'Contains payment or account details.' },
-  { value: 'INSURANCE', label: 'Insurance', hint: 'An insurance document.' },
-  { value: 'LEGAL', label: 'Legal', hint: 'A legal document.' },
+export const VISIBILITY_CHOICES = [
+  { value: 'HOUSEHOLD', label: 'Everyone in the household', hint: 'All members of this home can open it.' },
+  { value: 'OWNER_ONLY', label: 'Only owners', hint: 'Other members can’t open the file. Anything you add from it, such as a warranty, is still shared with the household.' },
 ];
 
 export const REPORT_TYPE_LABELS: Record<string, string> = {

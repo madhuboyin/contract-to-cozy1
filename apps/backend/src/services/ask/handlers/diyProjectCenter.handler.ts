@@ -11,6 +11,8 @@ import { diyService } from '../../diy.service';
 import { DIY_SEASONAL_CARE_ACTION, DIY_TEMPLATE_BROWSE_ACTION, isPublishableTemplate } from '../../diy/projectGuide';
 import { diyProjectGuideCandidate } from '../suggestedActions/diyProjectCandidates';
 import { collectionDescriptor } from '../support/collectionDescriptor';
+import { PROJECT_TRACKER_CREATE_DIY_ACTION } from '../support/projectTrackerConstants';
+import { prisma } from '../../../lib/prisma';
 
 // DIY Project Center capability-card slice (FRD v1.58): the tenth new operation for a capability with none. Reads
 // diyService.listProjects with the page's own filter (planning and in progress, the service's default page of 20) --
@@ -18,6 +20,9 @@ import { collectionDescriptor } from '../support/collectionDescriptor';
 // page; Ask says when there are more. Read-only: starting, stepping through, completing and abandoning a project, and
 // the AI guide, stay on the page.
 export const DIY_ACTIVE_STATUSES = ['PLANNING', 'IN_PROGRESS'];
+/** A tracked project the household is doing itself. It has milestones rather than guide steps, and opens in the project tracker. */
+export type OwnTrackedProject = { id: string; name: string; status: string };
+const OWN_STATUS_LABELS: Record<string, string> = { DRAFT: 'Planning', PLANNING: 'Planning', IN_PROGRESS: 'In Progress', PAUSED: 'Paused', DISPUTED: 'Disputed' };
 type DiyProjectListView = Awaited<ReturnType<typeof diyService.listProjects>>;
 // The page's own labels (components/features/diy/DiyUtils).
 const DIY_STATUS_LABELS: Record<string, string> = { PLANNING: 'Planning', IN_PROGRESS: 'In Progress', COMPLETED: 'Completed', ABANDONED: 'Abandoned', HIRED_OUT: 'Hired Out' };
@@ -27,7 +32,16 @@ const DIY_CATEGORY_LABELS: Record<string, string> = {
 };
 const DIY_VERDICT_LABELS: Record<string, string> = { DIY_RECOMMENDED: 'DIY Recommended', BORDERLINE: 'Borderline', HIRE_RECOMMENDED: 'Hire Recommended', HIRE_REQUIRED: 'Hire Required' };
 
-export function diyProjectsFromView(view: DiyProjectListView, propertyId: string, canChange = false, sourceTotal: number | null = null, anyToStart = true): AskOperationResult {
+export function diyProjectsFromView(view: DiyProjectListView, propertyId: string, canChange = false, sourceTotal: number | null = null, anyToStart = true, tracked: OwnTrackedProject[] = []): AskOperationResult {
+  // A project of one's own is a tracked project: it needs no reviewed guide, and only someone who can change the home is offered it.
+  const ownAction = canChange ? [PROJECT_TRACKER_CREATE_DIY_ACTION] : [];
+  const ownSections = tracked.length ? [{
+    id: 'diy-own', title: 'Your own projects', count: tracked.length,
+    items: tracked.map((project) => ({
+      id: project.id, title: project.name, description: null, meta: [], status: OWN_STATUS_LABELS[project.status] ?? readableCode(project.status), entityType: 'PROJECT_RECORD' as const,
+      actions: [{ id: 'project-tracker-review', label: 'Review project', interactionType: 'CONVERSATION_CONTINUE' as const, message: 'Review this tracked project.', operationId: 'PROJECT_TRACKER_PROJECTS' as const, style: 'SECONDARY' as const }],
+    })),
+  }] : [];
   // The caller's own skill levels (FRD v1.344): any member may set their own profile.
   const profileAction = {
     id: DIY_PROFILE_ACTION_ID, label: 'Set my skill levels', interactionType: 'START_WORKFLOW' as const, message: DIY_PROFILE_MESSAGE,
@@ -46,24 +60,24 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
   };
   const items = view.items;
   // Nothing in the reviewed catalogue fits this home: offering to show it would open an empty list.
-  if (!items.length && !anyToStart) {
+  if (!items.length && !tracked.length && !anyToStart) {
     return {
       status: 'ANSWERED', reasonCode: 'DIY_NO_ACTIVE_PROJECTS',
       blocks: [{
         type: 'SUMMARY', id: 'diy-summary', title: 'No DIY projects in progress',
-        body: 'You have no DIY projects in planning or in progress, and there are no reviewed DIY projects that fit this home yet. Seasonal care is the hands-on work to start with.',
-        tone: 'DEFAULT', actions: [DIY_SEASONAL_CARE_ACTION, profileAction],
+        body: 'You have no DIY projects in planning or in progress, and there are no step-by-step DIY guides for this home yet. ' + (canChange ? 'You can plan and track a project of your own, or start with seasonal care.' : 'Seasonal care is the hands-on work to start with.'),
+        tone: 'DEFAULT', actions: [...ownAction.map((action) => ({ ...action, style: 'PRIMARY' as const })), { ...DIY_SEASONAL_CARE_ACTION, style: canChange ? 'SECONDARY' as const : 'PRIMARY' as const }, profileAction],
       }, boundary],
       suggestions: [],
     };
   }
-  if (!items.length) {
+  if (!items.length && !tracked.length) {
     return {
       status: 'ANSWERED', reasonCode: 'DIY_NO_ACTIVE_PROJECTS',
       blocks: [{
         type: 'SUMMARY', id: 'diy-summary', title: 'No DIY projects in progress',
-        body: 'You have no DIY projects in planning or in progress. See the reviewed low-risk projects you can start.',
-        tone: 'DEFAULT', actions: [{ ...browseAction, style: 'PRIMARY' as const }, profileAction],
+        body: 'You have no DIY projects in planning or in progress. See the reviewed low-risk projects you can start' + (canChange ? ', or track one of your own.' : '.'),
+        tone: 'DEFAULT', actions: [{ ...browseAction, style: 'PRIMARY' as const }, ...ownAction, profileAction],
       }, boundary],
       suggestions: [],
     };
@@ -73,13 +87,13 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
   const hireFlagged = items.filter((item) => item.decisionVerdict === 'HIRE_RECOMMENDED' || item.decisionVerdict === 'HIRE_REQUIRED').length;
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY', id: 'diy-summary',
-    title: `${items.length}${view.nextCursor ? '+' : ''} active DIY project${items.length === 1 && !view.nextCursor ? '' : 's'}`,
+    title: `${items.length + tracked.length}${view.nextCursor ? '+' : ''} active DIY project${items.length + tracked.length === 1 && !view.nextCursor ? '' : 's'}`,
     body: [
-      [inProgress ? `${inProgress} in progress` : null, planning ? `${planning} in planning` : null].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) + '.',
+      [inProgress ? `${inProgress} in progress` : null, planning ? `${planning} in planning` : null, tracked.length ? `${tracked.length} of your own` : null].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) + '.',
       hireFlagged ? `${hireFlagged} ${hireFlagged === 1 ? 'was' : 'were'} assessed as better hired out.` : null,
     ].filter(Boolean).join(' '),
     tone: hireFlagged ? 'CAUTION' : 'DEFAULT',
-    actions: [profileAction],
+    actions: [...ownAction, profileAction],
   }];
   if (view.nextCursor) {
     blocks.push({
@@ -87,8 +101,8 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
       body: 'You have more active DIY projects than this. Ask about one of them by name to see more.', severity: 'INFO',
     });
   }
-  const sections = [{
-    id: 'diy-active', title: 'Active projects', count: sourceTotal ?? items.length,
+  const sections = [...(items.length ? [{
+    id: 'diy-active', title: tracked.length ? 'With step-by-step guides' : 'Active projects', count: sourceTotal ?? items.length,
     items: items.map((item) => ({
       id: item.id,
       title: item.title,
@@ -113,11 +127,11 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
         ],
       } : {}),
     })),
-  }];
+  }] : []), ...ownSections];
   blocks.push({
     type: 'GROUPED_LIST', filters: [], id: 'diy-projects', title: 'Active DIY projects', description: 'Newest first.',
     sections,
-    collection: collectionDescriptor({ sourceTotal, fetchedCount: items.length, sections, nextPageAvailable: false }),
+    collection: collectionDescriptor({ sourceTotal: sourceTotal === null ? null : sourceTotal + tracked.length, fetchedCount: items.length + tracked.length, sections, nextPageAvailable: false }),
     actions: anyToStart ? [{ ...browseAction, style: 'SECONDARY' as const }] : [],
   });
   blocks.push(boundary);
@@ -132,13 +146,16 @@ export function diyProjectsFromView(view: DiyProjectListView, propertyId: string
 
 // The framework resolves the caller's access for the operation's floor and hands it to the handler; a viewer sees the list without the note controls.
 async function diyProjectsResult(userId: string, propertyId: string, role: HouseholdRole | undefined): Promise<AskOperationResult> {
-  const [view, sourceTotal, anyToStart] = await Promise.all([
+  const [view, sourceTotal, anyToStart, tracked] = await Promise.all([
     diyService.listProjects(propertyId, { status: DIY_ACTIVE_STATUSES }),
     diyService.countActiveProjects(propertyId),
     // Not knowing is not the same as none: the button stays when the catalogue could not be read.
     diyService.listStartableTemplates(propertyId, userId, { limit: 200 }).then(({ items }) => items.some(isPublishableTemplate)).catch(() => true),
+    prisma.projectRecord.findMany({
+      where: { propertyId, fulfillmentMode: 'DIY', status: { notIn: ['COMPLETED', 'CANCELLED'] } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, name: true, status: true },
+    }),
   ]);
-  return diyProjectsFromView(view, propertyId, role !== undefined && role !== HouseholdRole.VIEWER, sourceTotal, anyToStart);
+  return diyProjectsFromView(view, propertyId, role !== undefined && role !== HouseholdRole.VIEWER, sourceTotal, anyToStart, tracked);
 }
 
 registerCapabilityHandler('diy.projects', async (envelope, deps) => diyProjectsResult(envelope.userId, envelope.propertyId!, (await deps?.propertyAccess)?.role));

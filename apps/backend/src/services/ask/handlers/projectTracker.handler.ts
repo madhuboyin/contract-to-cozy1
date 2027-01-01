@@ -15,7 +15,7 @@ import { MaterialSpecService } from '../../materialSpec.service';
 import { getProjectExecutionAlignment, reconcileProjectExecution } from '../../renovationExecution.service';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { ProjectTrackerChangeOrderInputSchema, ProjectTrackerCompletionInputSchema, ProjectTrackerComplianceReviewInputSchema, ProjectTrackerCreateInputSchema, ProjectTrackerDisputePackageInputSchema, ProjectTrackerEditInputSchema, ProjectTrackerIssueInputSchema, ProjectTrackerIssueNoteInputSchema, ProjectTrackerIssueResolveInputSchema, ProjectTrackerMaterialInputSchema, ProjectTrackerMaterialLifecycleInputSchema, ProjectTrackerMaterialSubstitutionInputSchema, ProjectTrackerMilestoneCompleteInputSchema, ProjectTrackerMilestoneInputSchema, ProjectTrackerPaymentCreateInputSchema, ProjectTrackerPaymentPaidInputSchema, ProjectTrackerProgressInputSchema } from '../support/commandInputs';
-import { PROJECT_TRACKER_ACTION_IDS, PROJECT_TRACKER_COMMAND_CAPTURE_KEY, PROJECT_TRACKER_COMMAND_MESSAGE, PROJECT_TRACKER_CREATE_ACTION_ID, PROJECT_TRACKER_CREATE_CAPTURE_KEY, PROJECT_TRACKER_CREATE_MESSAGE } from '../support/projectTrackerConstants';
+import { PROJECT_TRACKER_ACTION_IDS, PROJECT_TRACKER_COMMAND_CAPTURE_KEY, PROJECT_TRACKER_COMMAND_MESSAGE, PROJECT_TRACKER_CREATE_ACTION_ID, PROJECT_TRACKER_CREATE_DIY_MESSAGE, PROJECT_TRACKER_CREATE_CAPTURE_KEY, PROJECT_TRACKER_CREATE_MESSAGE } from '../support/projectTrackerConstants';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import type { AskViewState } from '../support/executionState';
 import { collectionDescriptor } from '../support/collectionDescriptor';
@@ -53,6 +53,10 @@ export const PROJECT_TYPE_LABELS: Record<string, string> = {
 const projectMoney = (cents: number | null | undefined) => (cents == null ? '—' : `$${Math.round(cents / 100).toLocaleString('en-US')}`);
 // Ask never navigates to a desktop page, so the recipient link is shown as text for the owner to copy; the raw token exists only in this receipt.
 const closeoutShareUrl = (token: string) => `${(process.env.FRONTEND_BASE_URL || process.env.APP_BASE_URL || '').trim().replace(/\/+$/, '')}/renovation-closeout/share/${encodeURIComponent(token)}`;
+/** A review shows what is about to be saved as it will be read: "$1,250.50", "Dec 31, 2026", "Not sure yet". */
+const reviewDollars = (amount: number) => `$${amount.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const reviewDay = (day: string) => humanDate(new Date(`${day}T12:00:00.000Z`)) ?? day;
+const requirementLabel = (value: string) => REQUIREMENT_OPTIONS.find((option) => option.value === value)?.label ?? readableCode(value);
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const createAction = { id: PROJECT_TRACKER_CREATE_ACTION_ID, label: 'Start a project', interactionType: 'START_WORKFLOW' as const, message: PROJECT_TRACKER_CREATE_MESSAGE, operationId: 'PROJECT_TRACKER_CREATE', style: 'PRIMARY' as const };
 const reviewAction = (projectId: string) => ({ id: 'project-tracker-review', label: 'Review project', interactionType: 'CONVERSATION_CONTINUE' as const, message: 'Review this tracked project.', operationId: 'PROJECT_TRACKER_PROJECTS', entityType: 'PROJECT_RECORD', entityId: projectId, style: 'PRIMARY' as const });
@@ -356,7 +360,7 @@ export async function projectDocuments(propertyId: string, ids: unknown): Promis
   return resolved.documents.map((document) => ({ id: document.id, name: document.title, versionId: document.versionId, mimeType: document.mimeType }));
 }
 
-function projectCaptureRequest(contextVersion: string, entered?: Partial<ProjectCreateInput>, documentOptions: ProjectDocumentOption[] = []): AskCaptureRequest {
+export function projectCaptureRequest(contextVersion: string, entered?: Partial<ProjectCreateInput>, documentOptions: ProjectDocumentOption[] = []): AskCaptureRequest {
   const whenKnown = (fieldKey: string) => ({ fieldKey, operator: 'NOT_EQUALS' as const, value: 'UNKNOWN' });
   return { requirementId: 'project-tracker-create-inputs', captureKey: PROJECT_TRACKER_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM',
     title: 'Start a project', question: 'What work are you planning, and what is the first milestone?',
@@ -369,7 +373,7 @@ function projectCaptureRequest(contextVersion: string, entered?: Partial<Project
     ], fields: [
       { key: 'name', label: 'Project name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
       { key: 'projectType', label: 'Project type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: PROJECT_OPTIONS } },
-      { key: 'fulfillmentMode', label: 'Who will do the work?', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ value: 'PROVIDER', label: 'Contractor / provider' }, { value: 'DIY', label: 'DIY / household' }] } },
+      { key: 'fulfillmentMode', label: 'Who will do the work?', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ value: 'PROVIDER', label: 'A contractor' }, { value: 'DIY', label: 'You or your household' }] } },
       { key: 'contractorName', label: 'Contractor or company', required: true, when: { fieldKey: 'fulfillmentMode', operator: 'EQUALS', value: 'PROVIDER' }, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
       { key: 'contractAmountDollars', label: 'Contract or project amount ($)', required: true, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000 } },
       { key: 'startDate', label: 'Start date', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
@@ -385,7 +389,7 @@ function projectCaptureRequest(contextVersion: string, entered?: Partial<Project
     allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this project; nothing is created until you confirm', confirmationText: null, expectedContextVersion: contextVersion };
 }
 
-export async function projectTrackerCreateResult(userId: string, propertyId: string, supplied: ProjectCreateInput | undefined, sourceExecutionId: string | null, guidanceStepId: string | null = null): Promise<AskOperationResult> {
+export async function projectTrackerCreateResult(userId: string, propertyId: string, supplied: ProjectCreateInput | undefined, sourceExecutionId: string | null, guidanceStepId: string | null = null, ownWork = false): Promise<AskOperationResult> {
   const access = await ensurePropertyAccess(userId, propertyId);
   if (access.role === HouseholdRole.VIEWER) return { status: 'BLOCKED', reasonCode: 'ASK_PERMISSION_REQUIRED', blocks: [{ type: 'SUMMARY', id: 'project-create-permission', title: 'A contributor or owner can start a project', body: 'Your role can view projects but not create them. Nothing has changed.', tone: 'CAUTION', actions: [] }], suggestions: [] };
   // Started from a journey's step: re-read the step (home, journey, tool, status) and refuse a second project for the same journey; a stale step starts nothing.
@@ -398,22 +402,24 @@ export async function projectTrackerCreateResult(userId: string, propertyId: str
   }
   const contextVersion = await projectTrackerCreateContextVersion(propertyId);
   const documentOptions = await projectDocumentOptions(propertyId);
-  if (!supplied) return { status: 'NEEDS_CONTEXT', reasonCode: 'PROJECT_TRACKER_CREATE_INPUT_REQUIRED', contextVersion, parameters: launch, blocks: [{ type: 'SUMMARY', id: 'project-create-input', title: 'Start a tracked project', body: 'Enter the project, cost, compliance decisions and first milestone, then review everything before it is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [projectCaptureRequest(contextVersion, undefined, documentOptions)], suggestions: [] };
+  if (!supplied) return { status: 'NEEDS_CONTEXT', reasonCode: 'PROJECT_TRACKER_CREATE_INPUT_REQUIRED', contextVersion, parameters: launch, blocks: [{ type: 'SUMMARY', id: 'project-create-input', title: 'Start a tracked project', body: 'Enter the project, cost, compliance decisions and first milestone, then review everything before it is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [projectCaptureRequest(contextVersion, ownWork ? { projectType: 'CUSTOM', fulfillmentMode: 'DIY', permitApplicability: 'UNKNOWN', hoaApplicability: 'UNKNOWN' } : undefined, documentOptions)], suggestions: [] };
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   return { status: 'NEEDS_CONFIRMATION', reasonCode: 'PROJECT_TRACKER_CREATE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { projectTrackerCreate: supplied, projectTrackerContextVersion: contextVersion, ...launch, confirmationVersion: 1, confirmationExpiresAt: expiresAt },
     blocks: [{ type: 'SUMMARY', id: 'project-create-review', title: 'Review this project', body: 'This will create a shared project and its first milestone. Nothing is created until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: { confirmationId: `project-create-${sha(`${propertyId}:${supplied.name}:${supplied.startDate}`).slice(0, 12)}-1`, version: 1, title: `Start "${supplied.name}"?`, description: 'The project will be available in Project Tracker for milestones, payments, change orders, issues, progress and completion evidence.', fields: [
-      { label: 'Type', value: PROJECT_TYPE_LABELS[supplied.projectType] }, { label: 'Delivery', value: supplied.fulfillmentMode === 'DIY' ? 'DIY / household' : supplied.contractorName! },
-      { label: 'Amount', value: `$${supplied.contractAmountDollars.toLocaleString('en-US')}` }, { label: 'Start', value: supplied.startDate }, { label: 'First milestone', value: supplied.initialMilestoneName },
-      { label: 'Permit', value: readableCode(supplied.permitApplicability) }, { label: 'HOA', value: readableCode(supplied.hoaApplicability) },
+      { label: 'Type', value: PROJECT_TYPE_LABELS[supplied.projectType] }, { label: 'Who’s doing the work', value: supplied.fulfillmentMode === 'DIY' ? 'You or your household' : supplied.contractorName! },
+      { label: supplied.fulfillmentMode === 'DIY' ? 'Estimated budget' : 'Contract amount', value: reviewDollars(supplied.contractAmountDollars) }, { label: 'Start date', value: reviewDay(supplied.startDate) },
+      ...(supplied.expectedEndDate ? [{ label: 'Expected finish', value: reviewDay(supplied.expectedEndDate) }] : []),
+      { label: 'First milestone', value: supplied.initialMilestoneDate ? `${supplied.initialMilestoneName}, ${reviewDay(supplied.initialMilestoneDate)}` : supplied.initialMilestoneName },
+      { label: 'Permit', value: requirementLabel(supplied.permitApplicability) }, { label: 'HOA approval', value: requirementLabel(supplied.hoaApplicability) },
     ], editableFields: [], confirmLabel: 'Start project', consentText: 'I authorize creating this project and milestone in the shared home record.', expiresAt },
     captureRequests: [projectCaptureRequest(contextVersion, supplied, documentOptions)], suggestions: [] };
 }
 
 registerCapabilityHandler('project-tracker.create', async (envelope) => {
-  const declared = envelope.launchContext?.operationId === 'PROJECT_TRACKER_CREATE' && envelope.launchContext.surface !== 'ASK_REFRESH' && envelope.message === PROJECT_TRACKER_CREATE_MESSAGE;
-  if (declared) return projectTrackerCreateResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null, envelope.launchContext?.entityType === 'GUIDANCE_STEP' ? envelope.launchContext.entityId ?? null : null);
+  const declared = envelope.launchContext?.operationId === 'PROJECT_TRACKER_CREATE' && envelope.launchContext.surface !== 'ASK_REFRESH' && (envelope.message === PROJECT_TRACKER_CREATE_MESSAGE || envelope.message === PROJECT_TRACKER_CREATE_DIY_MESSAGE);
+  if (declared) return projectTrackerCreateResult(envelope.userId, envelope.propertyId!, undefined, envelope.launchContext?.sourceExecutionId ?? null, envelope.launchContext?.entityType === 'GUIDANCE_STEP' ? envelope.launchContext.entityId ?? null : null, envelope.message === PROJECT_TRACKER_CREATE_DIY_MESSAGE);
   return { status: 'NOT_APPLICABLE', reasonCode: 'ASK_PROJECT_CREATE_NOT_DIRECTLY_ROUTABLE', blocks: [{ type: 'SUMMARY', id: 'project-create-not-routable', title: 'Use the Start a project button', body: 'Start from the Project Tracker answer so the workflow stays tied to this home. Nothing has changed.', tone: 'DEFAULT', actions: [] }], suggestions: [] };
 });
 

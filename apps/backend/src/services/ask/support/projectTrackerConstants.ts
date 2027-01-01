@@ -1,5 +1,11 @@
 export const PROJECT_TRACKER_CREATE_MESSAGE = 'Start a tracked home project.';
 export const PROJECT_TRACKER_CREATE_ACTION_ID = 'project-tracker-create';
+/** The same form, opened with "You or your household" already chosen. */
+export const PROJECT_TRACKER_CREATE_DIY_MESSAGE = 'Start a tracked home project I will do myself.';
+export const PROJECT_TRACKER_CREATE_DIY_ACTION = {
+  id: 'project-tracker-create-diy', label: 'Start my own project', interactionType: 'START_WORKFLOW' as const, message: PROJECT_TRACKER_CREATE_DIY_MESSAGE,
+  operationId: 'PROJECT_TRACKER_CREATE', style: 'SECONDARY' as const,
+};
 export const PROJECT_TRACKER_CREATE_CAPTURE_KEY = 'PROJECT_TRACKER_CREATE_INPUTS';
 export const PROJECT_TRACKER_COMMAND_MESSAGE = 'Manage this tracked project.';
 export const PROJECT_TRACKER_ACTION_IDS = {

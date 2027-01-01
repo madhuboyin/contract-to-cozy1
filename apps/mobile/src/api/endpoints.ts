@@ -31,12 +31,14 @@ export interface HomeActionCommandInput {
   consequenceAcknowledged: boolean;
 }
 
-/** GET /api/ask/intake/config (askIntake.controller): what the file intake accepts and says about itself. */
+/** GET /api/ask/properties/:propertyId/intake/config (askIntake.controller): what the file intake accepts and says about itself. */
 export interface IntakeConfig {
   contractVersion: string;
   acceptedTypes: string[];
   maxBytes: number;
   sensitivities: string[];
+  /** Who this person can let open a file added to this home. An older server does not say: everyone in the household. */
+  visibilities?: string[];
   kinds: Array<{ kind: NonNullable<AskIntakeView['kind']>; label: string; description: string; acceptsImages: boolean; readsWith: 'MODEL' | 'LOCAL_OCR' }>;
   reportTypes: string[];
   disclosures: AskIntakeView['disclosures'];
@@ -327,7 +329,8 @@ export function createEndpoints(http: Http) {
           `/api/properties/${enc(propertyId)}/home-actions/${enc(actionId)}/commands`, { method: 'POST', body: input })).data,
     },
     intake: {
-      config: () => get<IntakeConfig>('/api/ask/intake/config'),
+      /** An older server only has the settings that are the same for every home. */
+      config: (propertyId: string) => get<IntakeConfig>(`/api/ask/properties/${enc(propertyId)}/intake/config`).catch(() => get<IntakeConfig>('/api/ask/intake/config')),
       view: (propertyId: string, recordId: string) =>
         get<AskIntakeView>(`/api/ask/properties/${enc(propertyId)}/intake/${enc(recordId)}`),
       /** Labels this person scanned that were read but neither added nor removed, oldest first. */

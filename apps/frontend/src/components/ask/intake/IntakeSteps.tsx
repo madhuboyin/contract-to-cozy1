@@ -52,11 +52,11 @@ export function IntakePicker({ config, busy, onFile, problem, labelScan = false 
       </div>
       {problem && <p className="text-sm text-red-700" role="alert">{problem}</p>}
       <div>
-        <label htmlFor="ask-intake-sensitivity" className="text-sm font-semibold text-slate-900">Who can see this file</label>
+        <label htmlFor="ask-intake-sensitivity" className="text-sm font-semibold text-slate-900">What the file contains</label>
         <select id="ask-intake-sensitivity" value={sensitivity} onChange={(event) => setSensitivity(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900">
           {SENSITIVITY_CHOICES.filter((choice) => config.sensitivities.includes(choice.value)).map((choice) => <option key={choice.value} value={choice.value}>{choice.label}: {choice.hint}</option>)}
         </select>
-        <p className="mt-1 text-xs text-slate-600">This setting controls which household members can open the saved file.</p>
+        <p className="mt-1 text-xs text-slate-600">Everyone in your household can open the saved file.</p>
       </div>
       <details className="group rounded-xl border border-slate-200 bg-white" data-intake-disclosures>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 [&::-webkit-details-marker]:hidden">

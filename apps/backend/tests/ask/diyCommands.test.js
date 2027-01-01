@@ -144,7 +144,7 @@ test('the DIY projects answer offers the skill levels to everyone and a note to 
     const row = out.blocks.find((b) => b.id === 'diy-projects').sections[0].items[0].actions?.map((a) => a.id) ?? [];
     return { summary, row };
   };
-  assert.deepEqual(actionsOf(true), { summary: ['diy-skill-profile'], row: ['diy-project-note'] });
+  assert.deepEqual(actionsOf(true), { summary: ['project-tracker-create-diy', 'diy-skill-profile'], row: ['diy-project-note'] });
   assert.deepEqual(actionsOf(false), { summary: ['diy-skill-profile'], row: [] });
   const applicable = (id, operationId) => isAskActionApplicable({
     action: { id, label: 'x', interactionType: 'START_WORKFLOW', message: 'm', operationId, style: 'QUIET' }, operationId, propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true,

@@ -3439,6 +3439,7 @@
    ],
    "allowedBlockTypes": [
     "BOUNDARY",
+    "EMPTY_STATE",
     "EVIDENCE",
     "GROUPED_LIST",
     "SUMMARY"
@@ -3515,6 +3516,7 @@
    ],
    "allowedBlockTypes": [
     "BOUNDARY",
+    "EMPTY_STATE",
     "GROUPED_LIST",
     "LIMITATION",
     "SUMMARY"
