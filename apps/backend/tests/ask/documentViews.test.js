@@ -127,7 +127,7 @@ test('Archived lists archived records, with no Archive action again, and keeps t
   assert.ok(listCalls.includes('ARCHIVED'));
   assert.deepEqual(ids(archived), ['old']);
   assert.ok(rows(archived)[0].meta.includes('archived'));
-  assert.deepEqual(rows(archived)[0].actions.map((a) => a.id), ['home-record-verification', 'home-record-effective-period', 'home-record-options']);
+  assert.deepEqual(rows(archived)[0].actions.map((a) => a.id), ['home-record-details', 'home-record-verification', 'home-record-options']);
   assert.equal(summary(archived).headline, '1 document archived.');
 });
 

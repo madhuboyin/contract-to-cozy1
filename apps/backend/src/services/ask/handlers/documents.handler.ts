@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { HouseholdRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import { HOME_RECORD_ACTION_IDS, HOME_RECORD_MESSAGES } from '../support/homeRecordStateCommand';
+import { RECORD_LINK_ACTION_ID, RECORD_LINK_LAUNCH_MESSAGE } from '../support/inventoryRecordLink';
 import { type AskPresentationBlock, type CreateAskExecutionRequest } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
 import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
@@ -89,13 +90,13 @@ const documentCount = (count: number, one: string, many: string) => `${count} ${
  * Nothing here says what a document means, whether it is complete, or whether anyone outside the record accepts it.
  */
 export function documentsCalmCopy(input: {
-  total: number; needsReview?: number; expired?: number; expiringSoon?: number; unverified?: number; verified?: number; rejected?: number;
+  total: number; /** Every document here, when filters show fewer. */ of?: number; needsReview?: number; expired?: number; expiringSoon?: number; unverified?: number; verified?: number; rejected?: number;
   legacy?: number; newest: { name: string; addedOn: string | null } | null; truncatedKinds: number;
 }): { headline: string; supportLine?: string; chips: Array<{ label: string; tone: 'DEFAULT' | 'CAUTION' | 'CRITICAL' }> } {
   const { total, newest, truncatedKinds } = input;
   const needsReview = input.needsReview ?? 0; const expired = input.expired ?? 0; const expiringSoon = input.expiringSoon ?? 0;
   const unverified = input.unverified ?? 0; const verified = input.verified ?? 0; const rejected = input.rejected ?? 0; const legacy = input.legacy ?? 0;
-  const headline = total === 0 ? 'No documents on file.' : `${documentCount(total, 'document', 'documents')} on file.`;
+  const headline = total === 0 ? 'No documents on file.' : input.of && input.of !== total ? `Showing ${total} of ${documentCount(input.of, 'document', 'documents')}.` : `${documentCount(total, 'document', 'documents')} on file.`;
   const humanizeDocTitle = (raw: string): string => {
     const cleaned = raw.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
     return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : raw;
@@ -421,6 +422,8 @@ async function documentLookupResult(userId: string, propertyId: string, message:
     const describedFocus = namedFocus.qualifier && !versionDocs.some((document) => mentions(document, namedFocus.qualifier as string)) ? { ...namedFocus, qualifier: null } : namedFocus;
     return documentVersionResult(versionDocs, describedFocus, DOCUMENT_EARLIER_VERSION_QUESTION.test(message));
   }
+  // Adding another file is always here, not only while there are none.
+  const addActions = access.role === HouseholdRole.VIEWER || view !== 'CURRENT' ? [] : [{ id: 'document-add', label: 'Add a document', interactionType: 'OPEN_FILE_INTAKE' as const, style: 'SECONDARY' as const }];
   const named = nameSearch ? documentsMatchingName(scope, nameSearch) : namedFocus ? documentsNamed(scope, namedFocus) : scope;
   const matched = named.filter((document) => (!kindFilter || document.kind === kindFilter) && (verificationFilter === 'ALL' || (document.verification ?? 'UNVERIFIED') === verificationFilter));
   const present = { kinds: presentKinds, pending: scope.some((document) => document.verification === 'PENDING'), rejected: scope.some((document) => document.verification === 'REJECTED') };
@@ -461,7 +464,7 @@ async function documentLookupResult(userId: string, propertyId: string, message:
       status: 'ANSWERED', reasonCode: 'DOCUMENT_MATCH_NOT_FOUND',
       blocks: [{
         type: 'SUMMARY', id: 'document-lookup-no-match', title: `No document is named “${searchedFor}”`,
-        body: `None of this home's ${documents.length} recorded ${documents.length === 1 ? 'document has' : 'documents has'} those words in its title, description or file name.`, tone: 'DEFAULT', actions: [],
+        body: `None of this home's ${documents.length} recorded ${documents.length === 1 ? 'document has' : 'documents has'} those words in its title, description or file name.`, tone: 'DEFAULT', actions: addActions,
       }, DOCUMENT_LOOKUP_BOUNDARY],
       suggestions: [],
     };
@@ -473,7 +476,7 @@ async function documentLookupResult(userId: string, propertyId: string, message:
       blocks: [{
         type: 'SUMMARY', id: 'document-lookup-no-match', title: namedFocus ? `No ${[namedFocus.qualifier, namedFocus.word].filter(Boolean).join(' ')} is recorded` : 'No recorded document matches this request',
         body: namedFocus ? `None of this home's ${documents.length} recorded ${documents.length === 1 ? 'document' : 'documents'} is titled as a ${[namedFocus.qualifier, namedFocus.word].filter(Boolean).join(' ')}.` : `This home has ${documents.length} recorded ${documents.length === 1 ? 'document' : 'documents'}, but none match this request.`,
-        tone: 'DEFAULT', actions: [],
+        tone: 'DEFAULT', actions: addActions,
       }, DOCUMENT_LOOKUP_BOUNDARY],
       suggestions: [],
     };
@@ -510,12 +513,14 @@ async function documentLookupResult(userId: string, propertyId: string, message:
   const blocks: AskPresentationBlock[] = [{
     type: 'SUMMARY',
     id: 'document-lookup-summary',
-    title: isFiltered ? `${matched.length} document${matched.length === 1 ? '' : 's'} ${matchWord} this request` : `${scope.length} document${scope.length === 1 ? '' : 's'} ${view === 'CURRENT' ? 'on file' : viewTitleSuffix[view]}`,
-    body: needsReviewCount || unverifiedCount ? `${needsReviewCount + unverifiedCount} need attention.` : 'Nothing recorded needs review.',
-    tone: needsReviewCount || unverifiedCount ? 'CAUTION' : 'DEFAULT',
+    title: isFiltered ? `${matched.length} of ${scope.length} document${scope.length === 1 ? '' : 's'} ${matchWord} this request` : `${scope.length} document${scope.length === 1 ? '' : 's'} ${view === 'CURRENT' ? 'on file' : viewTitleSuffix[view]}`,
+    // A file nobody has checked yet is saved all the same; only details waiting to be looked at are something to do.
+    body: needsReviewCount ? `${needsReviewCount} ${needsReviewCount === 1 ? 'has' : 'have'} details to check.` : 'Nothing is waiting for you to check.',
+    tone: needsReviewCount && !nameSearch ? 'CAUTION' : 'DEFAULT',
     ...(nameSearch ? { headline: `${matched.length} ${matched.length === 1 ? 'document matches' : 'documents match'} “${searchedFor}”.`, supportLine: 'Matched by title, description or file name.', chips: [] }
       : view !== 'CURRENT' ? viewCopy(view, matched.length) : documentsCalmCopy({
       total: matched.length,
+      of: scope.length,
       needsReview: needsReviewCount,
       expired: count((document) => document.expiry === 'EXPIRED'),
       expiringSoon: count((document) => document.expiry === 'EXPIRING_SOON'),
@@ -526,7 +531,7 @@ async function documentLookupResult(userId: string, propertyId: string, message:
       newest: { name: matched[0].title, addedOn: humanDate(matched[0].addedAt) || null },
       truncatedKinds: [...grouped.values()].filter((group) => group.docs.length > DOCUMENTS_PER_TYPE).length,
     })),
-    actions: [],
+    actions: addActions,
   }, {
     // ASK_COZY_INLINE_WORKSPACE_FRD Phase 3: entityType routes each row to its own inline detail. A Home Record is read through the record
     // route (record-level visibility applies); a transitional legacy document through the legacy property-scoped document route.
@@ -549,6 +554,8 @@ async function documentLookupResult(userId: string, propertyId: string, message:
           document.verification ? document.verification.toLowerCase().replace(/_/g, ' ') : null,
           document.needsReview ? 'needs review' : null,
           expiryFact(document),
+          document.mimeType === 'application/pdf' ? 'PDF' : document.mimeType?.startsWith('image/') && document.kind !== 'PHOTO' ? 'Photo' : null,
+          document.visibility === 'OWNER_ONLY' ? 'only owners' : null,
           `Added ${humanDate(document.addedAt)}`,
           document.lifecycle === 'ARCHIVED' ? 'archived' : null,
           ...trashMeta(document),
@@ -563,8 +570,10 @@ async function documentLookupResult(userId: string, propertyId: string, message:
           : document.lifecycle === 'TRASHED' ? [
             { id: HOME_RECORD_ACTION_IDS.RESTORE, label: 'Restore', message: HOME_RECORD_MESSAGES.RESTORE, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'SECONDARY' as const },
           ] : [
-            { id: HOME_RECORD_ACTION_IDS.VERIFICATION, label: 'Record verification', message: HOME_RECORD_MESSAGES.VERIFICATION, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'QUIET' as const },
-            { id: HOME_RECORD_ACTION_IDS.EFFECTIVE_PERIOD, label: 'Set when it is in effect', message: HOME_RECORD_MESSAGES.EFFECTIVE_PERIOD, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'QUIET' as const },
+            // What people do every day first; upkeep of the record after it.
+            { id: HOME_RECORD_ACTION_IDS.DETAILS, label: 'Edit details', message: HOME_RECORD_MESSAGES.DETAILS, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'SECONDARY' as const },
+            ...(document.lifecycle === 'ARCHIVED' ? [] : [{ id: RECORD_LINK_ACTION_ID, label: 'Link to an item', message: RECORD_LINK_LAUNCH_MESSAGE, interactionType: 'MUTATE_RECORD' as const, operationId: 'INVENTORY_ITEM_RECORD_LINK' as const, style: 'QUIET' as const }]),
+            { id: HOME_RECORD_ACTION_IDS.VERIFICATION, label: 'Mark as checked', message: HOME_RECORD_MESSAGES.VERIFICATION, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'QUIET' as const },
             ...(document.lifecycle === 'ARCHIVED' ? [] : [{ id: HOME_RECORD_ACTION_IDS.ARCHIVE, label: 'Archive', message: HOME_RECORD_MESSAGES.ARCHIVE, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'QUIET' as const }]),
             { id: HOME_RECORD_ACTION_IDS.OPTIONS, label: 'More options', message: HOME_RECORD_MESSAGES.OPTIONS, interactionType: 'MUTATE_RECORD' as const, operationId: 'HOME_RECORD_STATE_COMMAND' as const, style: 'QUIET' as const },
           ],

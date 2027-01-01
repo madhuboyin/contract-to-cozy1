@@ -241,7 +241,7 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
         <View style={styles.options}>
           <Choice theme={theme} label="Take a photo" selected={false} onPress={() => choose('camera')} />
           <Choice theme={theme} label="Choose a photo" selected={false} onPress={() => choose('library')} />
-          <Choice theme={theme} label="Choose a PDF" selected={false} onPress={() => choose('pdf')} />
+          <Choice theme={theme} label="Browse files" selected={false} onPress={() => choose('file')} />
         </View>
       ) : null}
       {error ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{error}</Text> : null}

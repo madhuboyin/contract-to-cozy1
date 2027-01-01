@@ -63,6 +63,7 @@ export const FAILURE_COPY: Record<string, string> = {
   PROPERTY_RECORD_EXTRACTION_UNREADABLE: 'This file could not be read automatically. You can choose what it is, or keep it without reading.',
   ASK_INTAKE_MALWARE_DETECTED: 'This file was blocked because it may be harmful. It was not added.',
   ASK_INTAKE_SCAN_UNAVAILABLE: 'The file could not be checked for malware right now, so it was not added. Try again in a moment.',
+  PDF_UNREADABLE: 'This PDF has no text Cozy can read, as happens with photos or scans of a report. Your file is saved; to have it read, add the PDF the inspector sent.',
   INSPECTION_NO_ACCEPTED_FINDINGS: 'Accept at least one finding first.',
   ASK_INTAKE_FINDING_NOT_EDITABLE: 'A finding can be accepted or rejected here. You can edit it after it is added.',
   ASK_INTAKE_NOT_FOUND: 'That file could not be found. It may have been removed.',

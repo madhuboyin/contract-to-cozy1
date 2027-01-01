@@ -5,8 +5,8 @@ import { AccessibilityInfo, ActivityIndicator, AppState, Linking, Pressable, Scr
 import { dueWord } from '../due';
 import { CALL_911_HINT, call911 } from '../../ui/call911';
 import { DocumentDetail } from '../../documents/DocumentViews';
-import { DOCUMENT_LIST_BLOCK_IDS, documentRef } from '../../documents/documents';
-import { useOpenConsidered, useOpenIntake, useOpenWalk } from '../../intake/IntakeContext';
+import { DOCUMENT_LIST_BLOCK_IDS, documentFilterWords, documentIcon, documentWords, documentRef } from '../../documents/documents';
+import { useOpenConsidered, useOpenIntake, useOpenWalk, useReadFile } from '../../intake/IntakeContext';
 import {
   GUIDANCE_JOURNEY_LIST_ID, GUIDANCE_JOURNEY_WORKSPACE_ID, journeyPercent, opensJourney, readJourney, useReadInPlace, type OpenedJourney, centred, rowProgress } from '../journeys';
 import { journeyWords } from '../plainWords';
@@ -222,7 +222,7 @@ function Prose({ text, color, theme }: { text: string; color: string; theme: The
 export function SummaryBlock({ block, panel, counted, later, ...props }: { block: Block<'SUMMARY'>; panel?: boolean; counted?: boolean; /** Not the first in its answer. */ later?: boolean } & BlockProps) {
   const theme = useTheme();
   // Files nobody has checked yet are the usual state of a document list, not a warning.
-  const plainFiles = block.id === 'document-lookup-summary' && !!block.chips?.length && block.chips.every(c => /\bverified$/i.test(c.label));
+  const plainFiles = block.id === 'document-lookup-summary' && !(block.chips ?? []).some(c => /\b(?:review|expired)\b/i.test(c.label));
   const tone = toneColor(theme, plainFiles ? 'DEFAULT' : block.tone);
   // The list under it marks what is urgent, item by item.
   const mark = counted ? null : markFor(theme, tone);
@@ -244,7 +244,8 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
     ? 'Add your first room to organize appliances, warranties, and tasks by space.'
     : brandedLine;
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
-  const chips = counted ? [] : (block.chips ?? []).filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
+  const worded = block.id === 'document-lookup-summary' ? (block.chips ?? []).flatMap(c => { const label = documentWords(c.label); return label ? [{ ...c, label }] : []; }) : block.chips ?? [];
+  const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
   return (
     <View style={panel ? [styles.panel, { backgroundColor: tint.bg }] : styles.summary}>
       {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}>{/* With no subject to name beside it, the mark is the picture. */}
@@ -311,7 +312,7 @@ function ItemSheet({ sheet, ...rest }: Omit<ItemSheetProps, 'sheet'> & { sheet: 
   return <Sheet sheet={sheet} label={displayTitle(rest.item.title)}><ItemSheetBody sheet={sheet} {...rest} /></Sheet>;
 }
 
-type ItemSheetProps = { item: GroupedListItem; near?: string[]; sheet: Pick<ReturnType<typeof useSheet>, 'close'>; /** The row's own record, which says its facts and has the main button. */ children?: ReactNode } & BlockProps;
+type ItemSheetProps = { item: GroupedListItem; near?: string[]; /** The row's own picture, when its words alone don't give it. */ icon?: IconName; sheet: Pick<ReturnType<typeof useSheet>, 'close'>; /** The row's own record, which says its facts and has the main button. */ children?: ReactNode } & BlockProps;
 
 /** Sends one of an item card's own questions. */
 const askOf = (ask: ItemCardAsk, sourceExecutionId: string) =>
@@ -346,7 +347,7 @@ function TaskItem({ home, taskId, before, ...props }: BlockProps & {
 }
 
 /** Only while the sheet is up, so an item's card is read when someone opens it and is never old. */
-function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children, ...props }: ItemSheetProps & { hideMissing?: boolean; afterButtons?: ReactNode }) {
+function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, children, ...props }: ItemSheetProps & { hideMissing?: boolean; afterButtons?: ReactNode }) {
   const theme = useTheme();
   const home = useUploadHome();
   const state = useItemCard(home, item.entityType === 'INVENTORY_ITEM' ? item.id : null);
@@ -391,7 +392,7 @@ function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children,
   return (
     <>
       <View style={styles.sheetHead}>
-        {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} kind={item.meta?.[0]} height={60} width={76} /></View> : <IconTile name={itemIcon(item)} size={54} />}
+        {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} kind={item.meta?.[0]} height={60} width={76} /></View> : <IconTile name={icon ?? itemIcon(item)} size={54} />}
         <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
       {item.description && !(card && /^Missing: /.test(item.description)) ? <Prose text={brandCopy(item.description)} color={theme.text} theme={theme} /> : null}
@@ -469,6 +470,8 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
   const sheet = useSheet();
   const dealt = useQuickMark(props.executionId, item.id);
   const doc = document ? documentRef(item) : null;
+  const readFile = useReadFile();
+  const picture = document ? documentIcon(near[0]) : itemIcon(item);
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
   const title = item.entityType === 'HOME_UPGRADE_SCENARIO' ? titleUnder(displayTitle(item.title), near[0]) : displayTitle(item.title);
@@ -523,9 +526,9 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
         <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : doc ? 'Shows the current record and its file' : card && item.entityType === 'MAINTENANCE_TASK' ? 'Shows task details and any linked item' : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
           accessibilityState={{ disabled: !!direct && !!props.busy }} disabled={!!direct && !!props.busy} onPress={direct ? () => props.onAsk(direct) : sheet.open}
           style={({ pressed }) => [main, pressed && styles.pressed]}>
-          <IconTile name={itemIcon(item)} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
+          <IconTile name={picture} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
         </Pressable>
-      ) : <View accessible accessibilityLabel={spoken} style={main}><IconTile name={itemIcon(item)} />{words}</View>}
+      ) : <View accessible accessibilityLabel={spoken} style={main}><IconTile name={picture} />{words}</View>}
       {inline ? (
         actions.length === 1 ? (
           <View style={styles.loneAction}>
@@ -541,7 +544,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
           </View>
         )
       ) : null}
-      {opens && !direct ? <ItemSheet item={item} sheet={sheet} near={near} {...props}>{doc && props.propertyId ? <DocumentDetail propertyId={props.propertyId} doc={doc} /> : null}</ItemSheet> : null}
+      {opens && !direct ? <ItemSheet item={item} sheet={sheet} near={near} icon={picture} {...props}>{doc && props.propertyId ? <DocumentDetail propertyId={props.propertyId} doc={doc} onRead={readFile ? id => sheet.close(() => readFile(id)) : undefined} /> : null}</ItemSheet> : null}
     </View>
   );
 }
@@ -833,17 +836,28 @@ function RefineFailed() {
 
 /** A list with this many rows here can be searched. */
 const FIND_FROM = 10;
+/** A document is looked for by name however few there are. */
+const FIND_DOCUMENTS_FROM = 2;
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** "carrier_59mn7.pdf" is found as typed and as words. */
 const fileText = (name: string) => `${name} ${name.replace(/[_.-]+/g, ' ')}`;
 
-function GenericGroupedList({ block, said, summaryActions, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[]; summaryActions?: string[] } & BlockProps) {
+/** A document list in the app's words, with its rows otherwise as they came. */
+const documentBlock = (block: Block<'GROUPED_LIST'>): Block<'GROUPED_LIST'> => ({
+  ...block, title: block.title === 'Documents by type' ? 'Your documents' : block.title, description: /^Documents recorded for this property/.test(block.description ?? '') ? undefined : block.description,
+  filters: block.filters?.map(f => ({ ...f, label: documentFilterWords(f.label) })),
+  sections: block.sections.map(s => ({ ...s, items: s.items.map(item => ({ ...item, status: null, meta: [...new Set([...item.meta, item.status === 'NEEDS_REVIEW' ? 'needs review' : ''])].flatMap(m => (m && documentWords(m)) || []) })) })),
+});
+
+function GenericGroupedList({ block: given, said, summaryActions, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[]; summaryActions?: string[] } & BlockProps) {
   const [strip, show] = useActiveInView();
   const groupStrip = useChosenInView();
   const theme = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const documents = DOCUMENT_LIST_BLOCK_IDS.has(block.id) && Boolean(props.propertyId);
+  const fileList = DOCUMENT_LIST_BLOCK_IDS.has(given.id);
+  const block = fileList ? documentBlock(given) : given;
+  const documents = fileList && Boolean(props.propertyId);
   const { fontScale } = useWindowDimensions();
   const rooms = block.presentation?.pattern === 'ROOM_MAP';
   // The next page of one section repeats the others, which are in the answer above it.
@@ -876,12 +890,14 @@ function GenericGroupedList({ block, said, summaryActions, ...props }: { block: 
   const [group, setGroup] = useState<string | null>(null);
   const visible = later.length ? later : groups.some(s => s.id === group) ? groups.filter(s => s.id === group) : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
   const held = visible.reduce((n, s) => n + s.items.length, 0);
-  const findable = !rooms && !later.length && held >= FIND_FROM;
+  const findable = !rooms && !later.length && held >= (fileList ? FIND_DOCUMENTS_FROM : FIND_FROM);
   const [query, setQuery] = useState('');
   const term = query.replace(/["“”]/g, '').trim().slice(0, 80);
   const words = findable ? plain(term).split(/\s+/).filter(Boolean) : [];
   const finding = words.length > 0;
-  const matches = (item: GroupedListItem) => { const text = plain([displayTitle(item.title), item.description, ...item.meta, item.fileName && fileText(item.fileName)].filter(Boolean).join(' ')); return words.every(w => text.includes(w)); };
+  // A document is also found by what it is ("receipt"), which its heading says.
+  const kindOf = new Map(fileList ? block.sections.flatMap(s => s.items.map(item => [item.id, s.title] as const)) : []);
+  const matches = (item: GroupedListItem) => { const text = plain([displayTitle(item.title), kindOf.get(item.id), item.description, ...item.meta, item.fileName && fileText(item.fileName)].filter(Boolean).join(' ')); return words.every(w => text.includes(w)); };
   // Found by the file's own name, which the row does not otherwise show: say so, or it looks like a wrong result.
   const found = (item: GroupedListItem) => {
     if (!finding || !item.fileName) return item;
@@ -898,7 +914,7 @@ function GenericGroupedList({ block, said, summaryActions, ...props }: { block: 
       {narrow.length ? (
         <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
           {menus.map(menu => <FilterMenu key={menu[0].id} options={menu} on={o => chosen(o, block.filters ?? [], props.refining)} ask={refine} off={off} />)}
-          {chips.map(filter => {
+          {chips.filter(f => f !== clear).map(filter => {
             const here = instant && isInstant(filter.id) ? filter.id : null;
             const active = here && !props.refining ? here === view : chosen(filter, block.filters ?? [], props.refining);
             const still = active || (!here && off);
@@ -941,11 +957,11 @@ function GenericGroupedList({ block, said, summaryActions, ...props }: { block: 
       </View>
       {findable ? (
         <View style={styles.find}>
-          <TextInput accessibilityLabel={`Search ${block.title}`} value={query} onChangeText={setQuery} placeholder="Search this list" placeholderTextColor={theme.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
+          <TextInput accessibilityLabel={`Search ${block.title}`} value={query} onChangeText={setQuery} placeholder={fileList ? 'Search by name, type or file name' : 'Search this list'} placeholderTextColor={theme.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
             style={[styles.findInput, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
           {finding ? (
             <Text accessibilityLiveRegion="polite" style={[styles.small, styles.inset, { color: theme.muted }]}>
-              {total ? `${total} found` : `Nothing here matches “${term}”`}{unseen ? `. ${unseen} more ${unseen === 1 ? 'is' : 'are'} not in this list yet, so ${unseen === 1 ? 'it wasn’t' : 'they weren’t'} searched.` : '.'}
+              {total ? `${total} found` : `Nothing here matches “${term}”`}{fileList && !total ? '. Names and types are searched, not the words inside a file' : ''}{unseen ? `. ${unseen} more ${unseen === 1 ? 'is' : 'are'} not in this list yet, so ${unseen === 1 ? 'it wasn’t' : 'they weren’t'} searched.` : '.'}
             </Text>
           ) : null}
           {finding && unseen && DOCUMENT_LIST_BLOCK_IDS.has(block.id) ? (

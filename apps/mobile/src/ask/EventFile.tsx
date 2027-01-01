@@ -62,7 +62,7 @@ export function EventFile({ propertyId, onUploaded, disabled, theme, label = 'Ad
         <View style={styles.row}>
           <Btn theme={theme} label="Take a photo" disabled={disabled} onPress={() => choose('camera')} />
           <Btn theme={theme} label="Choose a photo" disabled={disabled} onPress={() => choose('library')} />
-          <Btn theme={theme} label="Choose a PDF" disabled={disabled} onPress={() => choose('pdf')} />
+          <Btn theme={theme} label="Browse files" disabled={disabled} onPress={() => choose('file')} />
         </View>
       ) : null}
       {error ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{error.text}</Text> : null}

@@ -31,6 +31,8 @@ export interface PropertyDocument {
   description: string | null;
   /** Home Records only: the current file's own name (a legacy row's title already is its file name). */
   fileName?: string | null;
+  /** Home Records only: what the current file is. */
+  mimeType?: string | null;
   addedAt: Date;
   updatedAt: Date;
   /** The recorded verification status: the homeowner's own confirm or reject, on a Home Record and on a transitional legacy document alike. */
@@ -98,7 +100,7 @@ export async function listPropertyDocuments(input: {
     title: record.title, kind: record.recordType, kindLabel: propertyDocumentKindLabel(record.recordType),
     description: record.description ?? null, addedAt: record.createdAt, updatedAt: record.updatedAt,
     verification: record.verificationStatus, verifiedAt: record.verifiedAt ?? null, needsReview: record.needsReview, expiry: record.expiryStatus,
-    fileName: record.currentVersion?.originalFileName ?? null, expiresOn: record.effectiveTo ?? null,
+    fileName: record.currentVersion?.originalFileName ?? null, mimeType: record.currentVersion?.mimeType ?? null, expiresOn: record.effectiveTo ?? null,
     lifecycle: record.lifecycleStatus === 'ARCHIVED' ? 'ARCHIVED' : record.lifecycleStatus === 'TRASHED' ? 'TRASHED' : 'ACTIVE',
     ...(record.lifecycleStatus === 'TRASHED' ? { trashedAt: record.trashedAt ?? null, legalHold: Boolean(record.legalHoldReason) } : {}),
     sensitivity: record.sensitivity, visibility: record.visibility,

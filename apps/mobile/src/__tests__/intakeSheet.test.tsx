@@ -25,7 +25,7 @@ jest.mock('expo-image-picker', () => ({
 const mockApi = {
   intake: { config: jest.fn(), view: jest.fn(), revision: jest.fn(), upload: jest.fn(), step: jest.fn() },
   ask: { operation: jest.fn() },
-  homeRecords: { list: jest.fn() },
+  homeRecords: { list: jest.fn(), setDetails: jest.fn() },
 };
 jest.mock('../services', () => ({ api: mockApi }));
 
@@ -69,7 +69,7 @@ test('an inspection report says what it needs, and can be one already saved', as
   mockApi.homeRecords.list.mockResolvedValue([pdf('r1', 'Spring inspection'), pdf('r2', 'Kitchen photo', 'image/jpeg')]);
   await sheet({ presetKind: 'INSPECTION_REPORT' });
   expect(await screen.findByText('Add an inspection report')).toBeTruthy();
-  expect(screen.getByText(/It has to be a PDF/)).toBeTruthy();
+  expect(screen.getByText(/The PDF they sent works best/)).toBeTruthy();
   expect(mockApi.homeRecords.list).not.toHaveBeenCalled();
   await press('Choose one already saved');
   expect(screen.queryByText('Kitchen photo')).toBeNull();
@@ -81,7 +81,7 @@ test('an owner can keep a file to owners; anyone else is told everyone can open 
   await sheet();
   await fireEvent.press(await screen.findByRole('button', { name: /^Who can see this file/ }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Only owners/ }));
-  await press('Choose a PDF');
+  await press('Browse files');
   await waitFor(() => expect(mockApi.intake.upload).toHaveBeenCalled());
   expect(Object.fromEntries(mockApi.intake.upload.mock.calls[0][1]._parts).visibility).toBe('OWNER_ONLY');
 });
@@ -98,8 +98,11 @@ test('without that choice the sheet says who can open the file', async () => {
 
 test('a PDF is kept, read only after consent, reviewed, and added to the home', async () => {
   const { onAsk, onClose } = await sheet();
-  await press('Choose a PDF');
-  expect(await screen.findByText(/It has not been read yet/)).toBeTruthy();
+  await press('Browse files');
+  expect(await screen.findByText('Saved to your Home Records')).toBeTruthy();
+  expect(screen.getByText(/^PDF · .* · Everyone in the household$/)).toBeTruthy();
+  await press('Read it with Cozy');
+  expect(screen.getByText(/It has not been read yet/)).toBeTruthy();
   const file = Object.fromEntries(mockApi.intake.upload.mock.calls[0][1]._parts);
   expect([file.sensitivity, file.visibility]).toEqual(['STANDARD', 'HOUSEHOLD']);
 
@@ -149,7 +152,7 @@ test('a lost response offers Check again, which looks up the same operation', as
   const { ApiError } = jest.requireActual('../api/errors');
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
   mockApi.intake.step.mockRejectedValue(new ApiError('Network', 'NETWORK'));
   mockApi.ask.operation.mockRejectedValueOnce(new ApiError('offline', 'NETWORK'));
   await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
@@ -166,7 +169,7 @@ test('a lost response offers Check again, which looks up the same operation', as
 test('a required detail the reader missed is typed in', async () => {
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: missingRequired });
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
   expect(screen.getByText(/Still needed before this can be added: Provider/)).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Provider'), ' Acme ');
   mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: reviewAccepted });
@@ -177,7 +180,7 @@ test('a required detail the reader missed is typed in', async () => {
 test('when Cozy is unsure, only the offered kinds are choices', async () => {
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: needsChoice });
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
   expect(screen.getByText('Cozy is not sure what this file is. Choose one.')).toBeTruthy();
   expect(screen.queryByRole('radio', { name: /Let Cozy decide/ })).toBeNull();
   expect(screen.getAllByRole('radio', { name: /Warranty|Receipt/ }).length).toBe(2);
@@ -186,12 +189,14 @@ test('when Cozy is unsure, only the offered kinds are choices', async () => {
 
 test('keep without reading sends nothing; remove puts the file in the trash', async () => {
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
+  expect(screen.getByText('Saved to your Home Records')).toBeTruthy();
+  await press('Read it with Cozy');
   await press('Keep without reading');
   expect(mockApi.intake.step).not.toHaveBeenCalled();
-  expect(screen.getByText(/Kept in your Home Records without being read/)).toBeTruthy();
+  expect(screen.getByText('Saved to your Home Records')).toBeTruthy();
   await press('Add another file');
-  await press('Choose a PDF');
+  await press('Browse files');
   mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: discarded });
   await press('Remove file');
   expect(stepCall(0)[2]).toEqual({ path: 'discard', method: 'POST' });
@@ -229,7 +234,7 @@ test('a stale screen is replaced by the fresh view with an explanation', async (
   const { ApiError } = jest.requireActual('../api/errors');
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
   mockApi.intake.step.mockRejectedValueOnce(new ApiError('stale', 409, 'ASK_MOBILE_CONFLICT'));
   mockApi.intake.view.mockResolvedValueOnce(completed);
   await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
@@ -258,7 +263,7 @@ test('a step with no record of it offers Try again, which sends the same request
   mockApi.intake.upload.mockResolvedValue({ status: 201, data: review });
   mockApi.intake.view.mockResolvedValue(review);
   await sheet({ accountId: 'u1' });
-  await press('Choose a PDF');
+  await press('Browse files');
   mockApi.intake.step.mockRejectedValueOnce(new ApiError('Network', 'NETWORK'));
   mockApi.ask.operation.mockRejectedValue(new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'));
   await fireEvent.press(screen.getAllByRole('button', { name: 'Accept' })[0]);
@@ -311,7 +316,7 @@ test('an upload or step whose recovery entry cannot be saved is not sent', async
 test('an earlier unsettled upload or step holds only what it was about', async () => {
   await sheet({ held: new Set(['upload']) });
   expect(await screen.findByText(/file you added earlier hasn’t been confirmed/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Browse files' })).toBeNull();
   await screen.unmount();
   mockApi.intake.view.mockResolvedValue(review);
   await sheet({ held: new Set(['step:r1']), resumeRecordId: 'r1' });
@@ -323,7 +328,8 @@ test('a failed read can be tried again as a new request, and keeping the file le
   const { ApiError } = jest.requireActual('../api/errors');
   mockApi.intake.view.mockResolvedValue(uploaded);
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
+  await press('Read it with Cozy');
   await fireEvent(screen.getByLabelText('I understand this file will be sent to an AI service to be read.'), 'valueChange', true);
   mockApi.intake.step.mockRejectedValue(new ApiError('raw', 503, 'AI_UPSTREAM_ERROR'));
   await press('Read this file');
@@ -333,7 +339,7 @@ test('a failed read can be tried again as a new request, and keeping the file le
   await waitFor(() => expect(mockApi.intake.step).toHaveBeenCalledTimes(2));
   expect(stepCall(1)[4].operationId).not.toBe(stepCall(0)[4].operationId);
   await press('Keep without reading');
-  expect(screen.getByText(/Kept in your Home Records without being read/)).toBeTruthy();
+  expect(screen.getByText('Saved to your Home Records')).toBeTruthy();
   expect(screen.queryByText(/Cozy can’t read files right now/)).toBeNull();
 });
 
@@ -341,7 +347,8 @@ test('keeping a file while a read is unsettled drops that read', async () => {
   const { ApiError } = jest.requireActual('../api/errors');
   mockApi.intake.view.mockResolvedValue(uploaded);
   await sheet();
-  await press('Choose a PDF');
+  await press('Browse files');
+  await press('Read it with Cozy');
   await fireEvent(screen.getByLabelText('I understand this file will be sent to an AI service to be read.'), 'valueChange', true);
   mockApi.intake.step.mockRejectedValue(new ApiError('Network', 'NETWORK'));
   mockApi.ask.operation.mockRejectedValue(new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'));
@@ -357,10 +364,66 @@ test('who can see the file stays as chosen for the next file', async () => {
   await sheet();
   await fireEvent.press(await screen.findByRole('button', { name: /^Who can see this file/ }));
   await fireEvent.press(screen.getByRole('radio', { name: /^Only owners/ }));
-  await press('Choose a PDF');
-  await press('Keep without reading');
+  await press('Browse files');
   await press('Add another file');
-  await press('Choose a PDF');
+  await press('Browse files');
   await waitFor(() => expect(mockApi.intake.upload).toHaveBeenCalledTimes(2));
   expect(Object.fromEntries(mockApi.intake.upload.mock.calls[1][1]._parts).visibility).toBe('OWNER_ONLY');
+});
+
+test('a saved file is named and typed on the way out; a failure keeps what was typed', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  const { onClose } = await sheet();
+  await press('Browse files');
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Dishwasher warranty');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Warranty' }));
+  mockApi.homeRecords.setDetails.mockRejectedValueOnce(new ApiError('raw', 503, 'X')).mockResolvedValueOnce({});
+  await press('Done');
+  expect(screen.getByText(/could not be saved/)).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Name').props.value).toBe('Dishwasher warranty');
+  await press('Done');
+  expect(mockApi.homeRecords.setDetails).toHaveBeenLastCalledWith('p1', uploaded.recordId, { title: 'Dishwasher warranty', recordType: 'WARRANTY' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('nothing changed, nothing sent', async () => {
+  const { onClose } = await sheet();
+  await press('Browse files');
+  await press('Done');
+  expect(mockApi.homeRecords.setDetails).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalled();
+});
+
+const twoPdfs = () => jest.requireMock('expo-document-picker').getDocumentAsync.mockResolvedValueOnce({ canceled: false, assets: ['a', 'b'].map(n => ({ uri: `file:///${n}.pdf`, mimeType: 'application/pdf', name: `${n}.pdf`, size: 2000 })) });
+
+test('several files are saved one by one; the one that failed can be sent again', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  await sheet();
+  twoPdfs();
+  mockApi.intake.upload.mockReset().mockResolvedValueOnce({ status: 201, data: { ...uploaded, title: 'First' } })
+    .mockRejectedValueOnce(new ApiError('Too many uploads.', 429, 'RATE_LIMITED')).mockResolvedValueOnce({ status: 201, data: { ...uploaded, recordId: 'r2', title: 'Second' } });
+  await press('Browse files');
+  expect(await screen.findByText('1 of 2 documents saved')).toBeTruthy();
+  expect(screen.getByText('b.pdf')).toBeTruthy();
+  await press('Try it again');
+  expect(await screen.findByText('2 documents saved to your Home Records')).toBeTruthy();
+  expect(mockApi.intake.upload).toHaveBeenCalledTimes(3);
+  // Trying again is a new request, not the refused one once more.
+  const ids = mockApi.intake.upload.mock.calls.map(c => JSON.parse(Object.fromEntries(c[1]._parts).mobileRecovery).operationId);
+  expect(new Set(ids).size).toBe(3);
+});
+
+test('a lost answer stops the rest until it is checked, then they go on', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  await sheet();
+  twoPdfs();
+  mockApi.intake.upload.mockReset().mockRejectedValueOnce(new ApiError('Network', 'NETWORK')).mockResolvedValue({ status: 201, data: uploaded });
+  mockApi.ask.operation.mockRejectedValue(new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'));
+  await press('Browse files');
+  await screen.findByRole('button', { name: 'Check again' });
+  expect(mockApi.intake.upload).toHaveBeenCalledTimes(1);
+  await press('Try again');
+  expect(await screen.findByText('2 documents saved to your Home Records')).toBeTruthy();
+  expect(mockApi.intake.upload).toHaveBeenCalledTimes(3);
 });

@@ -85,7 +85,7 @@ test('a status chip keeps the result identity, bumps the revision, re-queries ev
   assert.equal(result.parameters.viewState.revision, 2);
   assert.equal(result.parameters.viewState.statusFilter, 'UNVERIFIED');
   assert.deepEqual(ids(result), ['inv-unverified']);
-  assert.match(summary(result).title, /1 document matches this request/);
+  assert.match(summary(result).title, /1 of 4 documents matches this request/);
   assert.deepEqual(active(result), ['status-unverified', 'type-all']);
   assert.ok(list(result).filters.some((filter) => filter.id === 'clear-all'));
 });

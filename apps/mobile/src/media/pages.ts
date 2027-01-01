@@ -51,9 +51,15 @@ async function encode(uri: string, maxSide: number, quality: number, deps: PageD
   throw new Error('No usable encoding');
 }
 
-/** One photo stays a photo; several become one PDF, in order. The pages' own files are left for the caller to remove. */
-export async function fileOfPages(pages: Shot[], name: string | null, deps: PageDeps, today: Date): Promise<PickedFile> {
-  if (pages.length === 1) return { uri: pages[0].uri, mimeType: 'image/jpeg', name, size: null };
+const dayOf = (today: Date) => [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+
+/** Each photo as a file of its own. One the camera took has no name, so it gets the day and its place. */
+export const filesOfPages = (pages: Array<Shot & { name: string | null }>, today: Date): PickedFile[] =>
+  pages.map((p, i) => ({ uri: p.uri, mimeType: 'image/jpeg', name: p.name ?? `Photo ${dayOf(today)} ${i + 1}.jpg`, size: null }));
+
+/** One photo stays a photo, unless it has to be a PDF; several become one PDF, in order. The pages' own files are left for the caller to remove. */
+export async function fileOfPages(pages: Shot[], name: string | null, deps: PageDeps, today: Date, asPdf = false): Promise<PickedFile> {
+  if (pages.length === 1 && !asPdf) return { uri: pages[0].uri, mimeType: 'image/jpeg', name, size: null };
   for (const [maxSide, quality] of ATTEMPTS) {
     let pdf: Uint8Array;
     try {
@@ -64,8 +70,7 @@ export async function fileOfPages(pages: Shot[], name: string | null, deps: Page
       throw new UploadRejected('We couldn’t put these pages together. Try again, or take one out.', 'UNREADABLE');
     }
     if (pdf.length > MAX_UPLOAD_BYTES) continue;
-    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-    const title = `Scan ${day}.pdf`;
+    const title = `Scan ${dayOf(today)}.pdf`;
     try {
       return { uri: await deps.keep(title, pdf), mimeType: 'application/pdf', name: title, size: pdf.length };
     } catch {

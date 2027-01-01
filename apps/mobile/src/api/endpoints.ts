@@ -113,6 +113,10 @@ export interface HomeRecordDetail {
   description: string | null;
   recordType: string;
   sensitivity: string;
+  /** HOUSEHOLD or OWNER_ONLY. */
+  visibility?: string;
+  allowedActions?: { verify?: boolean };
+  versions?: Array<{ extractedFacts?: unknown[] }>;
   effectiveFrom: string | null;
   effectiveTo: string | null;
   expiryStatus?: string | null;
@@ -301,6 +305,9 @@ export function createEndpoints(http: Http) {
       /** The household's saved files, newest first. */
       list: async (propertyId: string) =>
         (await get<{ records: HomeRecordDetail[] }>(`/api/properties/${enc(propertyId)}/records?lifecycleStatus=ACTIVE`)).records,
+      /** Its name and what it is. Both are absolute, so sending them again is safe. */
+      setDetails: (propertyId: string, recordId: string, details: { title?: string; recordType?: string }) =>
+        http.request(`/api/properties/${enc(propertyId)}/records/${enc(recordId)}/details`, { method: 'PATCH', body: details }),
       create: (propertyId: string, form: UploadForm) =>
         http.request<{ record: { id: string; title: string } }>(`/api/properties/${enc(propertyId)}/records`, { method: 'POST', form }),
     },

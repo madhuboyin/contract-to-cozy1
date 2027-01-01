@@ -90,7 +90,7 @@ test('a form uploads a PDF, selects it, and sends its record ID with the answer'
 
   await fireEvent.press(screen.getByRole('radio', { name: 'Contractor quote' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Upload document' }));
-  await fireEvent.press(screen.getByRole('radio', { name: 'Choose a PDF' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Browse files' }));
   expect(fieldsOf(mockApi.homeRecords.create.mock.calls[0][1]).recordType).toBe('QUOTE');
   // The new record shows as a selected choice; the old one (room for one) is not.
   expect(screen.getByRole('checkbox', { name: 'quote.pdf' }).props.accessibilityState.checked).toBe(true);
@@ -121,7 +121,7 @@ test('the form cannot be sent while a file is uploading', async () => {
   const onAct = await show();
   await fireEvent.press(screen.getByRole('radio', { name: 'Contractor quote' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Upload document' }));
-  await fireEvent.press(screen.getByRole('radio', { name: 'Choose a PDF' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Browse files' }));
   expect(screen.getAllByRole('button', { name: 'Uploading…' }).every(b => b.props.accessibilityState.disabled)).toBe(true);
   await act(async () => { finish({ status: 201, data: { record: { id: 'rec-new', title: 'quote.pdf' } } }); });
   expect(onAct).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ test('a refused upload is explained and nothing is selected', async () => {
   await show();
   await fireEvent.press(screen.getByRole('radio', { name: 'Contractor quote' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Upload document' }));
-  await fireEvent.press(screen.getByRole('radio', { name: 'Choose a PDF' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Browse files' }));
   expect(screen.getByText('This file was blocked because it may be harmful. It was not added.')).toBeTruthy();
   expect(screen.queryByText(/documents? selected/)).toBeNull();
 });

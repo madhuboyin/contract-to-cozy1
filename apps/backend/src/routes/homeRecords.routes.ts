@@ -101,6 +101,11 @@ const effectivePeriodSchema = z.object({
   'At least one effective-period field is required.',
 );
 
+const detailsSchema = z.object({
+  title: z.string().trim().min(1).max(240).optional(),
+  recordType: recordTypeSchema.optional(),
+}).strict().refine((value) => value.title !== undefined || value.recordType !== undefined, 'At least one detail is required.');
+
 const reviewCandidateSchema = z.object({
   action: z.enum(['CONFIRM', 'CORRECT', 'REJECT']),
   reviewedValue: z.string().trim().max(2000).optional(),
@@ -477,6 +482,23 @@ router.post(
         notes: input.notes ?? null,
       });
       return res.json({ success: true, data: { record: result } });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
+
+// Name and type only: who can see a record and when it applies go through the reviewed edit in Ask.
+router.patch(
+  '/properties/:propertyId/records/:recordId/details',
+  requireHouseholdRole('CONTRIBUTOR'),
+  async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      const input = parseOrThrow(detailsSchema, req.body ?? {});
+      await homeRecordsService.setDetails({
+        propertyId: req.params.propertyId, recordId: req.params.recordId, userId: req.user!.userId, role: req.householdRole!, ...input,
+      });
+      return res.json({ success: true });
     } catch (error) {
       return next(error);
     }

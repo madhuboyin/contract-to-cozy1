@@ -3,7 +3,9 @@ import { Pressable, Text, View } from 'react-native';
 
 const mockPick = jest.fn();
 const mockPickPhotos = jest.fn();
-jest.mock('../media/pick', () => ({ pick: (...a: unknown[]) => mockPick(...a), pickPhotos: (...a: unknown[]) => mockPickPhotos(...a) }));
+const mockPickFiles = jest.fn();
+jest.mock('../media/pick', () => ({ pick: (...a: unknown[]) => mockPick(...a), pickPhotos: (...a: unknown[]) => mockPickPhotos(...a), pickFiles: (...a: unknown[]) => mockPickFiles(...a),
+  isPhoto: (f: { mimeType: string | null }) => !!f.mimeType?.startsWith('image/') }));
 let mockN = 0;
 const mockMedia = { edit: jest.fn(), remove: jest.fn(async () => undefined), toJpeg: jest.fn(), bytesOf: jest.fn(), keep: jest.fn(), sizeOf: jest.fn() };
 jest.mock('../media/nativeMedia', () => ({ nativeMedia: mockMedia }));
@@ -15,14 +17,16 @@ const { useFilePick } = require('../media/PageReview');
 
 const onFile = jest.fn();
 const onProblem = jest.fn();
-function Host(props: { purpose: 'save' | 'share'; single?: boolean }) {
-  const files = useFilePick({ ...props, onFile, onProblem });
-  return <View>{(['camera', 'library', 'pdf'] as const).map(s => <Pressable key={s} accessibilityRole="button" accessibilityLabel={s} onPress={() => void files.choose(s)}><Text>{s}</Text></Pressable>)}{files.review}</View>;
+const onFiles = jest.fn();
+function Host(props: { purpose: 'save' | 'share'; single?: boolean; asPdf?: boolean; audience?: string; several?: boolean }) {
+  const files = useFilePick({ ...props, onFile, onProblem, onFiles: props.several ? onFiles : undefined });
+  return <View>{(['camera', 'library', 'file'] as const).map(s => <Pressable key={s} accessibilityRole="button" accessibilityLabel={s} onPress={() => void files.choose(s)}><Text>{s}</Text></Pressable>)}{files.review}</View>;
 }
 const button = (name: string) => screen.queryByRole('button', { name });
 const press = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })); };
 const photo = (uri: string) => ({ uri, mimeType: 'image/heic', name: null, size: 1 });
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 1, 144, 1, 44, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xd9]);
+const pdf = (uri: string) => ({ uri, mimeType: 'application/pdf', name: uri, size: 1 });
 const removed = () => (mockMedia.remove.mock.calls as unknown as string[][]).map(c => c[0]);
 
 beforeEach(() => {
@@ -30,6 +34,7 @@ beforeEach(() => {
   mockN = 0;
   mockPick.mockReset().mockImplementation(async () => ({ file: photo(`shot-${++mockN}`) }));
   mockPickPhotos.mockReset();
+  mockPickFiles.mockReset();
   let n = 0;
   mockMedia.edit.mockReset().mockImplementation(async (uri: string, how: object) => ({ uri: `${uri}>${Object.keys(how)[0] ?? 'copy'}${n++}`, width: 300, height: 400 }));
   mockMedia.toJpeg.mockResolvedValue('small'); mockMedia.bytesOf.mockResolvedValue(jpeg); mockMedia.keep.mockImplementation(async (name: string) => 'kept/' + name);
@@ -133,9 +138,10 @@ test('cropping works without dragging, and the frame is what is cut', async () =
 
 test('a PDF goes straight on; a refused camera or an unreadable photo says so', async () => {
   await render(<Host purpose="save" single />);
-  mockPick.mockResolvedValueOnce({ file: { uri: 'w.pdf' } });
-  await press('pdf');
-  expect(onFile).toHaveBeenCalledWith({ uri: 'w.pdf' });
+  mockPickFiles.mockResolvedValueOnce({ files: [pdf('w.pdf')] });
+  await press('file');
+  expect(mockPickFiles).toHaveBeenCalledWith(1);
+  expect(onFile).toHaveBeenCalledWith(pdf('w.pdf'));
   mockPick.mockResolvedValueOnce({ problem: 'No camera', settings: true });
   await press('camera');
   expect(onProblem).toHaveBeenLastCalledWith({ problem: 'No camera', settings: true }, 'camera');
@@ -149,4 +155,40 @@ test('going away in the middle leaves nothing behind', async () => {
   await screen.unmount();
   await act(async () => undefined);
   expect(removed()).toContain('shot-1>copy0');
+});
+
+test('photos from Files are checked like any other, and can be separate documents', async () => {
+  mockPickFiles.mockResolvedValue({ files: [photo('a'), photo('b')] });
+  await render(<Host purpose="save" several audience="Only owners" />);
+  await press('file');
+  await screen.findByText('Page 1 of 2');
+  expect(screen.getByText(/as one PDF\. Only owners can open them\./)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: /^2 documents/ }));
+  expect(screen.getByText('Photo 1 of 2')).toBeTruthy();
+  await press('Save 2 documents');
+  expect(onFile).not.toHaveBeenCalled();
+  const [saved] = onFiles.mock.calls[0];
+  expect(saved.map((f: { name: string }) => f.name)).toEqual([expect.stringMatching(/ 1\.jpg$/), expect.stringMatching(/ 2\.jpg$/)]);
+  for (const f of saved) expect(removed()).not.toContain(f.uri);
+});
+
+test('several PDFs go on together where they can, and never mixed with photos', async () => {
+  await render(<Host purpose="save" several />);
+  mockPickFiles.mockResolvedValueOnce({ files: [pdf('a'), pdf('b')] });
+  await press('file');
+  expect(onFiles).toHaveBeenCalledWith([pdf('a'), pdf('b')]);
+  mockPickFiles.mockResolvedValueOnce({ files: [pdf('a'), photo('b')] });
+  await press('file');
+  expect(onProblem).toHaveBeenLastCalledWith({ problem: expect.stringMatching(/one after the other/) }, 'file');
+  await screen.rerender(<Host purpose="save" />);
+  mockPickFiles.mockResolvedValueOnce({ files: [pdf('a'), pdf('b')] });
+  await press('file');
+  expect(onProblem).toHaveBeenLastCalledWith({ problem: expect.stringMatching(/one PDF at a time/) }, 'file');
+  expect(onFile).not.toHaveBeenCalled();
+});
+
+test('one photo of a report becomes a PDF', async () => {
+  await start({ purpose: 'save', asPdf: true });
+  await press('Save this photo');
+  await waitFor(() => expect(onFile).toHaveBeenCalledWith(expect.objectContaining({ mimeType: 'application/pdf' })));
 });

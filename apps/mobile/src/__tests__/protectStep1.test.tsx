@@ -31,7 +31,7 @@ test('a warranty’s Delete is last, after everything else that can be done with
   expect(['Edit warranty', 'Keep this one', 'Attach a document', 'Delete warranty'].map(n => order.indexOf(n))).toEqual([...['Edit warranty', 'Keep this one', 'Attach a document', 'Delete warranty'].map(n => order.indexOf(n))].sort((a, b) => a - b));
   expect(order).toContain('Attach a document');
   await fireEvent.press(screen.getByRole('button', { name: 'Attach a document' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Choose a PDF' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Browse files' }));
   await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: 'Attach this document to this warranty.',
     launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'CAPTURE_EVIDENCE_CONFIRM', entityType: 'WARRANTY', entityId: 'w1', documentId: 'doc-9' } }));
 });

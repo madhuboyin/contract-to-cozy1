@@ -5,7 +5,12 @@ import { z } from 'zod';
 
 export const INVENTORY_RECORD_LINK_OPERATION = 'INVENTORY_ITEM_RECORD_LINK' as const;
 export const INVENTORY_RECORD_LINK_CAPTURE_KEY = 'INVENTORY_RECORD_LINK_INPUTS';
-export const InventoryRecordLinkAnswerSchema = z.object({ itemId: z.string().min(1), recordId: z.string().min(1) }).strict();
+export const InventoryRecordLinkAnswerSchema = z.object({ itemId: z.string().min(1), recordId: z.string().min(1).optional() }).strict();
+/** From a document's own row: the record is that one, so only the item is asked for. */
+export const RECORD_LINK_LAUNCH_MESSAGE = 'Link this home record to an item in my home.';
+export const RECORD_LINK_ACTION_ID = 'home-record-link-item';
+export const recordLinkPurposeOf = (recordType: string): RecordLinkPurpose =>
+  (recordType === 'MANUAL' || recordType === 'WARRANTY' ? recordType : recordType === 'RECEIPT' || recordType === 'INVOICE' ? 'RECEIPT' : 'ATTACHMENT');
 export type InventoryRecordLinkAnswer = z.infer<typeof InventoryRecordLinkAnswerSchema>;
 
 export type RecordLinkPurpose = 'MANUAL' | 'WARRANTY' | 'RECEIPT' | 'ATTACHMENT';
@@ -16,6 +21,8 @@ export interface RecordLinkRequest {
   /** The words naming the item ("furnace", "basement furnace"), used only to narrow the item list. */
   itemWords: string[];
   purpose: RecordLinkPurpose;
+  /** Set when the person started from this record. */
+  recordId?: string;
 }
 
 const RECORD_WORD = "owner'?s manual|manuals?|guides?|warrant(?:y|ies)|receipts?|invoices?|records?|documents?|files?|pdfs?|photos?|pictures?|paperwork";

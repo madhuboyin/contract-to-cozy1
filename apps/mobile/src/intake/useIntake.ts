@@ -8,13 +8,16 @@ import { api } from '../services';
 import { haptics } from '../ui/haptics';
 import { NOT_SAVED, pendingOperations, STILL_OUTSTANDING } from '../state/pendingOperations';
 import {
-  bindIntakeOutcome, bindView, checkStep, checkUpload, resendStep, resendUpload, runIntakeStep, uploadIntake,
+  bindIntakeOutcome, bindView, checkStep, checkUpload, failureMessage, resendStep, resendUpload, runIntakeStep, uploadIntake,
   type IntakeOutcome, type StepInput, type UploadInput,
 } from './intakeFlow';
 
 export type IntakeBusy = 'UPLOADING' | 'READING' | 'SAVING' | null;
 export type IntakeKind = NonNullable<AskIntakeView['kind']>;
 type Pending = { type: 'upload'; input: UploadInput } | { type: 'step'; input: StepInput };
+
+/** Several files added together, each kept on its own. Their reading is left for later, one at a time. */
+export interface Batch { total: number; saved: Array<{ recordId: string; title: string }>; failed: Array<{ file: PickedFile; name: string; message: string }> }
 
 const PENDING_MESSAGE = 'We lost the connection before hearing back. Checking picks up the result and won’t do it twice.';
 const UNRESOLVED_MESSAGE = 'We couldn’t confirm whether that went through. Check again, or try again: trying again reuses the same request, so it can’t happen twice.';
@@ -43,6 +46,9 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
   // The revision of the view on screen, read with it. Every step names it; none is sent without one.
   const revision = useRef<string | null>(null);
   const inFlight = useRef(false);
+  const [batch, setBatch] = useState<Batch | null>(null);
+  // What is still to be sent, read by the loop that sends it; `batch` is what is shown.
+  const queue = useRef<{ files: PickedFile[]; visibility: string } | null>(null);
   const generation = useRef(0);
   // A photo re-encoded for upload is kept until its upload is settled, so a resend sends the same bytes.
   const prepared = useRef<PreparedUpload | null>(null);
@@ -66,12 +72,17 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     const inTheAir = tracked.current !== null && flying.current === tracked.current;
     if (tracked.current && !inTheAir) pendingOperations.release(tracked.current);
     tracked.current = null;
+    // Files that were never sent go with the sheet; the one on its way still needs its own.
+    const unsent = (queue.current?.files ?? []).slice(inTheAir ? 1 : 0);
+    for (const file of unsent) void nativeMedia.remove(file.uri).catch(() => undefined);
+    queue.current = null;
+    setBatch(b => { for (const { file } of b?.failed ?? []) void nativeMedia.remove(file.uri).catch(() => undefined); return null; });
     setView(null); setBusy(null); setError(null); setNotice(null); setPending(null); setUnresolved(false);
     if (inTheAir) prepared.current = null; else void dropPrepared();
   }, [dropPrepared]);
 
   /** Persisted before the request goes out; only identifiers, scope and the reviewed revision. */
-  const track = useCallback(async (retry: Pending, started: number): Promise<boolean> => {
+  const track = useCallback(async (retry: Pending, started: number, keepFile = false): Promise<boolean> => {
     tracked.current = retry.input.operationId;
     flying.current = retry.input.operationId;
     const saved = !accountId || !propertyId ? 'failed' : await pendingOperations.save({
@@ -85,7 +96,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     // Nothing is sent without its recovery entry, or while an earlier one on the same thing is unsettled.
     if (tracked.current === retry.input.operationId) tracked.current = null;
     if (flying.current === retry.input.operationId) flying.current = null;
-    if (retry.type === 'upload' && retry.input.file.temporary) await nativeMedia.remove(retry.input.file.uri).catch(() => undefined);
+    if (!keepFile && retry.type === 'upload' && retry.input.file.temporary) await nativeMedia.remove(retry.input.file.uri).catch(() => undefined);
     if (started === generation.current) {
       if (retry.type === 'upload') prepared.current = null;
       setError(saved === 'outstanding' ? STILL_OUTSTANDING : NOT_SAVED);
@@ -121,6 +132,24 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
       if (tracked.current === retry.input.operationId) tracked.current = null;
     }
     if (started !== generation.current || !propertyId) return;
+    if (queue.current && retry.type === 'upload') {
+      // One of several: what happened to it is listed, and the next one goes.
+      if (!settled) {
+        setPending(retry);
+        if (raw.kind === 'unresolved') { setUnresolved(true); setError(UNRESOLVED_MESSAGE); haptics.failed(); } else setError(PENDING_MESSAGE);
+        return;
+      }
+      setPending(null); setUnresolved(false); setError(null);
+      queue.current = { ...queue.current, files: queue.current.files.slice(1) };
+      // The phone's own copy of a photo is gone once it was prepared, so what is sent again is the prepared one.
+      const { uri, mimeType, name, size } = retry.input.file;
+      const file = { uri, mimeType, name, size };
+      setBatch(b => b && (raw.kind === 'view' ? { ...b, saved: [...b.saved, { recordId: raw.view.recordId, title: raw.view.title }] }
+        : { ...b, failed: [...b.failed, { file, name, message: raw.kind === 'failed' ? raw.message : 'It could not be saved.' }] }));
+      prepared.current = null;
+      if (retry.input.file.temporary && raw.kind === 'view') await nativeMedia.remove(retry.input.file.uri).catch(() => undefined);
+      return;
+    }
     // The next step names the revision of what is shown, so read it with the view now.
     const outcome = await bindIntakeOutcome(api.intake, propertyId, raw);
     if (started !== generation.current) return;
@@ -179,6 +208,42 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     await apply(await uploadIntake(deps(), input).catch(unconfirmed), started, { type: 'upload', input });
   }), [propertyId, view, guarded, apply, track]);
 
+  /** Sends what is waiting, one after the other. Stops at one whose outcome isn't known: checking it goes on with the rest. */
+  const sendQueue = useCallback(async (started: number) => {
+    while (queue.current?.files.length && started === generation.current) {
+      const { files, visibility } = queue.current;
+      const drop = (message: string, gone: PickedFile[]) => {
+        queue.current = { visibility, files: files.slice(gone.length) };
+        setBatch(b => b && { ...b, failed: [...b.failed, ...gone.map(file => ({ file, name: file.name ?? 'Photo', message }))] });
+      };
+      let ready: PreparedUpload;
+      try {
+        ready = await prepareUpload(files[0], nativeMedia);
+      } catch (caught) {
+        if (started === generation.current) drop(caught instanceof UploadRejected ? caught.message : 'That file could not be added.', files.slice(0, 1));
+        continue;
+      }
+      if (started !== generation.current) { if (ready.temporary) await nativeMedia.remove(ready.uri).catch(() => undefined); return; }
+      prepared.current = ready;
+      const input: UploadInput = { propertyId: propertyId!, file: ready, sensitivity: 'STANDARD', visibility, operationId: randomUUID() };
+      if (!(await track({ type: 'upload', input }, started, true))) {
+        if (started === generation.current) { setError(null); drop(NOT_SAVED, [ready, ...files.slice(1)]); } else if (ready.temporary) await nativeMedia.remove(ready.uri).catch(() => undefined);
+        return;
+      }
+      const before = files.length;
+      await apply(await uploadIntake(deps(), input).catch(unconfirmed), started, { type: 'upload', input });
+      if (queue.current?.files.length === before) return;
+    }
+  }, [propertyId, apply, track]);
+
+  /** Several separate documents. The ones that fail are listed and can be sent again. */
+  const uploadAll = useCallback((files: PickedFile[], visibility: string) => guarded('UPLOADING', async started => {
+    if (!propertyId || view || !files.length) return;
+    queue.current = { files, visibility };
+    setBatch(b => ({ total: b?.total ?? files.length, saved: b?.saved ?? [], failed: [] }));
+    await sendQueue(started);
+  }), [propertyId, view, guarded, sendQueue]);
+
   const step = useCallback((kind: 'READING' | 'SAVING', intakeStep: IntakeStep, body: Record<string, unknown> = {}) => guarded(kind, async started => {
     if (!propertyId || !view || pending) return;
     const reviewed = revision.current;
@@ -214,8 +279,28 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
       flying.current = retry.input.operationId;
       const outcome = await (retry.type === 'upload' ? checkUpload(deps(), retry.input) : checkStep(deps(), retry.input)).catch(unconfirmed);
       await apply(outcome, started, retry);
+      if (retry.type === 'upload' && outcome.kind !== 'pending' && outcome.kind !== 'unresolved') await sendQueue(started);
     });
-  }, [pending, guarded, apply]);
+  }, [pending, guarded, apply, sendQueue]);
+
+  /** Its name and what it is. Sent as plain values that replace what is there, so there is nothing to recover. True once they are saved and shown. */
+  const describe = useCallback(async (details: { title?: string; recordType?: string }): Promise<boolean> => {
+    let done = false;
+    await guarded('SAVING', async started => {
+      if (!propertyId || !view || pending) return;
+      try {
+        await api.homeRecords.setDetails(propertyId, view.recordId, details);
+        // The name is part of what the next step checks, so what is shown is read again with it.
+        const bound = await bindView(api.intake, propertyId, view.recordId);
+        if (started !== generation.current) return;
+        showView(bound.view, bound.revision);
+        done = true;
+      } catch (error) {
+        if (started === generation.current) { setError(failureMessage(error, 'The name and type could not be saved. Try again.')); haptics.failed(); }
+      }
+    });
+    return done;
+  }, [propertyId, view, pending, guarded, showView]);
 
   /** The person chose to send it again after an unresolved outcome: the same operation ID, body, file and revision. */
   const tryAgain = useCallback(() => {
@@ -225,8 +310,9 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
       flying.current = retry.input.operationId;
       const outcome = await (retry.type === 'upload' ? resendUpload(deps(), retry.input) : resendStep(deps(), retry.input)).catch(unconfirmed);
       await apply(outcome, started, retry);
+      if (retry.type === 'upload' && outcome.kind !== 'pending' && outcome.kind !== 'unresolved') await sendQueue(started);
     });
-  }, [pending, unresolved, guarded, apply]);
+  }, [pending, unresolved, guarded, apply, sendQueue]);
 
   /** Open a kept file where it was left (a step recovered after the app was closed). True once it is on screen. */
   const resume = useCallback(async (recordId: string) => {
@@ -247,7 +333,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
 
   return {
     config, configFailed, view, busy, error, notice, pending: pending !== null, unresolved,
-    reloadConfig: loadConfig, reset, upload, setReadAside, checkAgain, tryAgain, resume,
+    reloadConfig: loadConfig, reset, upload, uploadAll, batch, describe, setReadAside, checkAgain, tryAgain, resume,
     read: (kind: IntakeKind | 'AUTO', acknowledgedProcessing: boolean, inspection?: { reportType: string; inspectionDate: string }) =>
       step('READING', { path: 'analyze', method: 'POST' }, { kind, acknowledgedProcessing, ...(inspection ? { inspection } : {}) }),
     review: (candidateId: string, action: 'CONFIRM' | 'CORRECT' | 'REJECT', value?: string) =>

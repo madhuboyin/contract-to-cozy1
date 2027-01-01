@@ -10,33 +10,40 @@ import { Icon, type IconName } from '../ui/Icon';
 import { useInsets } from '../ui/insets';
 import { HEADING, TOUCH, useTheme } from '../ui/theme';
 import { nativeMedia } from './nativeMedia';
-import { dragged, fileOfPages, MAX_PAGES, WHOLE, type Frame, type Shot } from './pages';
-import { pick, pickPhotos, type Picked, type PickSource } from './pick';
+import { dragged, fileOfPages, filesOfPages, MAX_PAGES, WHOLE, type Frame, type Shot } from './pages';
+import { isPhoto, pick, pickFiles, pickPhotos, type Picked, type PickSource } from './pick';
 import { UploadRejected, type PickedFile } from './prepareUpload';
 
-type PhotoSource = Exclude<PickSource, 'pdf'>;
-interface Page extends Shot { id: number; name: string | null; source: PhotoSource; /** The page before its last turn or crop, and so on back to the photo. */ before?: Page }
+interface Page extends Shot { id: number; name: string | null; source: PickSource; /** The page before its last turn or crop, and so on back to the photo. */ before?: Page }
 
 /** iOS drops a screen that is presented while the camera or photo picker is still leaving. */
 const PICKER_REST_MS = 450;
 const rest = () => new Promise<void>(resolve => { setTimeout(resolve, PICKER_REST_MS); });
 const UNREADABLE = 'That photo couldn’t be opened. Try another one.';
+const TOO_MANY = (limit: number) => `Only the first ${limit} were added.`;
 const NOT_CHANGED = 'That didn’t work, so the photo is as it was. Try again.';
 
 /**
  * Chooses a file to save or share. A PDF goes straight on. Photos are shown first, to turn, crop, retake or add pages to,
  * and nothing leaves the phone until the person says so. Render `review` where the file is chosen.
  */
-export function useFilePick({ purpose, single, onFile, onProblem }: {
+export function useFilePick({ purpose, single, asPdf, audience, onFile, onFiles, onProblem }: {
   purpose: keyof typeof MAX_PAGES;
   /** Only one photo makes sense here. */
   single?: boolean;
+  /** This can only be a PDF, so even one photo becomes one. */
+  asPdf?: boolean;
+  /** Who will be able to open it, said beside the button that saves it. */
+  audience?: string;
+  /** Photos may also be separate documents, and several PDFs may be chosen at once. */
+  onFiles?(files: PickedFile[]): void;
   onFile(file: PickedFile): void; onProblem(problem: Picked, source: PickSource): void;
 }) {
   const limit = single ? 1 : MAX_PAGES[purpose];
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState<Page[]>([]);
   const [at, setAt] = useState(0);
+  const [apart, setApart] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<Picked | null>(null);
   const running = useRef(false);
@@ -45,8 +52,8 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
   const copies = useRef(new Set<string>());
   const gone = useRef(false);
 
-  const clear = (except?: string) => {
-    for (const uri of copies.current) if (uri !== except) void nativeMedia.remove(uri).catch(() => undefined);
+  const clear = (except: string[] = []) => {
+    for (const uri of copies.current) if (!except.includes(uri)) void nativeMedia.remove(uri).catch(() => undefined);
     copies.current.clear();
   };
   useEffect(() => { gone.current = false; return () => { gone.current = true; clear(); }; }, []);
@@ -57,16 +64,23 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
     running.current = true;
     try { await work(); } finally { running.current = false; if (!gone.current) setBusy(null); }
   };
-  const ask = async (source: PhotoSource, room: number): Promise<{ files: PickedFile[]; problem?: Picked }> => {
+  const ask = async (source: PickSource, room: number): Promise<{ files: PickedFile[]; problem?: Picked }> => {
     if (source === 'library') {
       const { files, problem: failed } = await pickPhotos(room);
       return { files, problem: failed ? { problem: failed } : undefined };
+    }
+    if (source === 'file') {
+      const { files, left, problem: failed } = await pickFiles(room);
+      const photos = files.filter(isPhoto);
+      for (const file of files) if (!photos.includes(file)) void nativeMedia.remove(file.uri).catch(() => undefined);
+      const said = failed ?? (photos.length < files.length ? 'Only photos can be added as pages.' : left ? TOO_MANY(limit) : null);
+      return { files: photos, problem: said ? { problem: said } : undefined };
     }
     const picked = await pick(source);
     return { files: picked.file ? [picked.file] : [], problem: picked.problem ? picked : undefined };
   };
   /** The photos as upright copies that can be shown and edited; one that can't be read is left out. */
-  const copy = async (files: PickedFile[], source: PhotoSource) => {
+  const copy = async (files: PickedFile[], source: PickSource) => {
     const made: Page[] = [];
     for (const file of files) {
       try {
@@ -80,20 +94,31 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
     if (gone.current) clear();
     return made;
   };
-  const finish = (except?: string) => { clear(except); setOpen(false); setPages([]); setAt(0); setProblem(null); };
+  const finish = (except?: string[]) => { clear(except); setOpen(false); setPages([]); setAt(0); setApart(false); setProblem(null); };
 
   const choose = (source: PickSource) => once(async () => {
-    if (source === 'pdf') {
-      const picked = await pick('pdf');
+    let picked: { files: PickedFile[]; problem?: Picked };
+    let note: string | null = null;
+    if (source === 'file') {
+      const { files, left, problem: failed } = await pickFiles(limit);
       if (gone.current) return;
-      if (picked.file) onFile(picked.file); else if (picked.problem) onProblem(picked, source);
-      return;
-    }
-    const picked = await ask(source, limit);
+      if (failed) return onProblem({ problem: failed }, source);
+      if (left) note = TOO_MANY(limit);
+      const pdfs = files.filter(f => !isPhoto(f));
+      // A PDF is already what it will be: nothing to turn, crop or put together.
+      if (pdfs.length) {
+        if (pdfs.length < files.length) return onProblem({ problem: 'Choose the PDFs and the photos one after the other.' }, source);
+        if (pdfs.length > 1 && !onFiles) return onProblem({ problem: 'Choose one PDF at a time here.' }, source);
+        if (note) onProblem({ problem: note }, source);
+        if (pdfs.length > 1) onFiles!(pdfs); else onFile(pdfs[0]);
+        return;
+      }
+      picked = { files };
+    } else picked = await ask(source, limit);
     if (gone.current) return;
     if (picked.problem) return onProblem(picked.problem, source);
     if (!picked.files.length) return;
-    setPages([]); setAt(0); setProblem(null);
+    setPages([]); setAt(0); setApart(false); setProblem(note ? { problem: note } : null);
     const [made] = await Promise.all([copy(picked.files, source), rest()]);
     if (gone.current) return;
     if (!made.length) return onProblem({ problem: UNREADABLE }, source);
@@ -151,11 +176,17 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
   };
   const use = () => once(async () => {
     setProblem(null);
-    setBusy(pages.length > 1 ? 'Putting the pages together…' : 'One moment…');
+    setBusy(pages.length > 1 && !apart ? 'Putting the pages together…' : 'One moment…');
     try {
-      const file = await fileOfPages(pages, pages[0].name, nativeMedia, new Date());
+      if (apart && onFiles && pages.length > 1) {
+        const files = filesOfPages(pages, new Date());
+        finish(files.map(f => f.uri));
+        onFiles(files);
+        return;
+      }
+      const file = await fileOfPages(pages, pages[0].name, nativeMedia, new Date(), asPdf);
       if (gone.current) { void nativeMedia.remove(file.uri).catch(() => undefined); return; }
-      finish(file.uri);
+      finish([file.uri]);
       onFile(file);
     } catch (error) {
       if (!gone.current) setProblem({ problem: error instanceof UploadRejected ? error.message : 'That didn’t work. Try again.' });
@@ -163,7 +194,7 @@ export function useFilePick({ purpose, single, onFile, onProblem }: {
   });
 
   const review = open && page ? (
-    <PageReview {...{ pages, at, busy, problem, limit, purpose, onSelect: setAt }}
+    <PageReview {...{ pages, at, busy, problem, limit, purpose, asPdf, audience, apart, onSelect: setAt }} onApart={onFiles ? setApart : undefined}
       onAdd={() => void add()} onRetake={() => void retake()} onTurn={() => void change({ turn: true })} onCrop={frame => void change({ crop: frame })}
       onUndo={undo} onRemove={remove} onUse={() => void use()} onClose={() => { if (!running.current) finish(); }} />
   ) : null;
@@ -181,8 +212,9 @@ function Tool({ icon, label, name, onPress, disabled }: { icon: IconName; label:
   );
 }
 
-function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd, onRetake, onTurn, onCrop, onUndo, onRemove, onUse, onClose }: {
+function PageReview({ pages, at, busy, problem, limit, purpose, asPdf, audience, apart, onApart, onSelect, onAdd, onRetake, onTurn, onCrop, onUndo, onRemove, onUse, onClose }: {
   pages: Page[]; at: number; busy: string | null; problem: Picked | null; limit: number; purpose: keyof typeof MAX_PAGES;
+  asPdf?: boolean; audience?: string; /** Each photo is a document of its own. */ apart: boolean; onApart?(apart: boolean): void;
   onSelect(index: number): void; onAdd(): void; onRetake(): void; onTurn(): void; onCrop(frame: Frame): void; onUndo(): void; onRemove(): void; onUse(): void; onClose(): void;
 }) {
   const theme = useTheme();
@@ -196,10 +228,12 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
   const locked = !!busy;
   // Work worth asking about: more than one page, or a photo that was turned or cropped.
   const leave = () => { if (cropping) setCropping(false); else if (several || page.before) setLeaving(true); else onClose(); };
-  const place = several ? ` page ${at + 1}` : '';
+  const split = several && apart;
+  const thing = split ? 'photo' : 'page';
+  const place = several ? ` ${thing} ${at + 1}` : '';
   const fit = stage ? Math.min((stage.width - EDGE * 2) / page.width, (stage.height - EDGE * 2) / page.height) : 0;
   const shown = { width: page.width * fit, height: page.height * fit };
-  const title = cropping ? 'Crop' : several ? `Page ${at + 1} of ${pages.length}` : 'Check your photo';
+  const title = cropping ? 'Crop' : several ? `${split ? 'Photo' : 'Page'} ${at + 1} of ${pages.length}` : 'Check your photo';
 
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={leave}>
@@ -250,7 +284,7 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
               {limit > 1 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
                   {several ? pages.map((p, i) => (
-                    <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Show page ${i + 1}`} accessibilityState={{ selected: i === at }} onPress={() => onSelect(i)}
+                    <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Show ${thing} ${i + 1}`} accessibilityState={{ selected: i === at }} onPress={() => onSelect(i)}
                       style={[styles.thumb, { borderColor: i === at ? theme.brand : 'transparent', backgroundColor: theme.subtle }]}>
                       <Image source={{ uri: p.uri }} resizeMethod="resize" resizeMode="cover" style={styles.fill} />
                     </Pressable>
@@ -264,11 +298,22 @@ function PageReview({ pages, at, busy, problem, limit, purpose, onSelect, onAdd,
                   ) : null}
                 </ScrollView>
               ) : null}
+              {several && onApart ? (
+                <View accessibilityRole="radiogroup" accessibilityLabel="How to save these photos" style={styles.ways}>
+                  {([[false, 'One document', 'Pages of the same thing'], [true, `${pages.length} documents`, 'Receipts or different items']] as const).map(([way, name, hint]) => (
+                    <Pressable key={name} accessibilityRole="radio" accessibilityLabel={`${name}. ${hint}`} accessibilityState={{ selected: apart === way, disabled: locked }} disabled={locked}
+                      onPress={() => { haptics.choose(); onApart(way); }} style={[styles.way, { borderColor: apart === way ? theme.brand : theme.border, backgroundColor: theme.surface }]}>
+                      <Text style={[styles.toolText, { color: theme.text }]}>{name}</Text>
+                      <Text style={[styles.small, { color: theme.muted }]}>{hint}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               {limit > 1 && pages.length >= limit ? <Text style={[styles.small, styles.middle, { color: theme.muted }]}>That’s {limit} pages, the most {purpose === 'save' ? 'one document can have' : 'Cozy can read in one file here'}.</Text> : null}
               <Btn theme={theme} wide kind="primary" disabled={locked} onPress={onUse}
-                label={purpose === 'save' ? (several ? `Save ${pages.length} pages` : 'Save this photo') : several ? `Use these ${pages.length} pages` : 'Use this photo'} />
+                label={purpose === 'save' ? (several ? `Save ${pages.length} ${split ? 'documents' : 'pages'}` : 'Save this photo') : several ? `Use these ${pages.length} pages` : 'Use this photo'} />
               <Text style={[styles.small, styles.middle, { color: theme.muted }]}>
-                {purpose === 'save' ? (several ? 'They’ll be kept in your Home Records as one PDF.' : 'It’ll be kept in your Home Records.') : purpose === 'read' ? 'It’ll be read for this form, not kept.' : several ? 'They’ll be used in this conversation as one PDF.' : 'It’ll be used in this conversation.'}
+                {purpose === 'save' ? `${split ? 'Each photo will be kept in your Home Records on its own.' : several ? 'They’ll be kept in your Home Records as one PDF.' : asPdf ? 'It’ll be kept in your Home Records as a PDF.' : 'It’ll be kept in your Home Records.'}${audience ? ` ${audience} can open ${several ? 'them' : 'it'}.` : ''}` : purpose === 'read' ? 'It’ll be read for this form, not kept.' : several ? 'They’ll be used in this conversation as one PDF.' : 'It’ll be used in this conversation.'}
               </Text>
             </>
           )}
@@ -331,6 +376,8 @@ function Cropper({ width, height, frame, onFrame }: { width: number; height: num
 }
 
 const styles = StyleSheet.create({
+  ways: { flexDirection: 'row', gap: 10 },
+  way: { flex: 1, borderWidth: 1.5, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   title: { ...HEADING, flex: 1, fontSize: 22, lineHeight: 30 },

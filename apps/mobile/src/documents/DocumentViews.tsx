@@ -36,7 +36,7 @@ function Fact({ label, value, theme }: { label: string; value: string; theme: Th
  * The read-only detail of one document, for its row's sheet, read fresh through its canonical route (web PropertyRecordAskDetail /
  * DocumentDetail), with "Open the file", shown in the app when it can be; versions and review stay with Home Records.
  */
-export function DocumentDetail({ propertyId, doc }: { propertyId: string; doc: DocumentRef }) {
+export function DocumentDetail({ propertyId, doc, onRead }: { propertyId: string; doc: DocumentRef; /** Opens it to be read, or to check what was read. */ onRead?(recordId: string): void }) {
   const theme = useTheme();
   const [outcome, setOutcome] = useState<DetailOutcome | null>(null);
   const [opening, setOpening] = useState(false);
@@ -74,6 +74,9 @@ export function DocumentDetail({ propertyId, doc }: { propertyId: string; doc: D
 
   const detail = outcome?.kind === 'loaded' ? outcome.detail : null;
   const file = detail ? fileOf(detail) : null;
+  const record = detail?.kind === 'record' ? detail.record : null;
+  // Reading is offered once: what was read before is checked, not read again.
+  const canRead = onRead && record?.allowedActions?.verify && file && 'url' in file && record.versions && (record.needsReview || !record.versions.some(v => v.extractedFacts?.length));
   return (
     <View style={styles.detail} accessibilityLiveRegion="polite">
       {!outcome ? <Skeleton label="Loading the current record"><Bone width="58%" /><Bone width="82%" /><Bone width="46%" /></Skeleton> : null}
@@ -88,8 +91,9 @@ export function DocumentDetail({ propertyId, doc }: { propertyId: string; doc: D
         <>
           {detail.record.description ? <Text style={[styles.small, { color: theme.text }]}>{detail.record.description}</Text> : null}
           <View style={styles.facts}>
-            <Fact theme={theme} label="Type" value={fieldLabel(detail.record.recordType)} />
-            {detail.record.needsReview ? <Fact theme={theme} label="Review" value="Extracted details await review" /> : null}
+            <Fact theme={theme} label="Type" value={detail.record.recordType === 'OTHER' ? 'Not said yet' : fieldLabel(detail.record.recordType)} />
+            {detail.record.visibility === 'OWNER_ONLY' || detail.record.visibility === 'HOUSEHOLD' ? <Fact theme={theme} label="Who can see it" value={detail.record.visibility === 'OWNER_ONLY' ? 'Only owners' : 'Everyone in the household'} /> : null}
+            {detail.record.needsReview ? <Fact theme={theme} label="Review" value="Details are waiting for you to check" /> : null}
             {/* Only what the record says: a line that something was not recorded tells nobody anything. */}
             {detail.record.effectiveFrom ? <Fact theme={theme} label="In effect from" value={formatDay(detail.record.effectiveFrom)} /> : null}
             {detail.record.effectiveTo ? <Fact theme={theme} label={detail.record.expiryStatus === 'EXPIRED' ? 'Expired' : 'Expires'} value={formatDay(detail.record.effectiveTo)} /> : null}
@@ -123,6 +127,7 @@ export function DocumentDetail({ propertyId, doc }: { propertyId: string; doc: D
         <Btn theme={theme} primary label={opening ? 'Opening…' : opensInApp(detail) ? 'Open the file' : 'Open outside the app'} disabled={opening} hint={opensInApp(detail) ? 'Shows the document' : 'Leaves this app'} onPress={() => void open()} />
       ) : null}
       {problem ? <Text accessibilityRole="alert" style={[styles.small, { color: theme.critical }]}>{problem}</Text> : null}
+      {canRead ? <Btn theme={theme} label={record!.needsReview ? 'Check the details' : 'Read it with Cozy'} disabled={opening} onPress={() => onRead!(record!.id)} /> : null}
       {preview ? <FilePreview file={preview} onClose={closePreview} onOutside={() => { closePreview(); void open(true); }} /> : null}
     </View>
   );

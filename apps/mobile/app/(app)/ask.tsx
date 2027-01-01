@@ -14,7 +14,7 @@ import { UploadHomeContext } from '../../src/ask/UploadHome';
 import { ReadInPlaceContext } from '../../src/ask/journeys';
 import { useConversation } from '../../src/ask/useConversation';
 import { useAuth } from '../../src/auth/AuthProvider';
-import { ConsideredContext, IntakeContext, WalkContext } from '../../src/intake/IntakeContext';
+import { ConsideredContext, IntakeContext, ReadFileContext, WalkContext } from '../../src/intake/IntakeContext';
 import { IntakeSheet } from '../../src/intake/IntakeSheet';
 import { useLabelWalk, WalkSheet } from '../../src/intake/WalkSheet';
 import { ORIGINAL_QUESTION } from '../../src/intake/intakeFlow';
@@ -73,8 +73,8 @@ export default function Ask() {
   const [considered, setConsidered] = useState(false);
   const setup = useHomeSetup(homes.selected);
   const labels = useLabelWalk(homes.selected?.id ?? null, accountId);
-  // The kept file a recovery notice reopens, and the operation that notice is about.
-  const [resume, setResume] = useState<{ recordId: string; operationId: string } | null>(null);
+  // The kept file a recovery notice reopens, and the operation that notice is about; none when a document's own row opened it to be read.
+  const [resume, setResume] = useState<{ recordId: string; operationId: string | null } | null>(null);
 
   if (homes.status === 'loading') {
     return <View style={[styles.center, { backgroundColor: theme.background }]}><ActivityIndicator color={theme.brand} /></View>;
@@ -104,6 +104,7 @@ export default function Ask() {
           <QuickMarks.Provider value={quick.marks}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
           <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
+          <ReadFileContext.Provider value={recordId => { setResume({ recordId, operationId: null }); setIntake(null); }}>
           <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
           <ConsideredContext.Provider value={() => setConsidered(true)}>
           {porch ? (
@@ -124,6 +125,7 @@ export default function Ask() {
           />}
           </ConsideredContext.Provider>
           </WalkContext.Provider>
+          </ReadFileContext.Provider>
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
           </QuickMarks.Provider>
@@ -199,7 +201,8 @@ export default function Ask() {
         onClose={() => { setIntake(undefined); setResume(null); void labels.walk?.reopen(); }}
         accountId={accountId}
         resumeRecordId={resume?.recordId ?? null}
-        onResumed={() => { if (resume) void recovery.dismiss(resume.operationId); }}
+        toRead={resume?.operationId === null}
+        onResumed={() => { if (resume?.operationId) void recovery.dismiss(resume.operationId); }}
         held={recovery.held}
         onAsk={question => void send(question)}
       />

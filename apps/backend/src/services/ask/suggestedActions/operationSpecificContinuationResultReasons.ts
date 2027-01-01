@@ -9,6 +9,8 @@ import { OPERATION_SPECIFIC_CONTINUATION_RECIPES } from './operationSpecificCont
  * Dynamic families (for example `INSPECTION_FINDING_${kind}_COMPLETED`) must not be listed as if they were static.
  */
 export const GATEABLE_RESULT_REASONS: Readonly<Partial<Record<AskOperationId, readonly string[]>>> = Object.freeze({
+  // The empty answer of documentLookupResult, pinned in documentAdding.test.js.
+  DOCUMENT_LOOKUP: Object.freeze(['NO_DOCUMENTS_ON_FILE']),
   INCIDENT_CLAIM_STATUS: Object.freeze(['INCIDENT_CLAIM_NONE_RECORDED', 'INCIDENT_CLAIM_HISTORICAL', 'INCIDENT_CLAIM_FILTER_NO_MATCH']),
   HVAC_DECISION_START: Object.freeze([
     'HVAC_DECISION_ITEM_REQUIRED',

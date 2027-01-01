@@ -950,6 +950,52 @@ export class HomeRecordsService {
     return { id: input.recordId, verificationStatus: input.status, verifiedAt: input.status === 'VERIFIED' ? now : null };
   }
 
+  /**
+   * The name, type, period and audience of a record, as the household corrects them. The type is settled once details were read from the file: they were
+   * read, and may have been added to the home, as that type. Only an owner decides who can see a record.
+   */
+  async setDetails(input: {
+    propertyId: string;
+    recordId: string;
+    userId: string;
+    role: HouseholdRole;
+    title?: string;
+    recordType?: PropertyRecordType;
+    effectiveFrom?: Date | null;
+    effectiveTo?: Date | null;
+    visibility?: 'HOUSEHOLD' | 'OWNER_ONLY';
+  }) {
+    const scope = { id: input.recordId, propertyId: input.propertyId, lifecycleStatus: { not: 'TRASHED' as const }, ...visibleWhere(input.role) };
+    const current = await prisma.propertyRecord.findFirst({
+      where: scope,
+      select: { recordType: true, visibility: true, effectiveFrom: true, effectiveTo: true, versions: { where: { extractedFacts: { some: {} } }, select: { id: true }, take: 1 } },
+    });
+    if (!current) throw new APIError('Record not found.', 404, 'PROPERTY_RECORD_NOT_FOUND');
+    const from = input.effectiveFrom === undefined ? current.effectiveFrom : input.effectiveFrom;
+    const to = input.effectiveTo === undefined ? current.effectiveTo : input.effectiveTo;
+    if (from && to && to < from) throw new APIError('Choose an end date on or after the start.', 400, 'PROPERTY_RECORD_PERIOD_INVALID');
+    const retyped = input.recordType !== undefined && input.recordType !== current.recordType;
+    if (retyped && current.versions.length > 0) {
+      throw new APIError('Details were already read from this file, so its type can’t be changed.', 409, 'PROPERTY_RECORD_TYPE_SETTLED');
+    }
+    const shared = input.visibility !== undefined && input.visibility !== current.visibility;
+    if (shared && input.role !== 'OWNER') throw new APIError('Only an owner can change who sees a record.', 403, 'PROPERTY_RECORD_VISIBILITY_OWNER_ONLY');
+    const result = await prisma.propertyRecord.updateMany({
+      // Read a moment ago: a file whose details were read since keeps its type.
+      where: { ...scope, ...(retyped ? { versions: { none: { extractedFacts: { some: {} } } } } : {}) },
+      data: {
+        ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+        ...(retyped ? { recordType: input.recordType } : {}),
+        ...(input.effectiveFrom !== undefined ? { effectiveFrom: input.effectiveFrom } : {}),
+        ...(input.effectiveTo !== undefined ? { effectiveTo: input.effectiveTo } : {}),
+        ...(shared ? { visibility: input.visibility } : {}),
+      },
+    });
+    if (result.count !== 1) throw new APIError('This record changed while you were editing it. Try again.', 409, 'PROPERTY_RECORD_CHANGED');
+    auditLog('HOME_RECORD_DETAILS_SET', input.userId, { propertyId: input.propertyId, recordId: input.recordId, retyped, visibility: shared ? input.visibility : null });
+    await this.syncWorkItem(input.propertyId, input.recordId);
+  }
+
   async setEffectivePeriod(input: {
     propertyId: string;
     recordId: string;

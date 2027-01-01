@@ -12,7 +12,7 @@ import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
 import { homeRecordsService } from '../../homeRecords.service';
 import {
-  HOME_RECORD_ACTION_IDS, HOME_RECORD_CAPTURE_KEYS, HOME_RECORD_ENTITY_TYPE, HOME_RECORD_MESSAGES, LEGAL_HOLD_LABELS, TRASH_IMPACT_LABELS, VERIFICATION_LABELS, homeRecordKindFromMessage, parseHomeRecordAnswer,
+  HOME_RECORD_ACTION_IDS, HOME_RECORD_CAPTURE_KEYS, HOME_RECORD_ENTITY_TYPE, HOME_RECORD_MESSAGES, LEGAL_HOLD_LABELS, RECORD_TYPE_LABELS, RECORD_VISIBILITY_LABELS, TRASH_IMPACT_LABELS, VERIFICATION_LABELS, homeRecordKindFromMessage, parseHomeRecordAnswer,
   type HomeRecordFormKind, type HomeRecordKind,
 } from '../support/homeRecordStateCommand';
 
@@ -24,16 +24,35 @@ const unavailable = (reasonCode: string, title: string, body: string): AskOperat
 });
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : '');
 
-interface RecordView { id: string; title: string; lifecycleStatus: string; verificationStatus: string; verificationNotes: string | null; effectiveFrom: string | Date | null; effectiveTo: string | Date | null; updatedAt: string | Date; legalHoldReason?: string | null; retainUntil?: string | Date | null; links?: unknown[] }
+interface RecordView { id: string; title: string; lifecycleStatus: string; verificationStatus: string; verificationNotes: string | null; effectiveFrom: string | Date | null; effectiveTo: string | Date | null; updatedAt: string | Date; legalHoldReason?: string | null; retainUntil?: string | Date | null; links?: unknown[]; recordType?: string; visibility?: string; versions?: Array<{ extractedFacts?: unknown[] }> }
 async function load(propertyId: string, recordId: string, role: HouseholdRole): Promise<RecordView | null> {
   try { return await homeRecordsService.get(propertyId, recordId, role) as unknown as RecordView; } catch { return null; }
 }
 const version = (r: RecordView) => sha(`home-record:${r.id}:${r.lifecycleStatus}:${r.verificationStatus}:${iso(r.effectiveFrom)}:${iso(r.effectiveTo)}:${iso(r.updatedAt)}:${r.legalHoldReason ?? ''}:${iso(r.retainUntil)}:${r.links?.length ?? 0}`);
+const dateText = (value: unknown) => (value ? new Date(value as string).toISOString().slice(0, 10) : undefined);
+/** Once details were read from the file its type is settled (HomeRecordsService.setDetails); a type Cozy gives itself is not offered either. */
+const canRetype = (r: RecordView) => Boolean(r.recordType && r.recordType in RECORD_TYPE_LABELS) && !(r.versions ?? []).some((v) => (v.extractedFacts?.length ?? 0) > 0);
+const canReshare = (r: RecordView, role: HouseholdRole) => role === HouseholdRole.OWNER && Boolean(r.visibility && r.visibility in RECORD_VISIBILITY_LABELS);
 const day = (value: unknown) => (value ? humanDate(new Date(value as string)) ?? 'Not set' : 'Not set');
 
-function formCapture(kind: HomeRecordFormKind, contextVersion: string, record: RecordView, entered?: Record<string, unknown>): AskCaptureRequest {
+function formCapture(kind: HomeRecordFormKind, contextVersion: string, record: RecordView, role: HouseholdRole, entered?: Record<string, unknown>): AskCaptureRequest {
   const dateField = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } });
-  const spec = kind === 'TRASH'
+  const choices = (labels: Record<string, string>) => ({ type: 'SINGLE_SELECT' as const, options: Object.entries(labels).map(([value, label]) => ({ label, value })) });
+  const exact = (value: unknown) => (value ? { precision: 'EXACT_DATE', value: dateText(value) } : undefined);
+  const spec = kind === 'DETAILS'
+    ? { title: 'Edit this document', question: 'Change its name, or what it is.',
+      seed: {
+        title: record.title, ...(canRetype(record) ? { recordType: record.recordType } : {}),
+        ...(record.effectiveFrom ? { effectiveFrom: exact(record.effectiveFrom) } : {}), ...(record.effectiveTo ? { effectiveTo: exact(record.effectiveTo) } : {}),
+        ...(canReshare(record, role) ? { visibility: record.visibility } : {}),
+      },
+      fields: [
+        { key: 'title', label: 'Name', required: true, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 240 } },
+        ...(canRetype(record) ? [{ key: 'recordType', label: 'Type', required: true, inputSchema: choices(RECORD_TYPE_LABELS) }] : []),
+        dateField('effectiveFrom', 'Starts'), dateField('effectiveTo', 'Expires or ends'),
+        ...(canReshare(record, role) ? [{ key: 'visibility', label: 'Who can see it', required: true, inputSchema: choices(RECORD_VISIBILITY_LABELS) }] : []),
+      ] }
+    : kind === 'TRASH'
     ? { title: `${record.title} is used as evidence`, question: `It has ${record.links?.length ?? 0} link${record.links?.length === 1 ? '' : 's'} to other records. What should happen to them?`, seed: {},
       fields: [{ key: 'impact', label: 'Its links', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(TRASH_IMPACT_LABELS).map(([value, label]) => ({ label, value })) } }] }
     : kind === 'RETENTION'
@@ -44,9 +63,9 @@ function formCapture(kind: HomeRecordFormKind, contextVersion: string, record: R
         dateField('retainUntil', 'Keep until'),
       ] }
     : kind === 'VERIFICATION'
-    ? { title: `Have you verified ${record.title}?`, question: 'Choose where it stands.', seed: { status: record.verificationStatus },
+    ? { title: `Have you checked ${record.title}?`, question: 'This is your own note that the document is right. It is saved either way.', seed: { status: record.verificationStatus },
       fields: [
-        { key: 'status', label: 'Verification', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(VERIFICATION_LABELS).map(([value, label]) => ({ label, value })) } },
+        { key: 'status', label: 'Where it stands', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(VERIFICATION_LABELS).map(([value, label]) => ({ label, value })) } },
         { key: 'notes', label: 'Notes', required: false, inputSchema: { type: 'LONG_TEXT' as const, maxLength: 1000 } },
       ] }
     : { title: `When is ${record.title} in effect?`, question: 'Leave a date blank to keep it.', seed: {}, fields: [dateField('effectiveFrom', 'In effect from'), dateField('effectiveTo', 'In effect until')] };
@@ -119,7 +138,7 @@ export async function homeRecordStateResult(
       status: 'NEEDS_CONTEXT', reasonCode: `HOME_RECORD_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { homeRecordLaunch: { kind, entityId: record.id, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'home-record-input', title: record.title, body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(formKind, contextVersion, record)], suggestions: [],
+      captureRequests: [formCapture(formKind, contextVersion, record, access.role)], suggestions: [],
     };
   }
   const parsed = parseHomeRecordAnswer(formKind, supplied);
@@ -127,7 +146,19 @@ export async function homeRecordStateResult(
   const d = parsed.data;
   let spec: ReturnType<typeof confirmation>;
   const id = `${kind.toLowerCase()}-${sha(JSON.stringify(supplied)).slice(0, 12)}`;
-  if (formKind === 'TRASH') {
+  if (formKind === 'DETAILS') {
+    const change = (label: string, before: string, after: string) => (before === after ? [] : [{ label, value: `${before} → ${after}` }]);
+    if (d.effectiveFrom && d.effectiveTo && d.effectiveTo < d.effectiveFrom) return unavailable('HOME_RECORD_INPUT_INVALID', 'The end is before the start', 'Choose an end date on or after the start. Nothing has changed.');
+    const on = (value?: string) => day(value ? `${value}T12:00:00.000Z` : null);
+    const changes = [
+      ...change('Name', record.title, d.title!),
+      ...(d.recordType && canRetype(record) ? change('Type', RECORD_TYPE_LABELS[record.recordType!], RECORD_TYPE_LABELS[d.recordType]) : []),
+      ...change('Starts', on(dateText(record.effectiveFrom)), on(d.effectiveFrom)), ...change('Expires or ends', on(dateText(record.effectiveTo)), on(d.effectiveTo)),
+      ...(d.visibility && canReshare(record, access.role) ? change('Who can see it', RECORD_VISIBILITY_LABELS[record.visibility!], RECORD_VISIBILITY_LABELS[d.visibility]) : []),
+    ];
+    if (!changes.length) return unavailable('HOME_RECORD_DETAILS_UNCHANGED', 'Nothing to save', 'These are the details already on this document.');
+    spec = confirmation(id, 'Save these changes?', 'The file itself is not changed.', 'Save', changes);
+  } else if (formKind === 'TRASH') {
     spec = confirmation(id, 'Move this record to the trash?', d.impact === 'REMOVE_LINKS'
       ? `It leaves your records and ${linkCount} link${linkCount === 1 ? '' : 's'} to it will be removed. It is kept for 30 days, but removed links are not brought back if you restore it.`
       : `It leaves your records and its ${linkCount} link${linkCount === 1 ? '' : 's'} stay in place. It is kept for 30 days and you can restore it until then.`,
@@ -141,9 +172,9 @@ export async function homeRecordStateResult(
         ...(d.retainUntil ? [{ label: 'Keep until', value: `${day(record.retainUntil)} → ${day(`${d.retainUntil}T12:00:00.000Z`)}` }] : []),
       ]);
   } else if (formKind === 'VERIFICATION') {
-    spec = confirmation(id, 'Record this verification?',
+    spec = confirmation(id, 'Save this note?',
       d.status === 'VERIFIED' ? 'This records that you checked this record yourself. Ask did not read or verify it.' : 'This records your own note about the record. Ask did not read or verify it.',
-      'Record it', [{ label: 'Record', value: record.title }, { label: 'Verification', value: `${VERIFICATION_LABELS[record.verificationStatus] ?? record.verificationStatus} → ${VERIFICATION_LABELS[d.status!]}` }]);
+      'Save it', [{ label: 'Record', value: record.title }, { label: 'Where it stands', value: `${VERIFICATION_LABELS[record.verificationStatus] ?? record.verificationStatus} → ${VERIFICATION_LABELS[d.status!]}` }]);
   } else {
     const from = d.effectiveFrom ?? (record.effectiveFrom ? new Date(record.effectiveFrom as string).toISOString().slice(0, 10) : undefined);
     const to = d.effectiveTo ?? (record.effectiveTo ? new Date(record.effectiveTo as string).toISOString().slice(0, 10) : undefined);
@@ -157,7 +188,7 @@ export async function homeRecordStateResult(
     status: 'NEEDS_CONFIRMATION', reasonCode: `HOME_RECORD_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
     parameters: { homeRecordCommand: { kind, entityId: record.id }, homeRecordForm: supplied, homeRecordContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'home-record-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
-    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, record, supplied)], suggestions: [],
+    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, record, access.role, supplied)], suggestions: [],
   };
 }
 
@@ -210,9 +241,20 @@ async function confirmHomeRecordState(ctx: ConfirmCapabilityContext): Promise<Co
       const parsed = parseHomeRecordAnswer(kind, parameters.homeRecordForm);
       if (!parsed.success) throw stale('The details to save are invalid.');
       const d = parsed.data;
-      if (kind === 'VERIFICATION') {
+      if (kind === 'DETAILS') {
+        const noon = (value?: string) => (value ? new Date(`${value}T12:00:00.000Z`) : null);
+        // Only what changed is written, so a date keeps the time it was recorded with.
+        await homeRecordsService.setDetails({
+          propertyId, recordId: record.id, userId, role, title: d.title,
+          ...(d.recordType && canRetype(record) ? { recordType: d.recordType as never } : {}),
+          ...(d.effectiveFrom !== dateText(record.effectiveFrom) ? { effectiveFrom: noon(d.effectiveFrom) } : {}),
+          ...(d.effectiveTo !== dateText(record.effectiveTo) ? { effectiveTo: noon(d.effectiveTo) } : {}),
+          ...(d.visibility && canReshare(record, role) ? { visibility: d.visibility as 'HOUSEHOLD' | 'OWNER_ONLY' } : {}),
+        });
+        title = 'Document updated';
+      } else if (kind === 'VERIFICATION') {
         await homeRecordsService.setVerification({ propertyId, recordId: record.id, userId, role, status: d.status as never, notes: d.notes ?? null });
-        title = 'Verification recorded';
+        title = 'Note saved';
       } else {
         await homeRecordsService.setEffectivePeriod({
           propertyId, recordId: record.id, role,

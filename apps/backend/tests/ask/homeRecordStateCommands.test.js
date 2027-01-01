@@ -79,7 +79,7 @@ test('verification and period: forms validate, the review names the change and w
     assert.equal((await invoke('VERIFICATION', launch())).status, 'NEEDS_CONTEXT');
     const v = await homeRecordStateResult('u1', 'prop-1', { kind: 'VERIFICATION', entityId: 'rec1', sourceExecutionId: null }, { status: 'VERIFIED' });
     assert.match(v.confirmation.description, /Ask did not read or verify it/);
-    assert.equal(v.confirmation.fields[1].value, 'Not verified → Verified by you');
+    assert.equal(v.confirmation.fields[1].value, 'Not checked yet → Checked by you');
     const period = await homeRecordStateResult('u1', 'prop-1', { kind: 'EFFECTIVE_PERIOD', entityId: 'rec1', sourceExecutionId: null }, { effectiveFrom: '2026-01-01', effectiveTo: '2025-01-01' });
     assert.equal(period.reasonCode, 'HOME_RECORD_INPUT_INVALID');
     const ok = await homeRecordStateResult('u1', 'prop-1', { kind: 'EFFECTIVE_PERIOD', entityId: 'rec1', sourceExecutionId: null }, { effectiveFrom: '2026-01-01', effectiveTo: '2027-01-01' });
@@ -119,7 +119,7 @@ test('the action ids are allowlisted on the document answer and the back action 
     action: { id, label: 'x', interactionType: 'MUTATE_RECORD', message: 'm', operationId, style: 'QUIET' }, operationId, propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true,
   });
   const A = command.HOME_RECORD_ACTION_IDS;
-  for (const id of [A.ARCHIVE, A.VERIFICATION, A.EFFECTIVE_PERIOD, A.OPTIONS]) assert.equal(applicable(id, 'DOCUMENT_LOOKUP'), true, id);
+  for (const id of [A.DETAILS, A.ARCHIVE, A.VERIFICATION, A.EFFECTIVE_PERIOD, A.OPTIONS]) assert.equal(applicable(id, 'DOCUMENT_LOOKUP'), true, id);
   for (const id of ['home-record-back', A.TRASH, A.RETENTION, A.RESTORE]) assert.equal(applicable(id, OP), true, id);
 });
 

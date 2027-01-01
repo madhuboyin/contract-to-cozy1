@@ -70,7 +70,7 @@ test('a money form asks for agreement once: at the review when there is one, oth
 test('a document is found by its file name, and the rest are searched by asking', async () => {
   const docs = [{ id: 'manuals', title: 'Manuals', count: 14, items: [...manuals, row('f', 'Furnace', { fileName: 'carrier_59mn7.pdf' })] }];
   const asked = await show(list(docs, 'document-lookup-groups'));
-  const box = screen.getByLabelText('Search Documents by type');
+  const box = screen.getByLabelText('Search Your documents');
   await fireEvent.changeText(box, 'carrier 59');
   screen.getByText('Furnace');
   screen.getByText(/File: carrier_59mn7\.pdf/);
@@ -87,4 +87,15 @@ test('only a document list offers to search what it does not hold', async () => 
   await show(list([{ id: 'things', title: 'Things', count: 14, items: [...manuals, row('x', 'Extra')] }]));
   await fireEvent.changeText(screen.getByLabelText('Search Documents by type'), 'deed');
   expect(screen.queryByRole('button', { name: /^Search all/ })).toBeNull();
+});
+
+test('a short document list can be searched too, by what a file is, and says things in plain words', async () => {
+  const items = [row('a', 'Dishwasher', { meta: ['unverified', 'PDF'] }), row('b', 'Roof', { meta: ['verified'] })];
+  await show(list([{ id: 'r', title: 'Receipts', count: 2, items }], 'document-lookup-groups'));
+  expect(screen.queryByText(/unverified/i)).toBeNull();
+  const box = screen.getByLabelText('Search Your documents');
+  await fireEvent.changeText(box, 'receipt');
+  screen.getByText('Dishwasher');
+  await fireEvent.changeText(box, 'zebra');
+  screen.getByText(/not the words inside a file/);
 });

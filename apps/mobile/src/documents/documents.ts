@@ -5,6 +5,7 @@ import type { DecodedAnswer } from '../ask/decode';
 import { WEB_URL } from '../config';
 import { nativeMedia } from '../media/nativeMedia';
 import { fileWords } from '../ask/rowText';
+import type { IconName } from '../ui/Icon';
 
 /**
  * Documents in Ask (web DocumentResultList, PropertyRecordAskDetail and the three download strips). A conversation
@@ -25,6 +26,29 @@ export function documentRef(item: { id: string; title: string; entityType?: stri
   if (item.entityType === 'DOCUMENT') return { kind: 'legacy', id: item.id, title: item.title };
   return null;
 }
+
+/**
+ * How a saved document is described. Being saved is the normal state, so a file nobody has checked says nothing about it; `null` leaves a fact out.
+ * The server's own words ("unverified") are for its records and the website.
+ */
+export function documentWords(text: string): string | null {
+  const count = /^(\d+) /.exec(text)?.[1];
+  if (/^(?:\d+ )?(?:unverified|not yet verified)$/i.test(text)) return null;
+  if (/^(?:\d+ )?verified$/i.test(text)) return count ? `${count} checked by you` : 'Checked by you';
+  if (/^(?:\d+ )?needs? review$/i.test(text)) return count ? `${count} with details to check` : 'Details to check';
+  if (/^pending$/i.test(text)) return 'Still checking';
+  return /^(?:\d+ )?rejected$/i.test(text) ? `${count ? `${count} ` : ''}${count ? 'not right' : 'Not right'} for this home` : text;
+}
+const FILTER_WORDS: Record<string, string> = { Unverified: 'Not checked', Verified: 'Checked by you', Pending: 'Still checking', Rejected: 'Not right', 'Needs review': 'Details to check' };
+/** A filter says what it finds, so it is always named. */
+export const documentFilterWords = (label: string) => FILTER_WORDS[label] ?? label;
+
+const KIND_ICONS: Array<[RegExp, IconName]> = [
+  [/^(?:receipts|invoices)$/i, 'receipt'], [/^(?:warranties|insurance|claims)/i, 'shield'], [/^photos$/i, 'photo'], [/^(?:quotes|estimates|tax)/i, 'money'],
+  [/^inspection/i, 'search'], [/^manuals$/i, 'wrench'], [/^(?:deeds|surveys|closing|disclosures)/i, 'home'], [/^utilit/i, 'bolt'],
+];
+/** A picture for the kind of document it is, from the heading it is listed under. */
+export const documentIcon = (kind: string | undefined): IconName => KIND_ICONS.find(([pattern]) => pattern.test(kind ?? ''))?.[1] ?? 'document';
 
 export type DocumentDetail =
   | { kind: 'record'; record: HomeRecordDetail }

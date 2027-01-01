@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 jest.mock('../services', () => ({ api: {} }));
 const mockPick = jest.fn();
-jest.mock('../media/pick', () => ({ pick: (...args: unknown[]) => mockPick(...args) }));
+const mockPickFiles = jest.fn();
+jest.mock('../media/pick', () => ({ pick: (...args: unknown[]) => mockPick(...args), pickFiles: (...args: unknown[]) => mockPickFiles(...args), isPhoto: () => false }));
 
 /* eslint-disable-next-line @typescript-eslint/no-require-imports */
 const { Composer } = require('../ask/Composer');
@@ -15,7 +16,7 @@ const tap = async (name: string | RegExp) => fireEvent.press(button(name)!);
 beforeEach(() => mockPick.mockReset());
 
 test('a refused camera can be closed, or got round with a photo or PDF', async () => {
-  mockPick.mockResolvedValueOnce({ problem: DENIED, settings: true }).mockResolvedValueOnce({ file: { uri: 'f' } });
+  mockPick.mockResolvedValueOnce({ problem: DENIED, settings: true }); mockPickFiles.mockResolvedValueOnce({ files: [{ uri: 'f' }] });
   const p = props();
   await render(<Composer {...p} />);
   await tap('Attach a photo or PDF');
@@ -23,9 +24,8 @@ test('a refused camera can be closed, or got round with a photo or PDF', async (
   await waitFor(() => expect(screen.getByText(DENIED)).toBeTruthy());
   expect(button('Open Settings')).toBeTruthy();
   expect(button('Choose a photo')).toBeTruthy();
-  await tap('Choose a PDF');
+  await tap('Browse files');
   await waitFor(() => expect(p.onAttach).toHaveBeenCalledWith({ uri: 'f' }));
-  expect(mockPick).toHaveBeenLastCalledWith('pdf');
   expect(screen.queryByText(DENIED)).toBeNull();
 });
 
@@ -33,7 +33,7 @@ test('a closed message goes, and comes back when the same thing fails again', as
   const problem = { message: 'Allow the microphone in Settings to ask by voice.', settings: true };
   const voice = { listening: false, problem, start: jest.fn(async () => undefined), stop: jest.fn() };
   await render(<Composer {...props()} voice={voice} />);
-  expect(button('Choose a PDF')).toBeNull();
+  expect(button('Browse files')).toBeNull();
   await tap('Close message');
   expect(screen.queryByText(problem.message)).toBeNull();
   await tap('Ask by voice');

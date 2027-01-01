@@ -81,11 +81,11 @@ test('a receipt is uploaded for the event and goes to its review; a failed uploa
   const onAsk = await show();
   await press(/^New roof/);
   await press('Add a receipt or photo');
-  await press('Choose a PDF');
+  await press('Browse files');
   await screen.findByRole('alert');
   expect(onAsk).not.toHaveBeenCalled();
   await press('Add a receipt or photo');
-  await press('Choose a PDF');
+  await press('Browse files');
   await waitFor(() => expect(onAsk).toHaveBeenCalledWith({ message: 'Attach evidence to this home timeline entry.',
     launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'CAPTURE_EVIDENCE_CONFIRM', entityType: 'HOME_EVENT', entityId: '1', documentId: 'doc-9' } }));
 });

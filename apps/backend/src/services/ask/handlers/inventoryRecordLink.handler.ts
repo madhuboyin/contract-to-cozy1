@@ -15,7 +15,7 @@ import { visibleRecordWhere } from '../../homeRecordsAccess';
 import { visibleInventoryItemWhere } from '../../riskAssetApplicability';
 import { homeRecordsService } from '../../homeRecords.service';
 import {
-  INVENTORY_RECORD_LINK_CAPTURE_KEY, INVENTORY_RECORD_LINK_OPERATION, InventoryRecordLinkAnswerSchema, narrowByWords, parseRecordLinkMessage,
+  INVENTORY_RECORD_LINK_CAPTURE_KEY, INVENTORY_RECORD_LINK_OPERATION, InventoryRecordLinkAnswerSchema, RECORD_LINK_LAUNCH_MESSAGE, narrowByWords, parseRecordLinkMessage, recordLinkPurposeOf,
   type InventoryRecordLinkAnswer, type RecordLinkPurpose, type RecordLinkRequest,
 } from '../support/inventoryRecordLink';
 
@@ -23,6 +23,8 @@ type Launch = CreateAskExecutionRequest['launchContext'];
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const writeError = (message: string, code: string) => Object.assign(new Error(message), { code });
 const MAX_OPTIONS = 25;
+/** Started from a record, no words narrow the items, so every item that fits a form is offered. */
+const MAX_ITEMS_FROM_RECORD = 100;
 const PURPOSE_WORD: Record<RecordLinkPurpose, string> = { MANUAL: 'manual', WARRANTY: 'warranty', RECEIPT: 'receipt', ATTACHMENT: 'record' };
 
 const boundary = (title: string, body: string, status: 'BLOCKED' | 'NOT_APPLICABLE', reasonCode: string): AskOperationResult => ({
@@ -49,7 +51,8 @@ async function activeRecords(propertyId: string, role: HouseholdRole): Promise<R
 /** The candidates the form offers, narrowed by the message's words. The form and its answer are bound to exactly this set. */
 async function candidates(propertyId: string, role: HouseholdRole, request: RecordLinkRequest) {
   const items = narrowByWords(await currentItems(propertyId), (item) => `${item.name} ${item.category.replace(/_/g, ' ')} ${item.room?.name ?? ''}`, request.itemWords);
-  const records = await activeRecords(propertyId, role);
+  const records = (await activeRecords(propertyId, role)).filter((record) => !request.recordId || record.id === request.recordId);
+  if (request.recordId) return { items: items.rows.slice(0, MAX_ITEMS_FROM_RECORD), itemsNarrowed: false, records, recordsNarrowed: false };
   const kind = narrowByWords(records, (record) => `${recordLabel(record)} ${record.description ?? ''} ${record.recordType.replace(/_/g, ' ')}`, request.recordWord === 'record' || request.recordWord === 'document' || request.recordWord === 'file' ? [] : [request.recordWord]);
   const named = narrowByWords(kind.rows, (record) => `${recordLabel(record)} ${record.description ?? ''}`, request.recordQualifiers);
   return { items: items.rows.slice(0, MAX_OPTIONS), itemsNarrowed: items.narrowed, records: named.rows.slice(0, MAX_OPTIONS), recordsNarrowed: kind.narrowed };
@@ -63,13 +66,14 @@ const recordLabel = (record: { title: string }) => record.title.replace(/_+/g, '
 const itemLabel = (item: ItemRow) => `${item.name}${item.room?.name ? ` (${item.room.name})` : ' (Whole home or no room)'}`;
 
 function captureRequest(items: ItemRow[], records: RecordRow[], request: RecordLinkRequest, version: string): AskCaptureRequest {
+  const from = request.recordId ? records[0] : null;
   return {
     requirementId: 'inventory-record-link-inputs', captureKey: INVENTORY_RECORD_LINK_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: `Attach a ${PURPOSE_WORD[request.purpose]} to an item`, question: `Which item, and which ${PURPOSE_WORD[request.purpose]}?`,
-    helpText: 'Choose the exact item and the exact Home Record. Ask never picks one for you, and nothing is linked until you confirm.',
+    title: from ? `Link “${recordLabel(from)}”` : `Attach a ${PURPOSE_WORD[request.purpose]} to an item`, question: from ? 'Which item does it belong to?' : `Which item, and which ${PURPOSE_WORD[request.purpose]}?`,
+    helpText: from ? 'Nothing is linked until you confirm.' : 'Choose the exact item and the exact Home Record. Ask never picks one for you, and nothing is linked until you confirm.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'itemId', label: 'Item', required: true, inputSchema: { type: 'SINGLE_SELECT', options: items.map((item) => ({ label: itemLabel(item), value: item.id })) } },
-      { key: 'recordId', label: 'Home Record', required: true, inputSchema: { type: 'SINGLE_SELECT', options: records.map((record) => ({ label: recordLabel(record), value: record.id })) } },
+      ...(from ? [] : [{ key: 'recordId', label: 'Home Record', required: true, inputSchema: { type: 'SINGLE_SELECT', options: records.map((record) => ({ label: recordLabel(record), value: record.id })) } }]),
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: {}, allowNotSure: false, sensitivity: 'STANDARD', destinationLabel: 'Used to prepare this link; nothing is linked until you confirm', confirmationText: null,
     expectedContextVersion: version,
@@ -84,6 +88,7 @@ export async function inventoryRecordLinkResult(userId: string, propertyId: stri
   if (access.role === HouseholdRole.VIEWER) return boundary('A contributor or owner is needed', 'Only a contributor or owner can attach a record to an item. Nothing was changed.', 'BLOCKED', 'INVENTORY_RECORD_LINK_PERMISSION_REQUIRED');
   const found = await candidates(propertyId, access.role, request);
   if (!found.items.length) return boundary('No items to attach it to', 'This home has no inventory items yet. Add the item first, then attach the record. Nothing was changed.', 'NOT_APPLICABLE', 'INVENTORY_RECORD_LINK_NO_ITEMS');
+  if (!found.records.length && request.recordId) return boundary('That document is no longer available', 'It may have been archived or removed. Nothing was changed.', 'NOT_APPLICABLE', 'INVENTORY_RECORD_LINK_RECORD_UNAVAILABLE');
   if (!found.records.length) return boundary('No Home Records to attach', `This home has no Home Records you can attach. Save the ${PURPOSE_WORD[request.purpose]} to your Home Records first. Nothing was changed.`, 'NOT_APPLICABLE', 'INVENTORY_RECORD_LINK_NO_RECORDS');
   const itemIds = found.items.map((item) => item.id); const recordIds = found.records.map((record) => record.id);
   const version = recordLinkFormVersion(itemIds, recordIds);
@@ -93,7 +98,7 @@ export async function inventoryRecordLinkResult(userId: string, propertyId: stri
     const recordNote = found.recordsNarrowed ? `${found.records.length === 1 ? 'one Home Record is' : `${found.records.length} Home Records are`} titled as a ${request.recordWord}` : `no Home Record is titled as a ${request.recordWord}, so every active record is listed`;
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'INVENTORY_RECORD_LINK_INPUT_REQUIRED', contextVersion: version, parameters: { recordLinkLaunch: launch },
-      blocks: [{ type: 'SUMMARY', id: 'inventory-record-link-input', title: `Attach a ${PURPOSE_WORD[request.purpose]} to an item`, body: `${itemNote}; ${recordNote}. Choose one of each. Nothing is linked until you confirm.`, tone: 'DEFAULT', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'inventory-record-link-input', title: request.recordId ? `Link “${recordLabel(found.records[0])}” to an item` : `Attach a ${PURPOSE_WORD[request.purpose]} to an item`, body: request.recordId ? 'Choose the item it belongs to. Nothing is linked until you confirm.' : `${itemNote}; ${recordNote}. Choose one of each. Nothing is linked until you confirm.`, tone: 'DEFAULT', actions: [] }],
       captureRequests: [captureRequest(found.items, found.records, request, version)], suggestions: [],
     };
   }
@@ -102,7 +107,7 @@ export async function inventoryRecordLinkResult(userId: string, propertyId: stri
     throw writeError('Your items or Home Records changed while this form was open. Ask again to see the current ones.', 'ASK_CONTEXT_VERSION_CONFLICT');
   }
   const item = found.items.find((candidate) => candidate.id === submitted.answer.itemId);
-  const record = found.records.find((candidate) => candidate.id === submitted.answer.recordId);
+  const record = found.records.find((candidate) => candidate.id === (request.recordId ?? submitted.answer.recordId));
   if (!item || !record) return boundary('Choose from the list', 'That item or record is not one of the options offered for this home. Nothing was changed.', 'NOT_APPLICABLE', 'INVENTORY_RECORD_LINK_OPTION_UNAVAILABLE');
   const already = await prisma.propertyRecordLink.findFirst({ where: { recordId: record.id, entityType: 'INVENTORY_ITEM', entityId: item.id, purpose: request.purpose }, select: { id: true } });
   if (already) {
@@ -162,6 +167,11 @@ async function confirmInventoryRecordLink(ctx: ConfirmCapabilityContext): Promis
 
 registerCapabilityHandler('inventory.record-link', async (envelope) => {
   const launch = envelope.launchContext as Launch;
+  if (envelope.message === RECORD_LINK_LAUNCH_MESSAGE && envelope.propertyId && launch?.surface !== 'ASK_REFRESH' && launch?.entityType === 'PROPERTY_RECORD' && launch.entityId) {
+    const access = await ensurePropertyAccess(envelope.userId, envelope.propertyId);
+    const record = (await activeRecords(envelope.propertyId, access.role)).find((row) => row.id === launch.entityId);
+    return inventoryRecordLinkResult(envelope.userId, envelope.propertyId, { recordWord: 'record', recordQualifiers: [], itemWords: [], purpose: recordLinkPurposeOf(record?.recordType ?? ''), recordId: launch.entityId });
+  }
   const request = launch?.surface === 'ASK_REFRESH' ? null : parseRecordLinkMessage(envelope.message);
   if (!request || !envelope.propertyId) return boundary('Say which record and which item', 'For example: “Attach the furnace manual to my furnace.” Nothing was changed.', 'NOT_APPLICABLE', 'INVENTORY_RECORD_LINK_NOT_UNDERSTOOD');
   return inventoryRecordLinkResult(envelope.userId, envelope.propertyId, request);
