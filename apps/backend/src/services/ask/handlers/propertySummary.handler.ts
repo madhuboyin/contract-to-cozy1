@@ -340,7 +340,7 @@ async function propertySummaryResult(userId: string, propertyId: string, message
     ...(completeRecordFocus ? recordOverviewLines({ percent, counts: recordAreaCounts, pendingDetails: completenessCounts.missing + completenessCounts.conflicted + completenessCounts.stale, documentsNeedingReview: documents?.needsReviewCount ?? 0 }) : {}),
     // Ask links to no desktop property page (owner decision 2026-10-10); missing details are added through the area capture rows below.
     // The home itself can be complete while its items are not, so that is the next thing to look at.
-    actions: completenessFocus && inventory?.totalCount ? [{ id: 'items-missing-details', label: 'See items missing details', message: 'Only show items with missing details', operationId: 'INVENTORY_LOOKUP', style: 'SECONDARY' as const }] : [],
+    actions: completenessFocus && inventory?.totalCount ? [{ id: 'items-missing-details', label: 'See items missing details', message: 'Only show items with missing details', operationId: 'INVENTORY_LOOKUP', interactionType: 'START_WORKFLOW' as const, style: 'SECONDARY' as const }] : [],
   }];
 
   if (completenessFocus) {

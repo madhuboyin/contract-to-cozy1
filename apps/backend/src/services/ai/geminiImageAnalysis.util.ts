@@ -25,7 +25,7 @@ export interface AnalyzeImagesResult<T = unknown> {
   parsed: T;
 }
 
-const DEFAULT_MODEL = 'gemini-2.0-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_TEMPERATURE = 0.3;
 const DEFAULT_MAX_OUTPUT_TOKENS = 2000;
 

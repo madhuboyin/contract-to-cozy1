@@ -96,3 +96,18 @@ test('every row still parses against the response schema', async () => {
   const result = await invoke();
   for (const block of result.blocks) AskPresentationBlockSchema.parse(block);
 });
+
+test('a home with items gets a completeness answer the app can show, with its button', async () => {
+  const overviewModule = require('../../src/services/propertyRecordOverview.service.ts');
+  const real = overviewModule.getPropertyRecordOverview;
+  install(factsFor('LOCATION', ['location.city']));
+  overviewModule.getPropertyRecordOverview = async (...args) => {
+    const overview = await real(...args);
+    return { ...overview, sections: { ...overview.sections, inventory: { status: 'AVAILABLE', data: { totalCount: 4, verifiedCount: 1 } } } };
+  };
+  try {
+    const result = await invoke();
+    for (const block of result.blocks) { const parsed = AskPresentationBlockSchema.safeParse(block); assert.ok(parsed.success, `${block.id}: ${JSON.stringify(parsed.error?.issues)}`); }
+    assert.deepEqual(result.blocks[0].actions.map((action) => [action.id, action.interactionType]), [['items-missing-details', 'START_WORKFLOW']]);
+  } finally { overviewModule.getPropertyRecordOverview = real; }
+});

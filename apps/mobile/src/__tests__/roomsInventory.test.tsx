@@ -46,6 +46,14 @@ test('searching for a room or an item finds the list and how to add one, even wh
   expect(ideaRequest(add)).toEqual({ message: 'Add a room to my home record.', launchContext: { surface: 'MOBILE_ASK', operationId: 'ROOM_CREATE' } });
 });
 
+test('the shortcuts are found by searching, by their name and by other words', () => {
+  const first = (typed: string) => searchIdeas(searchable([]), typed)[0]?.idea;
+  for (const typed of ['documents', 'find a document', 'document', 'receipt', 'files']) expect(first(typed)?.question).toBe('Show my documents');
+  expect(first('export')?.question).toBe('Export my home record');
+  expect(first('saved')?.question).toBe('Show my saved results');
+  expect(ideaRequest(first('documents')!)).toEqual({ message: 'Show my documents' });
+});
+
 test('a purchase date starts at the year, since it is usually years back', async () => {
   const year = new Date().getFullYear();
   await render(<DateField label="Purchase date" value="" onChange={jest.fn()} />);

@@ -89,18 +89,23 @@ async function callGemini(pdfText: string): Promise<{ findings: ExtractedFinding
       },
     ],
     config: { responseMimeType: 'application/json' },
-  }), });
+  }), }).catch((error: unknown) => {
+    if (error instanceof APIError) throw error;
+    logger.error({ err: error }, '[INSPECTION] AI request failed');
+    // 503, not 502: the edge proxy replaces a 502 with its own page.
+    throw new APIError('Failed to read the inspection report with the AI service.', 503, 'AI_UPSTREAM_ERROR');
+  });
 
   const raw = response.text ?? '';
   let parsed: { findings?: unknown[] };
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new APIError('AI returned malformed JSON', 502, 'AI_PARSE_ERROR');
+    throw new APIError('AI returned malformed JSON', 503, 'AI_PARSE_ERROR');
   }
 
   if (!Array.isArray(parsed.findings)) {
-    throw new APIError('AI response missing findings array', 502, 'AI_PARSE_ERROR');
+    throw new APIError('AI response missing findings array', 503, 'AI_PARSE_ERROR');
   }
 
   const VALID_SYSTEMS = new Set([

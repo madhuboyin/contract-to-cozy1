@@ -136,6 +136,7 @@ Return ONLY valid JSON with this EXACT structure (no markdown, no code blocks):
   }
 }`;
 
+// No temperature on these requests: Google asks for it to be left out for Gemini 3.5 and later.
 const DEFAULT_AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 10_000);
 const DOCUMENT_AI_TIMEOUT_MS = Number(process.env.DOCUMENT_AI_TIMEOUT_MS || DEFAULT_AI_TIMEOUT_MS);
 const AI_CIRCUIT_FAILURE_THRESHOLD = Number(process.env.AI_CIRCUIT_FAILURE_THRESHOLD || 3);
@@ -184,7 +185,6 @@ export class DocumentIntelligenceService {
               }],
               config: {
                 maxOutputTokens: 2000, // room for fieldLocations; a truncated reply would be unparseable
-                temperature: 0.1, // Low temperature for accuracy
                 responseMimeType: 'application/json',
               }
             }) });
@@ -301,7 +301,6 @@ export class DocumentIntelligenceService {
             }],
             config: {
               maxOutputTokens: 4000,
-              temperature: 0,
             },
           }) });
         },
@@ -342,7 +341,6 @@ export class DocumentIntelligenceService {
             }],
             config: {
               maxOutputTokens: 500,
-              temperature: 0.1,
               responseMimeType: 'application/json',
             },
           }) });
@@ -385,7 +383,7 @@ export class DocumentIntelligenceService {
         async () => executeGovernedAIRequest({ routeId: 'ai:document-intelligence', model, structuredOutputRequired: true, structuredOutputConfigured: true, work: () => this.ai.models.generateContent({
           model,
           contents: [{ role: 'user', parts: [{ text: SERVICE_QUOTE_ANALYSIS_PROMPT }, { inlineData: { mimeType, data: base64Data } }] }],
-          config: { maxOutputTokens: 6000, temperature: 0, responseMimeType: 'application/json' },
+          config: { maxOutputTokens: 6000, responseMimeType: 'application/json' },
         }) }),
         { timeoutMs: DOCUMENT_AI_TIMEOUT_MS * 3, operation: 'service_quote_analysis' },
       )

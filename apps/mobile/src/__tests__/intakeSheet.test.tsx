@@ -318,3 +318,49 @@ test('an earlier unsettled upload or step holds only what it was about', async (
   expect(await screen.findByText(/step you sent earlier on this file/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
 });
+
+test('a failed read can be tried again as a new request, and keeping the file leaves no error behind', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.intake.view.mockResolvedValue(uploaded);
+  await sheet();
+  await press('Choose a PDF');
+  await fireEvent(screen.getByLabelText('I understand this file will be sent to an AI service to be read.'), 'valueChange', true);
+  mockApi.intake.step.mockRejectedValue(new ApiError('raw', 503, 'AI_UPSTREAM_ERROR'));
+  await press('Read this file');
+  expect(await screen.findByText(/Your file is saved/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+  await press('Read this file');
+  await waitFor(() => expect(mockApi.intake.step).toHaveBeenCalledTimes(2));
+  expect(stepCall(1)[4].operationId).not.toBe(stepCall(0)[4].operationId);
+  await press('Keep without reading');
+  expect(screen.getByText(/Kept in your Home Records without being read/)).toBeTruthy();
+  expect(screen.queryByText(/Cozy can’t read files right now/)).toBeNull();
+});
+
+test('keeping a file while a read is unsettled drops that read', async () => {
+  const { ApiError } = jest.requireActual('../api/errors');
+  mockApi.intake.view.mockResolvedValue(uploaded);
+  await sheet();
+  await press('Choose a PDF');
+  await fireEvent(screen.getByLabelText('I understand this file will be sent to an AI service to be read.'), 'valueChange', true);
+  mockApi.intake.step.mockRejectedValue(new ApiError('Network', 'NETWORK'));
+  mockApi.ask.operation.mockRejectedValue(new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'));
+  await press('Read this file');
+  expect(await screen.findByRole('button', { name: 'Check again' })).toBeTruthy();
+  await press('Keep without reading');
+  expect(screen.queryByText(/couldn’t confirm/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+  await waitFor(() => expect([...mockStore.keys()].filter(k => k.startsWith('ctc.op.op-'))).toEqual([]));
+});
+
+test('who can see the file stays as chosen for the next file', async () => {
+  await sheet();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Who can see this file/ }));
+  await fireEvent.press(screen.getByRole('radio', { name: /^Only owners/ }));
+  await press('Choose a PDF');
+  await press('Keep without reading');
+  await press('Add another file');
+  await press('Choose a PDF');
+  await waitFor(() => expect(mockApi.intake.upload).toHaveBeenCalledTimes(2));
+  expect(Object.fromEntries(mockApi.intake.upload.mock.calls[1][1]._parts).visibility).toBe('OWNER_ONLY');
+});

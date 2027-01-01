@@ -117,3 +117,35 @@ test('a removed file is reported as gone', async () => {
   const d = deps({ step: jest.fn(async () => { throw new ApiError('nf', 404, 'ASK_MOBILE_NOT_FOUND'); }) });
   expect(await runIntakeStep(d, step)).toEqual({ kind: 'gone' });
 });
+
+const readStep: StepInput = { ...step, step: { path: 'analyze', method: 'POST' }, body: { kind: 'AUTO', acknowledgedProcessing: true } };
+
+test('a read the server could not do says so at once, and is over', async () => {
+  const d = deps({ step: jest.fn(async () => { throw new ApiError('raw', 503, 'AI_UPSTREAM_ERROR'); }), view: jest.fn(async () => uploaded) });
+  expect(await runIntakeStep(d, readStep)).toMatchObject({ kind: 'failed', message: expect.stringContaining('Your file is saved'), view: { state: 'UPLOADED' }, revision: REV });
+  expect(d.operation).not.toHaveBeenCalled();
+});
+
+test('a read that ended in an unnamed server error is over too, since reading adds nothing', async () => {
+  const d = deps({
+    step: jest.fn(async () => { throw new ApiError('raw', 502); }), view: jest.fn(async () => uploaded),
+    operation: jest.fn(async () => ({ operationId: 'op-s', state: 'UNKNOWN', httpStatus: 502, target: 'intake', resourceId: 'r1', revision: null })),
+  });
+  expect(await runIntakeStep(d, readStep)).toMatchObject({ kind: 'failed', message: expect.stringContaining('try again') });
+});
+
+test('a step that may have added something stays unresolved after a server error', async () => {
+  const d = deps({
+    step: jest.fn(async () => { throw new ApiError('raw', 503, 'AI_UPSTREAM_ERROR'); }),
+    operation: jest.fn(async () => ({ operationId: 'op-s', state: 'UNKNOWN', httpStatus: 503, target: 'intake', resourceId: 'r1', revision: null })),
+  });
+  expect(await runIntakeStep(d, { ...step, step: { path: 'promote', method: 'POST' } })).toEqual({ kind: 'unresolved' });
+});
+
+test('an upload that could not be stored says nothing was saved; one that ended unknown can be added again', async () => {
+  const stored = deps({ upload: jest.fn(async () => { throw new ApiError('raw', 503, 'PROPERTY_RECORD_STORAGE_UNAVAILABLE'); }) });
+  expect(await uploadIntake(stored, upload)).toMatchObject({ kind: 'failed', message: expect.stringContaining('nothing was saved') });
+  const unknown = (resourceId: string | null) => deps({ operation: jest.fn(async () => ({ operationId: 'op-u', state: 'UNKNOWN', httpStatus: 500, target: 'intake', resourceId, revision: null })), view: jest.fn(async () => uploaded) });
+  expect(await checkUpload(unknown(null), upload)).toMatchObject({ kind: 'failed', message: expect.stringContaining('Add it again') });
+  expect(await checkUpload(unknown('r9'), upload)).toMatchObject({ kind: 'view' });
+});

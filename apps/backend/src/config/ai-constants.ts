@@ -8,9 +8,9 @@ import { DwellingType } from "@prisma/client";
 
 export const LLM_MODEL_CONFIG = {
     // GeminiService and fallback for other services
-    DEFAULT_MODEL: "gemini-2.5-flash",
+    DEFAULT_MODEL: "gemini-3.5-flash-lite",
     // ApplianceOracle and BudgetForecaster model choice
-    ADVANCED_MODEL: "gemini-2.0-flash",
+    ADVANCED_MODEL: "gemini-3.5-flash-lite",
     // Standard parameters for generation
     RECOMMENDATION_TEMPERATURE: 0.7,
     ORACLE_MAX_TOKENS: 1000,

@@ -70,8 +70,7 @@ function Note({ children, theme, tone = 'muted' }: { children: React.ReactNode; 
 }
 
 /** Step 1: choose a file and who can see it. The camera is one way in, never the only one. */
-function Picker({ config, busy, saving, labelScan, inspection, saved, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; inspection: boolean; saved?: React.ReactNode; onFile(file: PickedFile, visibility: string): void; theme: Theme }) {
-  const [visibility, setVisibility] = useState('HOUSEHOLD');
+function Picker({ config, busy, saving, labelScan, inspection, saved, visibility, onVisibility: setVisibility, onFile, theme }: { visibility: string; onVisibility(value: string): void; config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; inspection: boolean; saved?: React.ReactNode; onFile(file: PickedFile, visibility: string): void; theme: Theme }) {
   const choices = VISIBILITY_CHOICES.filter(c => config.visibilities?.includes(c.value));
   const [problem, setProblem] = useState<Picked | null>(null);
   // A label is read from one photo; a document can be several pages.
@@ -403,9 +402,12 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   const online = useOnline();
   const waiting = !!held?.has(view ? `step:${view.recordId}` : 'upload');
   const [kept, setKept] = useState(false);
+  // Kept for every file added in one sitting: going back to everyone without saying so would share a private file.
+  const [visibility, setVisibility] = useState('HOUSEHOLD');
   const labelScan = presetKind === 'APPLIANCE_LABEL';
   const inspection = presetKind === 'INSPECTION_REPORT';
-  useEffect(() => { if (!open) setKept(false); }, [open]);
+  useEffect(() => { if (!open) { setKept(false); setVisibility('HOUSEHOLD'); } }, [open]);
+  useEffect(() => { setVisibility('HOUSEHOLD'); }, [propertyId]);
   // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
   const autoRead = useRef<string | null>(null);
   useEffect(() => {
@@ -428,7 +430,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (waiting) body = <Note theme={theme} tone="text">{view
     ? 'A step you sent earlier on this file hasn’t been confirmed yet. You can go on with it once that’s settled.'
     : 'A file you added earlier hasn’t been confirmed yet. You can add another once that’s settled. Close this to see where it stands.'}</Note>;
-  else if (!view) body = <Picker theme={theme} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} inspection={inspection}
+  else if (!view) body = <Picker theme={theme} visibility={visibility} onVisibility={setVisibility} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} inspection={inspection}
     saved={inspection ? <Disclosure theme={theme} title="Choose one already saved"><SavedFiles theme={theme} propertyId={propertyId} busy={Boolean(busy) || !online} onPick={id => void resume(id)} /></Disclosure> : null} onFile={(file, visibility) => void intake.upload(file, visibility)} />;
   else if (view.state === 'DISCARDED') body = (
     <View style={styles.gap}>
@@ -449,7 +451,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (view.state === 'UPLOADED') body = (
     <ReadStep key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} theme={theme} view={view} config={config}
       busy={busy === 'READING' || saving || !online} presetKind={presetKind}
-      onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => setKept(true)} onDiscard={() => void intake.discard()} />
+      onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => { intake.setReadAside(); setKept(true); }} onDiscard={() => void intake.discard()} />
   );
   else if (view.state === 'REVIEW' && view.labelDraft) body = (
     <LabelReview key={view.generatedAt} theme={theme} view={view} busy={saving || !online}

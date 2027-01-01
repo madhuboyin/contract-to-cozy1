@@ -199,6 +199,13 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     await apply(await runIntakeStep(deps(), input).catch(unconfirmed), started, { type: 'step', input });
   }), [propertyId, view, pending, guarded, apply, track, showView]);
 
+  /** The person keeps the file unread: a read that failed or is still unsettled no longer matters, and it added nothing to the home. */
+  const setReadAside = useCallback(() => {
+    if (inFlight.current) return;
+    if (tracked.current) { void pendingOperations.remove(tracked.current); tracked.current = null; }
+    setPending(null); setUnresolved(false); setError(null); setNotice(null);
+  }, []);
+
   /** Look up the step whose response was lost, under its original operation. */
   const checkAgain = useCallback(() => {
     const retry = pending;
@@ -240,7 +247,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
 
   return {
     config, configFailed, view, busy, error, notice, pending: pending !== null, unresolved,
-    reloadConfig: loadConfig, reset, upload, checkAgain, tryAgain, resume,
+    reloadConfig: loadConfig, reset, upload, setReadAside, checkAgain, tryAgain, resume,
     read: (kind: IntakeKind | 'AUTO', acknowledgedProcessing: boolean, inspection?: { reportType: string; inspectionDate: string }) =>
       step('READING', { path: 'analyze', method: 'POST' }, { kind, acknowledgedProcessing, ...(inspection ? { inspection } : {}) }),
     review: (candidateId: string, action: 'CONFIRM' | 'CORRECT' | 'REJECT', value?: string) =>

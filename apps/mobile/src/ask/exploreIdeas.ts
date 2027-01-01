@@ -12,12 +12,12 @@ export const TOPIC_ICONS: Record<Topic['id'], IconName> = { HOME_CARE: 'leaf', D
 export const GROUP_ICONS: Record<IdeaGroup['id'], IconName> = { UNDERSTAND: 'home', MAINTAIN: 'wrench', PROTECT: 'shield', SAVE: 'money', DECIDE: 'compare', PLAN_MONITOR: 'calendar' };
 
 /** What a homeowner would otherwise type. The server knows each by its words, so these are there even when the ideas can't be read. */
-export const SHORTCUTS: ReadonlyArray<{ message: string; label: string; icon: IconName }> = [
-  { message: 'What needs me?', label: 'What needs me', icon: 'bell' },
-  { message: 'Browse my home record', label: 'Browse my home record', icon: 'home' },
-  { message: 'Show my documents', label: 'Find a document', icon: 'document' },
-  { message: 'Show my saved results', label: 'Find something saved', icon: 'pin' },
-  { message: 'Export my home record', label: 'Export my home record', icon: 'share' },
+export const SHORTCUTS: ReadonlyArray<{ message: string; label: string; icon: IconName; aliases: string[] }> = [
+  { message: 'What needs me?', label: 'What needs me', icon: 'bell', aliases: ['to do', 'attention', 'urgent'] },
+  { message: 'Browse my home record', label: 'Browse my home record', icon: 'home', aliases: ['home details', 'everything about my home'] },
+  { message: 'Show my documents', label: 'Find a document', icon: 'document', aliases: ['documents', 'files', 'papers', 'paperwork', 'pdf', 'manual', 'receipt', 'records'] },
+  { message: 'Show my saved results', label: 'Find something saved', icon: 'pin', aliases: ['saved results', 'pinned'] },
+  { message: 'Export my home record', label: 'Export my home record', icon: 'share', aliases: ['download', 'share my records'] },
 ];
 
 /** Looking after rooms and what is in them. Adding one is an idea of its own here; the server lists only the two lists. */
@@ -36,10 +36,13 @@ export function recordGroup(groups: IdeaGroup[]): IdeaGroup {
   });
   return { id: 'UNDERSTAND', label: RECORD_TITLE, description: 'Rooms, appliances and belongings.', prompts } as IdeaGroup;
 }
-/** Every idea once, with rooms and belongings first. */
+/** The shortcuts, so a search finds them like any other idea. */
+const SHORTCUT_GROUP = { id: 'UNDERSTAND', label: 'Shortcuts', description: '', prompts: SHORTCUTS.map(s => ({ id: `shortcut:${s.message}`, categoryId: 'UNDERSTAND', label: s.label, question: s.message, aliases: s.aliases })) } as unknown as IdeaGroup;
+export const shortcutIcon = (id: string) => SHORTCUTS.find(s => id === `shortcut:${s.message}`)?.icon;
+/** Every idea once, with the shortcuts, then rooms and belongings first. */
 export const searchable = (groups: IdeaGroup[]): IdeaGroup[] => {
   const mine = recordGroup(groups);
-  return [mine, ...groups.map(group => ({ ...group, prompts: group.prompts.filter(idea => !mine.prompts.some(m => m.id === idea.id)) }))];
+  return [SHORTCUT_GROUP, mine, ...groups.map(group => ({ ...group, prompts: group.prompts.filter(idea => !mine.prompts.some(m => m.id === idea.id)) }))];
 };
 
 /** Help after a home emergency. It is offered first in Explore, not at the bottom of a long list. */

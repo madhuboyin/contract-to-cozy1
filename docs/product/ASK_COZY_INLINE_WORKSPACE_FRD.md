@@ -1,5 +1,13 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.698 — "Find a Document" review, step 1: what was broken (FD-01, FD-02, FD-03, FD-04, FD-11).**
+- **Completeness answer (FD-04).** "How complete is my home record?" failed for every home with items: its "See items missing details" button had an operation but no `interactionType`, so the whole answer was rejected. It is now `START_WORKFLOW`, and a test parses the answer of a home with items.
+- **AI model (FD-02).** `GEMINI_MODEL` and the code defaults move from the retired `gemini-2.0-flash` (and `gemini-2.5-flash`) to `gemini-3.5-flash-lite`. Document reading no longer sends `temperature`, which Google asks to leave out for these models. Other AI features still send it.
+- **A failed read (FD-02).** Reading only proposes details, so a read that failed is over: the app shows the server's reason ("Your file is saved…") and the next "Read this file" is a new request. Before, every retry reused a request the server never runs again. An upload that ended unknown can be added again; the same file opens the kept one. A step that may have added something still stays unresolved. An inspection report the AI service could not read answers 503 with a named reason.
+- **Keep without reading (FD-03).** Clears a failed or unsettled read, so no error follows the saved file.
+- **Who can see it (FD-11).** The choice stays for "Add another file" and returns to everyone only when the sheet closes.
+- **Explore search (FD-01).** Finds the five shortcuts, by name and by words such as "documents", "files" and "receipt".
+
 **Revision 1.697 — Plan and monitor: counts that match their screens, and clearer emergency follow-up (2027-01-01):** Four follow-up findings. No schema change.
 
 - **DIY counts match the DIY list.** The Explore row and the DIY topic count guided projects plus the tracked ones the household does itself, from the same place the list reads (`activeDiyProjects.ts`). In the app, "Track my contractor projects" is now "Track my home projects", since the tracker and its count hold both kinds; a DIY project is counted in both rows.
@@ -589,7 +597,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.697
+**Version:** 1.698
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

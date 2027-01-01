@@ -83,6 +83,10 @@ export function failureMessage(error: unknown, fallback: string): string {
   return fixable && error.message && !/^Request failed/.test(error.message) ? error.message : fallback;
 }
 
+/** Our own server answered with a failure it names, so the outcome is known: a file that couldn’t be stored, checked or read. */
+const answered = (error: ApiError) => !error.isNetwork && !!error.code && error.code in FAILURE_COPY;
+/** Reading only proposes details and adds nothing to the home, so a read that failed can simply be started again. */
+const isRead = (input: StepInput) => input.step.path === 'analyze';
 const uncertain = (error: ApiError) => error.isNetwork || (typeof error.status === 'number' && error.status >= 500);
 const isStatus = (data: unknown): data is MobileOperationStatus =>
   typeof data === 'object' && data !== null && 'operationId' in data && 'state' in data && !('recordId' in data);
@@ -144,7 +148,7 @@ export async function uploadIntake(api: IntakeApi & OperationApi, input: UploadI
       const view = await reload(api, input.propertyId, recordId);
       if (view && view !== 'gone') return { kind: 'view', view: view.view, revision: view.revision, notice: 'This file is already in your Home Records, so Cozy picked it up where you left off.' };
     }
-    if (uncertain(error)) return checkUpload(api, input);
+    if (uncertain(error) && !answered(error)) return checkUpload(api, input);
     if (lost(error)) return { kind: 'gone' };
     return { kind: 'failed', message: failureMessage(error, 'The file could not be added. Try again.') };
   }
@@ -169,7 +173,12 @@ async function resolveUpload(api: IntakeApi, input: UploadInput, status: MobileO
     return view ? { kind: 'view', view: view.view, revision: view.revision } : { kind: 'pending' };
   }
   if (status.state === 'REJECTED') return { kind: 'failed', message: 'The file could not be added. Nothing was saved.' };
-  if (status.state === 'UNKNOWN') return { kind: 'unresolved' };
+  if (status.state === 'UNKNOWN') {
+    // The server never runs this request again, so sending it again would change nothing. The same file added again opens the kept one.
+    const view = status.resourceId ? await reload(api, input.propertyId, status.resourceId) : null;
+    if (view && view !== 'gone') return { kind: 'view', view: view.view, revision: view.revision };
+    return { kind: 'failed', message: 'Something went wrong while adding the file. Add it again: if it was saved, Cozy opens the saved one.' };
+  }
   return { kind: 'pending' };
 }
 
@@ -209,7 +218,7 @@ async function attemptStep(api: IntakeApi & OperationApi, input: StepInput): Pro
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.code === 'ASK_MOBILE_CONFLICT') return reloadAs(api, input, 'changed');
-    if (uncertain(error)) return checkStep(api, input);
+    if (uncertain(error) && !(isRead(input) && answered(error))) return checkStep(api, input);
     if (lost(error)) return { kind: 'gone' };
     const fresh = await reload(api, input.propertyId, input.recordId);
     if (fresh === 'gone') return { kind: 'gone' };
@@ -231,7 +240,7 @@ export async function checkStep(api: IntakeApi & OperationApi, input: StepInput)
 
 async function resolveStep(api: IntakeApi, input: StepInput, status: MobileOperationStatus): Promise<IntakeOutcome> {
   if (status.state === 'ACCEPTED') return reloadAs(api, input, 'view');
-  if (status.state === 'REJECTED') {
+  if (status.state === 'REJECTED' || (status.state === 'UNKNOWN' && isRead(input))) {
     const fresh = await reload(api, input.propertyId, input.recordId);
     if (fresh === 'gone') return { kind: 'gone' };
     return { kind: 'failed', message: fallbackFor(input.step), view: fresh?.view ?? null, revision: fresh?.revision };

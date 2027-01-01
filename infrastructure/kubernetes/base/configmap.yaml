@@ -29,7 +29,7 @@ data:
 
   # Gemini / AI
   GEMINI_CHAT_ENABLED: "true"
-  GEMINI_MODEL: "gemini-2.0-flash"
+  GEMINI_MODEL: "gemini-3.5-flash-lite"
   # AI Home Concierge / Ask operational controls. Individual operations can
   # be paused with ASK_OPERATION_<OPERATION_ID>_ENABLED=false.
   ASK_ENABLED: "true"
