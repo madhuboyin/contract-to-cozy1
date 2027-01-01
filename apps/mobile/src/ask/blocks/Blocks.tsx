@@ -281,6 +281,10 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
         <Btn theme={theme} wide kind="primary" label="Ask repair vs. replace" disabled={!!props.busy || props.pendingUnsupported}
           onPress={() => props.onAsk({ message: 'Should I repair or replace my water heater?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })} />
       ) : null}
+      {line && /\b\d+ home details? still need review\b/i.test(line) && !block.actions.length ? (
+        <Btn theme={theme} wide kind="primary" label="Add missing details" disabled={!!props.busy || props.pendingUnsupported}
+          onPress={() => props.onAsk({ message: 'Help me fill in my home details', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })} />
+      ) : null}
       <Actions actions={block.actions} raised={panel} {...props} />
     </View>
   );
@@ -852,7 +856,8 @@ function GenericGroupedList({ block, said, summaryActions, ...props }: { block: 
   const rawAbout = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
   const dupChoose = !!rawAbout && /^choose one\b/i.test(rawAbout.trim()) && !!said?.some(s => /\bchoose one\b/i.test(s));
   const rawDateFilter = !!rawAbout && /^Date filter:.*in [A-Z][a-z]+\/[A-Za-z_ ]+\.?$/i.test(rawAbout.trim());
-  const about = rawAbout && !dupChoose && !rawDateFilter ? brandCopy(rawAbout) : null;
+  const internalHint = !!rawAbout && /^Each choice asks a focused follow-up\b/i.test(rawAbout.trim());
+  const about = rawAbout && !dupChoose && !rawDateFilter && !internalHint ? brandCopy(rawAbout) : null;
   const { narrow, order } = splitChips(block.filters ?? []);
   const { strip: chips, menus } = splitGroups(narrow);
   const off = !!props.busy || props.pendingUnsupported;
@@ -1074,7 +1079,7 @@ function RetryCard({ busy, onRetry }: BlockProps & { onRetry?: () => void }) {
     <Card theme={theme}>
       <Heading theme={theme}>This answer needs a refresh</Heading>
       <Text style={[styles.body, { color: theme.muted }]}>We can’t show the saved version. Ask it again to see it with your home’s current details.</Text>
-      {onRetry ? <Btn theme={theme} kind="primary" label="Try again" disabled={busy} onPress={onRetry} /> : null}
+      {onRetry ? <Btn theme={theme} wide kind="primary" label="Try again" disabled={busy} onPress={onRetry} /> : null}
     </Card>
   );
 }

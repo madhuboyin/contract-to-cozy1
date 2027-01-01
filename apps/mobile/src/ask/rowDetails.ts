@@ -4,7 +4,7 @@ import { readable } from './readable';
 /** Codes for "nothing to say", and names of our own lists. */
 const NOTHING_NEW = new Set(['unknown', 'ok', 'home item', 'action center']);
 /** Some facts arrive as lower-case codes ("hvac", "urgent priority"). */
-const worded = (fact: string) => (fact === 'hvac' ? 'HVAC' : readable(fact));
+const worded = (fact: string) => (fact === 'hvac' ? 'HVAC' : readable(fact.replace(/^(\d+)\s+NEED REVIEW$/, '$1 need review')));
 
 /** A day that has gone by and still matters. */
 export const isLate = (fact: string) => /^(?:was due|overdue|expired)\b/i.test(fact);
@@ -18,7 +18,8 @@ export function rowDetails(item: GroupedListItem, near: string[] = []): string[]
   const labels = [item.timingLabel, item.amountLabel].filter((v): v is string => Boolean(v));
   // Record states arrive as codes ("OVERDUE", "IN_PROGRESS"); anything else is already worded.
   const status = item.status && /^[A-Z]+(_[A-Z]+)*$/.test(item.status)
-    ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ') : item.status;
+    ? item.status[0] + item.status.slice(1).toLowerCase().replace(/_/g, ' ')
+    : item.status?.replace(/^(\d+)\s+NEED REVIEW$/, '$1 need review');
   // A task on a list of open tasks is pending; the word tells no row from another.
   const plain = status === 'Pending' && item.entityType === 'MAINTENANCE_TASK';
   // "Overdue" beside "Was due Aug 26" says it twice.

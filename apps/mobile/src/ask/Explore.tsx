@@ -164,8 +164,13 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
             <>
               {topic.starters.length ? <Group>{topic.starters.map(s => {
                 const why = whyNot(s);
-                const fallback = /\battention\b/i.test(s.label) ? 'bell' : /\bnext season\b/i.test(s.label) ? 'calendar' : TOPIC_ICONS[topic.id];
-                return <Row key={s.id} icon={ideaIcon(s.id, s.label, fallback)} label={s.label} detail={why ?? undefined}
+                const topicIcon: IconName | null = /^browse\b/i.test(s.label) ? 'search'
+                  : /^how complete\b/i.test(s.label) ? 'check'
+                  : /^add\b/i.test(s.label) ? 'plus'
+                  : /\battention\b/i.test(s.label) ? 'bell'
+                  : /\bnext season\b/i.test(s.label) ? 'calendar'
+                  : null;
+                return <Row key={s.id} icon={topicIcon ?? ideaIcon(s.id, s.label, TOPIC_ICONS[topic.id])} label={s.label} detail={why ?? undefined}
                   onPress={why ? undefined : s.interactionType === 'SELECT_TARGET' ? () => setPage({ at: 'pick', id: topic.id, starterId: s.id }) : asks(starterRequest(topic, s))} hint={s.interactionType === 'SELECT_TARGET' ? 'Lets you choose one' : 'Asks this'} />;
               })}</Group> : <Text style={[styles.body, { color: theme.text }]}>Nothing to suggest here right now. You can still ask anything about your home.</Text>}
               {first.at === 'all' ? null : <Group><Row icon="explore" label="More ideas" onPress={() => setPage({ at: 'all' })} /></Group>}
