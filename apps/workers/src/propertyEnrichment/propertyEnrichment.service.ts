@@ -97,16 +97,30 @@ type PropertyForMerge = {
   zipCode: string;
   addressIdentityVersion: number;
   dwellingType: string;
+  occupancyStatus: string;
   yearBuilt: number | null;
   propertySize: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
   heatingType: string | null;
+  primaryHeatingFuel: string | null;
   coolingType: string | null;
+  waterSource: string;
+  sewerSystem: string;
   roofType: string | null;
   foundationType: string | null;
   sidingType: string | null;
+  stories: number | null;
   hasFireplace: boolean | null;
+  hasGarage: boolean | null;
+  garageSpaces: number | null;
+  purchasePriceCents: number | null;
+  purchaseDate: Date | null;
+  hasHoa: boolean | null;
+  hoaMonthlyCents: number | null;
+  latestTaxYear: number | null;
+  annualPropertyTaxCents: number | null;
+  assessedValueCents: number | null;
   county: string | null;
   countyFips: string | null;
   latitude: number | null;
@@ -163,16 +177,29 @@ function currentCanonicalValue(
 ): unknown {
   switch (fact.propertyField) {
     case 'dwellingType': return property.dwellingType;
+    case 'occupancyStatus': return property.occupancyStatus;
     case 'yearBuilt': return property.yearBuilt;
     case 'propertySize': return property.propertySize;
     case 'bedrooms': return property.bedrooms;
     case 'bathrooms': return property.bathrooms;
     case 'heatingType': return property.heatingType;
+    case 'primaryHeatingFuel': return property.primaryHeatingFuel;
     case 'coolingType': return property.coolingType;
+    case 'waterSource': return property.waterSource;
+    case 'sewerSystem': return property.sewerSystem;
     case 'roofType': return property.roofType;
     case 'foundationType': return property.foundationType;
     case 'sidingType': return property.sidingType;
+    case 'stories': return property.stories;
     case 'hasFireplace': return property.hasFireplace;
+    case 'hasGarage': return property.hasGarage;
+    case 'garageSpaces': return property.garageSpaces;
+    case 'purchasePriceCents': return property.purchasePriceCents;
+    case 'purchaseDate': return property.purchaseDate ? property.purchaseDate.toISOString().slice(0, 10) : null;
+    case 'hoaMonthlyCents': return property.hoaMonthlyCents;
+    case 'latestTaxYear': return property.latestTaxYear;
+    case 'annualPropertyTaxCents': return property.annualPropertyTaxCents;
+    case 'assessedValueCents': return property.assessedValueCents;
     case 'lotSizeSqFt': return property.exteriorProfile?.lotSizeSqFt ?? null;
     case 'hasPoolOrSpa': return property.exteriorProfile?.hasPoolOrSpa ?? null;
     case 'county': return property.county;
@@ -250,16 +277,32 @@ function propertyPatchForFacts(
   for (const fact of facts) {
     switch (fact.propertyField) {
       case 'dwellingType': patch.dwellingType = fact.value; break;
+      case 'occupancyStatus': patch.occupancyStatus = fact.value; break;
       case 'yearBuilt': patch.yearBuilt = fact.value; break;
       case 'propertySize': patch.propertySize = fact.value; break;
       case 'bedrooms': patch.bedrooms = fact.value; break;
       case 'bathrooms': patch.bathrooms = fact.value; break;
       case 'heatingType': patch.heatingType = fact.value; break;
+      case 'primaryHeatingFuel': patch.primaryHeatingFuel = fact.value; break;
       case 'coolingType': patch.coolingType = fact.value; break;
+      case 'waterSource': patch.waterSource = fact.value; break;
+      case 'sewerSystem': patch.sewerSystem = fact.value; break;
       case 'roofType': patch.roofType = fact.value; break;
       case 'foundationType': patch.foundationType = fact.value; break;
       case 'sidingType': patch.sidingType = fact.value; break;
+      case 'stories': patch.stories = fact.value; break;
       case 'hasFireplace': patch.hasFireplace = fact.value; break;
+      case 'hasGarage': patch.hasGarage = fact.value; break;
+      case 'garageSpaces': patch.garageSpaces = fact.value; break;
+      case 'purchasePriceCents': patch.purchasePriceCents = fact.value; break;
+      case 'purchaseDate': patch.purchaseDate = new Date(`${fact.value}T00:00:00.000Z`); break;
+      case 'hoaMonthlyCents':
+        patch.hoaMonthlyCents = fact.value;
+        if (property.hasHoa === null) patch.hasHoa = fact.value > 0;
+        break;
+      case 'latestTaxYear': patch.latestTaxYear = fact.value; break;
+      case 'annualPropertyTaxCents': patch.annualPropertyTaxCents = fact.value; break;
+      case 'assessedValueCents': patch.assessedValueCents = fact.value; break;
       case 'county': patch.county = fact.value; break;
       case 'countyFips': patch.countyFips = fact.value; break;
       case 'coordinates':
@@ -565,16 +608,30 @@ export class PropertyEnrichmentService {
           zipCode: true,
           addressIdentityVersion: true,
           dwellingType: true,
+          occupancyStatus: true,
           yearBuilt: true,
           propertySize: true,
           bedrooms: true,
           bathrooms: true,
           heatingType: true,
+          primaryHeatingFuel: true,
           coolingType: true,
+          waterSource: true,
+          sewerSystem: true,
           roofType: true,
           foundationType: true,
           sidingType: true,
+          stories: true,
           hasFireplace: true,
+          hasGarage: true,
+          garageSpaces: true,
+          purchasePriceCents: true,
+          purchaseDate: true,
+          hasHoa: true,
+          hoaMonthlyCents: true,
+          latestTaxYear: true,
+          annualPropertyTaxCents: true,
+          assessedValueCents: true,
           county: true,
           countyFips: true,
           latitude: true,

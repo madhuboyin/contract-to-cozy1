@@ -98,10 +98,10 @@ test('uses the fixed RentCast origin, structured address, suppression flag, and 
   assert.equal(calls[0].init.redirect, 'error');
   assert.equal(calls[0].init.headers['X-Api-Key'], 'secret-key');
   assert.equal(outcome.records[0].owner, undefined);
-  assert.equal(outcome.records[0].lastSalePrice, undefined);
+  assert.equal(outcome.records[0].lastSalePrice, 270000);
   assert.equal(outcome.records[0].estimatedValue, undefined);
   assert.equal(outcome.records[0].features.roofType, 'Asphalt');
-  assert.equal(outcome.records[0].features.garage, undefined);
+  assert.equal(outcome.records[0].features.garage, true);
 });
 
 test('omits malformed optional values without exposing unknown response fields', async () => {

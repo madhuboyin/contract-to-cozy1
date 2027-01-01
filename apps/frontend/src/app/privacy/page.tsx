@@ -29,8 +29,10 @@ export default function PrivacyPage() {
         <li>
           <strong>Public-record enrichment:</strong> after you add or change a property address,
           we may send that residential address, including a unit when provided, to RentCast to
-          locate public property records. We use only selected structural and location facts; we
-          do not import RentCast owner, sale, valuation, rent, tax, or listing data in this feature.
+          locate public property records. We use only selected structural, location, utility,
+          last-sale, HOA, and public tax/assessment baseline facts to pre-fill your home profile;
+          we do not import RentCast owner PII, valuation/AVM estimates, rent estimates, or
+          listing data in this feature.
         </li>
         <li>
           <strong>Address suggestions:</strong> when you add a home, the address you type is sent to

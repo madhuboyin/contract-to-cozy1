@@ -76,7 +76,28 @@ test('maps every explicit RentCast dwelling type and leaves Land/unknown unsuppo
 });
 
 test('maps only valid allowlisted facts and retains zero bedrooms', () => {
-  const facts = mapRentCastPropertyRecord(record(), 2026);
+  const facts = mapRentCastPropertyRecord(record({
+    ownerOccupied: true,
+    hoa: { fee: 125.5 },
+    propertyTaxes: { 2024: { year: 2024, total: 4200 }, 2025: { year: 2025, total: 4510.25 } },
+    features: {
+      cooling: true,
+      coolingType: 'Central',
+      exteriorType: 'Siding',
+      fireplace: true,
+      floorCount: 2,
+      foundationType: 'Slab',
+      garage: true,
+      garageSpaces: 2,
+      heating: true,
+      heatingType: 'Forced Air',
+      pool: true,
+      poolType: 'Concrete',
+      roofType: 'Asphalt',
+      sewerType: 'Public',
+      waterSource: 'Municipal',
+    },
+  }), 2026);
   assert.deepEqual(factMap(facts), new Map([
     ['core.dwellingType', 'DETACHED_SINGLE_FAMILY'],
     ['core.yearBuilt', 1973],
@@ -94,9 +115,21 @@ test('maps only valid allowlisted facts and retains zero bedrooms', () => {
     ['structure.sidingType', 'Siding'],
     ['systems.hasFireplace', true],
     ['exterior.hasPoolOrSpa', true],
+    ['core.occupancyStatus', 'OWNER_OCCUPIED'],
+    ['systems.waterSource', 'PUBLIC'],
+    ['systems.sewerSystem', 'PUBLIC_SEWER'],
+    ['structure.stories', 2],
+    ['exterior.hasGarage', true],
+    ['exterior.garageSpaces', 2],
+    ['financial.purchasePriceCents', 27000000],
+    ['financial.purchaseDate', '2024-11-18'],
+    ['financial.hoaMonthlyCents', 12550],
+    ['tax.latestTaxYear', 2025],
+    ['tax.annualPropertyTaxCents', 451025],
+    ['tax.assessedValueCents', 29000000],
   ]));
   const serialized = JSON.stringify(facts);
-  assert.doesNotMatch(serialized, /sale|owner|estimate|rent|listing|tax|financ/i);
+  assert.doesNotMatch(serialized, /Private Owner|estimate|rent|listing/i);
 });
 
 test('combines RentCast state/county components into canonical five-digit FIPS', () => {
@@ -118,6 +151,12 @@ test('omits malformed fields individually without failing valid fields', () => {
     countyFips: '29',
     latitude: 91,
     longitude: -98,
+    ownerOccupied: false,
+    lastSalePrice: -100,
+    lastSaleDate: 'not-a-date',
+    hoa: { fee: -5 },
+    taxAssessments: { 2025: { value: 0 } },
+    propertyTaxes: { 2025: { total: -10 } },
     features: undefined,
   }), 2026));
   assert.deepEqual([...facts.keys()], ['core.dwellingType']);
@@ -184,8 +223,9 @@ test('fingerprint is stable for accepted identity/facts and ignores forbidden ra
   assert.equal(
     fingerprintRentCastRecord(record({
       owner: { names: ['Different Owner'] },
-      lastSalePrice: 999999,
       estimatedValue: 888888,
+      rent: 9999,
+      listing: { price: 999999 },
     }), mapRentCastPropertyRecord(base, 2026)),
     fingerprint,
   );

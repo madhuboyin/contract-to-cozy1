@@ -13,18 +13,37 @@ export const DEFAULT_RENTCAST_MAX_RESPONSE_BYTES = 1_000_000;
 const optionalText = z.string().trim().min(1).max(500).nullish().catch(undefined);
 const optionalNumber = z.number().finite().nullish().catch(undefined);
 const optionalBoolean = z.boolean().nullish().catch(undefined);
+const taxAssessmentEntrySchema = z.object({
+  year: optionalNumber,
+  value: optionalNumber,
+  land: optionalNumber,
+  improvements: optionalNumber,
+});
+const propertyTaxEntrySchema = z.object({
+  year: optionalNumber,
+  total: optionalNumber,
+});
+const hoaSchema = z.object({
+  fee: optionalNumber,
+}).nullish().catch(undefined);
 const featuresSchema = z.object({
   cooling: optionalBoolean,
   coolingType: optionalText,
   exteriorType: optionalText,
   fireplace: optionalBoolean,
   fireplaceType: optionalText,
+  floorCount: optionalNumber,
   foundationType: optionalText,
+  garage: optionalBoolean,
+  garageSpaces: optionalNumber,
+  garageType: optionalText,
   heating: optionalBoolean,
   heatingType: optionalText,
   pool: optionalBoolean,
   poolType: optionalText,
   roofType: optionalText,
+  sewerType: optionalText,
+  waterSource: optionalText,
 }).nullish().catch(undefined);
 const recordSchema = z.object({
   id: z.string().trim().min(1).max(500),
@@ -46,6 +65,12 @@ const recordSchema = z.object({
   lotSize: optionalNumber,
   yearBuilt: optionalNumber,
   assessorID: optionalText,
+  ownerOccupied: optionalBoolean,
+  lastSalePrice: optionalNumber,
+  lastSaleDate: optionalText,
+  hoa: hoaSchema,
+  taxAssessments: z.record(z.string(), taxAssessmentEntrySchema).nullish().catch(undefined),
+  propertyTaxes: z.record(z.string(), propertyTaxEntrySchema).nullish().catch(undefined),
   features: featuresSchema,
 });
 const responseSchema = z.array(recordSchema).max(100);

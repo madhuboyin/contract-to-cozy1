@@ -67,15 +67,15 @@ test('property enrichment enqueue uses a safe versioned payload and stable BullM
 
   assert.equal(outcome, 'ENQUEUED');
   assert.deepEqual(added, [{
-    name: 'rentcast-property-enrichment-v3',
+    name: 'rentcast-property-enrichment-v4',
     data: {
       propertyId: 'property-1',
       provider: 'RENTCAST',
       addressVersion: 7,
-      contractVersion: 3,
+      contractVersion: 4,
     },
     opts: {
-      jobId: 'rentcast-property-1-7-v3',
+      jobId: 'rentcast-property-1-7-v4',
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
     },

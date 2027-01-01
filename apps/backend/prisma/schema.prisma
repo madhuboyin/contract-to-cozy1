@@ -4240,6 +4240,18 @@ model Property {
   lastAppraisedValue Int?
   lastAppraisalDate  DateTime?
 
+  // Public-record / onboarding baseline fields (RentCast v4 enrichment)
+  stories                Float?
+  hasGarage              Boolean?
+  garageSpaces           Int?
+  purchasePriceCents     Int?
+  purchaseDate           DateTime?
+  hasHoa                 Boolean?
+  hoaMonthlyCents        Int?
+  latestTaxYear          Int?
+  annualPropertyTaxCents Int?
+  assessedValueCents     Int?
+
   // NEW: Gamification & Streak Tracking
   currentStreak    Int       @default(0)
   longestStreak    Int       @default(0)

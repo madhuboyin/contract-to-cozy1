@@ -11,6 +11,8 @@ import type {
   SupportedFoundationType,
   SupportedHeatingType,
   SupportedRoofType,
+  SupportedSewerSystemType,
+  SupportedWaterSourceType,
 } from './contracts';
 
 const DWELLING_TYPE_MAP: Readonly<Record<RentCastPropertyType, SupportedDwellingType | null>> = {
@@ -85,6 +87,79 @@ const FOUNDATION_TYPE_MAP: Readonly<Record<string, SupportedFoundationType>> = {
   'mixed': 'MIXED',
   'other': 'OTHER',
 };
+
+const WATER_SOURCE_MAP: Readonly<Record<string, SupportedWaterSourceType>> = {
+  'public': 'PUBLIC',
+  'municipal': 'PUBLIC',
+  'city': 'PUBLIC',
+  'city water': 'PUBLIC',
+  'county': 'PUBLIC',
+  'well': 'PRIVATE_WELL',
+  'private well': 'PRIVATE_WELL',
+  'shared well': 'SHARED_WELL',
+};
+
+const SEWER_SYSTEM_MAP: Readonly<Record<string, SupportedSewerSystemType>> = {
+  'public': 'PUBLIC_SEWER',
+  'public sewer': 'PUBLIC_SEWER',
+  'municipal': 'PUBLIC_SEWER',
+  'city': 'PUBLIC_SEWER',
+  'sewer': 'PUBLIC_SEWER',
+  'septic': 'SEPTIC',
+  'septic tank': 'SEPTIC',
+};
+
+const HEATING_FUEL_PATTERNS: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:natural\s+)?gas\b/i, 'Gas'],
+  [/\belectric(?:ity)?\b/i, 'Electric'],
+  [/\bpropane\b/i, 'Propane'],
+  [/\boil\b/i, 'Oil'],
+];
+
+const MAX_DOLLARS_FOR_CENTS = 20_000_000; // $20M fits safely in signed 32-bit Int cents
+
+function dollarsToCents(value: unknown, { allowZero = false }: { allowZero?: boolean } = {}): number | null {
+  if (!finiteNumber(value)) return null;
+  if (allowZero ? value < 0 : value <= 0) return null;
+  if (value > MAX_DOLLARS_FOR_CENTS) return null;
+  return Math.round(value * 100);
+}
+
+function isoDateOnly(value: unknown, currentYear: number): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const year = parsed.getUTCFullYear();
+  if (year < 1800 || year > currentYear + 1) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
+function extractHeatingFuel(value: unknown): string | null {
+  const normalized = normalizedProviderText(value);
+  if (!normalized) return null;
+  const matched = HEATING_FUEL_PATTERNS.filter(([pattern]) => pattern.test(normalized));
+  return matched.length === 1 ? matched[0][1] : null;
+}
+
+function latestYearEntry<T extends { year?: number | null }>(
+  entries: Record<string, T> | null | undefined,
+  currentYear: number,
+  getAmount: (entry: T) => unknown,
+): { year: number; cents: number } | null {
+  if (!entries || typeof entries !== 'object') return null;
+  let best: { year: number; cents: number } | null = null;
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rawYear = finiteNumber(entry.year) ? entry.year : Number(key);
+    if (!Number.isInteger(rawYear) || rawYear < 1900 || rawYear > currentYear + 1) continue;
+    const cents = dollarsToCents(getAmount(entry));
+    if (cents === null) continue;
+    if (!best || rawYear > best.year) best = { year: rawYear, cents };
+  }
+  return best;
+}
 
 function finiteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -255,6 +330,66 @@ export function mapRentCastPropertyRecord(
   const hasPrivatePoolOrSpa = privatePoolPresence(record);
   if (hasPrivatePoolOrSpa !== null && dwellingType && PRIVATE_EXTERIOR_APPLICABLE.has(dwellingType)) {
     facts.push({ factKey: 'exterior.hasPoolOrSpa', propertyField: 'hasPoolOrSpa', value: hasPrivatePoolOrSpa });
+  }
+
+  // Tier 1 additions (existing Property columns)
+  if (record.ownerOccupied === true) {
+    facts.push({ factKey: 'core.occupancyStatus', propertyField: 'occupancyStatus', value: 'OWNER_OCCUPIED' });
+  }
+  const waterSource = mappedProviderEnum(record.features?.waterSource, WATER_SOURCE_MAP);
+  if (waterSource) {
+    facts.push({ factKey: 'systems.waterSource', propertyField: 'waterSource', value: waterSource });
+  }
+  const sewerSystem = mappedProviderEnum(record.features?.sewerType, SEWER_SYSTEM_MAP);
+  if (sewerSystem) {
+    facts.push({ factKey: 'systems.sewerSystem', propertyField: 'sewerSystem', value: sewerSystem });
+  }
+  const primaryHeatingFuel = record.features?.heating !== false ? extractHeatingFuel(record.features?.heatingType) : null;
+  if (primaryHeatingFuel) {
+    facts.push({ factKey: 'systems.primaryHeatingFuel', propertyField: 'primaryHeatingFuel', value: primaryHeatingFuel });
+  }
+
+  // Tier 2 additions (structure, financial, HOA, and latest public tax/assessment baseline)
+  if (finiteNumber(record.features?.floorCount) && record.features.floorCount > 0 && record.features.floorCount <= 10) {
+    facts.push({ factKey: 'structure.stories', propertyField: 'stories', value: record.features.floorCount });
+  }
+  if (typeof record.features?.garage === 'boolean') {
+    facts.push({ factKey: 'exterior.hasGarage', propertyField: 'hasGarage', value: record.features.garage });
+  }
+  if (
+    record.features?.garage !== false
+    && positiveInteger(record.features?.garageSpaces)
+    && record.features.garageSpaces <= 20
+  ) {
+    facts.push({ factKey: 'exterior.garageSpaces', propertyField: 'garageSpaces', value: record.features.garageSpaces });
+  }
+
+  const purchasePriceCents = dollarsToCents(record.lastSalePrice);
+  if (purchasePriceCents !== null) {
+    facts.push({ factKey: 'financial.purchasePriceCents', propertyField: 'purchasePriceCents', value: purchasePriceCents });
+  }
+  const purchaseDate = isoDateOnly(record.lastSaleDate, currentYear);
+  if (purchaseDate) {
+    facts.push({ factKey: 'financial.purchaseDate', propertyField: 'purchaseDate', value: purchaseDate });
+  }
+  const hoaMonthlyCents = dollarsToCents(record.hoa?.fee, { allowZero: true });
+  if (hoaMonthlyCents !== null) {
+    facts.push({ factKey: 'financial.hoaMonthlyCents', propertyField: 'hoaMonthlyCents', value: hoaMonthlyCents });
+  }
+
+  const latestTax = latestYearEntry(record.propertyTaxes, currentYear, (entry) => entry.total);
+  const latestAssessment = latestYearEntry(record.taxAssessments, currentYear, (entry) => entry.value);
+  const latestTaxYear = latestTax && latestAssessment
+    ? Math.max(latestTax.year, latestAssessment.year)
+    : latestTax?.year ?? latestAssessment?.year ?? null;
+  if (latestTaxYear !== null) {
+    facts.push({ factKey: 'tax.latestTaxYear', propertyField: 'latestTaxYear', value: latestTaxYear });
+  }
+  if (latestTax) {
+    facts.push({ factKey: 'tax.annualPropertyTaxCents', propertyField: 'annualPropertyTaxCents', value: latestTax.cents });
+  }
+  if (latestAssessment) {
+    facts.push({ factKey: 'tax.assessedValueCents', propertyField: 'assessedValueCents', value: latestAssessment.cents });
   }
 
   return facts;
