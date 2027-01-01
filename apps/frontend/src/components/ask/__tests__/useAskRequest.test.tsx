@@ -231,3 +231,31 @@ describe('stopAsking and editAndResend', () => {
     expect(create.mock.calls[0][0].launchContext.operationId).toBeUndefined();
   });
 });
+
+it('sends buyer mode on the initial comparison even before the state rerender', async () => {
+  create.mockImplementation(() => ok(exec('e1')));
+  const { hook } = setup({ lifecycleMode: null });
+  await act(async () => { await hook.result.current.ask('Compare my candidate homes', undefined, undefined, { buyerMode: 'PROSPECTIVE_BUYER' }); });
+  expect(create.mock.calls[0][0].lifecycleMode).toBe('PROSPECTIVE_BUYER');
+});
+
+it('keeps a selected closing task scoped to its property and operation', async () => {
+  create.mockImplementation(() => ok(exec('e2')));
+  const source = exec('e1', { operation: { id: 'BUYER_DEADLINES' }, viewState: { resultId: 'r1' },
+    blocks: [{ type: 'GROUPED_LIST', sections: [{ items: [{ id: 'task-9', entityType: 'BUYER_TASK' }] }] }] });
+  writeResultView(window.sessionStorage, resultViewKey('s1', 'p1', 'r1'), { ...EMPTY_RESULT_VIEW, selectedTaskId: 'task-9' });
+  const { hook } = setup({ executions: [source] });
+  await act(async () => { await hook.result.current.ask('Reschedule this task to tomorrow'); });
+  expect(create.mock.calls[0][0].launchContext).toMatchObject({ entityType: 'BUYER_TASK', entityId: 'task-9', operationId: 'BUYER_TASK_UPDATE' });
+  const other = setup({ executions: [source], selectedPropertyId: 'p2' });
+  await act(async () => { await other.hook.result.current.ask('Reschedule this task to tomorrow'); });
+  expect(create.mock.calls[1][0].launchContext.entityId).toBeUndefined();
+});
+
+it('carries the property and exact buyer task into the initial read only', async () => {
+  create.mockImplementation(() => ok(exec('answer')));
+  const message = 'Why does this task matter before closing?';
+  const { hook } = setup({ launchRecord: { message, operationId: 'BUYER_PLAN_STATUS', entityId: 'insurance', entityType: 'BUYER_TASK' } });
+  await act(async () => { await hook.result.current.ask(message); });
+  expect(create.mock.calls[0][0]).toMatchObject({ propertyId: 'p1', launchContext: { operationId: 'BUYER_PLAN_STATUS', entityType: 'BUYER_TASK', entityId: 'insurance' } });
+});

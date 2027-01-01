@@ -1,0 +1,32 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { api } from '@/lib/api/client';
+import { BuyerPurchaseBar } from '../BuyerPurchaseBar';
+
+jest.mock('@/lib/api/client', () => ({ api: { getBuyerClosingHome: jest.fn() } }));
+const response = (stage: string, status = 'ACTIVE') => ({ success: true, data: {
+  presentationMode: 'BUYER_CLOSING', overview: { property: { id: 'p1', address: 'Test Street' },
+    journey: { stage, status, targetCloseDate: '2027-03-01T00:00:00Z', progress: { percent: 55 } } },
+} });
+
+test.each([
+  ['OFFER_CONTRACT', 'Contract dates', 'BUYER_CONTRACT_TIMELINE'],
+  ['DUE_DILIGENCE', 'Inspection', 'BUYER_INSPECTION_REVIEW'],
+  ['CLOSING_PREP', 'Walkthrough', 'BUYER_WALKTHROUGH_READINESS'],
+])('purchase shortcuts reflect %s and cannot persist across properties', async (stage, label, operation) => {
+  (api.getBuyerClosingHome as jest.Mock).mockResolvedValueOnce(response(stage)).mockResolvedValueOnce(response(stage));
+  const onAsk = jest.fn();
+  const bar = (id: string) => <BuyerPurchaseBar propertyId={id} refreshKey="" disabled={false} onAsk={onAsk} />;
+  const { rerender } = render(bar('p1'));
+  fireEvent.click(await screen.findByRole('button', { name: label }));
+  expect(onAsk).toHaveBeenCalledWith(expect.any(String), operation);
+  expect(screen.getByText(/55% complete/)).toBeInTheDocument();
+  rerender(bar('p2'));
+  expect(screen.queryByText(/Test Street/)).toBeNull();
+});
+
+test('paused plans show status only', async () => {
+  (api.getBuyerClosingHome as jest.Mock).mockResolvedValueOnce(response('CLOSING_PREP', 'PAUSED'));
+  render(<BuyerPurchaseBar propertyId="p1" refreshKey="" disabled={false} onAsk={jest.fn()} />);
+  await screen.findByRole('button', { name: 'Plan status' });
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+});

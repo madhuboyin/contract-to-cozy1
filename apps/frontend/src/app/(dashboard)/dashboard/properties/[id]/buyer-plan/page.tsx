@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { buildAskWorkspaceHref } from '@/lib/navigation/askNavigation';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -685,6 +686,16 @@ export default function BuyerPlanPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{task.title}</p>{task.templateKey && <Badge variant="secondary">Plan template</Badge>}{stranded && <Badge className="bg-amber-200 text-amber-950">Resolve before handoff</Badge>}</div>
                     <p className="mt-1 text-sm text-muted-foreground">{task.description}</p>
+                    {plan.status === 'ACTIVE' && ['OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(plan.stage)
+                      && !done && !resolvedWithoutCompletion && <Link
+                        className="inline-flex min-h-10 items-center text-sm font-semibold text-teal-800 underline-offset-4 hover:underline"
+                        aria-label={`Ask about this task: ${task.title}`}
+                        href={buildAskWorkspaceHref({
+                          propertyId, question: 'Why does this task matter before closing?',
+                          launchOperationId: 'BUYER_PLAN_STATUS', launchEntityType: 'BUYER_TASK', launchEntityId: task.id,
+                          backTo: `/dashboard/properties/${encodeURIComponent(propertyId)}/buyer-plan?taskId=${encodeURIComponent(task.id)}`,
+                        })}
+                      >Ask about this task</Link>}
                     <p className="mt-1 text-xs text-muted-foreground">{task.dueAt ? `Due ${new Date(task.dueAt).toLocaleDateString()}` : 'No due date'}{task.handedOffMaintenanceTaskId ? ' · In recurring Home feed' : ''}</p>
                   </div>
                 </div>

@@ -9,5 +9,6 @@ export interface BuyerPlanContext {
   propertyId: string;
   presentationMode: BuyerDashboardPresentationMode;
   overview: BuyerClosingHomeOverview | null;
+  deadlineTotals?: { blockers: number; milestones: number; unmapped: number };
   contextVersion: string;
 }

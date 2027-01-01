@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BlockView } from '../blocks/registry';
 import { BuyerTaskResultList, buyerTaskActionsForLiveState } from '../BuyerTaskResultList';
 import type { AskPresentationBlock } from '@/features/ask/types';
 import { api } from '@/lib/api/client';
 import type { HomeBuyerTask } from '@/types';
 
-jest.mock('@/lib/api/client', () => ({ api: { getHomeBuyerTask: jest.fn() } }));
+jest.mock('@/lib/api/client', () => ({ api: { getHomeBuyerTask: jest.fn(), listHouseholdMembers: jest.fn() } }));
 const mockedGet = api.getHomeBuyerTask as jest.MockedFunction<typeof api.getHomeBuyerTask>;
 
 // FRD v1.46 buyer-closing capability-card slice.
@@ -28,7 +28,7 @@ const shown = () => Array.from(document.querySelectorAll('[data-buyer-task-actio
 async function open(live: HomeBuyerTask | Error, onAction = jest.fn(), actions = ACTIONS, onAccessLost = jest.fn()) {
   if (live instanceof Error) mockedGet.mockRejectedValueOnce(live); else mockedGet.mockResolvedValueOnce({ success: true, data: live } as Awaited<ReturnType<typeof api.getHomeBuyerTask>>);
   render(<BuyerTaskResultList block={block(actions)} propertyId="home" onAction={onAction} onFilter={jest.fn()} onAccessLost={onAccessLost} link={link} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Order the appraisal' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Order the appraisal' })); });
   return { onAction, onAccessLost };
 }
 const apiError = (message: string, status: number) => Object.assign(new Error(message), { status });
@@ -101,4 +101,26 @@ test('the registry routes buyer-deadlines-list here and wires item actions throu
   fireEvent.click(screen.getByRole('button', { name: 'Order the appraisal' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Mark complete' }));
   expect(onItemAction).toHaveBeenCalledWith('BUYER_TASK', 'task-appraisal', 'Mark this Buyer Plan task complete.', 'BUYER_TASK_COMPLETE', 'MUTATE_RECORD');
+});
+
+test('editing a deadline proposes the selected task and date, without a direct write', async () => {
+  const { onAction } = await open(task(), jest.fn(), [{ ...ACTIONS[0], id: 'buyer-task-update', operationId: 'BUYER_TASK_UPDATE' }]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Change due date' }));
+  fireEvent.change(screen.getByLabelText('New due date'), { target: { value: '2027-02-10' } });
+  expect(onAction).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Review date'));
+  expect(onAction).toHaveBeenCalledWith('BUYER_TASK', 'task-appraisal', 'Reschedule this Buyer Plan task to 2027-02-10', 'BUYER_TASK_UPDATE', 'MUTATE_RECORD');
+});
+
+test('assignment offers only the current household and requires review', async () => {
+  (api.listHouseholdMembers as jest.Mock).mockResolvedValueOnce(['home', 'other'].map(propertyId => ({
+    propertyId, userId: propertyId, user: { firstName: 'Alex', email: propertyId + '@example.org' },
+  })));
+  const { onAction } = await open(task(), jest.fn(), [{ ...ACTIONS[0], id: 'buyer-task-update', operationId: 'BUYER_TASK_UPDATE' }]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Change assignment' }));
+  await screen.findByText(/home@example.org/);
+  expect(screen.queryByText(/other@example.org/)).toBeNull();
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'home@example.org' } });
+  fireEvent.click(screen.getByText('Review assignment'));
+  expect(onAction).toHaveBeenCalledWith('BUYER_TASK', 'task-appraisal', 'Assign this Buyer Plan task to home@example.org', 'BUYER_TASK_UPDATE', 'MUTATE_RECORD');
 });

@@ -41,8 +41,9 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
   // BICC-TRN-001: one controller per in-flight request, keyed by its token, so stopping aborts the browser request itself.
   const controllers = useRef<Map<number, AbortController>>(new Map());
   const beginController = (token: number) => { const controller = new AbortController(); controllers.current.set(token, controller); return controller; };
-  const ask = async (question: string, attribution?: AskPromptAttribution, promptContext?: AskCapabilityPrompt['context'], options?: { presentInConversation?: boolean; suggestedAction?: { actionId: string; fromExecutionId: string }; sessionIdOverride?: string; firstMessageOverride?: boolean }) => {
+  const ask = async (question: string, attribution?: AskPromptAttribution, promptContext?: AskCapabilityPrompt['context'], options?: { buyerMode?: 'PROSPECTIVE_BUYER'; presentInConversation?: boolean; suggestedAction?: { actionId: string; fromExecutionId: string }; sessionIdOverride?: string; firstMessageOverride?: boolean }) => {
     const message = question.trim();
+    const requestMode = options?.buyerMode ?? lifecycleMode;
     const requestedSessionId = options?.sessionIdOverride ?? sessionId;
     // React's loading state is asynchronous. The ref is set synchronously, so
     // a second Enter/paste event in the same render cannot create a duplicate
@@ -66,7 +67,22 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
       const selected = executions.filter((item) => item.viewState && !executions.some((other) => other.continuesExecutionId === item.executionId))
         .map((item) => ({ item, view: readResultView(window.sessionStorage, resultViewKey(item.sessionId, item.property?.id ?? 'general', item.viewState!.resultId)) }))
         .filter(({ view }) => view.selectedTaskId);
-      if (selected.length === 1) promptContext = { sourceExecutionId: selected[0].item.executionId, entityType: 'MAINTENANCE_TASK', entityId: selected[0].view.selectedTaskId! };
+      if (selected.length === 1) {
+        const { item, view } = selected[0];
+        const entityId = view.selectedTaskId!;
+        const buyer = item.blocks?.some(block => block.type === 'GROUPED_LIST'
+          && block.sections.some(section => section.items.some(row => row.entityType === 'BUYER_TASK' && row.id === entityId)));
+        if (buyer && item.property?.id === selectedPropertyId) {
+          const command = message.replace(/^(?:please )?(?:(?:can|could|would) you (?:please )?)?/i, '');
+          let operationId: string | undefined;
+          if (/^(?:reschedule|assign|reassign|unassign|move|postpone|delay)\b/i.test(command)) operationId = 'BUYER_TASK_UPDATE';
+          else if (/^(?:complete|finish)\b|^mark\b.*\b(?:complete|completed|done)\b/i.test(command)) operationId = 'BUYER_TASK_COMPLETE';
+          else if (/^(?:what|when|why|how|explain|show|tell|does|is)\b/i.test(command)) operationId = 'BUYER_PLAN_STATUS';
+          promptContext = { sourceExecutionId: item.executionId, entityType: 'BUYER_TASK', entityId, operationId };
+        } else if (!buyer && item.operation?.id !== 'BUYER_DEADLINES') {
+          promptContext = { sourceExecutionId: item.executionId, entityType: 'MAINTENANCE_TASK', entityId };
+        }
+      }
     }
     const source = executions.find((item) => item.executionId === promptContext?.sourceExecutionId);
     const requestKey = source ? resultRequestKey(source) : `${requestedSessionId}:question`;
@@ -93,7 +109,7 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
       const suggestedActionSource = suggestedAction ? executions.find((item) => item.executionId === suggestedAction.fromExecutionId) : undefined;
       const response = await api.createAskExecution({
         clientRequestId: newId(), sessionId: requestedSessionId, message, propertyId: suggestedAction ? (suggestedActionSource?.property?.id ?? selectedPropertyId ?? null) : (promptContext?.propertyId ?? selectedPropertyId ?? null),
-        ...(lifecycleMode !== undefined ? { lifecycleMode } : {}),
+        ...(requestMode !== undefined ? { lifecycleMode: requestMode } : {}),
         ...(suggestedAction ? { suggestedActionSelection: { suggestedActionId: suggestedAction.actionId, suggestedActionFromExecutionId: suggestedAction.fromExecutionId, message } } : {}),
         launchContext: {
           surface: (isFirstMessage && launchSurface) || (mode === 'page' ? 'ASK_PAGE' : 'GLOBAL_LAUNCHER'),

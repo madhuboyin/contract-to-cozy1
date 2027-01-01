@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { AskIntakeDialog } from './intake/AskIntakeDialog';
 import { CandidateHomesDialog } from './candidates/CandidateHomesDialog';
 import { PreferenceMemoryDialog } from './PreferenceMemoryDialog';
+import { BuyerPurchaseBar } from './BuyerPurchaseBar';
 import { useBuyerMode } from './workspace/useBuyerMode';
 import { ComposerAttachButton } from './attachments/ComposerAttachButton';
 import { RouteContextStarter } from './RouteContextStarter';
@@ -218,6 +219,9 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   useEffect(() => { if (railToggled.current) { railToggled.current = false; document.getElementById('ask-history-toggle')?.focus(); } }, [railExpanded]);
   // ACUI-001: the launch says which home it is about and leads with that home's state; unknown state keeps the generic prompt.
   const propertyLabel = useSelectedPropertyLabel(selectedPropertyId, Boolean(selectedPropertyId));
+  const purchaseProperty = mode === 'page' && !propertyMismatch && selectedPropertyId
+    && concierge.view?.propertyId === selectedPropertyId && concierge.view.journeyContext?.state === 'AVAILABLE'
+    && concierge.view.journeyContext.ownershipState === 'UNDER_CONTRACT' ? selectedPropertyId : null;
   const landingOpening = calm && !concierge.loading && !concierge.failed && concierge.view ? buildConciergeStateStrip(concierge.view).opening : null;
   const askUnavailable = serviceUnavailable
     || concierge.failureCode === ASK_ACCOUNT_ROLE_ELIGIBILITY_DISABLED;
@@ -396,6 +400,10 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const moreIdeas = <CapabilityExplorer row {...explorerProps} />;
   const renderComposer = (placement: 'hero' | 'footer') => (
     <form onSubmit={submit} className={cn('group mx-auto w-full', placement === 'hero' ? 'max-w-none' : calm ? 'max-w-[1140px]' : 'max-w-3xl')} aria-label="Ask Cozy question">
+      {purchaseProperty && <BuyerPurchaseBar key={purchaseProperty} propertyId={purchaseProperty}
+        refreshKey={latestExecution?.status === 'COMPLETED' ? latestExecution.updatedAt : ''}
+        disabled={!online || loading || !sessionId || !!input.trim()}
+        onAsk={(message, operationId) => void ask(message, undefined, { propertyId: purchaseProperty, operationId })} />}
       {!online && <OfflineNotice />}{notice && !error && <p className="mb-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600" role="status" data-ask-notice="">{notice}</p>}
       {error && <div className="mb-2 flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700" role="alert"><AlertTriangle className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1">{error}</span>
         {input.trim() && !loading && sessionId && <button type="button" onClick={() => void ask(input)} className="shrink-0 rounded-lg border border-red-200 bg-white px-2 py-1 font-semibold text-red-800 hover:bg-red-100">Try again</button>}</div>}
@@ -430,7 +438,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
 
   return (
     <AskInlineContext.Provider value={inlineApi}>
-    <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes'); }} />
+    <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes', undefined, undefined, { buyerMode: 'PROSPECTIVE_BUYER' }); }} />
     <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} onCountChange={setAttachedCount} onContinueInHomeRecords={continueChatFileInHomeRecords} />
     <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
     <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} labelPreset={intakeLabelPreset} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} resumeRecordId={intakeResumeRecordId} onResumeConsumed={() => setIntakeResumeRecordId(null)} />
@@ -538,10 +546,10 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
                   </span>
                 </div>
                 <h2 className="relative mt-3 text-[22px] font-semibold leading-tight tracking-[-0.025em] text-white sm:text-[28px]" data-calm-headline={landingOpening ? 'state' : 'generic'}>
-                  {landingOpening ?? 'How can I help with your home today?'}
+                  {purchaseProperty ? 'What would you like to check before closing?' : landingOpening ?? 'How can I help with your home today?'}
                 </h2>
                 <p className="relative mt-1.5 text-sm text-emerald-100/80">
-                  Ask about maintenance, appliances, warranties, local pros, or snap a photo of anything in your home.
+                  {purchaseProperty ? 'Review your next step, closing dates and outstanding documents.' : 'Ask about maintenance, appliances, warranties, local pros, or snap a photo of anything in your home.'}
                 </p>
               </div>
             ) : <p className="mb-4 max-w-2xl text-base leading-7 text-slate-600">Understand your home, compare options, and take the right next step—with answers grounded in your home record.</p>}

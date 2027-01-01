@@ -30,7 +30,8 @@ test('BICC-D42 (STATIC): the session read returns the stored mode, only ever as 
   const read = (p) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
   assert.match(read('controllers/ask.controller.ts'), /data: \{ executions, lifecycleMode \}/);
   const svc = read('services/ask/execution/askSessions.ts');
-  assert.match(svc, /where: \{ id: sessionId, userId \}, select: \{ lifecycleMode: true \}/);
+  assert.match(svc, /where: \{ id: sessionId, userId \}, select: \{ lifecycleMode: true, propertyId: true \}/);
+  assert.match(svc, /if \(session\?\.propertyId && !\(await resolvePropertyAccess\(userId, session\.propertyId\)\)\) return null/);
   assert.match(svc, /=== 'PROSPECTIVE_BUYER' \? 'PROSPECTIVE_BUYER' : null/);
 });
 

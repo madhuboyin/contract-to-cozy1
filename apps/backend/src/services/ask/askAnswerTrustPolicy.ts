@@ -436,7 +436,8 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     .map((operationId) => [operationId, new Set(['hvac-decision-start', 'view-inventory-item', 'add-inventory-item', 'select-hvac-system', 'continue-hvac-decision'])])),
   CANDIDATE_HOMES_REVIEW: new Set(['candidate-homes-buying-basics']),
   // FRD v1.46: + the blocking-task item action; the inline task detail shows it only while the live task is open.
-  BUYER_DEADLINES: new Set(['buyer-task-complete']),
+  BUYER_DEADLINES: new Set(['buyer-task-complete', 'buyer-task-update']),
+  BUYER_TASK_UPDATE: new Set(['buyer-task-update']),
 };
 
 /**

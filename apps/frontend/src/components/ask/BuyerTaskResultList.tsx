@@ -5,7 +5,7 @@ import { ExternalLink, Loader2, X } from 'lucide-react';
 import type { AskItemActionInteractionType, AskPresentationBlock } from '@/features/ask/types';
 import { ResultViewContext } from '@/features/ask/useResultView';
 import { api } from '@/lib/api/client';
-import type { HomeBuyerTask } from '@/types';
+import type { HomeBuyerTask, HouseholdMember } from '@/types';
 import { cn } from '@/lib/utils';
 
 type Block = Extract<AskPresentationBlock, { type: 'GROUPED_LIST' }>;
@@ -18,7 +18,50 @@ const OPEN_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'BLOCKED']);
 // The actions the task's LIVE state allows, mirroring the Buyer Plan page and buyerTaskCompleteResult: Mark complete
 // needs an open (pending, in progress or blocked) task that applies to this purchase. The server re-checks.
 export function buyerTaskActionsForLiveState(actions: ItemAction[], task: Pick<HomeBuyerTask, 'status' | 'applicability'>): ItemAction[] {
-  return actions.filter((action) => action.id === 'buyer-task-complete' && OPEN_STATUSES.has(task.status) && task.applicability !== 'NOT_APPLICABLE');
+  return actions.filter((action) => (action.id === 'buyer-task-complete' || action.id === 'buyer-task-update') && OPEN_STATUSES.has(task.status) && task.applicability !== 'NOT_APPLICABLE');
+}
+
+function BuyerTaskEditor({ propertyId, disabled, onReview }: {
+  propertyId: string; disabled?: boolean; onReview: (message: string) => void;
+}) {
+  const [mode, setMode] = useState<'date' | 'member' | null>(null);
+  const [due, setDue] = useState('');
+  const [members, setMembers] = useState<HouseholdMember[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [email, setEmail] = useState('');
+  useEffect(() => {
+    if (mode !== 'member') return;
+    let active = true;
+    setFailed(false);
+    setMembers(null);
+    setEmail('');
+    api.listHouseholdMembers(propertyId).then(rows => {
+      if (active) setMembers(rows.filter(row => row.propertyId === propertyId));
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [mode, propertyId]);
+  const button = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-teal-800 disabled:opacity-50';
+  return <div className="mt-3">
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={button} disabled={disabled} aria-expanded={mode === 'date'} onClick={() => setMode(mode === 'date' ? null : 'date')}>Change due date</button>
+      <button type="button" className={button} disabled={disabled} aria-expanded={mode === 'member'} onClick={() => setMode(mode === 'member' ? null : 'member')}>Change assignment</button>
+    </div>
+    {mode && <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-white p-3 text-sm">
+      {mode === 'date' ? <>
+        <label>New due date<input type="date" required className="mt-1 block min-h-11 rounded-lg border px-3" value={due} onChange={event => setDue(event.target.value)} /></label>
+        <button type="button" className={button} disabled={disabled || !due} onClick={() => onReview(`Reschedule this Buyer Plan task to ${due}`)}>Review date</button>
+      </> : failed ? <p role="alert">Could not load household members. Close and reopen Change assignment to retry.</p>
+        : !members ? <p role="status">Loading household members…</p> : <>
+          <label className="min-w-0 flex-1">Assign to<select className="mt-1 block min-h-11 w-full rounded-lg border px-2" value={email} onChange={event => setEmail(event.target.value)}>
+            <option value="">Choose a person</option>
+            {members.map(member => <option key={member.userId} value={member.user.email}>{member.displayName || member.user.firstName} ({member.user.email})</option>)}
+            <option value="remove">Remove assignment</option>
+          </select></label>
+          <button type="button" className={button} disabled={disabled || !email} onClick={() => onReview(email === 'remove' ? 'Unassign this Buyer Plan task' : `Assign this Buyer Plan task to ${email}`)}>Review assignment</button>
+        </>}
+      <p className="w-full text-xs text-slate-600">Your plan changes only after you confirm.</p>
+    </div>}
+  </div>;
 }
 
 function errorStatus(error: unknown): number | null {
@@ -78,7 +121,9 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
     if (!loading) headingRef.current?.focus();
   }, [loading]);
 
-  const actions = task && onAction ? buyerTaskActionsForLiveState(item.actions ?? [], task) : [];
+  const available = task && onAction ? buyerTaskActionsForLiveState(item.actions ?? [], task) : [];
+  const update = available.find(action => action.id === 'buyer-task-update');
+  const actions = available.filter(action => action !== update);
 
   return (
     <aside className="border-t border-teal-100 bg-teal-50/40 p-4" aria-labelledby={`buyer-task-detail-${item.id}`}>
@@ -110,8 +155,10 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
         {actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{actions.map((action) => <button key={action.id} type="button" disabled={disabled} data-buyer-task-action={action.id}
           className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
           onClick={() => onAction?.(item.entityType, item.id, action.message, action.operationId, action.interactionType)}>{action.label}</button>)}</div>}
+        {update && expectedPropertyId && <BuyerTaskEditor key={expectedPropertyId} propertyId={expectedPropertyId} disabled={disabled}
+          onReview={message => onAction?.(item.entityType, item.id, message, update.operationId, update.interactionType)} />}
         <p className="mt-3 text-xs text-slate-500">
-          Reopening, assigning, marking not needed and the phase tools are on the Buyer Plan.{' '}
+          Reopening, marking not needed and the phase tools are on the Buyer Plan.{' '}
           {item.href && link(item.href, <>Open in the Buyer Plan<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>)}
         </p>
       </>}
@@ -156,6 +203,7 @@ export function BuyerTaskResultList({ block, propertyId, disabled, onFilter, onA
     </div>
     {block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
       <h4 className="font-semibold">{section.title} · {section.count}</h4>
+      {section.items.length < section.count && <p className="mt-1 text-sm text-slate-600">Showing {section.items.length} of {section.count}</p>}
       <ul className="mt-3 space-y-3">
         {section.items.map((item) => <li key={item.id} className={cn('rounded-xl border p-3', detailId === item.id ? 'border-teal-600 bg-teal-50' : 'border-transparent bg-slate-50')}>
           {item.entityType === 'BUYER_TASK'

@@ -1230,6 +1230,14 @@ Every major Buyer Plan section shall include one contextual Ask action:
 The invocation shall carry exact canonical entity IDs. Ask must not ask the
 user to identify the same finding or task again.
 
+#### Desktop Ask implementation status
+
+- For an under-contract home, the Ask page uses the selected property's closing overview for progress, target closing date and phase-specific questions. Paused plans show status only. Candidate comparison explicitly sets prospective-buyer mode on the first request. It does not activate a purchase.
+- Active pre-close task rows can open Ask with the property ID, task ID and a return path. The answer reads the task again under the caller's access. The other contextual entry points above remain outstanding.
+- Closing deadlines count all matching open milestones and attention items, including a qualifying next action. A group shows up to 20 rows and discloses truncation. The dashboard retains its own shorter preview. Personalization takes precedence over recommending a phase task.
+- An authorized buyer can select an open task and propose a date or household assignment from its details. The existing confirmation and version checks still apply. An unavailable selection must not be replaced by another task.
+- Uploaded document verification and the closing-day readiness checkbox are independent. Owners can see the recorded requirement labels. There is no canonical mapping between a label and an uploaded file, so Ask cannot identify missing documents by subtracting one count from the other.
+
 ### 13.6 Answer requirements
 
 Buyer answers shall:

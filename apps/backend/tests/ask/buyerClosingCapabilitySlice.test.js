@@ -26,6 +26,11 @@ function install() {
   prismaModule.prisma = new Proxy({}, {
     get(_target, model) {
       if (model === 'then') return undefined;
+      if (model === 'buyerClosingDayWorkspace') return { findUnique: async ({ select }) => ({
+        requiredDocumentsReady: false, updatedAt: new Date(0), ...(select.requiredDocuments ? { requiredDocuments: ['Owner-only example'] } : {}),
+      }) };
+      if (model === 'property') return { findUnique: async () => ({ timezone: 'UTC' }) };
+      if (model === 'householdMember') return { findMany: async () => ['one', 'two'].map(userId => ({ userId, user: { firstName: 'Alex', lastName: userId, email: userId + '@example.org' } })) };
       if (model === 'askExecution') return { findMany: async () => [] };
       throw new Error(`Unexpected prisma.${String(model)} access`);
     },
@@ -77,7 +82,7 @@ test('blocking-task rows carry identity and Mark complete for contributors, link
   const row = buyerDeadlineTaskRow({ id: 'task-appraisal', title: 'Order the appraisal', description: null, priority: 'NOW', status: 'PENDING', dueAt: null }, buyerTaskItemActions('CONTRIBUTOR'));
   assert.equal(row.entityType, 'BUYER_TASK');
   assert.equal(row.href, null);
-  assert.deepEqual(row.actions.map((action) => [action.id, action.operationId]), [['buyer-task-complete', 'BUYER_TASK_COMPLETE']]);
+  assert.deepEqual(row.actions.map((action) => [action.id, action.operationId]), [['buyer-task-complete', 'BUYER_TASK_COMPLETE'], ['buyer-task-update', 'BUYER_TASK_UPDATE']]);
   assert.deepEqual(buyerTaskItemActions('VIEWER'), []);
 });
 
@@ -145,4 +150,79 @@ test('a task that cannot be matched, and a task proposal, link to no desktop pag
   const proposal = await propose('task-appraisal');
   assert.equal(proposal.status, 'NEEDS_CONFIRMATION');
   assert.equal(JSON.stringify(proposal.blocks).includes('/dashboard/'), false);
+});
+
+test('status respects setup, deadlines use full totals and empty documents never claim verification', async () => {
+  const data = overview({
+    personalization: { setupStatus: 'NEEDS_INPUT', questionsRemaining: 2 },
+    blockers: Array.from({ length: 23 }, (_, i) => task('t' + i)),
+    milestones: Array.from({ length: 8 }, (_, i) => ({ id: 'm' + i, label: 'Event', status: 'PENDING' })),
+    milestonesByLane: [], unmappedMilestones: [], blockersByLane: [],
+    evidence: { documentCount: 0, documentsNeedingReviewCount: 0, verifiedDocumentCount: 0 },
+  });
+  HomeBuyerTaskService.getClosingHomePresentation = async (_, __, projection) => {
+    assert.equal(projection, 'ASK');
+    return { presentationMode: 'BUYER_CLOSING', overview: data };
+  };
+  const invoke = operation => capabilityInvoke(operation, { userId: 'u1', propertyId: 'p1', message: 'What is due before closing?' });
+  const status = await invoke('BUYER_PLAN_STATUS');
+  assert.match(status.blocks[0].title, /fit your home/);
+  assert.doesNotMatch(status.blocks[0].title, /appraisal/);
+  const docs = await invoke('BUYER_DOCUMENT_READINESS');
+  assert.match(docs.blocks[0].title, /No closing documents/);
+  assert.equal(docs.status, 'READY_WITH_LIMITATIONS');
+  const deadlines = await invoke('BUYER_DEADLINES');
+  assert.match(deadlines.blocks[0].body, /8 milestones and 23 blocking tasks/);
+  const group = deadlines.blocks.find(block => block.type === 'GROUPED_LIST');
+  assert.equal(group.sections.find(section => section.id === 'blockers').items.length, 20);
+  assert.match(group.description, /20/);
+});
+
+test('task updates bind the launched id, reject stale ids and never guess between household members', async () => {
+  const run = (entityId, message) => capabilityInvoke('BUYER_TASK_UPDATE', { userId: 'u1', propertyId: 'p1', message,
+    launchContext: { entityType: 'BUYER_TASK', entityId, sourceExecutionId: 'source' } });
+  const result = await run('task-insurance', 'Reschedule this Buyer Plan task to 2027-02-10');
+  assert.equal(result.status, 'NEEDS_CONFIRMATION');
+  assert.equal(result.parameters.buyerTaskId, 'task-insurance');
+  assert.equal(result.parameters.buyerTaskDueAt, '2027-02-10');
+  assert.equal(result.parameters.sourceExecutionId, 'source');
+  assert.equal((await run('task-insurance', 'Assign this Buyer Plan task to Alex')).status, 'NEEDS_CLARIFICATION');
+  assert.equal((await run('task-insurance', 'Assign this Buyer Plan task to two@example.org')).parameters.buyerTaskAssigneeUserId, 'two');
+  tasks.pop();
+  assert.equal((await run('task-insurance', 'Unassign this Buyer Plan task')).status, 'NOT_APPLICABLE');
+  propertyAccess.resolvePropertyAccess = async () => ({ role: 'VIEWER' });
+  assert.equal((await run('task-appraisal', 'Unassign this Buyer Plan task')).status, 'BLOCKED');
+});
+
+test('a Buyer Plan launch reads just the named task in this property and never falls back to the next task', async () => {
+  HomeBuyerTaskService.getClosingHomePresentation = async () => ({ presentationMode: 'BUYER_CLOSING', overview: overview() });
+  const original = HomeBuyerTaskService.getTask;
+  HomeBuyerTaskService.getTask = async (userId, propertyId, id) => {
+    assert.equal(propertyId, 'p1');
+    assert.equal(userId, 'u1');
+    if (id !== 'insurance') throw Object.assign(new Error('missing'), { status: 404 });
+    return task(id, { title: 'Bind insurance', whyMatters: 'The lender needs proof of coverage.' });
+  };
+  const run = entityId => capabilityInvoke('BUYER_PLAN_STATUS', { userId: 'u1', propertyId: 'p1', message: 'Why does this task matter before closing?',
+    launchContext: { entityType: 'BUYER_TASK', entityId, operationId: 'BUYER_PLAN_STATUS' } });
+  try {
+    const result = await run('insurance');
+    assert.equal(result.blocks[0].title, 'Bind insurance');
+    assert.match(result.blocks[0].body, /proof of coverage/);
+    assert.equal((await run('unknown')).status, 'NOT_APPLICABLE');
+  } finally {
+    HomeBuyerTaskService.getTask = original;
+  }
+});
+
+test('uploaded documents do not certify closing readiness and requirement labels stay owner-only', async () => {
+  HomeBuyerTaskService.getClosingHomePresentation = async () => ({ presentationMode: 'BUYER_CLOSING', overview: overview({
+    evidence: { documentCount: 1, documentsNeedingReviewCount: 0, verifiedDocumentCount: 1 },
+  }) });
+  for (const role of ['CONTRIBUTOR', 'VIEWER', 'OWNER']) {
+    propertyAccess.resolvePropertyAccess = async () => ({ role, userId: 'u1', propertyId: 'p1' });
+    const answer = await capabilityInvoke('BUYER_DOCUMENT_READINESS', { userId: 'u1', propertyId: 'p1', message: 'Which documents are missing?' });
+    assert.equal(answer.status, 'READY_WITH_LIMITATIONS');
+    assert.equal(JSON.stringify(answer).includes('Owner-only example'), role === 'OWNER');
+  }
 });

@@ -167,3 +167,15 @@ test('the buyer guidance declares shelves with card facts on the next task and e
   }
   AskPresentationBlockSchema.parse(list);
 });
+
+test('setup and paused plans suppress the phase recommendation while retaining recorded risks', () => {
+  const data = context();
+  data.overview.personalization = { setupStatus: 'NEEDS_INPUT', questionsRemaining: 1 };
+  data.overview.blockers = [task({ id: 'risk', title: 'Insurance overdue' })];
+  const result = buildBuyerPlanHomeActionsResult(data);
+  assert.match(result.blocks[0].title, /fit your home/);
+  assert.doesNotMatch(JSON.stringify(result), /Review the Closing Disclosure/);
+  assert.match(JSON.stringify(result), /Insurance overdue/);
+  data.overview.journey.status = 'PAUSED';
+  assert.match(buildBuyerPlanHomeActionsResult(data).blocks[0].title, /paused/);
+});

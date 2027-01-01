@@ -14,6 +14,19 @@ export function buyerPlanShelfFacts(task: { priority: string; dueAt: string | nu
   return { tone: task.priority === 'NOW' ? 'CAUTION' : 'DEFAULT', timingLabel: due ? `Due ${due}` : null };
 }
 
+export function buyerSetupPrompt(overview: NonNullable<BuyerPlanContext['overview']>) {
+  if (overview.journey.status === 'PAUSED') return {
+    title: 'Your closing plan is paused',
+    body: 'Reminders are paused. Your saved dates and tasks are still available for review.',
+  };
+  if (overview.personalization?.setupStatus !== 'NEEDS_INPUT') return null;
+  const count = overview.personalization.questionsRemaining;
+  return {
+    title: 'Make this plan fit your home',
+    body: `Answer ${count === 1 ? 'one remaining question' : `${count} remaining questions`} in your Buyer Plan so the checklist reflects this purchase. Keep tracking recorded deadlines while you finish setup.`,
+  };
+}
+
 export function buildBuyerPlanHomeActionsResult(context: BuyerPlanContext): AskOperationResult | null {
   if (
     context.presentationMode === 'HOMEOWNER'
@@ -41,7 +54,8 @@ export function buildBuyerPlanHomeActionsResult(context: BuyerPlanContext): AskO
   }
 
   const { overview } = context;
-  const nextAction = overview.nextAction;
+  const setup = buyerSetupPrompt(overview);
+  const nextAction = setup ? null : overview.nextAction;
   const dueLabel = nextAction ? dateLabel(nextAction.dueAt) : null;
   const remaining = Math.max(overview.journey.progress.total - overview.journey.progress.completed, 0);
   const distinctBlockers = overview.blockers.filter((task) => task.id !== nextAction?.id);
@@ -83,10 +97,10 @@ export function buildBuyerPlanHomeActionsResult(context: BuyerPlanContext): AskO
   const blocks: AskOperationResult['blocks'] = [{
     type: 'SUMMARY',
     id: 'buyer-plan-summary',
-    title: nextAction ? `Next before closing: ${nextAction.title}` : 'No open next task is currently recorded',
-    body: nextAction
+    title: setup?.title ?? (nextAction ? `Next before closing: ${nextAction.title}` : 'No open next task is currently recorded'),
+    body: setup?.body ?? (nextAction
       ? `This comes directly from the canonical Buyer Plan. ${remaining} of ${overview.journey.progress.total} applicable pre-close tasks remain, and the plan is ${overview.journey.progress.percent}% complete.`
-      : `The canonical Buyer Plan has no executable pre-close task right now. It is ${overview.journey.progress.percent}% complete; review any blocked work with the responsible professional.`,
+      : `The canonical Buyer Plan has no executable pre-close task right now. It is ${overview.journey.progress.percent}% complete; review any blocked work with the responsible professional.`),
     tone: distinctBlockers.length ? 'CAUTION' : 'DEFAULT',
     actions: [],
   }];

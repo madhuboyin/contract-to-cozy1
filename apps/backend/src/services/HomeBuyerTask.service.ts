@@ -375,7 +375,7 @@ export class HomeBuyerTaskService {
    * This method never creates a plan or mutates lifecycle state, so an owned
    * property remains independent of buyer records and buyer failures.
    */
-  static async getClosingHomePresentation(userId: string, propertyId: string) {
+  static async getClosingHomePresentation(userId: string, propertyId: string, projection: 'DASHBOARD' | 'ASK' = 'DASHBOARD') {
     const property = await prisma.property.findFirst({
       where: {
         id: propertyId,
@@ -572,7 +572,8 @@ export class HomeBuyerTaskService {
     // see a warning for an actual block, an overdue item, or a blocking item due
     // within the next week. The selected next action is not repeated here.
     const blockers = activeTasks.filter((task) => {
-      if (task.id === nextAction?.id) return false;
+      // Ask's deadline list stands alone, without the dashboard's separate next-action card.
+      if (projection === 'DASHBOARD' && task.id === nextAction?.id) return false;
       if (task.status === 'BLOCKED') return true;
       if (task.dueAt && task.dueAt.getTime() < now.getTime()) return true;
       return Boolean(task.blocking && task.dueAt && task.dueAt.getTime() <= attentionWindowEnd.getTime());
@@ -607,7 +608,8 @@ export class HomeBuyerTaskService {
     // `milestonesByLane`/`unmappedMilestones` fields, so a lane's reported
     // total/candidates are never understated by that unrelated cap (same
     // discipline as `blockersByLane` above).
-    const nonTerminalMilestones = plan.milestones.filter((milestone) => !['CANCELLED', 'WAIVED'].includes(milestone.status));
+    const nonTerminalMilestones = plan.milestones.filter((milestone) => !['CANCELLED', 'WAIVED'].includes(milestone.status)
+      && (projection !== 'ASK' || milestone.status !== 'COMPLETED'));
     const completed = visibleTasks.filter((task) => task.status === 'COMPLETED').length;
     const total = visibleTasks.length;
     const documentStats = await documentVerificationStats({ propertyId: property.id, includeLegacy: true });
@@ -647,8 +649,8 @@ export class HomeBuyerTaskService {
         personalization,
         nextAction: nextAction ? closingTaskSummary(nextAction) : null,
         nextActionGuidance: nextAction ? buyerNextActionGuidance(nextAction, property.id) : null,
-        blockers: blockers.slice(0, 5).map(closingTaskSummary),
-        milestones: nonTerminalMilestones.slice(0, 6).map(closingMilestoneSummary),
+        blockers: (projection === 'ASK' ? blockers : blockers.slice(0, 5)).map(closingTaskSummary),
+        milestones: (projection === 'ASK' ? nonTerminalMilestones : nonTerminalMilestones.slice(0, 6)).map(closingMilestoneSummary),
         upcomingDeadlines: upcomingDeadlines.map((deadline) => ({
           ...deadline,
           dueAt: deadline.dueAt.toISOString(),
