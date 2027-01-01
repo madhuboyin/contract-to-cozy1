@@ -87,8 +87,8 @@ export function RowName({ label, required, changed, theme, grow }: { label: stri
 }
 
 /** One field of a card. `line`: the control draws the whole line itself, its name included. */
-export function FormRow({ first, name, line, children, note, problem, view, theme, onPress }: {
-  first: boolean; name?: ReactNode; line?: boolean; children: ReactNode; note?: string | null; problem?: string | null; view?: Ref<FieldView>; theme: Theme;
+export function FormRow({ first, name, line, stacked, children, note, problem, view, theme, onPress }: {
+  first: boolean; name?: ReactNode; line?: boolean; stacked?: boolean; children: ReactNode; note?: string | null; problem?: string | null; view?: Ref<FieldView>; theme: Theme;
   /** Pressing anywhere on the line starts typing in it. */
   onPress?(): void;
 }) {
@@ -96,7 +96,7 @@ export function FormRow({ first, name, line, children, note, problem, view, them
     <View ref={view} collapsable={false} style={first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }}>
       {problem ? <View testID="field-problem-mark" style={[styles.wrong, { backgroundColor: theme.critical }]} /> : null}
       {line ? children : onPress ? (
-        <Pressable accessible={false} onPress={onPress} style={styles.inline}>{name}{children}</Pressable>
+        <Pressable accessible={false} onPress={onPress} style={stacked ? styles.stacked : styles.inline}>{name}{children}</Pressable>
       ) : <View style={styles.stacked}>{name}{children}</View>}
       {problem ? <Text style={[styles.note, styles.under, { color: theme.critical }]}>{problem}</Text> : note ? <Text style={[styles.note, styles.under, { color: theme.muted }]}>{note}</Text> : null}
     </View>
@@ -115,8 +115,9 @@ export function TextRow({ name, short, first, note, problem, view, theme, after,
   const spread = wraps && long;
   const beside = room && short && !input.multiline && !spread;
   return (
-    <FormRow first={first} name={name} note={note} problem={problem} view={view} theme={theme} onPress={beside ? () => ref.current?.focus() : undefined}>
+    <FormRow first={first} name={name} note={note} problem={problem} view={view} theme={theme} stacked={!beside} onPress={() => ref.current?.focus()}>
       <View style={beside ? styles.value : styles.valueUnder}>
+        {input.amount && !beside ? <Text style={[styles.label, { color: theme.muted }]}>$</Text> : null}
         <Input {...input} multiline={input.multiline || spread} grows={input.grows || spread} theme={theme} inputRef={ref} plain end={beside} onLeave={wraps ? () => setLong(input.value.length > VALUE_FITS) : undefined} />
         {after ? <Text style={[styles.label, { color: theme.muted }]}>{after}</Text> : null}
       </View>

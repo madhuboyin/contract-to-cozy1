@@ -205,8 +205,14 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
   const markers = block.markers ?? [];
   const ranges = block.ranges ?? [];
   const color = (tone?: string) => toneOr(theme, tone, theme.muted);
-  // A line's label goes to the side of the chart where no high or low is marked.
-  const lineLabelsLeft = g.highlights.some(h => h.categoryIndex > g.last / 2);
+  const trimRate = (label: string) => label.replace(/(\d+\.\d*?[1-9])0+%/g, '$1%').replace(/(\d+)\.0+%/g, '$1%');
+  const highlightBoxes = g.highlights.flatMap(h => {
+    const value = series.find(s => s.id === h.seriesId)?.values[h.categoryIndex];
+    if (value == null) return [];
+    const hy = g.y(value) + (h.id.includes('high') ? -8 : 13);
+    const onLeft = h.categoryIndex < g.last * 0.55;
+    return [{ hy, onLeft }];
+  });
   const inspect = (locationX: number) => { if (width > 0 && g.last >= 0) setActive(g.nearest((locationX / width) * W)); };
   const area = (values: number[]) => {
     if (values.length <= 1) return '';
@@ -255,12 +261,19 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
             </G>
           ))}
           {!g.fit && g.min < 0 ? <Line x1={pad.left} x2={W - pad.right} y1={g.y(0)} y2={g.y(0)} stroke={theme.control} strokeWidth={1} /> : null}
-          {g.inRange.map(l => (
-            <G key={l.id}>
-              <Line x1={pad.left} x2={W - pad.right} y1={g.y(l.value)} y2={g.y(l.value)} stroke={color(l.tone)} strokeWidth={1.5} strokeDasharray={l.style === 'DASHED' ? '6 4' : undefined} />
-              <SvgText x={lineLabelsLeft ? pad.left + 4 : W - pad.right - 2} y={Math.max(pad.top + 10, g.y(l.value) - 4)} textAnchor={lineLabelsLeft ? 'start' : 'end'} fontSize={9} fontWeight="600" fill={color(l.tone)}>{l.label}</SvgText>
-            </G>
-          ))}
+          {g.inRange.map(l => {
+            const ly = Math.max(pad.top + 10, g.y(l.value) - 4);
+            const preferLeft = g.highlights.some(h => h.categoryIndex > g.last / 2);
+            const collides = (left: boolean) => highlightBoxes.some(b => b.onLeft === left && Math.abs(b.hy - ly) < 18);
+            const onLeft = collides(preferLeft) && !collides(!preferLeft) ? !preferLeft : preferLeft;
+            const yPos = collides(onLeft) ? Math.min(H - pad.bottom - 4, g.y(l.value) + 12) : ly;
+            return (
+              <G key={l.id}>
+                <Line x1={pad.left} x2={W - pad.right} y1={g.y(l.value)} y2={g.y(l.value)} stroke={color(l.tone)} strokeWidth={1.5} strokeDasharray={l.style === 'DASHED' ? '6 4' : undefined} />
+                <SvgText x={onLeft ? pad.left + 4 : W - pad.right - 2} y={yPos} textAnchor={onLeft ? 'start' : 'end'} fontSize={9} fontWeight="600" fill={color(l.tone)}>{trimRate(l.label)}</SvgText>
+              </G>
+            );
+          })}
           {block.categories.map((c, i) => (i % g.labelEvery === 0 || i === g.last) ? (
             <SvgText key={`${c}-${i}`} x={g.x(i)} y={H - 7} textAnchor={i === g.last && i > 0 ? 'end' : 'middle'} fontSize={10} fill={theme.muted}>{c}</SvgText>
           ) : null)}
@@ -283,7 +296,7 @@ export function TrendChartBlock({ block, ...props }: { block: Block<'TREND_CHART
             return (
               <G key={h.id}>
                 <Circle cx={g.x(h.categoryIndex)} cy={g.y(value)} r={4.5} fill={color(h.tone)} stroke={theme.surface} strokeWidth={2} />
-                <SvgText x={g.x(h.categoryIndex)} y={g.y(value) + (h.id.includes('high') ? -8 : 13)} textAnchor={h.categoryIndex > g.last * 0.75 ? 'end' : h.categoryIndex < g.last * 0.25 ? 'start' : 'middle'} fontSize={9} fontWeight="700" fill={color(h.tone)}>{h.label}</SvgText>
+                <SvgText x={g.x(h.categoryIndex)} y={g.y(value) + (h.id.includes('high') ? -8 : 13)} textAnchor={h.categoryIndex > g.last * 0.75 ? 'end' : h.categoryIndex < g.last * 0.25 ? 'start' : 'middle'} fontSize={9} fontWeight="700" fill={color(h.tone)}>{trimRate(h.label)}</SvgText>
               </G>
             );
           })}

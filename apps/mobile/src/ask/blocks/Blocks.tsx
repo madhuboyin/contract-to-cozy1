@@ -146,7 +146,7 @@ export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; 
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const main = actions.filter(a => a.style === 'PRIMARY');
   const rest = actions.filter(a => a.style !== 'PRIMARY');
-  const stackRest = rest.length === 1 || (rest.length === 2 && rest.some(a => a.label.length > 18));
+  const stackRest = rest.length === 1 || (rest.length === 2 && rest.some(a => a.label.length > 18)) || (rest.length === 3 && rest.some(a => a.label.length > 16));
   return (
     <View style={styles.actions}>
       {main.map(action => (
@@ -234,12 +234,25 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const size = later || headline.length > 90 ? styles.headlineSmall : headline.length > 52 ? styles.headlineMedium : null;
   const icon = iconFor(full, 'home');
   const tint = iconTint(theme, icon);
+  const cleanRefiCopy = (text: string) => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return text
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y: string, m: string, d: string) => {
+        const mo = months[Number(m) - 1];
+        return mo ? `${mo} ${Number(d)}, ${y}` : `${y}-${m}-${d}`;
+      })
+      .replace(/(\d+\.\d*?[1-9])0+%/g, '$1%')
+      .replace(/(\d+)\.0+%/g, '$1%')
+      .replace(/\b(\d+(?:\.\d+)?)pp\b/g, '$1 percentage points');
+  };
+  const isRefiCopy = /^refinance-|^rate-history|^mortgage-rate/i.test(block.id) || /\b\d+\.\d+pp\b|\b\d+\.\d{2}0%\b/.test(`${full} ${block.body}`);
+  const displayHeadline = isRefiCopy ? cleanRefiCopy(headline) : headline;
   // Bullets say the answer point by point; the body beside them says it again (as on the web).
   const said = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
   const rest = withoutLead(said, full);
   const rawLine = isNews(rest, full, headline) ? rest : null;
   // When 0 rooms exist, avoid telling the user to "select a room" or "add to an empty room".
-  const brandedLine = rawLine ? brandCopy(rawLine) : rawLine;
+  const brandedLine = rawLine ? brandCopy(isRefiCopy ? cleanRefiCopy(rawLine) : rawLine) : rawLine;
   const line = brandedLine && /^0 rooms?\b/i.test(headline) && /select a room/i.test(brandedLine)
     ? 'Add your first room to organize appliances, warranties, and tasks by space.'
     : brandedLine;
@@ -259,7 +272,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       ) : null}
       <View style={styles.marked}>
         {mark && !panel ? <View style={styles.headMark}><Icon name={mark} color={tone} size={26} /></View> : null}
-        <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, size, styles.shrink, panel && styles.besideArt, { color: theme.text }]}>{headline}</Text>
+        <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, size, styles.shrink, panel && styles.besideArt, { color: theme.text }]}>{displayHeadline}</Text>
       </View>
       </View>
       {line ? <Prose text={line} color={quiet ? theme.muted : theme.text} theme={theme} /> : null}
@@ -1464,6 +1477,12 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   const plain = block.columns.length === 2 && facts.length === 1 && !sentence && /^(?:recorded )?(?:value|details?|answer)$/i.test(facts[0].label) ? facts[0] : null;
   const rows = all ? block.rows : block.rows.slice(0, TABLE_SHOWN);
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
+  const isRefiTable = block.id === 'refinance-analysis-table' && facts.length === 2;
+  const refiStats = isRefiTable ? [
+    { label: 'Your rate', value: block.rows.find(r => r.id === 'current-rate')?.values[facts[0].key] },
+    { label: 'Market', value: block.rows.find(r => r.id === 'market-rate')?.values[facts[0].key] },
+    { label: 'Target', value: block.rows.find(r => r.id === 'trigger-rate')?.values[facts[0].key]?.replace(/\s+or lower$/i, '') },
+  ].filter((s): s is { label: string; value: string } => Boolean(s.value)) : [];
   if (!open) {
     return (
       <FoldedRow title={block.title} onOpen={() => setOpen(true)} />
@@ -1473,6 +1492,16 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Intro text={block.description} /> : null}
+      {refiStats.length >= 2 ? (
+        <View style={styles.refiStrip}>
+          {refiStats.map(stat => (
+            <View key={stat.label} accessible accessibilityLabel={`${stat.label}: ${stat.value}`} style={[styles.refiStat, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+              <Text style={[styles.tiny, { color: theme.muted }]}>{stat.label}</Text>
+              <Text style={[styles.refiStatValue, { color: theme.text }]}>{stat.label === 'Target' ? `≤ ${stat.value}` : stat.value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {periods ? (
         <View accessibilityRole="radiogroup" accessibilityLabel="Show amounts by" style={styles.chips}>
           {(['month', 'year'] as const).map(p => (
@@ -1487,6 +1516,14 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
         {plain ? rows.map((row, i) => (
           <View key={row.id} style={[styles.factLine, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
             <Fact row theme={theme} label={readable(row.values[lead.key] ?? '—')} value={readable(row.values[plain.key] ?? 'Not recorded')} />
+          </View>
+        )) : isRefiTable ? rows.map((row, i) => (
+          <View key={row.id} style={[styles.tableRow, i ? { borderColor: theme.border } : styles.firstRow]}>
+            <View style={styles.tableHead}>
+              <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{row.values[lead.key] ? readable(row.values[lead.key]) : '—'}</Text>
+              {row.values[facts[0].key] ? <Text style={[styles.refiRowValue, { color: theme.text }]}>{readable(row.values[facts[0].key])}</Text> : null}
+            </View>
+            {row.values[facts[1].key] ? <Text style={[styles.small, { color: theme.muted }]}>{readable(row.values[facts[1].key])}</Text> : null}
           </View>
         )) : rows.map((row, i) => {
           const value = amount && row.values[amount.key];
@@ -2450,6 +2487,10 @@ const styles = StyleSheet.create({
   records: { minHeight: TOUCH, alignSelf: 'flex-start', justifyContent: 'center' },
   tableRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 13, gap: 8 },
   tableHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },
+  refiStrip: { flexDirection: 'row', gap: 8 },
+  refiStat: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, paddingVertical: 10, gap: 2 },
+  refiStatValue: { ...HEADING, fontSize: 17, lineHeight: 22 },
+  refiRowValue: { ...HEADING, fontSize: 15, lineHeight: 21 },
   tableName: { flexShrink: 1, flexGrow: 1, flexBasis: 130 },
   amount: { alignItems: 'flex-end' },
   amountText: { ...HEADING, fontSize: 19, lineHeight: 26 },

@@ -193,7 +193,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const emptyOnly = groups.length > 0 && groups.every(g => g.kind === 'block' && (
               g.block.type === 'EMPTY_STATE'
               || g.block.type === 'ERROR_STATE'
-              || (g.block.type === 'SUMMARY' && g.block.id === 'ask-schema-fallback')
+              || (g.block.type === 'SUMMARY' && (g.block.id === 'ask-schema-fallback' || g.block.id === 'answer-unverified' || (answer.status === 'NEEDS_CONTEXT' && /^first,\s/i.test(g.block.title))))
               || (g.block.type === 'BOUNDARY' && /911|immediate danger/i.test(`${g.block.title} ${g.block.body}`))
               || isEmptySummary(g.block)
               || (g.block.type === 'GROUPED_LIST' && g.block.sections.every(s => !s.items.length))

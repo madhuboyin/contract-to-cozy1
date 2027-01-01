@@ -103,7 +103,9 @@ function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct
     const timer = setTimeout(() => setOpen(true), OPEN_AFTER);
     return () => clearTimeout(timer);
   }, []);
-  const cleanTitle = title.replace(/^Start a review:\s*(.+?\breview)\s*$/i, (_, rest: string) => rest[0].toUpperCase() + rest.slice(1));
+  const cleanTitle = title
+    .replace(/^Start a review:\s*(.+?\breview)\s*$/i, (_, rest: string) => rest[0].toUpperCase() + rest.slice(1))
+    .replace(/^Complete mortgage details$/i, 'Mortgage details');
   if (!sheet) {
     return (
       <Panel theme={theme} label={cleanTitle}>
@@ -251,7 +253,12 @@ function DocumentUpload({ field, values, current, onChange, onBusy, theme, disab
 }
 
 /** The unit, unless the name already says it. */
-const unitAfter = (unit: string | undefined, label: string) => (!unit || unit === 'year' || label.toLowerCase().includes(unit.toLowerCase()) ? undefined : unit);
+const unitAfter = (unit: string | undefined, label: string) => {
+  if (!unit || unit === 'year' || label.toLowerCase().includes(unit.toLowerCase())) return undefined;
+  if (/^USD\/month$/i.test(unit)) return '$/mo';
+  if (/^USD\/year$/i.test(unit)) return '$/yr';
+  return unit;
+};
 
 const stepCount = (text: string, up: boolean, by: number) => String(Math.max(0, (Number(text) || 0) + (up ? by : -by)));
 
@@ -405,17 +412,27 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       // Long enough for a sentence, so it takes the full width and grows with what is typed instead of scrolling sideways.
       const sentence = s.type === 'SHORT_TEXT' && s.maxLength >= 300 && !/e-?mail/i.test(field.label);
       const isYear = s.type === 'INTEGER' && (/\byear\b/i.test(field.label) || (('min' in s && typeof s.min === 'number' && s.min >= 1000) && ('max' in s && typeof s.max === 'number' && s.max <= 2999)));
+      const numericHint = field.key === 'currentMortgageBalanceUsd' ? 'e.g. 420,000'
+        : field.key === 'interestRatePct' || field.key === 'targetRatePct' ? 'e.g. 6.5'
+        : field.key === 'remainingTermYears' ? 'e.g. 25'
+        : field.key === 'closingCostAmount' ? 'e.g. 6,000'
+        : field.key === 'monthlyPaymentUsd' ? 'Optional (e.g. 2,700)' : null;
       return <TextRow {...shared} amount={dollars} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
         multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
-        placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : field.required ? 'Required' : 'Optional'}
+        placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : numericHint ?? (field.required ? 'Required' : 'Optional')}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
     const usual = suggested(s, values);
     const quickWork = !usual.length && s.type === 'SHORT_TEXT' && /^what work is it for\??$/i.test(field.label) ? ['Repair', 'Replacement', 'Install', 'Inspection'] : [];
+    const quickPresets: Array<{ label: string; value: string }> = !usual.length && !quickWork.length
+      ? field.key === 'remainingTermYears' ? [{ label: '15 yrs', value: '15' }, { label: '20 yrs', value: '20' }, { label: '25 yrs', value: '25' }, { label: '30 yrs', value: '30' }]
+      : field.key === 'closingCostAmount' ? [{ label: '$3,000', value: '3000' }, { label: '$5,000', value: '5000' }, { label: '$6,000', value: '6000' }, { label: '$8,000', value: '8000' }]
+      : [] : [];
     const chips = usual.length ? usual : quickWork;
-    if (line && chips.length) {
+    if (line && (chips.length || quickPresets.length)) {
       return <View>{line}<View accessibilityLabel={`Common answers for ${field.label}`} style={[styles.options, styles.inCard]}>
         {chips.map(o => <Choice key={o} theme={theme} label={o} selected={text.trim().toLowerCase() === o.toLowerCase()} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
+        {quickPresets.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={text.replace(/,/g, '').trim() === o.value} disabled={disabled} onPress={() => onChange(text.replace(/,/g, '').trim() === o.value ? '' : o.value)} />)}
       </View></View>;
     }
     if (line) return notSure ? <View>{line}{notSure}</View> : line;
@@ -641,8 +658,6 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, opener, notice }: 
         <WorkStatus work={work?.state === 'error' && !sameValues(values, sent) ? undefined : work} onCheckAgain={onCheckAgain} theme={theme} />
       </>}
       footer={<>
-        {/* Always in view, so it is clear what the button is waiting for. */}
-        {consentNeeded && !picks && sheet ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
         <Btn theme={theme} wide kind="primary" label={uploading > 0 ? 'Uploading…' : label} disabled={busy || uploading > 0 || (consentNeeded && !consent)} onPress={save} />
         {request.skippable ? (
           <Btn theme={theme} wide kind="quiet" label="Skip for now" disabled={busy} hint="Nothing is saved. Ask moves to the next question."
@@ -651,7 +666,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, opener, notice }: 
       </>}>
       {sheet && fillsFromLabel(request.captureKey, form.fields) ? <LabelFill theme={theme} fields={form.fields} values={values} disabled={busy} onFill={fillIn} /> : null}
       {!area && isNews(request.question, request.title) && !(loneInline && repeatsTitle(request.question)) && !(sheet && saysNothingNew(request.about ? request.question.replace(request.about.name, '') : request.question)) ? <Text style={[styles.small, { color: theme.text }]}>{request.question}</Text> : null}
-      {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText}</Text> : null}
+      {isNews(request.helpText, request.title, request.question) ? <Text style={[styles.note, { color: theme.muted }]}>{request.helpText?.replace(/\band are not sent to an LLM\b/i, 'and stay private to your home record')}</Text> : null}
       {blankIsFine && !area && !/\b(?:blank|not sure)\b/i.test(`${request.question ?? ''} ${request.helpText ?? ''}`) ? <Text style={[styles.note, { color: theme.muted }]}>Leave anything you’re not sure about blank.</Text> : null}
       {/* The server asks for the tick on picking an existing record too, so it comes before the choices. */}
       {consentNeeded && picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
@@ -689,7 +704,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, opener, notice }: 
       {repeats ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: theme.muted }]}>{repeats}</Text> : null}
       <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}>{lay(extra)}</More>
       {live && !sameValues(values, form.initial) ? <Btn theme={theme} wide kind="quiet" label="Start over with the recorded numbers" disabled={busy} onPress={() => setValues(form.initial)} /> : null}
-      {consentNeeded && !picks && !sheet ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
+      {consentNeeded && !picks ? <Consent request={request} value={consent} onChange={setConsent} theme={theme} disabled={busy} /> : null}
     </Shell>
   );
 }
