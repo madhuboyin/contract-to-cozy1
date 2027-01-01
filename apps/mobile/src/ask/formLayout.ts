@@ -52,6 +52,8 @@ export const IN_VIEW: Record<string, string[]> = {
   PRICE_FINALIZATION_EDIT: ['quotePrice', 'acceptedPrice', 'scopeSummary'],
   SERVICE_PRICE_CHECK_INPUTS: ['serviceSubcategory', 'linkedEntity'],
   CAPTURE_EVENT_ADD: ['summary', 'amount', 'providerName', 'inventoryItemId', 'roomId', 'visibility'],
+  PROPERTY_TAX_ACTION_DECISION: ['totalAssessedValue', 'taxRatePercent', 'billAmount'],
+  PROPERTY_TAX_DOCUMENT_FACTS: ['totalAssessedValue', 'taxRatePercent', 'billAmount'],
 };
 
 /** The same for a record being added or edited. A section the server keeps closed waits as a whole, defaults included. */

@@ -416,7 +416,12 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         : field.key === 'interestRatePct' || field.key === 'targetRatePct' ? 'e.g. 6.5'
         : field.key === 'remainingTermYears' ? 'e.g. 25'
         : field.key === 'closingCostAmount' ? 'e.g. 6,000'
-        : field.key === 'monthlyPaymentUsd' ? 'Optional (e.g. 2,700)' : null;
+        : field.key === 'monthlyPaymentUsd' ? 'Optional (e.g. 2,700)'
+        : field.key === 'taxYear' ? String(new Date().getFullYear())
+        : field.key === 'totalAssessedValue' ? 'e.g. 550,000'
+        : field.key === 'taxRatePercent' ? 'e.g. 1.18'
+        : field.key === 'billAmount' ? 'e.g. 6,500'
+        : field.key === 'parcelId' ? 'e.g. 154-22-018' : null;
       return <TextRow {...shared} amount={dollars} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
         multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
         placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : numericHint ?? (field.required ? 'Required' : 'Optional')}
@@ -424,9 +429,11 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     })();
     const usual = suggested(s, values);
     const quickWork = !usual.length && s.type === 'SHORT_TEXT' && /^what work is it for\??$/i.test(field.label) ? ['Repair', 'Replacement', 'Install', 'Inspection'] : [];
+    const thisYear = new Date().getFullYear();
     const quickPresets: Array<{ label: string; value: string }> = !usual.length && !quickWork.length
       ? field.key === 'remainingTermYears' ? [{ label: '15 yrs', value: '15' }, { label: '20 yrs', value: '20' }, { label: '25 yrs', value: '25' }, { label: '30 yrs', value: '30' }]
       : field.key === 'closingCostAmount' ? [{ label: '$3,000', value: '3000' }, { label: '$5,000', value: '5000' }, { label: '$6,000', value: '6000' }, { label: '$8,000', value: '8000' }]
+      : field.key === 'taxYear' ? [thisYear, thisYear - 1, thisYear - 2].map(y => ({ label: String(y), value: String(y) }))
       : [] : [];
     const chips = usual.length ? usual : quickWork;
     if (line && (chips.length || quickPresets.length)) {

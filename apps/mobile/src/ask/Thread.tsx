@@ -180,9 +180,9 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const shared = { onAsk: inPlace, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
               onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
             // The question itself is asked in the card below; a summary that only announces it would ask twice.
-            const wanted = [answer.clarification?.question, ...answer.captures.flatMap(c => [c.request.title, c.request.question])];
+            const wanted = [answer.clarification?.question, answer.confirmation?.title, ...answer.captures.flatMap(c => [c.request.title, c.request.question])];
             const announces = (b: (typeof main)[number]) => b.type === 'SUMMARY' && !b.actions?.length && !b.bullets?.length && wanted.some(Boolean)
-              && [b.headline?.trim() || b.title, b.supportLine?.trim() || b.body].every(t => !isNews(t, ...wanted) || /^(?:one|a) (?:more )?(?:quick )?(?:detail|question)s?(?: needed)?$/i.test(t.trim()));
+              && [b.headline?.trim() || b.title, b.supportLine?.trim() || b.body].every(t => !isNews(t, ...wanted) || /^(?:one|a) (?:more )?(?:quick )?(?:detail|question)s?(?: needed)?$/i.test(t.trim()) || /^nothing is saved until you confirm\.?$/i.test(t.trim()));
             const groups = groupChanges(main.filter(b => !announces(b)));
             const summary = main.find(b => b.type === 'SUMMARY');
             const said = summary?.type === 'SUMMARY' ? [summary.title, summary.body] : undefined;
@@ -193,6 +193,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const emptyOnly = groups.length > 0 && groups.every(g => g.kind === 'block' && (
               g.block.type === 'EMPTY_STATE'
               || g.block.type === 'ERROR_STATE'
+              || g.block.type === 'OUTCOME_SUMMARY'
               || (g.block.type === 'SUMMARY' && (g.block.id === 'ask-schema-fallback' || g.block.id === 'answer-unverified' || (answer.status === 'NEEDS_CONTEXT' && /^first,\s/i.test(g.block.title))))
               || (g.block.type === 'BOUNDARY' && /911|immediate danger/i.test(`${g.block.title} ${g.block.body}`))
               || isEmptySummary(g.block)
