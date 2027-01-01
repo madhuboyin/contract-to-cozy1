@@ -103,11 +103,12 @@ function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct
     const timer = setTimeout(() => setOpen(true), OPEN_AFTER);
     return () => clearTimeout(timer);
   }, []);
+  const cleanTitle = title.replace(/^Start a review:\s*(.+?\breview)\s*$/i, (_, rest: string) => rest[0].toUpperCase() + rest.slice(1));
   if (!sheet) {
     return (
-      <Panel theme={theme} label={title}>
+      <Panel theme={theme} label={cleanTitle}>
         {eyebrow ? <Text style={[styles.eyebrow, { color: theme.brand }]}>{eyebrow}</Text> : null}
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{cleanTitle}</Text>
         {scanner}
         {children}
         {status}
@@ -132,8 +133,8 @@ function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct
   return (
     <>
       {beside ? opener ? null : <Btn theme={theme} wide label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
-        <Panel theme={theme} label={title}>
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
+        <Panel theme={theme} label={cleanTitle}>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{cleanTitle}</Text>
           <Text style={[styles.note, { color: theme.muted }]}>{touched ? 'Not saved yet. What you entered is kept here.' : 'Nothing is saved yet.'}</Text>
           {open ? null : status}
           <View style={styles.finish}>
@@ -142,7 +143,7 @@ function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct
           </View>
         </Panel>
       )}
-      <FormSheet visible={open} title={about ? titleWithout(title, about.name) : title} step={stepOf(form)} onCancel={cancel} onAside={() => setOpen(false)} page={page} pinned={open ? pinned : null} footer={<>{status}{footer}</>}>
+      <FormSheet visible={open} title={about ? titleWithout(cleanTitle, about.name) : cleanTitle} step={stepOf(form)} onCancel={cancel} onAside={() => setOpen(false)} page={page} pinned={open ? pinned : null} footer={<>{status}{footer}</>}>
         {about ? (
           <View accessible accessibilityLabel={[about.name, about.detail].filter(Boolean).join(', ')} style={[styles.about, { backgroundColor: theme.tint }]}>
             <Text style={[styles.settledValue, { color: theme.onTint }]}>{about.name}</Text>
@@ -317,6 +318,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         return <FormRow line {...shared}><YesNoRow name={grow} label={field.label} value={value} yes={s.trueLabel} no={s.falseLabel} optional={!field.required} disabled={disabled} theme={theme} onChange={onChange} /></FormRow>;
       }
       if (s.type === 'SINGLE_SELECT' && field.required && !narrow && !listed && rowRoom && s.options.length >= 2 && s.options.length <= 4 && s.options.every(o => o.label.length <= 10)) {
+        const compactSegment = (lbl: string) => (s.options.length >= 4 ? lbl.replace(/\bmonths\b/i, 'mo').replace(/\byears\b/i, 'yr') : lbl);
         return (
           <FormRow {...shared} name={<RowName theme={theme} label={field.label} required={field.required} />}>
             <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={[styles.segmentTrack, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
@@ -328,7 +330,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
                     onPress={() => { haptics.choose(); onChange(o.value); }}
                     style={[styles.segment, selected && { backgroundColor: theme.surface, borderColor: theme.brand, borderWidth: 1 }, { opacity: disabled ? 0.5 : 1 }]}>
                     <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.segmentText, { color: selected ? theme.onTint : theme.muted, fontWeight: selected ? '600' : '500' }]}>
-                      {o.label}
+                      {compactSegment(o.label)}
                     </Text>
                   </Pressable>
                 );
@@ -405,9 +407,11 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
     const usual = suggested(s, values);
-    if (line && usual.length) {
+    const quickWork = !usual.length && s.type === 'SHORT_TEXT' && /^what work is it for\??$/i.test(field.label) ? ['Repair', 'Replacement', 'Install', 'Inspection'] : [];
+    const chips = usual.length ? usual : quickWork;
+    if (line && chips.length) {
       return <View>{line}<View accessibilityLabel={`Common answers for ${field.label}`} style={[styles.options, styles.inCard]}>
-        {usual.map(o => <Choice key={o} theme={theme} label={o} selected={text.trim().toLowerCase() === o.toLowerCase()} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
+        {chips.map(o => <Choice key={o} theme={theme} label={o} selected={text.trim().toLowerCase() === o.toLowerCase()} disabled={disabled} onPress={() => onChange(text === o ? '' : o)} />)}
       </View></View>;
     }
     if (line) return notSure ? <View>{line}{notSure}</View> : line;
@@ -417,9 +421,9 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'BOOLEAN':
       control = (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
+          {s.unknownLabel ? <Choice theme={theme} label={/^use current settings$/i.test(s.unknownLabel) ? 'Current' : s.unknownLabel} selected={value === null} disabled={disabled} onPress={() => onChange(null)} /> : null}
           <Choice theme={theme} label={s.trueLabel} selected={value === true} disabled={disabled} onPress={() => pick(true)} />
           <Choice theme={theme} label={s.falseLabel} selected={value === false} disabled={disabled} onPress={() => pick(false)} />
-          {s.unknownLabel ? <Choice theme={theme} label={s.unknownLabel} selected={value === null} disabled={disabled} onPress={() => onChange(null)} /> : null}
         </View>
       );
       break;
@@ -427,7 +431,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       const inlinePills = !narrow && (s.options.length <= CHOICES_ON_PAGE || (!card && s.options.length <= 10 && s.options.every(o => o.label.length <= 22)));
       control = narrow ? <ChoiceField label={field.label} options={narrow.all} fitting={narrow.fitting} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : !inlinePills ? <ChoiceField label={field.label} options={s.options} chosen={text ? [text] : []} disabled={disabled} onToggle={onChange} /> : (
         <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={styles.options}>
-          {s.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={value === o.value} disabled={disabled} onPress={() => pick(o.value)} />)}
+          {s.options.map(o => <Choice key={o.value} theme={theme} label={/^use current settings$/i.test(o.label) ? 'Current' : o.label} selected={value === o.value} disabled={disabled} onPress={() => pick(o.value)} />)}
         </View>
       );
       break;

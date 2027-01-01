@@ -238,9 +238,10 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const rest = withoutLead(said, full);
   const rawLine = isNews(rest, full, headline) ? rest : null;
   // When 0 rooms exist, avoid telling the user to "select a room" or "add to an empty room".
-  const line = rawLine && /^0 rooms?\b/i.test(headline) && /select a room/i.test(rawLine)
+  const brandedLine = rawLine ? brandCopy(rawLine) : rawLine;
+  const line = brandedLine && /^0 rooms?\b/i.test(headline) && /select a room/i.test(brandedLine)
     ? 'Add your first room to organize appliances, warranties, and tasks by space.'
-    : rawLine;
+    : brandedLine;
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const chips = counted ? [] : (block.chips ?? []).filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
   return (
@@ -275,6 +276,10 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       ))}
       <OpenConsidered said={block.body} />
       {block.id === 'community-summary' && noTownFeed(full) ? <Btn theme={theme} wide kind={block.actions.some(a => a.style === 'PRIMARY') ? 'quiet' : 'primary'} label="Find my town’s website" hint="Opens USA.gov, the federal list of local government sites" onPress={openTownSites} /> : null}
+      {/^no upgrade options yet$/i.test(headline) && !block.actions.length ? (
+        <Btn theme={theme} wide kind="primary" label="Ask repair vs. replace" disabled={!!props.busy || props.pendingUnsupported}
+          onPress={() => props.onAsk({ message: 'Should I repair or replace my water heater?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })} />
+      ) : null}
       <Actions actions={block.actions} raised={panel} {...props} />
     </View>
   );
@@ -404,7 +409,7 @@ function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children,
   );
 }
 
-const brandCopy = (text: string) => text.replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1');
+const brandCopy = (text: string) => text.replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\bService Price Radar\b/g, 'Cozy');
 
 /** About two lines of a row, at the usual text size. */
 const CUT = 70;
@@ -723,7 +728,7 @@ export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROU
   const only = block.id === 'inventory-results' && !block.actions.length && block.sections.length === 1 && block.sections[0].count === 1 ? block.sections[0].items[0] : undefined;
   if (only && home) return <OneItem item={only} said={said} {...props} />;
   if (block.presentation?.pattern === 'BUDGET_BREAKDOWN') return <BudgetBlock block={block} {...props} />;
-  return <GenericGroupedList block={block} {...props} />;
+  return <GenericGroupedList block={block} said={said} {...props} />;
 }
 
 /** What to do about one home action, why, and what is known, in one card: its server list repeats the action's name in every section. */
@@ -826,7 +831,7 @@ const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g
 /** "carrier_59mn7.pdf" is found as typed and as words. */
 const fileText = (name: string) => `${name} ${name.replace(/[_.-]+/g, ' ')}`;
 
-function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> } & BlockProps) {
+function GenericGroupedList({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
   const [strip, show] = useActiveInView();
   const groupStrip = useChosenInView();
   const theme = useTheme();
@@ -842,7 +847,8 @@ function GenericGroupedList({ block, ...props }: { block: Block<'GROUPED_LIST'> 
   const repeats = !!single && (!isNews(single.title, block.title) || new RegExp(`\\b${single.title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(block.title));
   // The tiles show they can be pressed, and the answer above has just said so.
   const rawAbout = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
-  const about = rawAbout ? brandCopy(rawAbout) : rawAbout;
+  const dupChoose = !!rawAbout && /^choose one\b/i.test(rawAbout.trim()) && !!said?.some(s => /\bchoose one\b/i.test(s));
+  const about = rawAbout && !dupChoose ? brandCopy(rawAbout) : null;
   const { narrow, order } = splitChips(block.filters ?? []);
   const { strip: chips, menus } = splitGroups(narrow);
   const off = !!props.busy || props.pendingUnsupported;

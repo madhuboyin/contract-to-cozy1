@@ -188,7 +188,11 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const said = summary?.type === 'SUMMARY' ? [summary.title, summary.body] : undefined;
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
-            const text = shareText(answer);
+            const emptyOnly = groups.length === 1 && groups[0].kind === 'block' && (
+              groups[0].block.type === 'EMPTY_STATE'
+              || (groups[0].block.type === 'SUMMARY' && /^no [a-z\s]+ yet\.?$/i.test((groups[0].block.headline?.trim() || groups[0].block.title).trim()))
+            );
+            const text = emptyOnly ? null : shareText(answer);
             // The review that follows a form is its last step.
             const step = answer.captures.map(stepOf).find(Boolean);
             if (step) steps.current.set(turn.id, step.of);

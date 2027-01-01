@@ -107,7 +107,7 @@ export function IconTile({ name, size = 42 }: { name: IconName; size?: number })
 }
 
 const WORDS: Array<[RegExp, IconName]> = [
-  [/\bemergenc|\b(earthquakes?|hazards?|wildfires?|floods?|storms?|tornado\w*|hurricanes?)\b/, 'alert'], [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
+  [/\bemergenc|\b(earthquakes?|hazards?|wildfires?|floods?|storms?|tornado\w*|hurricanes?|urgency|pressure)\b/, 'alert'], [/\bfilters?\b/, 'filter'], [/\b(furnace|boiler|fireplace|chimney|hvac|heat(er|ing)?|fire|smoke|gas)\b/, 'flame'], [/\bfans?\b|\bvent/, 'fan'],
   [/\b(refrigerator|fridge|freezer)\b/, 'fridge'],
   [/\b(ovens?|ranges?|stoves?|cooktop|microwave)\b/, 'stove'],
   [/\b(washer|dryer|dishwasher|laundry|appliances?|dehumidifier)\b/, 'washer'], [/\bwindows?\b/, 'window'],
@@ -124,6 +124,7 @@ const WORDS: Array<[RegExp, IconName]> = [
   [/\brooms?\b|\bkitchen\b|\bbedroom\b/, 'sofa'], [/\b(documents?|records?|files?|permits?|report)\b/, 'document'],
   [/\b(plan\w*|next|upcoming|schedule\w*|calendar|coming|months?|january|february|march|april|june|july|august|september|october|november|december)\b/, 'calendar'], [/\b(items?|inventory)\b/, 'box'],
   [/\b(internet|wi-?fi|broadband)\b/, 'explore'],
+  [/\b(estimates?)\b/, 'chart'],
   [/\b(maintenance|repair\w*|replac\w+|tasks?|fix\w*|services?|inspect\w*|tune-?up|clean\w*|care|status\s+board)\b/, 'wrench'], [/\b(home|house|rent)\b/, 'home'],
 ];
 

@@ -271,5 +271,5 @@ const styles = StyleSheet.create({
   growing: { paddingTop: 11, paddingBottom: 11, textAlignVertical: 'top' },
   textarea: { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' },
   plain: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent', flex: 1 },
-  end: { textAlign: 'right', minHeight: 52, minWidth: 60 },
+  end: { textAlign: 'right', minHeight: 52, minWidth: 60, paddingVertical: 12 },
 });
