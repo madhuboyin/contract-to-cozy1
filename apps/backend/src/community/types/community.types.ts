@@ -1,6 +1,6 @@
 // apps/backend/src/community/types/community.types.ts
 
-export type CommunityEventSource = 'ticketmaster';
+export type CommunityEventSource = 'ticketmaster' | 'google_events';
 
 export type EventCategory = 
   | 'FARMERS_MARKET' 

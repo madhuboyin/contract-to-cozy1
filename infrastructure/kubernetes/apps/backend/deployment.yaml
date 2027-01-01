@@ -386,6 +386,12 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: TICKETMASTER_API_KEY
+            - name: SERPAPI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: SERPAPI_API_KEY
+                  optional: true
             - name: TICKETMASTER_MAX_PAGES
               valueFrom:
                 configMapKeyRef:

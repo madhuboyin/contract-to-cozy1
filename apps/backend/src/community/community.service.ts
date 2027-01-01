@@ -13,6 +13,7 @@ import {
 } from './types/community.types';
 
 import { fetchTicketmasterEvents, buildEventKey } from './providers/ticketmaster.provider';
+import { fetchGoogleEvents, isGoogleEventsConfigured } from './providers/googleEvents.provider';
 import { getCityOpenDataSources } from './providers/citySources.provider';
 import { fetchRssItems } from './providers/rss.provider';
 import { fetchNycEmergencyNotifications } from './providers/nycOpenData.provider';
@@ -273,21 +274,62 @@ export class CommunityService {
     const radiusMiles = params.radiusMiles ?? 20;
     const limit = params.limit ?? 50;
     const category = params.category;
-  
+
     const cacheKey = `events|${params.city}|${params.state}|${radiusMiles}|${limit}|${category ?? 'all'}`;
     const cached = this.getCache<CommunityEvent[]>(cacheKey);
     if (cached) return cached;
-  
-    const rawEvents = await fetchTicketmasterEvents({
-      city: params.city,
-      state: params.state,
-      radiusMiles,
-      limit: limit * 2,
-    });
-  
+
+    const hasTicketmaster = Boolean(process.env.TICKETMASTER_API_KEY?.trim());
+    const hasGoogleEvents = isGoogleEventsConfigured();
+
+    if (!hasTicketmaster && !hasGoogleEvents) {
+      throw new Error('Missing env vars: TICKETMASTER_API_KEY and SERPAPI_API_KEY');
+    }
+
+    const tasks: Array<Promise<{ provider: string; events: CommunityEvent[] }>> = [];
+    if (hasGoogleEvents) {
+      tasks.push(
+        fetchGoogleEvents({
+          city: params.city,
+          state: params.state,
+          limit: Math.min(limit, 30),
+        }).then((events) => ({ provider: 'google_events', events }))
+      );
+    }
+    if (hasTicketmaster) {
+      tasks.push(
+        fetchTicketmasterEvents({
+          city: params.city,
+          state: params.state,
+          radiusMiles,
+          limit: limit * 2,
+        }).then((events) => ({ provider: 'ticketmaster', events }))
+      );
+    }
+
+    const settled = await Promise.allSettled(tasks);
+    const rawEvents: CommunityEvent[] = [];
+    const errors: unknown[] = [];
+
+    for (const result of settled) {
+      if (result.status === 'fulfilled') {
+        rawEvents.push(...result.value.events);
+      } else {
+        errors.push(result.reason);
+        logger.warn({ err: result.reason }, 'Community events provider failed');
+      }
+    }
+
+    if (errors.length === settled.length) {
+      throw errors[0] instanceof Error ? errors[0] : new Error('All community event providers failed');
+    }
+
+    // Sort merged multi-provider events chronologically so upcoming events appear first.
+    rawEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+
     const seen = new Set<string>();
     const deduped: CommunityEvent[] = [];
-  
+
     for (const ev of rawEvents) {
       // Apply category filter if specified
       if (category && ev.category !== category) {
@@ -296,13 +338,13 @@ export class CommunityService {
 
       const key = buildEventKey(ev);
       if (seen.has(key)) continue;
-  
+
       seen.add(key);
       deduped.push(ev);
-  
+
       if (deduped.length >= limit) break;
     }
-  
+
     this.setCache(cacheKey, deduped, 5 * 60 * 1000);
     return deduped;
   }

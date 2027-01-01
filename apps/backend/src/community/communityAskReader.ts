@@ -5,7 +5,20 @@ import { fetchRssItemsStrict } from './providers/rss.provider';
 import { fetchNycEmergencyNotificationsStrict } from './providers/nycOpenData.provider';
 import { getAlertsSourcesForCity, getTrashSourcesForCity, resolveCityKey } from './providers/citySources.onTheFly';
 import { getCityOpenDataSources } from './providers/citySources.provider';
+import { isGoogleEventsConfigured } from './providers/googleEvents.provider';
 import type { CommunityEvent } from './types/community.types';
+
+const SOURCE_LABELS: Readonly<Record<CommunityEvent['source'], string>> = {
+  google_events: 'Google Events',
+  ticketmaster: 'Ticketmaster',
+};
+
+function configuredEventSourceNames(): string[] {
+  const names: string[] = [];
+  if (isGoogleEventsConfigured()) names.push('Google Events');
+  if (process.env.TICKETMASTER_API_KEY?.trim()) names.push('Ticketmaster');
+  return names.length ? names : ['Ticketmaster'];
+}
 
 export type CommunitySectionStatus = 'READY' | 'NONE' | 'UNSUPPORTED' | 'NO_FEED' | 'UNAVAILABLE';
 export interface CommunityNotice { title: string; description: string | null; publishedAt: string | null; sourceName: string }
@@ -34,10 +47,12 @@ export async function readCommunityEvents(service: CommunityEventsSource, city: 
     const fetchLimit = window ? 100 : limit;
     const all = await remember(`events|${city}|${state}|${fetchLimit}`, 60_000, () => service.getCommunityEventsByCity({ city, state, limit: fetchLimit }));
     const items = (window ? all.filter((event) => { const at = new Date(event.startTime).getTime(); return at >= window.start.getTime() && at < window.end.getTime(); }) : all).slice(0, limit);
-    return { status: items.length ? 'READY' : 'NONE', items, sourceNames: ['Ticketmaster'], fetchedAt: new Date().toISOString() };
+    const seenSources = Array.from(new Set(items.map((item) => SOURCE_LABELS[item.source]).filter(Boolean)));
+    const sourceNames = seenSources.length ? seenSources : configuredEventSourceNames();
+    return { status: items.length ? 'READY' : 'NONE', items, sourceNames, fetchedAt: new Date().toISOString() };
   } catch {
     // A missing key, a rate limit and an outage all land here: the answer says the source did not answer, never that there are no events.
-    return { status: 'UNAVAILABLE', items: [], sourceNames: ['Ticketmaster'], fetchedAt: new Date().toISOString() };
+    return { status: 'UNAVAILABLE', items: [], sourceNames: configuredEventSourceNames(), fetchedAt: new Date().toISOString() };
   }
 }
 
