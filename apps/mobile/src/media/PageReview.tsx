@@ -168,6 +168,15 @@ export function useFilePick({ purpose, single, asPdf, audience, onFile, onFiles,
     } catch { if (!gone.current) setProblem({ problem: NOT_CHANGED }); }
   });
   const undo = () => { if (running.current || !page.before) return; drop(page); swap(page.before); };
+  const move = (delta: -1 | 1) => {
+    const target = at + delta;
+    if (running.current || target < 0 || target >= pages.length) return;
+    const next = [...pages];
+    [next[at], next[target]] = [next[target], next[at]];
+    setPages(next);
+    setAt(target);
+    haptics.choose();
+  };
   const remove = () => {
     if (running.current) return;
     dropAll(page);
@@ -196,7 +205,7 @@ export function useFilePick({ purpose, single, asPdf, audience, onFile, onFiles,
   const review = open && page ? (
     <PageReview {...{ pages, at, busy, problem, limit, purpose, asPdf, audience, apart, onSelect: setAt }} onApart={onFiles ? setApart : undefined}
       onAdd={() => void add()} onRetake={() => void retake()} onTurn={() => void change({ turn: true })} onCrop={frame => void change({ crop: frame })}
-      onUndo={undo} onRemove={remove} onUse={() => void use()} onClose={() => { if (!running.current) finish(); }} />
+      onUndo={undo} onMove={move} onRemove={remove} onUse={() => void use()} onClose={() => { if (!running.current) finish(); }} />
   ) : null;
   return { choose, review };
 }
@@ -212,10 +221,10 @@ function Tool({ icon, label, name, onPress, disabled }: { icon: IconName; label:
   );
 }
 
-function PageReview({ pages, at, busy, problem, limit, purpose, asPdf, audience, apart, onApart, onSelect, onAdd, onRetake, onTurn, onCrop, onUndo, onRemove, onUse, onClose }: {
+function PageReview({ pages, at, busy, problem, limit, purpose, asPdf, audience, apart, onApart, onSelect, onAdd, onRetake, onTurn, onCrop, onUndo, onMove, onRemove, onUse, onClose }: {
   pages: Page[]; at: number; busy: string | null; problem: Picked | null; limit: number; purpose: keyof typeof MAX_PAGES;
   asPdf?: boolean; audience?: string; /** Each photo is a document of its own. */ apart: boolean; onApart?(apart: boolean): void;
-  onSelect(index: number): void; onAdd(): void; onRetake(): void; onTurn(): void; onCrop(frame: Frame): void; onUndo(): void; onRemove(): void; onUse(): void; onClose(): void;
+  onSelect(index: number): void; onAdd(): void; onRetake(): void; onTurn(): void; onCrop(frame: Frame): void; onUndo(): void; onMove(delta: -1 | 1): void; onRemove(): void; onUse(): void; onClose(): void;
 }) {
   const theme = useTheme();
   const insets = useInsets();
@@ -279,6 +288,8 @@ function PageReview({ pages, at, busy, problem, limit, purpose, asPdf, audience,
                 <Tool icon="crop" label="Crop" name={`Crop${place}`} disabled={locked} onPress={() => { setFrame(WHOLE); setCropping(true); }} />
                 <Tool icon={page.source === 'camera' ? 'camera' : 'photo'} label={page.source === 'camera' ? 'Retake' : 'Replace'} name={`${page.source === 'camera' ? 'Retake' : 'Replace'}${place || ' the photo'}`} disabled={locked} onPress={onRetake} />
                 {page.before ? <Tool icon="undo" label="Undo" name={`Undo the last change to${place || ' the photo'}`} disabled={locked} onPress={onUndo} /> : null}
+                {several && at > 0 ? <Tool icon="back" label="Earlier" name={`Move${place} earlier`} disabled={locked} onPress={() => onMove(-1)} /> : null}
+                {several && at < pages.length - 1 ? <Tool icon="next" label="Later" name={`Move${place} later`} disabled={locked} onPress={() => onMove(1)} /> : null}
                 {several ? <Tool icon="trash" label="Remove" name={`Remove${place}`} disabled={locked} onPress={onRemove} /> : null}
               </View>
               {limit > 1 ? (

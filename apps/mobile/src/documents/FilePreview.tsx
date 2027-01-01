@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Btn } from '../ask/Interactions';
@@ -16,6 +16,7 @@ export function FilePreview({ file, onClose, onOutside }: { file: Preview; onClo
   const theme = useTheme();
   const reduced = useReducedMotion();
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
   const ios = Platform.OS === 'ios';
   return (
     <Modal visible animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -26,14 +27,22 @@ export function FilePreview({ file, onClose, onOutside }: { file: Preview; onClo
           <View style={styles.side} />
         </View>
         {failed ? (
-          <View style={styles.note}><Text accessibilityRole="alert" style={[styles.body, { color: theme.text }]}>This file can’t be shown here.</Text></View>
-        ) : file.kind === 'image' ? (
-          <ScrollView style={styles.fill} contentContainerStyle={styles.photo} maximumZoomScale={5} minimumZoomScale={1} centerContent>
-            <Image accessible accessibilityLabel={file.title} source={{ uri: file.uri }} resizeMode="contain" onError={() => setFailed(true)} style={styles.image} />
-          </ScrollView>
+          <View style={styles.note}>
+            <Text accessibilityRole="alert" style={[styles.body, { color: theme.text }]}>This file can’t be shown here.</Text>
+            <Btn theme={theme} wide label="Open in another app" onPress={onOutside} />
+          </View>
         ) : (
-          <WebView testID="file-preview" style={styles.fill} source={{ uri: file.uri }} originWhitelist={['file://*']} allowingReadAccessToURL={file.uri}
-            javaScriptEnabled={false} onShouldStartLoadWithRequest={request => request.url.startsWith('file://')} onError={() => setFailed(true)} />
+          <View style={styles.fill}>
+            {file.kind === 'image' ? (
+              <ScrollView style={styles.fill} contentContainerStyle={styles.photo} maximumZoomScale={5} minimumZoomScale={1} centerContent>
+                <Image accessible accessibilityLabel={file.title} source={{ uri: file.uri }} resizeMode="contain" onLoadEnd={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} style={styles.image} />
+              </ScrollView>
+            ) : (
+              <WebView testID="file-preview" style={styles.fill} source={{ uri: file.uri }} originWhitelist={['file://*']} allowingReadAccessToURL={file.uri}
+                javaScriptEnabled={false} onShouldStartLoadWithRequest={request => request.url.startsWith('file://')} onLoadEnd={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} />
+            )}
+            {loading ? <View pointerEvents="none" style={styles.loading}><ActivityIndicator size="large" color={theme.brand} /></View> : null}
+          </View>
         )}
         <View style={[styles.footer, { borderColor: theme.border }]}>
           <Btn theme={theme} wide label={ios ? 'Share or save' : 'Open in another app'}
@@ -51,7 +60,8 @@ const styles = StyleSheet.create({
   side: { width: 44 },
   photo: { flexGrow: 1 },
   image: { flex: 1, minHeight: 320 },
-  note: { flex: 1, justifyContent: 'center', padding: 24 },
+  note: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
+  loading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   body: { fontSize: 16, lineHeight: 23, textAlign: 'center' },
   footer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -245,7 +245,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       .replace(/(\d+)\.0+%/g, '$1%')
       .replace(/\b(\d+(?:\.\d+)?)pp\b/g, '$1 percentage points');
   };
-  const isRefiCopy = /^refinance-|^rate-history|^mortgage-rate/i.test(block.id) || /\b\d+\.\d+pp\b|\b\d+\.\d{2}0%\b/.test(`${full} ${block.body}`);
+  const isRefiCopy = /^refinance-|^rate-history|^mortgage-rate|^document-lookup-summary$/i.test(block.id) || /\b\d+\.\d+pp\b|\b\d+\.\d{2}0%\b/.test(`${full} ${block.body}`);
   const displayHeadline = isRefiCopy ? cleanRefiCopy(headline) : headline;
   // Bullets say the answer point by point; the body beside them says it again (as on the web).
   const said = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
@@ -854,11 +854,19 @@ const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g
 /** "carrier_59mn7.pdf" is found as typed and as words. */
 const fileText = (name: string) => `${name} ${name.replace(/[_.-]+/g, ' ')}`;
 
+const formatIsoDate = (text: string) => {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y: string, m: string, d: string) => {
+    const mo = months[Number(m) - 1];
+    return mo ? `${mo} ${Number(d)}, ${y}` : `${y}-${m}-${d}`;
+  });
+};
+
 /** A document list in the app's words, with its rows otherwise as they came. */
 const documentBlock = (block: Block<'GROUPED_LIST'>): Block<'GROUPED_LIST'> => ({
   ...block, title: block.title === 'Documents by type' ? 'Your documents' : block.title, description: /^Documents recorded for this property/.test(block.description ?? '') ? undefined : block.description,
   filters: block.filters?.map(f => ({ ...f, label: documentFilterWords(f.label) })),
-  sections: block.sections.map(s => ({ ...s, items: s.items.map(item => ({ ...item, status: null, meta: [...new Set([...item.meta, item.status === 'NEEDS_REVIEW' ? 'needs review' : ''])].flatMap(m => (m && documentWords(m)) || []) })) })),
+  sections: block.sections.map(s => ({ ...s, items: s.items.map(item => ({ ...item, title: /^Scan \d{4}-\d{2}-\d{2}\b/.test(item.title) ? formatIsoDate(item.title) : item.title, status: null, meta: [...new Set([...item.meta, item.status === 'NEEDS_REVIEW' ? 'needs review' : ''])].flatMap(m => (m && documentWords(m)) || []) })) })),
 });
 
 function GenericGroupedList({ block: given, said, summaryActions, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[]; summaryActions?: string[] } & BlockProps) {

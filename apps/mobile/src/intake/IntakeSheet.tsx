@@ -44,12 +44,12 @@ export interface IntakeSheetProps {
   held?: ReadonlySet<string>;
 }
 
-function Btn({ label, spoken, onPress, disabled, primary, center, theme, hint }: { /** A button as wide as the screen, with its words in the middle. */ center?: boolean; label: string; /** Said instead, where several buttons read the same. */ spoken?: string; onPress(): void; disabled?: boolean; primary?: boolean; theme: Theme; hint?: string }) {
+function Btn({ label, spoken, onPress, disabled, primary, danger, center, theme, hint }: { /** A button as wide as the screen, with its words in the middle. */ center?: boolean; label: string; /** Said instead, where several buttons read the same. */ spoken?: string; onPress(): void; disabled?: boolean; primary?: boolean; danger?: boolean; theme: Theme; hint?: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken ?? label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled }}
       disabled={disabled} onPress={onPress}
-      style={[styles.button, center && styles.middle, { backgroundColor: primary ? theme.brand : theme.tint, opacity: disabled ? 0.5 : 1 }]}>
-      <Text style={[styles.buttonText, { color: primary ? theme.brandText : theme.onTint }]}>{label}</Text>
+      style={[styles.button, center && styles.middle, { backgroundColor: primary ? theme.brand : danger ? 'transparent' : theme.tint, opacity: disabled ? 0.5 : 1 }]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.brandText : danger ? theme.critical : theme.onTint }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -87,7 +87,7 @@ function Picker({ onFiles, config, busy, saving, labelScan, inspection, saved, v
   return (
     <View style={styles.gap}>
       {files.review}
-      <Text style={[styles.eyebrow, { color: theme.brand }]}>{labelScan ? 'Step 1 of 2 · Photo of the label' : inspection ? 'Step 1 of 3 · Choose the report' : 'PDFs and photos'}</Text>
+      <Text style={[styles.eyebrow, { color: theme.brand }]}>{labelScan ? 'Step 1 of 2 · Photo of the label' : inspection ? 'Step 1 of 3 · Choose the report' : 'PDF, JPG, PNG, or HEIC'}</Text>
       <Text style={[styles.body, styles.bold, { color: theme.text }]}>{labelScan ? 'Photograph the appliance’s rating plate or label.' : inspection ? 'Choose the inspector’s report. The PDF they sent works best: photos are kept as a PDF too, but Cozy can’t read the words in them yet.' : 'Choose one file, or several at once.'}</Text>
       <Note theme={theme}>{labelScan
         ? 'It is read on our own server, not by an AI service. You check the details before anything is added to your inventory.'
@@ -115,7 +115,12 @@ function Picker({ onFiles, config, busy, saving, labelScan, inspection, saved, v
           </Pressable>
         ))}
       </View>
-      {saving ? <Note theme={theme} tone="text">Saving…</Note> : null}
+      {saving ? (
+        <View style={[styles.savingBanner, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+          <ActivityIndicator size="small" color={theme.brand} />
+          <Text style={[styles.small, styles.semibold, { color: theme.text }]}>Saving to Home Records…</Text>
+        </View>
+      ) : null}
       {saved}
       <Disclosure theme={theme} title="How storage and security work">
         <Note theme={theme} tone="text">{config.disclosures.retention}</Note>
@@ -234,7 +239,7 @@ function SavedStep({ view, existing, asReport, leaving, onReplace, busy, online,
       </View>
       <View style={styles.gapSmall}>
         <Text style={[styles.label, { color: theme.text }]}>Name</Text>
-        <TextInput accessibilityLabel="Name" value={title} onChangeText={setTitle} maxLength={240} editable={!busy} selectTextOnFocus returnKeyType="done"
+        <TextInput accessibilityLabel="Name" value={title} onChangeText={setTitle} maxLength={240} editable={!busy} selectTextOnFocus clearButtonMode="while-editing" returnKeyType="done"
           style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
       </View>
       <Text style={[styles.label, { color: theme.text }]}>What is it? <Text style={[styles.small, { color: theme.muted }]}>Optional</Text></Text>
@@ -249,8 +254,8 @@ function SavedStep({ view, existing, asReport, leaving, onReplace, busy, online,
       <View style={styles.row}>
         <Btn theme={theme} label="Show it in my documents" disabled={busy} onPress={() => then(onShow)} />
         <Btn theme={theme} label="Add another file" disabled={busy} onPress={() => then(onAnother)} />
-        <Btn theme={theme} label="Remove file" disabled={off} onPress={onDiscard} />
       </View>
+      <Btn theme={theme} danger center label="Remove file" disabled={off} onPress={onDiscard} />
     </View>
   );
 }
@@ -728,6 +733,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: TOUCH, justifyContent: 'center', borderWidth: 1, borderRadius: TOUCH / 2, paddingHorizontal: 14 },
   middle: { alignItems: 'center' },
   savedHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  savingBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   candidate: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
   disclosure: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 6, gap: 8 },

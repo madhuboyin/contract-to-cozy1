@@ -190,6 +190,6 @@ const styles = StyleSheet.create({
   facts: { gap: 6 },
   fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center' },
+  button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
 });
