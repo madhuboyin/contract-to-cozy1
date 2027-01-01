@@ -20,7 +20,8 @@ import { buildRefinanceLoanEstimateComparisonMarkdown, buildRefinanceLoanEstimat
 import { buildRefinanceScenarioMarkdown } from '../../../refinanceRadar/refinanceScenarioMarkdown';
 import { prisma } from '../../../lib/prisma';
 import { BreakEvenService, type BreakEvenDTO } from '../../breakEven.service';
-import { aboutMoney, humanDate, money } from '../askFormatting';
+import { aboutMoney, humanDate, money, roundMoney } from '../askFormatting';
+import { breakEvenNotes, plainNextStep } from '../support/breakEvenNotes';
 import { BREAK_EVEN_WHAT_IF_LABELS, parseBreakEvenWhatIf, type BreakEvenWhatIf } from '../support/breakEvenWhatIf';
 import { missingCostNames } from '../support/missingCosts';
 import { askContextFingerprint, durableFreeTextClarification, ensurePropertyAccess } from '../askHandlerSupport';
@@ -612,6 +613,10 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   // The service's own disclosures, e.g. the labeled $350,000 fallback it uses when no purchase price is recorded.
   const notes = dto.meta.notes.filter((note) => note.trim());
   const limited = Boolean(missing) || notes.length > 0 || dto.meta.confidence === 'LOW';
+  // Figures built on gaps are rounded, so they don't read as exact.
+  const rough = Boolean(missing) || dto.meta.confidence === 'LOW';
+  const projected = rough ? roundMoney : money;
+  const said = breakEvenNotes(notes);
   const debtOn = current.debtMode === 'ON';
   const otherYears = years === 10 ? 5 : 10;
   const addCosts = (style: 'PRIMARY' | 'SECONDARY') => ({ id: 'break-even-add-costs', label: 'Add missing costs', interactionType: 'START_WORKFLOW' as const, message: 'Show my current ownership costs', operationId: 'OWNERSHIP_COSTS' as const, style });
@@ -621,7 +626,7 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
     chips: [
       ...(missing ? [{ label: 'Some costs missing', tone: 'CAUTION' as const }] : []),
       { label: `${dto.meta.confidence.toLowerCase()} confidence`, tone: dto.meta.confidence === 'LOW' ? 'CAUTION' : 'DEFAULT' },
-      { label: debtOn ? 'Mortgage included' : 'Mortgage not modeled', tone: debtOn ? 'DEFAULT' : 'CAUTION' },
+      { label: debtOn ? 'Mortgage included' : 'Mortgage not counted', tone: debtOn ? 'DEFAULT' : 'CAUTION' },
       { label: `${years}-year horizon`, tone: 'DEFAULT' },
     ],
     actions: missing ? [addCosts('PRIMARY')] : [],
@@ -629,11 +634,11 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
     type: 'METRIC_ROW', id: 'break-even-metrics', title: 'Key figures',
     metrics: [
       { label: 'Break-even', value: missing ? 'Not known yet' : breakEven.status === 'ALREADY_BREAKEVEN' ? 'From year 1' : breakEven.breakEvenYearIndex == null ? 'Not reached' : `Year ${breakEven.breakEvenYearIndex}`, detail: missing ? 'Some costs are missing' : breakEven.breakEvenCalendarYear ? String(breakEven.breakEvenCalendarYear) : null, tone: missing || breakEven.status === 'NOT_REACHED' ? 'CAUTION' : 'POSITIVE' },
-      { label: `Net at year ${years}`, value: money(rollup.netAtHorizon), tone: rollup.netAtHorizon >= 0 ? 'POSITIVE' : 'CAUTION' },
+      { label: `Net at year ${years}`, value: projected(rollup.netAtHorizon), detail: rough ? 'Rounded' : null, tone: rollup.netAtHorizon >= 0 ? 'POSITIVE' : 'CAUTION' },
       { label: 'Home value', value: money(current.homeValueNow), tone: 'DEFAULT' },
       { label: 'Annual expenses', value: money(current.annualExpensesNow), detail: missing ? 'Recorded so far' : null, tone: 'DEFAULT' },
-      { label: `Costs, ${years} years`, value: money(rollup.cumulativeExpensesAtHorizon), tone: 'DEFAULT' },
-      { label: `Appreciation, ${years} years`, value: money(growth), detail: principal > 0 ? `Plus ${money(principal)} of loan paid down` : null, tone: 'DEFAULT' },
+      { label: `Costs, ${years} years`, value: projected(rollup.cumulativeExpensesAtHorizon), tone: 'DEFAULT' },
+      { label: `Appreciation, ${years} years`, value: projected(growth), detail: principal > 0 ? `Plus ${projected(principal)} of loan paid down` : null, tone: 'DEFAULT' },
     ],
   }, {
     type: 'TREND_CHART', id: 'break-even-chart', title: principal > 0 ? 'Costs vs equity gained' : 'Costs vs home value growth',
@@ -651,16 +656,15 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
       { id: `rerun-break-even-${otherYears}`, label: `Show ${otherYears}-year horizon`, interactionType: 'START_WORKFLOW' as const, message: `Show my home break-even analysis for a ${otherYears}-year horizon.`, operationId: 'BREAK_EVEN_ANALYSIS', style: 'SECONDARY' as const },
     ],
   }];
-  if (notes.length) {
-    blocks.push({ type: 'LIMITATION', id: 'break-even-limitations', title: 'How this was worked out', body: notes.join('\n'), severity: 'CAUTION' });
-  }
+  const gaps = [...(missing ? [`Not counted yet: ${missing}.`] : []), ...said.missing];
+  if (gaps.length) blocks.push({ type: 'LIMITATION', id: 'break-even-limitations', title: 'What’s missing', body: gaps.join('\n'), severity: 'CAUTION' });
   blocks.push({
     type: 'TABLE', id: 'break-even-sensitivity', title: 'Break-even range',
     description: missing ? 'Every scenario leaves out the missing costs, so none can say when the home breaks even, and the real net is lower than shown.' : reachedScenarios === 3 ? `All three scenarios reach break-even within ${years} years.` : reachedScenarios === 0 ? `No scenario reaches break-even within ${years} years.` : `${reachedScenarios} of 3 scenarios reach break-even within ${years} years.`,
     columns: [{ key: 'scenario', label: 'Scenario' }, { key: 'breakEven', label: 'Breaks even' }, { key: 'net', label: `Net at year ${years}` }],
     rows: (['conservative', 'base', 'optimistic'] as const).map((key) => ({
       id: `break-even-${key}`,
-      values: { scenario: key.charAt(0).toUpperCase() + key.slice(1), breakEven: yearLabel(sensitivity[key].breakEvenYearIndex), net: money(sensitivity[key].netAtHorizon) },
+      values: { scenario: key.charAt(0).toUpperCase() + key.slice(1), breakEven: yearLabel(sensitivity[key].breakEvenYearIndex), net: projected(sensitivity[key].netAtHorizon) },
     })),
     actions: [],
   });
@@ -677,18 +681,27 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
   }
   const overridden = (key: string) => dto.input.overrides[key] !== undefined;
   const rate = current.mortgageAnnualRate;
+  const appreciationRow = { id: 'appreciation', values: { input: 'Home value growth', value: `${(current.appreciationRate * 100).toFixed(1)}% / year`, source: overridden('appreciationRate') ? 'Used from this request' : dto.meta.appreciation?.source === 'FHFA' ? `Local sale prices, ${dto.meta.appreciation.regionLabel}` : 'Typical figure, not specific to your home' } };
   blocks.push({
-    type: 'TABLE', id: 'break-even-assumptions', title: 'Assumptions and confidence',
+    type: 'TABLE', id: 'break-even-assumptions', title: 'From your home',
     columns: [{ key: 'input', label: 'Input' }, { key: 'value', label: 'Used' }, { key: 'source', label: 'Source' }],
     rows: [
       { id: 'home-value', values: { input: 'Home value', value: money(current.homeValueNow), source: overridden('homeValueNow') ? 'Used from this request' : 'Recorded value or planning estimate' } },
-      { id: 'appreciation', values: { input: 'Appreciation', value: `${(current.appreciationRate * 100).toFixed(1)}% / year`, source: overridden('appreciationRate') ? 'Used from this request' : dto.meta.appreciation ? `${dto.meta.appreciation.source === 'FHFA' ? 'FHFA price history' : 'Planning assumption'}, ${dto.meta.appreciation.regionLabel}` : 'Planning assumption' } },
-      { id: 'expenses', values: { input: 'Annual ownership costs', value: money(current.annualExpensesNow), source: 'Ownership cost snapshot and forecast' } },
-      { id: 'mortgage', values: { input: 'Mortgage', value: debtOn ? `${money(current.mortgageBalanceNow ?? 0)} balance${rate != null ? ` at ${(rate * 100).toFixed(1)}%` : ''}` : 'Not modeled', source: current.mortgageRateDisclosure ?? (debtOn ? 'Recorded financing profile' : 'No complete financing profile was available') } },
+      { id: 'expenses', values: { input: 'Annual ownership costs', value: money(current.annualExpensesNow), source: missing ? 'Costs recorded so far' : 'Your recorded costs' } },
+      { id: 'mortgage', values: { input: 'Mortgage', value: debtOn ? `${money(current.mortgageBalanceNow ?? 0)} balance${rate != null ? ` at ${(rate * 100).toFixed(1)}%` : ''}` : 'Not counted', source: current.mortgageRateDisclosure ?? (debtOn ? 'Your mortgage details' : 'Not complete enough to use') } },
+    ],
+    actions: [],
+  });
+  blocks.push({
+    type: 'TABLE', id: 'break-even-planning', title: 'Planning assumptions',
+    columns: [{ key: 'input', label: 'Input' }, { key: 'value', label: 'Used' }, { key: 'source', label: 'Source' }],
+    rows: [
+      appreciationRow,
       { id: 'confidence', values: { input: 'Confidence', value: dto.meta.confidence.toLowerCase(), source: missing ? `Some costs are missing: ${missing}`.slice(0, 200) : 'Completeness of the recorded inputs' } },
     ],
     actions: [],
   });
+  if (said.worked.length) blocks.push({ type: 'LIMITATION', id: 'break-even-notes', title: 'How this was worked out', body: said.worked.join('\n'), severity: 'INFO' });
   const next = dto.nextAction;
   // Anything after a break-even waits until there is one.
   if (missing && debtOn) {
@@ -704,7 +717,7 @@ export function breakEvenAnalysisFromDto(dto: BreakEvenDTO, propertyId: string, 
       : next.toolKey === 'sell-hold-rent'
         ? { id: 'break-even-next-sell-hold-rent', label: 'Compare sell, hold, or rent', interactionType: 'START_WORKFLOW' as const, message: `Compare selling, holding, and renting this home over ${years} years.`, operationId: 'SELL_HOLD_RENT_ANALYSIS' as const, style: 'PRIMARY' as const }
         : { id: 'break-even-next-capital-timeline', label: 'Plan capital events', interactionType: 'START_WORKFLOW' as const, message: 'How is my reserve fund doing?', operationId: 'CAPITAL_RESERVE_PLAN' as const, style: 'PRIMARY' as const };
-    blocks.push({ type: 'SUMMARY', id: 'break-even-next-action', title: wantsFinancing ? 'Add mortgage details for debt-aware modeling' : next.label, body: next.reason, tone: 'DEFAULT', actions: action ? [action] : [] });
+    blocks.push({ type: 'SUMMARY', id: 'break-even-next-action', ...plainNextStep(next.label, next.reason), tone: 'DEFAULT', actions: action ? [action] : [] });
   }
   blocks.push({
     type: 'EVIDENCE', id: 'break-even-evidence', title: 'Sources used',

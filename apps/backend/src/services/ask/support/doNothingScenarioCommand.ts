@@ -26,7 +26,7 @@ export const RISK_TOLERANCES = ['LOW', 'MEDIUM', 'HIGH'] as const;
 export const RISK_TOLERANCE_LABELS: Record<string, string> = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' };
 
 const blank = (value: unknown) => (value === '' || value === undefined || value === null ? null : value);
-const yesNo = z.preprocess(blank, z.enum(['YES', 'NO']).nullable()).optional();
+const yesNo = z.preprocess(blank, z.enum(['YES', 'NO', 'CURRENT']).nullable()).optional();
 const base = {
   horizonMonths: z.preprocess(blank, z.coerce.number().refine((v) => (DO_NOTHING_HORIZONS as readonly number[]).includes(v)).nullable()).optional(),
   skipMaintenance: yesNo, skipWarranty: yesNo,
@@ -50,6 +50,12 @@ export function parseDoNothingScenarioAnswer(kind: DoNothingFormKind, answer: un
   const v = parsed.data as Record<string, any>;
   const overrides: DoNothingOverrides = { ...currentOverrides };
   const touched: string[] = [];
+  // "Use current settings" takes an assumption back out; where there was none, it changes nothing.
+  for (const key of ['skipMaintenance', 'skipWarranty'] as const) {
+    if (v[key] !== 'CURRENT') continue;
+    if (overrides[key] !== undefined) { delete overrides[key]; touched.push(key); }
+    v[key] = null;
+  }
   if (v.skipMaintenance) { overrides.skipMaintenance = v.skipMaintenance === 'YES'; touched.push('skipMaintenance'); }
   if (v.skipWarranty) { overrides.skipWarranty = v.skipWarranty === 'YES'; touched.push('skipWarranty'); }
   if (v.deductibleStrategy) { overrides.deductibleStrategy = v.deductibleStrategy; touched.push('deductibleStrategy'); }

@@ -76,10 +76,10 @@ export async function loadAskDiscoveryIndicators(
   return { HOME_CARE: homeCare, DIY_PROJECTS: diy, HOME_RECORD: homeRecord };
 }
 
-export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number; upgradeOptions?: number };
+export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number; upgradeOptions?: number; quoteChecks?: number; agreedPrices?: number; repairEstimate?: 'NONE' | 'CURRENT' | 'OUT_OF_DATE' };
 
 /** How many rooms, items and materials the home's lists hold, counted as those lists count them. Null, never zero, when it can't be read. */
-export async function loadHomeRecordCounts(propertyId: string): Promise<HomeRecordCounts | null> {
+export async function loadHomeRecordCounts(propertyId: string, userId?: string): Promise<HomeRecordCounts | null> {
   try {
     const [rooms, items, materials] = await Promise.all([
       prisma.inventoryRoom.count({ where: { propertyId } }),
@@ -97,7 +97,15 @@ export async function loadHomeRecordCounts(propertyId: string): Promise<HomeReco
       known(() => prisma.claim.count({ where: { propertyId, status: { notIn: ['DRAFT', 'CLOSED'] } } })),
       known(() => prisma.homeTwinScenario.count({ where: { digitalTwin: { propertyId }, isArchived: false } })),
     ]);
-    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions };
+    // These answers are for the primary account holder alone, so nobody else is told how many there are.
+    const primary = userId ? await prisma.property.findFirst({ where: { id: propertyId, homeownerProfile: { userId } }, select: { id: true } }).catch(() => null) : null;
+    const [quoteChecks, agreedPrices, repairEstimate] = primary ? await Promise.all([
+      known(() => prisma.serviceRadarCheck.count({ where: { propertyId } })),
+      known(() => prisma.priceFinalization.count({ where: { propertyId, status: { not: 'ARCHIVED' } } })),
+      prisma.doNothingSimulationRun.findFirst({ where: { propertyId }, orderBy: [{ computedAt: 'desc' }, { createdAt: 'desc' }], select: { status: true } })
+        .then((run) => (!run ? 'NONE' as const : run.status === 'READY' ? 'CURRENT' as const : 'OUT_OF_DATE' as const)).catch(() => undefined),
+    ]) : [];
+    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions, quoteChecks, agreedPrices, repairEstimate };
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Explore record counts omitted');
     return null;

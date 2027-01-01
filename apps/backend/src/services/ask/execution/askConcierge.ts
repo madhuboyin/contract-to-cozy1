@@ -69,7 +69,7 @@ export async function getConciergeHome(userId: string, propertyId: string, accou
   const feedPromise = getHomeActionFeed(propertyId, userId);
   // Explore with Cozy indicators: each is read from its owning domain and omitted, never defaulted, when it cannot be (this never rejects).
   const discoveryIndicatorsPromise = loadAskDiscoveryIndicators({ userId, propertyId, feed: feedPromise });
-  const recordCountsPromise = loadHomeRecordCounts(propertyId);
+  const recordCountsPromise = loadHomeRecordCounts(propertyId, userId);
   const priorityListPromise = (async (): Promise<ConciergeHomeView['priorityList']> => {
     try {
       const feed = await feedPromise;

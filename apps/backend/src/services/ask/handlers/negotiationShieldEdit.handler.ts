@@ -24,7 +24,7 @@ import {
 } from '../support/negotiationShieldEdit';
 import { NEGOTIATION_SHIELD_ANALYZE_ACTION_ID, NEGOTIATION_SHIELD_ANALYZE_MESSAGE } from '../support/negotiationShieldAnalyze';
 import {
-  isNegotiationEditScenario, NEGOTIATION_EDIT_SCENARIO_SPECS, NEGOTIATION_SHIELD_CASE_ENTITY_TYPE, type NegotiationEditScenario, type NegotiationFieldSpec,
+  isNegotiationEditScenario, PREMIUM_PERIODS, NEGOTIATION_EDIT_SCENARIO_SPECS, NEGOTIATION_SHIELD_CASE_ENTITY_TYPE, type NegotiationEditScenario, type NegotiationFieldSpec,
 } from '../support/negotiationShieldStart';
 import { negotiationDetailLabel } from './negotiationShieldStart.handler';
 
@@ -67,6 +67,7 @@ function fieldInput(field: NegotiationFieldSpec): Record<string, unknown> {
     case 'MONEY': return { type: 'NUMBER', min: 0.01, max: 100_000_000 };
     case 'DATE': return { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: field.allowFuture === true };
     case 'YES_NO': return { type: 'SINGLE_SELECT', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }, { label: 'Not sure', value: 'unknown' }] };
+    case 'PERIOD': return { type: 'SINGLE_SELECT', options: PREMIUM_PERIODS.map(({ value, label }) => ({ value, label })) };
     case 'NOTES': return { type: 'LONG_TEXT', maxLength: field.max ?? 1000 };
     default: return { type: 'SHORT_TEXT', maxLength: field.max ?? 200 };
   }

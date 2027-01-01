@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { CaptureCard } from '../ask/CaptureForms';
-import { suggested, type CaptureForm } from '../ask/capture';
+import { suggested, withSuggestion, type CaptureForm } from '../ask/capture';
+import { ConfirmationCard } from '../ask/Interactions';
+import { titleUnder } from '../ask/rowText';
 import { countOf, partsOf } from '../ask/plainIdeas';
 import { askedText } from '../ask/plainWords';
 import { changesPeriod, foldFilters, sameList } from '../ask/refine';
@@ -55,4 +57,38 @@ test('Compare and decide is grouped by what is being decided', () => {
   expect(parts.map(p => [p.title, p.prompts.length])).toEqual([['Quotes and contractors', 3], ['Repairs and improvements', 2], ['Long-term decisions', 2]]);
   expect(countOf('tool-home-digital-twin', { rooms: 0, items: 0, materials: 0, upgradeOptions: 13 })).toBe('13 options');
   expect(askedText('Show my negotiation shield cases')).toBe('Help me negotiate');
+});
+
+test('an insurer chosen from the home’s policies brings its price, which a different choice takes back and typing never loses', () => {
+  const field = { key: 'insurerName', label: 'Insurer', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 120, suggestions: ['State Farm', 'Neptune'], suggestionFills: { 'State Farm': [{ field: 'priorPremium', value: '1800' }] } } } as never;
+  expect(withSuggestion(field, 'State Farm', {})).toEqual({ insurerName: 'State Farm', priorPremium: '1800' });
+  expect(withSuggestion(field, 'State Farm', { priorPremium: '1500' })).toEqual({ insurerName: 'State Farm', priorPremium: '1500' });
+  expect(withSuggestion(field, 'Another', { priorPremium: '1500' })).toEqual({ insurerName: 'Another', priorPremium: '1500' });
+  expect(withSuggestion(field, 'Neptune', { insurerName: 'State Farm', priorPremium: '1800' })).toEqual({ insurerName: 'Neptune', priorPremium: '' });
+});
+
+test('a review opens what was entered from an Edit button beside its title', async () => {
+  const onEdit = jest.fn();
+  const confirmation = { confirmationId: 'c', version: 1, title: 'Save this draft?', description: 'd', confirmLabel: 'Save draft', consentText: 'ok', expiresAt: '2999-01-01T00:00:00.000Z', fields: [{ label: 'Increase', value: '$300' }], editableFields: [] };
+  await render(<ConfirmationCard confirmation={confirmation as never} answer={{} as never} homes={[]} onEdit={onEdit} onAct={jest.fn()} onCheckAgain={jest.fn()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit' }));
+  expect(onEdit).toHaveBeenCalledTimes(1);
+});
+
+test('the form beside a review is opened by the review, and shows no button of its own', async () => {
+  const opener: { current: (() => void) | null } = { current: null };
+  await render(<CaptureCard form={form('NEGOTIATION_SHIELD_START_INPUTS', [dollars('priorPremium', 'Previous premium ($)'), dollars('newPremium', 'New premium ($)')])} sheet="beside" opener={opener} onAct={jest.fn()} onCheckAgain={jest.fn()} />);
+  expect(screen.queryByRole('button', { name: 'Change these details' })).toBeNull();
+  await act(async () => opener.current?.());
+  expect(screen.getByLabelText('New premium ($)')).toBeTruthy();
+});
+
+test('an option under its system’s heading isn’t named after it again, and Explore says where each stands', () => {
+  expect(titleUnder('Replace Roof', 'Roof')).toBe('Replace');
+  expect(titleUnder('Roof', 'Roof')).toBe('Roof');
+  const counts = { rooms: 0, items: 0, materials: 0 };
+  expect(countOf('tool-service-price-radar', { ...counts, quoteChecks: 0 })).toBe('None checked yet');
+  expect(countOf('tool-do-nothing-simulator', { ...counts, repairEstimate: 'OUT_OF_DATE' })).toBe('Estimate needs updating');
+  expect(countOf('tool-do-nothing-simulator', { ...counts, repairEstimate: 'CURRENT' })).toBeUndefined();
+  expect(countOf('tool-price-finalization', counts)).toBeUndefined();
 });

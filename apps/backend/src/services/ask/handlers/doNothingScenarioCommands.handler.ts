@@ -11,6 +11,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { money } from '../askFormatting';
+import { prisma } from '../../../lib/prisma';
 import { DoNothingSimulatorService } from '../../doNothingSimulator.service';
 import {
   DEDUCTIBLE_LABELS, DEDUCTIBLE_STRATEGIES, DO_NOTHING_FORM_CAPTURE_KEYS, DO_NOTHING_HORIZONS, DO_NOTHING_SCENARIO_MESSAGES, RISK_TOLERANCES, RISK_TOLERANCE_LABELS,
@@ -44,18 +45,30 @@ const showOverrides = (o: DoNothingOverrides) => [
   o.riskTolerance ? `Risk tolerance: ${RISK_TOLERANCE_LABELS[o.riskTolerance] ?? o.riskTolerance}` : null,
 ].filter((v): v is string => Boolean(v));
 
-function formCapture(kind: DoNothingFormKind, contextVersion: string, seed: Record<string, unknown>, label?: string): AskCaptureRequest {
-  const yn = (key: string, name: string) => ({ key, label: name, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Yes', value: 'YES' }, { label: 'No', value: 'NO' }] } });
+/** The deductible the estimate starts from: the same policy it picks, the one in force or else the latest. */
+export async function currentDeductible(propertyId: string, now = new Date()): Promise<number | null> {
+  try {
+    const policies = await prisma.insurancePolicy.findMany({ where: { propertyId }, select: { startDate: true, expiryDate: true, deductibleAmount: true }, orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }] });
+    const policy = policies.find((row) => row.startDate && row.expiryDate && row.startDate <= now && row.expiryDate >= now) ?? policies[0];
+    return policy?.deductibleAmount == null ? null : Number(policy.deductibleAmount);
+  } catch { return null; }
+}
+// The estimate models a raised deductible as 30% more and a lowered one as 20% less.
+const deductibleOption = (strategy: string, amount: number | null) => (amount && (strategy === 'RAISE' || strategy === 'LOWER')
+  ? `${DEDUCTIBLE_LABELS[strategy]} (to ${money(Math.round(amount * (strategy === 'RAISE' ? 1.3 : 0.8)))})` : strategy === 'UNCHANGED' && amount ? `${DEDUCTIBLE_LABELS[strategy]} (${money(amount)})` : DEDUCTIBLE_LABELS[strategy]);
+
+function formCapture(kind: DoNothingFormKind, contextVersion: string, seed: Record<string, unknown>, label?: string, deductible: number | null = null): AskCaptureRequest {
+  const yn = (key: string, name: string) => ({ key, label: name, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Use current settings', value: 'CURRENT' }, { label: 'Yes', value: 'YES' }, { label: 'No', value: 'NO' }] } });
   return {
     requirementId: `do-nothing-scenario-${kind.toLowerCase()}-inputs`, captureKey: DO_NOTHING_FORM_CAPTURE_KEYS[kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
-    title: kind === 'CREATE' ? 'Add a do-nothing scenario' : `Change ${label ?? 'this scenario'}`, question: 'What should this scenario assume?',
+    title: kind === 'CREATE' ? 'Add a scenario' : `Change ${label ?? 'this scenario'}`, question: 'What should this scenario assume?',
     helpText: 'A scenario is a set of assumptions you can run later; saving it runs nothing. A blank keeps what is recorded. Nothing is saved until you confirm.',
     inputSchema: { type: 'GROUP', fields: [
       { key: 'name', label: 'Name', required: kind === 'CREATE', inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 120 } },
       { key: 'horizonMonths', label: 'How far ahead (months)', required: kind === 'CREATE', inputSchema: { type: 'SINGLE_SELECT' as const, options: DO_NOTHING_HORIZONS.map((h) => ({ label: `${h} months`, value: String(h) })) } },
       yn('skipMaintenance', 'Skip routine maintenance'), yn('skipWarranty', 'Let warranties lapse'),
-      { key: 'deductibleStrategy', label: 'Insurance deductible', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: DEDUCTIBLE_STRATEGIES.map((v) => ({ label: DEDUCTIBLE_LABELS[v], value: v })) } },
-      { key: 'cashBuffer', label: 'Cash buffer for repairs ($)', required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 100_000_000 } },
+      { key: 'deductibleStrategy', label: 'Insurance deductible', helpText: deductible ? `Yours is ${money(deductible)} now.` : 'No deductible is on file for your home policy.', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: DEDUCTIBLE_STRATEGIES.map((v) => ({ label: deductibleOption(v, deductible), value: v })) } },
+      { key: 'cashBuffer', label: 'Cash buffer for repairs ($)', required: false, inputSchema: { type: 'DECIMAL' as const, unit: 'USD', min: 0, max: 100_000_000 } },
       { key: 'riskTolerance', label: 'Risk tolerance', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: RISK_TOLERANCES.map((v) => ({ label: RISK_TOLERANCE_LABELS[v], value: v })) } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
     currentAnswer: Object.fromEntries(Object.entries(seed).filter(([, v]) => v !== null && v !== undefined && v !== '')),
@@ -96,16 +109,17 @@ export async function doNothingScenarioResult(userId: string, propertyId: string
       suggestions: [],
     };
   }
+  const deductible = await currentDeductible(propertyId);
   if (!supplied) {
     const seed = current ? {
-      name: current.name, horizonMonths: String(current.horizonMonths), skipMaintenance: current.inputOverrides.skipMaintenance === undefined ? null : current.inputOverrides.skipMaintenance ? 'YES' : 'NO',
-      skipWarranty: current.inputOverrides.skipWarranty === undefined ? null : current.inputOverrides.skipWarranty ? 'YES' : 'NO', deductibleStrategy: current.inputOverrides.deductibleStrategy ?? null,
+      name: current.name, horizonMonths: String(current.horizonMonths), skipMaintenance: current.inputOverrides.skipMaintenance === undefined ? 'CURRENT' : current.inputOverrides.skipMaintenance ? 'YES' : 'NO',
+      skipWarranty: current.inputOverrides.skipWarranty === undefined ? 'CURRENT' : current.inputOverrides.skipWarranty ? 'YES' : 'NO', deductibleStrategy: current.inputOverrides.deductibleStrategy ?? null,
       cashBuffer: current.inputOverrides.cashBufferCents === undefined ? null : current.inputOverrides.cashBufferCents / 100, riskTolerance: current.inputOverrides.riskTolerance ?? null,
-    } : { horizonMonths: '12' };
+    } : { horizonMonths: '12', skipMaintenance: 'CURRENT', skipWarranty: 'CURRENT' };
     return {
       status: 'NEEDS_CONTEXT', reasonCode: `DO_NOTHING_SCENARIO_${kind}_INPUT_REQUIRED`, contextVersion, parameters: launchParameters,
-      blocks: [{ type: 'SUMMARY', id: 'do-nothing-input', title: kind === 'CREATE' ? 'Add a do-nothing scenario' : current!.name, body: 'Nothing has been saved yet; you will review it first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(kind, contextVersion, seed, current?.name)], suggestions: [],
+      blocks: [{ type: 'SUMMARY', id: 'do-nothing-input', title: kind === 'CREATE' ? 'Add a scenario' : current!.name, body: 'Nothing has been saved yet; you will review it first.', tone: 'DEFAULT', actions: [] }],
+      captureRequests: [formCapture(kind, contextVersion, seed, current?.name, deductible)], suggestions: [],
     };
   }
   const parsed = parseDoNothingScenarioAnswer(kind, supplied, current?.inputOverrides ?? {});
@@ -123,7 +137,7 @@ export async function doNothingScenarioResult(userId: string, propertyId: string
         ...(lines.length ? lines.map((line) => ({ label: 'Assumption', value: line })) : [{ label: 'Assumptions', value: 'The simulator’s defaults' }]),
       ],
     }),
-    captureRequests: [formCapture(kind, contextVersion, supplied, current?.name)], suggestions: [],
+    captureRequests: [formCapture(kind, contextVersion, supplied, current?.name, deductible)], suggestions: [],
   };
 }
 

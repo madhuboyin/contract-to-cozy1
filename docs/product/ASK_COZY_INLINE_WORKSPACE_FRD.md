@@ -1,5 +1,13 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.688 — Compare and decide follow-ups (2026-12-31, server and app)**
+- **Explore** says where quote checks, agreed prices and the repair estimate stand (`recordCounts.quoteChecks`, `agreedPrices`, `repairEstimate`). They are counted for the primary account holder only, because the answers are theirs alone. How many cost categories are missing is not shown: it would mean working out the home's costs each time Explore opens.
+- **Premium reviews** ask what each amount covers (a year, 6 months, a month) and add "Increase over a year". With several policies, the insurers are offered and the chosen one brings its premium (`suggestionFills`); an insurer with two policies brings none.
+- **Upgrade options** drop the system's name under its own heading. The empty answers no longer mention a planner to open.
+- **Break-even** figures are rounded when costs are missing or confidence is low, and so are the sell, keep or rent comparison's. Inputs are split into What's missing, From your home and Planning assumptions. Notes written for the website are put in plain words (`support/breakEvenNotes.ts`); the services are unchanged.
+- **Repair scenarios** show the current deductible, what raising or lowering it means, and "Use current settings", which also takes a saved assumption back out.
+- **Reviews** have Edit beside the title in the app, in place of a button below the card.
+
 **Revision 1.687 — Compare and decide, step 3: decisions instead of reports (2026-12-31, server and app)**
 - **Upgrades are estimated and compared by system.** The answer offers "Estimate Roof (4)" for each system with options that have no current figures, or "Estimate all" when there are more than three. One review covers them all; `COMPUTE_SYSTEM` re-reads the options in this home and is refused if they changed. A comparison strip now holds up to six options.
 - **Estimates come back by themselves.** Confirming waits up to 12 seconds for the calculation and then refreshes the options. Longer runs say so and link back. Buttons say Estimate, Update estimate or Try again by state.
@@ -532,7 +540,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.687
+**Version:** 1.688
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

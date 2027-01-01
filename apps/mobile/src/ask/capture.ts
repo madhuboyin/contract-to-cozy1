@@ -43,7 +43,7 @@ export type FieldSchema =
   | { type: 'MULTI_SELECT'; options: Option[]; maxItems?: number }
   | { type: 'DOCUMENT_MULTI_SELECT'; options: Option[]; maxItems?: number; allowUpload?: boolean; uploadLabel?: string; uploadTarget?: 'HOME_RECORDS'; uploadRecord?: UploadRecordConfig }
   | { type: 'INTEGER' | 'DECIMAL' | 'NUMBER' | 'MONEY'; min?: number; max?: number; unit?: string; currency?: string }
-  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number; /** Common answers to choose instead of typing. */ suggestions?: string[]; /** The same, by the answer to another field. */ suggestionsBy?: { field: string; values: Record<string, string[]> } }
+  | { type: 'SHORT_TEXT' | 'LONG_TEXT'; maxLength: number; /** Common answers to choose instead of typing. */ suggestions?: string[]; /** What choosing one also fills in, where those fields are empty or still hold another one's. */ suggestionFills?: Record<string, Array<{ field: string; value: string }>>; /** The same, by the answer to another field. */ suggestionsBy?: { field: string; values: Record<string, string[]> } }
   | { type: 'TIME' }
   | { type: 'APPROXIMATE_DATE'; allowedPrecisions?: DatePrecision[]; allowFuture?: boolean };
 
@@ -432,6 +432,20 @@ export function suggested(schema: FieldSchema, values: Values): string[] {
   const answer = isObject(by) && str(by.field) ? values[by.field] : undefined;
   const list = isObject(by) && isObject(by.values) && str(answer) ? by.values[answer] : schema.suggestions;
   return arr(list) ? list.filter(str) : [];
+}
+
+/** The form after one of a field's common answers is chosen: what goes with it comes too, over nothing but a blank or what another choice brought. */
+export function withSuggestion(field: CaptureField, value: unknown, values: Values): Values {
+  const next = { ...values, [field.key]: value } as Values;
+  const s = field.inputSchema;
+  const all: unknown = s.type === 'SHORT_TEXT' ? s.suggestionFills : undefined;
+  // Typing is left alone; only choosing one of the answers brings or takes anything.
+  if (!isObject(all) || !str(value) || !suggested(s, values).includes(value)) return next;
+  const brought = (key: string, held: unknown) => Object.values(all).some(list => arr(list) && list.some(f => isObject(f) && f.field === key && f.value === held));
+  // Another choice's figures go even when this one has none of its own.
+  for (const list of Object.values(all)) for (const f of arr(list) ? list : []) if (isObject(f) && str(f.field) && brought(f.field, next[f.field])) next[f.field] = '';
+  for (const f of arr(all[value]) ? all[value] : []) if (isObject(f) && str(f.field) && str(f.value) && !next[f.field]) next[f.field] = f.value;
+  return next;
 }
 
 /** Which step of how many a longer form is, when it is known that a review follows it. */

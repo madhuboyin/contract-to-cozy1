@@ -54,7 +54,7 @@ test('the four scenarios ask for exactly the fields the page builds, with bounde
   assert.deepEqual([...start.NEGOTIATION_START_SCENARIOS], ['CONTRACTOR_QUOTE_REVIEW', 'INSURANCE_PREMIUM_INCREASE', 'INSURANCE_CLAIM_SETTLEMENT', 'CONTRACTOR_URGENCY_PRESSURE']);
   const keys = (scenario) => start.NEGOTIATION_START_SCENARIO_SPECS[scenario].fields.map((field) => field.key);
   assert.deepEqual(keys('CONTRACTOR_QUOTE_REVIEW'), ['contractorName', 'quoteAmount', 'quoteDate', 'serviceCategory', 'urgencyClaimed', 'notes']);
-  assert.deepEqual(keys('INSURANCE_PREMIUM_INCREASE'), ['insurerName', 'priorPremium', 'newPremium', 'renewalDate', 'reasonProvided', 'notes']);
+  assert.deepEqual(keys('INSURANCE_PREMIUM_INCREASE'), ['insurerName', 'priorPremium', 'newPremium', 'premiumPeriod', 'renewalDate', 'reasonProvided', 'notes']);
   assert.deepEqual(keys('INSURANCE_CLAIM_SETTLEMENT'), ['insurerName', 'claimType', 'settlementAmount', 'estimateAmount', 'claimDate', 'reasonProvided', 'notes']);
   assert.deepEqual(keys('CONTRACTOR_URGENCY_PRESSURE'), ['contractorName', 'recommendedWork', 'quoteAmount', 'urgencyClaimed', 'sameDayPressure', 'repairOptionMentioned', 'notes']);
   for (const spec of Object.values(start.NEGOTIATION_START_SCENARIO_SPECS)) {
@@ -140,7 +140,7 @@ test('a chosen scenario opens its form with the scenario recorded for the captur
     assert.deepEqual(result.parameters.negotiationStartLaunch, { scenarioType: 'INSURANCE_PREMIUM_INCREASE', sourceExecutionId: null });
     const [capture] = result.captureRequests;
     assert.equal(capture.captureKey, start.NEGOTIATION_SHIELD_START_CAPTURE_KEY);
-    assert.deepEqual(capture.inputSchema.fields.map((field) => field.key), ['insurerName', 'priorPremium', 'newPremium', 'renewalDate', 'reasonProvided', 'notes', 'title']);
+    assert.deepEqual(capture.inputSchema.fields.map((field) => field.key), ['insurerName', 'priorPremium', 'newPremium', 'premiumPeriod', 'renewalDate', 'reasonProvided', 'notes', 'title']);
     assert.equal(capture.currentAnswer.title, 'Insurance premium increase');
     assert.equal(capture.inputSchema.fields.find((field) => field.key === 'renewalDate').inputSchema.allowFuture, true);
     assert.equal(capture.inputSchema.fields.find((field) => field.key === 'newPremium').inputSchema.type, 'DECIMAL');

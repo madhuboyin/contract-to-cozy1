@@ -56,6 +56,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
   const online = useOnline();
   const [explore, setExplore] = useState<ExplorePage | null>(null);
   const list = useRef<FlatList<Turn>>(null);
+  /** For each review, what opens the form it came from. */
+  const openers = useRef(new Map<string, { current: (() => void) | null }>());
   const top = useRef(insets.top);
   top.current = insets.top;
   const goTo = (index: number) => list.current?.scrollToIndex({ index, viewOffset: top.current, animated: false });
@@ -172,6 +174,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             if (stopped) return <><Text accessibilityLiveRegion="polite" style={[styles.stopped, { color: theme.muted }]}>{stopped}</Text>{wayBack}</>;
             const { main, notes, panel, counted } = arrange(answer.blocks, !!answer.confirmation || answer.captures.length > 0);
             const inPlace = (request: AskRequest) => (onRefine && changesPeriod(answer, request.message) ? onRefine(turn.id, request) : onAsk(request));
+            const opener = openers.current.get(turn.id) ?? { current: null };
+            openers.current.set(turn.id, opener);
             const updating = !!turn.refining && changesPeriod(answer, turn.refining);
             const shared = { onAsk: inPlace, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
               onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
@@ -206,7 +210,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 ) : null}
                 <ExportDownloads answer={answer} />
                 {showFallback ? <Text style={[styles.body, { color: theme.text }]}>{showFallback}</Text> : null}
-                <Interaction answer={answer} work={work} homes={homes} step={steps.current.get(turn.id)}
+                <Interaction answer={answer} work={work} homes={homes} step={steps.current.get(turn.id)} onEdit={answer.confirmation && answer.captures.length === 1 ? () => opener.current?.() : undefined}
                   onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                   onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                 {answer.captures.map(form => {
@@ -214,7 +218,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                   return (
                   // A refreshed record (new context version, or problems from the last save) or a new review starts the form from the server's values.
                   <CaptureCard key={`${form.request.requirementId}:${form.request.expectedContextVersion}:${form.kind === 'editor' ? JSON.stringify(form.editor.errors ?? {}) : ''}:${answer.confirmation ? answer.confirmation.expiresAt : ''}`}
-                    form={form} work={work} notice={blocked?.type === 'SUMMARY' ? blocked.body : undefined} sheet={answer.confirmation ? 'beside' : arrived && turn.id === latestAnswerId ? 'open' : 'closed'}
+                    form={form} work={work} opener={answer.confirmation && answer.captures.length === 1 ? opener : undefined} notice={blocked?.type === 'SUMMARY' ? blocked.body : undefined} sheet={answer.confirmation ? 'beside' : arrived && turn.id === latestAnswerId ? 'open' : 'closed'}
                     onAct={(action, body) => onAct(turn.id, answer.executionId, action, body)}
                     onCheckAgain={resend => onCheckAgainAction(turn.id, resend)} />
                   );

@@ -24,7 +24,7 @@ import {
   inferNegotiationStartScenario, isNegotiationShieldStartRequest, isNegotiationStartScenario, NEGOTIATION_SHIELD_CASE_ENTITY_TYPE,
   scenarioStartMessage, NEGOTIATION_SHIELD_SCENARIO_ACTION_ID, NEGOTIATION_SHIELD_SCENARIO_ENTITY, NEGOTIATION_SHIELD_START_CAPTURE_KEY, NEGOTIATION_SHIELD_START_MESSAGE,
   NEGOTIATION_QUOTE_WORKSPACE_MESSAGE, NEGOTIATION_START_SCENARIOS, NEGOTIATION_START_SCENARIO_SPECS, parseNegotiationStartAnswer,
-  type NegotiationFieldSpec, type NegotiationStartInput, type NegotiationStartScenario,
+  PREMIUM_PERIODS, premiumPeriod, type NegotiationFieldSpec, type NegotiationStartInput, type NegotiationStartScenario,
 } from '../support/negotiationShieldStart';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { QUOTE_WORKSPACE_ENTITY_TYPE } from '../support/quoteComparisonCommand';
@@ -99,20 +99,35 @@ export function negotiationGap(scenario: NegotiationStartScenario, data: Record<
     : scenario === 'INSURANCE_CLAIM_SETTLEMENT' ? [amount('settlementAmount'), amount('estimateAmount')] : [null, null];
   if (before === null || after === null || before <= 0 || before === after) return [];
   const gap = `${money(Math.abs(after - before))}${scenario === 'INSURANCE_PREMIUM_INCREASE' ? ` (${(Math.abs(after - before) / before * 100).toFixed(1)}%)` : ''}`;
-  if (scenario === 'INSURANCE_PREMIUM_INCREASE') return [{ label: after > before ? 'Increase' : 'Decrease', value: gap }];
+  if (scenario === 'INSURANCE_PREMIUM_INCREASE') {
+    const perYear = premiumPeriod(data.premiumPeriod)?.perYear;
+    const label = after > before ? 'Increase' : 'Decrease';
+    return [{ label, value: gap }, ...(perYear && perYear > 1 ? [{ label: `${label} over a year`, value: money(Math.abs(after - before) * perYear) }] : [])];
+  }
   return [{ label: after > before ? 'Offer is short by' : 'Offer is above your estimate by', value: gap }];
 }
-/** The one policy that could be renewing, so its insurer and price needn't be typed again. With two, nothing says which. */
-async function renewalPrefill(propertyId: string): Promise<Pick<NegotiationStartInput, 'title' | 'structuredData'> | undefined> {
+type Renewal = { prefill?: Pick<NegotiationStartInput, 'title' | 'structuredData'>; insurers?: { names: string[]; fills: Record<string, Array<{ field: string; value: string }>> } };
+/** The policies that could be renewing. One fills the form in; with more, each insurer can be chosen and brings its price with it. */
+async function renewalPrefill(propertyId: string): Promise<Renewal> {
   try {
     const policies = await prisma.insurancePolicy.findMany({
       where: { propertyId, OR: [{ expiryDate: null }, { expiryDate: { gte: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000) } }] },
-      select: { carrierName: true, premiumAmount: true }, take: 2,
+      select: { carrierName: true, premiumAmount: true }, orderBy: { startDate: 'desc' }, take: 6,
     });
-    if (policies.length !== 1) return undefined;
-    const premium = Number(policies[0].premiumAmount ?? 0);
-    return { title: NEGOTIATION_START_SCENARIO_SPECS.INSURANCE_PREMIUM_INCREASE.label, structuredData: { insurerName: policies[0].carrierName.slice(0, 120), ...(premium > 0 ? { priorPremium: premium } : {}) } as NegotiationStartInput['structuredData'] };
-  } catch { return undefined; }
+    const nameOf = (policy: (typeof policies)[number]) => policy.carrierName.trim().slice(0, 120);
+    const priceOf = (policy: (typeof policies)[number]) => { const premium = Number(policy.premiumAmount ?? 0); return premium > 0 ? premium : null; };
+    if (!policies.length) return {};
+    if (policies.length > 1) {
+      const names = [...new Set(policies.map(nameOf).filter(Boolean))];
+      // An insurer with two policies says nothing about which price is meant.
+      return { insurers: { names, fills: Object.fromEntries(names.flatMap((name) => {
+        const own = policies.filter((policy) => nameOf(policy) === name); const premium = own.length === 1 ? priceOf(own[0]) : null;
+        return premium ? [[name, [{ field: 'priorPremium', value: String(premium) }, { field: 'premiumPeriod', value: 'YEAR' }]]] : [];
+      })) } };
+    }
+    const premium = priceOf(policies[0]);
+    return { prefill: { title: NEGOTIATION_START_SCENARIO_SPECS.INSURANCE_PREMIUM_INCREASE.label, structuredData: { insurerName: nameOf(policies[0]), ...(premium ? { priorPremium: premium, premiumPeriod: 'YEAR' } : {}) } as NegotiationStartInput['structuredData'] } };
+  } catch { return {}; }
 }
 function scenarioChoice(): AskOperationResult {
   const items = NEGOTIATION_START_SCENARIOS.map((scenario) => ({
@@ -146,6 +161,7 @@ function fieldInput(field: NegotiationFieldSpec): Record<string, unknown> {
     case 'MONEY': return { type: 'DECIMAL', min: 0.01, max: 100_000_000, unit: 'USD' };
     case 'DATE': return { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: field.allowFuture === true };
     case 'YES_NO': return { type: 'SINGLE_SELECT', options: YES_NO_OPTIONS };
+    case 'PERIOD': return { type: 'SINGLE_SELECT', options: PREMIUM_PERIODS.map(({ value, label }) => ({ value, label })) };
     case 'NOTES': return { type: 'LONG_TEXT', maxLength: field.max ?? 1000 };
     default: return { type: 'SHORT_TEXT', maxLength: field.max ?? 200 };
   }
@@ -163,14 +179,15 @@ function currentAnswerFor(scenario: NegotiationStartScenario, entered?: Pick<Neg
   return answer;
 }
 
-function captureRequest(scenario: NegotiationStartScenario, contextVersion: string, entered?: Pick<NegotiationStartInput, 'title' | 'structuredData'>): AskCaptureRequest {
+function captureRequest(scenario: NegotiationStartScenario, contextVersion: string, entered?: Pick<NegotiationStartInput, 'title' | 'structuredData'>, insurers?: Renewal['insurers']): AskCaptureRequest {
   const spec = NEGOTIATION_START_SCENARIO_SPECS[scenario];
   return {
     requirementId: 'negotiation-shield-start-inputs', captureKey: NEGOTIATION_SHIELD_START_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: `Start a review: ${spec.label.toLowerCase()}`, question: spec.question,
     helpText: 'Enter what you know. This saves a draft you can review and get advice on next; nothing is sent to anyone.',
     inputSchema: { type: 'GROUP', fields: [
-      ...spec.fields.map((field) => ({ key: field.key, label: field.label, ...(field.help ? { helpText: field.help } : {}), required: false, inputSchema: fieldInput(field) })),
+      ...spec.fields.map((field) => ({ key: field.key, label: field.label, ...(field.help ? { helpText: field.help } : {}), required: false,
+        inputSchema: { ...fieldInput(field), ...(field.key === 'insurerName' && insurers ? { suggestions: insurers.names, suggestionFills: insurers.fills } : {}) } })),
       // Named for them already, so it comes last.
       { key: 'title', label: 'Name for this review', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
     ] } as unknown as AskCaptureRequest['inputSchema'],
@@ -184,6 +201,7 @@ export const negotiationDetailLabel = (field: NegotiationFieldSpec, value: unkno
   if (field.kind === 'MONEY' && typeof value === 'number') return money(value);
   if (field.kind === 'DATE' && typeof value === 'string') return humanDate(new Date(`${value}T12:00:00.000Z`)) ?? value;
   if (field.kind === 'YES_NO') return value === true ? 'Yes' : 'No';
+  if (field.kind === 'PERIOD') return premiumPeriod(value)?.label ?? String(value);
   return String(value);
 };
 
@@ -218,12 +236,13 @@ export async function negotiationShieldStartResult(
   const contextVersion = negotiationShieldStartContextVersion(propertyId, scenario);
   const spec = NEGOTIATION_START_SCENARIO_SPECS[scenario];
 
+  const renewal = scenario === 'INSURANCE_PREMIUM_INCREASE' ? await renewalPrefill(propertyId) : {};
   if (!supplied) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'NEGOTIATION_SHIELD_START_INPUT_REQUIRED', contextVersion,
       parameters: { negotiationStartLaunch: { scenarioType: scenario, sourceExecutionId: launch.sourceExecutionId, ...(guidanceStepId ? { guidanceStepId } : {}), ...(launch.quoteWorkspace ? { quoteWorkspace: launch.quoteWorkspace } : {}) } },
       blocks: [{ type: 'SUMMARY', id: 'negotiation-shield-start-input', title: `Start a review: ${spec.label.toLowerCase()}`, body: 'Nothing has been saved yet. Enter what you know, then review it before it is saved.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [captureRequest(scenario, contextVersion, launch.prefill ?? (scenario === 'INSURANCE_PREMIUM_INCREASE' ? await renewalPrefill(propertyId) : undefined))], suggestions: [],
+      captureRequests: [captureRequest(scenario, contextVersion, launch.prefill ?? renewal.prefill, renewal.insurers)], suggestions: [],
     };
   }
 
@@ -249,7 +268,7 @@ export async function negotiationShieldStartResult(
       editableFields: [], confirmLabel: 'Save draft', consentText: 'I authorize saving this review to the shared home record.', expiresAt: expiresAt.toISOString(),
     },
     // Kept so the entry can be changed and resubmitted before confirming.
-    captureRequests: [captureRequest(scenario, contextVersion, supplied)],
+    captureRequests: [captureRequest(scenario, contextVersion, supplied, renewal.insurers)],
     suggestions: [],
   };
 }

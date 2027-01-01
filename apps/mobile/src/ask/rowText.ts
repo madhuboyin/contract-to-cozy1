@@ -55,6 +55,12 @@ export function withoutLead(body: string | null | undefined, headline: string): 
 
 const ORDER = /(?: first$|^as recorded$|^a to z$|^by |^soonest )/i;
 
+/** "Replace Roof" under a "Roof" heading is "Replace". Its sheet, which has no heading, keeps the full name. */
+export const titleUnder = (title: string, heading?: string) => {
+  const end = ` ${(heading ?? '').trim()}`.toLowerCase();
+  return end.length > 1 && title.toLowerCase().endsWith(end) ? title.slice(0, -end.length).trim() || title : title;
+};
+
 /** The server's chips hold ways to narrow a list and ways to order it; a phone shows those apart. */
 export function splitChips<F extends { label: string }>(filters: F[]): { narrow: F[]; order: F[] } {
   const order = filters.filter(f => ORDER.test(f.label));

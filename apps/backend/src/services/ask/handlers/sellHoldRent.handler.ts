@@ -13,7 +13,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { evaluateFeatureContext } from '../../../modules/propertyContext/application/evaluateFeatureContext';
 import { SellHoldRentService } from '../../sellHoldRent.service';
 import { PropertySaleCaseService, SALE_READINESS_MUST_ADDRESS_CLASSES, saleReadinessFigure } from '../../propertySaleCase.service';
-import { aboutMoney, humanDate, money } from '../askFormatting';
+import { aboutMoney, humanDate, money, roundMoney } from '../askFormatting';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { namedEntityMatch, namedItemPhrase, rowsNamedBy } from '../support/domainHelpers';
 import { sellHoldRentDecisionFamilyAdapter } from '../../decisionPlatform/domainSnapshotAdapters';
@@ -49,7 +49,9 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
   const ranked = analysis.recommendation?.ranked !== false;
   const winner = ranked ? analysis.recommendation?.winner?.toLowerCase() : undefined;
   // Before the cost of living elsewhere is known, two of the three are only part of the answer, and say so.
-  const change = (value: number, stays = false) => (ranked || stays ? money(value) : `${money(value)} before living costs`);
+  // Built on gaps or typical figures, a projection is rounded so it doesn't read as exact; the yearly table keeps the figures.
+  const projected = analysis.meta?.missingCosts?.length || analysis.recommendation?.confidence === 'LOW' ? roundMoney : money;
+  const change = (value: number, stays = false) => (ranked || stays ? projected(value) : `${projected(value)} before living costs`);
   const option = (id: string, label: string, outcome: string, attributes: Array<{ label: string; value: string }>) => ({
     id, label, summary: null,
     ...(winner === id ? { badge: {
@@ -71,28 +73,28 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
         : 'Not a like-for-like comparison yet: selling and renting out leave out what living somewhere else would cost.'
       : 'All amounts are planning estimates. Different scenario rows describe different economic outcomes and should be reviewed with the assumptions below.',
     options: [
-      option('sell', 'Sell', comparable ? change(comparable.sell) : `${money(scenarios.sell.netProceeds)} net proceeds`, [
-        ...(comparable ? [{ label: `Cash if sold in ${years} years`, value: money(scenarios.sell.netProceeds) }] : []),
+      option('sell', 'Sell', comparable ? change(comparable.sell) : `${projected(scenarios.sell.netProceeds)} net proceeds`, [
+        ...(comparable ? [{ label: `Cash if sold in ${years} years`, value: projected(scenarios.sell.netProceeds) }] : []),
         ...(scenarios.sell.sellTodayNetProceeds !== undefined
-          ? [{ label: 'Sell today (net proceeds)', value: money(scenarios.sell.sellTodayNetProceeds) }]
+          ? [{ label: 'Sell today (net proceeds)', value: projected(scenarios.sell.sellTodayNetProceeds) }]
           : []),
-        { label: 'Projected sale price', value: money(scenarios.sell.projectedSalePrice) },
-        { label: 'Selling costs', value: money(scenarios.sell.sellingCosts) },
+        { label: 'Projected sale price', value: projected(scenarios.sell.projectedSalePrice) },
+        { label: 'Selling costs', value: projected(scenarios.sell.sellingCosts) },
         ...(scenarios.sell.reinvestedProceedsGain !== undefined && scenarios.sell.reinvestedProceedsGain > 0
-          ? [{ label: `Reinvested at ${((scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr (${years}y gain)`, value: money(scenarios.sell.reinvestedProceedsGain) }]
+          ? [{ label: `Reinvested at ${((scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr (${years}y gain)`, value: projected(scenarios.sell.reinvestedProceedsGain) }]
           : []),
       ]),
-      option('hold', 'Keep', comparable ? change(comparable.hold, true) : `${money(scenarios.hold.net)} net change`, [
-        { label: 'Appreciation', value: money(scenarios.hold.appreciationGain) },
-        { label: 'Ownership costs', value: money(scenarios.hold.totalOwnershipCosts) },
-        { label: 'Principal paid down', value: money(scenarios.hold.principalPaydown ?? 0) },
+      option('hold', 'Keep', comparable ? change(comparable.hold, true) : `${projected(scenarios.hold.net)} net change`, [
+        { label: 'Appreciation', value: projected(scenarios.hold.appreciationGain) },
+        { label: 'Ownership costs', value: projected(scenarios.hold.totalOwnershipCosts) },
+        { label: 'Principal paid down', value: projected(scenarios.hold.principalPaydown ?? 0) },
       ]),
-      option('rent', 'Rent out', comparable ? change(comparable.rent) : `${money(scenarios.rent.net)} net change`, [
-        ...(ranked && scenarios.rent.livingElsewhereCost ? [{ label: 'Cost of living elsewhere', value: money(scenarios.rent.livingElsewhereCost) }] : []),
-        { label: 'Gross rent', value: money(scenarios.rent.totalRentalIncome) },
-        { label: 'Vacancy and management', value: money(scenarios.rent.rentalOverheads.vacancyLoss + scenarios.rent.rentalOverheads.managementFees) },
-        { label: 'Ownership costs', value: money(scenarios.rent.totalOwnershipCosts ?? 0) },
-        { label: 'Appreciation and paydown', value: money((scenarios.rent.appreciationGain ?? 0) + (scenarios.rent.principalPaydown ?? 0)) },
+      option('rent', 'Rent out', comparable ? change(comparable.rent) : `${projected(scenarios.rent.net)} net change`, [
+        ...(ranked && scenarios.rent.livingElsewhereCost ? [{ label: 'Cost of living elsewhere', value: projected(scenarios.rent.livingElsewhereCost) }] : []),
+        { label: 'Gross rent', value: projected(scenarios.rent.totalRentalIncome) },
+        { label: 'Vacancy and management', value: projected(scenarios.rent.rentalOverheads.vacancyLoss + scenarios.rent.rentalOverheads.managementFees) },
+        { label: 'Ownership costs', value: projected(scenarios.rent.totalOwnershipCosts ?? 0) },
+        { label: 'Appreciation and paydown', value: projected((scenarios.rent.appreciationGain ?? 0) + (scenarios.rent.principalPaydown ?? 0)) },
       ]),
     ],
     actions: [],
@@ -241,14 +243,14 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
   const otherYears = years === 5 ? 10 : 5;
   const assumptionRows = [
     { id: 'home-value', values: { input: 'Home value', value: money(analysis.current.homeValueNow), source: analysis.current.homeValueDisclosure } },
-    { id: 'rent', values: { input: 'Monthly rent', value: money(analysis.current.monthlyRentNow), source: analysis.input.overrides.monthlyRentNow === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
+    { id: 'rent', values: { input: 'Monthly rent', value: money(analysis.current.monthlyRentNow), source: analysis.input.overrides.monthlyRentNow === undefined ? 'Saved figure or typical estimate' : 'Used from this request' } },
     { id: 'living-elsewhere', values: { input: 'Living somewhere else', value: analysis.current.livingElsewhereMonthly == null ? 'Not entered yet' : `${money(analysis.current.livingElsewhereMonthly)} a month`, source: analysis.current.livingElsewhereSource === 'NOT_LIVED_IN' ? 'This home is recorded as one you don’t live in' : analysis.current.livingElsewhereSource === 'ENTERED' ? 'Entered by you' : 'Needed to compare all three' } },
-    { id: 'appreciation', values: { input: 'Appreciation', value: `${(analysis.current.appreciationRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.appreciationRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
-    { id: 'selling-costs', values: { input: 'Selling costs', value: `${(analysis.current.sellingCostRate * 100).toFixed(1)}%`, source: analysis.input.overrides.sellingCostRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
-    { id: 'rent-growth', values: { input: 'Rent growth', value: `${(analysis.current.rentGrowthRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.rentGrowthRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
-    { id: 'vacancy', values: { input: 'Vacancy', value: `${(analysis.current.vacancyRate * 100).toFixed(1)}%`, source: analysis.input.overrides.vacancyRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
-    { id: 'management', values: { input: 'Management', value: `${(analysis.current.managementRate * 100).toFixed(1)}%`, source: analysis.input.overrides.managementRate === undefined ? 'Saved or modeled planning estimate' : 'Used from this request' } },
-    { id: 'mortgage', values: { input: 'Mortgage', value: debtKnown ? `${money(analysis.current.mortgageBalanceNow ?? 0)} at ${((analysis.current.mortgageAnnualRate ?? 0) * 100).toFixed(1)}%` : 'Not fully modeled', source: analysis.current.mortgageRateDisclosure ?? 'No complete financing profile was available' } },
+    { id: 'appreciation', values: { input: 'Appreciation', value: `${(analysis.current.appreciationRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.appreciationRate === undefined ? 'Saved figure or typical estimate' : 'Used from this request' } },
+    { id: 'selling-costs', values: { input: 'Selling costs', value: `${(analysis.current.sellingCostRate * 100).toFixed(1)}%`, source: analysis.input.overrides.sellingCostRate === undefined ? 'Saved figure or typical estimate' : 'Used from this request' } },
+    { id: 'rent-growth', values: { input: 'Rent growth', value: `${(analysis.current.rentGrowthRate * 100).toFixed(1)}% / year`, source: analysis.input.overrides.rentGrowthRate === undefined ? 'Saved figure or typical estimate' : 'Used from this request' } },
+    { id: 'vacancy', values: { input: 'Vacancy', value: `${(analysis.current.vacancyRate * 100).toFixed(1)}%`, source: analysis.input.overrides.vacancyRate === undefined ? 'Saved figure or typical estimate' : 'Used from this request' } },
+    { id: 'management', values: { input: 'Management', value: `${(analysis.current.managementRate * 100).toFixed(1)}%`, source: analysis.input.overrides.managementRate === undefined ? 'Saved figure or typical estimate' : 'Used from this request' } },
+    { id: 'mortgage', values: { input: 'Mortgage', value: debtKnown ? `${money(analysis.current.mortgageBalanceNow ?? 0)} at ${((analysis.current.mortgageAnnualRate ?? 0) * 100).toFixed(1)}%` : 'Not counted', source: analysis.current.mortgageRateDisclosure ?? 'No complete mortgage details were available' } },
   ];
   const projectionIndexes = analysis.projection.map((_, index) => index);
   const rentFigureQuestion = RENT_FIGURE_QUESTION.test(message) && analysis.current.monthlyRentNow > 0;

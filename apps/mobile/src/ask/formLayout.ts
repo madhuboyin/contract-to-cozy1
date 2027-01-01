@@ -37,7 +37,7 @@ export const IN_VIEW: Record<string, string[]> = {
   /** A percentage deductible is a share of the first, and a coverage review asks for both. */
   INSURANCE_POLICY_INPUTS: ['dwellingLimit', 'liabilityLimit'],
   /** What the review is about: the amounts, and who they are from. */
-  NEGOTIATION_SHIELD_START_INPUTS: ['contractorName', 'insurerName', 'quoteAmount', 'serviceCategory', 'recommendedWork', 'priorPremium', 'newPremium', 'settlementAmount', 'estimateAmount'],
+  NEGOTIATION_SHIELD_START_INPUTS: ['contractorName', 'insurerName', 'quoteAmount', 'serviceCategory', 'recommendedWork', 'priorPremium', 'newPremium', 'premiumPeriod', 'settlementAmount', 'estimateAmount'],
   PRICE_FINALIZATION_START: ['quotePrice', 'acceptedPrice', 'scopeSummary'],
   PRICE_FINALIZATION_EDIT: ['quotePrice', 'acceptedPrice', 'scopeSummary'],
   SERVICE_PRICE_CHECK_INPUTS: ['serviceSubcategory', 'linkedEntity'],

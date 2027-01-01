@@ -210,7 +210,10 @@ export const ConciergeHomeViewSchema = z.object({
   recordCounts: z.object({ rooms: z.number().int().nonnegative(), items: z.number().int().nonnegative(), materials: z.number().int().nonnegative(),
     openTasks: z.number().int().nonnegative().optional(), habits: z.number().int().nonnegative().optional(), plants: z.number().int().nonnegative().optional(),
     warranties: z.number().int().nonnegative().optional(), policies: z.number().int().nonnegative().optional(), claims: z.number().int().nonnegative().optional(),
-    upgradeOptions: z.number().int().nonnegative().optional() }).nullable().optional(),
+    upgradeOptions: z.number().int().nonnegative().optional(),
+    /** Kept for the primary account holder, so left out for everyone else. */
+    quoteChecks: z.number().int().nonnegative().optional(), agreedPrices: z.number().int().nonnegative().optional(),
+    repairEstimate: z.enum(['NONE', 'CURRENT', 'OUT_OF_DATE']).optional() }).nullable().optional(),
   featuredPrompts: z.array(ConciergeHomeFeaturedPromptSchema),
   suggestedQuestions: z.array(z.string()),
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ExecutionAction } from '../api/endpoints';
 import { useOnline } from '../state/connection';
 import { Icon } from '../ui/Icon';
@@ -37,6 +37,8 @@ export interface InteractionProps {
   onCheckAgain(resend?: boolean): void;
   /** The form this review came from counted its steps; the review is the last of them. */
   step?: number;
+  /** Opens the form this review came from. */
+  onEdit?(): void;
 }
 
 type EditableField = AskConfirmation['editableFields'][number];
@@ -237,7 +239,7 @@ const display = (field: EditableField, value: string) => {
 /** "Next due date" inside a sentence; a name in capitals stays as it is. */
 const lower = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 
-export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step }: InteractionProps & { confirmation: AskConfirmation }) {
+export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step, onEdit }: InteractionProps & { confirmation: AskConfirmation }) {
   const theme = useTheme();
   const editable = confirmation.editableFields;
   const [consent, setConsent] = useState(false);
@@ -258,7 +260,15 @@ export function ConfirmationCard({ confirmation, work, onAct, onCheckAgain, step
         </Text>
         {step ? <Text accessibilityLabel={`Step ${step} of ${step}`} style={[styles.eyebrow, { color: theme.muted }]}>{step} of {step}</Text> : null}
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{said(confirmation.title)}</Text>
+      <View style={styles.top}>
+        <Text accessibilityRole="header" style={[styles.title, styles.fill, { color: theme.text }]}>{said(confirmation.title)}</Text>
+        {onEdit && !isExpired ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit" accessibilityHint="Goes back to what you entered. Nothing is lost." accessibilityState={{ disabled: busy }} disabled={busy} hitSlop={10} onPress={onEdit}
+            style={({ pressed }) => ({ opacity: busy ? 0.5 : pressed ? 0.6 : 1 })}>
+            <Text style={[styles.title, { color: theme.brand }]}>Edit</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <Text style={[styles.small, { color: theme.text }]}>{said(confirmation.description)}</Text>
       {confirmation.fields.length || editable.length ? (
         <View style={[styles.fields, { borderColor: theme.border, backgroundColor: theme.subtle }]}>

@@ -3130,7 +3130,7 @@ type Shape392 = {
   "whyItAppeared": string;
   "propertyId": null | string;
   "propertyLabel": null | string;
-  "propertyAccess": "ACCESSIBLE" | "LOST" | "NONE";
+  "propertyAccess": "NONE" | "ACCESSIBLE" | "LOST";
   "createdAt": string;
   "expiresAt": null | string;
   "expired": false | true;
@@ -3138,7 +3138,7 @@ type Shape392 = {
   "dismissed": false | true;
   "markedUseful": false | true;
   "hiddenBy": null | "ALREADY_HANDLED" | "NOT_RELEVANT";
-  "continuationKind": "WORK" | "SAVED" | "CONVERSATION" | "NONE" | "QUESTION" | "LEGACY_LINK";
+  "continuationKind": "WORK" | "SAVED" | "NONE" | "CONVERSATION" | "QUESTION" | "LEGACY_LINK";
   "deliveryPaused": null | "MUTED" | "SNOOZED";
 };
 type Shape393 = {
@@ -3412,6 +3412,9 @@ type Shape428 = {
   "policies"?: undefined | number;
   "claims"?: undefined | number;
   "upgradeOptions"?: undefined | number;
+  "quoteChecks"?: undefined | number;
+  "agreedPrices"?: undefined | number;
+  "repairEstimate"?: undefined | "CURRENT" | "NONE" | "OUT_OF_DATE";
 };
 type Shape429 = {
   "propertyId": string;

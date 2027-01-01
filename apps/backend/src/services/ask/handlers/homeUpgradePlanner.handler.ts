@@ -48,6 +48,11 @@ function upgradeImpactDisplay(scenario: UpgradeScenarioView, impactType: string)
 
 /** Nothing worked out yet, or worked out from records that have changed since. */
 export const needsEstimate = (scenario: { status: string; staleAt?: Date | string | null }) => scenario.status !== 'COMPUTED' || Boolean(scenario.staleAt);
+/** Under a "Roof" heading, "Replace Roof" is "Replace". */
+export const nameUnder = (name: string, system: string) => {
+  const [full, end] = [name.trim(), ` ${system.trim()}`];
+  return full.toLowerCase().endsWith(end.toLowerCase()) ? full.slice(0, -end.length).trim() || full : full;
+};
 /** "Repair" under "Repair Roof" says nothing more. */
 const typeSays = (name: string, type: string) => name.trim().split(/\s+/)[0]?.toLowerCase() !== type.trim().split(/\s+/)[0]?.toLowerCase();
 const hasFigures = (scenario: UpgradeScenarioView) => (['UPFRONT_COST', 'ANNUAL_SAVINGS', 'PAYBACK_PERIOD'] as const).some((type) => upgradeImpactDisplay(scenario, type) != null);
@@ -73,7 +78,7 @@ export function homeUpgradeComparison(
   };
   return {
     type: 'COMPARISON', id: `home-upgrade-options-${key.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, title: `${label} options`,
-    description: 'Saved options for this system, from the Home Upgrade Planner. Costs, savings and payback are planning ranges, not quotes.',
+    description: 'Costs, savings and payback are planning ranges, not quotes.',
     options: rows.map((scenario) => {
       const cost = upgradeImpactDisplay(scenario, 'UPFRONT_COST');
       const savings = upgradeImpactDisplay(scenario, 'ANNUAL_SAVINGS');
@@ -85,7 +90,7 @@ export function homeUpgradeComparison(
       const decision = UPGRADE_DECISION_LABELS[scenario.decisionStatus];
       const amount = amountOf(scenario);
       return {
-        id: scenario.id, label: scenario.name, summary: UPGRADE_SCENARIO_TYPE_LABELS[scenario.scenarioType] ?? readableCode(scenario.scenarioType),
+        id: scenario.id, label: nameUnder(scenario.name, label), summary: [UPGRADE_SCENARIO_TYPE_LABELS[scenario.scenarioType] ?? readableCode(scenario.scenarioType)].find((type) => typeSays(scenario.name, type)) ?? null,
         ...(scenario.decisionStatus === 'SELECTED'
           ? { badges: [{ label: 'Selected', basis: 'You chose this option in the Home Upgrade Planner.', policyCode: 'UPGRADE_SCENARIO_SELECTED' }] }
           : {}),
@@ -123,8 +128,8 @@ export function homeUpgradeScenariosFromView(
         type: 'SUMMARY', id: 'home-upgrade-summary',
         title: scenarios ? 'No saved upgrade options yet' : 'No upgrade options yet',
         body: scenarios
-          ? 'The Home Upgrade Planner compares repairing, replacing, upgrading or waiting on a home system. Open it to save an option.'
-          : 'The Home Upgrade Planner builds a model of your home\'s systems so you can compare repairing, replacing, upgrading or waiting. Open it to set it up.',
+          ? 'Options to repair, replace, upgrade or wait appear here once they are saved for one of your home’s systems. Until then, ask “should I repair or replace my water heater?” about anything in your home.'
+          : 'Your home’s systems have not been set up for comparing upgrades. You can still ask “should I repair or replace my water heater?” about anything in your home.',
         tone: 'DEFAULT', actions: [],
       }, boundary],
       suggestions: [],

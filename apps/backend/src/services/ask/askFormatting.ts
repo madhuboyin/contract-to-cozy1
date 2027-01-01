@@ -27,10 +27,11 @@ export function humanDate(value: Date | null | undefined): string | null {
 
 /** Whole dollars, for example "$12,000". */
 /** For a headline built on estimates: "about $473,000". Exact figures stay in the details. */
-export function aboutMoney(value: number): string {
+export const roundMoney = (value: number): string => {
   const step = Math.abs(value) >= 10_000 ? 1_000 : 100;
-  return `about ${money(Math.round(value / step) * step)}`;
-}
+  return money(Math.round(value / step) * step);
+};
+export const aboutMoney = (value: number): string => `about ${roundMoney(value)}`;
 export function money(value: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
 }

@@ -29,7 +29,10 @@ export type NegotiationStartScenario = (typeof NEGOTIATION_START_SCENARIOS)[numb
 export const isNegotiationStartScenario = (value: unknown): value is NegotiationStartScenario =>
   typeof value === 'string' && (NEGOTIATION_START_SCENARIOS as readonly string[]).includes(value);
 
-export type NegotiationFieldKind = 'TEXT' | 'MONEY' | 'DATE' | 'YES_NO' | 'NOTES';
+export type NegotiationFieldKind = 'TEXT' | 'MONEY' | 'DATE' | 'YES_NO' | 'NOTES' | 'PERIOD';
+/** How long one premium covers, and how many of them make a year. */
+export const PREMIUM_PERIODS = [{ value: 'YEAR', label: 'A year', perYear: 1 }, { value: 'HALF_YEAR', label: '6 months', perYear: 2 }, { value: 'MONTH', label: 'A month', perYear: 12 }] as const;
+export const premiumPeriod = (value: unknown) => PREMIUM_PERIODS.find((period) => period.value === value);
 export interface NegotiationFieldSpec { key: string; label: string; kind: NegotiationFieldKind; max?: number; help?: string; allowFuture?: boolean }
 export interface NegotiationScenarioSpec {
   label: string;
@@ -62,8 +65,9 @@ export const NEGOTIATION_START_SCENARIO_SPECS: Record<NegotiationStartScenario, 
     question: 'What did the renewal notice say?',
     fields: [
       { key: 'insurerName', label: 'Insurer', kind: 'TEXT', max: 120 },
-      { key: 'priorPremium', label: 'Previous premium ($)', kind: 'MONEY', help: 'Use the same period for both amounts, such as a year.' },
+      { key: 'priorPremium', label: 'Previous premium ($)', kind: 'MONEY', help: 'Use the same period for both amounts.' },
       { key: 'newPremium', label: 'New premium ($)', kind: 'MONEY' },
+      { key: 'premiumPeriod', label: 'Each amount covers', kind: 'PERIOD' },
       { key: 'renewalDate', label: 'Renewal date', kind: 'DATE', allowFuture: true },
       { key: 'reasonProvided', label: 'Reason they gave', kind: 'TEXT', max: 300 },
       NOTES,
@@ -152,6 +156,8 @@ export function negotiationFieldSchema(field: NegotiationFieldSpec): z.ZodTypeAn
       return z.preprocess(blank, exactDate.nullable()).optional();
     case 'YES_NO':
       return z.preprocess(blank, z.enum(['yes', 'no', 'unknown']).nullable()).optional();
+    case 'PERIOD':
+      return z.preprocess(blank, z.enum(['YEAR', 'HALF_YEAR', 'MONTH']).nullable()).optional();
     case 'NOTES':
     case 'TEXT':
     default:
@@ -192,7 +198,7 @@ export function parseNegotiationStartAnswer(scenario: NegotiationStartScenario, 
     structuredData[field.key] = typeof value === 'string' ? value.trim() : value;
   }
   // A review with nothing to analyse would only report what is missing, so ask for at least one detail.
-  if (Object.keys(structuredData).length === 0) return { success: false, reason: 'NO_DETAIL' };
+  if (Object.keys(structuredData).every((key) => key === 'premiumPeriod')) return { success: false, reason: 'NO_DETAIL' };
   return { success: true, data: { scenarioType: scenario, title, inputType: NEGOTIATION_START_SCENARIO_SPECS[scenario].inputType, structuredData } };
 }
 
