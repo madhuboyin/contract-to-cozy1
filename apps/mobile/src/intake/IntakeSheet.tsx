@@ -1,6 +1,6 @@
 import { formatDay } from '../documents/documents';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { IntakeConfig } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
@@ -318,8 +318,8 @@ function BatchStep({ batch, sending, busy, chosen, onEdit, onRetry, onShow, onAn
 }
 
 /** Say what the file is and agree to it being read. The one question asked is the one the server could not answer. */
-function ReadStep({ view, config, busy, presetKind, onRead, onKeep, onReplace, theme }: {
-  view: AskIntakeView; config: IntakeConfig; busy: boolean; presetKind?: IntakeKind; theme: Theme;
+function ReadStep({ view, config, busy, pending, presetKind, onRead, onKeep, onReplace, theme }: {
+  view: AskIntakeView; config: IntakeConfig; busy: boolean; pending?: boolean; presetKind?: IntakeKind; theme: Theme;
   onRead(kind: IntakeKind | 'AUTO', acknowledged: boolean, inspection?: { reportType: string; inspectionDate: string }): void; onKeep(): void; onReplace(): void;
 }) {
   const isPdf = view.provenance.original.mimeType === 'application/pdf';
@@ -376,8 +376,10 @@ function ReadStep({ view, config, busy, presetKind, onRead, onKeep, onReplace, t
       )}
       <Note theme={theme} tone="text">{readsLocally ? config.disclosures.localProcessing : config.disclosures.modelProcessing}</Note>
       <View style={styles.row}>
-        <Btn theme={theme} primary label={busy ? 'Reading…' : 'Read this file'} disabled={busy || !ready}
-          onPress={() => onRead(kind, acknowledged, needsDate ? { reportType, inspectionDate } : undefined)} />
+        {pending ? null : (
+          <Btn theme={theme} primary label={busy ? 'Reading…' : 'Read this file'} disabled={busy || !ready}
+            onPress={() => onRead(kind, acknowledged, needsDate ? { reportType, inspectionDate } : undefined)} />
+        )}
         <Btn theme={theme} label="Keep without reading" disabled={busy} onPress={onKeep} />
       </View>
       <Disclosure theme={theme} title="What happens to what it finds"><Note theme={theme} tone="text">{config.disclosures.confirmation}</Note></Disclosure>
@@ -482,9 +484,51 @@ function Candidates({ view, busy, onReview, onSupply, onAdd, onDiscard, theme }:
   );
 }
 
+const CORE_LABEL_FIELDS = new Set(['manufacturer', 'modelNumber', 'serialNumber', 'brand', 'model', 'serialNo']);
+
+/** Expandable photo preview for checking scanned label details against the original image. */
+function LabelPhotoPreview({ photoUri, propertyId, recordId, online, theme }: { photoUri: string | null; propertyId: string; recordId: string; online: boolean; theme: Theme }) {
+  const [uri, setUri] = useState<string | null>(photoUri);
+  const [large, setLarge] = useState(false);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  useEffect(() => { if (photoUri) setUri(photoUri); }, [photoUri]);
+  const loadKept = async () => {
+    setState('loading');
+    try {
+      const { currentVersion } = await api.homeRecords.get(propertyId, recordId);
+      if (!currentVersion?.downloadUrl) return setState('failed');
+      void api.homeRecords.registerDownload(propertyId, recordId, currentVersion.id).catch(() => undefined);
+      setUri(currentVersion.downloadUrl);
+      setState('idle');
+    } catch { setState('failed'); }
+  };
+  if (uri) {
+    return (
+      <Pressable accessibilityRole="imagebutton" accessibilityLabel="Photo of the label" accessibilityHint={large ? 'Makes it smaller' : 'Shows all of it, larger'}
+        onPress={() => setLarge(l => !l)} style={[styles.photoWrap, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+        <Image source={{ uri }} resizeMode={large ? 'contain' : 'cover'} onError={() => { setUri(null); setState('failed'); }}
+          style={[styles.photo, { height: large ? 380 : 165 }]} />
+        <View pointerEvents="none" style={[styles.photoBadge, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.photoBadgeText, { color: theme.text }]}>{large ? 'Smaller' : 'Tap to enlarge'}</Text>
+        </View>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={styles.gapSmall}>
+      {state === 'failed' ? <Note theme={theme} tone="critical">We couldn’t show the photo.</Note> : null}
+      <View style={styles.row}>
+        <Btn theme={theme} label={state === 'loading' ? 'Getting the photo…' : state === 'failed' ? 'Try the photo again' : 'See the photo'}
+          disabled={!online || state === 'loading'} onPress={() => void loadKept()} />
+      </View>
+    </View>
+  );
+}
+
 /** Step 3 (label): the draft inventory item. It is only an inventory item after "Add to inventory". */
-function LabelReview({ leaving, view, busy, onSave, onConfirm, onReject, theme }: {
-  leaving: Leaving; view: AskIntakeView; busy: boolean; theme: Theme; onSave(patch: Record<string, string | null>): void; onConfirm(): void; onReject(): void;
+function LabelReview({ leaving, view, photoUri, propertyId, online, busy, onSaveAndConfirm, onConfirm, onReject, theme }: {
+  leaving: Leaving; view: AskIntakeView; photoUri: string | null; propertyId: string; online: boolean; busy: boolean; theme: Theme;
+  onSaveAndConfirm(patch: Record<string, string | null>): void; onConfirm(): void; onReject(): void;
 }) {
   const draft = view.labelDraft!;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(draft.fields.map(f => [f.key, f.value ?? ''])));
@@ -496,23 +540,29 @@ function LabelReview({ leaving, view, busy, onSave, onConfirm, onReject, theme }
   const dirty = draft.fields.some(f => (values[f.key] ?? '') !== (f.value ?? '')) || roomChanged || nameChanged;
   useEffect(() => { leaving.current = dirty ? { busy } : null; return () => { leaving.current = null; }; });
   const empty = draft.fields.every(f => !(values[f.key] ?? '').trim());
-  const save = () => onSave({
+  const visibleFields = draft.fields.filter(f => (values[f.key] ?? '').trim() || f.value || CORE_LABEL_FIELDS.has(f.key));
+  const buildPatch = () => ({
     ...Object.fromEntries(draft.fields.map(f => [f.key, values[f.key]?.trim() || null])),
     ...(nameChanged ? { name: name.trim() || null } : {}), ...(roomChanged ? { roomId: roomId || null } : {}),
   });
-  const field = (key: string, label: string, value: string, onChange: (v: string) => void, note?: string) => (
+  const submit = () => {
+    if (dirty) onSaveAndConfirm(buildPatch());
+    else onConfirm();
+  };
+  const field = (key: string, label: string, value: string, onChange: (v: string) => void, note?: string, placeholder?: string) => (
     <View key={key} style={styles.gapSmall}>
       <Text style={[styles.label, { color: theme.text }]}>{label}{note ? <Text style={[styles.small, { color: theme.muted }]}>  {note}</Text> : null}</Text>
-      <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} maxLength={160} editable={!busy}
-        style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+      <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={160} editable={!busy}
+        autoCorrect={false} style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
     </View>
   );
   return (
     <View style={styles.gap}>
       <Note theme={theme} tone="text">Cozy read these details from the label. Check them against the photo. This is a draft; it is not in your inventory yet.</Note>
+      <LabelPhotoPreview photoUri={photoUri} propertyId={propertyId} recordId={view.recordId} online={online} theme={theme} />
       {empty ? <Note theme={theme} tone="caution">No details could be read from this photo. You can type them in, or reject it.</Note> : null}
-      {field('name', 'Name (optional)', name, setName)}
-      {draft.fields.map(f => field(f.key, f.label, values[f.key] ?? '', v => setValues(c => ({ ...c, [f.key]: v })),
+      {field('name', 'Name (optional)', name, setName, undefined, 'Left blank, it’s named from the label')}
+      {visibleFields.map(f => field(f.key, f.label, values[f.key] ?? '', v => setValues(c => ({ ...c, [f.key]: v })),
         f.confidence === null ? undefined : confidenceLabel(f.confidence).text))}
       {rooms.length ? (
         <View style={styles.gap}>
@@ -524,12 +574,9 @@ function LabelReview({ leaving, view, busy, onSave, onConfirm, onReject, theme }
         </View>
       ) : null}
       <View style={styles.row}>
-        {dirty ? <Btn theme={theme} label="Save changes" disabled={busy} onPress={save} /> : null}
-        <Btn theme={theme} primary label="Add to inventory" disabled={busy || dirty || empty} onPress={onConfirm}
-          hint={dirty ? 'Save your changes first' : undefined} />
+        <Btn theme={theme} primary label={busy ? 'Adding…' : dirty ? 'Save & add to inventory' : 'Add to inventory'} disabled={busy || empty} onPress={submit} />
         <Btn theme={theme} label="Reject" disabled={busy} onPress={onReject} />
       </View>
-      {dirty ? <Note theme={theme}>Save your changes, then add it to your inventory.</Note> : null}
     </View>
   );
 }
@@ -570,12 +617,14 @@ export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAs
   const [visibility, setVisibility] = useState('HOUSEHOLD');
   // A report in photos was kept, and its PDF is being added instead.
   const [report, setReport] = useState(false);
+  // Local URI of the picked photo, kept for side-by-side label review.
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const presetKind = report ? 'INSPECTION_REPORT' as const : asked;
   const leaving: Leaving = useRef(null);
   const labelScan = presetKind === 'APPLIANCE_LABEL';
   const inspection = presetKind === 'INSPECTION_REPORT';
-  useEffect(() => { if (!open) { setReading(null); setReport(false); setVisibility('HOUSEHOLD'); } }, [open]);
-  useEffect(() => { setVisibility('HOUSEHOLD'); }, [propertyId]);
+  useEffect(() => { if (!open) { setReading(null); setReport(false); setVisibility('HOUSEHOLD'); setPhotoUri(null); } }, [open]);
+  useEffect(() => { setVisibility('HOUSEHOLD'); setPhotoUri(null); }, [propertyId]);
   // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
   const autoRead = useRef<string | null>(null);
   useEffect(() => {
@@ -585,7 +634,7 @@ export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAs
     void intake.read('APPLIANCE_LABEL', false);
   }, [open, labelScan, view, busy, waiting, online]); // eslint-disable-line react-hooks/exhaustive-deps
   const askAbout = (question: string) => { onClose(); onAsk(question); };
-  const startOver = () => { intake.reset(); setReading(null); setReport(false); };
+  const startOver = () => { intake.reset(); setReading(null); setReport(false); setPhotoUri(null); };
   const replace = () => { startOver(); setReport(true); };
   const edit = onEdit && (config?.visibilities?.length ?? 0) > 1 ? (recordId: string) => { onClose(); onEdit(recordId); } : undefined;
   const saving = busy === 'SAVING';
@@ -628,26 +677,36 @@ export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAs
       onRetry={() => void intake.uploadAll(intake.batch!.failed.map(f => f.file), visibility)} onShow={() => askAbout(ORIGINAL_QUESTION)} onAnother={startOver} />
   );
   else if (!view) body = <Picker theme={theme} visibility={visibility} onVisibility={setVisibility} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} inspection={inspection}
-    saved={inspection ? <Disclosure theme={theme} title="Choose one already saved"><SavedFiles theme={theme} propertyId={propertyId} busy={Boolean(busy) || !online} onPick={id => void resume(id)} /></Disclosure> : null} onFile={(file, visibility) => void intake.upload(file, visibility)} onFiles={(files, visibility) => void intake.uploadAll(files, visibility)} />;
+    saved={inspection ? <Disclosure theme={theme} title="Choose one already saved"><SavedFiles theme={theme} propertyId={propertyId} busy={Boolean(busy) || !online} onPick={id => void resume(id)} /></Disclosure> : null}
+    onFile={(file, visibility) => { setPhotoUri(file.mimeType?.startsWith('image/') ? file.uri : null); void intake.upload(file, visibility); }}
+    onFiles={(files, visibility) => void intake.uploadAll(files, visibility)} />;
   else if (view.state === 'DISCARDED') body = (
     <View style={styles.gap}>
       <Note theme={theme} tone="text">The file was removed. It stays in the Home Records trash for 30 days in case you change your mind.</Note>
       <Btn theme={theme} label="Add another file" onPress={startOver} />
     </View>
   );
-  else if (busy === 'READING' && (labelScan || view.kind === 'APPLIANCE_LABEL')) body = <Note theme={theme} tone="text">Reading the label…</Note>;
+  else if (busy === 'READING' && (labelScan || view.kind === 'APPLIANCE_LABEL')) body = (
+    <View style={[styles.callout, styles.readingCard, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+      <ActivityIndicator size="small" color={theme.brand} />
+      <View style={styles.fill}>
+        <Text style={[styles.body, styles.semibold, { color: theme.text }]}>Reading the label…</Text>
+        <Note theme={theme}>Checking brand, model and serial number. This can take a few seconds.</Note>
+      </View>
+    </View>
+  );
   else if (view.state === 'UPLOADED' && (unreadable || !(reading ?? (inspection || labelScan || toRead || asksMore)))) body = (
     <SavedStep key={view.recordId} theme={theme} view={view} existing={intake.existing} asReport={inspection} leaving={leaving} onReplace={replace} busy={saving} online={online} onDescribe={intake.describe} onDone={onClose} onRead={() => setReading(true)}
       onShow={() => askAbout(ORIGINAL_QUESTION)} onAnother={startOver} onDiscard={() => void intake.discard()} />
   );
   else if (view.state === 'UPLOADED') body = (
     <ReadStep key={`${view.recordId}:${view.choice?.reason ?? ''}:${Boolean(view.needsDetails)}`} theme={theme} view={view} config={config}
-      busy={busy === 'READING' || saving || !online} presetKind={view.kind ?? presetKind}
+      busy={busy === 'READING' || saving || !online} pending={intake.pending} presetKind={view.kind ?? presetKind}
       onRead={(kind, acknowledged, inspection) => void intake.read(kind, acknowledged, inspection)} onKeep={() => { intake.setReadAside(); setReading(false); }} onReplace={replace} />
   );
   else if (view.state === 'REVIEW' && view.labelDraft) body = (
-    <LabelReview leaving={leaving} key={view.generatedAt} theme={theme} view={view} busy={saving || !online}
-      onSave={patch => void intake.saveLabel(patch)} onConfirm={() => void intake.confirmLabel()} onReject={() => void intake.rejectLabel()} />
+    <LabelReview leaving={leaving} key={view.generatedAt} theme={theme} view={view} photoUri={photoUri} propertyId={propertyId} online={online} busy={saving || !online}
+      onSaveAndConfirm={patch => void intake.saveAndConfirmLabel(patch)} onConfirm={() => void intake.confirmLabel()} onReject={() => void intake.rejectLabel()} />
   );
   else if (view.state === 'REVIEW' && view.inspection) body = (
     <View style={styles.gap}>
@@ -695,9 +754,16 @@ export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAs
             {intake.notice ? <Note theme={theme} tone="text">{intake.notice}</Note> : null}
             {view && intake.existing ? <OtherAudience theme={theme} title={view.title} visibility={view.visibility} chosen={visibility} disabled={Boolean(busy) || !online} onEdit={edit && (() => edit(view.recordId))} /> : null}
             {body}
-            {intake.error ? <Text accessibilityRole="alert" style={[styles.small, { color: intake.pending ? theme.text : theme.critical }]}>{intake.error}</Text> : null}
-            {intake.pending ? <Btn theme={theme} label="Check again" disabled={Boolean(busy) || !online} onPress={() => void intake.checkAgain()} /> : null}
-            {intake.unresolved ? <Btn theme={theme} label="Try again" hint="Sends the same request again; it can’t happen twice" disabled={Boolean(busy) || !online} onPress={() => void intake.tryAgain()} /> : null}
+            {intake.error || intake.pending ? (
+              <View style={[styles.callout, { backgroundColor: theme.subtle, borderColor: intake.pending ? theme.caution : theme.critical }]}>
+                <View style={styles.alertHead}>
+                  <Icon name="alert" size={18} color={intake.pending ? theme.caution : theme.critical} />
+                  {intake.error ? <Text accessibilityRole="alert" style={[styles.small, styles.fill, { color: intake.pending ? theme.text : theme.critical }]}>{intake.error}</Text> : null}
+                </View>
+                {intake.pending ? <Btn theme={theme} center primary={!intake.unresolved} label="Check again" disabled={Boolean(busy) || !online} onPress={() => void intake.checkAgain()} /> : null}
+                {intake.unresolved ? <Btn theme={theme} center primary label="Try again" hint="Sends the same request again; it can’t happen twice" disabled={Boolean(busy) || !online} onPress={() => void intake.tryAgain()} /> : null}
+              </View>
+            ) : null}
             {view && view.state !== 'DISCARDED' && view.state !== 'UPLOADED' ? <Provenance theme={theme} view={view} onOriginal={() => askAbout(ORIGINAL_QUESTION)} /> : null}
           </View>
         </ScrollView>
@@ -734,6 +800,12 @@ const styles = StyleSheet.create({
   middle: { alignItems: 'center' },
   savedHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   savingBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  readingCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  alertHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  photoWrap: { borderRadius: 18, borderWidth: 1, overflow: 'hidden', position: 'relative' },
+  photo: { width: '100%' },
+  photoBadge: { position: 'absolute', right: 10, bottom: 10, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+  photoBadgeText: { fontSize: 12, fontWeight: '600' },
   consent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   candidate: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
   disclosure: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 6, gap: 8 },

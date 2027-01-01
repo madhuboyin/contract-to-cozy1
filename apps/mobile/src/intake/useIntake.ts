@@ -122,7 +122,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
   }, [propertyId]);
   useEffect(() => { if (open && !config) loadConfig(); }, [open, config, loadConfig]);
 
-  const apply = useCallback(async (raw: IntakeOutcome, started: number, retry: Pending) => {
+  const apply = useCallback(async (raw: IntakeOutcome, started: number, retry: Pending): Promise<boolean> => {
     const settled = raw.kind !== 'pending' && raw.kind !== 'unresolved';
     if (flying.current === retry.input.operationId) flying.current = null;
     if (started !== generation.current) {
@@ -134,13 +134,13 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
       void pendingOperations.remove(retry.input.operationId);
       if (tracked.current === retry.input.operationId) tracked.current = null;
     }
-    if (started !== generation.current || !propertyId) return;
+    if (started !== generation.current || !propertyId) return false;
     if (queue.current && retry.type === 'upload') {
       // One of several: what happened to it is listed, and the next one goes.
       if (!settled) {
         setPending(retry);
         if (raw.kind === 'unresolved') { setUnresolved(true); setError(UNRESOLVED_MESSAGE); haptics.failed(); } else setError(PENDING_MESSAGE);
-        return;
+        return false;
       }
       setPending(null); setUnresolved(false); setError(null);
       queue.current = { ...queue.current, files: queue.current.files.slice(1) };
@@ -151,35 +151,36 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
         : { ...b, failed: [...b.failed, { file, name, message: raw.kind === 'failed' ? raw.message : 'It could not be saved.' }] }));
       prepared.current = null;
       if (retry.input.file.temporary && raw.kind === 'view') await nativeMedia.remove(retry.input.file.uri).catch(() => undefined);
-      return;
+      return raw.kind === 'view';
     }
     // The next step names the revision of what is shown, so read it with the view now.
     const outcome = await bindIntakeOutcome(api.intake, propertyId, raw);
-    if (started !== generation.current) return;
+    if (started !== generation.current) return false;
     if (settled) setUnresolved(false);
     switch (outcome.kind) {
       case 'view':
         showView(outcome.view, outcome.revision); setPending(null); setNotice(outcome.notice ?? null); haptics.tap();
         if (retry.type === 'upload') { setExisting(!!outcome.existing); void dropPrepared(); }
-        return;
+        return true;
       case 'changed':
         if (outcome.view) showView(outcome.view, outcome.revision);
         setPending(null); setError('This file changed since it was shown. Review the latest version.'); haptics.failed();
-        return;
+        return false;
       case 'pending':
         setPending(retry); setError(PENDING_MESSAGE);
-        return;
+        return false;
       case 'unresolved':
         setPending(retry); setUnresolved(true); setError(UNRESOLVED_MESSAGE); haptics.failed();
-        return;
+        return false;
       case 'failed':
         if (outcome.view) showView(outcome.view, outcome.revision);
         setPending(null); setError(outcome.message); haptics.failed();
         if (retry.type === 'upload') void dropPrepared();
-        return;
+        return false;
       case 'gone':
         showView(null); setPending(null); setError('That file is no longer available.'); haptics.failed();
         if (retry.type === 'upload') void dropPrepared();
+        return false;
     }
   }, [dropPrepared, propertyId, showView]);
 
@@ -334,6 +335,29 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     return shown;
   }, [propertyId, view, guarded, showView]);
 
+  /** Saves edits to a scanned label draft and immediately confirms it into inventory in one tap. */
+  const saveAndConfirmLabel = useCallback((patch: Record<string, string | null>) => guarded('SAVING', async started => {
+    if (!propertyId || !view || pending) return;
+    const reviewed = revision.current;
+    if (!reviewed) {
+      try {
+        const bound = await bindView(api.intake, propertyId, view.recordId);
+        if (started !== generation.current) return;
+        showView(bound.view, bound.revision); setError(REVIEW_AGAIN);
+      } catch {
+        if (started === generation.current) setError('We couldn’t check the latest version of this file. Try again.');
+      }
+      return;
+    }
+    const patchInput: StepInput = { propertyId, recordId: view.recordId, step: { path: 'label', method: 'PATCH' }, body: patch, operationId: randomUUID(), expectedRevision: reviewed };
+    if (!(await track({ type: 'step', input: patchInput }, started))) return;
+    const saved = await apply(await runIntakeStep(deps(), patchInput).catch(unconfirmed), started, { type: 'step', input: patchInput });
+    if (!saved || started !== generation.current || !revision.current) return;
+    const confirmInput: StepInput = { propertyId, recordId: view.recordId, step: { path: 'label/confirm', method: 'POST' }, body: {}, operationId: randomUUID(), expectedRevision: revision.current };
+    if (!(await track({ type: 'step', input: confirmInput }, started))) return;
+    await apply(await runIntakeStep(deps(), confirmInput).catch(unconfirmed), started, { type: 'step', input: confirmInput });
+  }), [propertyId, view, pending, guarded, apply, track, showView]);
+
   return {
     config, configFailed, view, busy, error, notice, pending: pending !== null, unresolved,
     reloadConfig: loadConfig, reset, upload, uploadAll, batch, existing, describe, setReadAside, checkAgain, tryAgain, resume,
@@ -344,6 +368,7 @@ export function useIntake(propertyId: string | null, open: boolean, accountId: s
     supply: (fieldKey: string, value: string) => step('SAVING', { path: 'details', method: 'POST' }, { fieldKey, value }),
     addToHome: () => step('SAVING', { path: 'promote', method: 'POST' }),
     saveLabel: (patch: Record<string, string | null>) => step('SAVING', { path: 'label', method: 'PATCH' }, patch),
+    saveAndConfirmLabel,
     confirmLabel: () => step('SAVING', { path: 'label/confirm', method: 'POST' }),
     rejectLabel: () => step('SAVING', { path: 'label/dismiss', method: 'POST' }),
     readLabelAgain: () => step('READING', { path: 'analyze', method: 'POST' }, { kind: 'APPLIANCE_LABEL', acknowledgedProcessing: false }),

@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn } from '../ask/Interactions';
 import { nativeMedia } from '../media/nativeMedia';
@@ -129,14 +129,23 @@ function LabelCard({ item, propertyId, number, rooms, walk, online, locked }: { 
       <View style={styles.line}>
         <View style={styles.fill}>
           <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{title || `Label ${number}`}</Text>
-          {doing ? <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>{doing}</Text> : null}
+          {doing ? (
+            <View style={styles.doingRow}>
+              {item.stage === 'reading' || item.stage === 'saving' || item.stage === 'adding' ? <ActivityIndicator size="small" color={theme.brand} /> : null}
+              <Text accessibilityLiveRegion="polite" style={[styles.small, { color: theme.muted }]}>{doing}</Text>
+            </View>
+          ) : null}
         </View>
         {item.stage === 'ready' || item.stage === 'failed' || item.stage === 'waiting'
           ? <Btn theme={theme} kind="quiet" label="Remove" hint={item.view ? 'Moves the photo to your Home Records trash' : `Label ${number}`} disabled={locked || (!!item.view && !online)} onPress={() => void walk.remove(item.id)} /> : null}
       </View>
       {item.photo ? (
-        <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo of label ${number}`} accessibilityHint={large ? 'Makes it smaller' : 'Shows all of it, larger'} onPress={() => setLarge(l => !l)}>
-          <Image source={{ uri: item.photo }} resizeMode={large ? 'contain' : 'cover'} style={[styles.photo, { backgroundColor: theme.subtle, height: large ? 380 : 130 }]} />
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo of label ${number}`} accessibilityHint={large ? 'Makes it smaller' : 'Shows all of it, larger'}
+          onPress={() => setLarge(l => !l)} style={[styles.photoWrap, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+          <Image source={{ uri: item.photo }} resizeMode={large ? 'contain' : 'cover'} style={[styles.photo, { height: large ? 380 : 165 }]} />
+          <View pointerEvents="none" style={[styles.photoBadge, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.photoBadgeText, { color: theme.text }]}>{large ? 'Smaller' : 'Tap to enlarge'}</Text>
+          </View>
         </Pressable>
       ) : draft && item.stage === 'ready' ? <KeptPhoto propertyId={propertyId} recordId={item.view!.recordId} number={number} online={online} /> : null}
       {item.message ? <Text accessibilityRole="alert" style={[styles.small, { color: item.stage === 'unsure' ? theme.text : theme.critical }]}>{item.message}</Text> : null}
@@ -223,7 +232,7 @@ export function WalkSheet({ open, propertyId, startIn, walk, state, onClose, onA
           <RoundButton icon="close" label="Close" onPress={() => leave()} />
         </View>
         <ConnectionBanner />
-        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.content, { paddingBottom: (finished || ready || adding ? 24 : insets.bottom + 40) }]}>
           {items.length ? null : (
             <Text style={[styles.body, { color: theme.text }]}>Pick the room you’re in, then photograph one label after another. The camera comes back each time; cancel it when you’re done in that room.</Text>
           )}
@@ -237,20 +246,24 @@ export function WalkSheet({ open, propertyId, startIn, walk, state, onClose, onA
               {problem?.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
             </View>
           )}
-          <Text style={[styles.small, { color: theme.muted }]}>Photos are saved to your Home Records, where your household can see them. They’re read on our own server, not by an AI service. Nothing is added to your inventory until you choose to.</Text>
+          {finished ? null : (
+            <Text style={[styles.small, { color: theme.muted }]}>Photos are saved to your Home Records, where your household can see them. They’re read on our own server, not by an AI service. Nothing is added to your inventory until you choose to.</Text>
+          )}
           {working ? <Text accessibilityLiveRegion="polite" style={[styles.small, styles.bold, { color: theme.text }]}>{working} still to read. You can keep going, or close this and come back.</Text> : null}
           <JustNowContext.Provider value={true}>
             {walk ? items.map((item, i) => <LabelCard key={item.id} item={item} propertyId={propertyId} number={i + 1} rooms={rooms.length ? rooms : item.view?.labelDraft?.rooms ?? []} walk={walk} online={online} locked={adding} />) : null}
           </JustNowContext.Provider>
-          {finished ? (
-            <View style={styles.gapSmall}>
-              <Btn theme={theme} wide kind="primary" label="Show my rooms" onPress={() => leave(() => onAsk('Show my rooms'))} />
-              <Btn theme={theme} wide label="Scan more labels" onPress={() => walk?.tidy()} />
-            </View>
-          ) : ready || adding ? (
-            <Btn theme={theme} wide kind="primary" label={adding ? 'Adding…' : `Add ${ready} ${ready === 1 ? 'item' : 'items'} to my inventory`} disabled={adding || !online} onPress={() => void walk?.addAll()} />
-          ) : null}
         </ScrollView>
+        {finished ? (
+          <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <Btn theme={theme} wide kind="primary" label="Show my rooms" onPress={() => leave(() => onAsk('Show my rooms'))} />
+            <Btn theme={theme} wide label="Scan more labels" onPress={() => walk?.tidy()} />
+          </View>
+        ) : ready || adding ? (
+          <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <Btn theme={theme} wide kind="primary" label={adding ? 'Adding…' : `Add ${ready} ${ready === 1 ? 'item' : 'items'} to my inventory`} disabled={adding || !online} onPress={() => void walk?.addAll()} />
+          </View>
+        ) : null}
       </SafeAreaView>
     </Modal>
   );
@@ -263,8 +276,13 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, gap: 14 },
   card: { borderRadius: 26, padding: 16, gap: 12 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  doingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   cardTitle: { ...HEADING, fontSize: 18, lineHeight: 25 },
-  photo: { width: '100%', borderRadius: 18 },
+  photoWrap: { borderRadius: 18, borderWidth: 1, overflow: 'hidden', position: 'relative' },
+  photo: { width: '100%' },
+  photoBadge: { position: 'absolute', right: 10, bottom: 10, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+  photoBadgeText: { fontSize: 12, fontWeight: '600' },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
   body: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 20 },
   bold: { fontWeight: '600' },

@@ -218,14 +218,16 @@ test('a label photo is read on our server straight away, then reviewed and added
   expect(stepCall(0).slice(2, 4)).toEqual([{ path: 'analyze', method: 'POST' }, { kind: 'APPLIANCE_LABEL', acknowledgedProcessing: false }]);
   expect(await screen.findByText(/it is not in your inventory yet/)).toBeTruthy();
 
-  // An unsaved change must be saved before the item can be added.
+  // Photo preview is shown alongside the fields so the user can check them.
+  expect(screen.getByLabelText('Photo of the label')).toBeTruthy();
+
+  // Editing a field lets the user save and add to inventory in one tap.
   await fireEvent.changeText(screen.getByLabelText('Model'), 'XE50T');
-  expect(screen.getByRole('button', { name: 'Add to inventory' }).props.accessibilityState.disabled).toBe(true);
-  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: { ...labelDraft, generatedAt: 'later', labelDraft: { ...labelDraft.labelDraft!, fields: [labelDraft.labelDraft!.fields[0], { ...labelDraft.labelDraft!.fields[1], value: 'XE50T' }] } } });
-  await press('Save changes');
+  mockApi.intake.step
+    .mockResolvedValueOnce({ status: 200, data: { ...labelDraft, generatedAt: 'later', labelDraft: { ...labelDraft.labelDraft!, fields: [labelDraft.labelDraft!.fields[0], { ...labelDraft.labelDraft!.fields[1], value: 'XE50T' }] } } })
+    .mockResolvedValueOnce({ status: 200, data: { ...labelDraft, state: 'COMPLETED', result: { entityType: 'INVENTORY_ITEM', entityId: 'i1' } } });
+  await press('Save & add to inventory');
   expect(stepCall(1).slice(2, 4)).toEqual([{ path: 'label', method: 'PATCH' }, { brand: 'Rheem', model: 'XE50T' }]);
-  mockApi.intake.step.mockResolvedValueOnce({ status: 200, data: { ...labelDraft, state: 'COMPLETED', result: { entityType: 'INVENTORY_ITEM', entityId: 'i1' } } });
-  await press('Add to inventory');
   expect(stepCall(2)[2]).toEqual({ path: 'label/confirm', method: 'POST' });
   expect(screen.getByText('Item added to your inventory.')).toBeTruthy();
 });
