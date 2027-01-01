@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { arrange } from '../ask/answerLayout';
+import { arrange, recordsBehind } from '../ask/answerLayout';
 import { BlockView } from '../ask/blocks/Blocks';
 import { countOf, saysOf } from '../ask/plainIdeas';
 import { tucked } from '../ask/formLayout';
@@ -77,4 +77,11 @@ test('a comparison missing costs waits behind its name; a whole one is open', as
   await unmount();
   await render(view(strip('Over 5 years')));
   expect(screen.getByText('Change from today')).toBeTruthy();
+});
+
+test('each cost opens the records it is added up from, never a wider list', () => {
+  for (const [row, name] of [['UTILITIES', 'utilities'], ['KNOWN_REPAIR', 'repairs'], ['ROUTINE_MAINTENANCE', 'routine maintenance'], ['RECURRING_HOME_SERVICE', 'home services'], ['PROPERTY_TAX', 'property tax'], ['HOA', 'HOA']]) {
+    expect(recordsBehind('ownership-cost-categories', row)).toBe(`Show the records behind my ${name} cost`);
+  }
+  expect(recordsBehind('another-table', 'UTILITIES')).toBeUndefined();
 });

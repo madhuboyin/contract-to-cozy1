@@ -46,10 +46,10 @@ export const FOLDED = new Set(['refinance-scenario-details']);
 /** A comparison the answer says is missing costs is an illustration, so it waits behind its name. */
 export const isIllustration = (block: { id: string; title: string }) => block.id === 'sell-hold-rent-comparison' && /^Illustrative/.test(block.title);
 
-/** What is recorded behind each running cost, as something that can be asked. */
+/** What is recorded behind each running cost, as something that can be asked. A cost added up from several records asks for those, in the words the server knows (ownershipCostRecords.ts). */
 const COST_RECORDS: Record<string, string> = {
-  INSURANCE: 'Show my insurance policies', HOA: 'Show my HOA records', UTILITIES: 'Show my expenses', KNOWN_REPAIR: 'Show my expenses',
-  PROPERTY_TAX: 'Show my property tax documents', ROUTINE_MAINTENANCE: 'Show all open maintenance tasks', RECURRING_HOME_SERVICE: 'Show all open maintenance tasks',
+  INSURANCE: 'Show my insurance policies', HOA: 'Show the records behind my HOA cost', UTILITIES: 'Show the records behind my utilities cost', KNOWN_REPAIR: 'Show the records behind my repairs cost',
+  PROPERTY_TAX: 'Show the records behind my property tax cost', ROUTINE_MAINTENANCE: 'Show the records behind my routine maintenance cost', RECURRING_HOME_SERVICE: 'Show the records behind my home services cost',
   MORTGAGE_PRINCIPAL: 'Show my home financing overview', MORTGAGE_INTEREST: 'Show my home financing overview', PMI: 'Show my home financing overview',
 };
 export const recordsBehind = (tableId: string, rowId: string): string | undefined => (tableId === 'ownership-cost-categories' ? COST_RECORDS[rowId] : undefined);

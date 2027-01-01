@@ -27,6 +27,7 @@ import {
 import { OWNERSHIP_COST_ACTION_IDS, OWNERSHIP_COST_COMMAND_MESSAGE } from '../support/ownershipCostConstants';
 import { linkedRecordsByEntity, type LinkedRecordRef } from '../../entityLinkedRecords.service';
 import { EXPENSE_ACTION_IDS, EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY, EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '../support/expenseCommand';
+import { costRecordRows, costRecordsCategory, costRecordsName } from '../support/ownershipCostRecords';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { SAVINGS_COMMAND_ACTION_IDS as RECURRING_ACTION_IDS, SAVINGS_COMMAND_MESSAGES as RECURRING_MESSAGES, RECURRING_ROW_ACTION_LABELS, SAVINGS_BENEFITS_SCAN_ENTITY_ID, SAVINGS_BENEFITS_SCAN_ENTITY_TYPE, recurringRowActionKinds } from '../support/savingsBenefitCommand';
 import { SAVINGS_RECURRING_ALL, SAVINGS_RECURRING_CATEGORIES, SAVINGS_RECURRING_LABELS, SAVINGS_RECURRING_CATEGORY_ENTITY_TYPE, formatPlanAmount, savingsRecurringRow, type SavingsRecurringCategory } from '../support/savingsRecurringSetup';
@@ -875,8 +876,88 @@ export function ownershipAssumptionsAnswer(
   };
 }
 
+const REPEATS: Record<string, string> = { DAILY: 'every day', WEEKLY: 'every week', MONTHLY: 'every month', QUARTERLY: 'every 3 months', SEMI_ANNUALLY: 'every 6 months', ANNUALLY: 'every year' };
+/** The wider list each cost's records come from. */
+const WIDER_RECORDS: Partial<Record<OwnershipCostCategory, { label: string; message: string; operationId: AskOperationId }>> = {
+  UTILITIES: { label: 'See all my expenses', message: 'Show my expenses', operationId: 'OWNERSHIP_COSTS' },
+  KNOWN_REPAIR: { label: 'See all my expenses', message: 'Show my expenses', operationId: 'OWNERSHIP_COSTS' },
+  ROUTINE_MAINTENANCE: { label: 'See all open tasks', message: 'Show all open maintenance tasks', operationId: 'MAINTENANCE_STATUS' },
+  RECURRING_HOME_SERVICE: { label: 'See all open tasks', message: 'Show all open maintenance tasks', operationId: 'MAINTENANCE_STATUS' },
+  PROPERTY_TAX: { label: 'See property tax documents', message: 'Show my property tax documents', operationId: 'DOCUMENT_LOOKUP' },
+  HOA: { label: 'See HOA records', message: 'Show my HOA records', operationId: 'HOA_COMPLIANCE_STATUS' },
+};
+const COST_RECORDS_SHOWN = 50;
+
+/** The records one cost is added up from (FRD v1.692), so they come to the same total. */
+async function ownershipCostRecordsResult(userId: string, propertyId: string, category: OwnershipCostCategory, lens: OwnershipCostCurrentLens): Promise<AskOperationResult> {
+  const name = costRecordsName(category);
+  let costs: Awaited<ReturnType<typeof ownershipCostReadModelService.getCurrent>>;
+  let contributions: Awaited<ReturnType<typeof ownershipCostReadModelService.getContributions>>;
+  try {
+    costs = await ownershipCostReadModelService.getCurrent(propertyId, userId, lens, { refresh: true, refreshBudgetMs: OWNERSHIP_COST_REFRESH_BUDGET_MS });
+    contributions = await ownershipCostReadModelService.getContributions(propertyId, userId, costs.snapshot.id, category);
+  } catch {
+    return { status: 'UNAVAILABLE', reasonCode: 'OWNERSHIP_COST_SNAPSHOT_UNAVAILABLE', suggestions: [], blocks: [{
+      type: 'SUMMARY', id: 'ownership-costs-unavailable', title: `The records behind your ${name} cost can’t be read right now`, body: 'Nothing was changed. Try again in a moment.', tone: 'CAUTION', actions: [],
+    }] };
+  }
+  const ids = (entityType: string) => contributions.filter((row) => row.entityType === entityType).map((row) => row.entityId);
+  const db = prisma as any;
+  const many = (model: string, entityType: string, select: Record<string, true>): Promise<any[]> => (ids(entityType).length ? db[model].findMany({ where: { propertyId, id: { in: ids(entityType) } }, select }) : Promise.resolve([]));
+  const [access, profile, expenses, tasks, bills, hoa] = await Promise.all([
+    ensurePropertyAccess(userId, propertyId),
+    db.homeownerProfile.findFirst({ where: { userId }, select: { id: true } }),
+    many('expense', 'Expense', { id: true, homeownerProfileId: true, description: true, category: true, amount: true, transactionDate: true, projectId: true, merchant: true }),
+    many('propertyMaintenanceTask', 'PropertyMaintenanceTask', { id: true, title: true, isRecurring: true, frequency: true, actualCost: true, estimatedCost: true, lastCompletedDate: true, nextDueDate: true }),
+    many('propertyTaxBillRecord', 'PropertyTaxBillRecord', { id: true, taxYear: true }),
+    many('hoaAssociation', 'HoaAssociation', { id: true, name: true }),
+  ]);
+  const canChange = access.role !== HouseholdRole.VIEWER;
+  const { rows, others, gone } = costRecordRows(contributions, {
+    expenses: expenses.map((row) => ({ id: row.id, description: row.description, label: EXPENSE_CATEGORY_LABELS[row.category as ExpenseCategory] ?? codeLabel(String(row.category)), amount: Number(row.amount), date: row.transactionDate.toISOString().slice(0, 10), merchant: row.merchant ?? null, own: !!profile && row.homeownerProfileId === profile.id, fromProject: Boolean(row.projectId) })),
+    tasks: tasks.map((row) => {
+      const cost = row.actualCost ?? row.estimatedCost;
+      const date: Date | null = row.lastCompletedDate ?? row.nextDueDate;
+      return { id: row.id, title: row.title, cost: cost == null ? null : Number(cost), estimated: row.actualCost == null, repeats: row.isRecurring ? REPEATS[row.frequency] ?? 'each time' : null, date: date ? date.toISOString().slice(0, 10) : null };
+    }),
+    bills, hoa: hoa[0] ?? null,
+  });
+  const totalCents = contributions.reduce((sum, row) => sum + row.annualCents, 0);
+  const wider = WIDER_RECORDS[category]!;
+  const count = contributions.length;
+  const notes = [
+    others.count ? `${others.count} ${others.count === 1 ? 'expense' : 'expenses'} recorded by others in your household ${others.count === 1 ? 'adds' : 'add'} ${money(others.annualCents / 100)}, without the details.` : '',
+    gone.count ? `${money(gone.annualCents / 100)} comes from records that are no longer here; it leaves the total when it is next worked out.` : '',
+    costs.snapshot.lastKnownGood ? 'This is the last saved total; newer changes may not be in it yet.' : '',
+  ].filter(Boolean);
+  const blocks: AskPresentationBlock[] = [{
+    type: 'SUMMARY', id: 'ownership-cost-records-summary',
+    title: count ? `What makes up your ${name} cost` : `No amounts are recorded for your ${name} cost`,
+    body: count
+      ? `${count} ${count === 1 ? 'record adds' : 'records add'} up to ${money(totalCents / 100)} a year, about ${money(totalCents / 1200)} a month.${expenses.length ? ' An expense counts once, in the year it was paid.' : ''}${notes.length ? ` ${notes.join(' ')}` : ''}`
+      : 'So nothing is counted for it this year. Payments from earlier years are not in this year’s total.',
+    tone: 'DEFAULT',
+    actions: [{ id: 'ownership-cost-records-wider', label: wider.label, interactionType: 'START_WORKFLOW', message: wider.message, operationId: wider.operationId, style: 'SECONDARY' }],
+  }];
+  if (rows.length) {
+    const rowAction = (id: string, label: string, entityId: string) => ({ ...ownershipCommandAction(id, label, entityId), style: 'QUIET' as const });
+    blocks.push({
+      type: 'GROUPED_LIST', id: 'ownership-cost-records', title: 'Records in this total',
+      description: rows.length > COST_RECORDS_SHOWN ? `The largest ${COST_RECORDS_SHOWN} of ${rows.length}.` : 'The largest first.',
+      filters: [], sections: [{ id: 'cost-records', title: 'Records', count: rows.length, items: rows.slice(0, COST_RECORDS_SHOWN).map((row) => ({
+        id: row.id, entityType: row.entityType, title: row.title, description: null, meta: row.meta, status: null, href: null,
+        actions: canChange && row.ownExpense ? [rowAction(EXPENSE_ACTION_IDS.EDIT, 'Change', row.id), rowAction(EXPENSE_ACTION_IDS.DELETE, 'Delete', row.id)] : [],
+      })) }], actions: [],
+    });
+  }
+  const limited = Boolean(gone.count) || costs.snapshot.lastKnownGood;
+  return withOwnershipCollections({ status: limited ? 'READY_WITH_LIMITATIONS' : 'ANSWERED', reasonCode: limited ? 'OWNERSHIP_COST_COVERAGE_LIMITED' : undefined, blocks, suggestions: [] });
+}
+
 async function ownershipCostsResult(userId: string, propertyId: string, message: string): Promise<AskOperationResult> {
   const lens = ownershipCostLens(message);
+  const recordsOf = costRecordsCategory(message);
+  if (recordsOf) return ownershipCostRecordsResult(userId, propertyId, recordsOf, lens);
   const assumptionsFocus = OWNERSHIP_ASSUMPTIONS_QUESTION.test(message);
   // A price what-if or an assumptions question is about the current costs; "increase" must not open the what-changed view.
   const view = assumptionsFocus || utilityPriceChange(message) ? 'current' : ownershipView(message);

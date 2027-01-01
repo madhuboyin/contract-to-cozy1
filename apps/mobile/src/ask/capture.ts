@@ -285,12 +285,18 @@ export function approxDateProblem(date: { precision?: string; value?: string; ra
   }
 }
 
+/** A number of dollars: its unit says so, or its own name does ("Dues ($)"). */
+export const inUSD = (field: Pick<CaptureField, 'label' | 'inputSchema'>): boolean => {
+  const s = field.inputSchema;
+  return NUMERIC.has(s.type) && (('currency' in s && s.currency === 'USD') || ('unit' in s && s.unit === 'USD') || (!('unit' in s && s.unit) && /\$/.test(field.label)));
+};
+
 /** What to do about a required field left empty: a list of "Required." does not say what each one wants. */
 function missingAnswer(field: CaptureField): string {
   const s = field.inputSchema;
   if (s.type === 'APPROXIMATE_DATE') return 'Choose a date.';
   if (s.type === 'TIME') return 'Enter a time.';
-  if (s.type === 'MONEY' || (NUMERIC.has(s.type) && (/\$/.test(field.label) || ('unit' in s && s.unit === 'USD')))) return 'Enter an amount.';
+  if (s.type === 'MONEY' || inUSD(field)) return 'Enter an amount.';
   if (NUMERIC.has(s.type)) return 'Enter a number.';
   if (s.type === 'SHORT_TEXT' || s.type === 'LONG_TEXT') return 'Fill this in.';
   return SELECTS.has(s.type) ? 'Choose at least one.' : 'Choose an answer.';

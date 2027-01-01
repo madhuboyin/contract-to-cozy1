@@ -1,0 +1,310 @@
+{
+  "expense": {
+    "requirementId": "ownership-cost-expense-inputs",
+    "captureKey": "OWNERSHIP_COST_EXPENSE_INPUTS",
+    "classification": "WORKFLOW_INPUT",
+    "state": "UNKNOWN",
+    "sensitivity": "FINANCIAL",
+    "saves": "AFTER_REVIEW",
+    "title": "Record an expense",
+    "question": "What did you spend?",
+    "helpText": "Only the first four are needed. Nothing is saved until you confirm.",
+    "inputSchema": {
+      "type": "GROUP",
+      "fields": [
+        {
+          "key": "description",
+          "label": "What it was for",
+          "required": true,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 300
+          }
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "label": "Utility bill",
+                "value": "UTILITY"
+              },
+              {
+                "label": "Internet",
+                "value": "INTERNET"
+              },
+              {
+                "label": "Repair or service",
+                "value": "REPAIR_SERVICE"
+              },
+              {
+                "label": "Insurance",
+                "value": "INSURANCE"
+              },
+              {
+                "label": "Property tax",
+                "value": "PROPERTY_TAX"
+              },
+              {
+                "label": "HOA fee",
+                "value": "HOA_FEE"
+              },
+              {
+                "label": "Landscaping",
+                "value": "LANDSCAPING"
+              },
+              {
+                "label": "Pest control",
+                "value": "PEST_CONTROL"
+              },
+              {
+                "label": "Materials or supplies",
+                "value": "MATERIALS"
+              },
+              {
+                "label": "Appliance",
+                "value": "APPLIANCE"
+              },
+              {
+                "label": "Home improvement",
+                "value": "HOME_IMPROVEMENT"
+              },
+              {
+                "label": "Warranty",
+                "value": "WARRANTY"
+              },
+              {
+                "label": "Subscription",
+                "value": "SUBSCRIPTION"
+              },
+              {
+                "label": "Other",
+                "value": "OTHER"
+              }
+            ]
+          }
+        },
+        {
+          "key": "amount",
+          "label": "Amount ($)",
+          "required": true,
+          "inputSchema": {
+            "type": "NUMBER",
+            "min": 0.01,
+            "max": 100000000,
+            "unit": "USD"
+          }
+        },
+        {
+          "key": "transactionDate",
+          "label": "Date paid",
+          "required": true,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": false
+          }
+        },
+        {
+          "key": "merchant",
+          "label": "Paid to",
+          "helpText": "Optional",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 160
+          }
+        },
+        {
+          "key": "receiptIds",
+          "label": "Receipt",
+          "helpText": "Optional",
+          "required": false,
+          "inputSchema": {
+            "type": "DOCUMENT_MULTI_SELECT",
+            "options": [],
+            "maxItems": 5,
+            "allowUpload": true,
+            "uploadLabel": "Add a receipt",
+            "uploadTarget": "HOME_RECORDS",
+            "uploadRecord": {
+              "description": "Receipt for an expense",
+              "notice": "A receipt you add is saved to Home Records right away, where everyone in your household can see it.",
+              "recordType": "RECEIPT",
+              "sensitivity": "FINANCIAL"
+            }
+          }
+        },
+        {
+          "key": "notes",
+          "label": "Notes",
+          "helpText": "Optional",
+          "required": false,
+          "inputSchema": {
+            "type": "LONG_TEXT",
+            "maxLength": 2000
+          }
+        }
+      ]
+    },
+    "currentAnswer": {},
+    "allowNotSure": false,
+    "destinationLabel": "Used to prepare this change; nothing is saved until you confirm",
+    "confirmationText": null,
+    "expectedContextVersion": "v1"
+  },
+  "recurring": {
+    "requirementId": "savings-recurring-plan-inputs",
+    "captureKey": "SAVINGS_RECURRING_PLAN",
+    "classification": "WORKFLOW_INPUT",
+    "state": "UNKNOWN",
+    "title": "Your current electricity and gas plan",
+    "question": "What do you pay now?",
+    "helpText": "Ask compares this with benchmarks for your area. It is an estimate, never a quote, and nothing is sent to a provider. Nothing is saved until you confirm.",
+    "inputSchema": {
+      "type": "GROUP",
+      "fields": [
+        {
+          "key": "providerName",
+          "label": "Provider",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "planName",
+          "label": "Plan name",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "billingCadence",
+          "label": "How often you are billed",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "label": "Monthly",
+                "value": "MONTHLY"
+              },
+              {
+                "label": "Quarterly",
+                "value": "QUARTERLY"
+              },
+              {
+                "label": "Annual",
+                "value": "ANNUAL"
+              },
+              {
+                "label": "Other",
+                "value": "OTHER"
+              }
+            ]
+          }
+        },
+        {
+          "key": "billingInterval",
+          "label": "Billed every",
+          "required": true,
+          "when": {
+            "fieldKey": "billingCadence",
+            "operator": "EQUALS",
+            "value": "OTHER"
+          },
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "WEEKLY",
+                "label": "Every week"
+              },
+              {
+                "value": "EVERY_2_WEEKS",
+                "label": "Every 2 weeks"
+              },
+              {
+                "value": "EVERY_2_MONTHS",
+                "label": "Every 2 months"
+              },
+              {
+                "value": "EVERY_4_MONTHS",
+                "label": "Every 4 months"
+              },
+              {
+                "value": "TWICE_A_YEAR",
+                "label": "Twice a year"
+              },
+              {
+                "value": "EVERY_2_YEARS",
+                "label": "Every 2 years"
+              },
+              {
+                "value": "EVERY_3_YEARS",
+                "label": "Every 3 years"
+              }
+            ]
+          }
+        },
+        {
+          "key": "amount",
+          "label": "Amount per billing period ($)",
+          "helpText": "What you pay each time you are billed.",
+          "required": true,
+          "inputSchema": {
+            "type": "NUMBER",
+            "min": 0,
+            "max": 1000000,
+            "unit": "USD"
+          }
+        },
+        {
+          "key": "rateType",
+          "label": "Rate type",
+          "required": false,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "label": "Fixed",
+                "value": "FIXED"
+              },
+              {
+                "label": "Variable",
+                "value": "VARIABLE"
+              }
+            ]
+          }
+        },
+        {
+          "key": "usageKwh",
+          "label": "Monthly usage (kWh)",
+          "helpText": "Optional.",
+          "required": false,
+          "inputSchema": {
+            "type": "NUMBER",
+            "min": 0,
+            "max": 1000000
+          }
+        }
+      ]
+    },
+    "currentAnswer": {},
+    "allowNotSure": false,
+    "sensitivity": "FINANCIAL",
+    "saves": "AFTER_REVIEW",
+    "destinationLabel": "Used to prepare this plan; nothing is saved until you confirm",
+    "confirmationText": null,
+    "expectedContextVersion": "v1"
+  }
+}

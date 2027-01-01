@@ -12,7 +12,7 @@ import {
   activeFields, buildAnswer, captureBody, DATE_PRECISIONS, editorAnswer, editorState, formProblems, isMissing,
   AREA_FORM, narrowed, needsSensitiveConsent, sharedChoice, suggested, withSuggestion, saveLabelOf, stepOf, titleWithout,
   type ApproximateDate, type CaptureField, type CaptureForm, type EditorField, type Values,
-  offeredOptions, firstEndDay,
+  offeredOptions, firstEndDay, inUSD,
 } from './capture';
 import { useOpenIntake } from '../intake/IntakeContext';
 import type { IntakeKind } from '../intake/useIntake';
@@ -400,12 +400,12 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         );
       }
       if (typedDay || (number ? stepper || counted : s.type !== 'SHORT_TEXT' && s.type !== 'LONG_TEXT' && s.type !== 'TIME')) return null;
-      const dollars = s.type === 'MONEY' ? s.currency === 'USD' : number && 'unit' in s && s.unit === 'USD';
+      const dollars = inUSD(field);
       const label = dollars ? inDollars(field.label) : field.label;
       // Long enough for a sentence, so it takes the full width and grows with what is typed instead of scrolling sideways.
       const sentence = s.type === 'SHORT_TEXT' && s.maxLength >= 300 && !/e-?mail/i.test(field.label);
       const isYear = s.type === 'INTEGER' && (/\byear\b/i.test(field.label) || (('min' in s && typeof s.min === 'number' && s.min >= 1000) && ('max' in s && typeof s.max === 'number' && s.max <= 2999)));
-      return <TextRow {...shared} amount={!!dollars} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
+      return <TextRow {...shared} amount={dollars} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
         multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
         placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : field.required ? 'Required' : 'Optional'}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
@@ -467,7 +467,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     case 'DECIMAL':
     case 'NUMBER':
     case 'MONEY': {
-      const dollars = s.type === 'MONEY' ? s.currency === 'USD' : s.unit === 'USD';
+      const dollars = inUSD(field);
       const nudge = (up: boolean) => (
         <Pressable accessibilityRole="button" accessibilityLabel={`${up ? 'More' : 'Less'}: ${field.label}`} disabled={disabled} onPress={() => { haptics.choose(); onChange(counted ? stepCount(text, up, s.unit === 'bathrooms' ? 0.5 : 1) : nudged(text, up, s)); }}
           style={({ pressed }) => [styles.nudge, { borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.5 : pressed ? 0.6 : 1 }]}>
@@ -478,7 +478,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         <View style={styles.row}>
           {stepper || counted ? nudge(false) : null}
           {dollars ? <Text style={[styles.small, { color: theme.muted }]}>$</Text> : null}
-          <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
+          <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled} amount={dollars}
             keyboard={s.type === 'INTEGER' ? 'number-pad' : 'decimal-pad'} maxLength={16} />
           {!dollars && unitAfter(s.unit, field.label) ? <Text style={[styles.small, { color: theme.muted }]}>{s.unit}</Text> : null}
           {stepper || counted ? nudge(true) : null}

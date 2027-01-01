@@ -74,7 +74,7 @@ async function chosenNames(propertyId: string, form: ExpenseForm, choices: Choic
   return names;
 }
 
-function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, choices: Choices, entered?: Partial<ExpenseForm>): AskCaptureRequest {
+export function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, choices: Choices, entered?: Partial<ExpenseForm>): AskCaptureRequest {
   const answer = Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value !== undefined && value !== ''));
   return {
     requirementId: 'ownership-cost-expense-inputs', captureKey: EXPENSE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', sensitivity: 'FINANCIAL', saves: 'AFTER_REVIEW',
@@ -83,7 +83,7 @@ function formCapture(kind: 'ADD' | 'EDIT', contextVersion: string, choices: Choi
     inputSchema: { type: 'GROUP', fields: [
       { key: 'description', label: 'What it was for', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 300 } },
       { key: 'category', label: 'Category', required: true, inputSchema: { type: 'SINGLE_SELECT', options: EXPENSE_CATEGORIES.map((value) => ({ label: EXPENSE_CATEGORY_LABELS[value], value })) } },
-      { key: 'amount', label: 'Amount ($)', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 100_000_000 } },
+      { key: 'amount', label: 'Amount ($)', required: true, inputSchema: { type: 'NUMBER', min: 0.01, max: 100_000_000, unit: 'USD' } },
       { key: 'transactionDate', label: 'Date paid', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: false } },
       { key: 'merchant', label: 'Paid to', helpText: 'Optional', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 160 } },
       { key: 'receiptIds', label: 'Receipt', helpText: 'Optional', required: false, inputSchema: {

@@ -76,7 +76,7 @@ async function checkVersion(propertyId: string, entityId: string): Promise<strin
   return sha(`savings:CHECK:${entityId}:${accounts.map((account) => `${account.id}@${account.updatedAt.toISOString()}`).sort().join(',')}`);
 }
 
-function planCapture(category: SavingsRecurringCategory, contextVersion: string, entered: Record<string, unknown>): AskCaptureRequest {
+export function planCapture(category: SavingsRecurringCategory, contextVersion: string, entered: Record<string, unknown>): AskCaptureRequest {
   const allowed = savingsPlanFields(category);
   const clean = Object.fromEntries(Object.entries(entered).filter(([, v]) => v !== null && v !== undefined && v !== ''));
   const text = (key: string, label: string, max: number, help?: string) => ({ key, label, ...(help ? { helpText: help } : {}), required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: max } });
@@ -91,7 +91,7 @@ function planCapture(category: SavingsRecurringCategory, contextVersion: string,
       text('providerName', 'Provider', 200), text('planName', 'Plan name', 200),
       { key: 'billingCadence', label: 'How often you are billed', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: SAVINGS_BILLING_CADENCES.map((value) => ({ label: SAVINGS_BILLING_CADENCE_LABELS[value], value })) } },
       { key: 'billingInterval', label: 'Billed every', required: true, when: { fieldKey: 'billingCadence', operator: 'EQUALS' as const, value: 'OTHER' }, inputSchema: { type: 'SINGLE_SELECT' as const, options: SAVINGS_BILLING_INTERVALS.map(({ value, label: name }) => ({ value, label: name })) } },
-      number('amount', 'Amount per billing period ($)', true, 'What you pay each time you are billed.'),
+      { key: 'amount', label: 'Amount per billing period ($)', helpText: 'What you pay each time you are billed.', required: true, inputSchema: { type: 'NUMBER' as const, min: 0, max: 1_000_000, unit: 'USD' } },
       ...(allowed.renewalDate ? [date('renewalDate', 'Renewal date')] : []),
       ...(allowed.contractEndDate ? [date('contractEndDate', 'Contract end date')] : []),
       ...(allowed.speedTier ? [text('speedTier', 'Speed tier', 120, 'For example 500 Mbps.')] : []),

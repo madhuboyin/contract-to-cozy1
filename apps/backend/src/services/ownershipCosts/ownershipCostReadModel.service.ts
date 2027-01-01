@@ -624,6 +624,25 @@ export class OwnershipCostReadModelService {
       refreshError,
     });
   }
+
+  /** The records one category's yearly total is added up from, read from the same saved snapshot as the total. */
+  async getContributions(
+    propertyId: string,
+    userId: string,
+    snapshotId: string,
+    category: OwnershipCostCategory,
+  ): Promise<Array<{ entityType: string; entityId: string; annualCents: number }>> {
+    if (!await this.dependencies.authorize(userId, propertyId)) {
+      throw new OwnershipCostAccessDeniedError();
+    }
+    const snapshot = await this.dependencies.loadSnapshot(propertyId, snapshotId);
+    return (snapshot?.lines ?? []).flatMap((line) => {
+      const { sourceEntityType, sourceEntityId } = line.sourceObservation;
+      return line.category === category && line.applicability === 'APPLICABLE' && line.annualizedAmountCents != null && sourceEntityType && sourceEntityId
+        ? [{ entityType: sourceEntityType, entityId: sourceEntityId, annualCents: line.annualizedAmountCents }]
+        : [];
+    });
+  }
 }
 
 export const ownershipCostReadModelService =

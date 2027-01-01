@@ -1,4 +1,5 @@
 import { ROOM_CREATE_REQUEST } from './support/roomCreateSeed';
+import { costRecordsCategory } from './support/ownershipCostRecords';
 import { ROOM_SUMMARY_PATTERN } from './support/roomSummaryIntent';
 import { areaEditScope, areaFillScope } from './support/areaIntent';
 import { isPurchaseDateRequest } from './support/purchaseDateSeed';
@@ -2084,6 +2085,8 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if ((inventoryItemCorrectPattern.test(message) || inventoryFieldWrongPattern.test(message) || conversationalInventoryDateCorrectionPattern.test(message) || inventoryMoveRoomPattern.test(message) || conversationalInventoryRoomMovePattern.test(message) || typedInventoryDeletePattern.test(message)) && !explicitCapabilityPattern.test(message)) {
     return resolved('INVENTORY_ITEM_CORRECT', 0.97, 'DET_INVENTORY_ITEM_CORRECT_02');
   }
+  // The records one ownership cost is added up from, asked from that cost. Names the cost, so it comes before every rule for records, tasks and tax.
+  if (costRecordsCategory(message)) return resolved('OWNERSHIP_COSTS', 0.97, 'DET_OWNERSHIP_COSTS_04');
   // "Add $500 to my reserve fund", "recalculate my reserve plan", "use the conservative posture" and "change my reserve plan" are requests to the
   // governed Reserve Fund command, never an inventory item and never the plan read. Ahead of the inventory pattern below, whose "add <anything>"
   // would otherwise take the first, and ahead of capitalReservePattern, which would take the rest as the read.

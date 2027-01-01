@@ -52,3 +52,11 @@ test('the mobile Ask coverage manifest is current', () => {
   const { operations, rendererReady, usable, usablePercent } = current.summary;
   console.log(`mobile Ask coverage: ${operations} operations, ${rendererReady} renderer-ready, ${usable} verified on both platforms (${usablePercent}%)`);
 });
+
+// The app adds the commas to an amount only when it knows the field is in dollars, so it is tested on the forms the server really sends.
+test('the mobile copy of the expense and recurring bill forms matches the live forms', () => {
+  const { formCapture } = require('../../src/services/ask/handlers/expenseCommands.handler');
+  const { planCapture } = require('../../src/services/ask/handlers/savingsRecurringSetup.handler');
+  const live = { expense: formCapture('ADD', 'v1', { rooms: [], items: [], records: [] }), recurring: planCapture('ELECTRICITY_GAS', 'v1', {}) };
+  assert.deepEqual(require(path.join(__dirname, '../../../mobile/src/__tests__/fixtures/moneyForms.json')), JSON.parse(JSON.stringify(live)));
+});
