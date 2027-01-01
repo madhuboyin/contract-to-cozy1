@@ -77,7 +77,7 @@ const OPERATION_BOUNDARIES: Partial<Record<AskOperationId, ReadonlySet<string>>>
   INCIDENT_CLAIM_STATUS: new Set(['claim-status-boundary']),
   DOCUMENT_LOOKUP: new Set(['document-lookup-boundary']),
   APPLIANCE_FAILURE_RISK: new Set(['appliance-oracle-boundary']),
-  MAINTENANCE_BUDGET_FORECAST: new Set(['budget-forecast-boundary', 'budget-expenses-open']),
+  MAINTENANCE_BUDGET_FORECAST: new Set(['budget-forecast-boundary']),
   // FRD v1.64: the safety-first boundary was never declared, so the validator removed it and then withheld every
   // INCIDENT_CONTINUATION answer for having no direct answer ("I couldn't verify this answer").
   INCIDENT_CONTINUATION: new Set(['incident-continuation-boundary', 'claim-status-boundary']),
@@ -145,7 +145,8 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'ownership-cost-change-no-action', 'ownership-cost-change-resolve', 'ownership-cost-change-dismiss', 'ownership-cost-change-reopen', 'ownership-cost-toggle-notification',
     'ownership-cost-expense-add', 'hoa-association', 'hoa-none', 'expense-receipt-scan', 'ownership-cost-add-service', 'ownership-cost-add-upkeep', 'ownership-cost-records-wider',
   ]),
-  OWNERSHIP_COST_COMMAND: new Set(['ownership-cost-show-current']),
+  OWNERSHIP_COST_COMMAND: new Set(['ownership-cost-show-current', 'savings-target-show-budget']),
+  MAINTENANCE_BUDGET_FORECAST: new Set(['budget-expenses-open', 'ownership-cost-savings-target-set', 'ownership-cost-savings-target-clear']),
   INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item', 'add-missing-room']),
   INVENTORY_ITEM_CORRECT: new Set(['view-inventory-item', 'correct-inventory-room', 'show-inventory']),
   ROOM_CREATE: new Set(),

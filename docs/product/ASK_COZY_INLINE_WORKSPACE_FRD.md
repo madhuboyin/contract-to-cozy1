@@ -1,5 +1,13 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.696 — Plan and monitor: a savings target, and seasonal care that opens with a task (2027-01-01):** Two items left from the review, and one fix.
+
+- **A monthly savings target for upkeep.** One amount per home, set, changed or removed from the budget answer after a review, and shown beside the budget's monthly average with the difference and the yearly total. It is a plan, not a balance, and it is separate from the reserve fund, which works out its own amounts for big replacements. Stored as `Property.upkeepMonthlyTargetCents`; **needs `prisma db push`**. The actions belong to `OWNERSHIP_COST_COMMAND`, for contributors and owners. A save goes through only if the target is still the one that was reviewed, and a target that can't be read is left out, not shown as unset.
+- **Seasonal care opens with the first task (PM-15, app only).** The app leads with that task, why it matters and its walkthrough. The repeated counts are gone, and what the plan is based on is under "About this answer". The website is unchanged.
+- **Fixed: "See my expenses" on the budget never showed.** 1.695 declared the button in the wrong list, so the answer check removed it. Tests now run the budget's buttons through that check.
+- **Expense changes refresh an open budget answer too.**
+- **Not built:** recording a new incident apart from a claim (on hold). Keyboard Done and Continue (PM-20) needs a phone.
+
 **Revision 1.695 — Plan and monitor, step 3 (first part): what is under way, the next dates, and spending beside the forecast (2026-12-31, server and app).**
 
 - **The Plan and monitor menu says what is under way.** The project tracker row shows how many projects are open and the next dated milestone ("2 under way · Old deck removed due Mar 4"). DIY, inspection findings and HOA rows show their own count or the next dues date. A date that has passed says so. A row with nothing to say keeps its description. `recordCounts` carries `projects`, `projectDate`, `diyProjects`, `openFindings` and `hoaDues`, each left out when it can't be read.
@@ -574,7 +582,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.695
+**Version:** 1.696
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

@@ -52,6 +52,8 @@ import { homePlantAddResult, homePlantContextVersion, MATERIAL_SPEC_UPDATE_CAPTU
 import { negotiationShieldStartContextVersion, negotiationShieldStartResult } from '../handlers/negotiationShieldStart.handler';
 import { MATERIAL_SPEC_EXPORT_CAPTURE_KEY, MATERIAL_SPEC_PHOTO_CAPTURE_KEY, MaterialSpecExportAnswerSchema, MaterialSpecPhotoAnswerSchema } from '../support/materialSpecStateCommand';
 import { materialSpecStateResult } from '../handlers/materialSpecStateCommands.handler';
+import { savingsTargetResult } from '../handlers/savingsTarget.handler';
+import { isSavingsTargetActionId, parseSavingsTarget, SAVINGS_TARGET_CAPTURE_KEY } from '../support/savingsTarget';
 import { EXPENSE_CAPTURE_KEY, isExpenseActionId, parseExpenseAnswer } from '../support/expenseCommand';
 import { expenseCommandResult } from '../handlers/expenseCommands.handler';
 import { insurancePolicyCommandResult } from '../handlers/insurancePolicyCommands.handler';
@@ -1426,6 +1428,18 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     captureId = input.idempotencyKey;
     capturedContextVersion = typeof result.contextVersion === 'string' ? result.contextVersion : input.expectedContextVersion;
     canonicalOwner = 'Expense';
+  } else if (execution.operationId === 'OWNERSHIP_COST_COMMAND' && input.captureKey === SAVINGS_TARGET_CAPTURE_KEY) {
+    // The savings target form (FRD v1.696): it only prepares the confirmation.
+    const access = await ensurePropertyAccess(userId, execution.propertyId);
+    if (access.role === HouseholdRole.VIEWER) throw Object.assign(new Error('A contributor or owner is required to change the savings target.'), { code: 'ASK_PERMISSION_REQUIRED' });
+    const storedParameters = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson) ? execution.parametersJson as Record<string, unknown> : {};
+    const launched = storedParameters.savingsTargetLaunch as { actionId?: unknown; sourceExecutionId?: unknown } | undefined;
+    if (!isSavingsTargetActionId(launched?.actionId)) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
+    if (parseSavingsTarget(input.answer) === null) throw Object.assign(new Error('Enter an amount of $1 or more a month.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    result = await savingsTargetResult(userId, execution.propertyId, { actionId: launched.actionId, sourceExecutionId: typeof launched.sourceExecutionId === 'string' ? launched.sourceExecutionId : null }, input.answer);
+    captureId = input.idempotencyKey;
+    capturedContextVersion = typeof result.contextVersion === 'string' ? result.contextVersion : input.expectedContextVersion;
+    canonicalOwner = 'Property';
   } else if (execution.operationId === 'NOTIFICATION_COMMAND' && input.captureKey === NOTIFICATION_FEEDBACK_CAPTURE_KEY) {
     // The Give feedback choice (FRD v1.480): it only prepares the confirmation for the kind chosen; nothing is written until that is confirmed.
     const storedParameters = execution.parametersJson && typeof execution.parametersJson === 'object' && !Array.isArray(execution.parametersJson) ? execution.parametersJson as Record<string, unknown> : {};

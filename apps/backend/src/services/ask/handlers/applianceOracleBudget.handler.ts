@@ -1,6 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition phase 1, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { savingsTargetBlock, savingsTargetForAnswer } from '../support/savingsTarget';
 import { recordedUpkeepThisYear, type RecordedUpkeep } from '../support/budgetRecordedSpending';
 import { sourceRef, withSources } from '../composition/sourceAuthorization';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
@@ -304,7 +305,7 @@ function recordedUpkeepBlock(recorded: RecordedUpkeep, months: BudgetForecastVie
   };
 }
 
-export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMARY_OWNER_ONLY', propertyId: string, horizonYears: number | null = null, recorded: RecordedUpkeep | null = null): AskOperationResult {
+export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMARY_OWNER_ONLY', propertyId: string, horizonYears: number | null = null, recorded: RecordedUpkeep | null = null, savingsTarget?: number | null): AskOperationResult {
   if (forecast === 'PRIMARY_OWNER_ONLY') {
     return {
       status: 'BLOCKED', reasonCode: 'BUDGET_PLANNER_PRIMARY_OWNER_ONLY',
@@ -326,6 +327,7 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
     body: `${horizonYears ? `That is ${wholeDollars(forecast.totalAnnualCost)} a year for ${horizonYears} years at today’s prices; it covers routine upkeep, not big replacements such as a roof or furnace, which your capital plan covers. ` : ''}${wholeDollars(forecast.monthlyAverage)} per month on average${busiest ? ` · Highest in ${busiest.month}: ${wholeDollars(busiest.total)}` : ''} · A yearly budget for a typical year.`,
     tone: 'DEFAULT', actions: [],
   }];
+  if (savingsTarget !== undefined) blocks.push(savingsTargetBlock(savingsTarget, forecast.monthlyAverage));
   if (forecast.yearBuiltAssumed) {
     blocks.push({
       type: 'LIMITATION', id: 'budget-forecast-assumed-age', title: 'Home age assumed',
@@ -396,7 +398,7 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
 async function maintenanceBudgetResult(propertyId: string, userId: string, message = ''): Promise<AskOperationResult> {
   try {
     // FR-AUT-1: the forecast is computed from the property's own facts, so the property is its source.
-    return withSources(maintenanceBudgetFromView(await budgetForecasterService.generateBudgetForecast(propertyId, userId, { includeRecommendations: false }), propertyId, budgetHorizonYears(message), await recordedUpkeepThisYear(propertyId, userId)), [sourceRef('Property', propertyId)]);
+    return withSources(maintenanceBudgetFromView(await budgetForecasterService.generateBudgetForecast(propertyId, userId, { includeRecommendations: false }), propertyId, budgetHorizonYears(message), await recordedUpkeepThisYear(propertyId, userId), await savingsTargetForAnswer(propertyId)), [sourceRef('Property', propertyId)]);
   } catch (error) {
     if (error instanceof Error && error.message === 'Property not found') return withSources(maintenanceBudgetFromView('PRIMARY_OWNER_ONLY', propertyId), []);
     throw error;

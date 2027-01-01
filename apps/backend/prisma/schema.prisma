@@ -4481,6 +4481,10 @@ model Property {
   hoaAssociation     HoaAssociation?
   // Set when the household said this home has no HOA, so dues are not asked for; cleared when an association is added.
   noHoaConfirmedAt   DateTime?
+
+  // What the household plans to set aside each month for upkeep. A plan, not a balance; the reserve fund plans big replacements on its own.
+  upkeepMonthlyTargetCents Int?
+
   hoaApprovalRecords HoaApprovalRecord[]
 
   // Live Project Execution Tracker

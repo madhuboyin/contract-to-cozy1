@@ -41,6 +41,23 @@ function withoutEmptyExpenses(blocks: SupportedBlock[]): SupportedBlock[] {
   return blocks.filter(b => b !== list).map(b => (b === intro ? { ...intro, actions: [...list.actions, ...intro.actions] } : b));
 }
 
+/** Seasonal care opens with the first task and its walkthrough. The counts are on the list already, and what the plan is based on waits in "About this answer". */
+function withFirstSeasonalTask(blocks: SupportedBlock[]): SupportedBlock[] {
+  const intro = blocks.find(b => b.type === 'SUMMARY' && b.id === 'seasonal-home-care-summary');
+  const list = blocks.find(b => b.type === 'GROUPED_LIST' && b.id === 'seasonal-home-care-tasks');
+  const next = blocks.find(b => b.type === 'SUMMARY' && b.id === 'seasonal-home-care-next');
+  const first = list?.type === 'GROUPED_LIST' ? list.sections.find(s => s.items.length)?.items[0] : undefined;
+  const walk = next?.type === 'SUMMARY' ? next.actions.find(a => a.id === 'seasonal-walkthrough') : undefined;
+  if (intro?.type !== 'SUMMARY' || next?.type !== 'SUMMARY' || !first || !walk) return blocks;
+  return [
+    ...blocks.map(b => (b === intro ? {
+      ...intro, title: `Start with “${first.title}”`, body: first.description ?? '', supportLine: undefined, bullets: undefined,
+      actions: [{ ...walk, label: 'Walk me through it', style: 'PRIMARY' as const }, ...intro.actions.map(a => ({ ...a, style: 'SECONDARY' as const }))],
+    } : b === next ? { ...next, actions: next.actions.filter(a => a !== walk) } : b)),
+    { type: 'BOUNDARY', id: 'seasonal-home-care-basis', title: intro.title, body: intro.body, severity: 'INFO', suggestions: [] },
+  ];
+}
+
 /** The workings behind an answer that has already given its figures: closed until they are wanted. */
 export const FOLDED = new Set(['refinance-scenario-details']);
 /** A comparison the answer says is missing costs is an illustration, so it waits behind its name. */
@@ -55,11 +72,12 @@ const COST_RECORDS: Record<string, string> = {
 export const recordsBehind = (tableId: string, rowId: string): string | undefined => (tableId === 'ownership-cost-categories' ? COST_RECORDS[rowId] : undefined);
 
 export function arrange(blocks: SupportedBlock[], asking = false): { main: SupportedBlock[]; notes: SupportedBlock[]; panel: string | null; counted: boolean } {
-  const main = withoutEmptyExpenses(withoutRepeat(blocks)).filter(b => !isNote(b));
+  const laidOut = withFirstSeasonalTask(blocks);
+  const main = withoutEmptyExpenses(withoutRepeat(laidOut)).filter(b => !isNote(b));
   if (!main.length) return { main: blocks, notes: [], panel: null, counted: false };
   const first = main[0];
   return {
-    main, notes: blocks.filter(isNote),
+    main, notes: laidOut.filter(isNote),
     panel: first.type === 'SUMMARY' && !(asking && main.length === 1) && !main.some(b => LISTS.has(b.type) && b.id !== FOCUSED_ACTION_ID) ? first.id : null,
     counted: first.type === 'SUMMARY' && main.some(b => b.type === 'PRIORITY_LIST' && !!b.filters?.length),
   };

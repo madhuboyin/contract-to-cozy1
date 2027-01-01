@@ -148,7 +148,7 @@ const DECLARED: Readonly<Record<string, Declared>> = {
   SELL_HOLD_RENT_COMMAND: impact(['SELL_HOLD_RENT_ANALYSIS'], { artifactTypes: ['SELL_HOLD_RENT_ANALYSIS'] }),
   // Money: financing, costs, reserve, savings, refinance, quotes
   FINANCING_PROFILE_COMMAND: impact(['FINANCING_OVERVIEW', 'SELL_HOLD_RENT_ANALYSIS'], { artifactTypes: ['FINANCING_SCENARIO', 'SELL_HOLD_RENT_ANALYSIS'] }),
-  OWNERSHIP_COST_COMMAND: impact(['OWNERSHIP_COSTS']),
+  OWNERSHIP_COST_COMMAND: impact(['OWNERSHIP_COSTS', 'MAINTENANCE_BUDGET_FORECAST']),
   RESERVE_FUND_COMMAND: impact(['CAPITAL_RESERVE_PLAN'], { artifactTypes: ['CAPITAL_TIMELINE_ANALYSIS'], notifications: ['reserve-fund', 'capital-timeline'] }),
   CAPITAL_TIMELINE_COMMAND: impact(['CAPITAL_RESERVE_PLAN'], { artifactTypes: ['CAPITAL_TIMELINE_ANALYSIS'], notifications: ['capital-timeline', 'reserve-fund'] }),
   SAVINGS_BENEFIT_COMMAND: impact(['SAVINGS_OPPORTUNITIES'], { notifications: ['savings-action', 'savings-match'] }),

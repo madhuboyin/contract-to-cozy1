@@ -127,3 +127,18 @@ test('closing a form or a review leaves one quiet line, with nothing to ask next
   expect(screen.queryByText('Home detail not saved')).toBeNull();
   expect(screen.queryByText('Copy or share')).toBeNull();
 });
+
+it('opens seasonal care with the first task, and keeps what it is based on in the notes', () => {
+  const act = (id: string, label: string, style: string) => ({ id, label, message: label, interactionType: 'START_WORKFLOW', style });
+  const walk = act('seasonal-walkthrough', 'Walk me through the first task', 'SECONDARY');
+  const intro = { type: 'SUMMARY', id: 'seasonal-home-care-summary', title: 'Home care for winter', body: 'Two things matter most.', supportLine: 'Start with the 2 tasks', bullets: [{ label: 'Do soon', body: '2 priority tasks' }], tone: 'DEFAULT', actions: [act('seasonal-add-tasks', 'Review winter checklist', 'PRIMARY')] } as unknown as SupportedBlock;
+  const tasks = { type: 'GROUPED_LIST', id: 'seasonal-home-care-tasks', title: 'Winter tasks', filters: [], actions: [], sections: [{ id: 'seasonal-soon', title: 'Do these soon', count: 1, items: [{ id: 'T', title: 'Test smoke detectors', description: 'They save lives.' }] }] } as unknown as SupportedBlock;
+  const next = { type: 'SUMMARY', id: 'seasonal-home-care-next', title: 'What next?', body: '', tone: 'DEFAULT', actions: [walk, act('seasonal-update-home-details', 'Update home details', 'SECONDARY')] } as unknown as SupportedBlock;
+  const { main, notes } = arrange([intro, tasks, next]);
+  expect(main[0]).toMatchObject({ title: 'Start with “Test smoke detectors”', body: 'They save lives.', bullets: undefined, supportLine: undefined,
+    actions: [{ id: 'seasonal-walkthrough', style: 'PRIMARY' }, { id: 'seasonal-add-tasks', style: 'SECONDARY' }] });
+  expect(main[2]).toMatchObject({ actions: [{ id: 'seasonal-update-home-details' }] });
+  expect(notes).toMatchObject([{ title: 'Home care for winter', body: 'Two things matter most.' }]);
+  // With no task to open with, the answer stays as it was.
+  expect(arrange([intro, next]).main).toEqual([intro, next]);
+});
