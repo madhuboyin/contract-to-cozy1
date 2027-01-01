@@ -164,10 +164,11 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
             <>
               {topic.starters.length ? <Group>{topic.starters.map(s => {
                 const why = whyNot(s);
-                return <Row key={s.id} icon={iconFor(s.label, TOPIC_ICONS[topic.id])} label={s.label} detail={why ?? undefined}
+                const fallback = /\battention\b/i.test(s.label) ? 'bell' : /\bnext season\b/i.test(s.label) ? 'calendar' : TOPIC_ICONS[topic.id];
+                return <Row key={s.id} icon={ideaIcon(s.id, s.label, fallback)} label={s.label} detail={why ?? undefined}
                   onPress={why ? undefined : s.interactionType === 'SELECT_TARGET' ? () => setPage({ at: 'pick', id: topic.id, starterId: s.id }) : asks(starterRequest(topic, s))} hint={s.interactionType === 'SELECT_TARGET' ? 'Lets you choose one' : 'Asks this'} />;
               })}</Group> : <Text style={[styles.body, { color: theme.text }]}>Nothing to suggest here right now. You can still ask anything about your home.</Text>}
-              <Group><Row icon="explore" label="More ideas" onPress={() => setPage({ at: 'all' })} /></Group>
+              {first.at === 'all' ? null : <Group><Row icon="explore" label="More ideas" onPress={() => setPage({ at: 'all' })} /></Group>}
             </>
           )
           : group ? partsOf(group).map(part => <View key={part.title ?? 'all'}>{ideas(part.prompts.map(idea => ({ idea })), part.title)}</View>) : unread}

@@ -54,13 +54,14 @@ export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[];
       <Text accessibilityRole="header" style={[styles.label, { color: theme.muted }]}>Ask next</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.bleed} contentContainerStyle={styles.cards}>
         {followUps.map(followUp => {
-          const icon = iconFor(followUp.label);
+          const label = followUp.label.replace(/\b([a-z]+)\s+\1\b/gi, '$1');
+          const icon = iconFor(label);
           const tint = iconTint(theme, icon);
           return (
             <Tap key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
               style={({ pressed }) => [styles.card, { backgroundColor: tint.bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
               <Icon name={icon} size={22} color={tint.fg} />
-              <Text style={[styles.cardText, { color: tint.fg }]}>{followUp.label}</Text>
+              <Text style={[styles.cardText, { color: tint.fg }]}>{label}</Text>
             </Tap>
           );
         })}

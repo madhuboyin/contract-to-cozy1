@@ -146,14 +146,15 @@ export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; 
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const main = actions.filter(a => a.style === 'PRIMARY');
   const rest = actions.filter(a => a.style !== 'PRIMARY');
+  const stackRest = rest.length === 1 || (rest.length === 2 && rest.some(a => a.label.length > 18));
   return (
     <View style={styles.actions}>
       {main.map(action => (
         <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} primary busy={props.busy} onAsk={props.onAsk} />
       ))}
       {rest.length ? (
-        <View style={rest.length === 1 ? styles.actions : styles.wrap}>
-          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact={rest.length > 1} raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
+        <View style={stackRest ? styles.actions : styles.wrap}>
+          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact={!stackRest} raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
         </View>
       ) : null}
     </View>
@@ -449,7 +450,7 @@ function OneItem({ item, said, ...props }: { item: GroupedListItem; said?: strin
   return <Card theme={theme}><ItemSheetBody item={item} sheet={inPlace} hideMissing={hideMissing} {...props} /></Card>;
 }
 
-function ListRow({ item, document, first, lone, near = [], shared = [], ...props }: {
+function ListRow({ item, document, first, lone, near = [], shared = [], summaryActions, ...props }: {
   item: GroupedListItem; first?: boolean; /** A list of files: a row opens its current record. */ document?: boolean;
   /** The only row of its list: its one button stays with it. */
   lone?: boolean;
@@ -457,6 +458,8 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   near?: string[];
   /** What every row here says. Left out of the row when its sheet can say it. */
   shared?: string[];
+  /** Action labels already shown on the summary above, so a lone row doesn't repeat them. */
+  summaryActions?: string[];
 } & BlockProps) {
   const theme = useTheme();
   const sheet = useSheet();
@@ -466,7 +469,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const actions = offered(item);
   const title = item.entityType === 'HOME_UPGRADE_SCENARIO' ? titleUnder(displayTitle(item.title), near[0]) : displayTitle(item.title);
   // A row is read; what can be done with it is in its sheet. The same buttons on every row would bury the list.
-  const inline = lone && actions.length === 1 && !doc;
+  const inline = lone && actions.length === 1 && !doc && !summaryActions?.includes(actions[0].label.trim().toLowerCase());
   const all = rowDetails(item, near);
   const long = Math.max(item.title.length, item.description?.length ?? 0, all.join(' · ').length) > LONG;
   const only = actions.length === 1 && !inline && !doc && goesStraight(actions[0]) ? itemActionSupport(actions[0], item, context) : null;
@@ -720,7 +723,7 @@ function RoomGrid({ stacked, lead, children }: { stacked: boolean; lead?: ReactN
   return home ? <RoomStatuses propertyId={home}>{tiles}</RoomStatuses> : tiles;
 }
 
-export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
+export function GroupedListBlock({ block, said, summaryActions, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[]; summaryActions?: string[] } & BlockProps) {
   const home = useUploadHome();
   if (block.id === FOCUSED_ACTION_ID) return <FocusedActionBlock block={block} said={said} {...props} />;
   if (isInsurerQuestions(block)) return <InsurerQuestions block={block} {...props} />;
@@ -728,7 +731,7 @@ export function GroupedListBlock({ block, said, ...props }: { block: Block<'GROU
   const only = block.id === 'inventory-results' && !block.actions.length && block.sections.length === 1 && block.sections[0].count === 1 ? block.sections[0].items[0] : undefined;
   if (only && home) return <OneItem item={only} said={said} {...props} />;
   if (block.presentation?.pattern === 'BUDGET_BREAKDOWN') return <BudgetBlock block={block} {...props} />;
-  return <GenericGroupedList block={block} said={said} {...props} />;
+  return <GenericGroupedList block={block} said={said} summaryActions={summaryActions} {...props} />;
 }
 
 /** What to do about one home action, why, and what is known, in one card: its server list repeats the action's name in every section. */
@@ -831,7 +834,7 @@ const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g
 /** "carrier_59mn7.pdf" is found as typed and as words. */
 const fileText = (name: string) => `${name} ${name.replace(/[_.-]+/g, ' ')}`;
 
-function GenericGroupedList({ block, said, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[] } & BlockProps) {
+function GenericGroupedList({ block, said, summaryActions, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[]; summaryActions?: string[] } & BlockProps) {
   const [strip, show] = useActiveInView();
   const groupStrip = useChosenInView();
   const theme = useTheme();
@@ -848,7 +851,8 @@ function GenericGroupedList({ block, said, ...props }: { block: Block<'GROUPED_L
   // The tiles show they can be pressed, and the answer above has just said so.
   const rawAbout = rooms ? block.description?.replace(/^Select a room[^.]*\.\s*/, '') : block.description;
   const dupChoose = !!rawAbout && /^choose one\b/i.test(rawAbout.trim()) && !!said?.some(s => /\bchoose one\b/i.test(s));
-  const about = rawAbout && !dupChoose ? brandCopy(rawAbout) : null;
+  const rawDateFilter = !!rawAbout && /^Date filter:.*in [A-Z][a-z]+\/[A-Za-z_ ]+\.?$/i.test(rawAbout.trim());
+  const about = rawAbout && !dupChoose && !rawDateFilter ? brandCopy(rawAbout) : null;
   const { narrow, order } = splitChips(block.filters ?? []);
   const { strip: chips, menus } = splitGroups(narrow);
   const off = !!props.busy || props.pendingUnsupported;
@@ -976,7 +980,7 @@ function GenericGroupedList({ block, said, ...props }: { block: Block<'GROUPED_L
             ) : items.length ? (
               <View style={[styles.rows, { backgroundColor: theme.surface }, lift(theme)]}>
                 {items.map((item, i) => (
-                  <ListRow key={item.id} item={item} first={i === 0} lone={rows.length === 1 && block.sections.length === 1} near={[section.title, block.title]} shared={shared} {...props}
+                  <ListRow key={item.id} item={item} first={i === 0} lone={rows.length === 1 && block.sections.length === 1} near={[section.title, block.title]} shared={shared} summaryActions={summaryActions} {...props}
                     document={documents} />
                 ))}
               </View>
@@ -994,7 +998,7 @@ function GenericGroupedList({ block, said, ...props }: { block: Block<'GROUPED_L
           </View>
         );
       })}
-      {clear ? <View style={styles.inset}><Btn theme={theme} label="Clear filters" disabled={off} onPress={() => refine(clear.message)} /></View> : null}
+      {clear ? <Btn theme={theme} wide label="Clear filters" disabled={off} onPress={() => refine(clear.message)} /> : null}
       <Actions actions={block.actions} {...props} />
       </View>
     </View>
@@ -1329,12 +1333,12 @@ export function UpdateNotice({ blockTypes, pendingKinds }: { blockTypes: string[
   );
 }
 
-export function BlockView({ block, panel, counted, later, said, retryable, ...props }: { block: SupportedBlock; onRetry?: () => void; /** The question can be asked again (`correctionCapabilities.retryResponse`). */ retryable?: boolean; panel?: boolean; counted?: boolean; later?: boolean; said?: string[] } & BlockProps) {
+export function BlockView({ block, panel, counted, later, said, summaryActions, retryable, ...props }: { block: SupportedBlock; onRetry?: () => void; /** The question can be asked again (`correctionCapabilities.retryResponse`). */ retryable?: boolean; panel?: boolean; counted?: boolean; later?: boolean; said?: string[]; summaryActions?: string[] } & BlockProps) {
   switch (block.type) {
     // A saved answer this version can't draw. Whether asking again would replace it is the server's to say.
     case 'SUMMARY': return block.id === 'ask-schema-fallback' && retryable ? <RetryCard {...props} />
       : <SummaryBlock block={block} panel={panel} counted={counted} later={later} {...props} />;
-    case 'GROUPED_LIST': return <GroupedListBlock block={block} said={said} {...props} />;
+    case 'GROUPED_LIST': return <GroupedListBlock block={block} said={said} summaryActions={summaryActions} {...props} />;
     case 'EVIDENCE': return <EvidenceBlock block={block} {...props} />;
     case 'EMPTY_STATE': return <EmptyStateBlock block={block} {...props} />;
     case 'ERROR_STATE': return <ErrorStateBlock block={block} {...props} />;

@@ -186,13 +186,16 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const groups = groupChanges(main.filter(b => !announces(b)));
             const summary = main.find(b => b.type === 'SUMMARY');
             const said = summary?.type === 'SUMMARY' ? [summary.title, summary.body] : undefined;
+            const summaryActions = summary?.type === 'SUMMARY' ? (summary.actions ?? []).map(a => a.label.trim().toLowerCase()) : undefined;
             const arrived = live.current.has(turn.id);
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
-            const emptyOnly = groups.length === 1 && groups[0].kind === 'block' && (
-              groups[0].block.type === 'EMPTY_STATE'
-              || (groups[0].block.type === 'BOUNDARY' && /911|immediate danger/i.test(`${groups[0].block.title} ${groups[0].block.body}`))
-              || (groups[0].block.type === 'SUMMARY' && /^no [a-z\s]+(?:yet|in progress|for this home)\.?$/i.test((groups[0].block.headline?.trim() || groups[0].block.title).trim()))
-            );
+            const isEmptySummary = (b: (typeof main)[number]) => b.type === 'SUMMARY' && /^no [a-z\s]+(?:yet|in progress|for this home|match these filters)\.?$/i.test((b.headline?.trim() || b.title).trim());
+            const emptyOnly = groups.length > 0 && groups.every(g => g.kind === 'block' && (
+              g.block.type === 'EMPTY_STATE'
+              || (g.block.type === 'BOUNDARY' && /911|immediate danger/i.test(`${g.block.title} ${g.block.body}`))
+              || isEmptySummary(g.block)
+              || (g.block.type === 'GROUPED_LIST' && g.block.sections.every(s => !s.items.length))
+            ));
             const text = emptyOnly ? null : shareText(answer);
             // The review that follows a form is its last step.
             const step = answer.captures.map(stepOf).find(Boolean);
@@ -207,7 +210,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 {groups.map((group, i) => (
                   <Reveal key={group.kind === 'changes' ? group.id : group.block.id} live={arrived} order={i}>
                     {group.kind === 'changes' ? <ChangeSummaryList blocks={group.blocks} introduced={!!said} {...shared} />
-                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} {...shared} retryable={answer.raw.correctionCapabilities?.retryResponse === true} onRetry={() => onRetry(turn.question)} />}
+                      : <BlockView block={group.block} panel={group.block.id === panel} counted={counted} later={i > 0} said={said} summaryActions={summaryActions} {...shared} retryable={answer.raw.correctionCapabilities?.retryResponse === true} onRetry={() => onRetry(turn.question)} />}
                   </Reveal>
                 ))}
                 {activeHome && answer.property?.id === activeHome && answer.blocks.some(b => b.id === 'image-observations') ? (
