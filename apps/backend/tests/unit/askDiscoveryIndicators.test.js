@@ -57,13 +57,15 @@ test('Home care is zero, not omitted, when nothing needs attention', () => {
 
 const stubSources = ({ diyCount = 2, snapshot, suppressed = new Set() } = {}) => {
   const original = {
-    suppressed: feedback.getSuppressedHomeActionIds, context: propertyContext.getPropertyContext, count: prisma.diyProject.count,
+    suppressed: feedback.getSuppressedHomeActionIds, context: propertyContext.getPropertyContext, count: prisma.diyProject.count, own: prisma.projectRecord.count,
   };
   const calls = { context: [], diy: [] };
   feedback.getSuppressedHomeActionIds = async () => suppressed;
   propertyContext.getPropertyContext = async (...args) => { calls.context.push(args); if (snapshot instanceof Error) throw snapshot; return snapshot; };
+  // One tracked project the household is doing itself, which the DIY list holds too.
+  prisma.projectRecord.count = async (args) => { assert.equal(args.where.fulfillmentMode, 'DIY'); return 1; };
   prisma.diyProject.count = async (args) => { calls.diy.push(args); if (diyCount instanceof Error) throw diyCount; return diyCount; };
-  return { calls, restore: () => { feedback.getSuppressedHomeActionIds = original.suppressed; propertyContext.getPropertyContext = original.context; prisma.diyProject.count = original.count; } };
+  return { calls, restore: () => { feedback.getSuppressedHomeActionIds = original.suppressed; propertyContext.getPropertyContext = original.context; prisma.diyProject.count = original.count; prisma.projectRecord.count = original.own; } };
 };
 const snapshot = { propertyId: 'p1', contextVersion: 'ctx-1', scopes: ['CORE'], facts: {} };
 const feed = (actions) => Promise.resolve({ actions, generatedAt: '2026-10-10T00:00:00.000Z' });
@@ -73,7 +75,7 @@ test('each topic reads its owning domain: attention feed, open DIY projects, Pro
   try {
     const result = await indicators.loadAskDiscoveryIndicators({ userId: 'u1', propertyId: 'p1', feed: feed([action('a', 'NOW'), action('b', 'PLAN')]) });
     assert.deepEqual(result.HOME_CARE, { label: 'now or soon', value: 1, sourceVersion: 'home-actions-attention-v1@2026-10-10T00:00:00.000Z', freshness: 'CURRENT' });
-    assert.deepEqual(result.DIY_PROJECTS, { label: 'active', value: 3, sourceVersion: 'diy-open-projects-v1', freshness: 'CURRENT' });
+    assert.deepEqual(result.DIY_PROJECTS, { label: 'active', value: 4, sourceVersion: 'diy-open-projects-v2', freshness: 'CURRENT' });
     assert.deepEqual(result.HOME_RECORD, { label: 'complete', value: `${getContextCompleteness(snapshot).completenessPercent}%`, sourceVersion: 'ctx-1', freshness: 'CURRENT' });
     assert.deepEqual(stub.calls.context[0].slice(0, 3), ['p1', { userId: 'u1' }, { scopes: PROPERTY_RECORD_CONTEXT_SCOPES }]);
   } finally { stub.restore(); }

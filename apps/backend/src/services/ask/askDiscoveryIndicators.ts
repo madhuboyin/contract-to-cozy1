@@ -2,7 +2,8 @@
 // topic, read from the service that owns the meaning. None of them substitutes an adjacent metric:
 //   HOME_CARE    "N now or soon"     the actions the Home Actions list counts under Now and Soon, minus the ones set aside or done, so opening
 //                                    the topic never shows a different number. Not a raw maintenance-task count.
-//   DIY_PROJECTS "N active"          DIY projects in PLANNING or IN_PROGRESS. Contractor Project Tracker projects and closed DIY projects are out.
+//   DIY_PROJECTS "N active"          guided DIY projects under way plus the tracked ones the household does itself, as the DIY list holds them. Contractor projects and
+//                                    closed ones are out.
 //   HOME_RECORD  "N% complete"       Property Context completeness (getContextCompleteness), the meaning PROPERTY_SUMMARY exposes. Not the
 //                                    Suggested Next Actions actionable-profile completeness.
 // A value that cannot be computed now (an error, no access) is omitted: the indicator is null and the topic and its starters are unaffected.
@@ -12,7 +13,7 @@ import { prisma } from '../../lib/prisma';
 import { getContextCompleteness } from '../../modules/propertyContext/application/getContextCompleteness';
 import { getPropertyContext } from '../../modules/propertyContext/application/getPropertyContext';
 import type { AskDiscoveryTopic, AskDiscoveryTopicId, ConciergeHomeView } from '../../productFramework/conciergeHome.contract';
-import { diyService } from '../diy.service';
+import { countActiveDiyProjects } from './support/activeDiyProjects';
 import { derivePriorityListItemState } from '../decisionPlatform/priorityListPolicy';
 import { getSuppressedHomeActionIds } from '../decisionPlatform/homeActionUsefulnessFeedback.service';
 import type { RankedHomeAction } from '../homeActions.service';
@@ -24,7 +25,7 @@ export type AskDiscoveryIndicator = NonNullable<AskDiscoveryTopic['indicator']>;
 export type AskDiscoveryIndicators = Record<AskDiscoveryTopicId, AskDiscoveryIndicator | null>;
 
 export const HOME_CARE_INDICATOR_SOURCE = 'home-actions-attention-v1';
-export const DIY_INDICATOR_SOURCE = 'diy-open-projects-v1';
+export const DIY_INDICATOR_SOURCE = 'diy-open-projects-v2';
 
 /** The home's actions by when to handle them, exactly as the Home Actions list counts them. Home, Explore and the list all state these. */
 export function countActionsByTiming(actions: RankedHomeAction[], suppressedHomeActionIds: ReadonlySet<string> = new Set()): { now: number; soon: number } {
@@ -66,7 +67,7 @@ export async function loadAskDiscoveryIndicators(
       return { label: 'now or soon', value: countAttentionActions(feed.actions, suppressed), sourceVersion: `${HOME_CARE_INDICATOR_SOURCE}@${feed.generatedAt}`, freshness: 'CURRENT' as const };
     }),
     omit('DIY_PROJECTS', async () => ({
-      label: 'active', value: await diyService.countActiveProjects(propertyId), sourceVersion: DIY_INDICATOR_SOURCE, freshness: 'CURRENT' as const,
+      label: 'active', value: await countActiveDiyProjects(propertyId), sourceVersion: DIY_INDICATOR_SOURCE, freshness: 'CURRENT' as const,
     })),
     omit('HOME_RECORD', async () => {
       const snapshot = await getPropertyContext(propertyId, { userId }, { scopes: PROPERTY_RECORD_CONTEXT_SCOPES });
@@ -98,7 +99,7 @@ async function loadPlanCounts(propertyId: string): Promise<Pick<HomeRecordCounts
       where: { project: { ...project, status: { in: ['PLANNING', 'IN_PROGRESS', 'DISPUTED'] } }, status: { not: 'COMPLETE' }, scheduledDate: { not: null } },
       orderBy: { scheduledDate: 'asc' }, select: { name: true, scheduledDate: true },
     })),
-    read(() => diyService.countActiveProjects(propertyId)),
+    read(() => countActiveDiyProjects(propertyId)),
     read(() => prisma.inspectionFinding.count({ where: { propertyId, status: { in: ['OPEN', 'ACCEPTED_AS_IS'] }, report: { status: 'CONFIRMED' } } })),
     read(() => prisma.hoaAssociation.findUnique({ where: { propertyId }, select: { nextDueDate: true } })),
   ]);

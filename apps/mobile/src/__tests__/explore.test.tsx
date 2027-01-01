@@ -149,13 +149,13 @@ test('a status is shown only when it is current and says something', () => {
 test('help in an emergency comes first: a call that opens the dialer, and the question for afterwards', async () => {
   const dial = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
   mockHome.mockResolvedValue({ ...home, capabilityGroups: [...groups, { id: 'URGENT', label: 'Urgent', description: '', capabilityIds: ['z'], prompts: [
-    { id: 'emergency', categoryId: 'URGENT', categoryLabel: 'Urgent', question: 'Follow up on a home emergency', label: 'Emergency Help', operationId: 'INCIDENT_CONTINUATION' }] }] });
+    { id: 'tool-emergency', categoryId: 'URGENT', categoryLabel: 'Urgent', question: 'Follow up on a home emergency', label: 'Emergency Help', operationId: 'INCIDENT_CONTINUATION' }] }] });
   const { onAsk } = await open();
-  await screen.findByRole('button', { name: /^Emergency Help/ });
+  await screen.findByRole('button', { name: /^Emergency follow-up.*once everyone is safe/ });
   await press(/^Call 911/);
   expect(dial).toHaveBeenCalledWith('tel:911');
   expect(onAsk).not.toHaveBeenCalled();
-  await press(/^Emergency Help/);
+  await press(/^Emergency follow-up.*once everyone is safe/);
   expect(onAsk.mock.calls[0][0]).toMatchObject({ message: 'Follow up on a home emergency', launchContext: { operationId: 'INCIDENT_CONTINUATION' } });
   dial.mockRestore();
 });

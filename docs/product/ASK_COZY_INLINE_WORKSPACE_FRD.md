@@ -1,5 +1,12 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.697 — Plan and monitor: counts that match their screens, and clearer emergency follow-up (2027-01-01):** Four follow-up findings. No schema change.
+
+- **DIY counts match the DIY list.** The Explore row and the DIY topic count guided projects plus the tracked ones the household does itself, from the same place the list reads (`activeDiyProjects.ts`). In the app, "Track my contractor projects" is now "Track my home projects", since the tracker and its count hold both kinds; a DIY project is counted in both rows.
+- **No hidden limit of 20.** The DIY list shows up to 100 guided and 100 of the household's own projects, and always states the true total. Past that it says how many are shown, and "See all my projects" opens the tracker, which has no limit.
+- **"Record damage or a loss" says it starts a draft claim** before it is tapped, not only on the form. Recording an incident apart from a claim stays deferred: incidents come from automatic alerts today.
+- **"Emergency follow-up" in the app**, with "What to do once everyone is safe", on Explore and inside Plan and monitor. The website keeps its own name.
+
 **Revision 1.696 — Plan and monitor: a savings target, and seasonal care that opens with a task (2027-01-01):** Two items left from the review, and one fix.
 
 - **A monthly savings target for upkeep.** One amount per home, set, changed or removed from the budget answer after a review, and shown beside the budget's monthly average with the difference and the yearly total. It is a plan, not a balance, and it is separate from the reserve fund, which works out its own amounts for big replacements. Stored as `Property.upkeepMonthlyTargetCents`; **needs `prisma db push`**. The actions belong to `OWNERSHIP_COST_COMMAND`, for contributors and owners. A save goes through only if the target is still the one that was reviewed, and a target that can't be read is left out, not shown as unset.
@@ -582,7 +589,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.696
+**Version:** 1.697
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

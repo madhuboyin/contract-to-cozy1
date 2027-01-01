@@ -52,7 +52,7 @@ test('emergency follow-up with nothing recorded still shows its way to record th
   for (const question of ['Follow up on a home emergency', 'The emergency is over; help me document the incident']) relevant('INCIDENT_CONTINUATION', question, result);
   const empty = result.blocks.find((block) => block.type === 'EMPTY_STATE');
   assert.equal(empty.title, 'Record what happened');
-  assert.match(empty.body, /nothing is sent to your insurer/);
+  assert.match(empty.body, /starts a draft claim for your own records; nothing is sent to your insurer/);
   assert.deepEqual(empty.actions.map((action) => [action.label, action.operationId]), [['Record damage or a loss', 'CLAIM_FILE']]);
   role = 'VIEWER';
   assert.deepEqual(actionsOf(await ask()), []);

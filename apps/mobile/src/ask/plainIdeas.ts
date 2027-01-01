@@ -31,7 +31,8 @@ const NAMES: Record<string, string> = {
   'tool-plant-advisor': 'Care for my plants',
   'tool-negotiation-shield': 'Negotiate a quote or premium',
   'tool-home-digital-twin': 'Compare home upgrades',
-  'tool-project-tracker': 'Track my contractor projects',
+  'tool-emergency': 'Emergency follow-up',
+  'tool-project-tracker': 'Track my home projects',
   'tool-service-price-radar': 'Check a contractor’s quote',
   'tool-home-timeline': 'My home’s history',
   'tool-property-brief': 'Home reports I can share',
@@ -158,6 +159,7 @@ const SAYS: Record<string, string> = {
   'tool-do-nothing-simulator': 'The cost of waiting', 'tool-break-even': 'What it costs against what it gains', 'tool-sell-hold-rent': 'All three, side by side',
   'maintain-diy': 'Active and planned DIY work', 'maintain-diy-start': 'Reviewed low-risk home projects', 'tool-project-tracker': 'Milestones, payments and change orders',
   'tool-inspection-hub': 'Findings from your inspection reports', 'tool-hoa-compliance': 'Association, dues and approval notices', 'tool-budget': 'Monthly set-aside and 12-month forecast',
+  'tool-emergency': 'What to do once everyone is safe',
 };
 export const saysOf = (id: string): string | undefined => SAYS[id];
 

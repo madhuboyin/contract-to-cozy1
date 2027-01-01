@@ -147,7 +147,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
             <>
               <Group title="In an emergency">
                 <Row icon="phone" label="Call 911" detail="If anyone may be in danger" onPress={call911} danger hint={CALL_911_HINT} />
-                {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail="What to do once everyone is safe" onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
+                {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail={saysOf(emergency.id)} onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
               </Group>
               <Group title={RECORD_TITLE}>{recordGroup(groups).prompts.map(idea => <Row key={idea.id} icon={/^add/.test(idea.id) ? 'plus' : idea.id === 'understand-rooms' ? 'home' : 'box'} label={idea.label ?? idea.question} detail={countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group>
               <Group>{SHORTCUTS.map(s => <Row key={s.message} icon={s.icon} label={s.label} onPress={asks({ message: s.message })} hint="Asks this" />)}</Group>

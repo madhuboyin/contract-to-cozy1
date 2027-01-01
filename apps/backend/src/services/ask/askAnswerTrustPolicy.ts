@@ -190,7 +190,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   HOME_HABITS: new Set(['generate-home-habits', 'habit-adopt', 'habit-complete', 'habit-snooze', 'habit-skip', 'habit-dismiss', 'habits-back-to-list', 'habits-review-first', 'habits-show-maintenance', 'home-habit-coach-settings']),
   HOME_HABIT_UPDATE: new Set(['habits-back-to-list']),
   PLANT_CARE_OUTLOOK: new Set(['find-plants-for-room', 'add-home-plant']),
-  DIY_PROJECTS: new Set(['project-tracker-create-diy', 'project-tracker-review', 'diy-template-browse', 'diy-seasonal-home-care', 'diy-skill-profile', 'diy-project-note']),
+  DIY_PROJECTS: new Set(['diy-see-all-projects', 'project-tracker-create-diy', 'project-tracker-review', 'diy-template-browse', 'diy-seasonal-home-care', 'diy-skill-profile', 'diy-project-note']),
   DIY_PROJECT_GUIDE: new Set(['diy-step-complete', 'diy-step-skip', 'diy-step-previous', 'diy-step-back', 'diy-step-reopen', 'diy-review-last-step', 'diy-project-finish', 'diy-project-more', 'diy-project-stop', 'diy-project-handoff', 'diy-record-again', 'diy-task-record-again']),
   DIY_TEMPLATE_BROWSE: new Set(['project-tracker-create-diy', 'diy-template-start', 'diy-template-browse', 'diy-seasonal-home-care', ...DIY_FILTER_ACTION_IDS]),
   DIY_PROJECT_START: new Set(['diy-start-guide']),

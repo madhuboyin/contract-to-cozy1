@@ -18,8 +18,11 @@ const { getSkillForOperation } = require('../../src/services/skills/skillRegistr
 const { ASK_OPERATION_CAPABILITY } = require('../../src/services/intelligence/capabilitySkillGuidanceBridge.registry.ts');
 const { diyService } = require('../../src/services/diy.service.ts');
 
+const { countActiveDiyProjects } = require('../../src/services/ask/support/activeDiyProjects.ts');
+const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
 const originals = { prisma: prismaModule.prisma, list: diyService.listProjects, count: diyService.countActiveProjects };
 let calls;
+let own;
 
 const project = (id, overrides = {}) => ({
   id, title: `Project ${id}`, category: 'PAINTING', status: 'IN_PROGRESS', decisionVerdict: null,
@@ -37,11 +40,12 @@ const view = (overrides = {}) => ({
 
 function install() {
   calls = [];
+  own = { rows: [], queries: [] };
   prismaModule.prisma = new Proxy({}, {
     get(_target, model) {
       if (model === 'then') return undefined;
       // The household's own tracked projects, listed with the guided ones.
-      if (model === 'projectRecord') return { findMany: async () => [] };
+      if (model === 'projectRecord') return { findMany: async (args) => { own.queries.push(args); return own.rows.slice(0, args.take); }, count: async (args) => { own.queries.push(args); return own.rows.length; } };
       throw new Error(`Unexpected prisma.${String(model)} access`);
     },
   });
@@ -61,7 +65,7 @@ test.afterEach(restore);
 test('the operation reads the page\'s active-project list (planning and in progress) behind the page\'s viewer floor', async () => {
   const envelope = { userId: 'u1', propertyId: 'p1', message: 'Show my DIY projects' };
   const viewer = await capabilityInvoke('DIY_PROJECTS', envelope, { propertyAccess: { role: 'VIEWER', userId: 'u1', propertyId: 'p1' } });
-  assert.deepEqual(calls, [['p1', { status: ['PLANNING', 'IN_PROGRESS'] }]]);
+  assert.deepEqual(calls, [['p1', { status: ['PLANNING', 'IN_PROGRESS'], limit: 100 }]]);
   assert.equal(viewer.reasonCode, 'DIY_PROJECTS_READY');
 });
 
@@ -77,7 +81,7 @@ test('the real list query is the page\'s: this property, those statuses, newest 
 
 test('projects are summarized and listed with the page\'s labels, step progress and project links', () => {
   const result = diyProjectsFromView(view(), 'p1', false, 8);
-  assert.equal(result.blocks[0].title, '3 active DIY projects');
+  assert.equal(result.blocks[0].title, '8 active DIY projects', 'the whole total, not how many were sent');
   assert.equal(result.blocks[0].body, '1 in progress, 2 in planning. 1 was assessed as better hired out.');
   assert.equal(result.blocks[0].tone, 'CAUTION');
   const list = result.blocks.find((block) => block.id === 'diy-projects');
@@ -96,7 +100,8 @@ test('projects are summarized and listed with the page\'s labels, step progress 
 test('a second page is disclosed; no active projects is not an all-clear', () => {
   const more = diyProjectsFromView(view({ nextCursor: 'fan' }), 'p1');
   assert.equal(more.blocks[0].title, '3+ active DIY projects');
-  assert.equal(more.blocks.find((block) => block.id === 'diy-limit').body, 'You have more active DIY projects than this. Ask about one of them by name to see more.');
+  assert.equal(more.blocks.find((block) => block.id === 'diy-limit').title, 'Showing 3 active projects, newest first');
+  assert.equal(diyProjectsFromView(view({ nextCursor: 'fan' }), 'p1', false, 140).blocks.find((block) => block.id === 'diy-limit').title, 'Showing 3 of 140 active projects, newest first');
   const none = diyProjectsFromView({ items: [] }, 'p1');
   assert.equal(none.reasonCode, 'DIY_NO_ACTIVE_PROJECTS');
   assert.equal(none.blocks[0].title, 'No DIY projects in progress');
@@ -136,4 +141,27 @@ test('with no reviewed project that fits the home, the answer offers a project o
   assert.equal(isAskActionApplicable({ action: none.blocks[0].actions[1], operationId: 'DIY_PROJECTS', propertyId: 'p1', householdRole: 'VIEWER', authoritativeSourceAvailable: true }), true);
   const some = diyProjectsFromView({ items: [project('hall')], nextCursor: null }, 'p1', true, 1, false);
   assert.ok(!JSON.stringify(some.blocks).includes('diy-template-browse'));
+});
+
+test('more than twenty projects of one’s own are all listed and counted, and past one list’s limit the tracker is offered', async () => {
+  const ask = () => capabilityInvoke('DIY_PROJECTS', { userId: 'u1', propertyId: 'p1', message: 'Show my DIY projects' }, { propertyAccess: { role: 'OWNER', userId: 'u1', propertyId: 'p1' } });
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ id: `own-${i}`, name: `Shed ${i}`, status: 'PLANNING' }));
+  own.rows = rows(25);
+  const all = await ask();
+  assert.equal(all.blocks[0].title, '28 active DIY projects');
+  assert.equal(all.blocks.find((b) => b.id === 'diy-projects').sections.find((s) => s.id === 'diy-own').items.length, 25);
+  assert.ok(!all.blocks.some((b) => b.id === 'diy-limit'));
+  own.rows = rows(120);
+  const many = await ask();
+  many.blocks.forEach((block) => AskPresentationBlockSchema.parse(block));
+  assert.equal(many.blocks[0].title, '123 active DIY projects');
+  assert.match(many.blocks[0].body, /120 of your own/);
+  assert.equal(many.blocks.find((b) => b.id === 'diy-limit').title, 'Showing 103 of 123 active projects, newest first');
+  const list = many.blocks.find((b) => b.id === 'diy-projects');
+  assert.equal(list.sections.find((s) => s.id === 'diy-own').count, 120);
+  const seeAll = list.actions.find((a) => a.id === 'diy-see-all-projects');
+  assert.equal(seeAll.operationId, 'PROJECT_TRACKER_PROJECTS');
+  assert.equal(isAskActionApplicable({ action: seeAll, operationId: 'DIY_PROJECTS', propertyId: 'p1', householdRole: 'OWNER', authoritativeSourceAvailable: true }), true);
+  assert.equal(await countActiveDiyProjects('p1'), 123, 'the menu says the number the list does');
+  for (const query of own.queries) assert.deepEqual(query.where, { propertyId: 'p1', fulfillmentMode: 'DIY', status: { notIn: ['COMPLETED', 'CANCELLED'] } });
 });

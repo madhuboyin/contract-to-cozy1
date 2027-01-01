@@ -485,7 +485,7 @@ async function incidentClaimStatusResult(
         body: hasDrafts
           ? `${draftNoteCount} draft claim record${draftNoteCount === 1 ? ' is' : 's are'} on file and not counted as open.`
           : emergencyFollowUp && canStartClaim
-            ? 'Nothing is recorded for this home yet. If there was damage or a loss, keep the date, what happened and the costs in one place. This is your own record; nothing is sent to your insurer.'
+            ? 'Nothing is recorded for this home yet. If there was damage or a loss, keep the date, what happened and the costs in one place. This starts a draft claim for your own records; nothing is sent to your insurer.'
             : 'This reflects what has been logged in the home record; it is not confirmation that nothing has ever happened at this property.',
         actions: canStartClaim ? [{ ...CLAIM_FILE_START_ACTION, ...(emergencyFollowUp ? { label: 'Record damage or a loss' } : {}), style: 'PRIMARY' as const }] : [],
       }, claimsAllowed ? CLAIM_STATUS_BOUNDARY : INCIDENT_ONLY_BOUNDARY],
