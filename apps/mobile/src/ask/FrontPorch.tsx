@@ -143,7 +143,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
         onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), week.refetch()]).finally(() => setPulled(false)); }} />}>
       <HomeScene height={scene + 60} state={state} small={size === 'small'} />
-      <View style={[styles.hello, { paddingTop: insets.top + 4, minHeight: scene }]}>
+      <View style={[styles.hello, styles.column, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
         <Text style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeName + '. Change home'} onPress={onHome} style={styles.home}>
@@ -152,6 +152,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
         </Pressable>
         </View>
       </View>
+      <View style={styles.column}>
       <View style={styles.cards}>
       {goingFirst ? carryOn : null}
       {settingUp ? (
@@ -246,6 +247,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />
         </Pressable>
       ) : null}
+      </View>
     </ScrollView>
     <ExploreScreen start={explore} propertyId={propertyId} onAsk={onPrompt} onClose={() => setExplore(null)} />
     </View>
@@ -253,6 +255,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
 }
 
 const styles = StyleSheet.create({
+  column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
   hello: { paddingHorizontal: 22 },
   greeting: { fontSize: 17, lineHeight: 23 },
   home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH },

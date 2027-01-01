@@ -19,10 +19,10 @@ export function Screen({ children, scroll = true, onBack, title, scene }: { chil
   // A scrolling page runs to the bottom edge of the phone, under the home bar, instead of stopping in a hard line above it.
   const body = scroll ? (
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-      {scene ? <View style={[styles.scene, compactScene && styles.sceneCompact]}><HomeScene height={compactScene ? 200 : 320} /></View> : null}
-      {children}
+      {scene ? <View style={[styles.scene, compactScene && styles.sceneCompact]}><HomeScene height={compactScene ? 200 : 274} /></View> : null}
+      <View style={styles.content}>{children}</View>
     </ScrollView>
-  ) : <View style={styles.fill}>{children}</View>;
+  ) : <View style={[styles.fill, styles.content]}>{children}</View>;
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={[...(scene ? [] : ['top'] as const), ...(scroll ? [] : ['bottom'] as const), 'left', 'right']}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -179,6 +179,7 @@ const styles = StyleSheet.create({
   sceneCompact: { height: 200, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   fill: { flex: 1 },
   scroll: { padding: 20, gap: 14, flexGrow: 1 },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 14 },
   title: { ...HEADING, fontSize: 28, lineHeight: 36 },
   body: { fontSize: 16, lineHeight: 22 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 16, padding: 14 },

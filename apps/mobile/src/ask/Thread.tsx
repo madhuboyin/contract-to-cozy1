@@ -244,7 +244,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, gap: 24 },
-  turn: { gap: 16 },
+  turn: { gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' },
   question: { alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 22, borderBottomRightRadius: 7, paddingHorizontal: 16, paddingVertical: 11 },
   body: { fontSize: 16, lineHeight: 22 },
   stopped: { fontSize: 15, lineHeight: 21, paddingHorizontal: 4 },

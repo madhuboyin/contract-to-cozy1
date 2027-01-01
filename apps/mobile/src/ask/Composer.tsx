@@ -175,7 +175,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 14, gap: 8 },
+  wrap: { paddingHorizontal: 14, gap: 8, width: '100%', maxWidth: 720, alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, borderRadius: 30, padding: 7 },
   icon: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minHeight: TOUCH, maxHeight: 140, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 11, fontSize: 16 },
