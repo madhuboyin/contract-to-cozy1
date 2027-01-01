@@ -87,7 +87,7 @@ async function inspectionFindingsResult(userId: string, propertyId: string, mess
   const findings = rawFindings.map((finding) => reduceFindingRow(finding, isOwner));
   const findingActions = inspectionFindingItemActions(access.role);
   // Contributors and owners can add a report (the upload endpoint needs CONTRIBUTOR); viewers get no upload action.
-  const uploadActions = access.role === HouseholdRole.VIEWER ? [] : [{ id: 'inspection-report-upload', label: 'Upload inspection report', interactionType: 'OPEN_FILE_INTAKE' as const, style: 'PRIMARY' as const }];
+  const uploadActions = access.role === HouseholdRole.VIEWER ? [] : [{ id: 'inspection-report-upload', label: 'Upload inspection report', interactionType: 'OPEN_FILE_INTAKE' as const, intakeKind: 'INSPECTION_REPORT' as const, style: 'PRIMARY' as const }];
   if (findings.length === 0) {
     const [reports, unfilteredOpen] = await Promise.all([
       prisma.inspectionReport.findMany({ where: { propertyId, status: { not: 'ARCHIVED' } }, select: { status: true } }),

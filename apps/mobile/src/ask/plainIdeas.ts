@@ -161,6 +161,10 @@ const SAYS: Record<string, string> = {
 };
 export const saysOf = (id: string): string | undefined => SAYS[id];
 
+/** "Mar 4", with its year when that isn't this one. */
+const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(day.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }) });
+const soonest = (next: { title: string; date: string; overdue: boolean }) => `${next.title} ${next.overdue ? 'was due' : 'due'} ${shortDay(next.date)}`;
+
 /** How many the home's own list holds. Nothing is said when it isn't known. */
 export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): string | undefined {
   if (!counts) return undefined;
@@ -181,6 +185,10 @@ export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): 
   if (id === 'save-costs' && counts.costsMissing) return `${counts.costsMissing} ${counts.costsMissing === 1 ? 'cost' : 'costs'} missing`;
   if (id === 'save-expenses' && counts.expenses !== undefined) return counts.expenses ? `${counts.expenses} recorded` : 'None recorded yet';
   if (id === 'tool-property-tax' && counts.taxAssessment === 'NOT_MATCHED') return 'Assessment not matched yet';
+  if (id === 'tool-project-tracker' && counts.projects) return [`${counts.projects} under way`, counts.projectDate && soonest(counts.projectDate)].filter(Boolean).join(' · ');
+  if (id === 'maintain-diy' && counts.diyProjects) return `${counts.diyProjects} under way`;
+  if (id === 'tool-inspection-hub' && counts.openFindings) return said(counts.openFindings, 'open finding', 'open findings');
+  if (id === 'tool-hoa-compliance' && counts.hoaDues) return counts.hoaDues.overdue ? `Dues date passed ${shortDay(counts.hoaDues.date)}` : `Dues due ${shortDay(counts.hoaDues.date)}`;
   if (id === 'understand-material-specs') return said(counts.materials, 'recorded', 'recorded');
   return undefined;
 }

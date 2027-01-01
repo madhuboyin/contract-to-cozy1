@@ -31,6 +31,7 @@ function MonthColumns({ months }: { months: Months }) {
         <Text style={[styles.figure, { color: theme.text }]}>{month.amount}</Text>
         <Text style={[styles.small, { color: theme.muted }]}>{month.title}{month.value === top ? ' · your most expensive month' : ''}</Text>
       </View>
+      <Text style={[styles.small, { color: theme.muted }]}>A typical year. Tap a month for its details.</Text>
       <View style={[styles.columns, { borderColor: theme.control }]}>
         {months.map((m, i) => (
           <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${m.title}, ${m.amount}`} accessibilityState={{ selected: i === picked }}

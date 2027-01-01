@@ -32,12 +32,25 @@ const profileVersion = (userId: string, profile: Profile | null) => sha(`diy-ski
 /** The levels the person chose; an area they never answered is left out. */
 const knownLevels = (profile: Profile | null): Record<string, unknown> => Object.fromEntries(answeredSkillAreas(profile).map((key) => [key, profile?.[key]]));
 
+/** A few changes are shown one by one, before and after. More are gathered by level, so nine areas at one level are one line. */
+const EACH_ON_ITS_OWN = 3;
+export function skillReviewRows(changes: ReadonlyArray<typeof DIY_SKILL_AREAS[number]>, next: Record<string, unknown>, known: Record<string, unknown>): Array<{ label: string; value: string }> {
+  if (changes.length <= EACH_ON_ITS_OWN) {
+    return changes.map(({ key, label }) => ({ label, value: `${diyLevelLabel(known[key] as string | undefined)} → ${diyLevelLabel(next[key] as string)}` }));
+  }
+  return DIY_SKILL_LEVELS.flatMap(({ value, label }) => {
+    const areas = changes.filter(({ key }) => next[key] === value).map((area) => area.label);
+    return areas.length ? [{ label, value: areas.length === DIY_SKILL_AREAS.length ? `All ${areas.length} areas` : areas.join(', ') }] : [];
+  });
+}
+
 function profileCapture(contextVersion: string, profile: Profile | null, entered?: Record<string, unknown>): AskCaptureRequest {
   const known = knownLevels(profile);
   const seed = Object.fromEntries(DIY_SKILL_AREAS.flatMap(({ key }) => { const level = entered?.[key] ?? known[key]; return level ? [[key, String(level)]] : []; }));
   return {
-    requirementId: 'diy-skill-profile-inputs', captureKey: DIY_PROFILE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'How comfortable are you with each kind of project?',
-    question: 'Choose a level for the areas you know.', helpText: 'Used when judging whether a project suits you. An area you leave out is treated as beginner until you set it. Nothing is saved until you confirm.',
+    requirementId: 'diy-skill-profile-inputs', captureKey: DIY_PROFILE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', title: 'Your DIY skills',
+    question: 'Choose a level for the areas you know.',
+    helpText: 'Beginner: simple jobs, following instructions. Intermediate: you’ve done jobs like these on your own. Advanced: you’re comfortable with involved jobs. An area you leave out counts as beginner.',
     inputSchema: {
       type: 'GROUP',
       fields: DIY_SKILL_AREAS.map(({ key, label }) => ({ key, label, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: DIY_SKILL_LEVELS.map((l) => ({ label: l.label, value: l.value })) } })),
@@ -69,7 +82,7 @@ export async function diySkillProfileResult(userId: string, propertyId: string, 
     confirmation: {
       confirmationId: `diy-skill-profile-${sha(JSON.stringify(parsed.data)).slice(0, 12)}-1`, version: 1, title: 'Save these skill levels?',
       description: 'This is your own DIY profile. It is used when judging whether a project suits you and changes nothing else.',
-      fields: changes.map(({ key, label }) => ({ label, value: `${diyLevelLabel(knownLevels(profile)[key] as string | undefined)} → ${diyLevelLabel(parsed.data[key])}` })),
+      fields: skillReviewRows(changes, parsed.data, knownLevels(profile)),
       editableFields: [], confirmLabel: 'Save my levels', consentText: consent, expiresAt: expiresAt.toISOString(),
     },
     captureRequests: [profileCapture(contextVersion, profile, parsed.data)], suggestions: [],

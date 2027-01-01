@@ -192,6 +192,7 @@ export const ConciergeHomeJourneyContextSchema = z.object({
   capturedAt: z.string().nullable(),
 });
 
+const ConciergeHomeNextDateSchema = z.object({ title: z.string(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), overdue: z.boolean() });
 export const ConciergeHomeViewSchema = z.object({
   propertyId: z.string(),
   generatedAt: z.string(),
@@ -218,7 +219,12 @@ export const ConciergeHomeViewSchema = z.object({
     costsMissing: z.number().int().nonnegative().optional(),
     /** What the person asking recorded themselves, as the expenses answer lists. */
     expenses: z.number().int().nonnegative().optional(),
-    taxAssessment: z.enum(['MATCHED', 'NOT_MATCHED']).optional() }).nullable().optional(),
+    taxAssessment: z.enum(['MATCHED', 'NOT_MATCHED']).optional(),
+    /** Work under way, and the next dated step of it: a day, and overdue when that day has passed. */
+    projects: z.number().int().nonnegative().optional(), projectDate: ConciergeHomeNextDateSchema.optional(),
+    diyProjects: z.number().int().nonnegative().optional(), openFindings: z.number().int().nonnegative().optional(),
+    /** When the next HOA dues are due, as recorded. */
+    hoaDues: ConciergeHomeNextDateSchema.optional() }).nullable().optional(),
   featuredPrompts: z.array(ConciergeHomeFeaturedPromptSchema),
   suggestedQuestions: z.array(z.string()),
 });

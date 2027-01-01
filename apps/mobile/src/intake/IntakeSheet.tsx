@@ -8,6 +8,7 @@ import { useFilePick } from '../media/PageReview';
 import type { Picked, PickSource } from '../media/pick';
 import type { PickedFile } from '../media/prepareUpload';
 import { useOnline } from '../state/connection';
+import { api } from '../services';
 import { ConnectionBanner } from '../state/ConnectionBanner';
 import { SOURCES } from '../media/sources';
 import { RoundButton } from '../ui/controls';
@@ -69,7 +70,7 @@ function Note({ children, theme, tone = 'muted' }: { children: React.ReactNode; 
 }
 
 /** Step 1: choose a file and who can see it. The camera is one way in, never the only one. */
-function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; onFile(file: PickedFile, visibility: string): void; theme: Theme }) {
+function Picker({ config, busy, saving, labelScan, inspection, saved, onFile, theme }: { config: IntakeConfig; busy: boolean; saving: boolean; labelScan: boolean; inspection: boolean; saved?: React.ReactNode; onFile(file: PickedFile, visibility: string): void; theme: Theme }) {
   const [visibility, setVisibility] = useState('HOUSEHOLD');
   const choices = VISIBILITY_CHOICES.filter(c => config.visibilities?.includes(c.value));
   const [problem, setProblem] = useState<Picked | null>(null);
@@ -80,9 +81,10 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
     <View style={styles.gap}>
       {files.review}
       <Text style={[styles.eyebrow, { color: theme.brand }]}>{labelScan ? 'Step 1 of 2 · Photo of the label' : 'Step 1 of 3 · Choose file'}</Text>
-      <Text style={[styles.body, styles.bold, { color: theme.text }]}>{labelScan ? 'Photograph the appliance’s rating plate or label.' : 'Your file is saved to Home Records first.'}</Text>
+      <Text style={[styles.body, styles.bold, { color: theme.text }]}>{labelScan ? 'Photograph the appliance’s rating plate or label.' : inspection ? 'Choose the inspector’s report. It has to be a PDF; photos of two or more pages are joined into one.' : 'Your file is saved to Home Records first.'}</Text>
       <Note theme={theme}>{labelScan
         ? 'It is read on our own server, not by an AI service. You check the details before anything is added to your inventory.'
+        : inspection ? `It is saved to Home Records first. Cozy won’t read it until you give the inspection date and approve. Up to ${formatBytes(config.maxBytes)}.`
         : `Cozy won’t read it until you review the next step and approve. A warranty, receipt, insurance policy, inspection report or appliance label, up to ${formatBytes(config.maxBytes)}.`}</Note>
       {problem ? <Note theme={theme} tone="critical">{problem.problem}</Note> : null}
       {problem?.settings ? <Btn theme={theme} label="Open Settings" onPress={() => void Linking.openSettings()} /> : null}
@@ -98,7 +100,7 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
         </Disclosure>
       ) : <Note theme={theme}>Everyone in your household can open this file.</Note>}
       <View style={styles.sources}>
-        {SOURCES.filter(s => !labelScan || s.source !== 'pdf').map(({ source, icon, name, label }) => (
+        {(inspection ? [...SOURCES].sort((a, b) => Number(b.source === 'pdf') - Number(a.source === 'pdf')) : SOURCES).filter(s => !labelScan || s.source !== 'pdf').map(({ source, icon, name, label }) => (
           <Pressable key={source} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => choose(source)}
             style={({ pressed }) => [styles.source, { backgroundColor: theme.surface, opacity: busy ? 0.5 : pressed ? 0.7 : 1 }, lift(theme)]}>
             <IconTile name={icon} />
@@ -107,11 +109,39 @@ function Picker({ config, busy, saving, labelScan, onFile, theme }: { config: In
         ))}
       </View>
       {saving ? <Note theme={theme} tone="text">Saving…</Note> : null}
+      {saved}
       <Disclosure theme={theme} title="How storage and security work">
         <Note theme={theme} tone="text">{config.disclosures.retention}</Note>
         <Note theme={theme} tone="text">{config.disclosures.sharing}</Note>
         <Note theme={theme} tone={config.safetyChecks.engine === 'NONE' ? 'caution' : 'text'}>{config.safetyChecks.statement}</Note>
       </Disclosure>
+    </View>
+  );
+}
+
+/** PDFs already in Home Records, so a report saved earlier is not added twice. Looked up only when asked for. */
+const SAVED_SHOWN = 10;
+function SavedFiles({ propertyId, busy, onPick, theme }: { propertyId: string; busy: boolean; onPick(recordId: string): void; theme: Theme }) {
+  const [files, setFiles] = useState<Array<{ id: string; title: string; added: string }> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void api.homeRecords.list(propertyId).then(records => {
+      if (gone) return;
+      setFiles(records.filter(r => r.currentVersion?.mimeType === 'application/pdf' && r.currentVersion.availability === 'AVAILABLE')
+        .map(r => ({ id: r.id, title: r.title, added: formatDay(r.createdAt) })));
+    }).catch(() => { if (!gone) setFailed(true); });
+    return () => { gone = true; };
+  }, [propertyId]);
+  if (failed) return <Note theme={theme} tone="caution">Your saved files could not be loaded. Close this and open it again to retry.</Note>;
+  if (!files) return <ActivityIndicator color={theme.brand} />;
+  if (!files.length) return <Note theme={theme}>There are no PDFs in Home Records yet.</Note>;
+  return (
+    <View style={styles.gap}>
+      {files.slice(0, SAVED_SHOWN).map(file => (
+        <Radio key={file.id} theme={theme} label={file.title} detail={`Added ${file.added}`} selected={false} disabled={busy} onPress={() => onPick(file.id)} />
+      ))}
+      {files.length > SAVED_SHOWN ? <Note theme={theme}>The {SAVED_SHOWN} newest of {files.length} are shown.</Note> : null}
     </View>
   );
 }
@@ -374,6 +404,7 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   const waiting = !!held?.has(view ? `step:${view.recordId}` : 'upload');
   const [kept, setKept] = useState(false);
   const labelScan = presetKind === 'APPLIANCE_LABEL';
+  const inspection = presetKind === 'INSPECTION_REPORT';
   useEffect(() => { if (!open) setKept(false); }, [open]);
   // A label photo is read on our own server, so there is no AI consent to give: it is read as soon as it is kept (web).
   const autoRead = useRef<string | null>(null);
@@ -397,7 +428,8 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
   else if (waiting) body = <Note theme={theme} tone="text">{view
     ? 'A step you sent earlier on this file hasn’t been confirmed yet. You can go on with it once that’s settled.'
     : 'A file you added earlier hasn’t been confirmed yet. You can add another once that’s settled. Close this to see where it stands.'}</Note>;
-  else if (!view) body = <Picker theme={theme} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} onFile={(file, visibility) => void intake.upload(file, visibility)} />;
+  else if (!view) body = <Picker theme={theme} config={config} saving={busy === 'UPLOADING'} busy={busy === 'UPLOADING' || !online} labelScan={labelScan} inspection={inspection}
+    saved={inspection ? <Disclosure theme={theme} title="Choose one already saved"><SavedFiles theme={theme} propertyId={propertyId} busy={Boolean(busy) || !online} onPick={id => void resume(id)} /></Disclosure> : null} onFile={(file, visibility) => void intake.upload(file, visibility)} />;
   else if (view.state === 'DISCARDED') body = (
     <View style={styles.gap}>
       <Note theme={theme} tone="text">The file was removed. It stays in the Home Records trash for 30 days in case you change your mind.</Note>
@@ -458,8 +490,8 @@ export function IntakeSheet({ open, propertyId, presetKind, onClose, onAsk, acco
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
           <View style={styles.fill}>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{labelScan ? 'Scan an appliance label' : 'Add a file to your home'}</Text>
-            <Note theme={theme}>{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : 'Add a document or photo. Cozy proposes the details; you decide what is added.'}</Note>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{labelScan ? 'Scan an appliance label' : inspection ? 'Add an inspection report' : 'Add a file to your home'}</Text>
+            <Note theme={theme}>{labelScan ? 'Cozy reads the brand, model and serial number; you check them before the item is added.' : inspection ? 'Cozy lists what the inspector found; you decide what is kept.' : 'Add a document or photo. Cozy proposes the details; you decide what is added.'}</Note>
           </View>
           <RoundButton icon="close" label="Close" onPress={onClose} />
         </View>

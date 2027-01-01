@@ -368,20 +368,24 @@ export function activeFields(fields: CaptureField[], values: Values): CaptureFie
 }
 
 /** Cover ends after it starts. The server refuses anything else in every form that asks for both. */
-const ENDS_AFTER: Record<string, string> = { expiryDate: 'startDate', expiresDate: 'effectiveDate' };
+const ENDS_AFTER: Record<string, string> = { expectedEndDate: 'startDate', expiryDate: 'startDate', expiresDate: 'effectiveDate' };
 const dayOf = (value: unknown): string | null => {
   const day = isObject(value) ? (value.precision === undefined || value.precision === 'EXACT_DATE' ? value.value : null) : value;
   return str(day) && isDay(day.trim()) ? day.trim() : null;
 };
+/** Work can start and finish on one day; cover can't. */
+const SAME_DAY = new Set(['expectedEndDate']);
 /** The first day an end date can be, when its form has a start. */
 export function firstEndDay(key: string, valueOf: (field: string) => unknown): string | undefined {
   const start = ENDS_AFTER[key] ? dayOf(valueOf(ENDS_AFTER[key])) : null;
-  return start ? new Date(Date.parse(start) + 86_400_000).toISOString().slice(0, 10) : undefined;
+  return start ? new Date(Date.parse(start) + (SAME_DAY.has(key) ? 0 : 86_400_000)).toISOString().slice(0, 10) : undefined;
 }
 function endProblem(key: string, valueOf: (field: string) => unknown): string | null {
   const first = firstEndDay(key, valueOf);
   const end = dayOf(valueOf(key));
-  return first && end && end < first ? `Choose a date after ${dateWords(dayOf(valueOf(ENDS_AFTER[key]))!)}.` : null;
+  if (!first || !end || end >= first) return null;
+  const start = dateWords(dayOf(valueOf(ENDS_AFTER[key]))!);
+  return SAME_DAY.has(key) ? `Choose ${start} or later.` : `Choose a date after ${start}.`;
 }
 
 export function formProblems(fields: CaptureField[], values: Values, allowNotSure: boolean): Record<string, string> {

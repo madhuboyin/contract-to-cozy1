@@ -11,7 +11,7 @@ import { logger } from '../../lib/logger';
 import { prisma } from '../../lib/prisma';
 import { getContextCompleteness } from '../../modules/propertyContext/application/getContextCompleteness';
 import { getPropertyContext } from '../../modules/propertyContext/application/getPropertyContext';
-import type { AskDiscoveryTopic, AskDiscoveryTopicId } from '../../productFramework/conciergeHome.contract';
+import type { AskDiscoveryTopic, AskDiscoveryTopicId, ConciergeHomeView } from '../../productFramework/conciergeHome.contract';
 import { diyService } from '../diy.service';
 import { derivePriorityListItemState } from '../decisionPlatform/priorityListPolicy';
 import { getSuppressedHomeActionIds } from '../decisionPlatform/homeActionUsefulnessFeedback.service';
@@ -77,7 +77,37 @@ export async function loadAskDiscoveryIndicators(
   return { HOME_CARE: homeCare, DIY_PROJECTS: diy, HOME_RECORD: homeRecord };
 }
 
-export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number; upgradeOptions?: number; quoteChecks?: number; agreedPrices?: number; repairEstimate?: 'NONE' | 'CURRENT' | 'OUT_OF_DATE'; costsMissing?: number; expenses?: number; taxAssessment?: 'MATCHED' | 'NOT_MATCHED' };
+/** How much the home's lists hold, and the next date in them (conciergeHome.contract). */
+export type HomeRecordCounts = NonNullable<ConciergeHomeView['recordCounts']>;
+
+const ACTIVE_PROJECT_STATUSES = ['DRAFT', 'PLANNING', 'IN_PROGRESS', 'PAUSED', 'DISPUTED'] as const;
+/** A day on record as the menu states it. Days are kept as midnight UTC. A day that is over counts as overdue, never the day itself. */
+export const nextDate = (title: string, date: Date, now = new Date()) => {
+  const day = date.toISOString().slice(0, 10);
+  // A day behind everywhere in the US before it is called late, so nothing due today is.
+  return { title, date: day, overdue: day < new Date(now.getTime() - 12 * 3_600_000).toISOString().slice(0, 10) };
+};
+
+/** Work under way and the next date in it. Each is left out on its own when it can't be read. */
+async function loadPlanCounts(propertyId: string): Promise<Pick<HomeRecordCounts, 'projects' | 'projectDate' | 'diyProjects' | 'openFindings' | 'hoaDues'>> {
+  const project = { propertyId, status: { in: [...ACTIVE_PROJECT_STATUSES] } };
+  const read = async <T,>(query: () => Promise<T>) => { try { return await query(); } catch { return undefined; } };
+  const [projects, milestone, diyProjects, openFindings, hoa] = await Promise.all([
+    read(() => prisma.projectRecord.count({ where: project })),
+    read(() => prisma.projectMilestone.findFirst({
+      where: { project: { ...project, status: { in: ['PLANNING', 'IN_PROGRESS', 'DISPUTED'] } }, status: { not: 'COMPLETE' }, scheduledDate: { not: null } },
+      orderBy: { scheduledDate: 'asc' }, select: { name: true, scheduledDate: true },
+    })),
+    read(() => diyService.countActiveProjects(propertyId)),
+    read(() => prisma.inspectionFinding.count({ where: { propertyId, status: { in: ['OPEN', 'ACCEPTED_AS_IS'] }, report: { status: 'CONFIRMED' } } })),
+    read(() => prisma.hoaAssociation.findUnique({ where: { propertyId }, select: { nextDueDate: true } })),
+  ]);
+  return {
+    projects, diyProjects, openFindings,
+    ...(milestone?.scheduledDate ? { projectDate: nextDate(milestone.name, milestone.scheduledDate) } : {}),
+    ...(hoa?.nextDueDate ? { hoaDues: nextDate('HOA dues', hoa.nextDueDate) } : {}),
+  };
+}
 
 /** How many rooms, items and materials the home's lists hold, counted as those lists count them. Null, never zero, when it can't be read. */
 export async function loadHomeRecordCounts(propertyId: string, userId?: string): Promise<HomeRecordCounts | null> {
@@ -113,7 +143,8 @@ export async function loadHomeRecordCounts(propertyId: string, userId?: string):
       prisma.doNothingSimulationRun.findFirst({ where: { propertyId }, orderBy: [{ computedAt: 'desc' }, { createdAt: 'desc' }], select: { status: true } })
         .then((run) => (!run ? 'NONE' as const : run.status === 'READY' ? 'CURRENT' as const : 'OUT_OF_DATE' as const)).catch(() => undefined),
     ]) : [];
-    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions, quoteChecks, agreedPrices, repairEstimate, costsMissing, expenses, taxAssessment };
+    const plans = await loadPlanCounts(propertyId);
+    return { ...plans, rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions, quoteChecks, agreedPrices, repairEstimate, costsMissing, expenses, taxAssessment };
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Explore record counts omitted');
     return null;

@@ -6,50 +6,52 @@
     "state": "UNKNOWN",
     "presentation": "FORM",
     "title": "Start a project",
-    "question": "What work are you planning, and what is the first milestone?",
-    "helpText": "Cozy keeps the project’s dates, costs and milestones together. Add one real first step so the plan has somewhere to start.",
+    "question": "What work are you planning?",
+    "helpText": "A name, the kind of work and a planned start are enough. Add the rest when you know it.",
     "inputSchema": {
       "type": "GROUP",
       "groups": [
         {
           "id": "project",
-          "title": "Project",
-          "description": "Name the work and choose the closest project type.",
+          "title": "The project",
           "fieldKeys": [
             "name",
-            "projectType"
-          ]
-        },
-        {
-          "id": "team-budget",
-          "title": "Team and budget",
-          "description": "Who is doing the work and the amount you are planning around.",
-          "fieldKeys": [
+            "projectType",
             "fulfillmentMode",
-            "contractorName",
-            "contractAmountDollars"
+            "contractorName"
           ]
         },
         {
-          "id": "schedule",
-          "title": "Schedule and milestone",
-          "description": "Set the working dates and the first concrete checkpoint.",
+          "id": "budget-schedule",
+          "title": "Budget and schedule",
           "fieldKeys": [
+            "contractAmountDollars",
             "startDate",
-            "expectedEndDate",
+            "expectedEndDate"
+          ]
+        },
+        {
+          "id": "milestone",
+          "title": "First milestone",
+          "fieldKeys": [
             "initialMilestoneName",
             "initialMilestoneDate"
           ]
         },
         {
-          "id": "requirements",
-          "title": "Requirements and documents",
-          "description": "Record permit and HOA decisions, then attach a contract if you have one.",
+          "id": "approvals",
+          "title": "Permits and HOA",
           "fieldKeys": [
             "permitApplicability",
             "permitApplicabilityBasis",
             "hoaApplicability",
-            "hoaApplicabilityBasis",
+            "hoaApplicabilityBasis"
+          ]
+        },
+        {
+          "id": "documents",
+          "title": "Documents",
+          "fieldKeys": [
             "contractDocumentIds"
           ]
         }
@@ -175,7 +177,8 @@
         {
           "key": "contractorName",
           "label": "Contractor or company",
-          "required": true,
+          "required": false,
+          "helpText": "Leave this blank if you haven’t chosen one.",
           "when": {
             "fieldKey": "fulfillmentMode",
             "operator": "EQUALS",
@@ -188,8 +191,8 @@
         },
         {
           "key": "contractAmountDollars",
-          "label": "Contract or project amount ($)",
-          "required": true,
+          "label": "Budget ($)",
+          "required": false,
           "inputSchema": {
             "type": "NUMBER",
             "min": 0,
@@ -198,7 +201,7 @@
         },
         {
           "key": "startDate",
-          "label": "Start date",
+          "label": "Planned start",
           "required": true,
           "inputSchema": {
             "type": "APPROXIMATE_DATE",
@@ -210,7 +213,7 @@
         },
         {
           "key": "expectedEndDate",
-          "label": "Expected end date",
+          "label": "Expected finish",
           "required": false,
           "inputSchema": {
             "type": "APPROXIMATE_DATE",
@@ -244,7 +247,7 @@
         },
         {
           "key": "permitApplicabilityBasis",
-          "label": "Permit source or rationale",
+          "label": "How you know (permit)",
           "required": true,
           "when": {
             "fieldKey": "permitApplicability",
@@ -280,7 +283,7 @@
         },
         {
           "key": "hoaApplicabilityBasis",
-          "label": "HOA source or rationale",
+          "label": "How you know (HOA)",
           "required": true,
           "when": {
             "fieldKey": "hoaApplicability",
@@ -295,10 +298,135 @@
         {
           "key": "initialMilestoneName",
           "label": "First milestone",
-          "required": true,
+          "required": false,
           "inputSchema": {
             "type": "SHORT_TEXT",
-            "maxLength": 200
+            "maxLength": 200,
+            "suggestionsBy": {
+              "field": "projectType",
+              "values": {
+                "ROOF_REPLACEMENT": [
+                  "Materials delivered",
+                  "Old roof removed",
+                  "New roof installed",
+                  "Final inspection"
+                ],
+                "HVAC_REPLACEMENT": [
+                  "Equipment ordered",
+                  "Old unit removed",
+                  "New unit installed",
+                  "System tested"
+                ],
+                "HVAC_REPAIR": [
+                  "Problem diagnosed",
+                  "Parts ordered",
+                  "Repair finished",
+                  "System tested"
+                ],
+                "KITCHEN_REMODEL": [
+                  "Design agreed",
+                  "Cabinets ordered",
+                  "Old kitchen removed",
+                  "Countertops installed"
+                ],
+                "BATHROOM_REMODEL": [
+                  "Design agreed",
+                  "Old bathroom removed",
+                  "Plumbing roughed in",
+                  "Tile finished"
+                ],
+                "ELECTRICAL_PANEL": [
+                  "Permit approved",
+                  "Power shutoff scheduled",
+                  "Panel installed",
+                  "Inspection passed"
+                ],
+                "PLUMBING_REPIPING": [
+                  "Permit approved",
+                  "New pipes installed",
+                  "Pressure test passed",
+                  "Walls closed up"
+                ],
+                "WATER_HEATER": [
+                  "New unit ordered",
+                  "Old unit removed",
+                  "New unit installed",
+                  "Checked for leaks"
+                ],
+                "FOUNDATION_WORK": [
+                  "Engineer visit done",
+                  "Repair plan agreed",
+                  "Repair finished",
+                  "Final inspection"
+                ],
+                "WINDOW_REPLACEMENT": [
+                  "Windows measured",
+                  "Windows ordered",
+                  "Windows installed",
+                  "Trim finished"
+                ],
+                "FLOORING": [
+                  "Materials chosen",
+                  "Old floor removed",
+                  "New floor installed",
+                  "Trim finished"
+                ],
+                "PAINTING_INTERIOR": [
+                  "Surfaces prepared",
+                  "Primer finished",
+                  "First coat finished",
+                  "Final check"
+                ],
+                "PAINTING_EXTERIOR": [
+                  "Surfaces cleaned",
+                  "Repairs and primer finished",
+                  "First coat finished",
+                  "Final check"
+                ],
+                "DECK_PATIO": [
+                  "Design agreed",
+                  "Materials delivered",
+                  "Base or frame finished",
+                  "Surface finished"
+                ],
+                "ADDITION": [
+                  "Plans approved",
+                  "Permit approved",
+                  "Foundation finished",
+                  "Framing finished"
+                ],
+                "SEWER_LINE": [
+                  "Camera inspection done",
+                  "Permit approved",
+                  "New line installed",
+                  "Yard restored"
+                ],
+                "SOLAR_INSTALLATION": [
+                  "Design approved",
+                  "Permit approved",
+                  "Panels installed",
+                  "Utility connection approved"
+                ],
+                "LANDSCAPING_MAJOR": [
+                  "Design agreed",
+                  "Ground prepared",
+                  "Hard surfaces finished",
+                  "Planting finished"
+                ],
+                "GENERAL_REPAIR": [
+                  "Problem confirmed",
+                  "Parts bought",
+                  "Repair finished",
+                  "Result checked"
+                ],
+                "CUSTOM": [
+                  "Plan agreed",
+                  "Materials ready",
+                  "Work started",
+                  "Final check"
+                ]
+              }
+            }
           }
         },
         {
@@ -339,6 +467,474 @@
       "initialMilestoneName": "Order lumber",
       "initialMilestoneDate": "2027-01-05",
       "contractDocumentIds": []
+    },
+    "allowNotSure": false,
+    "sensitivity": "STANDARD",
+    "destinationLabel": "Used to prepare this project; nothing is created until you confirm",
+    "confirmationText": null,
+    "expectedContextVersion": "v1"
+  },
+  "projectNew": {
+    "requirementId": "project-tracker-create-inputs",
+    "captureKey": "PROJECT_TRACKER_CREATE_INPUTS",
+    "classification": "WORKFLOW_INPUT",
+    "state": "UNKNOWN",
+    "presentation": "FORM",
+    "title": "Start a project",
+    "question": "What work are you planning?",
+    "helpText": "A name, the kind of work and a planned start are enough. Add the rest when you know it.",
+    "inputSchema": {
+      "type": "GROUP",
+      "groups": [
+        {
+          "id": "project",
+          "title": "The project",
+          "fieldKeys": [
+            "name",
+            "projectType",
+            "fulfillmentMode",
+            "contractorName"
+          ]
+        },
+        {
+          "id": "budget-schedule",
+          "title": "Budget and schedule",
+          "fieldKeys": [
+            "contractAmountDollars",
+            "startDate",
+            "expectedEndDate"
+          ]
+        },
+        {
+          "id": "milestone",
+          "title": "First milestone",
+          "fieldKeys": [
+            "initialMilestoneName",
+            "initialMilestoneDate"
+          ]
+        },
+        {
+          "id": "approvals",
+          "title": "Permits and HOA",
+          "fieldKeys": [
+            "permitApplicability",
+            "permitApplicabilityBasis",
+            "hoaApplicability",
+            "hoaApplicabilityBasis"
+          ]
+        },
+        {
+          "id": "documents",
+          "title": "Documents",
+          "fieldKeys": [
+            "contractDocumentIds"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "label": "Project name",
+          "required": true,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "projectType",
+          "label": "Project type",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "ROOF_REPLACEMENT",
+                "label": "Roof Replacement"
+              },
+              {
+                "value": "HVAC_REPLACEMENT",
+                "label": "HVAC Replacement"
+              },
+              {
+                "value": "HVAC_REPAIR",
+                "label": "HVAC Repair"
+              },
+              {
+                "value": "KITCHEN_REMODEL",
+                "label": "Kitchen Remodel"
+              },
+              {
+                "value": "BATHROOM_REMODEL",
+                "label": "Bathroom Remodel"
+              },
+              {
+                "value": "ELECTRICAL_PANEL",
+                "label": "Electrical Panel"
+              },
+              {
+                "value": "PLUMBING_REPIPING",
+                "label": "Plumbing Repiping"
+              },
+              {
+                "value": "WATER_HEATER",
+                "label": "Water Heater"
+              },
+              {
+                "value": "FOUNDATION_WORK",
+                "label": "Foundation Work"
+              },
+              {
+                "value": "WINDOW_REPLACEMENT",
+                "label": "Window Replacement"
+              },
+              {
+                "value": "FLOORING",
+                "label": "Flooring"
+              },
+              {
+                "value": "PAINTING_INTERIOR",
+                "label": "Interior Painting"
+              },
+              {
+                "value": "PAINTING_EXTERIOR",
+                "label": "Exterior Painting"
+              },
+              {
+                "value": "DECK_PATIO",
+                "label": "Deck / Patio"
+              },
+              {
+                "value": "ADDITION",
+                "label": "Addition"
+              },
+              {
+                "value": "SEWER_LINE",
+                "label": "Sewer Line"
+              },
+              {
+                "value": "SOLAR_INSTALLATION",
+                "label": "Solar Installation"
+              },
+              {
+                "value": "LANDSCAPING_MAJOR",
+                "label": "Major Landscaping"
+              },
+              {
+                "value": "GENERAL_REPAIR",
+                "label": "General Repair"
+              },
+              {
+                "value": "CUSTOM",
+                "label": "Custom Project"
+              }
+            ]
+          }
+        },
+        {
+          "key": "fulfillmentMode",
+          "label": "Who will do the work?",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "PROVIDER",
+                "label": "A contractor"
+              },
+              {
+                "value": "DIY",
+                "label": "You or your household"
+              }
+            ]
+          }
+        },
+        {
+          "key": "contractorName",
+          "label": "Contractor or company",
+          "required": false,
+          "helpText": "Leave this blank if you haven’t chosen one.",
+          "when": {
+            "fieldKey": "fulfillmentMode",
+            "operator": "EQUALS",
+            "value": "PROVIDER"
+          },
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200
+          }
+        },
+        {
+          "key": "contractAmountDollars",
+          "label": "Budget ($)",
+          "required": false,
+          "inputSchema": {
+            "type": "NUMBER",
+            "min": 0,
+            "max": 100000000
+          }
+        },
+        {
+          "key": "startDate",
+          "label": "Planned start",
+          "required": true,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": true
+          }
+        },
+        {
+          "key": "expectedEndDate",
+          "label": "Expected finish",
+          "required": false,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": true
+          }
+        },
+        {
+          "key": "permitApplicability",
+          "label": "Permit",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "REQUIRED",
+                "label": "Required"
+              },
+              {
+                "value": "NOT_REQUIRED",
+                "label": "Not required"
+              },
+              {
+                "value": "UNKNOWN",
+                "label": "Not sure yet"
+              }
+            ]
+          }
+        },
+        {
+          "key": "permitApplicabilityBasis",
+          "label": "How you know (permit)",
+          "required": true,
+          "when": {
+            "fieldKey": "permitApplicability",
+            "operator": "NOT_EQUALS",
+            "value": "UNKNOWN"
+          },
+          "inputSchema": {
+            "type": "LONG_TEXT",
+            "maxLength": 2000
+          }
+        },
+        {
+          "key": "hoaApplicability",
+          "label": "HOA approval",
+          "required": true,
+          "inputSchema": {
+            "type": "SINGLE_SELECT",
+            "options": [
+              {
+                "value": "REQUIRED",
+                "label": "Required"
+              },
+              {
+                "value": "NOT_REQUIRED",
+                "label": "Not required"
+              },
+              {
+                "value": "UNKNOWN",
+                "label": "Not sure yet"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hoaApplicabilityBasis",
+          "label": "How you know (HOA)",
+          "required": true,
+          "when": {
+            "fieldKey": "hoaApplicability",
+            "operator": "NOT_EQUALS",
+            "value": "UNKNOWN"
+          },
+          "inputSchema": {
+            "type": "LONG_TEXT",
+            "maxLength": 2000
+          }
+        },
+        {
+          "key": "initialMilestoneName",
+          "label": "First milestone",
+          "required": false,
+          "inputSchema": {
+            "type": "SHORT_TEXT",
+            "maxLength": 200,
+            "suggestionsBy": {
+              "field": "projectType",
+              "values": {
+                "ROOF_REPLACEMENT": [
+                  "Materials delivered",
+                  "Old roof removed",
+                  "New roof installed",
+                  "Final inspection"
+                ],
+                "HVAC_REPLACEMENT": [
+                  "Equipment ordered",
+                  "Old unit removed",
+                  "New unit installed",
+                  "System tested"
+                ],
+                "HVAC_REPAIR": [
+                  "Problem diagnosed",
+                  "Parts ordered",
+                  "Repair finished",
+                  "System tested"
+                ],
+                "KITCHEN_REMODEL": [
+                  "Design agreed",
+                  "Cabinets ordered",
+                  "Old kitchen removed",
+                  "Countertops installed"
+                ],
+                "BATHROOM_REMODEL": [
+                  "Design agreed",
+                  "Old bathroom removed",
+                  "Plumbing roughed in",
+                  "Tile finished"
+                ],
+                "ELECTRICAL_PANEL": [
+                  "Permit approved",
+                  "Power shutoff scheduled",
+                  "Panel installed",
+                  "Inspection passed"
+                ],
+                "PLUMBING_REPIPING": [
+                  "Permit approved",
+                  "New pipes installed",
+                  "Pressure test passed",
+                  "Walls closed up"
+                ],
+                "WATER_HEATER": [
+                  "New unit ordered",
+                  "Old unit removed",
+                  "New unit installed",
+                  "Checked for leaks"
+                ],
+                "FOUNDATION_WORK": [
+                  "Engineer visit done",
+                  "Repair plan agreed",
+                  "Repair finished",
+                  "Final inspection"
+                ],
+                "WINDOW_REPLACEMENT": [
+                  "Windows measured",
+                  "Windows ordered",
+                  "Windows installed",
+                  "Trim finished"
+                ],
+                "FLOORING": [
+                  "Materials chosen",
+                  "Old floor removed",
+                  "New floor installed",
+                  "Trim finished"
+                ],
+                "PAINTING_INTERIOR": [
+                  "Surfaces prepared",
+                  "Primer finished",
+                  "First coat finished",
+                  "Final check"
+                ],
+                "PAINTING_EXTERIOR": [
+                  "Surfaces cleaned",
+                  "Repairs and primer finished",
+                  "First coat finished",
+                  "Final check"
+                ],
+                "DECK_PATIO": [
+                  "Design agreed",
+                  "Materials delivered",
+                  "Base or frame finished",
+                  "Surface finished"
+                ],
+                "ADDITION": [
+                  "Plans approved",
+                  "Permit approved",
+                  "Foundation finished",
+                  "Framing finished"
+                ],
+                "SEWER_LINE": [
+                  "Camera inspection done",
+                  "Permit approved",
+                  "New line installed",
+                  "Yard restored"
+                ],
+                "SOLAR_INSTALLATION": [
+                  "Design approved",
+                  "Permit approved",
+                  "Panels installed",
+                  "Utility connection approved"
+                ],
+                "LANDSCAPING_MAJOR": [
+                  "Design agreed",
+                  "Ground prepared",
+                  "Hard surfaces finished",
+                  "Planting finished"
+                ],
+                "GENERAL_REPAIR": [
+                  "Problem confirmed",
+                  "Parts bought",
+                  "Repair finished",
+                  "Result checked"
+                ],
+                "CUSTOM": [
+                  "Plan agreed",
+                  "Materials ready",
+                  "Work started",
+                  "Final check"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "key": "initialMilestoneDate",
+          "label": "Milestone date",
+          "required": false,
+          "inputSchema": {
+            "type": "APPROXIMATE_DATE",
+            "allowedPrecisions": [
+              "EXACT_DATE"
+            ],
+            "allowFuture": true
+          }
+        },
+        {
+          "key": "contractDocumentIds",
+          "label": "Contract document",
+          "required": false,
+          "inputSchema": {
+            "type": "DOCUMENT_MULTI_SELECT",
+            "options": [],
+            "maxItems": 1,
+            "allowUpload": true,
+            "uploadTarget": "HOME_RECORDS"
+          }
+        }
+      ]
+    },
+    "currentAnswer": {
+      "projectType": "CUSTOM",
+      "fulfillmentMode": "PROVIDER",
+      "permitApplicability": "UNKNOWN",
+      "hoaApplicability": "UNKNOWN"
     },
     "allowNotSure": false,
     "sensitivity": "STANDARD",
@@ -457,17 +1053,7 @@
           "id": "association",
           "title": "Association",
           "fieldKeys": [
-            "name",
-            "managementCompany"
-          ]
-        },
-        {
-          "id": "contact",
-          "title": "Contact",
-          "fieldKeys": [
-            "contactName",
-            "contactEmail",
-            "contactPhone"
+            "name"
           ]
         },
         {
@@ -477,6 +1063,16 @@
             "duesAmount",
             "duesFrequency",
             "nextDueDate"
+          ]
+        },
+        {
+          "id": "contact",
+          "title": "Management and contact",
+          "fieldKeys": [
+            "managementCompany",
+            "contactName",
+            "contactEmail",
+            "contactPhone"
           ]
         },
         {
@@ -514,12 +1110,12 @@
           "title": "Association"
         },
         {
-          "id": "contact",
-          "title": "Contact"
-        },
-        {
           "id": "dues",
           "title": "Dues"
+        },
+        {
+          "id": "contact",
+          "title": "Management and contact"
         },
         {
           "id": "additional",
@@ -539,7 +1135,7 @@
           "key": "managementCompany",
           "label": "Management company",
           "kind": "TEXT",
-          "section": "association",
+          "section": "contact",
           "required": false,
           "maxLength": 200
         },

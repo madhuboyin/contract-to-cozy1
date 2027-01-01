@@ -78,7 +78,7 @@ test('reported statuses stay apart from decisions on record; only the associatio
   ] }, 'p1', NOW);
   const [summary, list] = result.blocks;
   assert.equal(summary.title, 'Maple Ridge HOA');
-  assert.equal(summary.body, 'Managed by Summit Management. Dues are $250 monthly, next due Nov 1, 2026. 3 approval requests: 1 approved by the association, 1 awaiting a decision. 2 open violations.');
+  assert.equal(summary.body, 'Managed by Summit Management. Dues are $250 monthly ($3,000 a year), next due Nov 1, 2026. 3 approval requests: 1 approved by the association, 1 awaiting a decision. 2 open violations.');
   assert.equal(summary.tone, 'CAUTION');
   assert.deepEqual(summary.actions, []);
   assert.deepEqual(list.sections.map((section) => [section.title, section.items.map((item) => item.title)]), [

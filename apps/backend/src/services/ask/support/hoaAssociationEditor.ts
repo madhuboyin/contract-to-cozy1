@@ -5,8 +5,8 @@ import { diffEditorValues, readEditorAnswer, type RecordEditorDescriptor, type R
 
 export const HOA_ASSOCIATION_EDITOR_SECTIONS = [
   { id: 'association', title: 'Association' },
-  { id: 'contact', title: 'Contact' },
   { id: 'dues', title: 'Dues' },
+  { id: 'contact', title: 'Management and contact' },
   { id: 'additional', title: 'Additional information' },
 ] as const;
 
@@ -14,7 +14,7 @@ const DUES_FREQUENCY_NEEDED = 'Choose how often these dues are paid.';
 const DUES_AMOUNT_NEEDED = 'Enter the dues amount, or clear the payment frequency.';
 export const HOA_ASSOCIATION_EDITOR_FIELDS: readonly RecordEditorField[] = [
   { key: 'name', label: 'Association name', kind: 'TEXT', section: 'association', required: true, maxLength: 200 },
-  { key: 'managementCompany', label: 'Management company', kind: 'TEXT', section: 'association', required: false, maxLength: 200 },
+  { key: 'managementCompany', label: 'Management company', kind: 'TEXT', section: 'contact', required: false, maxLength: 200 },
   { key: 'contactName', label: 'Contact name', kind: 'TEXT', section: 'contact', required: false, maxLength: 200 },
   { key: 'contactEmail', label: 'Contact email', kind: 'TEXT', inputType: 'email', section: 'contact', required: false, maxLength: 200 },
   { key: 'contactPhone', label: 'Contact phone', kind: 'TEXT', inputType: 'tel', section: 'contact', required: false, maxLength: 60 },

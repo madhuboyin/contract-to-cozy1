@@ -3408,6 +3408,11 @@ type Shape428 = {
   "context"?: undefined | Shape425;
 };
 type Shape429 = {
+  "title": string;
+  "date": string;
+  "overdue": false | true;
+};
+type Shape430 = {
   "rooms": number;
   "items": number;
   "materials": number;
@@ -3424,8 +3429,13 @@ type Shape429 = {
   "costsMissing"?: undefined | number;
   "expenses"?: undefined | number;
   "taxAssessment"?: undefined | "MATCHED" | "NOT_MATCHED";
+  "projects"?: undefined | number;
+  "projectDate"?: undefined | Shape429;
+  "diyProjects"?: undefined | number;
+  "openFindings"?: undefined | number;
+  "hoaDues"?: undefined | Shape429;
 };
-type Shape430 = {
+type Shape431 = {
   "propertyId": string;
   "generatedAt": string;
   "journeyContext": Shape411;
@@ -3438,7 +3448,7 @@ type Shape430 = {
   "discoveryTopics": Array<Shape410>;
   "featuredPrompts": Array<Shape428>;
   "suggestedQuestions": Array<string>;
-  "recordCounts"?: undefined | null | Shape429;
+  "recordCounts"?: undefined | null | Shape430;
 };
 export type AskExecutionStatus = "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
 export type AskExecutionStatusInput = "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
@@ -3566,7 +3576,7 @@ export type AskTargetSelection = Shape407;
 export type AskDiscoveryTopicId = "HOME_RECORD" | "HOME_CARE" | "DIY_PROJECTS";
 export type AskDiscoveryStarter = Shape408;
 export type AskDiscoveryTopic = Shape410;
-export type ConciergeHomeView = Shape430;
+export type ConciergeHomeView = Shape431;
 export type AskRecordEditor = RecordEditorDescriptor;
 export type AskRecordEditorField = RecordEditorField;
 export type AskRecordEditorFieldKind = RecordEditorFieldKind;

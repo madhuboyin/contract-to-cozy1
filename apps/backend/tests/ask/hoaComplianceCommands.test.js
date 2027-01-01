@@ -86,7 +86,7 @@ test('association setup and update use one compact editor with contact controls 
   try {
     const add = await as('CONTRIBUTOR', M.ASSOCIATION, launch('ASSOCIATION', 'prop-1'));
     const capture = add.captureRequests[0];
-    assert.deepEqual(capture.editor.sections.map((section) => section.title), ['Association', 'Contact', 'Dues', 'Additional information']);
+    assert.deepEqual(capture.editor.sections.map((section) => section.title), ['Association', 'Dues', 'Management and contact', 'Additional information']);
     assert.equal(capture.editor.fields.find((field) => field.key === 'contactEmail').inputType, 'email');
     assert.equal(capture.editor.fields.find((field) => field.key === 'contactPhone').inputType, 'tel');
     assert.equal(capture.editor.fields.find((field) => field.key === 'duesAmount').kind, 'MONEY');

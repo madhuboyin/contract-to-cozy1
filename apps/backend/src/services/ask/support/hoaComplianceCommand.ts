@@ -41,6 +41,10 @@ export const HOA_REPORTED_STATUS_LABELS: Record<string, string> = {
 };
 export const HOA_DUES_FREQUENCIES = ['MONTHLY', 'QUARTERLY', 'ANNUAL'] as const;
 export const HOA_DUES_LABELS: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUAL: 'Yearly' };
+/** What dues come to over a year, or null when they are already yearly or not fully known. */
+export const hoaYearlyCents = (cents: number | null | undefined, frequency: string | null | undefined): number | null => (
+  cents == null || (frequency !== 'MONTHLY' && frequency !== 'QUARTERLY') ? null : cents * (frequency === 'MONTHLY' ? 12 : 4)
+);
 export const HOA_SEVERITIES = ['INFO', 'WARNING', 'CRITICAL'] as const;
 export const HOA_SEVERITY_LABELS: Record<string, string> = { INFO: 'For information', WARNING: 'Needs attention', CRITICAL: 'Urgent' };
 

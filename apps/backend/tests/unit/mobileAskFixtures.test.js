@@ -38,7 +38,10 @@ test('the mobile copy of the capture catalog matches the live catalog', () => {
   const live = [...CONTEXT_CAPTURE_DEFINITIONS]
     .sort((a, b) => (a.captureKey < b.captureKey ? -1 : 1))
     .map((d) => ({ captureKey: d.captureKey, title: d.title, question: d.question, helpText: d.helpText ?? null, allowNotSure: d.allowNotSure, sensitivity: d.sensitivity, inputSchema: d.inputSchema }));
-  assert.deepEqual(JSON.parse(JSON.stringify(copy)), JSON.parse(JSON.stringify(live)));
+  // Some questions accept a year up to this one (or a little past it), so the copy, made in 2026, is read as if it were made this year.
+  const since = new Date().getFullYear() - 2026;
+  const thisYear = JSON.parse(JSON.stringify(copy), (key, value) => (key === 'max' && value >= 2026 && value <= 2036 ? value + since : value));
+  assert.deepEqual(thisYear, JSON.parse(JSON.stringify(live)));
 });
 
 // Phase 2 §C: the mobile coverage manifest must match the operation registry and the mobile build's renderers.
@@ -66,6 +69,6 @@ const PROJECT = { name: 'Deck', projectType: 'DECK_PATIO', fulfillmentMode: 'DIY
 test('the mobile project and HOA form fixtures are what the server sends', () => {
   const { projectCaptureRequest } = require('../../src/services/ask/handlers/projectTracker.handler');
   const { formCapture } = require('../../src/services/ask/handlers/hoaComplianceCommands.handler');
-  const live = { project: projectCaptureRequest('v1', PROJECT), hoa: formCapture('ASSOCIATION', 'v1', {}) };
+  const live = { project: projectCaptureRequest('v1', PROJECT), projectNew: projectCaptureRequest('v1'), hoa: formCapture('ASSOCIATION', 'v1', {}) };
   assert.deepEqual(require(path.join(__dirname, '../../../mobile/src/__tests__/fixtures/planForms.json')), JSON.parse(JSON.stringify(live)));
 });

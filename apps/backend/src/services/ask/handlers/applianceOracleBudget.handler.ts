@@ -1,6 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition phase 1, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { recordedUpkeepThisYear, type RecordedUpkeep } from '../support/budgetRecordedSpending';
 import { sourceRef, withSources } from '../composition/sourceAuthorization';
 import { type AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { type AskOperationResult } from '../askOperationRegistry';
@@ -286,7 +287,24 @@ export function budgetHorizonYears(message: string): number | null {
   return years >= 2 && years <= 30 ? years : null;
 }
 
-export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMARY_OWNER_ONLY', propertyId: string, horizonYears: number | null = null): AskOperationResult {
+/** What was recorded this year beside what the forecast comes to by now. It compares two figures and draws no conclusion: unrecorded bills are not in it. */
+function recordedUpkeepBlock(recorded: RecordedUpkeep, months: BudgetForecastView['monthlyForecasts']): AskPresentationBlock {
+  const sofar = months.slice(0, recorded.month + 1);
+  const through = sofar[sofar.length - 1]?.month;
+  const items = [
+    { id: 'recorded-upkeep', title: 'You recorded', status: wholeDollars(recorded.total), meta: [recorded.count ? `${recorded.count} expense${recorded.count === 1 ? '' : 's'}` : 'No upkeep expenses yet'] },
+    ...(through ? [{ id: 'forecast-upkeep', title: recorded.month ? `Forecast, January to ${through}` : 'Forecast for January', status: wholeDollars(sofar.reduce((sum, month) => sum + month.total, 0)), meta: [] }] : []),
+  ];
+  const sections = [{ id: 'budget-recorded', title: 'So far this year', count: items.length, items }];
+  return {
+    type: 'GROUPED_LIST', filters: [], id: 'budget-forecast-recorded', title: `Your upkeep budget so far in ${recorded.year}`,
+    description: 'The upkeep you recorded, next to the yearly budget’s monthly forecast. It covers repairs, materials, landscaping and pest control, not projects or anything you haven’t recorded.',
+    sections, collection: collectionDescriptor({ sourceTotal: items.length, fetchedCount: items.length, sections, nextPageAvailable: false }),
+    actions: [{ id: 'budget-expenses-open', label: 'See my expenses', interactionType: 'START_WORKFLOW' as const, message: 'Show my expenses', operationId: 'OWNERSHIP_COSTS' as const, style: 'SECONDARY' as const }],
+  };
+}
+
+export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMARY_OWNER_ONLY', propertyId: string, horizonYears: number | null = null, recorded: RecordedUpkeep | null = null): AskOperationResult {
   if (forecast === 'PRIMARY_OWNER_ONLY') {
     return {
       status: 'BLOCKED', reasonCode: 'BUDGET_PLANNER_PRIMARY_OWNER_ONLY',
@@ -305,7 +323,7 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
     type: 'SUMMARY', id: 'budget-forecast-summary',
     // Browser run 2026-12-13: "how much budget i need … over the next 5 years" got the annual figure only. A multi-year question leads with the total.
     title: horizonYears ? `About ${wholeDollars(forecast.totalAnnualCost * horizonYears)} over ${horizonYears} years for upkeep` : `About ${wholeDollars(forecast.totalAnnualCost)} a year for upkeep`,
-    body: `${horizonYears ? `That is ${wholeDollars(forecast.totalAnnualCost)} a year for ${horizonYears} years at today’s prices; it covers routine upkeep, not big replacements such as a roof or furnace, which your capital plan covers. ` : ''}${wholeDollars(forecast.monthlyAverage)} per month on average${busiest ? ` · Highest in ${busiest.month}: ${wholeDollars(busiest.total)}` : ''} · ${forecast.confidenceLevel}% confidence.`,
+    body: `${horizonYears ? `That is ${wholeDollars(forecast.totalAnnualCost)} a year for ${horizonYears} years at today’s prices; it covers routine upkeep, not big replacements such as a roof or furnace, which your capital plan covers. ` : ''}${wholeDollars(forecast.monthlyAverage)} per month on average${busiest ? ` · Highest in ${busiest.month}: ${wholeDollars(busiest.total)}` : ''} · A yearly budget for a typical year.`,
     tone: 'DEFAULT', actions: [],
   }];
   if (forecast.yearBuiltAssumed) {
@@ -326,7 +344,7 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
   ].filter((section) => section.count > 0);
   blocks.push({
     type: 'GROUPED_LIST', filters: [], id: 'budget-forecast-items', title: 'Where the upkeep budget goes',
-    description: 'Estimated annual upkeep by category.',
+    description: 'Your budget planner: a yearly upkeep budget with a monthly average, month-by-month amounts and a split by category.',
     presentation: {
       pattern: 'BUDGET_BREAKDOWN',
       summary: {
@@ -352,11 +370,11 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
           `A base monthly cost for this home's dwelling type`,
           `A home-age adjustment using ${forecast.propertyAge} years`,
           'Seasonal multipliers and typical tasks for each month',
-          `${forecast.confidenceLevel}% confidence based partly on the inventory recorded for this home`,
+          `How sure the estimate is: ${forecast.confidenceLevel}%. It starts at 60% and goes up with each item in your home inventory, to 95% at most`,
         ],
         improvements: forecast.yearBuiltAssumed
-          ? ['Add the year built so the age adjustment uses the home’s recorded age.', 'Keep the home inventory current so confidence reflects the systems and appliances on record.']
-          : ['Keep the year built and home inventory current so the estimate continues to use the best available property facts.'],
+          ? ['Add the year built so the age adjustment uses the home’s recorded age.', 'Add your systems and appliances to the home inventory: each one makes the estimate a little surer.']
+          : ['Add any systems and appliances that are missing from the home inventory: each one makes the estimate a little surer.'],
       },
     },
     sections: budgetSections,
@@ -367,9 +385,9 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
       nextPageAvailable: false,
     }),
     actions: [],
-  }, {
+  }, ...(recorded ? [recordedUpkeepBlock(recorded, forecast.monthlyForecasts)] : []), {
     type: 'BOUNDARY', id: 'budget-forecast-boundary', title: 'A typical-cost estimate, not your spending',
-    body: 'The forecast uses typical upkeep costs for this kind of home and its age, not what you have actually spent. Use it to set aside a buffer, and check real bills against it.',
+    body: 'This budget uses typical upkeep costs for this kind of home and its age, not what you have actually spent. Use it to set aside a buffer, and check real bills against it.',
     severity: 'INFO', suggestions: [],
   });
   return { status: 'ANSWERED', reasonCode: 'BUDGET_FORECAST_READY', blocks, suggestions: [] };
@@ -378,7 +396,7 @@ export function maintenanceBudgetFromView(forecast: BudgetForecastView | 'PRIMAR
 async function maintenanceBudgetResult(propertyId: string, userId: string, message = ''): Promise<AskOperationResult> {
   try {
     // FR-AUT-1: the forecast is computed from the property's own facts, so the property is its source.
-    return withSources(maintenanceBudgetFromView(await budgetForecasterService.generateBudgetForecast(propertyId, userId, { includeRecommendations: false }), propertyId, budgetHorizonYears(message)), [sourceRef('Property', propertyId)]);
+    return withSources(maintenanceBudgetFromView(await budgetForecasterService.generateBudgetForecast(propertyId, userId, { includeRecommendations: false }), propertyId, budgetHorizonYears(message), await recordedUpkeepThisYear(propertyId, userId)), [sourceRef('Property', propertyId)]);
   } catch (error) {
     if (error instanceof Error && error.message === 'Property not found') return withSources(maintenanceBudgetFromView('PRIMARY_OWNER_ONLY', propertyId), []);
     throw error;

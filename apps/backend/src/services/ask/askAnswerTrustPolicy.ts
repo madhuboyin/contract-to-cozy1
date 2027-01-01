@@ -77,7 +77,7 @@ const OPERATION_BOUNDARIES: Partial<Record<AskOperationId, ReadonlySet<string>>>
   INCIDENT_CLAIM_STATUS: new Set(['claim-status-boundary']),
   DOCUMENT_LOOKUP: new Set(['document-lookup-boundary']),
   APPLIANCE_FAILURE_RISK: new Set(['appliance-oracle-boundary']),
-  MAINTENANCE_BUDGET_FORECAST: new Set(['budget-forecast-boundary']),
+  MAINTENANCE_BUDGET_FORECAST: new Set(['budget-forecast-boundary', 'budget-expenses-open']),
   // FRD v1.64: the safety-first boundary was never declared, so the validator removed it and then withheld every
   // INCIDENT_CONTINUATION answer for having no direct answer ("I couldn't verify this answer").
   INCIDENT_CONTINUATION: new Set(['incident-continuation-boundary', 'claim-status-boundary']),

@@ -1,3 +1,4 @@
+import { activeFields } from './capture';
 import type { CaptureField, EditorField, RecordEditorSpec, Values } from './capture';
 
 /** How a longer form is laid out in its own sheet. What is asked, and what is sent, stay the server's. */
@@ -10,20 +11,25 @@ const WORTH_LISTING = 4;
 const isEmpty = (field: CaptureField, value: unknown) => {
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return true;
   // "None", already chosen for them, is nothing to look at.
-  return field.inputSchema.type === 'SINGLE_SELECT' && /^(?:none|unknown)$/i.test(field.inputSchema.options.find(o => o.value === value)?.label ?? '');
+  return field.inputSchema.type === 'SINGLE_SELECT' && /^(?:none|unknown|not sure(?: yet)?)$/i.test(field.inputSchema.options.find(o => o.value === value)?.label ?? '');
 };
+
+/** A question already answered "Not sure yet" can wait even when it needs an answer: it has one. */
+const notSureYet = (field: CaptureField, value: unknown) => field.inputSchema.type === 'SINGLE_SELECT' && /^not sure(?: yet)?$/i.test(field.inputSchema.options.find(o => o.value === value)?.label ?? '');
 
 /** A form that needs nothing still asks this many things at once. */
 const ASKED_AT_ONCE = 3;
 
 /** The optional fields that wait behind "Additional details": never one that already says something, and a follow-up stays with its question. */
 export function tucked(all: CaptureField[], initial: Values, inView: readonly string[] = []): Set<string> {
+  const asked = new Set(activeFields(all, initial).map(f => f.key));
   // Many questions with the same answers are one short list, which is read as a whole.
   const listed = new Set(runs(all, () => false, answers).flatMap(run => (run.kind === 'list' ? run.fields.map(f => f.key) : [])));
-  let waiting = all.filter(f => !f.required && !f.when && !inView.includes(f.key) && !listed.has(f.key) && isEmpty(f, initial[f.key]));
+  let waiting = all.filter(f => (!f.required || notSureYet(f, initial[f.key])) && !f.when && !inView.includes(f.key) && !listed.has(f.key) && isEmpty(f, initial[f.key]));
   if (!all.some(f => f.required)) waiting = waiting.slice(Math.max(0, ASKED_AT_ONCE - all.filter(f => !f.when && !waiting.includes(f)).length));
   const away = new Set(waiting.map(f => f.key));
-  for (const f of all) if (f.when && !f.required && away.has(f.when.fieldKey) && isEmpty(f, initial[f.key])) away.add(f.key);
+  const parked = new Set(waiting.filter(f => notSureYet(f, initial[f.key])).map(f => f.key));
+  for (const f of all) if (f.when && (!f.required || (!asked.has(f.key) && parked.has(f.when.fieldKey))) && away.has(f.when.fieldKey) && isEmpty(f, initial[f.key])) away.add(f.key);
   // A question whose follow-up has to stay in view stays with it.
   for (const f of all) if (f.when && !away.has(f.key)) away.delete(f.when.fieldKey);
   return away.size >= WORTH_TUCKING ? away : new Set();
@@ -31,6 +37,10 @@ export function tucked(all: CaptureField[], initial: Values, inView: readonly st
 
 /** What a thing being added is known by, so these stay in view though none has to be filled in. The rest waits. */
 export const IN_VIEW: Record<string, string[]> = {
+  /** A budget and a first step are what a plan is for, though neither has to be known yet. */
+  PROJECT_TRACKER_CREATE_INPUTS: ['contractorName', 'contractAmountDollars', 'expectedEndDate', 'initialMilestoneName', 'initialMilestoneDate'],
+  /** Dues are most of why an association is set up. */
+  HOA_ASSOCIATION: ['duesAmount', 'duesFrequency', 'nextDueDate'],
   MATERIAL_SPEC_INPUTS: ['roomId', 'manufacturer', 'productName', 'colorCode', 'finish', 'surface'],
   /** When it is due says as much about a repeating task as how often. */
   MAINTENANCE_TASK_INPUTS: ['nextDueDate'],
@@ -46,7 +56,8 @@ export const IN_VIEW: Record<string, string[]> = {
 
 /** The same for a record being added or edited. A section the server keeps closed waits as a whole, defaults included. */
 export function editorTucked(editor: RecordEditorSpec, initial: Record<string, string>, captureKey = ''): Set<string> {
-  const inView = editor.mode === 'add' ? IN_VIEW[captureKey] ?? [] : [];
+  const adding = (editor.mode ?? (captureKey === 'HOA_ASSOCIATION' && !initial.name ? 'add' : 'edit')) === 'add';
+  const inView = adding ? IN_VIEW[captureKey] ?? [] : [];
   const closed = new Set(editor.sections.filter(s => s.collapsed).map(s => s.id));
   const says = (f: EditorField) => {
     const value = initial[f.key] ?? '';

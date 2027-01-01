@@ -26,7 +26,7 @@ export function Choice({ label, selected, onPress, disabled, theme, multiple }: 
   );
 }
 
-export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, grows, amount, inputRef }: {
+export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, grows, amount, inputRef, onLeave }: {
   label: string; value: string; /** Dollars: shown with its commas once it has been typed. */ amount?: boolean; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
   keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad';
   placeholder?: string; maxLength?: number;
@@ -35,7 +35,7 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
   /** At the end of its label's own line. */
   end?: boolean;
   /** One line to begin with, taller as more is typed. */
-  grows?: boolean; inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  grows?: boolean; /** Typing in it has ended. */ onLeave?(): void; inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const own = useRef<ComponentRef<typeof TextInput>>(null);
   const [typingNow, setTypingNow] = useState(false);
@@ -46,7 +46,7 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
   useImperativeHandle<TypedField | null, TypedField | null>(typing, () => (disabled ? null : own.current), [typing, disabled]);
   return (
     <>
-      <TextInput ref={own} accessibilityLabel={label} value={amount && !typingNow ? grouped(value) : value} onFocus={amount ? () => setTypingNow(true) : undefined} onBlur={amount ? () => setTypingNow(false) : undefined} onChangeText={onChange} editable={!disabled} multiline={multiline}
+      <TextInput ref={own} accessibilityLabel={label} value={amount && !typingNow ? grouped(value) : value} onFocus={amount ? () => setTypingNow(true) : undefined} onBlur={amount || onLeave ? () => { setTypingNow(false); onLeave?.(); } : undefined} onChangeText={onChange} editable={!disabled} multiline={multiline} submitBehavior={onLeave ? 'blurAndSubmit' : undefined}
         keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
         inputAccessoryViewID={needsDoneBar ? accessoryId : undefined}
         style={[styles.input, multiline && (grows ? styles.growing : styles.textarea), { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />
@@ -69,6 +69,8 @@ export function useRoomForRows() {
 }
 /** A name longer than this leaves too little of the line for what is typed. */
 export const NAME_FITS = 24;
+/** A longer answer than this does not fit beside its name. */
+const VALUE_FITS = 22;
 
 /** The fields of one group, as one card. */
 export function FormCard({ children, theme }: { children: ReactNode; theme: Theme }) {
@@ -107,11 +109,15 @@ export function TextRow({ name, short, first, note, problem, view, theme, after,
 } & Omit<Parameters<typeof Input>[0], 'plain' | 'end' | 'inputRef'>) {
   const room = useRoomForRows();
   const ref = useRef<ComponentRef<typeof TextInput>>(null);
-  const beside = room && short && !input.multiline;
+  // A long name would be cut off at the end of its line, so once it is typed it gets the full width, and as many lines as it needs.
+  const wraps = !input.multiline && !input.amount && (!input.keyboard || input.keyboard === 'default');
+  const [long, setLong] = useState(input.value.length > VALUE_FITS);
+  const spread = wraps && long;
+  const beside = room && short && !input.multiline && !spread;
   return (
     <FormRow first={first} name={name} note={note} problem={problem} view={view} theme={theme} onPress={beside ? () => ref.current?.focus() : undefined}>
       <View style={beside ? styles.value : styles.valueUnder}>
-        <Input {...input} theme={theme} inputRef={ref} plain end={beside} />
+        <Input {...input} multiline={input.multiline || spread} grows={input.grows || spread} theme={theme} inputRef={ref} plain end={beside} onLeave={wraps ? () => setLong(input.value.length > VALUE_FITS) : undefined} />
         {after ? <Text style={[styles.label, { color: theme.muted }]}>{after}</Text> : null}
       </View>
       {input.multiline && input.maxLength && (!input.grows || input.value.length > input.maxLength * 0.8) ? <Text accessibilityLabel={`${input.value.length} of ${input.maxLength} characters`} style={[styles.note, styles.count, { color: theme.muted }]}>{input.value.length} / {input.maxLength}</Text> : null}

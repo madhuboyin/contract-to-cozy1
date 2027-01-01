@@ -43,6 +43,7 @@ const guideAction = (projectId: string) => ({
   id: DIY_START_GUIDE_ACTION_ID, label: 'Guide me through this project', interactionType: 'START_WORKFLOW' as const, message: 'Guide me through this project.',
   operationId: 'DIY_PROJECT_GUIDE', entityType: DIY_PROJECT_ENTITY_TYPE, entityId: projectId, style: 'PRIMARY' as const,
 });
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 const minutes = (value: number | null | undefined) => (!value ? null : value < 60 ? `About ${value} min` : `About ${Math.round((value / 60) * 10) / 10} hr`);
 
 // ---- browse (read-only) ---------------------------------------------------------------------------------------------------------------------------------
@@ -102,7 +103,7 @@ export function diyTemplateBrowseFromItems(view: { items: StartableTemplate[]; h
     id: 'diy-templates', title: 'Reviewed projects', count: view.sourceTotal ?? view.items.length,
     items: view.items.map((item) => ({
       id: item.openProjectId ?? item.id, title: item.title, description: item.shortDescription,
-      meta: [CATEGORY_LABELS[item.category] ?? item.category, `${item.stepCount} steps`, minutes(item.estimatedMinutes)].filter((value): value is string => Boolean(value)),
+      meta: [CATEGORY_LABELS[item.category] ?? item.category, DIY_DIFFICULTY_LABELS[item.difficultyLevel] ?? null, minutes(item.estimatedMinutes), plural(item.stepCount, 'step'), item.toolCount ? plural(item.toolCount, 'tool') : null].filter((value): value is string => Boolean(value)),
       status: item.openProjectId ? 'Already started' : null,
       entityType: item.openProjectId ? DIY_PROJECT_ENTITY_TYPE : DIY_TEMPLATE_ENTITY_TYPE,
       ...(item.openProjectId

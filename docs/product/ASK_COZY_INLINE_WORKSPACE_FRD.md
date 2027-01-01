@@ -1,5 +1,22 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.695 — Plan and monitor, step 3 (first part): what is under way, the next dates, and spending beside the forecast (2026-12-31, server and app).**
+
+- **The Plan and monitor menu says what is under way.** The project tracker row shows how many projects are open and the next dated milestone ("2 under way · Old deck removed due Mar 4"). DIY, inspection findings and HOA rows show their own count or the next dues date. A date that has passed says so. A row with nothing to say keeps its description. `recordCounts` carries `projects`, `projectDate`, `diyProjects`, `openFindings` and `hoaDues`, each left out when it can't be read.
+- **Recorded upkeep beside the forecast.** The budget answer adds this year's recorded repairs, materials, landscaping and pest control next to what the forecast comes to for the same months, with a way to the expenses. Project costs are left out. It compares two figures and draws no conclusion, because unrecorded bills are not in it. It is left out when expenses can't be read.
+- **The budget answer is no longer held back when typed.** With the planner's real data, "What is our yearly maintenance budget?" could score as unsure and be replaced by a question. The answer now says it is the yearly upkeep budget; the check itself is unchanged.
+- **DIY project rows** add the difficulty and how many tools are needed.
+- **Not built, each waiting for the owner's decision:** a monthly savings target (it has to be stored, so it needs a schema change) and recording a new incident apart from a claim.
+
+**Revision 1.694 — Plan and monitor, step 2: shorter forms and plainer reviews (2026-12-31, server and app).**
+
+- **Starting a project takes a name, the kind of work and a planned start (PM-06, PM-16, PM-17, PM-19).** Budget, contractor and first milestone can be left blank; a blank budget is saved as unknown, never $0. Budget, both dates and the milestone stay in view. Permits, HOA approval and documents wait under "Additional details", already answered "Not sure yet". The expected finish can be the start day but not earlier. A milestone date needs a milestone.
+- **Milestone ideas follow the kind of project.** Four common first steps are offered beside the typed answer (`projectMilestoneIdeas.ts`). None is added by itself.
+- **HOA dues come first and say what they come to (PM-22, PM-24).** Dues sit right after the association's name, with the management company and contact after them. The summary and the review add the yearly total for monthly and quarterly dues; the summary no longer rounds away cents. In the app, a long answer gets the full width and as many lines as it needs once it is typed.
+- **Skill levels are explained and reviewed by level (PM-12, PM-13).** The form says what beginner, intermediate and advanced mean. More than three changes are gathered by level; three or fewer still show before and after.
+- **An inspection report has its own upload (PM-09, PM-21).** The sheet is titled for it, puts PDF first, says the file has to be a PDF, and can use a PDF already in Home Records. Saved files are looked up only when asked for.
+- **The budget says what it is (PM-10, PM-25, PM-26).** It describes a typical year, not a named one. "How sure the estimate is" explains that it starts at 60% and rises with each inventory item. The app's chart says to tap a month.
+
 **Revision 1.693 — Plan and monitor, step 1: dates, dues, own projects, emergencies and who can open a file (2026-12-31, server and app).**
 
 - **A date comes back when a form is reopened (PM-01).** The server returns a date it has read from a form as plain text; the app's date field now takes a day, month or year written that way. This covers every form in the app, not only projects.
@@ -557,7 +574,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.693
+**Version:** 1.695
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

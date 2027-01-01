@@ -213,7 +213,7 @@ test('Budget Planner: the calculated yearly and monthly forecast by category and
   assert.equal(aiCalls, 0);
   const [summary, list] = result.blocks;
   assert.match(summary.title, /^About \$[\d,]+ a year for upkeep$/);
-  assert.match(summary.body, /^\$[\d,]+ per month on average · Highest in \w+: \$[\d,]+ · 70% confidence\.$/);
+  assert.match(summary.body, /^\$[\d,]+ per month on average · Highest in \w+: \$[\d,]+ · A yearly budget for a typical year\.$/);
   assert.deepEqual(summary.actions, [], 'Ask links to no Budget Planner page');
   assert.equal(result.blocks.some((block) => block.id === 'budget-forecast-assumed-age'), false);
   assert.deepEqual(list.sections.map((section) => section.title), ['By category', 'By month']);

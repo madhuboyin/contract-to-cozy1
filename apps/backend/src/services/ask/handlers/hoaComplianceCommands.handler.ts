@@ -17,7 +17,7 @@ import { hoaComplianceService } from '../../hoaCompliance.service';
 import { createHoaApprovalRecordWithEffects, reportHoaViolationWithEffects, upsertHoaAssociationWithEffects } from '../../hoaComplianceOperations';
 import {
   HOA_COMMAND_MESSAGES, HOA_DUES_FREQUENCIES, HOA_DUES_LABELS, HOA_FORM_CAPTURE_KEYS, HOA_REPORTED_STATUSES, HOA_REPORTED_STATUS_LABELS, HOA_SEVERITIES, HOA_SEVERITY_LABELS,
-  HOA_WORK_TYPES, HOA_WORK_TYPE_LABELS, hoaCommandEntityType, hoaCommandKindFromMessage, hoaServiceBody, parseHoaFormAnswer,
+  HOA_WORK_TYPES, HOA_WORK_TYPE_LABELS, hoaCommandEntityType, hoaCommandKindFromMessage, hoaServiceBody, hoaYearlyCents, parseHoaFormAnswer,
   type HoaCommandKind, type HoaFormKind, type HoaFormValues,
 } from '../support/hoaComplianceCommand';
 import { editorToGroupSchema } from '../recordEditor/recordEditor.contract';
@@ -150,10 +150,14 @@ export async function hoaCommandResult(userId: string, propertyId: string, launc
     const changes = hoaAssociationEditorChanges(descriptor.original, checked.values);
     if (!changes.length) return unavailable('HOA_ASSOCIATION_NO_CHANGE', 'Nothing to change', 'These details match what is already recorded. Nothing has changed.');
     const formValues = hoaAssociationEditorFormValues(checked.values);
+    // What the dues come to, when the dues are what is being saved.
+    const yearly = changes.some((change) => change.key === 'duesAmount' || change.key === 'duesFrequency')
+      ? hoaYearlyCents(typeof formValues.duesAmount === 'number' ? Math.round(formValues.duesAmount * 100) : null, formValues.duesFrequency as string | null) : null;
     return review(`association-${sha(JSON.stringify(formValues)).slice(0, 12)}`, contextVersion, { hoaForm: formValues, hoaChangedKeys: changes.map((change) => change.key) }, {
       title: association ? 'Save these HOA details?' : 'Set up this HOA?', confirmLabel: 'Save HOA details',
       description: 'This records your association and what you pay. Nothing is sent to the association.',
-      fields: changes.map((change) => ({ label: change.label, value: association ? `${change.before} → ${change.after}` : change.after })),
+      fields: changes.map((change) => ({ label: change.label, value: association ? `${change.before} → ${change.after}` : change.after }))
+        .concat(yearly === null ? [] : [{ label: 'Dues over a year', value: money(yearly / 100) ?? '' }]),
     }, 'ASSOCIATION', undefined, association);
   }
 

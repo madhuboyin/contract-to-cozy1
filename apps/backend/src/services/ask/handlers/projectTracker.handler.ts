@@ -18,6 +18,7 @@ import { ProjectTrackerChangeOrderInputSchema, ProjectTrackerCompletionInputSche
 import { PROJECT_TRACKER_ACTION_IDS, PROJECT_TRACKER_COMMAND_CAPTURE_KEY, PROJECT_TRACKER_COMMAND_MESSAGE, PROJECT_TRACKER_CREATE_ACTION_ID, PROJECT_TRACKER_CREATE_DIY_MESSAGE, PROJECT_TRACKER_CREATE_CAPTURE_KEY, PROJECT_TRACKER_CREATE_MESSAGE } from '../support/projectTrackerConstants';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import type { AskViewState } from '../support/executionState';
+import { PROJECT_MILESTONE_IDEAS } from '../support/projectMilestoneIdeas';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { GUIDANCE_STEP_REFUSAL_TEXT, resolveGuidanceStepBinding, type GuidanceStepBindingResult } from '../support/guidanceStepBinding';
 import { reportProjectClosure } from '../../guidanceEngine/projectJourneyReporting';
@@ -363,26 +364,27 @@ export async function projectDocuments(propertyId: string, ids: unknown): Promis
 export function projectCaptureRequest(contextVersion: string, entered?: Partial<ProjectCreateInput>, documentOptions: ProjectDocumentOption[] = []): AskCaptureRequest {
   const whenKnown = (fieldKey: string) => ({ fieldKey, operator: 'NOT_EQUALS' as const, value: 'UNKNOWN' });
   return { requirementId: 'project-tracker-create-inputs', captureKey: PROJECT_TRACKER_CREATE_CAPTURE_KEY, classification: 'WORKFLOW_INPUT', state: 'UNKNOWN', presentation: 'FORM',
-    title: 'Start a project', question: 'What work are you planning, and what is the first milestone?',
-    helpText: 'Cozy keeps the project’s dates, costs and milestones together. Add one real first step so the plan has somewhere to start.',
+    title: 'Start a project', question: 'What work are you planning?',
+    helpText: 'A name, the kind of work and a planned start are enough. Add the rest when you know it.',
     inputSchema: { type: 'GROUP', groups: [
-      { id: 'project', title: 'Project', description: 'Name the work and choose the closest project type.', fieldKeys: ['name', 'projectType'] },
-      { id: 'team-budget', title: 'Team and budget', description: 'Who is doing the work and the amount you are planning around.', fieldKeys: ['fulfillmentMode', 'contractorName', 'contractAmountDollars'] },
-      { id: 'schedule', title: 'Schedule and milestone', description: 'Set the working dates and the first concrete checkpoint.', fieldKeys: ['startDate', 'expectedEndDate', 'initialMilestoneName', 'initialMilestoneDate'] },
-      { id: 'requirements', title: 'Requirements and documents', description: 'Record permit and HOA decisions, then attach a contract if you have one.', fieldKeys: ['permitApplicability', 'permitApplicabilityBasis', 'hoaApplicability', 'hoaApplicabilityBasis', 'contractDocumentIds'] },
+      { id: 'project', title: 'The project', fieldKeys: ['name', 'projectType', 'fulfillmentMode', 'contractorName'] },
+      { id: 'budget-schedule', title: 'Budget and schedule', fieldKeys: ['contractAmountDollars', 'startDate', 'expectedEndDate'] },
+      { id: 'milestone', title: 'First milestone', fieldKeys: ['initialMilestoneName', 'initialMilestoneDate'] },
+      { id: 'approvals', title: 'Permits and HOA', fieldKeys: ['permitApplicability', 'permitApplicabilityBasis', 'hoaApplicability', 'hoaApplicabilityBasis'] },
+      { id: 'documents', title: 'Documents', fieldKeys: ['contractDocumentIds'] },
     ], fields: [
       { key: 'name', label: 'Project name', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
       { key: 'projectType', label: 'Project type', required: true, inputSchema: { type: 'SINGLE_SELECT', options: PROJECT_OPTIONS } },
       { key: 'fulfillmentMode', label: 'Who will do the work?', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [{ value: 'PROVIDER', label: 'A contractor' }, { value: 'DIY', label: 'You or your household' }] } },
-      { key: 'contractorName', label: 'Contractor or company', required: true, when: { fieldKey: 'fulfillmentMode', operator: 'EQUALS', value: 'PROVIDER' }, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
-      { key: 'contractAmountDollars', label: 'Contract or project amount ($)', required: true, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000 } },
-      { key: 'startDate', label: 'Start date', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
-      { key: 'expectedEndDate', label: 'Expected end date', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
+      { key: 'contractorName', label: 'Contractor or company', required: false, helpText: 'Leave this blank if you haven’t chosen one.', when: { fieldKey: 'fulfillmentMode', operator: 'EQUALS', value: 'PROVIDER' }, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
+      { key: 'contractAmountDollars', label: 'Budget ($)', required: false, inputSchema: { type: 'NUMBER', min: 0, max: 100_000_000 } },
+      { key: 'startDate', label: 'Planned start', required: true, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
+      { key: 'expectedEndDate', label: 'Expected finish', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
       { key: 'permitApplicability', label: 'Permit', required: true, inputSchema: { type: 'SINGLE_SELECT', options: REQUIREMENT_OPTIONS } },
-      { key: 'permitApplicabilityBasis', label: 'Permit source or rationale', required: true, when: whenKnown('permitApplicability'), inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
+      { key: 'permitApplicabilityBasis', label: 'How you know (permit)', required: true, when: whenKnown('permitApplicability'), inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
       { key: 'hoaApplicability', label: 'HOA approval', required: true, inputSchema: { type: 'SINGLE_SELECT', options: REQUIREMENT_OPTIONS } },
-      { key: 'hoaApplicabilityBasis', label: 'HOA source or rationale', required: true, when: whenKnown('hoaApplicability'), inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
-      { key: 'initialMilestoneName', label: 'First milestone', required: true, inputSchema: { type: 'SHORT_TEXT', maxLength: 200 } },
+      { key: 'hoaApplicabilityBasis', label: 'How you know (HOA)', required: true, when: whenKnown('hoaApplicability'), inputSchema: { type: 'LONG_TEXT', maxLength: 2000 } },
+      { key: 'initialMilestoneName', label: 'First milestone', required: false, inputSchema: { type: 'SHORT_TEXT', maxLength: 200, suggestionsBy: { field: 'projectType', values: PROJECT_MILESTONE_IDEAS } } },
       { key: 'initialMilestoneDate', label: 'Milestone date', required: false, inputSchema: { type: 'APPROXIMATE_DATE', allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
       projectDocumentField('contractDocumentIds', 'Contract document', documentOptions),
     ] }, currentAnswer: entered ? { ...entered } : { projectType: 'CUSTOM', fulfillmentMode: 'PROVIDER', permitApplicability: 'UNKNOWN', hoaApplicability: 'UNKNOWN' },
@@ -402,18 +404,18 @@ export async function projectTrackerCreateResult(userId: string, propertyId: str
   }
   const contextVersion = await projectTrackerCreateContextVersion(propertyId);
   const documentOptions = await projectDocumentOptions(propertyId);
-  if (!supplied) return { status: 'NEEDS_CONTEXT', reasonCode: 'PROJECT_TRACKER_CREATE_INPUT_REQUIRED', contextVersion, parameters: launch, blocks: [{ type: 'SUMMARY', id: 'project-create-input', title: 'Start a tracked project', body: 'Enter the project, cost, compliance decisions and first milestone, then review everything before it is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [projectCaptureRequest(contextVersion, ownWork ? { projectType: 'CUSTOM', fulfillmentMode: 'DIY', permitApplicability: 'UNKNOWN', hoaApplicability: 'UNKNOWN' } : undefined, documentOptions)], suggestions: [] };
+  if (!supplied) return { status: 'NEEDS_CONTEXT', reasonCode: 'PROJECT_TRACKER_CREATE_INPUT_REQUIRED', contextVersion, parameters: launch, blocks: [{ type: 'SUMMARY', id: 'project-create-input', title: 'Start a tracked project', body: 'Say what you are planning, then review it before it is created.', tone: 'DEFAULT', actions: [] }], captureRequests: [projectCaptureRequest(contextVersion, ownWork ? { projectType: 'CUSTOM', fulfillmentMode: 'DIY', permitApplicability: 'UNKNOWN', hoaApplicability: 'UNKNOWN' } : undefined, documentOptions)], suggestions: [] };
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   return { status: 'NEEDS_CONFIRMATION', reasonCode: 'PROJECT_TRACKER_CREATE_CONFIRMATION_REQUIRED', contextVersion,
     parameters: { projectTrackerCreate: supplied, projectTrackerContextVersion: contextVersion, ...launch, confirmationVersion: 1, confirmationExpiresAt: expiresAt },
-    blocks: [{ type: 'SUMMARY', id: 'project-create-review', title: 'Review this project', body: 'This will create a shared project and its first milestone. Nothing is created until you confirm.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'project-create-review', title: 'Review this project', body: `This will create a shared project${supplied.initialMilestoneName ? ' and its first milestone' : ''}. Nothing is created until you confirm.`, tone: 'DEFAULT', actions: [] }],
     confirmation: { confirmationId: `project-create-${sha(`${propertyId}:${supplied.name}:${supplied.startDate}`).slice(0, 12)}-1`, version: 1, title: `Start "${supplied.name}"?`, description: 'The project will be available in Project Tracker for milestones, payments, change orders, issues, progress and completion evidence.', fields: [
-      { label: 'Type', value: PROJECT_TYPE_LABELS[supplied.projectType] }, { label: 'Who’s doing the work', value: supplied.fulfillmentMode === 'DIY' ? 'You or your household' : supplied.contractorName! },
-      { label: supplied.fulfillmentMode === 'DIY' ? 'Estimated budget' : 'Contract amount', value: reviewDollars(supplied.contractAmountDollars) }, { label: 'Start date', value: reviewDay(supplied.startDate) },
+      { label: 'Type', value: PROJECT_TYPE_LABELS[supplied.projectType] }, { label: 'Who’s doing the work', value: supplied.fulfillmentMode === 'DIY' ? 'You or your household' : supplied.contractorName ?? 'A contractor, not chosen yet' },
+      { label: supplied.fulfillmentMode === 'DIY' ? 'Estimated budget' : 'Contract amount', value: supplied.contractAmountDollars === null ? 'Not decided yet' : reviewDollars(supplied.contractAmountDollars) }, { label: 'Start date', value: reviewDay(supplied.startDate) },
       ...(supplied.expectedEndDate ? [{ label: 'Expected finish', value: reviewDay(supplied.expectedEndDate) }] : []),
-      { label: 'First milestone', value: supplied.initialMilestoneDate ? `${supplied.initialMilestoneName}, ${reviewDay(supplied.initialMilestoneDate)}` : supplied.initialMilestoneName },
+      { label: 'First milestone', value: !supplied.initialMilestoneName ? 'None yet' : supplied.initialMilestoneDate ? `${supplied.initialMilestoneName}, ${reviewDay(supplied.initialMilestoneDate)}` : supplied.initialMilestoneName },
       { label: 'Permit', value: requirementLabel(supplied.permitApplicability) }, { label: 'HOA approval', value: requirementLabel(supplied.hoaApplicability) },
-    ], editableFields: [], confirmLabel: 'Start project', consentText: 'I authorize creating this project and milestone in the shared home record.', expiresAt },
+    ], editableFields: [], confirmLabel: 'Start project', consentText: 'I authorize creating this project in the shared home record.', expiresAt },
     captureRequests: [projectCaptureRequest(contextVersion, supplied, documentOptions)], suggestions: [] };
 }
 
@@ -437,13 +439,13 @@ async function confirmProjectTrackerCreate(ctx: ConfirmCapabilityContext): Promi
   try {
     created = await createProjectWithEffects(ctx.execution.propertyId, ctx.userId, {
       ...(stepBound?.ok ? { guidanceJourneyId: stepBound.binding.journeyId, ...(stepBound.binding.inventoryItemId ? { inventoryItemId: stepBound.binding.inventoryItemId } : {}) } : {}),
-      name: input.name, projectType: input.projectType, fulfillmentMode: input.fulfillmentMode, contractorName: input.fulfillmentMode === 'PROVIDER' ? input.contractorName : undefined,
-      contractAmountCents: Math.round(input.contractAmountDollars * 100), startDate: input.startDate, expectedEndDate: input.expectedEndDate ?? undefined,
+      name: input.name, projectType: input.projectType, fulfillmentMode: input.fulfillmentMode, contractorName: input.fulfillmentMode === 'PROVIDER' ? input.contractorName ?? undefined : undefined,
+      contractAmountCents: input.contractAmountDollars === null ? undefined : Math.round(input.contractAmountDollars * 100), startDate: input.startDate, expectedEndDate: input.expectedEndDate ?? undefined,
       permitApplicability: input.permitApplicability, permitApplicabilityBasis: input.permitApplicabilityBasis ?? undefined,
       hoaApplicability: input.hoaApplicability, hoaApplicabilityBasis: input.hoaApplicabilityBasis ?? undefined,
       // The Home Record id is the reference (owner ruling D-P1); no storage key is copied.
       ...(contractDocument ? { contractDocumentIds: [contractDocument.id] } : {}),
-      sourceType: 'MANUAL', milestones: [{ name: input.initialMilestoneName, scheduledDate: input.initialMilestoneDate ?? undefined, milestoneType: 'STANDARD', requiresPhotoEvidence: false, position: 0 }],
+      sourceType: 'MANUAL', milestones: !input.initialMilestoneName ? [] : [{ name: input.initialMilestoneName, scheduledDate: input.initialMilestoneDate ?? undefined, milestoneType: 'STANDARD', requiresPhotoEvidence: false, position: 0 }],
     } as never, { reuseCreatedSince: ctx.execution.createdAt });
   } catch (error) {
     // A gate's refusal is the homeowner's answer, with the gate's own words.
@@ -457,7 +459,7 @@ async function confirmProjectTrackerCreate(ctx: ConfirmCapabilityContext): Promi
     journeyNote = !stepBound.ok ? (stepBound.reason === 'STEP_DONE' ? 'This step was already done' : GUIDANCE_STEP_REFUSAL_TEXT[stepBound.reason])
       : created.guidanceReported ? 'This step is recorded as done' : 'The project is started, but the journey step could not be updated. Open the journey to check it';
   }
-  const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'PROJECT_TRACKER_CREATE_COMPLETED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `project-created-${projectId}`, title: earlier ? 'Project already started' : 'Project started', status: 'COMPLETED', description: 'The project and its first milestone are now in Project Tracker.', details: [{ label: 'Project', value: input.name }, { label: 'First milestone', value: input.initialMilestoneName }, { label: 'Amount', value: `$${input.contractAmountDollars.toLocaleString('en-US')}` }, ...(journeyNote ? [{ label: 'Guided journey', value: journeyNote }] : [])], actions: [{ id: 'project-tracker-show-projects', label: 'Show my projects', interactionType: 'START_WORKFLOW', message: 'Show my project tracker', operationId: 'PROJECT_TRACKER_PROJECTS', style: 'SECONDARY' }] }], suggestions: [] };
+  const result: AskOperationResult = { status: 'COMPLETED', reasonCode: 'PROJECT_TRACKER_CREATE_COMPLETED', blocks: [{ type: 'WORKFLOW_PROGRESS', id: `project-created-${projectId}`, title: earlier ? 'Project already started' : 'Project started', status: 'COMPLETED', description: input.initialMilestoneName ? 'The project and its first milestone are saved.' : 'The project is saved. Add a milestone when you know the first step.', details: [{ label: 'Project', value: input.name }, ...(input.initialMilestoneName ? [{ label: 'First milestone', value: input.initialMilestoneName }] : []), ...(input.contractAmountDollars === null ? [] : [{ label: 'Budget', value: reviewDollars(input.contractAmountDollars) }]), ...(journeyNote ? [{ label: 'Guided journey', value: journeyNote }] : [])], actions: [{ id: 'project-tracker-show-projects', label: 'Show my projects', interactionType: 'START_WORKFLOW', message: 'Show my project tracker', operationId: 'PROJECT_TRACKER_PROJECTS', style: 'SECONDARY' }] }], suggestions: [] };
   const refresh = await reconcileAskExecutionSideEffects(ctx.userId, ctx.execution, ctx.parameters);
   return { result, artifactType: 'PROJECT_RECORD', artifactId: projectId, refreshedExecutions: refresh.refreshedExecutions };
 }

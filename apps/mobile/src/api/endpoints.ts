@@ -298,6 +298,9 @@ export function createEndpoints(http: Http) {
       /** Presigned links go straight to storage, so the click that asked for one is logged here (fire-and-forget, as on the web). */
       registerDownload: (propertyId: string, recordId: string, versionId: string) =>
         http.request(`/api/properties/${enc(propertyId)}/records/${enc(recordId)}/versions/${enc(versionId)}/register-download`, { method: 'POST', body: {} }),
+      /** The household's saved files, newest first. */
+      list: async (propertyId: string) =>
+        (await get<{ records: HomeRecordDetail[] }>(`/api/properties/${enc(propertyId)}/records?lifecycleStatus=ACTIVE`)).records,
       create: (propertyId: string, form: UploadForm) =>
         http.request<{ record: { id: string; title: string } }>(`/api/properties/${enc(propertyId)}/records`, { method: 'POST', form }),
     },

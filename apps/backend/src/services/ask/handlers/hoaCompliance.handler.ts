@@ -7,7 +7,7 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { hoaComplianceService } from '../../hoaCompliance.service';
 import { humanDate, readableCode } from '../askFormatting';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { HOA_APPROVAL_ENTITY_TYPE, HOA_COMMAND_ACTION_IDS, HOA_COMMAND_MESSAGES, HOA_PROPERTY_ENTITY_TYPE, type HoaCommandKind } from '../support/hoaComplianceCommand';
+import { HOA_APPROVAL_ENTITY_TYPE, HOA_COMMAND_ACTION_IDS, HOA_COMMAND_MESSAGES, HOA_PROPERTY_ENTITY_TYPE, hoaYearlyCents, type HoaCommandKind } from '../support/hoaComplianceCommand';
 
 // HOA Compliance capability-card slice (FRD v1.66): the seventeenth new operation for a capability with none (the v1.47
 // "needs a product decision" label did not hold once the page was traced). Reads HoaComplianceService getAssociation,
@@ -36,7 +36,7 @@ const HOA_VIOLATION_STATUS_LABELS: Record<string, string> = {
 };
 const HOA_DUES_FREQUENCY_LABELS: Record<string, string> = { MONTHLY: 'monthly', QUARTERLY: 'quarterly', ANNUAL: 'a year' };
 const HOA_OPEN_VIOLATION_STATUSES = new Set(['DETECTED', 'EVALUATED', 'ACTIVE', 'ACTIONED']);
-const hoaCents = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(cents / 100);
+const hoaCents = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
 const hoaDate = (value: Date | string | null | undefined) => (value ? humanDate(new Date(value)) : null);
 
 export function hoaComplianceFromView(
@@ -112,8 +112,9 @@ export function hoaComplianceFromView(
       })) : [],
     };
   };
+  const yearly = hoaYearlyCents(association?.duesAmountCents, association?.duesFrequency as string | null | undefined);
   const dues = association?.duesAmountCents != null
-    ? `Dues are ${hoaCents(association.duesAmountCents)} ${HOA_DUES_FREQUENCY_LABELS[String(association.duesFrequency)] ?? ''}`.trim()
+    ? `Dues are ${hoaCents(association.duesAmountCents)} ${HOA_DUES_FREQUENCY_LABELS[String(association.duesFrequency)] ?? ''}`.trim() + (yearly === null ? '' : ` (${hoaCents(yearly)} a year)`)
       + (association.nextDueDate ? `, next due ${hoaDate(association.nextDueDate)}.` : '.')
     : null;
   const sections = [

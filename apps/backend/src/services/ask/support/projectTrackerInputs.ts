@@ -9,6 +9,10 @@ const projectExactDate = z.union([
   z.object({ precision: z.literal('EXACT_DATE'), value: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().transform((value) => value.value),
 ]);
 
+/** A budget that is not known is left blank; a blank is never read as $0. */
+const optionalDollars = z.preprocess((value) => (value === '' || value === undefined ? null : value), z.coerce.number().min(0).max(100_000_000).nullable());
+
+/** Only the name, the kind of work and a planned start are needed to plan a project; the rest can be added later. */
 export const ProjectTrackerCreateInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
   projectType: z.enum([
@@ -19,26 +23,29 @@ export const ProjectTrackerCreateInputSchema = z.object({
   ]),
   fulfillmentMode: z.enum(['PROVIDER', 'DIY']),
   contractorName: optionalText(200),
-  contractAmountDollars: z.coerce.number().min(0).max(100_000_000),
+  contractAmountDollars: optionalDollars,
   startDate: projectExactDate,
   expectedEndDate: projectExactDate.nullish().transform((value) => value || null),
-  permitApplicability: z.enum(['REQUIRED', 'NOT_REQUIRED', 'UNKNOWN']),
+  permitApplicability: z.enum(['REQUIRED', 'NOT_REQUIRED', 'UNKNOWN']).default('UNKNOWN'),
   permitApplicabilityBasis: optionalText(2000),
-  hoaApplicability: z.enum(['REQUIRED', 'NOT_REQUIRED', 'UNKNOWN']),
+  hoaApplicability: z.enum(['REQUIRED', 'NOT_REQUIRED', 'UNKNOWN']).default('UNKNOWN'),
   hoaApplicabilityBasis: optionalText(2000),
-  initialMilestoneName: z.string().trim().min(1).max(200),
+  initialMilestoneName: optionalText(200),
   initialMilestoneDate: projectExactDate.nullish().transform((value) => value || null),
   contractDocumentIds: z.array(z.string().min(1).max(160)).max(1).default([]),
 }).strict().superRefine((value, context) => {
-  if (value.fulfillmentMode === 'PROVIDER' && !value.contractorName) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['contractorName'], message: 'Provider-led projects require a contractor or company name.' });
+  if (value.expectedEndDate && value.expectedEndDate < value.startDate) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['expectedEndDate'], message: 'The expected finish can’t be before the start date.' });
+  }
+  if (value.initialMilestoneDate && !value.initialMilestoneName) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['initialMilestoneName'], message: 'Name the first milestone, or clear its date.' });
   }
   for (const [field, basisField, label] of [
     ['permitApplicability', 'permitApplicabilityBasis', 'Permit'],
     ['hoaApplicability', 'hoaApplicabilityBasis', 'HOA'],
   ] as const) {
     if (value[field] !== 'UNKNOWN' && !value[basisField]) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: [basisField], message: `${label} applicability requires a source or rationale.` });
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [basisField], message: label === 'Permit' ? 'Say how you know whether a permit is needed.' : 'Say how you know whether the HOA has to approve this.' });
     }
   }
 });
@@ -64,7 +71,7 @@ export const ProjectTrackerEditInputSchema = z.object({
   serviceCategory: z.nativeEnum(ServiceCategory).nullable().optional(),
   contractorId: optionalText(160),
 }).strict().superRefine((value, context) => {
-  for (const [field, basisField, label] of [['permitApplicability', 'permitApplicabilityBasis', 'Permit'], ['hoaApplicability', 'hoaApplicabilityBasis', 'HOA']] as const) if (value[field] !== 'UNKNOWN' && !value[basisField]) context.addIssue({ code: z.ZodIssueCode.custom, path: [basisField], message: `${label} applicability requires a source or rationale.` });
+  for (const [field, basisField, label] of [['permitApplicability', 'permitApplicabilityBasis', 'Permit'], ['hoaApplicability', 'hoaApplicabilityBasis', 'HOA']] as const) if (value[field] !== 'UNKNOWN' && !value[basisField]) context.addIssue({ code: z.ZodIssueCode.custom, path: [basisField], message: label === 'Permit' ? 'Say how you know whether a permit is needed.' : 'Say how you know whether the HOA has to approve this.' });
 });
 
 export const ProjectTrackerMilestoneCompleteInputSchema = z.object({

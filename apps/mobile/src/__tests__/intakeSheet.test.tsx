@@ -25,6 +25,7 @@ jest.mock('expo-image-picker', () => ({
 const mockApi = {
   intake: { config: jest.fn(), view: jest.fn(), revision: jest.fn(), upload: jest.fn(), step: jest.fn() },
   ask: { operation: jest.fn() },
+  homeRecords: { list: jest.fn() },
 };
 jest.mock('../services', () => ({ api: mockApi }));
 
@@ -62,6 +63,19 @@ const sheet = async (props: Record<string, unknown> = {}) => {
 };
 const press = async (label: string) => { await fireEvent.press(screen.getByRole('button', { name: label })); };
 const stepCall = (n: number) => mockApi.intake.step.mock.calls[n];
+
+test('an inspection report says what it needs, and can be one already saved', async () => {
+  const pdf = (id: string, title: string, mimeType = 'application/pdf') => ({ id, title, createdAt: '2026-11-02T15:00:00.000Z', currentVersion: { mimeType, availability: 'AVAILABLE' } });
+  mockApi.homeRecords.list.mockResolvedValue([pdf('r1', 'Spring inspection'), pdf('r2', 'Kitchen photo', 'image/jpeg')]);
+  await sheet({ presetKind: 'INSPECTION_REPORT' });
+  expect(await screen.findByText('Add an inspection report')).toBeTruthy();
+  expect(screen.getByText(/It has to be a PDF/)).toBeTruthy();
+  expect(mockApi.homeRecords.list).not.toHaveBeenCalled();
+  await press('Choose one already saved');
+  expect(screen.queryByText('Kitchen photo')).toBeNull();
+  await fireEvent.press(await screen.findByRole('radio', { name: /^Spring inspection/ }));
+  await waitFor(() => expect(mockApi.intake.view).toHaveBeenCalledWith('p1', 'r1'));
+});
 
 test('an owner can keep a file to owners; anyone else is told everyone can open it', async () => {
   await sheet();
