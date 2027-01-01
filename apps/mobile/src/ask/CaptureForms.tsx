@@ -317,8 +317,12 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       if (s.type === 'BOOLEAN' && !s.unknownLabel && rowRoom && s.trueLabel.length + s.falseLabel.length <= 8) {
         return <FormRow line {...shared}><YesNoRow name={grow} label={field.label} value={value} yes={s.trueLabel} no={s.falseLabel} optional={!field.required} disabled={disabled} theme={theme} onChange={onChange} /></FormRow>;
       }
-      if (s.type === 'SINGLE_SELECT' && field.required && !narrow && !listed && rowRoom && s.options.length >= 2 && s.options.length <= 4 && s.options.every(o => o.label.length <= 10)) {
-        const compactSegment = (lbl: string) => (s.options.length >= 4 ? lbl.replace(/\bmonths\b/i, 'mo').replace(/\byears\b/i, 'yr') : lbl);
+      const compactSegment = (lbl: string) => {
+        if (s.type !== 'SINGLE_SELECT') return lbl;
+        if (s.options.length === 2 && lbl.includes(' / ')) return lbl.split(' / ')[0];
+        return s.options.length >= 4 ? lbl.replace(/\bmonths\b/i, 'mo').replace(/\byears\b/i, 'yr') : lbl;
+      };
+      if (s.type === 'SINGLE_SELECT' && field.required && !narrow && !listed && rowRoom && s.options.length >= 2 && s.options.length <= 4 && s.options.every(o => compactSegment(o.label).length <= 10)) {
         return (
           <FormRow {...shared} name={<RowName theme={theme} label={field.label} required={field.required} />}>
             <View accessibilityRole="radiogroup" accessibilityLabel={field.label} style={[styles.segmentTrack, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
@@ -555,7 +559,7 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, opener, notice }: 
   const area = request.captureKey === AREA_FORM;
   // Every detail of an area is optional, and each is worth seeing.
   const away = useMemo(() => (sheet && !area ? tucked(form.fields, form.initial, IN_VIEW[request.captureKey]) : new Set<string>()), [sheet, form, area]);
-  const together = area ? sharedChoice(form.fields) : null;
+  const together = sharedChoice(form.fields);
   const [everyone, setEveryone] = useState<string | null>(null);
   const forAll = (who: string) => {
     setEveryone(who);
@@ -663,8 +667,8 @@ function FieldsCard({ form, work, onAct, onCheckAgain, sheet, opener, notice }: 
       ) : null}
       {together ? (
         <View style={styles.gap}>
-          <Text accessibilityRole="header" style={[styles.section, { color: theme.text }]}>Who handles most of it?</Text>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Who handles most of it?" style={styles.options}>
+          <Text accessibilityRole="header" style={[styles.section, { color: theme.text }]}>{together.heading}</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel={together.heading} style={styles.options}>
             {together.options.map(o => <Choice key={o.value} theme={theme} label={o.label} selected={everyone === o.value} disabled={busy} onPress={() => forAll(o.value)} />)}
           </View>
           <Text style={[styles.note, { color: theme.muted }]}>Fills in the list below. Change any that are different before you continue.</Text>

@@ -190,7 +190,8 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const showFallback = !answer.blocks.length && !answer.confirmation && statusFallback(answer.status);
             const emptyOnly = groups.length === 1 && groups[0].kind === 'block' && (
               groups[0].block.type === 'EMPTY_STATE'
-              || (groups[0].block.type === 'SUMMARY' && /^no [a-z\s]+ yet\.?$/i.test((groups[0].block.headline?.trim() || groups[0].block.title).trim()))
+              || (groups[0].block.type === 'BOUNDARY' && /911|immediate danger/i.test(`${groups[0].block.title} ${groups[0].block.body}`))
+              || (groups[0].block.type === 'SUMMARY' && /^no [a-z\s]+(?:yet|in progress|for this home)\.?$/i.test((groups[0].block.headline?.trim() || groups[0].block.title).trim()))
             );
             const text = emptyOnly ? null : shareText(answer);
             // The review that follows a form is its last step.

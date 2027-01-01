@@ -63,6 +63,7 @@ const ICONS: Record<string, IconName> = {
   'protect-community-events': 'calendar', 'protect-community-alerts': 'bell', 'protect-community-trash': 'trash',
   'save-costs': 'chart', 'save-expenses': 'receipt', 'save-opportunities': 'search', 'tool-mortgage-refinance-radar': 'compare', 'tool-property-tax': 'document',
   'tool-service-price-radar': 'search', 'tool-negotiation-shield': 'chat', 'tool-price-finalization': 'check', 'tool-home-digital-twin': 'compare', 'tool-do-nothing-simulator': 'wrench', 'tool-break-even': 'chart', 'tool-sell-hold-rent': 'home',
+  'maintain-diy': 'wrench', 'maintain-diy-start': 'plus', 'tool-project-tracker': 'check', 'tool-inspection-hub': 'search', 'tool-hoa-compliance': 'document', 'tool-budget': 'chart',
 };
 export const ideaIcon = (id: string, label: string, fallback: IconName): IconName => ICONS[id] ?? iconFor(label, fallback);
 
@@ -128,12 +129,24 @@ const PARTS: Partial<Record<IdeaGroup['id'], Array<{ title: string; ids: string[
     { title: 'Repairs and improvements', ids: ['tool-home-digital-twin', 'tool-do-nothing-simulator'] },
     { title: 'Long-term decisions', ids: ['tool-break-even', 'tool-sell-hold-rent'] },
   ],
+  PLAN_MONITOR: [
+    { title: 'Projects', ids: ['maintain-diy', 'maintain-diy-start', 'tool-project-tracker', 'tool-home-renovation-risk-advisor'] },
+    { title: 'Records and findings', ids: ['tool-inspection-hub', 'tool-hoa-compliance'] },
+    { title: 'Budget and safety', ids: ['tool-budget', 'tool-seller-prep', 'tool-buyer-closing'] },
+  ],
 };
 export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea[] }> {
   const parts = PARTS[group.id];
   if (!parts) return [{ prompts: group.prompts }];
-  const placed = parts.map(({ title, ids }) => ({ title, prompts: ids.flatMap(id => group.prompts.filter(idea => idea.id === id)) })).filter(p => p.prompts.length);
-  const rest = group.prompts.filter(idea => !parts.some(p => p.ids.includes(idea.id)));
+  const placed = parts.map(({ title, ids }) => ({
+    title,
+    prompts: [
+      ...ids.flatMap(id => group.prompts.filter(idea => idea.id === id)),
+      ...(group.id === 'PLAN_MONITOR' && title === 'Budget and safety' ? group.prompts.filter(idea => !ids.includes(idea.id) && idea.operationId === 'INCIDENT_CONTINUATION') : []),
+    ],
+  })).filter(p => p.prompts.length);
+  const placedIds = new Set(placed.flatMap(p => p.prompts.map(i => i.id)));
+  const rest = group.prompts.filter(idea => !placedIds.has(idea.id));
   return [...placed, ...(rest.length ? [{ title: placed.length ? 'More' : undefined, prompts: rest }] : [])];
 }
 
@@ -143,6 +156,8 @@ const SAYS: Record<string, string> = {
   'save-costs': 'What you pay each month and year', 'save-expenses': 'Receipts, repairs and bills', 'save-opportunities': 'Bills, benefits and rebates',
   'tool-mortgage-refinance-radar': 'Your loan against today’s rates', 'tool-property-tax': 'Whether your assessment looks high',
   'tool-do-nothing-simulator': 'The cost of waiting', 'tool-break-even': 'What it costs against what it gains', 'tool-sell-hold-rent': 'All three, side by side',
+  'maintain-diy': 'Active and planned DIY work', 'maintain-diy-start': 'Reviewed low-risk home projects', 'tool-project-tracker': 'Milestones, payments and change orders',
+  'tool-inspection-hub': 'Findings from your inspection reports', 'tool-hoa-compliance': 'Association, dues and approval notices', 'tool-budget': 'Monthly set-aside and 12-month forecast',
 };
 export const saysOf = (id: string): string | undefined => SAYS[id];
 

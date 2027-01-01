@@ -380,9 +380,22 @@ export function formProblems(fields: CaptureField[], values: Values, allowNotSur
 export const AREA_FORM = 'PROPERTY_AREA_BATCH';
 
 /** The questions about who looks after what, when there are enough of them to answer at once. Every one offers the same people. */
-export function sharedChoice(fields: CaptureField[]): { keys: string[]; options: Option[] } | null {
+export function sharedChoice(fields: CaptureField[]): { keys: string[]; options: Option[]; heading: string } | null {
   const who = fields.filter(f => f.inputSchema.type === 'SINGLE_SELECT' && ['OWNER', 'ASSOCIATION'].every(v => (f.inputSchema as { options: Option[] }).options.some(o => o.value === v)));
-  return who.length < 4 ? null : { keys: who.map(f => f.key), options: (who[0].inputSchema as { options: Option[] }).options.filter(o => o.value !== 'UNKNOWN' && o.value !== 'NOT_APPLICABLE') };
+  if (who.length >= 4) {
+    return { keys: who.map(f => f.key), options: (who[0].inputSchema as { options: Option[] }).options.filter(o => o.value !== 'UNKNOWN' && o.value !== 'NOT_APPLICABLE'), heading: 'Who handles most of it?' };
+  }
+  const selects = fields.filter(f => f.inputSchema.type === 'SINGLE_SELECT' && f.inputSchema.options.length >= 2 && f.inputSchema.options.length <= 5);
+  if (selects.length < 5) return null;
+  const sig = (f: CaptureField) => (f.inputSchema as { options: Option[] }).options.map(o => o.value).join('|');
+  const firstSig = sig(selects[0]);
+  const same = selects.filter(f => sig(f) === firstSig);
+  if (same.length < 5) return null;
+  return {
+    keys: same.map(f => f.key),
+    options: (same[0].inputSchema as { options: Option[] }).options.filter(o => o.value !== 'UNKNOWN' && o.value !== 'NOT_APPLICABLE'),
+    heading: 'Set most areas to',
+  };
 }
 
 /** The answer object the capture route takes, from the active fields only. */

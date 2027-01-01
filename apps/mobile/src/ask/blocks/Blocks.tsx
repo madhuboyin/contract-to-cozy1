@@ -409,7 +409,7 @@ function ItemSheetBody({ item, sheet, near, hideMissing, afterButtons, children,
   );
 }
 
-const brandCopy = (text: string) => text.replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\bService Price Radar\b/g, 'Cozy');
+const brandCopy = (text: string) => text.replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
 
 /** About two lines of a row, at the usual text size. */
 const CUT = 70;
@@ -1223,13 +1223,18 @@ export function AssumptionsBlock({ block }: { block: Block<'ASSUMPTIONS'> } & Bl
   );
 }
 
-export function LimitationBlock({ block }: { block: Block<'LIMITATION'> } & BlockProps) {
+export function LimitationBlock({ block, ...props }: { block: Block<'LIMITATION'> } & BlockProps) {
   const theme = useTheme();
   if (block.severity !== 'CAUTION') return <Note title={block.title} body={block.body} />;
+  const needsYearBuilt = /\byear built\b/i.test(`${block.title} ${block.body}`);
   return (
     <Card theme={theme} accent={theme.caution}>
       <Heading theme={theme}>{block.title}</Heading>
       <Text style={[styles.body, { color: theme.text }]}>{block.body}</Text>
+      {needsYearBuilt ? (
+        <Btn theme={theme} wide label="Add year built" disabled={!!props.busy || props.pendingUnsupported}
+          onPress={() => props.onAsk({ message: 'Add the year my home was built', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })} />
+      ) : null}
     </Card>
   );
 }
