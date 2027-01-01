@@ -399,7 +399,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       // Long enough for a sentence, so it takes the full width and grows with what is typed instead of scrolling sideways.
       const sentence = s.type === 'SHORT_TEXT' && s.maxLength >= 300 && !/e-?mail/i.test(field.label);
       const isYear = s.type === 'INTEGER' && (/\byear\b/i.test(field.label) || (('min' in s && typeof s.min === 'number' && s.min >= 1000) && ('max' in s && typeof s.max === 'number' && s.max <= 2999)));
-      return <TextRow {...shared} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
+      return <TextRow {...shared} amount={!!dollars} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
         multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
         placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : field.required ? 'Required' : 'Optional'}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;

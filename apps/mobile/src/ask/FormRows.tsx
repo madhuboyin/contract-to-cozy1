@@ -1,5 +1,6 @@
-import { useContext, useId, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useContext, useId, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { grouped } from './rowText';
 import { haptics } from '../ui/haptics';
 import { TypingContext, type FieldView, type TypedField } from '../ui/jumpTo';
 import { DateField, type DateGrain } from '../ui/DateField';
@@ -25,8 +26,8 @@ export function Choice({ label, selected, onPress, disabled, theme, multiple }: 
   );
 }
 
-export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, grows, inputRef }: {
-  label: string; value: string; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
+export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, grows, amount, inputRef }: {
+  label: string; value: string; /** Dollars: shown with its commas once it has been typed. */ amount?: boolean; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
   keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad';
   placeholder?: string; maxLength?: number;
   /** In a card, whose edge is the field's edge. */
@@ -37,6 +38,7 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
   grows?: boolean; inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const own = useRef<ComponentRef<typeof TextInput>>(null);
+  const [typingNow, setTypingNow] = useState(false);
   const typing = useContext(TypingContext);
   const accessoryId = useId();
   const needsDoneBar = Platform.OS === 'ios' && (keyboard === 'number-pad' || keyboard === 'decimal-pad');
@@ -44,7 +46,7 @@ export function Input({ label, value, onChange, theme, disabled, multiline, keyb
   useImperativeHandle<TypedField | null, TypedField | null>(typing, () => (disabled ? null : own.current), [typing, disabled]);
   return (
     <>
-      <TextInput ref={own} accessibilityLabel={label} value={value} onChangeText={onChange} editable={!disabled} multiline={multiline}
+      <TextInput ref={own} accessibilityLabel={label} value={amount && !typingNow ? grouped(value) : value} onFocus={amount ? () => setTypingNow(true) : undefined} onBlur={amount ? () => setTypingNow(false) : undefined} onChangeText={onChange} editable={!disabled} multiline={multiline}
         keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={theme.muted} maxLength={maxLength}
         inputAccessoryViewID={needsDoneBar ? accessoryId : undefined}
         style={[styles.input, multiline && (grows ? styles.growing : styles.textarea), { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface, opacity: disabled ? 0.6 : 1 }, plain && styles.plain, end && styles.end]} />

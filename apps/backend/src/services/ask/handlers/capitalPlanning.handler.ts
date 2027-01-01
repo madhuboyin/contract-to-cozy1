@@ -342,7 +342,13 @@ async function propertyTaxAppealReadinessResult(userId: string, propertyId: stri
     blocks: [{
       type: 'SUMMARY', id: 'tax-readiness-not-covered', title: 'Appeal readiness is not available for this property yet',
       body: `${readiness.reason ?? 'Cozy does not have the appeal rules for this location yet.'} Check the current assessed value, appeal deadline, eligibility, what evidence is accepted, and which form to use with the local assessor or tax office.`,
-      tone: 'CAUTION', actions: [],
+      tone: 'DEFAULT',
+      // What can be done about it here. The match is made from the county's list and this home's address, so a wrong address is the one thing they can put right.
+      actions: [{
+        id: 'property-tax-home-details', label: 'Check my home’s details', interactionType: 'START_WORKFLOW' as const, message: 'Show my home summary', operationId: 'PROPERTY_SUMMARY' as const, style: 'SECONDARY' as const,
+      }, {
+        id: 'property-tax-check-again', label: 'Check again', interactionType: 'START_WORKFLOW' as const, message: 'Should I appeal my property tax?', operationId: 'PROPERTY_TAX_APPEAL_READINESS' as const, style: 'SECONDARY' as const,
+      }],
     }, ...taxFigures, { type: 'BOUNDARY', id: 'tax-coverage-boundary', title: 'Verify with the official authority', body: readiness.professionalBoundary, severity: 'INFO', suggestions: [] }], suggestions: [],
   };
   const atStake = readiness.taxAtStake;

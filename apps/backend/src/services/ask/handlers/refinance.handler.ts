@@ -91,21 +91,21 @@ function refinanceScenarioForm(contextVersion: string, seed: RefinanceScenarioCa
     blocks: [{
       type: 'SUMMARY', id: 'refinance-scenario-planner-intro', title: 'Test a loan scenario',
       headline: 'See how a different rate or loan term changes your costs',
-      supportLine: 'Adjust the assumptions below. This is a private planning estimate—not a lender quote—and nothing is saved unless you choose to save the result.',
+      supportLine: 'Change the figures and compare. Nothing is saved unless you save the result.',
       body: 'Adjust the assumptions below.', tone: 'DEFAULT', actions: [],
     }],
     captureRequests: [{
       requirementId: 'refinance-scenario-inputs', captureKey: REFINANCE_SCENARIO_CAPTURE_KEY, classification: 'SCENARIO_INPUT', state: 'KNOWN', presentation: 'FORM',
       title: 'Scenario Planner', question: 'What loan scenario would you like to compare?',
-      helpText: 'Change any value. The comparison will use your current mortgage as the baseline.',
+      helpText: 'Compared with your mortgage now. Not a lender quote, and nothing is saved.',
       inputSchema: { type: 'GROUP', fields: [
-        { key: 'targetRatePct', label: 'Interest rate to test', helpText: 'Enter a hypothetical rate. This is not a lender quote.', required: true, inputSchema: { type: 'DECIMAL', min: 0.01, max: 30, unit: '%' } },
+        { key: 'targetRatePct', label: 'Interest rate to test', helpText: 'Any rate you want to try', required: true, inputSchema: { type: 'DECIMAL', min: 0.01, max: 30, unit: '%' } },
         { key: 'targetTerm', label: 'New loan term', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [
-          { value: 'THIRTY_YEAR', label: '30-year fixed' }, { value: 'TWENTY_YEAR', label: '20-year fixed' }, { value: 'FIFTEEN_YEAR', label: '15-year fixed' },
+          { value: 'THIRTY_YEAR', label: '30 years' }, { value: 'TWENTY_YEAR', label: '20 years' }, { value: 'FIFTEEN_YEAR', label: '15 years' },
         ] } },
-        { key: 'closingCostAmount', label: 'Estimated closing costs', helpText: 'Include lender and third-party costs you expect to pay.', required: true, inputSchema: { type: 'DECIMAL', min: 0, max: 1_000_000, unit: 'USD' } },
+        { key: 'closingCostAmount', label: 'Estimated closing costs', helpText: 'Lender and other fees', required: true, inputSchema: { type: 'DECIMAL', min: 0, max: 1_000_000, unit: 'USD' } },
         { key: 'objective', label: 'What matters most?', required: true, inputSchema: { type: 'SINGLE_SELECT', options: [
-          { value: 'BALANCED', label: 'Balance monthly payment and long-term savings' },
+          { value: 'BALANCED', label: 'A balance of both' },
           { value: 'LOWER_PAYMENT', label: 'Lower my monthly payment' },
           { value: 'FASTER_PAYOFF', label: 'Pay off the mortgage sooner' },
           { value: 'LOWER_TOTAL_COST', label: 'Reduce total interest and costs' },
@@ -158,7 +158,7 @@ function refinanceScenarioPlannerBlock() {
   return {
     type: 'SUMMARY' as const, id: 'refinance-scenario-planner', title: 'Test loan scenarios',
     headline: 'Test loan scenarios',
-    supportLine: 'Use the Scenario Planner to change the interest rate, loan term, closing costs, and your goal. You will see the payment, break-even point, and lifetime interest beside your current mortgage.',
+    supportLine: 'Try another rate, term or closing cost beside your mortgage now.',
     body: 'Open the Scenario Planner to compare a hypothetical refinance with your current mortgage.', tone: 'DEFAULT' as const,
     actions: [refinanceWorkflowAction('refinance-test-scenario', 'Open Scenario Planner', 'Open the refinance Scenario Planner.', 'REFINANCE_ANALYSIS', 'PRIMARY')],
   };
@@ -816,7 +816,8 @@ export function refinanceScenarioComparison(
   targetRatePct: number,
   termLabel: string,
 ): Extract<AskPresentationBlock, { type: 'COMPARISON' }> {
-  const attribute = (label: string, value: string) => ({ label, value, tone: 'DEFAULT' as const });
+  // More each month is worth a look, less overall is good news; the words say which, the color only marks it.
+  const attribute = (label: string, value: string, tone: 'DEFAULT' | 'POSITIVE' | 'CAUTION' = 'DEFAULT') => ({ label, value, tone });
   return {
     type: 'COMPARISON', id: 'refinance-scenario-table', title: 'Your loan now and the new loan',
     description: 'An illustration, not a lender quote. Your recorded mortgage is not changed.',
@@ -832,10 +833,10 @@ export function refinanceScenarioComparison(
       id: 'illustrative-scenario', label: 'New loan', summary: `${termWords(termLabel)} at ${ratePct(targetRatePct)}`,
       attributes: [
         attribute('Interest rate', ratePct(targetRatePct)),
-        attribute('Monthly principal and interest', money(scenario.newMonthlyPayment)),
+        attribute('Monthly principal and interest', money(scenario.newMonthlyPayment), scenario.monthlySavings > 0 ? 'POSITIVE' : scenario.monthlySavings < 0 ? 'CAUTION' : 'DEFAULT'),
         attribute('Interest still to pay', money(scenario.totalInterestNewLoan)),
         attribute('Closing costs', money(scenario.closingCostUsd)),
-        attribute('Overall, after closing costs', scenario.lifetimeSavings >= 0 ? `${money(scenario.lifetimeSavings)} less` : `${money(Math.abs(scenario.lifetimeSavings))} more`),
+        attribute('Overall, after closing costs', scenario.lifetimeSavings >= 0 ? `${money(scenario.lifetimeSavings)} less` : `${money(Math.abs(scenario.lifetimeSavings))} more`, scenario.lifetimeSavings >= 0 ? 'POSITIVE' : 'CAUTION'),
       ],
       actions: [],
     }],

@@ -53,6 +53,26 @@ export function withoutLead(body: string | null | undefined, headline: string): 
   return /^[.!?]\s/.test(rest) ? rest.replace(/^[.!?]\s+/, '') : text;
 }
 
+/** As many whole sentences as fit in `max`, so a row ends where a thought does; the first one is kept however long it is. */
+export function wholeSentences(text: string, max: number): string {
+  const [first, ...rest] = sentences(text);
+  let kept = first ?? text;
+  for (const next of rest) { if (`${kept} ${next}`.length > max) break; kept += ` ${next}`; }
+  return kept;
+}
+
+/** As many whole facts as fit in `max`; always one. */
+export function wholeFacts(facts: string[], max: number): string[] {
+  let length = 0;
+  return facts.filter((fact, i) => { length += fact.length + (i ? 3 : 0); return i === 0 || length <= max; });
+}
+
+/** "6000" is read as "6,000" once it is no longer being typed. Anything that isn't a plain number is left as it is. */
+export const grouped = (text: string): string => {
+  const plain = /^(\d{4,})(\.\d*)?$/.exec(text.trim());
+  return plain ? plain[1].replace(/\B(?=(\d{3})+$)/g, ',') + (plain[2] ?? '') : text;
+};
+
 const ORDER = /(?: first$|^as recorded$|^a to z$|^by |^soonest )/i;
 
 /** "Replace Roof" under a "Roof" heading is "Replace". Its sheet, which has no heading, keeps the full name. */

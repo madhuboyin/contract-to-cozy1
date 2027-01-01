@@ -78,10 +78,15 @@ function periodTemporalKind(
   return 'CURRENT_PERIOD' as const;
 }
 
+/** A repeating task someone added as a service they pay for (lawn, pest, pool, cleaning), kept in the task's own category. */
+export const HOME_SERVICE_TASK_CATEGORY = 'Home service';
+
 function recurrenceFromMaintenance(
   value: string | null | undefined,
 ): OwnershipCostRecurrence {
   switch (value) {
+    // Left out, a cost paid every week was counted once a year.
+    case 'DAILY': case 'WEEKLY': return 'WEEKLY';
     case 'MONTHLY': return 'MONTHLY';
     case 'QUARTERLY': return 'QUARTERLY';
     case 'SEMI_ANNUALLY': return 'SEMIANNUAL';
@@ -184,6 +189,7 @@ export async function loadOwnershipCostSourceBundle(
         id: true,
         status: true,
         isRecurring: true,
+        category: true,
         frequency: true,
         actualCost: true,
         estimatedCost: true,
@@ -465,13 +471,15 @@ export async function loadOwnershipCostSourceBundle(
     const estimated = cents(task.estimatedCost);
     const taskDate = task.lastCompletedDate ?? task.nextDueDate;
     const taskTemporalKind = observedTemporalKind(taskDate, asOf);
-    const taskAmount = actual ?? estimated;
-    bundle.maintenance.push({
-      sourceDomain: 'MAINTENANCE',
+    // A daily cost is counted as a week of them: there is no daily recurrence.
+    const taskAmount = task.isRecurring && task.frequency === 'DAILY' && (actual ?? estimated) != null ? (actual ?? estimated)! * 7 : actual ?? estimated;
+    const service = task.isRecurring && task.category === HOME_SERVICE_TASK_CATEGORY;
+    bundle[service ? 'recurring-service' : 'maintenance'].push({
+      sourceDomain: service ? 'RECURRING_SERVICE' : 'MAINTENANCE',
       sourceEntityType: 'PropertyMaintenanceTask',
       sourceEntityId: task.id,
       sourceUpdatedAt: task.updatedAt,
-      category: task.isRecurring ? 'ROUTINE_MAINTENANCE' : 'KNOWN_REPAIR',
+      category: service ? 'RECURRING_HOME_SERVICE' : task.isRecurring ? 'ROUTINE_MAINTENANCE' : 'KNOWN_REPAIR',
       amountCents: taskAmount,
       recurrence: task.isRecurring
         ? recurrenceFromMaintenance(task.frequency)

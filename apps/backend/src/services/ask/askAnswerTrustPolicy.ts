@@ -143,7 +143,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
     'ownership-cost-save-forecast', 'ownership-cost-create-scenario', 'ownership-cost-rename-scenario', 'ownership-cost-archive-scenario', 'ownership-cost-delete-scenario',
     'ownership-cost-record-monthly-buffer', 'ownership-cost-record-capital-reserve', 'ownership-cost-change-accept', 'ownership-cost-change-save', 'ownership-cost-change-snooze',
     'ownership-cost-change-no-action', 'ownership-cost-change-resolve', 'ownership-cost-change-dismiss', 'ownership-cost-change-reopen', 'ownership-cost-toggle-notification',
-    'ownership-cost-expense-add', 'hoa-association', 'hoa-none',
+    'ownership-cost-expense-add', 'hoa-association', 'hoa-none', 'expense-receipt-scan', 'ownership-cost-add-service', 'ownership-cost-add-upkeep',
   ]),
   OWNERSHIP_COST_COMMAND: new Set(['ownership-cost-show-current']),
   INVENTORY_LOOKUP: new Set(['add-inventory', 'show-inventory', 'add-inventory-item', 'add-missing-room']),
@@ -362,7 +362,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Save, dismiss, stop pursuing and record the outcome of a savings or benefit opportunity (register P1 Savings & Benefits). Confirmation-gated, declared-action only; primary owner only. Sensitive facts and partner handoffs are not here.
   SAVINGS_BENEFIT_COMMAND: new Set(['savings-benefit-back']),
   // Start a property tax appeal case, prepare its packet, record the filing, a response or hearing, a reminder and the decision (register P1 Property Tax). Confirmation-gated, declared-action only; primary owner only; Cozy prepares and records, it never files.
-  PROPERTY_TAX_APPEAL_READINESS: new Set(['property-tax-comparable-add', 'property-tax-evidence-class', 'property-tax-evidence-exemption', 'property-tax-evidence-condition', 'property-tax-document-facts', 'property-tax-appeal-start', 'property-tax-appeal-packet', 'property-tax-appeal-filing', 'property-tax-appeal-event', 'property-tax-appeal-reminder-add', 'property-tax-appeal-reminder-done', 'property-tax-appeal-reminder-dismiss', 'property-tax-appeal-determination', 'property-tax-action-decide', 'property-tax-actions-refresh', 'property-tax-record-save']),
+  PROPERTY_TAX_APPEAL_READINESS: new Set(['property-tax-check-again', 'property-tax-home-details', 'property-tax-comparable-add', 'property-tax-evidence-class', 'property-tax-evidence-exemption', 'property-tax-evidence-condition', 'property-tax-document-facts', 'property-tax-appeal-start', 'property-tax-appeal-packet', 'property-tax-appeal-filing', 'property-tax-appeal-event', 'property-tax-appeal-reminder-add', 'property-tax-appeal-reminder-done', 'property-tax-appeal-reminder-dismiss', 'property-tax-appeal-determination', 'property-tax-action-decide', 'property-tax-actions-refresh', 'property-tax-record-save']),
   PROPERTY_TAX_APPEAL_COMMAND: new Set(['property-tax-appeal-back']),
   PROPERTY_TAX_COMPARABLE_COMMAND: new Set(['property-tax-comparable-back']),
   // Correct a Status Board item's estimated condition, recommendation, dates and note, pin or hide it, and refresh the board (register P1 Status Board). Confirmation-gated, declared-action only; never by fuzzy retrieval.

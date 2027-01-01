@@ -813,7 +813,8 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
       typeof parameters.sourceExecutionId === 'string' ? parameters.sourceExecutionId : null,
       // The form was opened from a recommended-task template: keep the link through to the confirmation.
       typeof parameters.maintenanceTemplateId === 'string' ? { id: parameters.maintenanceTemplateId }
-        : typeof parameters.maintenanceForecastRule === 'string' ? { forecastRule: parameters.maintenanceForecastRule } : null,
+        : typeof parameters.maintenanceForecastRule === 'string' ? { forecastRule: parameters.maintenanceForecastRule }
+          : parameters.maintenanceHomeService === true ? { homeService: true } : null,
       typeof parameters.maintenanceGuidanceStepId === 'string' ? parameters.maintenanceGuidanceStepId : null,
     );
     captureId = input.idempotencyKey;

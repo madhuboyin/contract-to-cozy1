@@ -171,6 +171,7 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
         actionKey?: string;
         /** The forecast rule the task was added for. */
         forecastRule?: string;
+        category?: string;
       }
     ): Promise<PropertyMaintenanceTask> {
       // Verify property access (CONTRIBUTOR+ required to create tasks)
@@ -266,6 +267,7 @@ import { markReconciliationResolved, recordReconciliationFailure } from '../modu
           actionKey,
           priority: data.priority ?? 'MEDIUM',
           serviceCategory: data.serviceCategory ?? null,
+          ...(data.category ? { category: data.category } : {}),
           estimatedCost: data.estimatedCost ?? null,
           isRecurring: data.isRecurring ?? false,
           frequency: data.isRecurring ? data.frequency ?? null : null,

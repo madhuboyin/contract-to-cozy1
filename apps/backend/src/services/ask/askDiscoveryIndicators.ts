@@ -16,6 +16,7 @@ import { diyService } from '../diy.service';
 import { derivePriorityListItemState } from '../decisionPlatform/priorityListPolicy';
 import { getSuppressedHomeActionIds } from '../decisionPlatform/homeActionUsefulnessFeedback.service';
 import type { RankedHomeAction } from '../homeActions.service';
+import { OWNERSHIP_COST_LENS_CATEGORIES } from '../ownershipCosts/ownershipCostSnapshot';
 import { visibleInventoryItemWhere } from '../riskAssetApplicability';
 import { PROPERTY_RECORD_CONTEXT_SCOPES } from '../propertyRecordOverview.service';
 
@@ -76,7 +77,7 @@ export async function loadAskDiscoveryIndicators(
   return { HOME_CARE: homeCare, DIY_PROJECTS: diy, HOME_RECORD: homeRecord };
 }
 
-export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number; upgradeOptions?: number; quoteChecks?: number; agreedPrices?: number; repairEstimate?: 'NONE' | 'CURRENT' | 'OUT_OF_DATE' };
+export type HomeRecordCounts = { rooms: number; items: number; materials: number; openTasks?: number; habits?: number; plants?: number; warranties?: number; policies?: number; claims?: number; upgradeOptions?: number; quoteChecks?: number; agreedPrices?: number; repairEstimate?: 'NONE' | 'CURRENT' | 'OUT_OF_DATE'; costsMissing?: number; expenses?: number; taxAssessment?: 'MATCHED' | 'NOT_MATCHED' };
 
 /** How many rooms, items and materials the home's lists hold, counted as those lists count them. Null, never zero, when it can't be read. */
 export async function loadHomeRecordCounts(propertyId: string, userId?: string): Promise<HomeRecordCounts | null> {
@@ -97,6 +98,13 @@ export async function loadHomeRecordCounts(propertyId: string, userId?: string):
       known(() => prisma.claim.count({ where: { propertyId, status: { notIn: ['DRAFT', 'CLOSED'] } } })),
       known(() => prisma.homeTwinScenario.count({ where: { digitalTwin: { propertyId }, isArchived: false } })),
     ]);
+    const [costs, expenses, assessment] = await Promise.all([
+      prisma.ownershipCostSnapshot.findFirst({ where: { propertyId, supersededAt: null }, orderBy: { computedAt: 'desc' }, select: { missingCategories: true } }).catch(() => null),
+      userId ? known(() => prisma.expense.count({ where: { propertyId, homeownerProfile: { userId } } })) : undefined,
+      known(() => prisma.propertyTaxAssessmentRecord.count({ where: { propertyId, sourceType: 'OFFICIAL_SOURCE', status: { in: ['ACTIVE', 'CONFLICTED'] } } })),
+    ]);
+    const costsMissing = costs?.missingCategories.filter((category) => OWNERSHIP_COST_LENS_CATEGORIES.OPERATING_EXPENSE.includes(category)).length;
+    const taxAssessment = assessment === undefined ? undefined : assessment ? 'MATCHED' as const : 'NOT_MATCHED' as const;
     // These answers are for the primary account holder alone, so nobody else is told how many there are.
     const primary = userId ? await prisma.property.findFirst({ where: { id: propertyId, homeownerProfile: { userId } }, select: { id: true } }).catch(() => null) : null;
     const [quoteChecks, agreedPrices, repairEstimate] = primary ? await Promise.all([
@@ -105,7 +113,7 @@ export async function loadHomeRecordCounts(propertyId: string, userId?: string):
       prisma.doNothingSimulationRun.findFirst({ where: { propertyId }, orderBy: [{ computedAt: 'desc' }, { createdAt: 'desc' }], select: { status: true } })
         .then((run) => (!run ? 'NONE' as const : run.status === 'READY' ? 'CURRENT' as const : 'OUT_OF_DATE' as const)).catch(() => undefined),
     ]) : [];
-    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions, quoteChecks, agreedPrices, repairEstimate };
+    return { rooms, items, materials, openTasks, habits, plants, warranties, policies, claims, upgradeOptions, quoteChecks, agreedPrices, repairEstimate, costsMissing, expenses, taxAssessment };
   } catch (error) {
     logger.warn({ err: error, propertyId }, 'Explore record counts omitted');
     return null;

@@ -1,5 +1,7 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.689 — Reduce costs follow-ups (2026-12-31, server and app):** (1) Every missing running cost has a way to add it. Home services and routine maintenance open the task form as a repeating task with its cost; a service is kept as one (`PropertyMaintenanceTask.category` = "Home service") and read as `RECURRING_HOME_SERVICE`, which had no source before. (2) A repeating task paid weekly or daily is counted that often; it was counted once a year. (3) Property tax with no matched assessment offers "Check my home's details" and "Check again", and its follow-ups are the tax documents and ownership costs, not financing. (4) With no expenses, the answer offers "Scan a receipt". (5) The loan scenario form has shorter help, and its comparison marks a higher payment as a caution and a lower total as good. (6) Explore counts (`recordCounts`): running costs missing from the last total, the asker's own expenses, and whether the official assessment is matched; anything that can't be read is left out. App: monthly or yearly amounts on the cost table and "See records" on each cost; the scenario's details are closed until opened; no expenses is said once; rows end at a whole sentence or fact; amounts show their commas after typing; each Reduce costs row has a line under it. No schema change. Not built: more expense categories (needs a schema change) and a receipt, room or item on an expense.
+
 **Revision 1.688 — Compare and decide follow-ups (2026-12-31, server and app)**
 - **Explore** says where quote checks, agreed prices and the repair estimate stand (`recordCounts.quoteChecks`, `agreedPrices`, `repairEstimate`). They are counted for the primary account holder only, because the answers are theirs alone. How many cost categories are missing is not shown: it would mean working out the home's costs each time Explore opens.
 - **Premium reviews** ask what each amount covers (a year, 6 months, a month) and add "Increase over a year". With several policies, the insurers are offered and the chosen one brings its premium (`suggestionFills`); an insurer with two policies brings none.
@@ -540,7 +542,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.688
+**Version:** 1.689
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

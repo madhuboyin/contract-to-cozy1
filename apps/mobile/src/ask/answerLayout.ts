@@ -33,8 +33,27 @@ export const isNews = (text: string | null | undefined, ...said: Array<string | 
 /** Facts worth a person's reading: not the title again, and not how the record is kept (as the server's own guidance leaves out). */
 export const homeFacts = <F extends { label: string; value: string }>(facts: F[], title: string) => facts.filter(f => !/^(?:source|execution|task|work state)$/i.test(f.label.trim()) && isNews(f.value, title));
 
+/** With no expenses, the opening line has already said so: the empty list under it would say it again, so its button joins that line. */
+function withoutEmptyExpenses(blocks: SupportedBlock[]): SupportedBlock[] {
+  const list = blocks.find(b => b.type === 'GROUPED_LIST' && b.id === 'ownership-cost-expenses');
+  const intro = blocks.find(b => b.type === 'SUMMARY' && b.id === 'ownership-expenses-summary');
+  if (list?.type !== 'GROUPED_LIST' || intro?.type !== 'SUMMARY' || list.sections.some(s => s.items.length)) return blocks;
+  return blocks.filter(b => b !== list).map(b => (b === intro ? { ...intro, actions: [...list.actions, ...intro.actions] } : b));
+}
+
+/** The workings behind an answer that has already given its figures: closed until they are wanted. */
+export const FOLDED = new Set(['refinance-scenario-details']);
+
+/** What is recorded behind each running cost, as something that can be asked. */
+const COST_RECORDS: Record<string, string> = {
+  INSURANCE: 'Show my insurance policies', HOA: 'Show my HOA records', UTILITIES: 'Show my expenses', KNOWN_REPAIR: 'Show my expenses',
+  PROPERTY_TAX: 'Show my property tax documents', ROUTINE_MAINTENANCE: 'Show all open maintenance tasks', RECURRING_HOME_SERVICE: 'Show all open maintenance tasks',
+  MORTGAGE_PRINCIPAL: 'Show my home financing overview', MORTGAGE_INTEREST: 'Show my home financing overview', PMI: 'Show my home financing overview',
+};
+export const recordsBehind = (tableId: string, rowId: string): string | undefined => (tableId === 'ownership-cost-categories' ? COST_RECORDS[rowId] : undefined);
+
 export function arrange(blocks: SupportedBlock[], asking = false): { main: SupportedBlock[]; notes: SupportedBlock[]; panel: string | null; counted: boolean } {
-  const main = withoutRepeat(blocks).filter(b => !isNote(b));
+  const main = withoutEmptyExpenses(withoutRepeat(blocks)).filter(b => !isNote(b));
   if (!main.length) return { main: blocks, notes: [], panel: null, counted: false };
   const first = main[0];
   return {
@@ -63,16 +82,20 @@ export interface TableShape {
   badge: string | null;
   /** The only other column, long enough to read as a sentence: its heading adds nothing. */
   sentence: string | null;
+  /** A month's figure and a year's for the same rows: which one is read down can be chosen. */
+  periods: { month: string; year: string } | null;
 }
 
 /** Reads what a table's columns are from their values, so a phone can draw figures as figures. */
-export function tableShape(table: Of<'TABLE'>): TableShape {
+export function tableShape(table: Of<'TABLE'>, by?: 'month' | 'year'): TableShape {
   const [, ...rest] = table.columns;
   const cells = (key: string) => table.rows.map(r => r.values[key]?.trim()).filter((v): v is string => Boolean(v));
   const amounts = rest.filter(c => { const v = cells(c.key); return v.length > 0 && v.filter(x => MONEY.test(x)).length * 2 >= v.length; });
   // Monthly beside yearly is one figure said twice: the year's is the one to read down.
   const yearly = amounts.length === 2 && amounts.some(c => /\bmonth/i.test(c.label)) ? amounts.find(c => /\b(?:annual|year)/i.test(c.label)) : undefined;
-  const money = amounts.length === 1 ? amounts[0].key : yearly?.key ?? null;
+  const monthly = yearly && amounts.find(c => c !== yearly);
+  const periods = yearly && monthly ? { month: monthly.key, year: yearly.key } : null;
+  const money = amounts.length === 1 ? amounts[0].key : (periods && by ? periods[by] : yearly?.key) ?? null;
   const share: Record<string, number> = {};
   // Rows that are different measures (a payment, a closing cost, a lifetime's interest) have nothing to compare: the largest would flatten the rest.
   if (money && table.rows.length <= 12 && !/^(?:metric|fact)$/i.test(table.columns[0].label)) {
@@ -85,8 +108,8 @@ export function tableShape(table: Of<'TABLE'>): TableShape {
     const kinds = new Set(v);
     return c.key !== money && table.rows.length > 1 && v.length === table.rows.length && kinds.size <= 4 && kinds.size < v.length && v.every(x => x.length <= 24 && !/\d/.test(x));
   })?.key ?? null;
-  const other = rest.filter(c => c.key !== money && c.key !== badge);
-  return { money, share, badge, sentence: other.length === 1 && (money || badge) && cells(other[0].key).some(v => v.length > 24) ? other[0].key : null };
+  const other = rest.filter(c => c.key !== money && c.key !== badge && !(periods && (c.key === periods.month || c.key === periods.year)));
+  return { money, share, badge, periods, sentence: other.length === 1 && (money || badge) && cells(other[0].key).some(v => v.length > 24) ? other[0].key : null };
 }
 
 const STOPPED = new Set(['pending-request-dismissed', 'confirmation-cancelled']);

@@ -213,7 +213,12 @@ export const ConciergeHomeViewSchema = z.object({
     upgradeOptions: z.number().int().nonnegative().optional(),
     /** Kept for the primary account holder, so left out for everyone else. */
     quoteChecks: z.number().int().nonnegative().optional(), agreedPrices: z.number().int().nonnegative().optional(),
-    repairEstimate: z.enum(['NONE', 'CURRENT', 'OUT_OF_DATE']).optional() }).nullable().optional(),
+    repairEstimate: z.enum(['NONE', 'CURRENT', 'OUT_OF_DATE']).optional(),
+    /** Running costs the last total left out. Absent before there is a total. */
+    costsMissing: z.number().int().nonnegative().optional(),
+    /** What the person asking recorded themselves, as the expenses answer lists. */
+    expenses: z.number().int().nonnegative().optional(),
+    taxAssessment: z.enum(['MATCHED', 'NOT_MATCHED']).optional() }).nullable().optional(),
   featuredPrompts: z.array(ConciergeHomeFeaturedPromptSchema),
   suggestedQuestions: z.array(z.string()),
 });

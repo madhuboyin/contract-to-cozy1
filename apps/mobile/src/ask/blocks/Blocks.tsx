@@ -44,8 +44,8 @@ import {
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
 import { InsurerQuestions, isInsurerQuestions } from './InsurerQuestions';
-import { FOCUSED_ACTION_ID, homeFacts, isNews, tableShape } from '../answerLayout';
-import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, titleUnder, withoutLead, type Point } from '../rowText';
+import { FOCUSED_ACTION_ID, FOLDED, homeFacts, isNews, recordsBehind, tableShape } from '../answerLayout';
+import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, titleUnder, wholeFacts, wholeSentences, withoutLead, type Point } from '../rowText';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
@@ -415,7 +415,7 @@ function Details({ item, near, lines }: { item: GroupedListItem; near?: string[]
   const theme = useTheme();
   const said = rowDetails(item, near);
   // A line that will be cut short starts with the date: that is what the row is read for.
-  const details = lines && said.join(' · ').length > CUT ? [...said.filter(isDated), ...said.filter(d => !isDated(d))] : said;
+  const details = lines && said.join(' · ').length > CUT ? wholeFacts([...said.filter(isDated), ...said.filter(d => !isDated(d))], CUT) : said;
   if (!details.length) return null;
   const toned = item.timingLabel && item.tone && item.tone !== 'DEFAULT' ? item.timingLabel : null;
   return (
@@ -480,7 +480,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], ...props
   const words = (
     <View style={styles.rowWords}>
       <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
-      {description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{description}</Text> : null}
+      {description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{cut ? wholeSentences(description, CUT) : description}</Text> : null}
       {steps ? (
         <View style={[styles.rowTrack, { backgroundColor: theme.subtle }]}><View style={[styles.fill, { width: `${(steps.completed / steps.total) * 100}%`, backgroundColor: theme.brand }]} /></View>
       ) : null}
@@ -1397,20 +1397,43 @@ const TABLE_SHOWN = 6;
 export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & BlockProps) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
+  const [by, setBy] = useState<'month' | 'year'>('month');
+  const [open, setOpen] = useState(!FOLDED.has(block.id));
   if (!block.rows.length && !block.actions?.length) return null;
   const [lead, ...rest] = block.columns;
-  const { money, share, badge, sentence } = tableShape(block);
+  const { money, share, badge, sentence, periods } = tableShape(block, by);
   const amount = block.columns.find(c => c.key === money);
   const kind = block.columns.find(c => c.key === badge);
-  const facts = rest.filter(c => c !== amount && c !== kind);
+  // The period not chosen is one press away, so it isn't also written under every row.
+  const facts = rest.filter(c => c !== amount && c !== kind && !(periods && (c.key === periods.month || c.key === periods.year)));
   // A name and what is recorded for it: a heading like "Recorded value" says nothing, and would be said on every row.
   const plain = block.columns.length === 2 && facts.length === 1 && !sentence && /^(?:recorded )?(?:value|details?|answer)$/i.test(facts[0].label) ? facts[0] : null;
   const rows = all ? block.rows : block.rows.slice(0, TABLE_SHOWN);
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
+  if (!open) {
+    return (
+      <Card theme={theme}>
+        <Pressable accessibilityRole="button" accessibilityLabel={block.title} accessibilityState={{ expanded: false }} onPress={() => setOpen(true)} style={styles.folded}>
+          <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{block.title}</Text>
+          <Text style={[styles.actionText, { color: theme.brand }]}>Show</Text>
+        </Pressable>
+      </Card>
+    );
+  }
   return (
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Intro text={block.description} /> : null}
+      {periods ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Show amounts by" style={styles.chips}>
+          {(['month', 'year'] as const).map(p => (
+            <Pressable key={p} accessibilityRole="radio" accessibilityState={{ selected: by === p }} onPress={() => { haptics.choose(); setBy(p); }}
+              style={[styles.period, { borderColor: by === p ? theme.brand : theme.control, backgroundColor: by === p ? theme.tint : theme.surface }]}>
+              <Text style={[styles.actionText, { color: by === p ? theme.onTint : theme.text }]}>{p === 'month' ? 'Monthly' : 'Yearly'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <View>
         {plain ? rows.map((row, i) => (
           <View key={row.id} style={[styles.factLine, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
@@ -1420,6 +1443,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
           const value = amount && row.values[amount.key];
           const sort = kind && row.values[kind.key];
           const shown = facts.filter(c => row.values[c.key]);
+          const records = recordsBehind(block.id, row.id);
           return (
             <View key={row.id} style={[styles.tableRow, i ? { borderColor: theme.border } : styles.firstRow]}>
               <View style={styles.tableHead}>
@@ -1439,6 +1463,11 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
               ) : null}
               {sentence && row.values[sentence] ? <Text style={[styles.small, { color: theme.muted }]}>{row.values[sentence]}</Text> : null}
               {!sentence && shown.length ? <View style={styles.facts}>{shown.map(c => <Fact key={c.key} theme={theme} label={c.label} value={readable(row.values[c.key])} />)}</View> : null}
+              {records ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`See what is recorded for ${row.values[lead.key]}`} accessibilityState={{ disabled: !!props.busy }} disabled={!!props.busy} onPress={() => props.onAsk({ message: records })} style={styles.records}>
+                  <Text style={[styles.actionText, { color: theme.brand }]}>See records</Text>
+                </Pressable>
+              ) : null}
             </View>
           );
         })}
@@ -2367,6 +2396,9 @@ const styles = StyleSheet.create({
   reminder: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   undo: { minHeight: 44, minWidth: 60, alignItems: 'center', justifyContent: 'center' },
   compactText: { fontSize: 15, fontWeight: '600' },
+  folded: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  period: { minHeight: TOUCH, paddingHorizontal: 18, borderRadius: TOUCH / 2, borderWidth: 1, justifyContent: 'center' },
+  records: { minHeight: TOUCH, alignSelf: 'flex-start', justifyContent: 'center' },
   tableRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 13, gap: 8 },
   tableHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },
   tableName: { flexShrink: 1, flexGrow: 1, flexBasis: 130 },

@@ -140,6 +140,8 @@ export function partsOf(group: IdeaGroup): Array<{ title?: string; prompts: Idea
 /** What tells apart ideas that could all be about the same quote or home. */
 const SAYS: Record<string, string> = {
   'tool-service-price-radar': 'Against typical local prices', 'tool-negotiation-shield': 'Questions to ask and a draft reply', 'tool-price-finalization': 'Prices and terms you accepted',
+  'save-costs': 'What you pay each month and year', 'save-expenses': 'Receipts, repairs and bills', 'save-opportunities': 'Bills, benefits and rebates',
+  'tool-mortgage-refinance-radar': 'Your loan against today’s rates', 'tool-property-tax': 'Whether your assessment looks high',
   'tool-do-nothing-simulator': 'The cost of waiting', 'tool-break-even': 'What it costs against what it gains', 'tool-sell-hold-rent': 'All three, side by side',
 };
 export const saysOf = (id: string): string | undefined => SAYS[id];
@@ -161,6 +163,9 @@ export function countOf(id: string, counts: ConciergeHomeView['recordCounts']): 
   if (id === 'tool-service-price-radar' && counts.quoteChecks !== undefined) return counts.quoteChecks ? `${counts.quoteChecks} checked` : 'None checked yet';
   if (id === 'tool-price-finalization' && counts.agreedPrices !== undefined) return said(counts.agreedPrices, 'price', 'prices');
   if (id === 'tool-do-nothing-simulator' && counts.repairEstimate && counts.repairEstimate !== 'CURRENT') return counts.repairEstimate === 'NONE' ? 'No estimate yet' : 'Estimate needs updating';
+  if (id === 'save-costs' && counts.costsMissing) return `${counts.costsMissing} ${counts.costsMissing === 1 ? 'cost' : 'costs'} missing`;
+  if (id === 'save-expenses' && counts.expenses !== undefined) return counts.expenses ? `${counts.expenses} recorded` : 'None recorded yet';
+  if (id === 'tool-property-tax' && counts.taxAssessment === 'NOT_MATCHED') return 'Assessment not matched yet';
   if (id === 'understand-material-specs') return said(counts.materials, 'recorded', 'recorded');
   return undefined;
 }

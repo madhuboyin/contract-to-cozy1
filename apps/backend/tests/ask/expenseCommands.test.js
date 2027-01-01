@@ -239,5 +239,6 @@ test('asking for expenses leads with the recorded-expense workflow and keeps est
   assert.equal(empty.blocks[0].title, 'No expenses recorded yet');
   assert.match(empty.blocks[0].body, /Add utility bills, HOA payments, property taxes, repairs/);
   assert.equal(empty.blocks[1].id, 'ownership-cost-expenses');
+  assert.deepEqual(empty.blocks[0].actions.map((action) => [action.id, action.interactionType, action.intakeKind]), [['expense-receipt-scan', 'OPEN_FILE_INTAKE', 'RECEIPT']]);
   assert.deepEqual(empty.blocks[1].actions.map((action) => [action.id, action.style]), [[A.ADD, 'PRIMARY']]);
 });

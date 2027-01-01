@@ -1,3 +1,4 @@
+import { HOME_SERVICE_TASK_CATEGORY } from '../../ownershipCosts/ownershipCostSourceRepository';
 import { MAINTENANCE_EVIDENCE_ATTACH_MESSAGE, MAINTENANCE_TASK_ENTITY_TYPE } from '../support/maintenanceEvidenceAttach';
 import { logger } from '../../../lib/logger';
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
@@ -191,6 +192,7 @@ async function confirmMaintenanceTaskCreate(ctx: ConfirmCapabilityContext): Prom
           frequency: candidate.data.isRecurring ? candidate.data.frequency : undefined,
           nextDueDate: candidate.data.nextDueDate,
           ...(inventoryItemId ? { inventoryItemId } : {}),
+          ...(parameters.maintenanceHomeService === true ? { category: HOME_SERVICE_TASK_CATEGORY } : {}),
           ...(typeof parameters.maintenanceForecastRule === 'string' ? { forecastRule: parameters.maintenanceForecastRule } : {}),
           ...(templateId ? { templateId, serviceCategory: template?.serviceCategory ?? undefined } : { actionKey }),
         });

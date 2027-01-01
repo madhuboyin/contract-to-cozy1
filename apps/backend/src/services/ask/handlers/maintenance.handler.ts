@@ -340,7 +340,7 @@ export async function maintenanceTaskCreateResult(
   // is carried through the form and the confirmation so the write links the task to its template.
   // A forecast opens the form the same way, with no template to link.
   // `forecastRule` is carried the same way, so the task stays tied to its forecast whatever it is renamed.
-  template?: { id?: string; forecastRule?: string | null; prefill?: Partial<MaintenanceTaskWorkflowInput> } | null,
+  template?: { id?: string; forecastRule?: string | null; homeService?: boolean; prefill?: Partial<MaintenanceTaskWorkflowInput> } | null,
   // The journey step this task is created for (compliance task step). Re-read here and again at the confirmation; the task is linked to it only if it still fits.
   journeyStepId?: string | null,
   // Server-owned values for a typed launch whose homeowner-facing message should stay conversational.
@@ -381,9 +381,9 @@ export async function maintenanceTaskCreateResult(
     const currentAnswer = Object.fromEntries(Object.entries(candidate).filter(([key, value]) => value !== undefined && !(key === 'inventoryItemId' && itemGone)));
     return {
       status: 'NEEDS_CONTEXT', reasonCode: 'MAINTENANCE_TASK_INPUT_REQUIRED', contextVersion: workflowVersion,
-      parameters: { maintenanceWorkflowVersion: workflowVersion, sourceExecutionId: sourceExecutionId ?? null, maintenanceTemplateId: template?.id ?? null, maintenanceForecastRule: template?.forecastRule ?? null, maintenanceGuidanceStepId: linkedStepId },
+      parameters: { maintenanceWorkflowVersion: workflowVersion, sourceExecutionId: sourceExecutionId ?? null, maintenanceTemplateId: template?.id ?? null, maintenanceForecastRule: template?.forecastRule ?? null, maintenanceGuidanceStepId: linkedStepId, ...(template?.homeService ? { maintenanceHomeService: true } : {}) },
       blocks: [{
-        type: 'SUMMARY', id: 'maintenance-create-input', title: template?.id ? 'Review the recommended task' : template ? 'Review the expected maintenance' : 'Add the task details',
+        type: 'SUMMARY', id: 'maintenance-create-input', title: template?.id ? 'Review the recommended task' : template?.homeService ? 'Add a home service' : template?.forecastRule ? 'Review the expected maintenance' : 'Add the task details',
         body: !recordedItems ? 'Your recorded items could not be loaded just now, so this task is not linked to one yet. Ask again in a moment to choose it, or add the task without it.'
           : itemGone ? 'The item you chose is no longer recorded for this home. Choose another, or leave it blank.' : 'Nothing has been created yet. Add the minimum useful details, then review the task before it is saved.',
         tone: 'DEFAULT', actions: [],
@@ -409,6 +409,7 @@ export async function maintenanceTaskCreateResult(
       maintenanceWorkflowVersion: workflowVersion,
       maintenanceTemplateId: template?.id ?? null,
       maintenanceForecastRule: template?.forecastRule ?? null,
+      ...(template?.homeService && parsed.data.isRecurring ? { maintenanceHomeService: true } : {}),
       maintenanceGuidanceStepId: linkedStepId,
       sourceExecutionId: sourceExecutionId ?? null,
       confirmationVersion,
@@ -1541,6 +1542,13 @@ registerCapabilityHandler('maintenance.create', async (envelope) => {
     };
     const property = await prisma.property.findUnique({ where: { id: envelope.propertyId! }, select: { timezone: true } });
     return maintenanceTaskCreateResult(envelope.userId, envelope.propertyId!, envelope.message, undefined, sourceExecutionId, { forecastRule: forecastRuleOf(need.taskName), prefill: forecastTaskPrefill(need, localDateKey(new Date(), safeTimezone(property?.timezone))) });
+  }
+  // "Add" on a missing ownership cost: a repeating task with its cost is what that total is read from.
+  if (envelope.launchContext?.operationId === 'MAINTENANCE_TASK_CREATE' && envelope.launchContext.surface !== 'ASK_REFRESH' && envelope.launchContext.entityType === 'OWNERSHIP_COST_CATEGORY') {
+    const service = envelope.launchContext.entityId === 'RECURRING_HOME_SERVICE';
+    return maintenanceTaskCreateResult(envelope.userId, envelope.propertyId!, envelope.message, undefined, sourceExecutionId, {
+      homeService: service, prefill: { priority: MaintenanceTaskPriority.MEDIUM, isRecurring: true, frequency: service ? RecurrenceFrequency.MONTHLY : undefined },
+    });
   }
   if (!fromTemplate) {
     const recurring = homeBasicsRoutineId === HOME_BASICS_ROUTINE_RECURRING_ID;

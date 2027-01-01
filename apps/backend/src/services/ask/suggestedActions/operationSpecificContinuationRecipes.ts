@@ -378,7 +378,7 @@ export const OPERATION_SPECIFIC_CONTINUATION_RECIPES: Readonly<Partial<Record<As
   ],
   PROPERTY_TAX_APPEAL_READINESS: [
     recipe('Review ownership costs', 'Show my home ownership costs', 'OWNERSHIP_COSTS', 'REVIEW_OWNERSHIP_COSTS', 'TAX_APPEAL_REVIEW_OWNERSHIP_COSTS'),
-    recipe('Review financing overview', 'Show my home financing overview', 'FINANCING_OVERVIEW', 'REVIEW_FINANCING', 'TAX_APPEAL_REVIEW_FINANCING'),
+    recipe('Find my tax documents', 'Show my property tax documents', 'DOCUMENT_LOOKUP', 'REVIEW_DOCUMENTS', 'TAX_APPEAL_REVIEW_DOCUMENTS'),
   ],
   PROPERTY_TAX_APPEAL_COMMAND: [
     recipe('Review appeal readiness', 'Show my property tax appeal readiness', 'PROPERTY_TAX_APPEAL_READINESS', 'REVIEW_TAX_APPEAL', 'TAX_APPEAL_UPDATED_REVIEW_READINESS'),

@@ -534,9 +534,9 @@ const MISSING_COST_HINTS: Partial<Record<OwnershipCostCategory, string>> = {
   PROPERTY_TAX: 'Add your latest property tax bill or assessment to include annual taxes.',
   INSURANCE: 'Link your homeowners policy or annual premium to include coverage costs.',
   HOA: 'Add your HOA dues, or say this home has no HOA.',
-  UTILITIES: 'Add recent electric, gas, water, or internet bills to track utility spend.',
-  RECURRING_HOME_SERVICE: 'Track regular lawn, pest, pool, or cleaning service plans.',
-  ROUTINE_MAINTENANCE: 'Complete or schedule maintenance tasks to include routine upkeep costs.',
+  UTILITIES: 'Add electric, gas, water or internet bills.',
+  RECURRING_HOME_SERVICE: 'Add lawn, pest, pool or cleaning services you pay for.',
+  ROUTINE_MAINTENANCE: 'Add upkeep that repeats, with what it costs.',
 };
 
 /**
@@ -594,6 +594,11 @@ const ownershipCommandAction = (id: string, label: string, entityId: string, sty
 
 /** The label of the Add action a category's correction offers, in the words Desktop's expense page uses. */
 const EXPENSE_ADD_LABELS: Record<string, string> = { UTILITIES: 'Add a utility expense', PROPERTY_TAX: 'Add a property tax payment', KNOWN_REPAIR: 'Add a repair expense' };
+/** The costs read from repeating tasks: the form opens as one, and its cost is what the total then counts. */
+const UPKEEP_ADDS: Record<string, { id: string; label: string; message: string }> = {
+  RECURRING_HOME_SERVICE: { id: 'ownership-cost-add-service', label: 'Add a home service', message: 'Add a home service I pay for' },
+  ROUTINE_MAINTENANCE: { id: 'ownership-cost-add-upkeep', label: 'Add a routine cost', message: 'Add routine maintenance I pay for' },
+};
 const hoaMissingActions = (propertyId: string, hasHoa: boolean) => (hasHoa ? ['ASSOCIATION'] as const : ['ASSOCIATION', 'NONE'] as const).map((kind) => ({
   id: HOA_COMMAND_ACTION_IDS[kind], label: kind === 'NONE' ? 'I don’t have an HOA' : 'Add HOA dues', interactionType: 'MUTATE_RECORD' as const, message: HOA_COMMAND_MESSAGES[kind],
   operationId: 'HOA_COMPLIANCE_COMMAND' as const, entityType: HOA_PROPERTY_ENTITY_TYPE, entityId: propertyId, style: kind === 'NONE' ? 'SECONDARY' as const : 'PRIMARY' as const,
@@ -989,7 +994,8 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
     body: expenses.total
       ? 'Review the expenses you recorded below, or add another home expense.'
       : 'Add utility bills, HOA payments, property taxes, repairs, or other home expenses to improve your totals.',
-    tone: 'DEFAULT', actions: [],
+    tone: 'DEFAULT',
+    actions: !expenses.total && canChange ? [{ id: 'expense-receipt-scan', label: 'Scan a receipt', interactionType: 'OPEN_FILE_INTAKE' as const, intakeKind: 'RECEIPT' as const, style: 'SECONDARY' as const }] : [],
   }, ...(expenseBlock ? [expenseBlock] : []), ownershipSummary, categoriesTable] : [ownershipSummary, categoriesTable];
 
   const hasHoa = canChange && missing.some((category) => category.category === 'HOA') ? Boolean(await hoaComplianceService.getAssociation(propertyId).catch(() => null)) : false;
@@ -1004,9 +1010,11 @@ async function ownershipCostsResult(userId: string, propertyId: string, message:
           description: category.missingDependencies.length ? category.missingDependencies.join(' · ') : MISSING_COST_HINTS[category.category] ?? 'No usable current amount is recorded.',
           status: 'MISSING', meta: [],
           // Dues repeat, so they are kept with the association; one payment recorded as an expense would count once.
-          actions: canChange && category.category === 'HOA' ? hoaMissingActions(propertyId, hasHoa) : [{ id: `ownership-cost-review-${category.category.toLowerCase()}`, label: review.label, interactionType: 'CONVERSATION_CONTINUE', message: review.message, operationId: review.operationId, style: expenseFocus ? 'QUIET' : 'PRIMARY' },
+          actions: canChange && category.category === 'HOA' ? hoaMissingActions(propertyId, hasHoa) : canChange && UPKEEP_ADDS[category.category] ? [{
+            ...UPKEEP_ADDS[category.category], interactionType: 'MUTATE_RECORD' as const, operationId: 'MAINTENANCE_TASK_CREATE' as const, entityType: 'OWNERSHIP_COST_CATEGORY', entityId: category.category, style: 'PRIMARY' as const,
+          }] : [{ id: `ownership-cost-review-${category.category.toLowerCase()}`, label: review.label, interactionType: 'CONVERSATION_CONTINUE', message: review.message, operationId: review.operationId, style: expenseFocus || (canChange && EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category]) ? 'QUIET' : 'PRIMARY' },
             // The correction for a category an expense feeds (FRD v1.467): record the expense here, in Ask, with that category already chosen.
-            ...(canChange && EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category] ? [ownershipCommandAction(EXPENSE_ACTION_IDS.ADD, EXPENSE_ADD_LABELS[category.category], EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category]!, expenseFocus ? 'PRIMARY' : 'SECONDARY')] : [])],
+            ...(canChange && EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category] ? [ownershipCommandAction(EXPENSE_ACTION_IDS.ADD, EXPENSE_ADD_LABELS[category.category], EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY[category.category]!, 'PRIMARY')] : [])],
         };
       }) }], actions: [],
     });

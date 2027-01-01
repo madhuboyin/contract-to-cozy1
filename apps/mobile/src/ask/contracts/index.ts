@@ -3415,6 +3415,9 @@ type Shape428 = {
   "quoteChecks"?: undefined | number;
   "agreedPrices"?: undefined | number;
   "repairEstimate"?: undefined | "CURRENT" | "NONE" | "OUT_OF_DATE";
+  "costsMissing"?: undefined | number;
+  "expenses"?: undefined | number;
+  "taxAssessment"?: undefined | "MATCHED" | "NOT_MATCHED";
 };
 type Shape429 = {
   "propertyId": string;
