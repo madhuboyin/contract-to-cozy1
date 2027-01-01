@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { arrange } from '../ask/answerLayout';
 import { BlockView } from '../ask/blocks/Blocks';
 import { countOf, saysOf } from '../ask/plainIdeas';
+import { tucked } from '../ask/formLayout';
 import { grouped, wholeFacts, wholeSentences } from '../ask/rowText';
 
 const costs = {
@@ -56,4 +57,13 @@ test('the Reduce costs rows say where each stands, and say nothing that is not k
   expect([countOf('save-expenses', { ...none, expenses: 0 }), countOf('save-expenses', { ...none, expenses: 2 })]).toEqual(['None recorded yet', '2 recorded']);
   expect([countOf('tool-property-tax', { ...none, taxAssessment: 'NOT_MATCHED' }), countOf('tool-property-tax', { ...none, taxAssessment: 'MATCHED' })]).toEqual(['Assessment not matched yet', undefined]);
   expect(saysOf('tool-mortgage-refinance-radar')).toBeTruthy();
+});
+
+test('an expense still asks for four things; who was paid, the receipt and the rest wait behind one line', () => {
+  const field = (key: string, required = false) => ({ key, label: key, required, helpText: 'Optional', inputSchema: { type: 'SHORT_TEXT' } });
+  const needed = ['description', 'category', 'amount', 'transactionDate'];
+  const extra = ['merchant', 'receiptIds', 'roomId', 'inventoryItemId', 'notes'];
+  const fields = [...needed.map(key => field(key, true)), ...extra.map(key => field(key))] as never;
+  expect([...tucked(fields, {})].sort()).toEqual([...extra].sort());
+  expect(tucked(fields, { merchant: 'Ace' }).has('merchant')).toBe(false);
 });

@@ -33,6 +33,13 @@ const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   UTILITY: 'Utility Bill',
   APPLIANCE: 'Appliance',
   MATERIALS: 'Materials/Supplies',
+  INSURANCE: 'Insurance',
+  WARRANTY: 'Warranty',
+  LANDSCAPING: 'Landscaping',
+  PEST_CONTROL: 'Pest Control',
+  INTERNET: 'Internet',
+  SUBSCRIPTION: 'Subscription',
+  HOME_IMPROVEMENT: 'Home Improvement',
   OTHER: 'Other',
 };
 

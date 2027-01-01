@@ -1455,6 +1455,13 @@ export type ExpenseCategory =
   | 'UTILITY'
   | 'APPLIANCE'
   | 'MATERIALS'
+  | 'INSURANCE'
+  | 'WARRANTY'
+  | 'LANDSCAPING'
+  | 'PEST_CONTROL'
+  | 'INTERNET'
+  | 'SUBSCRIPTION'
+  | 'HOME_IMPROVEMENT'
   | 'OTHER';
 
 /**

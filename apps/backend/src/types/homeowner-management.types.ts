@@ -113,6 +113,10 @@ export interface CreateExpenseDTO {
   bookingId?: string;
   description: string;
   category: ExpenseCategory;
+  merchant?: string | null;
+  notes?: string | null;
+  roomId?: string | null;
+  inventoryItemId?: string | null;
   amount: number;
   // Dates are often passed as ISO strings in API calls, but type as Date for internal validation/logic
   transactionDate: Date; 

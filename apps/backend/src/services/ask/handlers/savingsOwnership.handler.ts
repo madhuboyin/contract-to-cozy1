@@ -25,6 +25,7 @@ import {
   SAVINGS_AVAILABLE_ENTITY_TYPE, SAVINGS_COMMAND_ACTION_IDS, SAVINGS_COMMAND_MESSAGES, SAVINGS_IN_PROGRESS_ENTITY_TYPE, type SavingsCommandKind,
 } from '../support/savingsBenefitCommand';
 import { OWNERSHIP_COST_ACTION_IDS, OWNERSHIP_COST_COMMAND_MESSAGE } from '../support/ownershipCostConstants';
+import { linkedRecordsByEntity, type LinkedRecordRef } from '../../entityLinkedRecords.service';
 import { EXPENSE_ACTION_IDS, EXPENSE_CATEGORY_FOR_OWNERSHIP_CATEGORY, EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '../support/expenseCommand';
 import { collectionDescriptor } from '../support/collectionDescriptor';
 import { SAVINGS_COMMAND_ACTION_IDS as RECURRING_ACTION_IDS, SAVINGS_COMMAND_MESSAGES as RECURRING_MESSAGES, RECURRING_ROW_ACTION_LABELS, SAVINGS_BENEFITS_SCAN_ENTITY_ID, SAVINGS_BENEFITS_SCAN_ENTITY_TYPE, recurringRowActionKinds } from '../support/savingsBenefitCommand';
@@ -606,7 +607,10 @@ const hoaMissingActions = (propertyId: string, hasHoa: boolean) => (hasHoa ? ['A
 /** Asking for the expenses themselves, or to record one, rather than for the cost totals. */
 const expenseFocusPattern = /\b(?:my|our|recent|recorded)\s+expenses\b|\bexpenses?\s+(?:list|log|history|tracker)\b|\b(?:add|record|log|enter)\s+(?:an?|my|another)\s+(?:new\s+)?expense\b/i;
 
-interface OwnExpenseRow { id: string; description: string; category: ExpenseCategory; amount: unknown; transactionDate: Date; projectId: string | null }
+interface OwnExpenseRow {
+  id: string; description: string; category: ExpenseCategory; amount: unknown; transactionDate: Date; projectId: string | null;
+  merchant?: string | null; notes?: string | null; room?: { name: string } | null; inventoryItem?: { name: string } | null; receipts?: Array<{ id: string; title: string }>;
+}
 /** The expenses the caller recorded for this home (Desktop's page is the same: an expense belongs to the profile that recorded it), newest first. */
 async function ownExpenses(userId: string, propertyId: string): Promise<{ rows: OwnExpenseRow[]; total: number }> {
   const db = prisma as any;
@@ -614,10 +618,12 @@ async function ownExpenses(userId: string, propertyId: string): Promise<{ rows: 
   if (!profile) return { rows: [], total: 0 };
   const where = { propertyId, homeownerProfileId: profile.id };
   const [rows, total] = await Promise.all([
-    db.expense.findMany({ where, orderBy: [{ transactionDate: 'desc' }, { id: 'asc' }], take: 10, select: { id: true, description: true, category: true, amount: true, transactionDate: true, projectId: true } }),
+    db.expense.findMany({ where, orderBy: [{ transactionDate: 'desc' }, { id: 'asc' }], take: 10, select: { id: true, description: true, category: true, amount: true, transactionDate: true, projectId: true, merchant: true, notes: true, room: { select: { name: true } }, inventoryItem: { select: { name: true } } } }),
     db.expense.count({ where }),
   ]);
-  return { rows, total };
+  // Receipts are extra: the list is still right when they cannot be read.
+  const receipts = await linkedRecordsByEntity({ propertyId, entityType: 'EXPENSE', entityIds: rows.map((row: OwnExpenseRow) => row.id) }).catch(() => new Map<string, LinkedRecordRef[]>());
+  return { rows: rows.map((row: OwnExpenseRow) => ({ ...row, receipts: (receipts.get(row.id) ?? []).filter((link) => link.purpose === 'RECEIPT').map((link) => ({ id: link.recordId, title: link.title })) })), total };
 }
 
 /** The "Expenses you recorded" list (FRD v1.467): the source of five cost categories, with Add on the header and Change and Delete on each row. */
@@ -625,18 +631,21 @@ export function ownershipExpensesBlock(expenses: { rows: readonly OwnExpenseRow[
   if (!expenses.rows.length && !canChange) return null;
   const action = (id: string, label: string, entityId: string) => ({ ...ownershipCommandAction(id, label, entityId), style: 'QUIET' as const });
   const items = expenses.rows.map((row) => ({
-    id: row.id, entityType: 'EXPENSE', title: row.description, description: null,
-    meta: [EXPENSE_CATEGORY_LABELS[row.category] ?? codeLabel(String(row.category)), `$${Number(row.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, row.transactionDate.toISOString().slice(0, 10), row.projectId ? 'From a project' : null].filter((value): value is string => Boolean(value)),
+    id: row.id, entityType: 'EXPENSE', title: row.description, description: row.notes ? row.notes.slice(0, 200) : null,
+    meta: [EXPENSE_CATEGORY_LABELS[row.category] ?? codeLabel(String(row.category)), `$${Number(row.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, row.transactionDate.toISOString().slice(0, 10), row.merchant ? `Paid to ${row.merchant}` : null, row.inventoryItem?.name ?? null, row.room?.name ?? null, row.receipts?.length ? 'Receipt attached' : null, row.projectId ? 'From a project' : null].filter((value): value is string => Boolean(value)),
     status: null, href: null,
     // An expense a project created is changed with the project, so it carries no action here.
     actions: canChange && !row.projectId ? [action(EXPENSE_ACTION_IDS.EDIT, 'Change', row.id), action(EXPENSE_ACTION_IDS.DELETE, 'Delete', row.id)] : [],
   }));
+  // Each receipt once, under the newest expense it belongs to; opening one works as it does in Home Records.
+  const receipts = [...new Map(expenses.rows.flatMap((row) => (row.receipts ?? []).map((receipt) => [receipt.id, { ...receipt, expense: row.description }] as const)).reverse()).values()].reverse();
   return {
     type: 'GROUPED_LIST', id: 'ownership-cost-expenses', title: 'Expenses you recorded',
     description: expenses.rows.length
-      ? `${expenses.total > expenses.rows.length ? `The newest ${expenses.rows.length} of ${expenses.total}. ` : ''}Utility, HOA, property-tax, repair and project expenses feed the totals above; expenses other household members recorded count too but are not listed here.`
+      ? `${expenses.total > expenses.rows.length ? `The newest ${expenses.rows.length} of ${expenses.total}. ` : ''}Utilities, internet, HOA, property tax and home services count in your running costs; repairs and improvements count in cash outflow. Insurance comes from your policy instead. Expenses other household members recorded count too but are not listed here.`
       : 'None recorded yet. A bill, repair or tax payment you add here also counts in your ownership costs.',
-    filters: [], sections: [{ id: 'recorded-expenses', title: 'Expenses', count: expenses.total, items }],
+    filters: [], sections: [{ id: 'recorded-expenses', title: 'Expenses', count: expenses.total, items },
+      ...(receipts.length ? [{ id: 'expense-receipts', title: 'Receipts', count: receipts.length, items: receipts.map((receipt) => ({ id: receipt.id, entityType: 'PROPERTY_RECORD', title: receipt.title, description: null, meta: [`For ${receipt.expense}`.slice(0, 120)], status: null, href: null, actions: [] })) }] : [])],
     // A list's own action is a workflow start; the row actions below are record changes.
     actions: canChange ? [{ ...ownershipCommandAction(EXPENSE_ACTION_IDS.ADD, 'Add an expense', '', 'PRIMARY'), interactionType: 'START_WORKFLOW' as const }] : [],
   };

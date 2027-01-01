@@ -8,7 +8,7 @@
 // (HOME_CONTINUITY_AND_RECORDS_CAPABILITY_AUDIT_AND_IMPLEMENTATION_PLAN.md
 // §1.1). No field is ever written to a canonical record until its candidate
 // has been explicitly CONFIRMED or CORRECTED by a homeowner.
-import { WarrantyCategory, type HouseholdRole, type ExpenseCategory, type ExtractedFactCandidate, type ExtractedFactReviewStatus } from '@prisma/client';
+import { ExpenseCategory, WarrantyCategory, type HouseholdRole, type ExtractedFactCandidate, type ExtractedFactReviewStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { auditLog, logger } from '../lib/logger';
 import { APIError } from '../middleware/error.middleware';
@@ -69,9 +69,7 @@ type ExpenseFieldKey =
   | (typeof EXPENSE_REQUIRED_FIELD_KEYS)[number]
   | (typeof EXPENSE_OPTIONAL_FIELD_KEYS)[number];
 
-const EXPENSE_CATEGORY_VALUES = new Set<ExpenseCategory>([
-  'REPAIR_SERVICE', 'PROPERTY_TAX', 'HOA_FEE', 'UTILITY', 'APPLIANCE', 'MATERIALS', 'OTHER',
-]);
+const EXPENSE_CATEGORY_VALUES = new Set<ExpenseCategory>(Object.values(ExpenseCategory));
 
 // Required fields mirror stageExtractedPolicyTerm's own required params
 // (insurancePolicyRecord.service.ts) — promotion calls straight into that

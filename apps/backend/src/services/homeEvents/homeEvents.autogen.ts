@@ -256,7 +256,7 @@ export class HomeEventsAutoGen {
     }
   
     // Maintenance
-    if (c.includes('MAINT') || c.includes('SERVICE') || c.includes('TUNE')) {
+    if (c.includes('MAINT') || c.includes('SERVICE') || c.includes('TUNE') || c === 'LANDSCAPING' || c === 'PEST_CONTROL') {
       return 'MAINTENANCE';
     }
   
@@ -271,6 +271,8 @@ export class HomeEventsAutoGen {
   
     category?: string | null;
     description?: string | null;
+    roomId?: string | null;
+    inventoryItemId?: string | null;
   
     transactionDate: Date | string;
     amount: number;
@@ -296,6 +298,8 @@ export class HomeEventsAutoGen {
       summary: args.category ? `Category: ${categoryLabel}` : null,
   
       expenseId: args.expenseId,
+      roomId: args.roomId ?? null,
+      inventoryItemId: args.inventoryItemId ?? null,
   
       amount: Number(args.amount).toFixed(2),
       currency: args.currency ?? undefined,
@@ -321,6 +325,8 @@ export class HomeEventsAutoGen {
   
     category?: string | null;
     description?: string | null;
+    roomId?: string | null;
+    inventoryItemId?: string | null;
   
     transactionDate: Date | string;
     amount: number;
@@ -353,6 +359,8 @@ export class HomeEventsAutoGen {
         summary: args.category ? `Category: ${categoryLabel}` : null,
         amount: Number(args.amount).toFixed(2),
         currency: args.currency ?? undefined,
+        ...(args.roomId !== undefined && { roomId: args.roomId }),
+        ...(args.inventoryItemId !== undefined && { inventoryItemId: args.inventoryItemId }),
         groupKey: `expense:${occurredAt.toISOString().slice(0, 10)}`,
         meta: {
           expenseId: args.expenseId,

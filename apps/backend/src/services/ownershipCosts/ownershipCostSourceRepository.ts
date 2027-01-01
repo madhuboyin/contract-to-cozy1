@@ -417,6 +417,8 @@ export async function loadOwnershipCostSourceBundle(
     });
   }
 
+  // A service set to repeat already carries its cost for the year, so its payments are not added to it. An insurance payment is never added: the policy's premium is.
+  const serviceRepeats = maintenanceTasks.some((task) => task.isRecurring && task.category === HOME_SERVICE_TASK_CATEGORY && (task.actualCost ?? task.estimatedCost) != null);
   for (const expense of expenses) {
     const base = {
       sourceEntityType: 'Expense',
@@ -432,7 +434,7 @@ export async function loadOwnershipCostSourceBundle(
       recurrence: 'ONE_TIME' as const,
       assumptions: ['An individual expense is treated as one-time unless recurrence is explicit.'],
     };
-    if (expense.category === 'UTILITY') {
+    if (expense.category === 'UTILITY' || expense.category === 'INTERNET') {
       bundle.utility.push({
         ...base,
         sourceDomain: 'UTILITY',
@@ -463,6 +465,10 @@ export async function loadOwnershipCostSourceBundle(
         category: 'CAPITAL_PROJECT',
         dedupeKey: `CAPITAL_PROJECT:${expense.projectId}`,
       });
+    } else if (expense.category === 'HOME_IMPROVEMENT') {
+      bundle.expense.push({ ...base, sourceDomain: 'EXPENSE', category: 'CAPITAL_PROJECT' });
+    } else if ((expense.category === 'LANDSCAPING' || expense.category === 'PEST_CONTROL') && !serviceRepeats) {
+      bundle.expense.push({ ...base, sourceDomain: 'EXPENSE', category: 'RECURRING_HOME_SERVICE' });
     }
   }
 

@@ -1241,6 +1241,7 @@ model InventoryRoom {
   checklistItems   RoomChecklistItem[]
   maintenanceTasks PropertyMaintenanceTask[]
   incidents        Incident[]
+  expenses         Expense[]
   claims           Claim[]
   homeEvents       HomeEvent[]
   signals          Signal[]
@@ -1367,6 +1368,7 @@ model InventoryItem {
   quoteComparisonWorkspaces QuoteComparisonWorkspace[]
   priceFinalizations        PriceFinalization[]
 
+  expenses                     Expense[]
   homeCapitalTimelineItems     HomeCapitalTimelineItem[]
   homeCapitalTimelineOverrides HomeCapitalTimelineOverride[]
   maintenancePredictions       MaintenancePrediction[]
@@ -2420,6 +2422,14 @@ enum ExpenseCategory {
   APPLIANCE
   MATERIALS
   OTHER
+
+  INSURANCE
+  WARRANTY
+  LANDSCAPING
+  PEST_CONTROL
+  INTERNET
+  SUBSCRIPTION
+  HOME_IMPROVEMENT
 }
 
 // ============================================================================
@@ -6025,9 +6035,17 @@ model Expense {
   amount          Decimal         @db.Decimal(12, 2)
   transactionDate DateTime
 
+  // Who was paid, and where in the home it belongs (FRD v1.690). Receipts are PropertyRecordLink rows (EXPENSE, purpose RECEIPT).
+  merchant        String?
+  notes           String?
+  roomId          String?
+  inventoryItemId String?
+
   // Relations
   homeownerProfile HomeownerProfile @relation(fields: [homeownerProfileId], references: [id], onDelete: Cascade)
   property         Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  room             InventoryRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  inventoryItem    InventoryItem?   @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
   booking          Booking?         @relation(fields: [bookingId], references: [id])
   project          ProjectRecord?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
   homeEvents       HomeEvent[]
@@ -6041,6 +6059,8 @@ model Expense {
   @@index([homeownerProfileId])
   @@index([category])
   @@index([transactionDate])
+  @@index([roomId])
+  @@index([inventoryItemId])
   @@map("expenses")
 }
 

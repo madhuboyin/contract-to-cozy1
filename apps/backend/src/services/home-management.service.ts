@@ -22,6 +22,8 @@ import { markCoverageReviewsStale } from './coverageReview.service';
 import { emitPropertyChangeWithTransaction } from '../propertyChanges/propertyChange.service';
 import { getConflictedWarrantyGroups } from './coverageConflict.service';
 import { assertCanonicalWarrantyScope } from './warrantyCanonicalModel';
+import { assertProjectDocuments } from './projectDocuments.service';
+import { APIError } from '../middleware/error.middleware';
 
 // Helper interface for safe Decimal conversion (the object must have a toNumber method)
 interface DecimalLike {
@@ -75,6 +77,10 @@ const mapRawExpenseToExpense = (rawExpense: any): Expense => {
         description: rawExpense.description,
         category: rawExpense.category,
         amount: amount, // CONVERTED
+        merchant: rawExpense.merchant ?? null,
+        notes: rawExpense.notes ?? null,
+        roomId: rawExpense.roomId ?? null,
+        inventoryItemId: rawExpense.inventoryItemId ?? null,
         transactionDate: rawExpense.transactionDate,
         createdAt: rawExpense.createdAt,
         updatedAt: rawExpense.updatedAt,
@@ -172,14 +178,42 @@ const mapRawPolicyToInsurancePolicy = (rawPolicy: any): InsurancePolicy => {
 
 // --- EXPENSE SERVICE LOGIC (USING MAPPED HELPERS) ---
 
+/** Receipts to keep with an expense. `shown` are the ones the person could see: a receipt they could not is left as it is. */
+export interface ExpenseReceipts { userId: string; ids: readonly string[]; shown?: readonly string[] }
+
+/** A room or item an expense names has to be in the same home. */
+async function assertExpensePlace(propertyId: string | null | undefined, place: { roomId?: string | null; inventoryItemId?: string | null }): Promise<void> {
+  const gone = (what: string) => new APIError(`That ${what} is not in this home.`, 400, 'EXPENSE_PLACE_UNAVAILABLE');
+  if (place.roomId && !(propertyId && await prisma.inventoryRoom.findFirst({ where: { id: place.roomId, propertyId }, select: { id: true } }))) throw gone('room');
+  if (place.inventoryItemId && !(propertyId && await prisma.inventoryItem.findFirst({ where: { id: place.inventoryItemId, propertyId }, select: { id: true } }))) throw gone('item');
+}
+
+/** Links the chosen Home Records to the expense and unlinks the ones taken off. The records themselves are kept. */
+async function syncExpenseReceipts(tx: Prisma.TransactionClient, propertyId: string, expenseId: string, receipts: ExpenseReceipts): Promise<void> {
+  const removed = (receipts.shown ?? []).filter((id) => !receipts.ids.includes(id));
+  if (removed.length) await tx.propertyRecordLink.deleteMany({ where: { entityType: 'EXPENSE', entityId: expenseId, purpose: 'RECEIPT', recordId: { in: removed } } });
+  const added = receipts.ids.filter((id) => !receipts.shown?.includes(id));
+  if (!added.length) return;
+  const records = await assertProjectDocuments(propertyId, added, { message: 'One of the chosen receipts is no longer available.', status: 409, code: 'EXPENSE_RECEIPT_UNAVAILABLE' }, { db: tx });
+  for (const record of records) {
+    await tx.propertyRecordLink.upsert({
+      where: { recordId_entityType_entityId_purpose: { recordId: record.id, entityType: 'EXPENSE', entityId: expenseId, purpose: 'RECEIPT' } },
+      create: { recordId: record.id, versionId: record.versionId, entityType: 'EXPENSE', entityId: expenseId, purpose: 'RECEIPT', createdByUserId: receipts.userId },
+      update: {},
+    });
+  }
+}
+
 export async function createExpense(
   homeownerProfileId: string, 
-  data: CreateExpenseDTO
+  data: CreateExpenseDTO,
+  receipts?: ExpenseReceipts
 ): Promise<Expense> {
-  logger.info({ data }, 'DEBUG (POST /expenses): Input Data Received');
+  logger.info({ propertyId: data.propertyId, category: data.category }, 'Recording an expense');
 
   try {
-    const rawExpense = await prisma.expense.create({
+    await assertExpensePlace(data.propertyId, data);
+    const create = (db: Prisma.TransactionClient) => db.expense.create({
       data: {
         homeownerProfile: { connect: { id: homeownerProfileId } },
         property: data.propertyId && data.propertyId !== "" ? { connect: { id: data.propertyId } } : undefined,
@@ -188,8 +222,20 @@ export async function createExpense(
         category: data.category,
         amount: data.amount,
         transactionDate: new Date(data.transactionDate),
+        merchant: data.merchant || null,
+        notes: data.notes || null,
+        room: data.roomId ? { connect: { id: data.roomId } } : undefined,
+        inventoryItem: data.inventoryItemId ? { connect: { id: data.inventoryItemId } } : undefined,
       } as Prisma.ExpenseCreateInput,
     });
+    // The expense and its receipts are saved together, or not at all.
+    const rawExpense = receipts?.ids.length && data.propertyId
+      ? await prisma.$transaction(async (tx) => {
+        const created = await create(tx);
+        await syncExpenseReceipts(tx, data.propertyId!, created.id, receipts);
+        return created;
+      })
+      : await create(prisma);
     // AUTO-GEN HomeEvent (only if propertyId exists)
     if (data.propertyId && data.propertyId !== "") {
       try {
@@ -200,6 +246,8 @@ export async function createExpense(
 
           category: rawExpense.category ?? data.category ?? null,
           description: rawExpense.description ?? data.description ?? null,
+          roomId: rawExpense.roomId ?? null,
+          inventoryItemId: rawExpense.inventoryItemId ?? null,
 
           transactionDate: rawExpense.transactionDate,
           amount: typeof data.amount === 'number' ? data.amount : Number(rawExpense.amount as any),
@@ -238,14 +286,28 @@ export async function listExpenses(
 export async function updateExpense(
   expenseId: string, 
   homeownerProfileId: string, 
-  data: UpdateExpenseDTO
+  data: UpdateExpenseDTO,
+  receipts?: ExpenseReceipts
 ): Promise<Expense> {
-  const rawUpdatedExpense = await prisma.expense.update({
-    where: { id: expenseId, homeownerProfileId },
-    data: {
-      ...data,
-      ...(data.transactionDate && { transactionDate: new Date(data.transactionDate) }),
-    } as Prisma.ExpenseUpdateInput,
+  const before = data.propertyId !== undefined || data.roomId || data.inventoryItemId || receipts
+    ? await prisma.expense.findFirst({ where: { id: expenseId, homeownerProfileId }, select: { propertyId: true } })
+    : null;
+  const propertyId = data.propertyId !== undefined ? data.propertyId : before?.propertyId;
+  // A room, an item and receipts belong to one home: they do not follow an expense moved to another.
+  const moved = !!before && (propertyId || null) !== before.propertyId;
+  await assertExpensePlace(propertyId, data);
+  const rawUpdatedExpense = await prisma.$transaction(async (tx) => {
+    const updated = await tx.expense.update({
+      where: { id: expenseId, homeownerProfileId },
+      data: {
+        ...(moved && { roomId: null, inventoryItemId: null }),
+        ...data,
+        ...(data.transactionDate && { transactionDate: new Date(data.transactionDate) }),
+      } as Prisma.ExpenseUpdateInput,
+    });
+    if (moved) await tx.propertyRecordLink.deleteMany({ where: { entityType: 'EXPENSE', entityId: expenseId } });
+    if (receipts && propertyId) await syncExpenseReceipts(tx, propertyId, expenseId, receipts);
+    return updated;
   });
   // Keep HomeEvent in sync (optional, safe)
   if (rawUpdatedExpense.propertyId) {
@@ -257,6 +319,8 @@ export async function updateExpense(
 
         category: rawUpdatedExpense.category ?? null,
         description: rawUpdatedExpense.description ?? null,
+        roomId: rawUpdatedExpense.roomId ?? null,
+        inventoryItemId: rawUpdatedExpense.inventoryItemId ?? null,
 
         transactionDate: rawUpdatedExpense.transactionDate,
         amount: typeof data.amount === 'number'
@@ -276,8 +340,11 @@ export async function deleteExpense(
   expenseId: string, 
   homeownerProfileId: string
 ): Promise<Expense> {
-  const rawDeletedExpense = await prisma.expense.delete({
-    where: { id: expenseId, homeownerProfileId },
+  const rawDeletedExpense = await prisma.$transaction(async (tx) => {
+    const deleted = await tx.expense.delete({ where: { id: expenseId, homeownerProfileId } });
+    // Record links have no foreign key: the receipts stay in Home Records, no longer pointing at a deleted expense.
+    await tx.propertyRecordLink.deleteMany({ where: { entityType: 'EXPENSE', entityId: expenseId } });
+    return deleted;
   });
   
   return mapRawExpenseToExpense(rawDeletedExpense);
