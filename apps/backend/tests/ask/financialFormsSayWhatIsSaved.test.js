@@ -6,7 +6,9 @@ const { join } = require('node:path');
 
 const ROOT = join(__dirname, '../../src/services/ask/handlers');
 const forms = readdirSync(ROOT).filter((file) => file.endsWith('.ts')).flatMap((file) => readFileSync(join(ROOT, file), 'utf8').split('\n')
-  .map((line, index) => ({ at: `${file}:${index + 1}`, line })).filter(({ line }) => line.includes("sensitivity: 'FINANCIAL'")));
+  .map((line, index) => ({ at: `${file}:${index + 1}`, line })).filter(({ line }) => line.includes("sensitivity: 'FINANCIAL'")
+    // How private an uploaded file is, not a form.
+    && !line.includes('uploadRecord:')));
 
 test('every financial Ask form says what sending it does', () => {
   assert.ok(forms.length > 30);

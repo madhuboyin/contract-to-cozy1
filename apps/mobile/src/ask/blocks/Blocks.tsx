@@ -44,7 +44,7 @@ import {
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
 import { InsurerQuestions, isInsurerQuestions } from './InsurerQuestions';
-import { FOCUSED_ACTION_ID, FOLDED, homeFacts, isNews, recordsBehind, tableShape } from '../answerLayout';
+import { FOCUSED_ACTION_ID, FOLDED, homeFacts, isIllustration, isNews, recordsBehind, tableShape } from '../answerLayout';
 import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, titleUnder, wholeFacts, wholeSentences, withoutLead, type Point } from '../rowText';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
@@ -1361,7 +1361,7 @@ export function BlockView({ block, panel, counted, later, said, summaryActions, 
     case 'PROGRESS': return <ProgressBlock block={block} {...props} />;
     case 'PRIORITY_LIST': return <PriorityListBlock block={block} introduced={counted} {...props} />;
     case 'ENVIRONMENT_REPORT': return <EnvironmentReportBlock block={block} {...props} />;
-    case 'COMPARISON': return <ComparisonBlock block={block} {...props} />;
+    case 'COMPARISON': return isIllustration(block) ? <Illustration title={block.title}><ComparisonBlock block={block} {...props} /></Illustration> : <ComparisonBlock block={block} {...props} />;
     case 'SCENARIO_COMPARISON': return <ScenarioComparisonBlock block={block} {...props} />;
     case 'LIFESPAN': return <LifespanBlock block={block} {...props} />;
     case 'TREND_CHART': return <TrendChartBlock block={block} {...props} />;
@@ -1410,6 +1410,24 @@ export function Fact({ label, value, theme, row }: { label: string; value: strin
 
 const TABLE_SHOWN = 6;
 
+/** Something closed until it is wanted, by name. */
+function FoldedRow({ title, onOpen }: { title: string; onOpen(): void }) {
+  const theme = useTheme();
+  return (
+    <Card theme={theme}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: false }} onPress={onOpen} style={styles.folded}>
+        <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.actionText, { color: theme.brand }]}>Show</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+function Illustration({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return open ? <>{children}</> : <FoldedRow title={title} onOpen={() => setOpen(true)} />;
+}
+
 /**
  * A table without sideways scrolling: one row each, the first column as its title. Amounts sit at the right with a bar
  * where they compare, a sorting column is a badge, and short facts share a line.
@@ -1432,12 +1450,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
   if (!open) {
     return (
-      <Card theme={theme}>
-        <Pressable accessibilityRole="button" accessibilityLabel={block.title} accessibilityState={{ expanded: false }} onPress={() => setOpen(true)} style={styles.folded}>
-          <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{block.title}</Text>
-          <Text style={[styles.actionText, { color: theme.brand }]}>Show</Text>
-        </Pressable>
-      </Card>
+      <FoldedRow title={block.title} onOpen={() => setOpen(true)} />
     );
   }
   return (

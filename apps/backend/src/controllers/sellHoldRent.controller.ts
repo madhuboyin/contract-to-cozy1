@@ -34,14 +34,13 @@ export async function getSellHoldRent(req: CustomRequest, res: Response) {
     insuranceGrowthRate: num(req.query.insuranceGrowthRate),
     maintenanceGrowthRate: num(req.query.maintenanceGrowthRate),
     monthlyRentNow: num(req.query.monthlyRentNow),
-    livingElsewhereMonthly: num(req.query.livingElsewhereMonthly),
     rentGrowthRate: num(req.query.rentGrowthRate),
     vacancyRate: num(req.query.vacancyRate),
     managementRate: num(req.query.managementRate),
   };
   let outcome: Awaited<ReturnType<typeof svc.estimateOutcome>>;
   try {
-    outcome = await svc.estimateOutcome(propertyId, inputs, userId);
+    outcome = await svc.estimateOutcome(propertyId, inputs, userId, 'WEBSITE_PAGE');
   } catch (error) {
     if (error instanceof APIError && error.code === 'MORTGAGE_RATE_INVALID') return sendMortgageRateInvalid(res, error);
     throw error;

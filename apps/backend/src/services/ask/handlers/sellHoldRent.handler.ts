@@ -48,6 +48,7 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
   const comparable = analysis.recommendation?.comparableNet;
   const ranked = analysis.recommendation?.ranked !== false;
   const winner = ranked ? analysis.recommendation?.winner?.toLowerCase() : undefined;
+  const incomplete = ranked && Boolean(analysis.meta?.missingCosts?.length);
   // Before the cost of living elsewhere is known, two of the three are only part of the answer, and say so.
   // Built on gaps or typical figures, a projection is rounded so it doesn't read as exact; the yearly table keeps the figures.
   const projected = analysis.meta?.missingCosts?.length || analysis.recommendation?.confidence === 'LOW' ? roundMoney : money;
@@ -55,7 +56,7 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
   const option = (id: string, label: string, outcome: string, attributes: Array<{ label: string; value: string }>) => ({
     id, label, summary: null,
     ...(winner === id ? { badge: {
-      label: 'Highest estimate',
+      label: incomplete ? 'Highest so far' : 'Highest estimate',
       basis: `Highest modeled outcome under the current ${years}-year assumptions.`,
       policyCode: 'SELL_HOLD_RENT_MODELED_OUTCOME',
     } } : {}),
@@ -66,7 +67,7 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
     actions: [],
   });
   return {
-    type: 'COMPARISON', id: 'sell-hold-rent-comparison', title: `Over ${years} years`,
+    type: 'COMPARISON', id: 'sell-hold-rent-comparison', title: incomplete ? `Illustrative comparison over ${years} years` : `Over ${years} years`,
     description: comparable
       ? ranked
         ? 'Each is the change from what you have today, after the cost of living elsewhere where you’d have to. All amounts are planning estimates.'
@@ -101,6 +102,11 @@ export function sellHoldRentComparison(analysis: Awaited<ReturnType<typeof sellH
   };
 }
 
+/** What can honestly be said about the lead while yearly costs are missing. They count against keeping and renting out equally, and never against selling. */
+export const missingCostsLead = (winner: 'SELL' | 'HOLD' | 'RENT') => (winner === 'SELL'
+  ? 'Selling shows the highest estimate so far. The missing costs would lower keeping and renting out, not selling, so they can only widen its lead.'
+  : `${winner === 'HOLD' ? 'Keeping' : 'Renting out'} shows the highest estimate so far, but selling could overtake it once they are added.`);
+
 // FRD v1.321: the page's editable assumptions. A hypothetical ("what if I rent it for $3,200 and vacancy is 8%") is computed with those values for this
 // answer only (`ephemeral`: the page route would save each set as a reusable assumption set, Ask saves nothing) and shown beside the unchanged standard
 // estimate. No capture, no thread: the household's recorded context and plan are not touched.
@@ -124,7 +130,7 @@ export function sellHoldRentWhatIfFromAnalyses(standard: SellHoldRentAnalysis, s
     status: 'READY_WITH_LIMITATIONS', reasonCode: 'SELL_HOLD_RENT_WHAT_IF',
     blocks: [{
       type: 'SUMMARY', id: 'sell-hold-rent-what-if-summary', title: `What if: the ${years}-year sell, hold and rent comparison`,
-      body: `${scenario.recommendation.ranked === false ? 'Selling and renting out leave out what living somewhere else would cost, so nothing leads yet. Ask \u201Cwhat if living somewhere else costs $2,500?\u201D to compare all three.' : `With the assumptions you changed, the model\u2019s directional indicator points to ${winner(scenario).toLowerCase()}; the standard estimate ${standard.recommendation.ranked === false ? 'has no leader yet, because it leaves out living somewhere else' : `points to ${winner(standard).toLowerCase()}`}.`} This is a planning what-if, not a conclusion that now is the right time to sell. Nothing was saved, and your recorded assumptions and plan are unchanged.${missing ? ` Both leave out ${missing}, which have no amount on file.` : ''}${lowConfidence ? ' Confidence in the estimate is limited.' : ''}`,
+      body: `${scenario.recommendation.ranked === false ? 'Selling and renting out leave out what living somewhere else would cost, so nothing leads yet. Ask \u201Cwhat if living somewhere else costs $2,500?\u201D to compare all three.' : `With the assumptions you changed, the model\u2019s directional indicator points to ${winner(scenario).toLowerCase()}; the standard estimate ${standard.recommendation.ranked === false ? 'has no leader yet, because it leaves out living somewhere else' : `points to ${winner(standard).toLowerCase()}`}.`} This is a planning what-if, not a conclusion that now is the right time to sell. Nothing was saved, and your recorded assumptions and plan are unchanged.${missing ? ` Both leave out ${missing}, which have no amount on file.${scenario.recommendation.ranked === false ? '' : ` ${missingCostsLead(scenario.recommendation.winner)}`}` : ''}${lowConfidence ? ' Confidence in the estimate is limited.' : ''}`,
       tone: 'CAUTION', actions: [],
     }, {
       type: 'TABLE', id: 'sell-hold-rent-what-if-assumptions', title: 'The assumptions you changed',
@@ -234,6 +240,9 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
 
   const missing = missingCostNames(analysis.meta.missingCosts);
   const ranked = analysis.recommendation.ranked !== false;
+  // Yearly costs come off keeping and renting out alike, and not off selling. So missing ones can only put selling ahead, never change which of the other two is.
+  const leadSoFar = ranked && missing ? missingCostsLead(analysis.recommendation.winner) : null;
+  const missingCount = analysis.meta.missingCosts?.length ?? 0;
   const winningOutcome = analysis.recommendation.winner === 'SELL'
     ? analysis.recommendation.comparableNet?.sell ?? analysis.scenarios.sell.netProceeds
     : analysis.recommendation.winner === 'HOLD'
@@ -262,13 +271,15 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     title: rentFigureQuestion
       ? `About ${money(analysis.current.monthlyRentNow)} a month in rent`
       : !ranked ? 'Add what living somewhere else would cost to compare all three'
-      : `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} ${missing ? 'leads so far' : 'currently leads'} in the ${years}-year sell, keep or rent comparison`,
+      : leadSoFar ? 'Your comparison is incomplete'
+      : `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently leads in the ${years}-year sell, keep or rent comparison`,
     body: rentFigureQuestion
-      ? `${analysis.input.overrides.monthlyRentNow === undefined ? 'This is the planning estimate the comparison uses, not a market appraisal; a local rental listing search or agent will give a firmer number.' : 'This is the rent you gave.'} ${ranked ? `Over ${years} years, ${winnerLabel} currently leads the sell, keep or rent comparison. ` : ''}${rationale[0] ?? ''}`.trim()
-      : `${missing ? `This leaves out ${missing}, which have no amount on file, so the ${ranked ? 'lead' : 'result'} could change once they are added. ` : ''}${rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`}`,
+      ? `${analysis.input.overrides.monthlyRentNow === undefined ? 'This is the planning estimate the comparison uses, not a market appraisal; a local rental listing search or agent will give a firmer number.' : 'This is the rent you gave.'} ${leadSoFar ?? (ranked ? `Over ${years} years, ${winnerLabel} currently leads the sell, keep or rent comparison. ${rationale[0] ?? ''}` : rationale[0] ?? '')}`.trim()
+      : leadSoFar ? `${missingCount} ownership cost${missingCount === 1 ? ' is' : 's are'} missing: ${missing}. ${leadSoFar}`
+      : `${missing ? `This leaves out ${missing}, which have no amount on file, so the result could change once they are added. ` : ''}${rationale[0] ?? `${winnerLabel[0].toUpperCase()}${winnerLabel.slice(1)} currently has the highest modeled outcome.`}`,
     tone: lowConfidence || contextLimited ? 'CAUTION' : 'DEFAULT',
     chips: [
-      ...(ranked ? [{ label: `${aboutMoney(winningOutcome)} change from today`, tone: missing || winningOutcome < 0 ? 'DEFAULT' as const : 'POSITIVE' as const }] : []),
+      ...(ranked && !leadSoFar ? [{ label: `${aboutMoney(winningOutcome)} change from today`, tone: winningOutcome < 0 ? 'DEFAULT' as const : 'POSITIVE' as const }] : []),
       { label: `${analysis.recommendation.confidence.toLowerCase()} confidence`, tone: lowConfidence ? 'CAUTION' : 'DEFAULT' },
       { label: `${years}-year horizon`, tone: 'DEFAULT' },
     ],
@@ -297,7 +308,7 @@ async function sellHoldRentAnalysisResult(userId: string, propertyId: string, me
     // The rest of the rationale and the reading caveat, one point per line so they read as a short list instead of one paragraph.
     type: 'LIMITATION', id: 'sell-hold-rent-keep-in-mind', title: 'Keep in mind',
     body: [
-      ...rationale.slice(1),
+      ...rationale.slice(leadSoFar ? 0 : 1),
       'Selling counts today’s selling costs and what the proceeds could earn. Cash from a sale is mostly value you already own, so it isn’t the figure to compare.',
       ...(analysis.scenarios.sell.sellTodayNetProceeds !== undefined && analysis.scenarios.sell.reinvestedProceedsGain
         ? [`Opportunity cost: investing today’s net sale proceeds (${money(analysis.scenarios.sell.sellTodayNetProceeds)}) at a ${((analysis.scenarios.sell.reinvestmentBenchmarkRate ?? 0.045) * 100).toFixed(1)}%/yr benchmark would add ~${money(analysis.scenarios.sell.reinvestedProceedsGain)} over ${years} years.`]

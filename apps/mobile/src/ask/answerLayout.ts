@@ -43,6 +43,8 @@ function withoutEmptyExpenses(blocks: SupportedBlock[]): SupportedBlock[] {
 
 /** The workings behind an answer that has already given its figures: closed until they are wanted. */
 export const FOLDED = new Set(['refinance-scenario-details']);
+/** A comparison the answer says is missing costs is an illustration, so it waits behind its name. */
+export const isIllustration = (block: { id: string; title: string }) => block.id === 'sell-hold-rent-comparison' && /^Illustrative/.test(block.title);
 
 /** What is recorded behind each running cost, as something that can be asked. */
 const COST_RECORDS: Record<string, string> = {

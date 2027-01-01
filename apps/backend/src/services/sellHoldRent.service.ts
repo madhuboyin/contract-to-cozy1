@@ -229,6 +229,12 @@ function pickOverride(
   return fallback;
 }
 
+/**
+ * Who the comparison is for. Ask weighs all three with the cost of living elsewhere and what sale proceeds could earn. The website's Sell / Hold / Rent
+ * page cannot ask for that cost, so it keeps the comparison it has always shown (owner decision 2026-12-31, FRD v1.691). What is saved is Ask's either way.
+ */
+export type SellHoldRentView = 'ASK' | 'WEBSITE_PAGE';
+
 function buildDrivers(args: {
   appreciationRate: number;
   vacancyRate: number;
@@ -239,41 +245,42 @@ function buildDrivers(args: {
   confidence: Confidence;
   state: string;
   zipCode: string;
-}) {
+}, view: SellHoldRentView = 'ASK') {
+  const page = view === 'WEBSITE_PAGE';
   const z3 = zipPrefix(args.zipCode);
   const drivers: SellHoldRentDTO['drivers'] = [
     {
       factor: `Appreciation sensitivity (${args.state}, ZIP ${z3}*)`,
       impact: args.appreciationRate >= 0.04 ? 'HIGH' : args.appreciationRate >= 0.025 ? 'MEDIUM' : 'LOW',
-      explanation: `Appreciation modeled at ${(args.appreciationRate * 100).toFixed(1)}%/yr. Higher appreciation favors keeping the home or renting it out.`,
+      explanation: `Appreciation modeled at ${(args.appreciationRate * 100).toFixed(1)}%/yr. Higher appreciation favors ${page ? 'HOLD/RENT outcomes' : 'keeping the home or renting it out'}.`,
     },
     {
-      factor: 'Vacancy and management costs',
+      factor: page ? 'Rental overhead friction' : 'Vacancy and management costs',
       impact: (args.vacancyRate + args.managementRate) >= 0.16 ? 'HIGH' : (args.vacancyRate + args.managementRate) >= 0.12 ? 'MEDIUM' : 'LOW',
       explanation: `Vacancy ${(args.vacancyRate * 100).toFixed(1)}% + management ${(args.managementRate * 100).toFixed(1)}% reduce rental income.`,
     },
     {
-      factor: 'Cost of selling',
+      factor: page ? 'Selling costs friction' : 'Cost of selling',
       impact: args.sellingCostRate >= 0.07 ? 'HIGH' : args.sellingCostRate >= 0.055 ? 'MEDIUM' : 'LOW',
       explanation: `Selling costs modeled at ${(args.sellingCostRate * 100).toFixed(1)}% (agent + closing + fees).`,
     },
     {
-      factor: args.debtMode === 'ON' ? 'Your mortgage' : 'Mortgage not recorded',
+      factor: page ? (args.debtMode === 'ON' ? 'Debt-aware modeling' : 'Debt unknown') : args.debtMode === 'ON' ? 'Your mortgage' : 'Mortgage not recorded',
       impact: 'MEDIUM',
       explanation:
         args.debtMode === 'ON'
-          ? 'Interest counts as a cost and the loan you pay down counts as a gain.'
-          : 'No mortgage is recorded, so its interest and paydown are left out.',
+          ? page ? 'Mortgage interest + principal paydown are modeled from the financing profile or explicit overrides.' : 'Interest counts as a cost and the loan you pay down counts as a gain.'
+          : page ? 'No mortgage snapshot/override provided; mortgage effects are not modeled.' : 'No mortgage is recorded, so its interest and paydown are left out.',
     },
     {
       factor: 'Confidence & data completeness',
       impact: args.confidence,
       explanation:
         args.confidence === 'HIGH'
-          ? 'Based on figures you entered or recorded.'
+          ? page ? 'Inputs are override/snapshot-backed.' : 'Based on figures you entered or recorded.'
           : args.confidence === 'MEDIUM'
-          ? 'A mix of estimates and your own figures.'
-          : 'Based mainly on estimates. Enter your own figures for a closer result.',
+          ? page ? 'Mix of modeled estimates + partial overrides.' : 'A mix of estimates and your own figures.'
+          : page ? 'Mostly heuristic estimates; add overrides for stronger signal.' : 'Based mainly on estimates. Enter your own figures for a closer result.',
     },
   ];
   return drivers;
@@ -291,20 +298,22 @@ export class SellHoldRentService {
   async estimateOutcome(
     propertyId: string,
     input: SellHoldRentInput = {},
-    userId?: string
+    userId?: string,
+    view: SellHoldRentView = 'ASK',
   ): Promise<PlanningHomeValueOutcome<SellHoldRentDTO>> {
     assertMortgageRateInput(input.interestRate, 'interestRate');
     assertMortgageRateInput(input.mortgageAnnualRate, 'mortgageAnnualRate');
     const saved = (await loadSavedOverrides(propertyId)).values.homeValueNow;
     const override = input.homeValueNow !== undefined && Number.isFinite(input.homeValueNow) ? input.homeValueNow : saved;
     if (!(await hasPlanningHomeValue(propertyId, override))) return homeValueRequired();
-    return { status: 'OK', value: await this.estimate(propertyId, input, userId) };
+    return { status: 'OK', value: await this.estimate(propertyId, input, userId, view) };
   }
 
   async estimate(
     propertyId: string,
     input: SellHoldRentInput = {},
-    userId?: string
+    userId?: string,
+    view: SellHoldRentView = 'ASK',
   ): Promise<SellHoldRentDTO> {
     if (!userId) throw new Error('Authentication is required for Sell / Hold / Rent.');
     // A rate that cannot be a mortgage rate (6.5 for 6.5%, 0.0006 for 6.5%) is refused, never rescaled or clamped.
@@ -550,13 +559,11 @@ export class SellHoldRentService {
     const winner = candidates[0].k;
 
     // confidence heuristic
-    let confidence: Confidence = 'LOW';
     const hasSize = !!(sqft && sqft > 200);
     const hasOverrides = Object.keys(savedOv).length > 0 || Object.entries(input).some(([key, v]) => key !== 'years' && key !== 'ephemeral' && v !== undefined);
     const missingCosts = ownershipCostProjection.missingCosts ?? [];
-    if (debtMode === 'ON' && hasOverrides) confidence = 'HIGH';
-    else if (hasOverrides || hasSize || debtMode === 'ON') confidence = 'MEDIUM';
-    confidence = confidenceWithMissingCosts(confidence, missingCosts);
+    const confidenceGiven = (ownFigures: boolean) => confidenceWithMissingCosts(debtMode === 'ON' && ownFigures ? 'HIGH' : ownFigures || hasSize || debtMode === 'ON' ? 'MEDIUM' : 'LOW', missingCosts);
+    const confidence = confidenceGiven(hasOverrides);
 
     // --- Notes ---
     const sellNotes: string[] = [
@@ -586,6 +593,7 @@ export class SellHoldRentService {
     else rentNotes.push('Mortgage not modeled (no financing profile or override).');
 
     const projection: SellHoldRentDTO['projection'] = [];
+    const rentDeltasBeforeLiving: number[] = [];
     for (let t = 0; t < years; t += 1) {
       const costPeriod = ownershipCostProjection.forwardAnnualDollars[t];
       if (!costPeriod) break;
@@ -605,7 +613,9 @@ export class SellHoldRentService {
       const annualVac = annualRent * vacancyRate;
       const annualMgmt = annualRent * managementRate;
       const holdDelta = annualAppGain + annualPrincipal - annualCosts - annualInterest;
-      const rentDelta = (annualRent - annualVac - annualMgmt) + holdDelta - livingInYear(t);
+      const rentDeltaBeforeLiving = (annualRent - annualVac - annualMgmt) + holdDelta;
+      const rentDelta = rentDeltaBeforeLiving - livingInYear(t);
+      rentDeltasBeforeLiving.push(roundMoney(rentDeltaBeforeLiving));
 
       projection.push({
         year,
@@ -638,6 +648,8 @@ export class SellHoldRentService {
     }
     if (debtMode === 'ON') dataSources.push('Your home mortgage profile and amortization model');
 
+    const driverInputs = { appreciationRate, vacancyRate, managementRate, sellingCostRate, rentGrowthRate, debtMode, confidence, state, zipCode };
+    const overridesNote = (inUse: number) => `Saved scenario overrides for ${TOOL_KEY} are applied automatically${inUse ? ` (${inUse} in use)` : ''}. They do not change your home record.`;
     const dto: SellHoldRentDTO = {
       ownershipCostContext: ownershipCostContext(ownershipCostProjection),
       assumptionSetId: financialContext.assumptionSetId,
@@ -737,17 +749,7 @@ export class SellHoldRentService {
         comparableNet: { sell: roundMoney(sellIncrementalNet), hold: roundMoney(holdNet), rent: roundMoney(rentNet) },
       },
 
-      drivers: buildDrivers({
-        appreciationRate,
-        vacancyRate,
-        managementRate,
-        sellingCostRate,
-        rentGrowthRate,
-        debtMode,
-        confidence,
-        state,
-        zipCode,
-      }),
+      drivers: buildDrivers(driverInputs),
 
       meta: {
         generatedAt: new Date().toISOString(),
@@ -756,7 +758,7 @@ export class SellHoldRentService {
         ...(mortgageRate.ignored.length ? { ignoredMortgageRates: mortgageRate.ignored } : {}),
         dataSources,
         notes: [
-          `Saved scenario overrides for ${TOOL_KEY} are applied automatically${Object.keys(savedOv).length ? ` (${Object.keys(savedOv).length} in use)` : ''}. They do not change your home record.`,
+          overridesNote(Object.keys(savedOv).length),
           ...(mortgageRate.disclosure ? [mortgageRate.disclosure] : []),
           hasFinancialOverrideInput && input.ephemeral
             ? 'What-if assumptions were applied to this estimate only; nothing was saved.'
@@ -799,8 +801,38 @@ export class SellHoldRentService {
         logger.warn({ err, propertyId }, 'Failed to persist SellHoldRentAnalysis; the live estimate is unaffected');
       }
     }
+    if (view !== 'WEBSITE_PAGE') return dto;
 
-    return dto;
+    // The page: selling only costs its selling costs, and nothing is taken off for living elsewhere, even where Ask has saved that figure.
+    const rentNetBeforeLiving = rentNet + livingElsewhereCost;
+    const sellCostOnly = -(homeValueNow * sellingCostRate);
+    const pageWinner = [{ k: 'SELL' as const, v: sellCostOnly }, { k: 'HOLD' as const, v: holdNet }, { k: 'RENT' as const, v: rentNetBeforeLiving }].sort((a, b) => b.v - a.v)[0].k;
+    const pageConfidence = confidenceGiven(Object.keys(savedOv).some((key) => key !== 'livingElsewhereMonthly')
+      || Object.entries(input).some(([key, v]) => !['years', 'ephemeral', 'livingElsewhereMonthly'].includes(key) && v !== undefined));
+    const { livingElsewhereMonthly: _monthly, livingElsewhereSource: _source, ...current } = dto.current;
+    const { livingElsewhereCost: _cost, ...rent } = dto.scenarios.rent;
+    return {
+      ...dto,
+      current,
+      scenarios: { ...dto.scenarios, rent: { ...rent, net: roundMoney(rentNetBeforeLiving) } },
+      projection: dto.projection.map((row, index) => ({ ...row, rentNetDelta: rentDeltasBeforeLiving[index] })),
+      recommendation: {
+        winner: pageWinner,
+        rationale: pageWinner === 'SELL'
+          ? ['Selling avoids projected ownership losses and provides the strongest liquidity outcome under current assumptions.', ...(debtMode === 'ON' ? ['Mortgage payoff is included in sale proceeds (equity-based net).'] : [])]
+          : [pageWinner === 'HOLD'
+            ? 'Holding leads when appreciation plus equity paydown outweigh ownership and mortgage interest costs.'
+            : 'Renting leads when net rental income plus equity growth outweigh ownership costs and rental overhead.'],
+        confidence: pageConfidence,
+        comparableNet: { sell: roundMoney(sellCostOnly), hold: roundMoney(holdNet), rent: roundMoney(rentNetBeforeLiving) },
+      },
+      drivers: buildDrivers({ ...driverInputs, confidence: pageConfidence }, 'WEBSITE_PAGE'),
+      meta: {
+        ...dto.meta,
+        notes: [overridesNote(Object.keys(savedOv).filter((key) => key !== 'livingElsewhereMonthly').length), ...dto.meta.notes.slice(1)],
+        confidence: pageConfidence,
+      },
+    };
   }
 }
 

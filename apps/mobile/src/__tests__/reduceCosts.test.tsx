@@ -67,3 +67,14 @@ test('an expense still asks for four things; who was paid, the receipt and the r
   expect([...tucked(fields, {})].sort()).toEqual([...extra].sort());
   expect(tucked(fields, { merchant: 'Ace' }).has('merchant')).toBe(false);
 });
+
+test('a comparison missing costs waits behind its name; a whole one is open', async () => {
+  const strip = (title: string) => ({ type: 'COMPARISON', id: 'sell-hold-rent-comparison', title, actions: [], options: ['Sell', 'Keep'].map((label, i) => ({ id: label, label, actions: [], attributes: [{ label: 'Change from today', value: `$${i + 1},000`, tone: 'DEFAULT' }] })) });
+  const { unmount } = await render(view(strip('Illustrative comparison over 5 years')));
+  expect(screen.queryByText('Change from today')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Illustrative comparison over 5 years' }));
+  expect(screen.getByText('Change from today')).toBeTruthy();
+  await unmount();
+  await render(view(strip('Over 5 years')));
+  expect(screen.getByText('Change from today')).toBeTruthy();
+});
