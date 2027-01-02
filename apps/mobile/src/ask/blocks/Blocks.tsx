@@ -265,10 +265,12 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const worded = block.id === 'document-lookup-summary' ? (block.chips ?? []).flatMap(c => { const label = documentWords(c.label); return label ? [{ ...c, label }] : []; }) : block.chips ?? [];
   const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
+  const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
+  const showWarningMark = !!mark && !subject && !isEmptyState;
   return (
     <View style={panel ? [styles.panel, { backgroundColor: tint.bg }] : styles.summary}>
-      {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}>{/* With no subject to name beside it, the mark is the picture. */}
-        <Icon name={mark && !subject ? mark : icon} size={76} color={mark && !subject ? tone : tint.fg} strokeWidth={1.3} /></View> : null}
+      {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
+        <Icon name={showWarningMark ? mark : icon} size={76} color={showWarningMark ? tone : tint.fg} strokeWidth={1.3} /></View> : null}
       <View style={panel ? styles.panelHead : null}>
       {subject ? (
         <View style={[styles.inline, styles.besideArt]}>
@@ -503,7 +505,7 @@ function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, chi
   );
 }
 
-const brandCopy = (text: string) => text.replace(/ ?Review handoff in Purchase tools\./, ' Purchase tasks still open hold up the move to your regular home care. Finish each one or mark it not needed.').replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
+const brandCopy = (text: string) => text.replace(/ ?Review handoff in Purchase tools\./, ' Purchase tasks still open hold up the move to your regular home care. Finish each one or mark it not needed.').replace(/\ball findings are already dispositioned\b/i, 'you’ve already reviewed all available findings').replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
 
 /** About two lines of a row, at the usual text size. */
 const CUT = 70;
@@ -1010,7 +1012,8 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   const [group, setGroup] = useState<string | null>(null);
   const visible = later.length ? later : groups.some(s => s.id === group) ? groups.filter(s => s.id === group) : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
   const held = visible.reduce((n, s) => n + s.items.length, 0);
-  const findable = !search && !rooms && !later.length && held >= (fileList ? 1 : FIND_FROM);
+  const actionsOnTop = block.id === 'buyer-closing-day-remaining' && block.actions.length > 0;
+  const findable = !search && !rooms && !later.length && block.id !== 'buyer-closing-day-remaining' && held >= (fileList ? 1 : FIND_FROM);
   const [query, setQuery] = useState('');
   const term = query.replace(/["“”]/g, '').trim().slice(0, 80);
   const words = findable ? plain(term).split(/\s+/).filter(Boolean) : [];
@@ -1075,6 +1078,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
           </Text>
         )}
       </View>
+      {actionsOnTop ? <Actions actions={block.actions} {...props} /> : null}
       {search ? <ListSearch key={search.applied} title={block.title} applied={search.applied} disabled={off} ask={text => refine(search.base + (text ? ` · search ${text}` : ''))} /> : null}
       {findable ? (
         <View style={styles.find}>
@@ -1142,7 +1146,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
       })}
       {pages.length ? <View style={styles.rowActions}>{pages.map(p => <Btn key={p.id} theme={theme} label={p.label === 'Previous' ? 'Previous page' : 'Next page'} disabled={off} onPress={() => refine(p.message)} />)}</View> : null}
       {clear ? <Btn theme={theme} wide label="Clear filters" disabled={off} onPress={() => refine(clear.message)} /> : null}
-      <Actions actions={block.actions} {...props} />
+      {actionsOnTop ? null : <Actions actions={block.actions} {...props} />}
       </View>
     </View>
   );

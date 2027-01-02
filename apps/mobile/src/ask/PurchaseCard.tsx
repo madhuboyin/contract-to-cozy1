@@ -6,7 +6,7 @@ import { RESUME, toolRequest, type PurchaseCard as Purchase } from './buying';
 import type { AskRequest } from './decode';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
-const daysUntil = (iso: string): { label: string; urgent: boolean } | null => {
+const daysUntil = (iso: string): { label: string; urgent: boolean; past: boolean } | null => {
   const target = Date.parse(iso);
   if (!Number.isFinite(target)) return null;
   const now = new Date();
@@ -14,10 +14,10 @@ const daysUntil = (iso: string): { label: string; urgent: boolean } | null => {
   const targetDate = new Date(target);
   const targetUtc = Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate());
   const diff = Math.round((targetUtc - todayUtc) / 86_400_000);
-  if (diff < 0) return { label: `${Math.abs(diff)}d past target`, urgent: true };
-  if (diff === 0) return { label: 'Closes today', urgent: true };
-  if (diff === 1) return { label: '1 day left', urgent: true };
-  return { label: `${diff} days left`, urgent: diff <= 14 };
+  if (diff < 0) return { label: `${Math.abs(diff)}d past target`, urgent: true, past: true };
+  if (diff === 0) return { label: 'Closes today', urgent: true, past: false };
+  if (diff === 1) return { label: '1 day left', urgent: true, past: false };
+  return { label: `${diff} days left`, urgent: diff <= 14, past: false };
 };
 
 /** The home being bought, or just bought: where it stands, what comes next, and the way to everything else about it. */
@@ -50,6 +50,16 @@ export function PurchaseCard({ purchase, disabled, onPrompt, onAll }: { purchase
           {closing ? <Text style={[styles.small, { color: theme.muted }]}>{closing}</Text> : null}
         </View>
       </View>
+      {countdown?.past && purchase.stage === 'buying' && !purchase.paused ? (
+        <View style={[styles.pastBox, { backgroundColor: theme.caution + '14', borderColor: theme.caution + '40' }]}>
+          <Text style={[styles.small, styles.strong, { color: theme.text }]}>Your target closing date has passed</Text>
+          <Text style={[styles.small, { color: theme.muted }]}>Did you close on this home? Review closing day or update your contract dates.</Text>
+          <View style={styles.buttons}>
+            {button('Review closing day', () => onPrompt({ message: 'What do I need for closing day?', launchContext: { surface: 'MOBILE_ASK', operationId: 'BUYER_CLOSING_DAY_READINESS' } }))}
+            {button('Update closing date', () => onPrompt({ message: 'Which contract dates still need confirmation?', launchContext: { surface: 'MOBILE_ASK', operationId: 'BUYER_CONTRACT_TIMELINE' } }))}
+          </View>
+        </View>
+      ) : null}
       {purchase.total ? (
         <View style={styles.progress}>
           <View style={[styles.track, { backgroundColor: theme.subtle }]}>
@@ -81,6 +91,7 @@ const styles = StyleSheet.create({
   kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { fontSize: 12, fontWeight: '700' },
+  pastBox: { borderRadius: 20, borderWidth: 1, padding: 14, gap: 8 },
   heading: { ...HEADING, fontSize: 20, lineHeight: 27 },
   strong: { fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 20 },

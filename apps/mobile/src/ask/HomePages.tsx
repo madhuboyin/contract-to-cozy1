@@ -8,7 +8,7 @@ import { haptics } from '../ui/haptics';
 import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, useTheme } from '../ui/theme';
-import { carriedName, costLine, dollars, lostReply, moveWords, readScenario, SCENARIO_FIELDS, scenarioCost, scenarioLine, scenarioValues, type Comparison, type ConsideredHome, type Scenario, type ScenarioValues } from './buyerHomes';
+import { carriedName, costLine, dollars, lostReply, moveWords, readScenario, SCENARIO_FIELDS, scenarioCost, scenarioLine, scenarioValues, type Comparison, type ConsideredHome, type Scenario, type ScenarioKey, type ScenarioValues } from './buyerHomes';
 import { Choice, FormCard, FormRow, NAME_FITS, RowName, TextRow } from './FormRows';
 import { Btn } from './Interactions';
 
@@ -48,7 +48,8 @@ export function useScenarios({ home, open, online, onBack }: { home: ConsideredH
   const [editing, setEditing] = useState<Scenario | null | undefined>(undefined);
   const [values, setValues] = useState<ScenarioValues>(scenarioValues(null));
   const [attempted, setAttempted] = useState(false);
-  const start = (s: Scenario | null) => { setEditing(s); setValues(scenarioValues(s)); setAttempted(false); setProblem(null); };
+  const [blurred, setBlurred] = useState<Partial<Record<ScenarioKey, boolean>>>({});
+  const start = (s: Scenario | null) => { setEditing(s); setValues(scenarioValues(s)); setAttempted(false); setBlurred({}); setProblem(null); };
   const done = async () => { haptics.done(); await list.refetch(); setEditing(undefined); };
   const read = readScenario(values, editing ?? null);
 
@@ -65,11 +66,16 @@ export function useScenarios({ home, open, online, onBack }: { home: ConsideredH
     }); };
     const field = (key: keyof ScenarioValues, label: string, more: { first?: boolean; amount?: boolean; number?: boolean; note?: string } = {}) => (
       <TextRow key={key} first={!!more.first} theme={theme} short={label.length <= NAME_FITS} label={label} name={<RowName theme={theme} label={label} />} value={values[key]} disabled={busy} amount={more.amount} note={more.note}
-        problem={attempted ? read.problems[key] : null} keyboard={more.number ? 'decimal-pad' : 'default'} multiline={key === 'notes'} maxLength={key === 'notes' ? 2000 : 120} placeholder="Optional" onChange={text => setValues(v => ({ ...v, [key]: text }))} />
+        problem={(attempted || blurred[key]) ? read.problems[key] : null} keyboard={more.number ? 'decimal-pad' : 'default'} multiline={key === 'notes'} maxLength={key === 'notes' ? 2000 : 120} placeholder="Optional"
+        onLeave={() => setBlurred(b => ({ ...b, [key]: true }))} onChange={text => setValues(v => ({ ...v, [key]: text }))} />
     );
     const live = scenarioCost(home, read.body.inputs);
     const base = list.data?.asEntered;
     const hasLive = live.cashToCloseCents !== null || live.monthlyCents !== null;
+    const effectivePriceCents = typeof read.body.inputs.offerPriceUsd === 'number' ? Math.round(read.body.inputs.offerPriceUsd * 100) : (home.listPriceCents ?? null);
+    const effectiveDownPct = typeof read.body.inputs.downPaymentPercent === 'number' ? read.body.inputs.downPaymentPercent : (home.downPaymentPercent ?? null);
+    const downDollarsNote = effectivePriceCents !== null && effectiveDownPct !== null && !read.problems.downPaymentPercent
+      ? `Equals ${dollars(Math.round((effectivePriceCents * effectiveDownPct) / 100))} down` : undefined;
     const delta = live.monthlyCents !== null && base?.monthlyCents != null ? live.monthlyCents - base.monthlyCents : null;
     const deltaText = delta === null || delta === 0 ? null : `${delta > 0 ? '+' : '-'}${dollars(Math.abs(delta))}/mo vs baseline`;
     const preview = hasLive ? [
@@ -81,7 +87,7 @@ export function useScenarios({ home, open, online, onBack }: { home: ConsideredH
       onBack: () => (busy ? undefined : touched ? Alert.alert('Leave this form?', 'Nothing has been saved.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => setEditing(undefined) }]) : setEditing(undefined)),
       body: <>
         <Text style={[styles.note, { color: theme.muted }]}>Change what you want to try. Anything left blank uses what you entered for {home.label}, which stays as it is.</Text>
-        <FormCard theme={theme}>{SCENARIO_FIELDS.map((f, i) => field(f.key, f.label, { first: !i, amount: f.kind === 'dollars', number: true }))}</FormCard>
+        <FormCard theme={theme}>{SCENARIO_FIELDS.map((f, i) => field(f.key, f.label, { first: !i, amount: f.kind === 'dollars', number: true, note: f.key === 'downPaymentPercent' ? downDollarsNote : undefined }))}</FormCard>
         <FormCard theme={theme}>{field('label', 'Name', { first: true, note: 'Left blank, it is named by its numbers.' })}{field('notes', 'Notes')}</FormCard>
         {editing ? <Btn theme={theme} kind="danger" label="Delete this scenario" disabled={busy} onPress={() => Alert.alert('Delete this scenario?', 'This can’t be undone.', [{ text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void work(async () => { await api.ask.removeScenario(home.id, editing.id); await done(); }) }])} /> : null}
       </>,
@@ -131,7 +137,11 @@ export function useComparison({ homes, open, online, onBack, onCompare }: { home
           <Text style={[styles.note, { color: theme.muted }]}>{ids.length >= MOST ? `${MOST} is the most at once. Take one away to add another.` : `Choose 2 to ${MOST}.`}</Text>
           <View style={styles.choices}>{homes.map(h => { const on = ids.includes(h.id); return <Choice key={h.id} multiple theme={theme} label={h.label} selected={on} disabled={busy || (!on && ids.length >= MOST)} onPress={() => setPicked({ ...choice, candidateIds: flip(ids, h.id) })} />; })}</View>
           <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>What matters to you</Text>
-          <Text style={[styles.note, { color: theme.muted }]}>{choice.dimensions.length ? 'Only these will be compared.' : 'Nothing chosen compares the usual things.'}</Text>
+          <Text style={[styles.note, { color: theme.muted }]}>{choice.dimensions.length ? 'Only these will be compared.' : 'Compare all standard details, or select the ones that matter most to you.'}</Text>
+          <View style={styles.dimControls}>
+            <Btn theme={theme} label="Select all" disabled={busy || choice.dimensions.length === saved.data.dimensions.length} onPress={() => setPicked({ candidateIds: ids, dimensions: saved.data.dimensions.map(d => d.key) })} />
+            <Btn theme={theme} label="Clear selection" disabled={busy || !choice.dimensions.length} onPress={() => setPicked({ candidateIds: ids, dimensions: [] })} />
+          </View>
           <View style={styles.choices}>{saved.data.dimensions.map(d => <Choice key={d.key} multiple theme={theme} label={d.label} selected={choice.dimensions.includes(d.key)} disabled={busy} onPress={() => setPicked({ candidateIds: ids, dimensions: flip(choice.dimensions, d.key) })} />)}</View>
           {saved.data.saved ? <Btn theme={theme} label="Go back to all homes and the usual things" disabled={busy} onPress={() => void work(async () => { await api.ask.saveComparison(null); setPicked(null); await saved.refetch(); })} /> : null}
         </>,
@@ -184,5 +194,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 23 },
   note: { fontSize: 14, lineHeight: 20 },
   bold: { fontWeight: '700' },
+  dimControls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choices: { gap: 8 },
 });

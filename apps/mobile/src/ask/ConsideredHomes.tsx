@@ -65,7 +65,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
   const touched = HOME_FIELDS.some(f => (values[f.key] ?? '').trim() !== original[f.key]);
   const waits = (f: HomeField) => !f.first && !original[f.key] && !(PLACE.has(f.key) && !!values.addressLine?.trim());
 
-  const start = (home: ConsideredHome | null) => { setEditing(home); setValues(homeValues(home)); setAttempted(false); setMore(false); setProblem(null); setDone(null); setUnsure(null); };
+  const start = (home: ConsideredHome | null, expandMissing = false) => { setEditing(home); setValues(homeValues(home)); setAttempted(false); setMore(expandMissing); setProblem(null); setDone(null); setUnsure(null); };
   const back = (said: string | null) => { setEditing(undefined); setProblem(null); setUnsure(null); setDone(said); };
   const cancel = () => {
     if (busy) return;
@@ -75,7 +75,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
   };
   const scenarios = useScenarios({ home, open: open && at === 'SCENARIOS', online, onBack: () => turn('HOME') });
   const comparison = useComparison({ homes, open: open && at === 'COMPARE', online, onBack: () => turn(null), onCompare: () => ask(COMPARE) });
-  const move = useMove({ home, open: open && at === 'MOVE' && editing === undefined, online, onBack: () => turn('HOME'), onEdit: () => start(home), onMoved: propertyId => {
+  const move = useMove({ home, open: open && at === 'MOVE' && editing === undefined, online, onBack: () => turn('HOME'), onEdit: () => start(home, true), onMoved: propertyId => {
     setChosen(h => (h ? { ...h, promotedPropertyId: propertyId } : h)); turn('MOVED'); void list.refetch(); void moved.refetch();
   } });
   const cost = useQuery({ queryKey: ['considered-scenarios', home?.id], queryFn: ({ signal }) => api.ask.scenarios(home!.id, signal), enabled: open && at === 'HOME' && !!home, staleTime: 0, retry: false });
@@ -197,7 +197,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
           {problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}
           <Btn theme={theme} wide kind="primary" label={busy ? (unsure ? 'Checking…' : 'Saving…') : unsure ? 'Check whether it was added' : editing ? 'Save changes' : 'Add this home'} disabled={busy} onPress={() => void save()} />
         </>}>
-        <Text style={muted}>Kept on your own list, apart from your home records. A blank is shown as “not entered”, never as zero.</Text>
+        <Text style={muted}>Enter a street address or give this home a name. Everything else is optional — a blank stays “not entered”, never zero.</Text>
         {busy || unsure ? <Text style={[styles.body, { color: theme.text }]}>{values.addressLine}</Text> : <AddressField value={values.addressLine ?? ''} onChange={text => setValues(v => ({ ...v, addressLine: text }))}
           onFound={found => setValues(v => ({ ...v, addressLine: [found.address, found.unit].filter(Boolean).join(', '), city: found.city, state: found.state, postalCode: found.zipCode }))} />}
         {attempted && read.problems.addressLine ? <Text style={[styles.note, { color: theme.critical }]}>{read.problems.addressLine}</Text> : null}

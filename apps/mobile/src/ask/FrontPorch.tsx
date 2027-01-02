@@ -167,8 +167,9 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
     </Tap>
   ) : null;
   const bought = purchase.card ? <PurchaseCard key="purchase" purchase={purchase.card} disabled={!online} onPrompt={onPrompt} onAll={() => setExplore({ at: 'purchase' })} /> : null;
-  // A purchase has dates that pass, so it leads unless something can't wait.
-  const boughtFirst = !!bought && !unavailable && now === 0;
+  // An active purchase leads on the porch unless a safety-floor home alert needs immediate attention.
+  const safetyUrgent = !!top?.comparativeReasonCodes?.includes('SAFETY_FLOOR');
+  const boughtFirst = !!bought && !unavailable && ((purchase.card?.stage === 'buying' && !safetyUrgent) || now === 0);
   // Something started comes before something to plan for, never before something to do now or a check that failed.
   const goingFirst = !!going && !unavailable && now === 0;
   return (

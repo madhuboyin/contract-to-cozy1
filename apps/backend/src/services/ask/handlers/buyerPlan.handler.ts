@@ -408,7 +408,6 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
   // resulting `.length` itself -- after excluding completed ones -- is a
   // truthful count, not an understatement of a larger pre-cap total.
   const { matching, unmapped } = selectBuyerDeadlineMilestones(overview, laneFilter);
-  const milestonesTitle = activeMilestoneLane ? `${activeMilestoneLane.label} milestones` : 'Upcoming milestones';
   const lane = CLOSING_HOME_LANES.find(candidate => candidate.key === laneFilter);
   const now = Date.now();
   const today = Date.parse(calendarDay(new Date(now), getAskPropertyTimezone()));
@@ -423,6 +422,8 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
     return true;
   };
   const matchingMilestones = matching.filter(item => matches(item.label, item.dueAt));
+  const allMilestonesOverdue = matchingMilestones.length > 0 && matchingMilestones.every(item => item.dueAt && remaining(new Date(item.dueAt)) < 0);
+  const milestonesTitle = activeMilestoneLane ? `${activeMilestoneLane.label} milestones` : (urgency === 'Overdue' || allMilestonesOverdue) ? 'Overdue milestones' : 'Upcoming milestones';
   const unmappedMilestones = unmapped.filter(item => matches(item.label, item.dueAt));
   const tasks = (await HomeBuyerTaskService.getTasks(userId, propertyId))
     .filter(task => matches(task.title, task.dueAt, task.blocking))
@@ -998,7 +999,11 @@ async function buyerFinancingReadinessResult(userId: string, propertyId: string)
       blocks: [{
         type: 'SUMMARY', id: 'buyer-financing-unrecorded', title: 'Purchase financing has not been recorded yet',
         body: 'Record whether this purchase is financed or cash, then select a confirmed Loan Estimate to track appraisal and underwriting readiness.',
-        tone: 'CAUTION', actions: [],
+        tone: 'CAUTION',
+        actions: [{
+          id: 'buyer-financing-review-loan-estimates', label: 'Review loan estimates', message: 'Show my loan estimates',
+          interactionType: 'START_WORKFLOW', operationId: 'BUYER_LOAN_ESTIMATES', style: 'PRIMARY',
+        }],
       }],
       suggestions: [],
     };
@@ -1127,11 +1132,18 @@ async function buyerWalkthroughReadinessResult(userId: string, propertyId: strin
   const rowAction = (kind: WalkthroughKind, labelText: string, style: 'PRIMARY' | 'SECONDARY') => ({
     id: WALKTHROUGH_ACTION_IDS[kind], label: labelText, message: WALKTHROUGH_MESSAGES[kind], interactionType: 'MUTATE_RECORD' as const, operationId: 'BUYER_WALKTHROUGH_COMMAND' as const, style,
   });
-  const summaryActions = canChange ? [
-    summaryAction('OBSERVATION_ADD', 'Record an observation', 'PRIMARY'),
-    summaryAction('WORKSPACE', 'Update the plan', 'SECONDARY'),
-    ...(workspace && !workspace.completedAt && walkthroughCompletionBlockers(workspace as never).length === 0 ? [summaryAction('COMPLETE', 'Mark the walkthrough complete', 'SECONDARY')] : []),
-  ] : [];
+  const summaryActions = canChange ? (
+    !workspace
+      ? [
+        summaryAction('WORKSPACE', 'Schedule walkthrough', 'PRIMARY'),
+        summaryAction('OBSERVATION_ADD', 'Record an observation', 'SECONDARY'),
+      ]
+      : [
+        summaryAction('OBSERVATION_ADD', 'Record an observation', 'PRIMARY'),
+        summaryAction('WORKSPACE', 'Update the plan', 'SECONDARY'),
+        ...(!workspace.completedAt && walkthroughCompletionBlockers(workspace as never).length === 0 ? [summaryAction('COMPLETE', 'Mark the walkthrough complete', 'SECONDARY')] : []),
+      ]
+  ) : [];
   if (!workspace) {
     return {
       status: 'READY_WITH_LIMITATIONS', reasonCode: 'BUYER_WALKTHROUGH_NOT_SCHEDULED',
@@ -1186,7 +1198,32 @@ async function buyerDisclosureFundsReadinessResult(userId: string, propertyId: s
   if (data.presentationMode === 'CANDIDATE' || !data.overview) {
     return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there is no Closing Disclosure to review.');
   }
-  const disclosureData = await BuyerClosingDisclosureService.get(userId, propertyId);
+  let disclosureData: Awaited<ReturnType<typeof BuyerClosingDisclosureService.get>>;
+  try {
+    disclosureData = await BuyerClosingDisclosureService.get(userId, propertyId);
+  } catch (error: unknown) {
+    const code = (error as { code?: string; statusCode?: number })?.code;
+    if (code === 'CLOSING_DISCLOSURE_REQUIRES_SELECTED_LOAN_ESTIMATE') {
+      return {
+        status: 'READY_WITH_LIMITATIONS',
+        reasonCode: 'CLOSING_DISCLOSURE_REQUIRES_SELECTED_LOAN_ESTIMATE',
+        contextVersion: data.contextVersion,
+        blocks: [{
+          type: 'SUMMARY',
+          id: 'buyer-disclosure-needs-loan-estimate',
+          title: 'Confirm a Loan Estimate first',
+          body: 'You’ll need a confirmed Loan Estimate (or a recorded cash purchase) before Cozy can compare your Closing Disclosure figures.',
+          tone: 'CAUTION',
+          actions: [
+            { id: 'buyer-cd-add-loan-estimate', label: 'Review loan estimates', message: 'Show my loan estimates', interactionType: 'START_WORKFLOW', operationId: 'BUYER_LOAN_ESTIMATES', style: 'PRIMARY' },
+            { id: 'buyer-cd-review-financing', label: 'Review financing', message: 'What financing items could delay closing?', interactionType: 'START_WORKFLOW', operationId: 'BUYER_FINANCING_READINESS', style: 'SECONDARY' },
+          ],
+        }, BUYER_PROFESSIONAL_BOUNDARY],
+        suggestions: [],
+      };
+    }
+    throw error;
+  }
   const workspace = disclosureData.workspace as unknown as { fundsReady: boolean; instructionsVerified: boolean; questionsResolved: boolean; updatedAt: Date | string; revisions: Array<{ status: string }> } | null;
   // Closing Disclosure controls (FRD v1.351): declared actions; the command re-checks everything and keeps per-figure confirmation and the wire safeguards.
   const canChange = (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER;
@@ -1284,7 +1321,7 @@ async function buyerClosingDayReadinessResult(userId: string, propertyId: string
   const professionalConfirmed = Boolean(workspace?.professionalClosingConfirmedAt);
   const blocks: AskOperationResult['blocks'] = [{
     type: 'SUMMARY', id: 'buyer-closing-day-summary',
-    title: professionalConfirmed ? 'The professional close is confirmed complete' : blockers.length ? `${blockers.length} blocker${blockers.length === 1 ? '' : 's'} remain before closing day` : `${readyCount} of ${checklist.length || 5} closing-day items ready`,
+    title: professionalConfirmed ? 'The professional close is confirmed complete' : blockers.length ? `${blockers.length} blocker${blockers.length === 1 ? ' remains' : 's remain'} before closing day` : `${readyCount} of ${checklist.length || 5} closing-day items ready`,
     body: professionalConfirmed ? 'This purchase has moved to the first-90-day homeowner experience.' : missing.length ? `${missing.length} ${missing.length === 1 ? 'thing is' : 'things are'} still needed before the closing can be recorded. They’re listed below.` : 'Everything needed is in place. Record the closing once it has actually finished.',
     tone: blockers.length ? 'CAUTION' : 'DEFAULT',
     // Recording the professional close (FRD v1.461): a contributor or owner, once, and offered only when nothing is missing (1.705). The command checks it all again.
@@ -1525,7 +1562,7 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
   if (!findings.length) {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'NO_OPEN_FINDINGS',
-      blocks: [{ type: 'SUMMARY', id: 'buyer-finding-disposition-empty', title: 'No open inspection finding is available to classify', body: 'Confirm an inspection report first, or all findings are already dispositioned.', tone: 'DEFAULT', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'buyer-finding-disposition-empty', title: 'No open inspection finding is available to classify', body: 'Confirm an inspection report first, or you’ve already reviewed all available findings.', tone: 'DEFAULT', actions: [] }],
       suggestions: [],
     };
   }
