@@ -165,10 +165,13 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
             <>
               <Group title="In an emergency">
                 <Row icon="phone" label="Call 911" detail="If anyone may be in danger" onPress={call911} danger hint={CALL_911_HINT} />
-                {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail={saysOf(emergency.id)} onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
+                {!buyer && emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail={saysOf(emergency.id)} onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
               </Group>
               {buyer ? <Group title="Your purchase">
-                {buying.map(part => <Row key={part.title} icon={part.tools[0].icon} label={part.title} detail={part.tools.map(t => t.label).join(' · ')} onPress={() => setPage({ at: 'purchase', id: part.title })} />)}
+                {buying.map(part => (
+                  <Row key={part.title} icon={part.tools[0].icon} label={part.title} detail={part.tools.map(t => t.label).join(' · ')}
+                    onPress={part.tools.length === 1 ? asks(toolRequest(part.tools[0])) : () => setPage({ at: 'purchase', id: part.title })} />
+                ))}
               </Group> : home.isPending ? unread : <>
                 {purchase ? <Group title={buyingTitle}><Row icon="home" label={purchase.label} detail={purchase.stage === 'owned' ? 'Moving in, tasks and early costs' : 'Deadlines, inspection, loan, documents and closing'} onPress={() => setPage({ at: 'purchase' })} /></Group> : null}
                 <Group title={RECORD_TITLE}>{recordGroup(groups).prompts.map(idea => <Row key={idea.id} icon={/^add/.test(idea.id) ? 'plus' : idea.id === 'understand-rooms' ? 'home' : 'box'} label={idea.label ?? idea.question} detail={countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group>

@@ -31,6 +31,8 @@ interface Props {
   insets?: { top: number; bottom: number };
   /** The person's homes, for an answer that asks which home it is about. */
   homes?: Array<{ id: string; label: string }>;
+  /** True while the active property is being purchased (pre-closing). */
+  buying?: boolean;
   onAsk(request: AskRequest): void;
   /** A filter chosen on one answer's list. Without it, a filter is asked like any other question. */
   onRefine?(turnId: string, request: AskRequest): void;
@@ -50,7 +52,7 @@ const LONG_ANSWER = 4;
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
-export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
+export function Thread({ turns, insets = NO_INSETS, homes = [], buying = false, onAsk, onRefine, onCheckAgain, onRetry, onAct = () => undefined, onCheckAgainAction = () => undefined, held, focusId = null }: Props) {
   const theme = useTheme();
   const activeHome = useUploadHome();
   const online = useOnline();
@@ -128,7 +130,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
       }}
       data={turns}
       keyExtractor={turn => turn.id}
-      contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 64 }]}
+      contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 104 }]}
       scrollIndicatorInsets={insets}
       keyboardShouldPersistTaps="handled"
       renderItem={({ item: turn }) => (
@@ -177,7 +179,7 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
             const opener = openers.current.get(turn.id) ?? { current: null };
             openers.current.set(turn.id, opener);
             const updating = !!turn.refining && changesPeriod(answer, turn.refining);
-            const shared = { onAsk: inPlace, executionId: answer.executionId, busy, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
+            const shared = { onAsk: inPlace, executionId: answer.executionId, busy, buying, propertyId: answer.property?.id, pendingUnsupported: answer.unsupported.pendingKinds.length > 0,
               onRefine: onRefine && ((request: AskRequest) => onRefine(turn.id, request)), refining: turn.refining, refineFailed: turn.refineFailed };
             // The question itself is asked in the card below; a summary that only announces it would ask twice.
             const wanted = [answer.clarification?.question, answer.confirmation?.title, ...answer.captures.flatMap(c => [c.request.title, c.request.question])];
@@ -237,9 +239,12 @@ export function Thread({ turns, insets = NO_INSETS, homes = [], onAsk, onRefine,
                 <UpdateNotice {...answer.unsupported} />
                 {notes.length ? <Reveal live={arrived} order={groups.length}><AboutAnswer notes={notes} {...shared} /></Reveal> : null}
                 {text ? <ShareAnswer text={text} /> : null}
-                {turn.id === latestAnswerId && answer.followUps.length ? (
-                  <Reveal live={arrived} order={groups.length + 1}><AskNext followUps={answer.followUps} disabled={busy} onAsk={onAsk} /></Reveal>
-                ) : null}
+                {(() => {
+                  const followUps = buying ? answer.followUps.filter(f => !/how complete is my home record/i.test(f.label)) : answer.followUps;
+                  return turn.id === latestAnswerId && followUps.length ? (
+                    <Reveal live={arrived} order={groups.length + 1}><AskNext followUps={followUps} disabled={busy} onAsk={onAsk} /></Reveal>
+                  ) : null;
+                })()}
                 {wayBack}
               </Pressable>
               </JustNowContext.Provider>

@@ -139,9 +139,9 @@ const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: s
   AFFORD: {
     title: 'Working out what fits your budget',
     body: [
-      'I can’t tell you what you can afford. It depends on your income, debts, savings, credit and the rate a lender offers you, and a lender’s pre-approval is how you find out what they would lend. That is a ceiling, not a target: only you know what leaves room for the rest of your life.',
-      'To work it out, start from the monthly amount you’d be comfortable paying, then count everything in it: the loan payment, property tax, homeowners insurance, mortgage insurance and any HOA fee, plus utilities and repairs. Keep the down payment, closing costs, moving and a repair reserve separate from it.',
-      'Add a home with “Homes I’m considering”, in the + menu beside the message box, and I’ll show its estimated cash to close and monthly cost from the price and loan numbers you enter. They are your estimates, not a lender’s.',
+      'A lender’s pre-approval sets your ceiling — your comfortable monthly target should leave room for the rest of your life.',
+      'Monthly budget: mortgage principal & interest, property tax, homeowners insurance, mortgage insurance (if applicable), HOA dues, utilities, and an upkeep reserve.',
+      'Upfront cash: down payment, closing costs, moving expenses, and an emergency reserve. Use your Loan Estimates (or “Homes I’m considering” in the + menu) to see estimated cash to close and monthly cost from your own numbers.',
     ].join('\n\n'),
   },
   OFFER_PRICE: {

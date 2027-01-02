@@ -1089,7 +1089,7 @@ async function buyerTitleEscrowReadinessResult(userId: string, propertyId: strin
   const titleData = await BuyerTitleEscrowService.get(userId, propertyId);
   const titleContactActions = (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER ? [{
     id: SETUP_ACTION_IDS.TITLE_CONTACT, label: titleData.contact ? 'Update the title or escrow contact' : 'Add the title or escrow contact', message: SETUP_MESSAGES.TITLE_CONTACT,
-    interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
+    interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: (!titleData.workspace ? 'PRIMARY' : 'SECONDARY') as 'PRIMARY' | 'SECONDARY',
   }, {
     id: SETUP_ACTION_IDS.TITLE_FILES, label: 'Attach title, survey or HOA records', message: SETUP_MESSAGES.TITLE_FILES,
     interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
@@ -1482,7 +1482,10 @@ async function buyerNegotiationReadinessResult(userId: string, propertyId: strin
     title: findings.length ? `${pendingResponse.length} of ${findings.length} negotiation item${findings.length === 1 ? '' : 's'} still await a seller response` : 'No finding is currently in negotiation',
     body: findings.length ? `${resolved.length} resolved, ${inDiscussion.length} in discussion, ${pendingResponse.length} awaiting response.` : 'Classify a material inspection finding as seller negotiation to start tracking it here.',
     tone: pendingResponse.length ? 'CAUTION' : 'DEFAULT',
-    actions: [],
+    actions: findings.length ? [] : [
+      { id: 'buyer-negotiation-review-findings', label: 'Review inspection findings', message: 'Which inspection findings still need a decision?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_INSPECTION_REVIEW' as const, style: 'PRIMARY' as const },
+      { id: 'buyer-inspection-add-report', label: 'Add inspection report', message: 'Show my closing documents', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_DOCUMENT_READINESS' as const, style: 'SECONDARY' as const },
+    ],
   }];
   if (findings.length) {
     blocks.push({
@@ -1523,8 +1526,7 @@ async function buyerCostReadinessResult(userId: string, propertyId: string, mess
   const bucket = (task: typeof tasks[number]) => {
     if (task.phase === 'RECURRING_HOME' || (task.dueAt && task.dueAt.getTime() > horizon)) return 'Later';
     if (task.taskType === 'MOVE' || task.phase === 'MOVE_IN') return 'Moving';
-    if (task.phase === 'FIRST_30_DAYS') return 'First 30 days';
-    if (task.phase === 'DAYS_31_TO_90') return 'Days 31–90';
+    if (task.phase === 'FIRST_30_DAYS' || task.phase === 'DAYS_31_TO_90') return 'After closing — first 90 days';
     if (task.checklistSection === 'CLOSING_DAY') return 'Closing day';
     if (task.phase && !task.dueAt) return 'Unscheduled';
     return 'Before closing';
@@ -1543,13 +1545,13 @@ async function buyerCostReadinessResult(userId: string, propertyId: string, mess
     actions: [],
   }];
   if (costOwner && openApplicable.length) {
-    const groups = ['Before closing', 'Closing day', 'Moving', 'First 30 days', 'Days 31–90', 'Later', 'Unscheduled', 'Missing estimates'];
-    const ordered = groups.flatMap(name => openApplicable.filter(task => (task.estimatedCostCents == null ? 'Missing estimates' : bucket(task)) === name));
+    const groups = ['Before closing', 'Closing day', 'Moving', 'After closing — first 90 days', 'Later', 'Unscheduled'];
+    const ordered = groups.flatMap(name => openApplicable.filter(task => bucket(task) === name));
     const page = buyerPage(message, ordered.length);
     blocks.push({
-      type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-cost-items', title: 'Recorded cost items', description: page.caption + ' · Later and unscheduled estimates are shown separately.',
+      type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-cost-items', title: 'Recorded cost items', description: page.caption + ' · Future post-closing tasks are grouped separately for budgeting.',
       sections: groups.flatMap((name, index) => {
-        const rows = page.rows(ordered).filter(task => (task.estimatedCostCents == null ? 'Missing estimates' : bucket(task)) === name);
+        const rows = page.rows(ordered).filter(task => bucket(task) === name);
         return rows.length ? [{ id: 'costs-' + index, title: name, count: rows.length, items: rows.map(task => ({
           id: task.id, title: task.title, description: null, meta: [task.estimatedCostCents == null ? 'No estimate' : money(task.estimatedCostCents)], status: task.status, href: null,
           entityType: 'BUYER_TASK' as const,

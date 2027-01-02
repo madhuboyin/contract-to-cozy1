@@ -40,8 +40,12 @@ export function attentionItems(list: ConciergeHomeView['priorityList'] | undefin
 }
 
 // SAFETY_FLOOR compares adjacent items, so the last (or only) emergency can lack it.
-// Preserve urgent incident, recall and inspection records even when their titles are generic.
+// Preserve urgent incident, recall and inspection records while excluding routine scheduled maintenance checks.
 function buyerAlert(item: ReturnType<typeof attentionItems>[number]) {
+  const routineMaintenance = /^(?:maintenance|seasonal|checklist)/i.test(item.homeActionId)
+    || item.subject?.kind === 'CHECKLIST'
+    || /^test\s+(?:smoke|carbon monoxide|alarm|detector)/i.test(item.title);
+  if (routineMaintenance) return false;
   if (item.comparativeReasonCodes?.includes('SAFETY_FLOOR')) return true;
   if (item.consumerPriority !== 'DO_NOW') return false;
   return /^(incident|recall|inspection-finding):/.test(item.homeActionId)
@@ -190,7 +194,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
         onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), ...(showWeek ? [week.refetch()] : []), ...(purchase.card || purchase.failed ? [purchase.reload()] : [])]).finally(() => setPulled(false)); }} />}>
-      <HomeScene height={scene + 60} state={state} small={size === 'small'} />
+      <HomeScene height={scene + 60} state={state} small={size === 'small' || size === 'buying'} />
       <View style={[styles.hello, styles.column, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
         <Text style={[styles.greeting, { color: theme.text }]}>{greeting}, {firstName}</Text>

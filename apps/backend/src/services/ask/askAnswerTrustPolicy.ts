@@ -421,7 +421,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // The upgrade options answer's Manage options rows offer these to a contributor or owner.
   HOME_UPGRADE_SCENARIOS: new Set(['hvac-decision-start', 'home-upgrade-show-all', 'home-upgrade-decide', 'home-upgrade-compute', 'home-upgrade-compute-system', 'home-upgrade-rename', 'home-upgrade-archive', 'home-upgrade-restore', 'home-upgrade-delete']),
   // The buyer negotiation list's rows offer Start negotiating and Record the seller response to a contributor or owner.
-  BUYER_NEGOTIATION_READINESS: new Set(['buyer-negotiation-start', 'buyer-negotiation-outcome']),
+  BUYER_NEGOTIATION_READINESS: new Set(['buyer-negotiation-start', 'buyer-negotiation-outcome', 'buyer-negotiation-review-findings', 'buyer-inspection-add-report']),
   HOME_DEADLINE_MONITOR: new Set(['resolve-coverage-conflict']),
   // The page-link ids (open-inventory, open-timeline, open-reserve, open-reserve-fund) were retired with the desktop-link sweep.
   CAPITAL_RESERVE_PLAN: new Set(['add-inventory-item', 'rerun-horizon-5', 'rerun-horizon-10', 'reserve-fund-add-contribution', 'reserve-fund-set-balance', 'reserve-fund-confirm-allocation', 'reserve-fund-remove-contribution', 'reserve-fund-recalculate', 'reserve-fund-posture-conservative', 'reserve-fund-posture-moderate', 'reserve-fund-posture-aggressive', 'reserve-fund-accept-reconciliation', 'capital-timeline-adjust', 'capital-timeline-remove-adjustment', 'capital-bundle-price-check']),

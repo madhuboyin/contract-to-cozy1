@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { BuyerPorch } from '../../src/ask/BuyerPorch';
-import { LOOKING, NO_HOME } from '../../src/ask/buying';
+import { isBuying, LOOKING, NO_HOME } from '../../src/ask/buying';
+import { api } from '../../src/services';
 import { Composer } from '../../src/ask/Composer';
 import { ConsideredHomes } from '../../src/ask/ConsideredHomes';
 import { FrontPorch } from '../../src/ask/FrontPorch';
@@ -84,6 +86,14 @@ export default function Ask() {
   const [considered, setConsidered] = useState(false);
   const setup = useHomeSetup(homes.selected);
   const labels = useLabelWalk(homes.selected?.id ?? null, accountId);
+  const conciergeHome = useQuery({
+    queryKey: ['concierge-home', homes.selected?.id],
+    queryFn: ({ signal }) => api.ask.conciergeHome(homes.selected!.id, signal),
+    enabled: !!homes.selected?.id && online,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const buying = isBuying(conciergeHome.data?.journeyContext);
   // The kept file a recovery notice reopens, and the operation that notice is about; none when a document's own row opened it to be read.
   const [resume, setResume] = useState<{ recordId: string; operationId: string | null } | null>(null);
 
@@ -130,6 +140,7 @@ export default function Ask() {
             turns={conversation.turns}
             insets={covered}
             homes={homes.homes.map(h => ({ id: h.id, label: homeLabel(h) }))}
+            buying={buying}
             onAsk={request => void send(request)}
             onRefine={(turnId, request) => void conversation.refine(turnId, request)}
             onCheckAgain={turn => void conversation.checkAgain(turn)}
@@ -195,9 +206,10 @@ export default function Ask() {
           about={focus?.title}
           onAboutClosed={() => setFocus(null)}
           onAttach={home ? file => void conversation.attach(file) : undefined}
-          placeholder={home ? undefined : 'Ask about buying a home'}
+          placeholder={!home ? 'Ask about buying a home' : buying ? 'Ask about your purchase' : undefined}
+          buying={buying}
           onAddToHome={home ? () => setIntake(null) : undefined}
-          onScanLabels={home ? () => setWalkIn(null) : undefined}
+          onScanLabels={home && !buying ? () => setWalkIn(null) : undefined}
           onConsidered={() => setConsidered(true)}
           labelsWaiting={labels.state.items.filter(i => i.stage !== 'added').length}
           uploading={conversation.uploading}

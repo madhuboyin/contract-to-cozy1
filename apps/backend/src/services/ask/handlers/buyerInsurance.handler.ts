@@ -39,8 +39,8 @@ function reduceInsuranceViewForNonOwner(view: InsuranceView): { view: InsuranceV
 export function buyerInsuranceFromView(rawView: InsuranceView, canChange: boolean, now: Date, isOwner = false): AskOperationResult {
   const reduced = isOwner ? { view: rawView, hadAmounts: false } : reduceInsuranceViewForNonOwner(rawView);
   const view = reduced.view;
-  const summaryAction = (kind: InsuranceKind, label: string) => ({
-    id: INSURANCE_ACTION_IDS[kind], label, message: INSURANCE_MESSAGES[kind], interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_INSURANCE_COMMAND' as const, style: 'SECONDARY' as const,
+  const summaryAction = (kind: InsuranceKind, label: string, style: 'PRIMARY' | 'SECONDARY' = 'SECONDARY') => ({
+    id: INSURANCE_ACTION_IDS[kind], label, message: INSURANCE_MESSAGES[kind], interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_INSURANCE_COMMAND' as const, style,
   });
   const rowAction = (kind: InsuranceKind, label: string) => ({
     id: INSURANCE_ACTION_IDS[kind], label, message: INSURANCE_MESSAGES[kind], interactionType: 'MUTATE_RECORD' as const, operationId: 'BUYER_INSURANCE_COMMAND' as const, style: 'SECONDARY' as const,
@@ -50,7 +50,11 @@ export function buyerInsuranceFromView(rawView: InsuranceView, canChange: boolea
     type: 'BOUNDARY', id: 'buyer-insurance-boundary', title: 'Coverage is bought from your insurer',
     body: 'ContractToCozy records what you did with your insurer. It does not buy, bind or cancel coverage, and your lender and agent decide whether the proof is enough.', severity: 'INFO', suggestions: [],
   };
-  const top = canChange ? [summaryAction('REQUIREMENT_ADD', 'Add a requirement'), summaryAction('QUOTE_ADD', 'Record a quote'), summaryAction('PROOF', 'Update proof')] : [];
+  const top = canChange ? [
+    summaryAction('QUOTE_ADD', 'Record a quote', !w ? 'PRIMARY' : 'SECONDARY'),
+    summaryAction('REQUIREMENT_ADD', 'Add a requirement'),
+    summaryAction('PROOF', 'Update proof'),
+  ] : [];
   if (!w) {
     return {
       status: 'READY_WITH_LIMITATIONS', reasonCode: 'BUYER_INSURANCE_NOT_RECORDED',

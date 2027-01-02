@@ -26,6 +26,8 @@ interface Props {
   onAddToHome?(): void;
   /** The homes someone might buy. */
   onConsidered?(): void;
+  /** True while the active property is being purchased (pre-closing). */
+  buying?: boolean;
   /** Scans several appliance labels in a row; `labelsWaiting` are photographed and not yet added. */
   onScanLabels?(): void;
   labelsWaiting?: number;
@@ -50,7 +52,7 @@ interface Props {
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
-export function Composer({ about, onAboutClosed, draft, onDraft, onSend, onAttach, placeholder = 'Ask about your home', homeName, onAddToHome, onConsidered, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
+export function Composer({ about, onAboutClosed, draft, onDraft, onSend, onAttach, placeholder = 'Ask about your home', homeName, onAddToHome, onConsidered, buying = false, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
   const sheet = useSheet();
   const [picked, setPicked] = useState<(Picked & { source: PickSource }) | null>(null);
@@ -136,8 +138,8 @@ export function Composer({ about, onAboutClosed, draft, onDraft, onSend, onAttac
             ))}
           </View>
         )}
-        {onAddToHome ? <Row icon="box" label="Add a file to my home records" detail={`Keeps a warranty, receipt or label with ${homeName ?? 'your home'}`} onPress={() => sheet.close(onAddToHome)} /> : null}
-        {onScanLabels ? <Row icon="camera" label="Scan appliance labels" detail={labelsWaiting ? `${labelsWaiting} waiting for you to check` : 'Keeps each photo in your home records. You check the details before an item is added.'} onPress={() => sheet.close(onScanLabels)} /> : null}
+        {onAddToHome ? <Row icon={buying ? 'document' : 'box'} label={buying ? 'Add a purchase document' : 'Add a file to my home records'} detail={buying ? 'Contracts, disclosures, inspection reports' : `Keeps a warranty, receipt or label with ${homeName ?? 'your home'}`} onPress={() => sheet.close(onAddToHome)} /> : null}
+        {!buying && onScanLabels ? <Row icon="camera" label="Scan appliance labels" detail={labelsWaiting ? `${labelsWaiting} waiting for you to check` : 'Keeps each photo in your home records. You check the details before an item is added.'} onPress={() => sheet.close(onScanLabels)} /> : null}
         {onConsidered ? <Row icon="compare" label="Homes I’m considering" detail="Add and compare homes you might buy" onPress={() => sheet.close(onConsidered)} /> : null}
       </Sheet>
       <Glass style={styles.row}>

@@ -64,6 +64,8 @@ export interface BlockProps {
   pendingUnsupported: boolean;
   /** True while another action on this answer is in flight. */
   busy?: boolean;
+  /** True while the active property is being purchased (pre-closing). */
+  buying?: boolean;
   /** The answer's home: document rows read their current record from it. */
   propertyId?: string;
   /** Applies a filter or an order to the list it is on, in place. */
@@ -265,8 +267,10 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const worded = block.id === 'document-lookup-summary' ? (block.chips ?? []).flatMap(c => { const label = documentWords(c.label); return label ? [{ ...c, label }] : []; }) : block.chips ?? [];
   const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
-  const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
+  const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded yet|available to classify|currently in negotiation|generated yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
   const showWarningMark = !!mark && !subject && !isEmptyState;
+  const closingBlockerMatch = block.id === 'buyer-closing-day-summary' ? /\b(\d+)\s+blockers?\s+remains?\b/i.exec(displayHeadline) : null;
+  const closingItemsMatch = block.id === 'buyer-closing-day-summary' && line ? /\b(\d+)\s+things?\s+(?:is|are)\s+still\s+needed\b/i.exec(line) : null;
   return (
     <View style={panel ? [styles.panel, { backgroundColor: isEmptyState ? theme.surface : tint.bg }, isEmptyState && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }] : styles.summary}>
       {panel ? <View style={[styles.panelArt, { backgroundColor: isEmptyState ? theme.subtle : theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
@@ -284,6 +288,16 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       </View>
       </View>
       {line ? <Prose text={line} color={quiet ? theme.muted : theme.text} theme={theme} /> : null}
+      {closingBlockerMatch && closingItemsMatch ? (
+        <View style={styles.chips}>
+          <Text style={[styles.chip, styles.bold, { color: theme.caution, backgroundColor: theme.caution + '18' }]}>
+            {closingBlockerMatch[1]} critical {closingBlockerMatch[1] === '1' ? 'blocker' : 'blockers'}
+          </Text>
+          <Text style={[styles.chip, { color: theme.muted, backgroundColor: theme.surface }]}>
+            {closingItemsMatch[1]} checklist {closingItemsMatch[1] === '1' ? 'item' : 'items'}
+          </Text>
+        </View>
+      ) : null}
       {chips.length ? (
         <View style={styles.chips}>
           {chips.map(chip => (
@@ -1233,7 +1247,9 @@ export function EvidenceBlock({ block }: { block: Block<'EVIDENCE'> } & BlockPro
 
 export function EmptyStateBlock({ block, ...props }: { block: Block<'EMPTY_STATE'> } & BlockProps) {
   const theme = useTheme();
-  const body = block.body.replace(/^Ask found\b/, 'Cozy found');
+  const body = props.buying && /^no documents yet$/i.test(block.title)
+    ? 'Add purchase contracts, disclosures, loan estimates, or inspection reports. Cozy won’t read a file until you choose to.'
+    : block.body.replace(/^Ask found\b/, 'Cozy found');
   return (
     <Card theme={theme}>
       <IconTile name={iconFor(block.title, 'home')} size={54} />
