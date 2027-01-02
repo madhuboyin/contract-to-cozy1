@@ -6,7 +6,7 @@ import type { AskOperationResult } from '../askOperationRegistry';
 import type { AskPresentationBlock } from '../../../productFramework/ask/ask.contract';
 import { buyerIntroResult, isBuyerIntro } from './buyerIntro';
 
-export type BuyerGuidanceKind = 'INTRO' | 'GENERAL' | 'STEPS' | 'WHAT_TO_CHECK' | 'COSTS' | 'INSPECTION' | 'OFFER_PRICE' | 'NEEDS_HOME';
+export type BuyerGuidanceKind = 'INTRO' | 'GENERAL' | 'STEPS' | 'WHAT_TO_CHECK' | 'COSTS' | 'INSPECTION' | 'OFFER_PRICE' | 'AFFORD' | 'NEEDS_HOME';
 
 const normalize = (message: string): string => message.toLowerCase().normalize('NFKC').replace(/[’]/g, "'").replace(/[^a-z0-9'\s]/g, ' ').replace(/\s+/g, ' ').trim();
 const HOME = '(?:a |your |my |our )?(?:first |new )?(?:house|home|property|condo|townhouse)';
@@ -17,6 +17,10 @@ const TOPICS: ReadonlyArray<readonly [TopicKind, readonly RegExp[]]> = [
     new RegExp(`^(?:what(?: is|'s)|what would be) (?:a |the )?(?:good|fair|right|smart|reasonable) (?:price|amount|number) to offer(?: on| for)? ${HOME}$`),
     new RegExp(`^how much (?:should|do|would) (?:i|we) (?:offer|bid)(?: on| for)? ${HOME}$`),
     new RegExp(`^(?:how (?:do|should) (?:i|we)|how to) (?:decide|figure out|pick|choose|know) (?:how much|what) to offer(?: on| for)? ${HOME}$`),
+  ]],
+  ['AFFORD', [
+    /^how much (?:house|home|of a (?:house|home)) can (?:i|we) afford$/,
+    new RegExp(`^can (?:i|we) afford (?:to buy )?${HOME}$`),
   ]],
   ['STEPS', [
     new RegExp(`^(?:what are|what is|what's) the (?:steps|process|stages)(?: involved)? (?:to|of|for|in) (?:buying|purchasing|buy|purchase) ${HOME}$`),
@@ -50,6 +54,10 @@ const BUYER_MODE_TOPICS: ReadonlyArray<readonly [TopicKind, readonly RegExp[]]> 
     /^(?:what|how much) (?:should|do|would) (?:i|we) (?:offer|bid)$/,
     /^(?:what(?: is|'s)|what would be) (?:a |the )?(?:good|fair|right|reasonable) (?:price|amount|number|offer)(?: to offer)?$/,
   ]],
+  ['AFFORD', [
+    /^(?:what|how much) can (?:i|we) afford(?: to (?:spend|buy|pay))?$/,
+    /^what(?:'s| is) (?:my|our) (?:budget|price range)$/,
+  ]],
   ['WHAT_TO_CHECK', [
     /^what (?:should|do|can) (?:i|we) (?:need to )?(?:look for|check|ask|inspect|watch for)(?: at| in| during)?(?: a| the)?(?: (?:home|house|showing|open house|walkthrough))?$/,
     /^what to (?:look for|check|watch for)$/,
@@ -58,6 +66,7 @@ const BUYER_MODE_TOPICS: ReadonlyArray<readonly [TopicKind, readonly RegExp[]]> 
   ['COSTS', [
     /^(?:what|which) (?:costs|expenses|fees) (?:are|come) (?:involved|up)$/,
     /^what are the (?:closing )?costs$/,
+    /^(?:what|how much) (?:should|do) (?:i|we) (?:need to )?save(?: up)?(?: before| for)?(?: buying| i buy| we buy| a down payment)?$/,
     /^how much (?:are|will) (?:the )?closing costs(?: be)?$/,
   ]],
   ['STEPS', [
@@ -125,6 +134,14 @@ const GUIDANCE: Readonly<Record<TopicKind | 'GENERAL' | 'NEEDS_HOME', { title: s
     body: [
       'You have \u201cLooking to buy\u201d turned on, and no home is selected, so I have no property to look at for that. I don\u2019t guess one.',
       'You can add the homes you\u2019re considering with the \u201cHomes I\u2019m considering\u201d button, ask me to compare them, or ask a general buying question. If you meant a home you already own, select it, or turn off \u201cLooking to buy\u201d next to the box.',
+    ].join('\n\n'),
+  },
+  AFFORD: {
+    title: 'Working out what fits your budget',
+    body: [
+      'I can’t tell you what you can afford. It depends on your income, debts, savings, credit and the rate a lender offers you, and a lender’s pre-approval is how you find out what they would lend. That is a ceiling, not a target: only you know what leaves room for the rest of your life.',
+      'To work it out, start from the monthly amount you’d be comfortable paying, then count everything in it: the loan payment, property tax, homeowners insurance, mortgage insurance and any HOA fee, plus utilities and repairs. Keep the down payment, closing costs, moving and a repair reserve separate from it.',
+      'Add a home with “Homes I’m considering”, in the + menu beside the message box, and I’ll show its estimated cash to close and monthly cost from the price and loan numbers you enter. They are your estimates, not a lender’s.',
     ].join('\n\n'),
   },
   OFFER_PRICE: {

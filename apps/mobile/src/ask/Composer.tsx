@@ -17,7 +17,9 @@ interface Props {
   draft: string;
   onDraft(text: string): void;
   onSend(): void;
-  onAttach(file: PickedFile): void;
+  /** Left out when there is no home a file could be about. */
+  onAttach?(file: PickedFile): void;
+  placeholder?: string;
   /** The home a kept file goes to. */
   homeName?: string;
   /** Keeps a file in the home's records (the file intake), instead of using it only in this conversation. */
@@ -45,7 +47,7 @@ interface Props {
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHome, onConsidered, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
+export function Composer({ draft, onDraft, onSend, onAttach, placeholder = 'Ask about your home', homeName, onAddToHome, onConsidered, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
   const sheet = useSheet();
   const [picked, setPicked] = useState<(Picked & { source: PickSource }) | null>(null);
@@ -59,7 +61,7 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
   if (box.filled !== !!draft) setBox(b => ({ key: draft ? b.key : b.key + 1, filled: !!draft }));
   const canSend = !!draft.trim() && !disabled && !uploading;
 
-  const files = useFilePick({ purpose: 'share', onFile: onAttach, onProblem: (result, source) => setPicked({ ...result, source }) });
+  const files = useFilePick({ purpose: 'share', onFile: file => onAttach?.(file), onProblem: (result, source) => setPicked({ ...result, source }) });
   const choose = (source: PickSource) => { setPicked(null); void files.choose(source); };
   const spoken = voice?.problem && voice.problem !== closedVoice ? voice.problem : null;
   const problem = picked?.problem ? { message: picked.problem, settings: picked.settings } : spoken;
@@ -128,18 +130,18 @@ export function Composer({ draft, onDraft, onSend, onAttach, homeName, onAddToHo
       <Glass style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Attach a photo or PDF"
-          accessibilityState={{ busy: uploading, disabled: attachDisabled }}
-          disabled={attachDisabled}
-          onPress={sheet.open}
-          style={[styles.icon, { opacity: attachDisabled && !uploading ? 0.5 : 1 }]}
+          accessibilityLabel={onAttach ? 'Attach a photo or PDF' : 'Homes I’m considering'}
+          accessibilityState={{ busy: uploading, disabled: !!onAttach && attachDisabled }}
+          disabled={!!onAttach && attachDisabled}
+          onPress={onAttach ? sheet.open : onConsidered}
+          style={[styles.icon, { opacity: onAttach && attachDisabled && !uploading ? 0.5 : 1 }]}
         >
-          {uploading ? <ActivityIndicator color={theme.text} /> : <Icon name="plus" color={theme.muted} />}
+          {uploading ? <ActivityIndicator color={theme.text} /> : <Icon name={onAttach ? 'plus' : 'compare'} color={theme.muted} />}
         </Pressable>
         <TextInput
           key={box.key}
           accessibilityLabel="Ask Cozy a question"
-          placeholder={voice?.listening ? 'Listening…' : 'Ask about your home'}
+          placeholder={voice?.listening ? 'Listening…' : placeholder}
           placeholderTextColor={theme.muted}
           value={draft}
           onChangeText={text => { setBox(b => (b.filled === !!text ? b : { ...b, filled: !!text })); onDraft(text); }}

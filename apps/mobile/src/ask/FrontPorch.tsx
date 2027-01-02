@@ -13,6 +13,8 @@ import { dueWord } from './due';
 import { ExploreCards, ExploreScreen, type ExplorePage } from './Explore';
 import { inOrder } from './exploreIdeas';
 import { HomeWeekCard } from './HomeWeek';
+import { usePurchase } from './buying';
+import { PurchaseCard } from './PurchaseCard';
 import type { ConciergeHomeView } from './contracts';
 import type { AskRequest, LaunchContext } from './decode';
 import { pickUp } from './pickUp';
@@ -106,8 +108,9 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const stage = journey?.state === 'AVAILABLE' ? journey.ownershipState : null;
   const selling = stage === 'PREPARING_TRANSFER';
   const buying = stage === 'SHOPPING' || stage === 'UNDER_CONTRACT';
+  const purchase = usePurchase(propertyId, journey);
   const setup = stage === 'RECENT_OWNER' || (journey?.state === 'AVAILABLE' && journey.entryPath === 'NEW_HOME_SETUP');
-  const size = going || now > 0 || fontScale > 1.3 ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
+  const size = going || purchase.card || now > 0 || fontScale > 1.3 ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
   const scene = insets.top + Math.max(SCENE[size], words + HOUSE[size]);
   const reason = attention.length > 1 && list?.items[0] === top && list.items[1] === attention[1] ? top?.comparativeReasonCodes?.map(code => reasons.get(code)).find(Boolean) : undefined;
   const deadline = top?.deadlineAt ? Date.parse(top.deadlineAt) : NaN;
@@ -132,6 +135,9 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       <Icon name="next" size={20} color={theme.muted} />
     </Tap>
   ) : null;
+  const bought = purchase.card ? <PurchaseCard key="purchase" purchase={purchase.card} disabled={!online} onPrompt={onPrompt} onAll={() => setExplore({ at: 'purchase' })} /> : null;
+  // A purchase has dates that pass, so it leads unless something can't wait.
+  const boughtFirst = !!bought && !unavailable && now === 0;
   // Something started comes before something to plan for, never before something to do now or a check that failed.
   const goingFirst = !!going && !unavailable && now === 0;
   return (
@@ -141,7 +147,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
     <ScrollView testID="home-page" keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={e => onUnder?.(e.nativeEvent.contentOffset.y > scene - insets.top - 24)}
       contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
-        onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), week.refetch()]).finally(() => setPulled(false)); }} />}>
+        onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), week.refetch(), ...(purchase.card || purchase.failed ? [purchase.reload()] : [])]).finally(() => setPulled(false)); }} />}>
       <HomeScene height={scene + 60} state={state} small={size === 'small'} />
       <View style={[styles.hello, styles.column, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
@@ -154,6 +160,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       </View>
       <View style={styles.column}>
       <View style={styles.cards}>
+      {boughtFirst ? bought : null}
       {goingFirst ? carryOn : null}
       {settingUp ? (
         <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
@@ -203,11 +210,13 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           </>
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
       </View>}
+      {boughtFirst ? null : bought}
+      {purchase.failed ? <Text style={[styles.body, styles.note, { color: theme.muted }]}>We couldn’t check your purchase just now. Pull down to try again.</Text> : null}
       {goingFirst ? null : carryOn}
       {pending || settingUp ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
       </View>
       <View style={styles.shortcuts}>
-        {!settling && !going && !unavailable && !now && (selling || buying || setup || (stage !== 'ESTABLISHED_OWNER' && list?.state === 'NO_ACTION' && !week.data?.lines.length)) ? (
+        {!settling && !going && !unavailable && !now && !bought && !purchase.pending && (selling || buying || setup || (stage !== 'ESTABLISHED_OWNER' && list?.state === 'NO_ACTION' && !week.data?.lines.length)) ? (
           <>
             <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{selling ? 'Prepare for handover' : buying ? 'Plan your purchase' : setup ? 'Settle into your home' : 'Where would you like to start?'}</Text>
             <View style={styles.buttons}>
@@ -270,6 +279,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   sky: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   words: { gap: 3 },
+  note: { paddingHorizontal: 6 },
   progressWrap: { gap: 6, marginTop: 6 },
   progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },

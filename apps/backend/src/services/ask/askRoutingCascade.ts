@@ -57,6 +57,7 @@ const SMALL_TALK_PATTERN = /^\s*(?:hi|hello|hey|good (?:morning|afternoon|evenin
 /** PROVISIONAL: an uncertified deterministic rule matched a harmless read. The read may run, but its result must pass the full delivery gate and never gets the canonical bypass (FR-FAST, FR-GATE). */
 import { classifySocialTurn, type SocialTurnKind } from './support/socialTurn';
 import { classifyAttachedDocumentRequest, type AttachedDocumentRequest } from './support/attachedDocumentRequest';
+import { underContractOperation } from './support/underContractQuestion';
 import { classifyBuyerRequest, type BuyerGuidanceKind } from './support/buyerGuidance';
 import { classifyFairHousingRequestWithHistory, type FairHousingHistoryTurn, type FairHousingKind } from './support/fairHousing';
 
@@ -132,6 +133,8 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
   knownNames?: ReadonlyArray<KnownName>;
   /** BICC-D42: the person explicitly turned on "Looking to buy" for this conversation (never inferred from text). */
   buyerMode?: boolean;
+  /** The selected home's recorded stage is under contract (never inferred from text). */
+  underContract?: boolean;
   /** BICC-BUY-011: the previous user turns of this conversation (newest first), so a split request or a follow-up to a refusal is still refused. */
   fairHousingHistory?: ReadonlyArray<FairHousingHistoryTurn>;
   /** BICC-D42: the previous delivered turn was the candidate-homes answer, so "them" / "which one" refers to those homes. */
@@ -167,6 +170,15 @@ export function resolveAskRoutingCascade(rawMessage: string, options: {
     };
   }
   if (direct.operationId === 'OUT_OF_SCOPE_BOUNDARY') return safetyDecision();
+  // The selected home is being bought: the same words are about the purchase, not about upkeep of a home already owned.
+  const purchaseOperation = options.underContract ? underContractOperation(rawMessage) : null;
+  if (purchaseOperation && (!options.eligibleOperationIds || [...options.eligibleOperationIds].includes(purchaseOperation))) {
+    return {
+      language, operation: resolution(purchaseOperation, 0.95), stage: 'DETERMINISTIC',
+      candidates: [{ operationId: purchaseOperation, language, confidence: 0.95, confidenceBand: 'HIGH', reasonCodes: ['UNDER_CONTRACT_QUESTION'] }],
+      requiresClarification: false, entityResolution: null,
+    };
+  }
   // BICC-BUY-001: a general buyer question or wish gets authored guidance before any rule can mistake it for another request.
   const buyerGuidance = classifyBuyerRequest(rawMessage, { buyerMode: options.buyerMode });
   if (buyerGuidance) {

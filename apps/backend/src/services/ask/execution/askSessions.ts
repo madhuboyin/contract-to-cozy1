@@ -107,9 +107,9 @@ export async function gateComposedExecution<T extends { propertyId: string | nul
   return outcome.kind === 'DELIVER' ? { ...execution, resultJson: outcome.delivered, status: outcome.status, reasonCode: outcome.reasonCode } : execution;
 }
 
-export async function getRecentAskSessions(userId: string, propertyId: string | null, cursorValue?: string, searchQuery?: string, view: 'RECENT' | 'ARCHIVED' = 'RECENT'): Promise<AskRecentSessionPage> {
+export async function getRecentAskSessions(userId: string, propertyId: string | null, cursorValue?: string, searchQuery?: string, view: 'RECENT' | 'ARCHIVED' = 'RECENT', noHome = false): Promise<AskRecentSessionPage> {
   if (propertyId) await ensurePropertyAccess(userId, propertyId);
-  const accessibleProperties = propertyId ? null : await prisma.property.findMany({
+  const accessibleProperties = propertyId || noHome ? null : await prisma.property.findMany({
     where: askHistoryAccessiblePropertyWhere(userId),
     select: { id: true, name: true, address: true, city: true, state: true },
   });
@@ -117,7 +117,7 @@ export async function getRecentAskSessions(userId: string, propertyId: string | 
   if (cursorValue && !cursor) throw Object.assign(new Error('Invalid conversation history cursor.'), { code: 'ASK_INVALID_CURSOR' });
   const now = new Date();
   const bounds = { userId, now, retentionDays: readAskOperationalControls().rawConversationRetentionDays, searchQuery };
-  const scope = propertyId ? { propertyId } : { accessiblePropertyIds: accessibleProperties!.map((property) => property.id) };
+  const scope = propertyId || noHome ? { propertyId } : { accessiblePropertyIds: accessibleProperties!.map((property) => property.id) };
   const whereFor = (list: 'RECENT' | 'PINNED' | 'ARCHIVED', pageCursor: typeof cursor) => askSessionHistoryWhere({ ...bounds, ...scope, cursor: pageCursor, list } as Parameters<typeof askSessionHistoryWhere>[0]);
   const select = {
     id: true,
@@ -153,17 +153,17 @@ export async function getRecentAskSessions(userId: string, propertyId: string | 
   if (propertyId && !selectedProperty) return { items: [], nextCursor: null, ...(includePinned ? { pinned: [] } : {}) };
   const labels = new Map<string, { id: string; label: string }>(
     propertyId && selectedProperty ? [[propertyId, selectedProperty]]
-      : accessibleProperties!.map((property) => [property.id, { id: property.id, label: propertyLabel(property) }]),
+      : (accessibleProperties ?? []).map((property) => [property.id, { id: property.id, label: propertyLabel(property) }]),
   );
   const summarize = (rows: typeof sessions): AskRecentSessionSummary[] => rows.flatMap((session) => {
     const latest = session.executions[0];
     const property = session.propertyId ? labels.get(session.propertyId) : null;
-    if (!latest || !property) return [];
+    if (!latest || (!property && !(noHome && session.propertyId === null))) return [];
     const title = (session.title?.trim() || latest.message.trim()).slice(0, 120);
     return [{
       sessionId: session.id,
       title,
-      property,
+      property: property ?? null,
       latestStatus: latest.status,
       latestExecutionId: latest.id,
       executionCount: session._count.executions,

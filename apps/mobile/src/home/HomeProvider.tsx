@@ -7,11 +7,16 @@ import { registerPurge } from '../state/purge';
 import { onReconnect } from '../state/resume';
 
 const SELECTED_KEY = 'ctc.home';
+/** Saved in place of a home by someone who is looking for one. */
+const LOOKING = 'looking-to-buy';
 
 interface HomeContextValue {
   status: 'loading' | 'ready' | 'error';
   homes: Property[];
   selected: Property | null;
+  /** Looking to buy: Ask is about no home of theirs. Chosen by the person, and ended by choosing a home. */
+  shopping: boolean;
+  shop(): Promise<void>;
   /** True when there are several homes and no valid saved choice. */
   needsChoice: boolean;
   select(home: Property): Promise<void>;
@@ -32,6 +37,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<HomeContextValue['status']>('loading');
   const [homes, setHomes] = useState<Property[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [shopping, setShopping] = useState(false);
 
   // Bumped at sign-out: a list requested before it belongs to the previous person.
   const account = useRef(0);
@@ -40,6 +46,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     account.current += 1;
     setHomes([]);
     setSelectedId(null);
+    setShopping(false);
     setStatus('loading');
     await SecureStore.deleteItemAsync(SELECTED_KEY).catch(() => undefined);
   }), []);
@@ -52,7 +59,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       if (mine !== account.current) return;
       setHomes(list);
       // Validate the saved selection against current access; one home is selected automatically.
-      const valid = list.find(h => h.id === saved) ?? (list.length === 1 ? list[0] : null);
+      const looking = saved === LOOKING;
+      const valid = looking ? null : list.find(h => h.id === saved) ?? (list.length === 1 ? list[0] : null);
+      setShopping(looking);
       setSelectedId(valid?.id ?? null);
       setStatus('ready');
     } catch {
@@ -80,22 +89,29 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   }), [refresh]);
 
   const select = useCallback(async (home: Property) => {
+    setShopping(false);
     setSelectedId(home.id);
     await SecureStore.setItemAsync(SELECTED_KEY, home.id).catch(() => undefined);
+  }, []);
+
+  const shop = useCallback(async () => {
+    setSelectedId(null);
+    setShopping(true);
+    await SecureStore.setItemAsync(SELECTED_KEY, LOOKING).catch(() => undefined);
   }, []);
 
   const value = useMemo<HomeContextValue>(() => {
     const selected = homes.find(h => h.id === selectedId) ?? null;
     return {
-      status, homes, selected,
-      needsChoice: status === 'ready' && homes.length > 1 && !selected,
+      status, homes, selected, shopping, shop,
+      needsChoice: status === 'ready' && homes.length > 1 && !selected && !shopping,
       select, reload, refresh,
       async added(home) {
         setHomes(current => [...current.filter(h => h.id !== home.id), home]);
         await select(home);
       },
     };
-  }, [status, homes, selectedId, select, reload, refresh]);
+  }, [status, homes, selectedId, shopping, shop, select, reload, refresh]);
 
   return <HomeContext.Provider value={value}>{children}</HomeContext.Provider>;
 }

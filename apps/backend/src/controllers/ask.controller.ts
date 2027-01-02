@@ -441,15 +441,16 @@ export async function getAskRecentSessions(req: AuthRequest, res: Response, next
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Authentication required.' } });
     const allHomes = req.query.scope === 'all';
-    if ((req.query.scope !== undefined && !allHomes) || (allHomes && req.query.propertyId !== undefined)) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The conversation history scope is invalid.' } });
-    const propertyId = allHomes ? null : z.string().trim().min(1).max(160).safeParse(req.query.propertyId);
+    const noHome = req.query.scope === 'none';
+    if ((req.query.scope !== undefined && !allHomes && !noHome) || ((allHomes || noHome) && req.query.propertyId !== undefined)) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The conversation history scope is invalid.' } });
+    const propertyId = allHomes || noHome ? null : z.string().trim().min(1).max(160).safeParse(req.query.propertyId);
     if (propertyId && !propertyId.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'A propertyId is required for recent Ask sessions.' } });
     const cursor = z.string().min(1).max(512).optional().safeParse(req.query.cursor);
     if (!cursor.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The conversation history cursor is invalid.' } });
     // IW-HIST-011: the explicit archived view.
     const view = z.enum(['recent', 'archived']).optional().safeParse(req.query.view);
     if (!view.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The conversation history view is invalid.' } });
-    return res.status(200).json({ success: true, data: await getRecentAskSessions(userId, propertyId?.data ?? null, cursor.data, undefined, view.data === 'archived' ? 'ARCHIVED' : 'RECENT') });
+    return res.status(200).json({ success: true, data: await getRecentAskSessions(userId, propertyId?.data ?? null, cursor.data, undefined, view.data === 'archived' ? 'ARCHIVED' : 'RECENT', noHome) });
   } catch (error) {
     const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
     if (code === 'ASK_PROPERTY_NOT_FOUND') return res.status(404).json({ success: false, error: { code, message: 'Property not found or access was removed.' } });
@@ -466,7 +467,7 @@ export async function postAskSessionSearch(req: AuthRequest, res: Response, next
     if (!input.success) return res.status(400).json({ success: false, error: { code: 'ASK_INVALID_REQUEST', message: 'The conversation search is invalid.' } });
     res.setHeader('Cache-Control', 'no-store');
     const propertyId = 'propertyId' in input.data ? input.data.propertyId : null;
-    return res.status(200).json({ success: true, data: await getRecentAskSessions(userId, propertyId, input.data.cursor, input.data.query) });
+    return res.status(200).json({ success: true, data: await getRecentAskSessions(userId, propertyId, input.data.cursor, input.data.query, 'RECENT', 'scope' in input.data && input.data.scope === 'NO_HOME') });
   } catch (error) {
     const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
     if (code === 'ASK_PROPERTY_NOT_FOUND') return res.status(404).json({ success: false, error: { code, message: 'Property not found or access was removed.' } });

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../../src/api/errors';
 import type { FoundAddress, NewPropertyInput, Property } from '../../src/api/types';
@@ -24,7 +24,7 @@ export default function Homes() {
   const cityRef = useRef<ComponentRef<typeof TextInput>>(null);
   const zipRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const [adding, setAdding] = useState(homes.status === 'ready' && homes.homes.length === 0);
+  const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', unit: '', city: '', state: '', zipCode: '' });
   const [found, setFound] = useState<FoundAddress | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -36,8 +36,6 @@ export default function Homes() {
     setForm(f => ({ ...f, address: next.address, unit: next.unit ?? (f.unit === found?.unit ? '' : f.unit), city: next.city, state: next.state, zipCode: next.zipCode }));
     setFound(next);
   };
-  // With no home yet, go straight to adding one.
-  useEffect(() => { if (homes.status === 'ready' && homes.homes.length === 0) setAdding(true); }, [homes.status, homes.homes.length]);
 
   const input: NewPropertyInput = {
     ...(form.name.trim() ? { name: form.name.trim() } : {}), address: form.address.trim(), unit: form.unit.trim() || null, city: form.city.trim(),
@@ -50,6 +48,11 @@ export default function Homes() {
 
   const choose = async (home: Property) => {
     await homes.select(home);
+    router.replace('/ask');
+  };
+
+  const shop = async () => {
+    await homes.shop();
     router.replace('/ask');
   };
 
@@ -72,10 +75,9 @@ export default function Homes() {
   if (adding) {
     return (
       <Screen
-        title={confirming ? 'Confirm address' : homes.homes.length ? 'Add a home' : undefined}
-        onBack={confirming ? () => setConfirming(false) : homes.homes.length ? () => { setConfirming(false); setAdding(false); } : undefined}
+        title={confirming ? 'Confirm address' : 'Add a home'}
+        onBack={confirming ? () => setConfirming(false) : () => setAdding(false)}
       >
-        {homes.homes.length || confirming ? null : <Title>Add your home</Title>}
         {confirming ? null : (
           <Body muted>Start with your street address. Cozy uses it for local weather, upkeep timing and records.</Body>
         )}
@@ -168,9 +170,24 @@ export default function Homes() {
     );
   }
 
+  // In Ask already, about a home or about none: this is a page to come back from.
+  const inside = !!homes.selected || homes.shopping;
+  // No home yet: what brings them here decides what Ask is about. Nothing needs an address to start looking.
+  if (homes.status === 'ready' && !homes.homes.length) {
+    return (
+      <Screen title={inside ? 'Your homes' : undefined} onBack={inside ? () => router.back() : undefined} scene={!inside}>
+        {inside ? null : <><Title>What brings you here?</Title><Body muted>You can change this or add a home at any time.</Body></>}
+        <Group>
+          <Row icon="home" label="I own a home" detail="Upkeep, costs, coverage and records" onPress={() => setAdding(true)} />
+          <Row icon="compare" label="I’m looking to buy" detail="Compare homes and learn what buying involves. No address needed." selected={homes.shopping || undefined} onPress={() => void shop()} />
+        </Group>
+      </Screen>
+    );
+  }
+
   return (
-    <Screen title={homes.selected ? 'Your homes' : undefined} onBack={homes.selected ? () => router.back() : undefined} scene={!homes.selected}>
-      {homes.selected ? null : <Title>Choose a home</Title>}
+    <Screen title={inside ? 'Your homes' : undefined} onBack={inside ? () => router.back() : undefined} scene={!inside}>
+      {inside ? null : <Title>Choose a home</Title>}
       {homes.status === 'error' ? <Notice tone="error">We couldn’t load your homes.</Notice> : null}
       {homes.homes.length ? (
         <Group>
@@ -179,6 +196,7 @@ export default function Homes() {
           ))}
         </Group>
       ) : null}
+      {homes.homes.length ? <Group><Row icon="compare" label="Looking to buy" detail="Homes you might buy, apart from the ones you have" selected={homes.shopping} plain onPress={() => void shop()} /></Group> : null}
       <Button label="Add a home" kind="secondary" onPress={() => setAdding(true)} />
     </Screen>
   );

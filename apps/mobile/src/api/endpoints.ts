@@ -72,6 +72,12 @@ export interface ItemCardTask { id: string; title: string; state: 'OVERDUE' | 'D
 /** `documents` null: they could not be read. */
 export interface ItemCardEvent { id: string; title: string; date: string; repair: boolean; note: string | null; cost: string | null; documents: ItemCardDocument[] | null }
 
+/** GET /api/home-buyer-tasks/properties/:propertyId/closing-home (BuyerClosingHomeResponseSchema), as far as the app reads it. */
+export interface PurchaseHome {
+  overview: { journey: { status: string; stage: string; targetCloseDate: string | null; progress: { completed: number; total: number; percent: number } }; nextAction: { title: string } | null } | null;
+  recentOwner: { journey: { stage: string; progress: { resolved: number; total: number; percent: number } } } | null;
+}
+
 /** GET /api/properties/:propertyId/home-week (homeWeek.service). `unread` names what could not be checked. */
 export interface HomeWeekLine { kind: 'DUE' | 'WARRANTY' | 'UPDATES' | 'DONE'; title: string; detail: string | null; ask: { message: string; operationId: string } }
 export interface HomeWeek { lines: HomeWeekLine[]; unread: string[] }
@@ -232,6 +238,8 @@ export function createEndpoints(http: Http) {
       },
       roomContents: (propertyId: string, roomId: string, signal?: AbortSignal) =>
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
+      /** The purchase this home is in, or its first 90 days (web getBuyerClosingHome). Reads only. */
+      purchase: (propertyId: string, signal?: AbortSignal) => get<PurchaseHome>(`/api/home-buyer-tasks/properties/${enc(propertyId)}/closing-home`, signal),
       homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),
       /** Says a recorded event is right (web reviewHomeTimelineEvent). Sending it twice leaves the same result. */
       confirmEvent: async (propertyId: string, eventId: string) => {
@@ -256,15 +264,16 @@ export function createEndpoints(http: Http) {
       /** What an idea can be about, to choose from. Reads only. */
       targetSelection: (selectorId: string, propertyId: string, signal?: AbortSignal) =>
         get<AskTargetSelection>(`/api/ask/target-selectors/${enc(selectorId)}?propertyId=${enc(propertyId)}`, signal),
-      recentSessions: (propertyId: string, options: { cursor?: string; archived?: boolean } = {}) => {
-        const q = new URLSearchParams({ propertyId });
+      /** null: conversations about no home. */
+      recentSessions: (propertyId: string | null, options: { cursor?: string; archived?: boolean } = {}) => {
+        const q = new URLSearchParams(propertyId ? { propertyId } : { scope: 'none' });
         if (options.cursor) q.set('cursor', options.cursor);
         if (options.archived) q.set('view', 'archived');
         return get<AskRecentSessionPage>(`/api/ask/sessions/recent?${q.toString()}`);
       },
       /** Conversations of this home whose title or questions match. */
-      searchSessions: async (propertyId: string, query: string, cursor?: string) =>
-        (await http.request<AskRecentSessionPage>('/api/ask/sessions/search', { method: 'POST', body: { propertyId, query, ...(cursor ? { cursor } : {}) } })).data,
+      searchSessions: async (propertyId: string | null, query: string, cursor?: string) =>
+        (await http.request<AskRecentSessionPage>('/api/ask/sessions/search', { method: 'POST', body: { ...(propertyId ? { propertyId } : { scope: 'NO_HOME' }), query, ...(cursor ? { cursor } : {}) } })).data,
       session: (sessionId: string) =>
         get<{ executions: AskExecutionResponse[] }>(`/api/ask/sessions/${enc(sessionId)}`),
       updateSession: async (sessionId: string, update: { title: string } | { pinned: boolean } | { archived: boolean }) =>
@@ -274,7 +283,7 @@ export function createEndpoints(http: Http) {
       },
       execution: (executionId: string) => get<AskExecutionResponse>(`/api/ask/executions/${enc(executionId)}`),
       /** POST /api/ask/executions with the Phase 0A recovery envelope; `operationId` equals `clientRequestId`. */
-      createExecution: (body: { clientRequestId: string; sessionId: string; message: string; propertyId: string; launchContext?: LaunchContext; suggestedActionSelection?: AskRequest['suggestedActionSelection'] }) =>
+      createExecution: (body: { clientRequestId: string; sessionId: string; message: string; propertyId: string | null; lifecycleMode?: 'PROSPECTIVE_BUYER'; launchContext?: LaunchContext; suggestedActionSelection?: AskRequest['suggestedActionSelection'] }) =>
         http.request<AskExecutionResponse | MobileOperationStatus>('/api/ask/executions', {
           method: 'POST',
           body: { ...body, mobileRecovery: { version: 1, operationId: body.clientRequestId } },

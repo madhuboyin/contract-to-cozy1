@@ -1821,6 +1821,15 @@ const typedBuyerCostReadinessPattern = /\b(?:costs?|funds?|cash|money)\b.{0,40}\
 const typedBuyerTitleEscrowPattern = /\btitle\s+(?:and|&)\s+escrow\b|\bescrow\s+(?:and|&)\s+title\b/i;
 const typedCandidateHomesPattern = /\b(?:my|our|the)\s+candidate\s+homes?\b|\bhomes?\s+(?:i'?m|i am|we'?re|we are)\s+considering\b/i;
 // Browser run 2026-12-28 (BJ-19): a general "how does buying a home work" question, with or without a selected home.
+// Home Buyer review (2027-01-01): the plain words a buyer uses for things only a purchase has. Whole questions, so nothing else is claimed.
+const plainClosingBlockersPattern = /^\s*what(?:'s|’s| is)\s+(?:blocking|holding up|delaying)\s+(?:my\s+|our\s+|the\s+)?closing\s*[?.!]*\s*$/i;
+const plainClosingDisclosurePattern = /^\s*(?:please\s+)?(?:review|check|explain|go over|open|show(?: me)?)\s+(?:my\s+|our\s+|the\s+)?closing disclosure\s*[?.!]*\s*$/i;
+const plainClosingDayPattern = /^\s*what\s+(?:should|do|must)\s+(?:i|we)\s+(?:need to\s+)?(?:bring|take|have|need)\s+(?:to|at|for)\s+(?:the\s+|my\s+|our\s+)?closing\s*[?.!]*\s*$/i;
+const plainWalkthroughCheckPattern = /^\s*what\s+(?:should|do)\s+(?:i|we)\s+(?:need to\s+)?(?:inspect|check|look (?:for|at)|test)\s+(?:in|at|on|during)\s+(?:the|my|our)\s+(?:final\s+)?walk[- ]?through\s*[?.!]*\s*$/i;
+const plainWalkthroughIssuePattern = /^\s*(?:please\s+)?(?:record|add|log|note|report)\s+(?:a|an|another|my|our|this)?\s*(?:final\s+)?walk[- ]?through\s+(?:issue|problem|observation)s?\s*[?.!]*\s*$/i;
+const plainBeforeMovingPattern = /^\s*what(?:'s|’s| is)\s+(?:still\s+)?left\s+(?:to do\s+)?before\s+(?:moving(?:\s+in)?|(?:i|we)\s+move(?:\s+in)?|(?:the|our|my)\s+move)\s*[?.!]*\s*$/i;
+const plainFirstNinetyDaysCostPattern = /^\s*(?:what|how much)\s+(?:will|might|could)\s+(?:my|our|the)\s+first\s+(?:90|ninety)\s+days\s+cost(?:\s+(?:me|us))?\s*[?.!]*\s*$/i;
+const plainCandidateComparePattern = /^\s*(?:please\s+)?(?:compare|show|list)\s+(?:my|the|our)\s+short[- ]?list(?:ed)?(?:\s+(?:homes|houses))?\s*[?.!]*\s*$|^\s*which\s+(?:home|house)\s+costs?\s+(?:the\s+)?(?:less|least|more|most)(?:\s+(?:monthly|per month|each month|a month|to (?:buy|own)))?\s*[?.!]*\s*$/i;
 const typedBuyerGuidancePattern = /^\s*(?:(?:can you\s+|please\s+)?(?:help me\s+)?(?:understand|explain|walk me through)\s+)(?:the\s+|how\s+)?(?:home[- ]?buying|house[- ]?buying|buying\s+a\s+(?:home|house))(?:\s+process|\s+works?)?\s*[?.!]*\s*$/i;
 const RESOLUTION_RULE_IDS = new WeakMap<object, string>();
 export const ruleIdOfResolution = (resolution: object): string | null => RESOLUTION_RULE_IDS.get(resolution) ?? null;
@@ -1981,6 +1990,14 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   }
   // Browser run 2026-12-28 (BJ-06/09/11/14/21/23, CP-03): buyer phrasings that reached no buyer rule and were guessed (a status board, an article, the
   // document list, this home's costs). A matched buyer rule on a home that isn't being bought answers "This home isn't in a purchase".
+  if (plainClosingBlockersPattern.test(message)) return resolved('BUYER_DEADLINES', 0.95, 'DET_BUYER_DEADLINES_03');
+  if (plainClosingDisclosurePattern.test(message)) return resolved('BUYER_DISCLOSURE_FUNDS_READINESS', 0.95, 'DET_BUYER_DISCLOSURE_FUNDS_READINESS_02');
+  if (plainClosingDayPattern.test(message)) return resolved('BUYER_CLOSING_DAY_READINESS', 0.95, 'DET_BUYER_CLOSING_DAY_READINESS_03');
+  // An issue is recorded from the walkthrough itself, so asking to record one opens it.
+  if (plainWalkthroughCheckPattern.test(message) || plainWalkthroughIssuePattern.test(message)) return resolved('BUYER_WALKTHROUGH_READINESS', 0.95, 'DET_BUYER_WALKTHROUGH_READINESS_02');
+  if (plainBeforeMovingPattern.test(message)) return resolved('BUYER_MOVE_STATUS', 0.95, 'DET_BUYER_MOVE_STATUS_03');
+  if (plainFirstNinetyDaysCostPattern.test(message)) return resolved('BUYER_COST_READINESS', 0.95, 'DET_BUYER_COST_READINESS_03');
+  if (plainCandidateComparePattern.test(message)) return resolved('CANDIDATE_HOMES_REVIEW', 0.95, 'DET_CANDIDATE_HOMES_REVIEW_02');
   if (typedBuyerDeadlinesPattern.test(message)) return resolved('BUYER_DEADLINES', 0.95, 'DET_BUYER_DEADLINES_02');
   if (typedBuyerFinancingReadinessPattern.test(message)) return resolved('BUYER_FINANCING_READINESS', 0.95, 'DET_BUYER_FINANCING_READINESS_02');
   if (typedBuyerClosingDayReadinessPattern.test(message)) return resolved('BUYER_CLOSING_DAY_READINESS', 0.95, 'DET_BUYER_CLOSING_DAY_READINESS_02');

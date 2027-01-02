@@ -17,6 +17,8 @@ interface Deps {
   ready: boolean;
   homes: Property[];
   selected: Property | null;
+  /** Ask is open about no home. */
+  shopping?: boolean;
   select(home: Property): Promise<void>;
   /** The current list of homes; null when it could not be read. */
   refresh(): Promise<Property[] | null>;
@@ -42,7 +44,7 @@ export function useDestination(deps: Deps) {
   useEffect(() => {
     // Not ready (also: offline, or still being checked after a reconnect): it keeps waiting, and nothing is asked.
     if (waiting && !deps.ready) setState(null);
-    if (!waiting || !deps.ready || !homeId) return;
+    if (!waiting || !deps.ready || (!homeId && !deps.shopping)) return;
     const mine = ++run.current;
     const current = () => mine === run.current;
     const giveUp = () => { pendingDestination.finish(waiting.id); setState({ kind: 'unavailable' }); };
@@ -90,7 +92,7 @@ export function useDestination(deps: Deps) {
       }
     })();
     return () => { run.current += 1; };
-  }, [waiting, deps.ready, homeId, attempt]);
+  }, [waiting, deps.ready, homeId, deps.shopping, attempt]);
 
   const dismiss = useCallback(() => {
     run.current += 1;

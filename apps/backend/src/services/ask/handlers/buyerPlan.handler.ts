@@ -359,7 +359,9 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
   }
   const { overview } = data;
   const [request, search = ''] = message.split(' · search ');
-  const [phase, urgency = 'All'] = request.split(' · urgency ');
+  // A chip names its urgency; a typed question says it in words.
+  const typed = /\b(?:overdue|past due)\b/i.test(request) ? 'Overdue' : /\b(?:next (?:seven|7) days|this week|in the next week)\b/i.test(request) ? 'Next 7 days' : 'All';
+  const [phase, urgency = typed] = request.split(' · urgency ');
   const query = search.trim().slice(0, 100);
   const laneFilter = parseBuyerDeadlineLaneFilter(phase, CLOSING_HOME_LANES);
   const refine = (base: string, scope = urgency) => base + ' · urgency ' + scope + (query ? ' · search ' + query : '');

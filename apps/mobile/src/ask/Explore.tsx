@@ -13,13 +13,14 @@ import { useReducedMotion } from '../ui/motion';
 import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { HEADING, lift, useTheme } from '../ui/theme';
+import { purchaseTools, toolRequest, usePurchase, type Tool } from './buying';
 import type { AskRequest } from './decode';
 import { countOf, partsOf, plainGroups, ideaIcon, saysOf } from './plainIdeas';
 import { CALL_911_HINT, call911 } from '../ui/call911';
-import { GROUP_ICONS, ideaRequest, RECORD_TITLE, recordGroup, searchable, shortcutIcon, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
+import { GROUP_ICONS, ideaRequest, purchaseGroup, RECORD_TITLE, recordGroup, searchable, shortcutIcon, indicatorText, inOrder, isSearch, nextIdeas, NOTHING_TO_CHOOSE, searchIdeas, SHORTCUTS, EMERGENCY_OPERATION_ID, starterRequest, targetRequest, TOPIC_ICONS, whyNot, type IdeaGroup, type Starter, type Topic } from './exploreIdeas';
 
 /** Where the Explore screen is: everything, one topic, one group of ideas, or choosing what a starter is about. */
-export type ExplorePage = { at: 'all' } | { at: 'topic'; id: Topic['id'] } | { at: 'group'; id: IdeaGroup['id'] } | { at: 'pick'; id: Topic['id']; starterId: string };
+export type ExplorePage = { at: 'all' } | { at: 'purchase' } | { at: 'topic'; id: Topic['id'] } | { at: 'group'; id: IdeaGroup['id'] } | { at: 'pick'; id: Topic['id']; starterId: string };
 
 /** The topics on the home screen, and the way to every other idea. */
 export function ExploreCards({ topics, loading, onOpen }: { topics: Topic[]; loading: boolean; onOpen(page: ExplorePage): void }) {
@@ -97,10 +98,14 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const topics = inOrder(home.data?.discoveryTopics);
   const groups = plainGroups(home.data?.capabilityGroups ?? []);
   const counts = home.data?.recordCounts;
+  const { card: purchase } = usePurchase(propertyId, home.data?.journeyContext);
+  const buying = purchase ? purchaseTools(purchase.stage) : [];
+  const buyingTitle = purchase?.stage === 'owned' ? 'Your first 90 days' : 'Your purchase';
+  const toolRow = (t: Tool) => <Row key={t.id} icon={t.icon} label={t.label} onPress={asks(toolRequest(t))} hint="Asks this" />;
   // The same number the Home care topic shows.
   const attention = indicatorText(topics.find(t => t.id === 'HOME_CARE')?.indicator ?? null) ?? undefined;
   const emergency = groups.flatMap(g => g.prompts).find(p => p.operationId === EMERGENCY_OPERATION_ID);
-  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; left = { propertyId, page, places: { ...places.current }, typed, at: Date.now(), asked: request.message, title: topic?.label ?? group?.label ?? 'Explore' }; onClose(); onAsk(request); };
+  const ask = (request: AskRequest) => { if (asked.current) return; asked.current = true; left = { propertyId, page, places: { ...places.current }, typed, at: Date.now(), asked: request.message, title: page.at === 'purchase' ? buyingTitle : topic?.label ?? group?.label ?? 'Explore' }; onClose(); onAsk(request); };
   const done = () => { forgetExplorePlace(); onClose(); };
   // Offline a question can't be asked, so its row is not a button.
   const asks = (request: AskRequest) => (online ? () => ask(request) : undefined);
@@ -110,13 +115,15 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
   const starter = page.at === 'pick' ? topic?.starters.find(s => s.id === page.starterId) : undefined;
   const goBack = page.at === 'pick' ? () => show({ at: 'topic', id: page.id }) : page.at !== 'all' ? () => show({ at: 'all' }) : null;
   back.current = goBack ?? done;
-  const title = starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
+  const title = page.at === 'purchase' ? buyingTitle : starter?.label ?? topic?.label ?? group?.label ?? 'Explore';
   const status = topic && !starter ? indicatorText(topic.indicator) : group?.description;
-  const found = page.at === 'all' && isSearch(typed) ? searchIdeas(searchable(groups), typed) : null;
+  const found = page.at === 'all' && isSearch(typed) ? searchIdeas([...(purchase ? [purchaseGroup(buyingTitle, buying.flatMap(b => b.tools))] : []), ...searchable(groups)], typed) : null;
   const ideas = (items: Array<{ idea: IdeaGroup['prompts'][number]; from?: string }>, title?: string) => (
     <Group title={title}>{items.map(({ idea, from }) => {
       const label = idea.label ?? idea.question;
       const note = idea.note && /nothing is saved until you confirm/i.test(idea.note) ? undefined : idea.note;
+      const mine = buying.flatMap(b => b.tools).find(t => t.id === idea.id);
+      if (mine) return toolRow(mine);
       return <Row key={idea.id} icon={shortcutIcon(idea.id) ?? ideaIcon(idea.id, label, GROUP_ICONS[idea.categoryId])} label={label} detail={note ?? from ?? (idea.id === 'maintain-attention' ? attention : undefined) ?? countOf(idea.id, counts) ?? saysOf(idea.id)} onPress={asks(ideaRequest(idea))} hint="Asks this" />;
     })}</Group>
   );
@@ -149,6 +156,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
                 <Row icon="phone" label="Call 911" detail="If anyone may be in danger" onPress={call911} danger hint={CALL_911_HINT} />
                 {emergency ? <Row icon="alert" label={emergency.label ?? emergency.question} detail={saysOf(emergency.id)} onPress={asks(ideaRequest(emergency))} hint="Asks this" /> : null}
               </Group>
+              {purchase ? <Group title={buyingTitle}><Row icon="home" label={purchase.label} detail={purchase.stage === 'owned' ? 'Moving in, tasks and early costs' : 'Deadlines, inspection, loan, documents and closing'} onPress={() => setPage({ at: 'purchase' })} /></Group> : null}
               <Group title={RECORD_TITLE}>{recordGroup(groups).prompts.map(idea => <Row key={idea.id} icon={/^add/.test(idea.id) ? 'plus' : idea.id === 'understand-rooms' ? 'home' : 'box'} label={idea.label ?? idea.question} detail={countOf(idea.id, counts)} onPress={asks(ideaRequest(idea))} hint="Asks this" />)}</Group>
               <Group>{SHORTCUTS.map(s => <Row key={s.message} icon={s.icon} label={s.label} onPress={asks({ message: s.message })} hint="Asks this" />)}</Group>
               {home.data ? (
@@ -159,6 +167,7 @@ function Pages({ first, propertyId, onAsk, onClose, back }: { first: ExplorePage
               ) : unread}
             </>
           )
+          : page.at === 'purchase' ? (purchase ? buying.map(part => <Group key={part.title} title={buying.length > 1 ? part.title : undefined}>{part.tools.map(toolRow)}</Group>) : unread)
           : starter && topic ? <Targets topic={topic} starter={starter} propertyId={propertyId} groups={groups} asks={asks} />
           : topic ? (
             <>

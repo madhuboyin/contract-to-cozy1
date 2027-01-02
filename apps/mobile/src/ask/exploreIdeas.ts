@@ -1,6 +1,7 @@
 import type { IconName } from '../ui/Icon';
 import type { AskTargetSelection } from '../api/endpoints';
 import type { ConciergeHomeView } from './contracts';
+import type { Tool } from './buying';
 import type { AskRequest } from './decode';
 
 export type Topic = ConciergeHomeView['discoveryTopics'][number];
@@ -44,6 +45,10 @@ export const searchable = (groups: IdeaGroup[]): IdeaGroup[] => {
   const mine = recordGroup(groups);
   return [SHORTCUT_GROUP, mine, ...groups.map(group => ({ ...group, prompts: group.prompts.filter(idea => !mine.prompts.some(m => m.id === idea.id)) }))];
 };
+
+/** What a purchase has, so a search finds it like any other idea. */
+export const purchaseGroup = (label: string, tools: Tool[]) => ({ id: 'PLAN_MONITOR', label, description: 'Buying a home.',
+  prompts: tools.map(t => ({ id: t.id, categoryId: 'PLAN_MONITOR', label: t.label, question: t.message, operationId: t.operationId, aliases: t.aliases ?? [] })) }) as unknown as IdeaGroup;
 
 /** Help after a home emergency. It is offered first in Explore, not at the bottom of a long list. */
 export const EMERGENCY_OPERATION_ID = 'INCIDENT_CONTINUATION';

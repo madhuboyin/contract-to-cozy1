@@ -908,6 +908,13 @@ Not yet seen on a phone.
 - This replaces the 1.652 note that a home can only be added on the website. Removing one, scenarios, choosing what to compare and "Under contract?" are still website only.
 - Not checked on a phone.
 
+### Looking to buy, and a purchase on the home screen (2027-01-01, FRD 1.701)
+
+- `HomeProvider.shopping` is a place of its own: no home is selected, saved under the same key as a home, and ended by choosing one. `useConversation(null, account, true)` sends `propertyId: null` with `lifecycleMode`.
+- `buying.ts` holds the general questions, the purchase tools and `purchaseCard`; `BuyerPorch.tsx` and `PurchaseCard.tsx` show them. The purchase is read from `closing-home` only when the server says the home is being bought or was just bought.
+- Deploy the server first: an older one refuses the no-home history and loses the deadline filters.
+- Not checked on a phone.
+
 ### Adding a home and filling in its details (2026-12-30, FRD 1.655)
 
 - Area forms are recognised by `AREA_FORM` in `capture.ts`: every field is shown, none is required, and at least one is. `sharedChoice` finds the who-handles-what questions for the one-press answer.

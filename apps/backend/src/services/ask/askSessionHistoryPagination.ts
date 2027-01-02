@@ -41,7 +41,7 @@ export function askSessionHistoryWhere(input: {
   // IW-HIST-003/011: RECENT (default) excludes archived and pinned conversations (pinned have their own group);
   // PINNED lists only pinned, unarchived ones; ARCHIVED lists only archived ones. Search spans every unarchived one.
   list?: 'RECENT' | 'PINNED' | 'ARCHIVED';
-} & ({ propertyId: string; accessiblePropertyIds?: never } | { propertyId?: never; accessiblePropertyIds: string[] })): Prisma.AskSessionWhereInput {
+} & ({ /** null: conversations that are about no home (someone looking to buy). */ propertyId: string | null; accessiblePropertyIds?: never } | { propertyId?: never; accessiblePropertyIds: string[] })): Prisma.AskSessionWhereInput {
   const retentionWindowMs = input.retentionDays * 24 * 60 * 60 * 1000;
   const retainedSince = new Date(input.now.getTime() - retentionWindowMs);
   const allHomes = input.accessiblePropertyIds !== undefined;

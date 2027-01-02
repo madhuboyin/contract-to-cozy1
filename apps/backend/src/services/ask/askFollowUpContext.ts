@@ -169,6 +169,8 @@ export function conversationalFilterAsOnlyShow(message: string, priorOperationId
 
 /** True when a declared filter chip's message will be resolved as a continuation of the prior result (used to keep chip wording honest). */
 export const isFilterContinuationMessage = (message: string): boolean => FILTER_CONTINUATION_PATTERN.test(message);
+// The deadline list's own chips, search and pages ("Show all deadlines · urgency Overdue") do not open with a filter word. Only Ask writes the " · " marker.
+const DEADLINE_VIEW_PATTERN = / · (?:urgency|search) /;
 const FILTER_CONTINUATION_SENTENCE_PATTERN = new RegExp(`(?:^|[.!?]\\s+)${FILTER_CONTINUATION_PATTERN.source.replace(/^\^\\s\*/, '\\s*')}`, 'i');
 /**
  * True when the message is, or (after a typed follow-up was joined to the prior question) ends in, a filter continuation. A handler that
@@ -447,7 +449,8 @@ export async function resolveAskFollowUpMessage(input: {
 }): Promise<AskFollowUpResolution> {
   const fallback: AskFollowUpResolution = { effectiveMessage: input.message, forcedOperationId: null, sourceExecutionId: null, continuationCursor: null, suppliedInput: null, isFilterRefinement: false };
   const entityMatch = ENTITY_CONTINUATION_PATTERN.exec(input.message);
-  const isFilterContinuation = FILTER_CONTINUATION_PATTERN.test(input.message);
+  const isFilterContinuation = FILTER_CONTINUATION_PATTERN.test(input.message)
+    || Boolean(input.declaredSourceExecutionId && DEADLINE_VIEW_PATTERN.test(input.message));
   const isEnvelopePagination = ENVELOPE_PAGINATION_PATTERN.test(input.message);
   const isSpecialistContinuation = SPECIALIST_CONTINUATION_PATTERN.test(input.message);
   const isMonitorVagueFollowup = MONITOR_VAGUE_FOLLOWUP_PATTERN.test(input.message);

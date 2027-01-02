@@ -128,7 +128,7 @@ const historyProvider: AskSearchProvider = {
       more: page.items.length > limit || page.nextCursor !== null,
       results: page.items.slice(0, limit).map((item): AskSearchResult => ({
         resultKey: `history:${item.sessionId}`, group: 'HISTORY', providerId: 'HISTORY_CONVERSATIONS', typeLabel: 'Conversation', title: item.title, snippet: null,
-        propertyId: item.property.id, status: item.archived ? 'Archived' : null, asOf: item.lastActiveAt, freshness: null,
+        propertyId: item.property?.id ?? context.propertyId, status: item.archived ? 'Archived' : null, asOf: item.lastActiveAt, freshness: null,
         destination: { kind: 'HISTORY', sessionId: item.sessionId, executionId: item.latestExecutionId },
       })),
     };

@@ -15,6 +15,7 @@ import {
 } from './act';
 import { checkAttachment, LIVE_ATTACHMENT, uploadAttachment, type AttachedFile, type AttachInput, type AttachOutcome } from './attachments';
 import { decodeExecution, type AskRequest, type DecodedAnswer } from './decode';
+import { NO_HOME } from './buying';
 import { captureBody } from './capture';
 import type { TurnWork } from './Interactions';
 import { confirmsQuick, PRESET, type QuickKind, type QuickResult } from './quickAction';
@@ -40,10 +41,12 @@ const REVIEW_AGAIN = 'Here is the latest version. Review it, then try again.';
 const NOT_CHECKED = 'We couldn’t check the latest version. Try again.';
 
 /**
- * One Ask conversation for one home. Drafts, turns and attachments are purged on sign-out. `accountId` (the
+ * One Ask conversation for one home, or (`shopping`) about none, for someone looking to buy. Drafts, turns and attachments are purged on sign-out. `accountId` (the
  * signed-in person) scopes the operations kept on the device until their outcome is known; without it none is sent.
  */
-export function useConversation(propertyId: string | null, accountId: string | null) {
+export function useConversation(propertyId: string | null, accountId: string | null, shopping = false) {
+  // Nothing is asked until there is a home, or the person said they are looking for one.
+  const ready = !!propertyId || shopping;
   const [sessionId, setSessionId] = useState(() => randomUUID());
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -96,10 +99,10 @@ export function useConversation(propertyId: string | null, accountId: string | n
   }, [handOff]);
 
   const track = useCallback((entry: { operationId: string; kind: 'action' | 'attachment'; resourceId: string | null; sessionId: string; operation: string; expectedRevision?: string }) => {
-    if (!accountId || !propertyId) return Promise.resolve<SaveResult>('failed');
+    if (!accountId || !ready) return Promise.resolve<SaveResult>('failed');
     tracked.current.add(entry.operationId);
-    return pendingOperations.save({ ...entry, accountId, propertyId, createdAt: Date.now() });
-  }, [accountId, propertyId]);
+    return pendingOperations.save({ ...entry, accountId, propertyId: propertyId ?? NO_HOME, createdAt: Date.now() });
+  }, [accountId, propertyId, ready]);
 
   const untrack = useCallback((operationId: string) => {
     tracked.current.delete(operationId);
@@ -113,7 +116,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
   }, [reset, handOff]);
 
   // Switching homes starts a fresh conversation.
-  useEffect(() => { reset(); }, [propertyId, reset]);
+  useEffect(() => { reset(); }, [propertyId, shopping, reset]);
 
   /**
    * Read an answer that waits on the person together with its revision, and show that read. The answer's controls
@@ -160,7 +163,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
   const send = useCallback(async (request: string | AskRequest, fresh?: string) => {
     const { message: raw, ...context } = typeof request === 'string' ? { message: request } : request;
     const message = raw.trim();
-    if (!message || !propertyId) return false;
+    if (!message || !ready) return false;
     // One operation ID per intent, reused for every attempt at it.
     const id = randomUUID();
     const started = generation.current;
@@ -179,7 +182,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
     settle(id, message, outcome, input, started);
     // Whether its answer is on screen.
     return outcome.kind === 'answer' && alive.current && started === generation.current;
-  }, [propertyId, sessionId, settle]);
+  }, [propertyId, ready, sessionId, settle]);
 
   /** Ask in a new conversation (a tapped notification or link); the current one stays in history. */
   const askFresh = useCallback((request: AskRequest) => {
@@ -197,13 +200,13 @@ export function useConversation(propertyId: string | null, accountId: string | n
    * keeps its history and context, but not added as a turn. Null when it did not produce an answer.
    */
   const readInPlace = useCallback(async (request: AskRequest): Promise<DecodedAnswer | null> => {
-    if (!propertyId) return null;
+    if (!ready) return null;
     const started = generation.current;
     const input: SendInput = { ...request, operationId: randomUUID(), sessionId, propertyId };
     const outcome = await sendAskMessage(api.ask, input).catch(() => null);
     if (!alive.current || started !== generation.current || outcome?.kind !== 'answer') return null;
     return outcome.answer;
-  }, [propertyId, sessionId]);
+  }, [propertyId, ready, sessionId]);
 
   /**
    * A filter or order chosen on a list: the answer it is on is replaced when the new one arrives, and stays as it was when
@@ -211,7 +214,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
    */
   const refine = useCallback(async (turnId: string, request: AskRequest) => {
     const turn = turnsRef.current.find(t => t.id === turnId);
-    if (!propertyId || !turn || turn.state !== 'answer' || turn.retry || busyTurns.current.has(turnId)) return;
+    if (!ready || !turn || turn.state !== 'answer' || turn.retry || busyTurns.current.has(turnId)) return;
     busyTurns.current.add(turnId);
     const started = generation.current;
     const update = (change: Partial<Extract<Turn, { state: 'answer' }>>) => setTurns(list => list.map(t => (t.id === turnId && t.state === 'answer' ? { ...t, ...change } : t)));
@@ -237,7 +240,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
     const summary = answer.blocks.find(b => b.type === 'SUMMARY');
     if (summary?.type === 'SUMMARY') AccessibilityInfo.announceForAccessibility(summary.headline?.trim() || summary.title);
     if (needsReview(answer)) void bindTurn(turnId, answer.executionId, started);
-  }, [propertyId, sessionId, settle, bindTurn]);
+  }, [propertyId, ready, sessionId, settle, bindTurn]);
 
   const checkAgain = useCallback(async (turn: Extract<Turn, { state: 'pending' }>) => {
     const started = generation.current;
@@ -483,7 +486,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
    * ordinary turn with the answer as it stands, and the person takes it from there.
    */
   const runQuick = useCallback(async (kind: QuickKind, request: AskRequest): Promise<QuickResult> => {
-    if (!propertyId) return { kind: 'lost' };
+    if (!ready) return { kind: 'lost' };
     const started = generation.current;
     const here = () => alive.current && started === generation.current;
     const id = randomUUID();
@@ -536,7 +539,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
     const shown = show(asTurn(bound?.revision));
     if (!bound && needsReview(answer)) void bindTurn(id, executionId, started);
     return shown;
-  }, [propertyId, sessionId, settle, track, untrack, finish, bindTurn]);
+  }, [propertyId, ready, sessionId, settle, track, untrack, finish, bindTurn]);
 
   return {
     runQuick,

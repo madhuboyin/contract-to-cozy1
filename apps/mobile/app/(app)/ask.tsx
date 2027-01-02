@@ -2,6 +2,8 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView, Platform } from 'react-native';
+import { BuyerPorch } from '../../src/ask/BuyerPorch';
+import { LOOKING, NO_HOME } from '../../src/ask/buying';
 import { Composer } from '../../src/ask/Composer';
 import { ConsideredHomes } from '../../src/ask/ConsideredHomes';
 import { FrontPorch } from '../../src/ask/FrontPorch';
@@ -40,11 +42,11 @@ export default function Ask() {
   const { user } = useAuth();
   const homes = useHomes();
   const accountId = user?.id ?? null;
-  const conversation = useConversation(homes.selected?.id ?? null, accountId);
-  const recovery = useRecoveryNotices(accountId, homes.selected?.id ?? null);
+  const conversation = useConversation(homes.selected?.id ?? null, accountId, homes.shopping);
+  const recovery = useRecoveryNotices(accountId, homes.selected?.id ?? (homes.shopping ? NO_HOME : null));
   const online = useOnline();
   const destination = useDestination({
-    ready: homes.status === 'ready' && online, homes: homes.homes, selected: homes.selected, select: homes.select, refresh: homes.refresh,
+    ready: homes.status === 'ready' && online, homes: homes.homes, selected: homes.selected, shopping: homes.shopping, select: homes.select, refresh: homes.refresh,
     openSession: conversation.openSession, askFresh: conversation.askFresh,
   });
   const voice = useVoiceInput(conversation.draft, conversation.setDraft, `${homes.selected?.id ?? ''}:${conversation.sessionId}`);
@@ -87,9 +89,11 @@ export default function Ask() {
       </Screen>
     );
   }
-  if (!homes.homes.length || homes.needsChoice || !homes.selected) return <Redirect href="/homes" />;
+  if (!homes.selected && !homes.shopping) return <Redirect href="/homes" />;
 
+  // null: looking to buy. What belongs to a home (its files, labels and records) is not offered then.
   const home = homes.selected;
+  const place = home ? homeLabel(home) : LOOKING;
   // Before the first question: the home itself, what needs attention, and things to ask.
   const porch = !conversation.turns.length;
   const initials = ((user?.firstName?.[0] ?? '') + (user?.lastName?.[0] ?? '')).toUpperCase() || '?';
@@ -100,14 +104,16 @@ export default function Ask() {
         {/* The bars float over the conversation, inside the part of the screen the keyboard leaves. */}
         <View style={[styles.fill, styles.clip]}>
         <View style={styles.fill}>
-          <UploadHomeContext.Provider value={home.id}>
+          <UploadHomeContext.Provider value={home?.id ?? null}>
           <QuickMarks.Provider value={quick.marks}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
-          <IntakeContext.Provider value={kind => setIntake(kind ?? null)}>
-          <ReadFileContext.Provider value={recordId => { setResume({ recordId, operationId: null }); setIntake(null); }}>
-          <WalkContext.Provider value={roomId => setWalkIn(roomId ?? null)}>
+          <IntakeContext.Provider value={home ? kind => setIntake(kind ?? null) : null}>
+          <ReadFileContext.Provider value={home ? recordId => { setResume({ recordId, operationId: null }); setIntake(null); } : null}>
+          <WalkContext.Provider value={home ? roomId => setWalkIn(roomId ?? null) : null}>
           <ConsideredContext.Provider value={() => setConsidered(true)}>
-          {porch ? (
+          {porch && !home ? (
+            <BuyerPorch firstName={user?.firstName ?? 'there'} accountId={accountId} insets={covered} onHome={() => router.push('/homes')} onPrompt={request => void send(request)} onConsidered={() => setConsidered(true)} onUnder={setUnder} />
+          ) : porch && home ? (
             <FrontPorch firstName={user?.firstName ?? 'there'} propertyId={home.id} homeName={homeLabel(home)} state={home.state} insets={covered}
               onHome={() => router.push('/homes')} onPrompt={request => void send(request)} labels={labels.state} onLabels={() => setWalkIn(null)} onUnder={setUnder} onSetupLater={setup.open ? setup.later : undefined} />
           ) : <Thread
@@ -140,9 +146,9 @@ export default function Ask() {
               {porch ? null : <RoundButton icon="home" label="Home screen" onPress={conversation.newConversation} />}
             </View>
             {porch ? null : (
-              <Pressable accessibilityRole="button" accessibilityLabel={'Home: ' + homeLabel(home) + '. Change home'} onPress={() => router.push('/homes')} style={styles.homeButton}>
+              <Pressable accessibilityRole="button" accessibilityLabel={(home ? 'Home: ' : '') + place + '. Change home'} onPress={() => router.push('/homes')} style={styles.homeButton}>
                 <Glass style={styles.home}>
-                  <Text numberOfLines={1} style={[styles.homeText, { color: theme.text }]}>{homeLabel(home)}</Text>
+                  <Text numberOfLines={1} style={[styles.homeText, { color: theme.text }]}>{place}</Text>
                   <Icon name="down" size={18} />
                 </Glass>
               </Pressable>
@@ -175,9 +181,10 @@ export default function Ask() {
           voice={voice}
           disabled={!online}
           onSend={() => void send(conversation.draft)}
-          onAttach={file => void conversation.attach(file)}
-          onAddToHome={() => setIntake(null)}
-          onScanLabels={() => setWalkIn(null)}
+          onAttach={home ? file => void conversation.attach(file) : undefined}
+          placeholder={home ? undefined : 'Ask about buying a home'}
+          onAddToHome={home ? () => setIntake(null) : undefined}
+          onScanLabels={home ? () => setWalkIn(null) : undefined}
           onConsidered={() => setConsidered(true)}
           labelsWaiting={labels.state.items.filter(i => i.stage !== 'added').length}
           uploading={conversation.uploading}
@@ -185,7 +192,7 @@ export default function Ask() {
           onDetach={id => void conversation.detach(id)}
           uploadError={conversation.uploadError}
           onCloseUploadError={conversation.closeUploadError}
-          homeName={homeLabel(home)}
+          homeName={place}
           uploadState={conversation.uploadState}
           uploadHeld={recovery.held.has('attachment:' + conversation.sessionId)}
           onCheckUpload={() => void conversation.checkUpload()}
@@ -194,7 +201,7 @@ export default function Ask() {
         </View>
         </View>
       </KeyboardAvoidingView>
-      <IntakeSheet
+      {home ? <><IntakeSheet
         open={intake !== undefined}
         propertyId={home.id}
         presetKind={intake ?? undefined}
@@ -207,11 +214,11 @@ export default function Ask() {
         onAsk={question => void send(question)}
         onEdit={recordId => void send({ message: 'Edit the details of this home record.', launchContext: { surface: 'MOBILE_ASK', operationId: 'HOME_RECORD_STATE_COMMAND', entityType: 'PROPERTY_RECORD', entityId: recordId } })}
       />
-      <WalkSheet open={walkIn !== undefined} propertyId={home.id} startIn={walkIn ?? null} walk={labels.walk} state={labels.state} onClose={() => setWalkIn(undefined)} onAsk={question => void send(question)} />
+      <WalkSheet open={walkIn !== undefined} propertyId={home.id} startIn={walkIn ?? null} walk={labels.walk} state={labels.state} onClose={() => setWalkIn(undefined)} onAsk={question => void send(question)} /></> : null}
       <ConsideredHomes key={accountId} open={considered} accountId={accountId} online={online} onClose={() => setConsidered(false)} onAsk={question => void send(question)} />
       <SessionDrawer
         visible={drawer}
-        propertyId={home.id}
+        propertyId={home?.id ?? null}
         activeSessionId={conversation.sessionId}
         onClose={() => setDrawer(false)}
         onOpen={id => void conversation.openSession(id)}

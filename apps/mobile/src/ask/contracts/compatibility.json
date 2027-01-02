@@ -65,6 +65,8 @@
     "toWeb_AskPendingWorkItem",
     "toNative_AskPendingWorkItem",
     "toNative_AskPresentationBlock",
+    "toWeb_AskRecentSessionPage",
+    "toWeb_AskRecentSessionSummary",
     "toWeb_AskRecordEditor",
     "toNative_AskRecordEditor",
     "toWeb_AskRecordEditorField",

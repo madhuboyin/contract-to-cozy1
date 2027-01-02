@@ -9,11 +9,16 @@ export type SendOutcome =
   | { kind: 'pending'; operationId: string }
   | { kind: 'rejected'; error: ApiError };
 
-export interface SendInput extends AskRequest { operationId: string; sessionId: string; propertyId: string }
+export interface SendInput extends AskRequest {
+  operationId: string; sessionId: string;
+  /** null: about no home, from someone looking to buy. */ propertyId: string | null;
+}
 
 /** The request body. Built only from the input, so every attempt at one intent sends identical bytes. */
 const bodyOf = (input: SendInput) => ({
   clientRequestId: input.operationId, sessionId: input.sessionId, message: input.message, propertyId: input.propertyId,
+  // The person chose "Looking to buy"; the server never guesses it from the words.
+  ...(input.propertyId ? {} : { lifecycleMode: 'PROSPECTIVE_BUYER' as const }),
   ...(input.launchContext ? { launchContext: input.launchContext } : {}),
   ...(input.suggestedActionSelection ? { suggestedActionSelection: input.suggestedActionSelection } : {}),
 });

@@ -24,6 +24,7 @@ afterEach(() => { jest.useRealTimers(); });
 
 test('choosing a match fills in the address, keeps a typed unit, and the review says where it came from', async () => {
   await render(<Homes />);
+  await press(/^I own a home/);
   await type('Unit (optional)', '4B');
   await type('Street address', '12');
   await wait();
@@ -53,6 +54,7 @@ test('choosing a match fills in the address, keeps a typed unit, and the review 
 test('a new search has its own token, and a unit that came with the last choice goes with it', async () => {
   mockDetails.mockResolvedValueOnce({ ...mapleAddress, unit: '9' });
   await render(<Homes />);
+  await press(/^I own a home/);
   await type('Street address', '12 Map');
   await wait();
   await press(/12 Maple Ave/);
@@ -67,6 +69,7 @@ test('a new search has its own token, and a unit that came with the last choice 
 test('without the service it is an ordinary field; a late answer to earlier typing is dropped', async () => {
   mockSuggest.mockRejectedValueOnce(new Error('503'));
   await render(<Homes />);
+  await press(/^I own a home/);
   await type('Street address', '9 Oak');
   await wait();
   expect(valueOf('Street address')).toBe('9 Oak');
@@ -83,6 +86,7 @@ test('without the service it is an ordinary field; a late answer to earlier typi
 test('a choice that can’t be filled in says so and leaves what was typed', async () => {
   mockDetails.mockRejectedValueOnce(new Error('404'));
   await render(<Homes />);
+  await press(/^I own a home/);
   await type('Street address', '12 Map');
   await wait();
   await press(/12 Maple Ave/);

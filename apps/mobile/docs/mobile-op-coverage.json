@@ -274,6 +274,7 @@
       "family": "COMMAND",
       "safetyClass": "MATERIAL_DECISION",
       "allowedBlockTypes": [
+        "GROUPED_LIST",
         "LIMITATION",
         "SUMMARY",
         "WORKFLOW_PROGRESS"
@@ -365,6 +366,7 @@
       "safetyClass": "MATERIAL_DECISION",
       "allowedBlockTypes": [
         "BOUNDARY",
+        "GROUPED_LIST",
         "LIMITATION",
         "SUMMARY",
         "WORKFLOW_PROGRESS"
@@ -493,6 +495,7 @@
       "family": "COMMAND",
       "safetyClass": "STANDARD",
       "allowedBlockTypes": [
+        "GROUPED_LIST",
         "LIMITATION",
         "SUMMARY",
         "WORKFLOW_PROGRESS"

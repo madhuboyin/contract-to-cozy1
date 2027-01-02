@@ -2421,7 +2421,7 @@ type Shape288 = {
 type Shape289 = {
   "sessionId": string;
   "title": string;
-  "property": Shape62;
+  "property": null | Shape62;
   "latestStatus": "RECEIVED" | "ROUTING" | "NEEDS_PROPERTY" | "NEEDS_ENTITY" | "NEEDS_CLARIFICATION" | "NEEDS_CONTEXT" | "READY_WITH_LIMITATIONS" | "NEEDS_CONFIRMATION" | "RUNNING" | "OUTCOME_UNKNOWN" | "ANSWERED" | "COMPLETED" | "NOT_APPLICABLE" | "UNAVAILABLE" | "OUT_OF_SCOPE" | "BLOCKED" | "FAILED_RETRYABLE" | "FAILED_TERMINAL" | "CANCELLED" | "EXPIRED";
   "latestExecutionId": string;
   "executionCount": number;
@@ -2455,7 +2455,7 @@ type Shape295 = {
 };
 type Shape296 = {
   "query": string;
-  "scope": "ALL_HOMES";
+  "scope": "ALL_HOMES" | "NO_HOME";
   "cursor"?: undefined | string;
 };
 type Shape297 = {

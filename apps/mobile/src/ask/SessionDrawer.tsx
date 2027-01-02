@@ -17,7 +17,8 @@ import { ExploreScreen, type ExplorePage } from './Explore';
 
 interface Props {
   visible: boolean;
-  propertyId: string;
+  /** null: conversations about no home. */
+  propertyId: string | null;
   activeSessionId: string;
   onClose(): void;
   onOpen(sessionId: string): void;
@@ -168,7 +169,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
           refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.brand} colors={[theme.brand]} onRefresh={() => { setPulled(true); void load().finally(() => setPulled(false)); }} />}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 28 }]}
-          ListHeaderComponent={query || archived ? undefined : (
+          ListHeaderComponent={query || archived || !propertyId ? undefined : (
             <View style={styles.explore}><Group><Row icon="explore" label="Explore" detail="Topics and ideas for this home" onPress={() => setExplore({ at: 'all' })} /></Group></View>
           )}
           onEndReached={() => { if (cursor) void load(cursor); }}
@@ -221,8 +222,8 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
             </View>
           )}
         />
-        <ExploreScreen start={explore} propertyId={propertyId} onClose={() => setExplore(null)} onGone={askChosen}
-          onAsk={request => { chosen.current = request; setTimeout(askChosen, Platform.OS === 'ios' ? 800 : 0); }} />
+        {propertyId ? <ExploreScreen start={explore} propertyId={propertyId} onClose={() => setExplore(null)} onGone={askChosen}
+          onAsk={request => { chosen.current = request; setTimeout(askChosen, Platform.OS === 'ios' ? 800 : 0); }} /> : null}
         <Sheet sheet={menu} label="Conversation options">
           {menuFor ? (
             <>

@@ -6,6 +6,7 @@ import { socialTurnResult } from '../support/socialTurn';
 import { fairHousingResult } from '../support/fairHousing';
 import { loadFairHousingHistory } from '../support/fairHousingHistory';
 import { buyerGuidanceResult } from '../support/buyerGuidance';
+import { underContractOperation } from '../support/underContractQuestion';
 import { attachedDocumentResult } from '../attachments/attachedDocument';
 import { MIN_DOCUMENT_PREFILTER, classifyAttachedDocumentRequest } from '../support/attachedDocumentRequest';
 import { classifyLatency } from '../support/latencyClass';
@@ -226,6 +227,9 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
   const eligibleOperationIds = [...operationAvailability].filter(([, reason]) => reason === null).map(([operationId]) => operationId);
   // A buyer-only operation on an owned home (and the like) is not offered, but a rule that names it is answered with the stage notice (owner ruling 2026-12-13).
   const stageInapplicableOperationIds = [...operationAvailability].filter(([, reason]) => reason === 'AUDIENCE').map(([operationId]) => operationId);
+  // Read only for the few questions that mean something else on a home being bought.
+  const underContract = Boolean(executionPropertyId && underContractOperation(input.message)
+    && (await prisma.propertyOnboarding.findUnique({ where: { propertyId: executionPropertyId }, select: { ownershipState: true } }))?.ownershipState === 'UNDER_CONTRACT');
   await enterAskPropertyTimezoneContext(executionPropertyId);
   // FR-NRM-1 / FR-PRV-1: the authorised property's own names (insurers, contractors, lenders, household members) are protected from spelling correction and from the model payload. Loaded only AFTER the property is authorised.
   const knownNames = executionPropertyId && initialPropertyAccess ? await loadKnownNames(executionPropertyId) : [];
@@ -389,7 +393,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
     const decomposition = decomposeForComposition(input.message, { eligibleOperationIds: new Set(eligibleOperationIds), knownNames });
     segmentationCertified = decomposition.kind === 'SINGLE' && decomposition.reason === 'SAME_OPERATION';
     // Same authored-path inputs as the real routing call below, so a buyer-mode or attached-file question that gets an authored answer there is never sent to the planner here (BICC-1B.1).
-    const plannerRoutingDecision = resolveAskRoutingCascade(input.message, { knownNames, fairHousingHistory, buyerMode: session.lifecycleMode === 'PROSPECTIVE_BUYER', candidateContext, attachmentContext });
+    const plannerRoutingDecision = resolveAskRoutingCascade(input.message, { knownNames, fairHousingHistory, underContract, buyerMode: session.lifecycleMode === 'PROSPECTIVE_BUYER', candidateContext, attachmentContext });
     const plannerMayRun = plannerMayRunFor(plannerRoutingDecision);
     const modelPlan = !plannerMayRun || decomposition.kind === 'COMPOSE' || decomposition.kind === 'SINGLE' && decomposition.reason === 'FULL_MESSAGE_GATE'
       ? null
@@ -579,6 +583,7 @@ export async function createAskExecution(userId: string, requestInput: CreateAsk
       knownNames,
       fairHousingHistory,
       buyerMode: session.lifecycleMode === 'PROSPECTIVE_BUYER',
+      underContract,
       candidateContext,
       attachmentContext,
     });

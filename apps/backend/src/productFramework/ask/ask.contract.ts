@@ -1835,7 +1835,8 @@ export const AskPendingWorkItemSchema = z.object({
 export const AskRecentSessionSummarySchema = z.object({
   sessionId: z.string(),
   title: z.string().trim().min(1).max(120),
-  property: z.object({ id: z.string(), label: z.string() }),
+  /** null only in the list of conversations about no home. */
+  property: z.object({ id: z.string(), label: z.string() }).nullable(),
   latestStatus: AskExecutionStatusSchema,
   latestExecutionId: z.string(),
   executionCount: z.number().int().positive(),
@@ -1876,7 +1877,7 @@ const AskSessionSearchBaseSchema = z.object({
 });
 export const AskSessionSearchRequestSchema = z.union([
   AskSessionSearchBaseSchema.extend({ propertyId: z.string().trim().min(1).max(160) }).strict(),
-  AskSessionSearchBaseSchema.extend({ scope: z.literal('ALL_HOMES') }).strict(),
+  AskSessionSearchBaseSchema.extend({ scope: z.enum(['ALL_HOMES', 'NO_HOME']) }).strict(),
 ]);
 
 export type AskExecutionStatus = z.infer<typeof AskExecutionStatusSchema>;
