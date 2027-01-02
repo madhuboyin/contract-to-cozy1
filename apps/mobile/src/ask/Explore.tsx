@@ -57,7 +57,7 @@ export function ExploreScreen({ start, propertyId, onAsk, onClose, onGone }: { s
   const opening = useRef(0);
   if (start && start !== last.current) { last.current = start; opening.current += 1; }
   return (
-    <Modal visible={!!start} animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => back.current()} onDismiss={onGone}>
+    <Modal visible={!!start} animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent onRequestClose={() => back.current()} onDismiss={onGone}>
       <Pages key={opening.current} first={last.current} propertyId={propertyId} onAsk={onAsk} onClose={onClose} back={back} />
     </Modal>
   );

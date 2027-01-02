@@ -19,7 +19,7 @@ export function FilePreview({ file, onClose, onOutside }: { file: Preview; onClo
   const [loading, setLoading] = useState(true);
   const ios = Platform.OS === 'ios';
   return (
-    <Modal visible animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: theme.background }]} onAccessibilityEscape={onClose}>
         <View style={[styles.header, { borderColor: theme.border }]}>
           <RoundButton icon="close" label="Done" onPress={onClose} />

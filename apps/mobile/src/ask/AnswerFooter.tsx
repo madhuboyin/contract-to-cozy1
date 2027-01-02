@@ -46,9 +46,26 @@ export function ShareAnswer({ text }: { text: string }) {
   );
 }
 
-/** What to ask next, as cards to swipe through. */
+/** What to ask next, as cards to swipe through (or a full-width row when there is only one). */
 export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[]; disabled: boolean; onAsk: BlockProps['onAsk'] }) {
   const theme = useTheme();
+  if (followUps.length === 1) {
+    const followUp = followUps[0];
+    const label = followUp.label.replace(/\b([a-z]+)\s+\1\b/gi, '$1');
+    const icon = iconFor(label);
+    const tint = iconTint(theme, icon);
+    return (
+      <View style={styles.next}>
+        <Text accessibilityRole="header" style={[styles.label, { color: theme.muted }]}>Ask next</Text>
+        <Tap accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
+          style={({ pressed }) => [styles.singleCard, { backgroundColor: tint.bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
+          <Icon name={icon} size={22} color={tint.fg} />
+          <Text style={[styles.cardText, styles.singleText, { color: tint.fg }]}>{label}</Text>
+          <Icon name="next" size={18} color={tint.fg} />
+        </Tap>
+      </View>
+    );
+  }
   return (
     <View style={styles.next}>
       <Text accessibilityRole="header" style={[styles.label, { color: theme.muted }]}>Ask next</Text>
@@ -82,5 +99,7 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   cards: { gap: 10, paddingHorizontal: 16 },
   card: { width: 172, minHeight: 104, borderRadius: 26, padding: 15, gap: 12, justifyContent: 'space-between' },
+  singleCard: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
+  singleText: { flex: 1 },
   cardText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
 });

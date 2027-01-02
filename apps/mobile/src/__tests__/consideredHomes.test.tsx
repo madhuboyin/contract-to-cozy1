@@ -267,7 +267,8 @@ test('a scenario is saved against the home and shows the server’s figures', as
   const asEntered = { cashToCloseCents: 9_200_000, monthlyCents: 314_000, missing: [] };
   mockScenarios.mockResolvedValue({ scenarios: [], asEntered });
   await openMaple();
-  await screen.findByText('$92,000 to close · $3,140 a month');
+  await screen.findByText('$3,140/mo');
+  await screen.findByText('$92,000');
   await press(/^Cost scenarios/);
   await fireEvent.press(await screen.findByRole('button', { name: 'Try different numbers' }));
   await type('Offer ($)', '410000');

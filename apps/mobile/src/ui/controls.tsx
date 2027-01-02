@@ -25,7 +25,7 @@ export function Screen({ children, scroll = true, onBack, title, scene }: { chil
   ) : <View style={[styles.fill, styles.content]}>{children}</View>;
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={[...(scene ? [] : ['top'] as const), ...(scroll ? [] : ['bottom'] as const), 'left', 'right']}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         {onBack ? (
           <View style={styles.bar}>
             <RoundButton icon="back" label="Back" onPress={onBack} />

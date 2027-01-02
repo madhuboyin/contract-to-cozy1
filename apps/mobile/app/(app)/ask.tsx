@@ -109,7 +109,7 @@ export default function Ask() {
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.background }]}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         {/* The bars float over the conversation, inside the part of the screen the keyboard leaves. */}
         <View style={[styles.fill, styles.clip]}>
         <View style={styles.fill}>

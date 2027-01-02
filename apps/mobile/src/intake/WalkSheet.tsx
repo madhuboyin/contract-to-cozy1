@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn } from '../ask/Interactions';
 import { nativeMedia } from '../media/nativeMedia';
@@ -225,8 +225,9 @@ export function WalkSheet({ open, propertyId, startIn, walk, state, onClose, onA
   const leave = (then?: () => void) => { walk?.tidy(); void walk?.reopen(); onClose(); then?.(); };
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => leave()}>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent onRequestClose={() => leave()}>
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+        <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, styles.fill, { color: theme.text }]}>Scan appliance labels</Text>
           <RoundButton icon="close" label="Close" onPress={() => leave()} />
@@ -264,6 +265,7 @@ export function WalkSheet({ open, propertyId, startIn, walk, state, onClose, onA
             <Btn theme={theme} wide kind="primary" label={adding ? 'Adding…' : `Add ${ready} ${ready === 1 ? 'item' : 'items'} to my inventory`} disabled={adding || !online} onPress={() => void walk?.addAll()} />
           </View>
         ) : null}
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );

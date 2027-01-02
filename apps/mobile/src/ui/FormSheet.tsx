@@ -26,7 +26,7 @@ export function FormSheet({ visible, title, step, cancelLabel = 'Cancel', onCanc
   const [own, setOwn] = useState(height);
   useEffect(() => { if (!visible) setOwn(height); }, [visible, height]);
   return (
-    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={onAside}>
+    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent onRequestClose={onAside}>
       <View style={[styles.fill, { backgroundColor: theme.background }]} onLayout={e => setOwn(e.nativeEvent.layout.height)} onAccessibilityEscape={onAside}>
         <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
           <KeyboardAvoidingView style={styles.fill} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? Math.max(0, height - own) : 0}>

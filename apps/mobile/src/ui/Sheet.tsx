@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useInsets } from './insets';
 import { useReducedMotion } from './motion';
 import { useTheme } from './theme';
@@ -75,7 +75,7 @@ export function Sheet({ sheet, label, page, top, children }: {
   const close = () => sheet.close();
   return (
     <Modal visible={shown} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close} onDismiss={gone}>
-      <View style={styles.fill} pointerEvents={visible ? 'auto' : 'none'} accessibilityViewIsModal onAccessibilityEscape={close}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'android' ? 'padding' : undefined} pointerEvents={visible ? 'auto' : 'none'} accessibilityViewIsModal onAccessibilityEscape={close}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.shade, opacity: offset.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
           <Pressable accessible={false} importantForAccessibility="no" style={styles.fill} onPress={close} />
         </Animated.View>
@@ -91,7 +91,7 @@ export function Sheet({ sheet, label, page, top, children }: {
           {top ? <View style={styles.top}>{top}</View> : null}
           <ScrollView key={page} bounces={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

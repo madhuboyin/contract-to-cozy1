@@ -1,6 +1,6 @@
 import { formatDay } from '../documents/documents';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { IntakeConfig } from '../api/endpoints';
 import type { AskIntakeCandidate, AskIntakeView } from '../ask/contracts';
@@ -739,8 +739,9 @@ export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAs
   );
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+        <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <View style={styles.header}>
           <View style={styles.fill}>
             <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{labelScan ? 'Scan an appliance label' : inspection ? 'Add an inspection report' : 'Add a file to your home'}</Text>
@@ -767,6 +768,7 @@ export function IntakeSheet({ open, propertyId, presetKind: asked, onClose, onAs
             {view && view.state !== 'DISCARDED' && view.state !== 'UPLOADED' ? <Provenance theme={theme} view={view} onOriginal={() => askAbout(ORIGINAL_QUESTION)} /> : null}
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );

@@ -90,7 +90,7 @@ describe('looking to buy', () => {
     const props = { firstName: 'Sam', accountId: 'u', insets: { top: 0, bottom: 0 }, onHome: jest.fn(), onPrompt, onConsidered };
     await render(client(<BuyerPorch {...props} />));
     await screen.findByText('Elm St');
-    await press('See and compare them');
+    await press('Open home or add another');
     expect(onConsidered).toHaveBeenCalled();
     await press('What can I afford?');
     expect(onPrompt).toHaveBeenCalledWith({ message: 'What can I afford?' });

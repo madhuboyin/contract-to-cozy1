@@ -61,15 +61,19 @@ export function BuyerPorch({ firstName, accountId, insets, onHome, onPrompt, onC
             </View>
             {list.isPending ? <Skeleton label="Loading your homes"><Bone width="70%" /><Bone width="50%" /></Skeleton> : null}
             {failed ? <Text style={[styles.body, { color: theme.text }]}>We couldn’t load them. Pull down to try again.</Text> : null}
-            {homes.slice(0, SHOWN).map(home => (
-              <View key={home.id} accessible>
-                <Text style={[styles.name, { color: theme.text }]}>{home.label}</Text>
-                <Text style={[styles.small, { color: theme.muted }]}>{homeLine(home)}</Text>
-              </View>
+            {homes.slice(0, SHOWN).map((home, idx) => (
+              <Pressable key={home.id} accessibilityRole="button" accessibilityLabel={`${home.label}. ${homeLine(home)}`} accessibilityHint="Opens your considered homes" onPress={onConsidered}
+                style={({ pressed }) => [styles.homeRow, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, { opacity: pressed ? 0.7 : 1 }]}>
+                <View style={styles.grow}>
+                  <Text style={[styles.name, { color: theme.text }]}>{home.label}</Text>
+                  <Text style={[styles.small, { color: theme.muted }]}>{homeLine(home)}</Text>
+                </View>
+                <Icon name="next" size={18} color={theme.muted} />
+              </Pressable>
             ))}
             {homes.length > SHOWN ? <Text style={[styles.small, { color: theme.muted }]}>And {homes.length - SHOWN} more</Text> : null}
-            <Tap accessibilityRole="button" accessibilityLabel={homes.length ? 'See and compare them' : 'Add a home to compare'} onPress={onConsidered} style={({ pressed }) => [styles.button, { backgroundColor: theme.brand, opacity: pressed ? 0.8 : 1 }]}>
-              <Text style={[styles.buttonText, { color: theme.brandText }]}>{homes.length ? 'See and compare them' : 'Add a home to compare'}</Text>
+            <Tap accessibilityRole="button" accessibilityLabel={homes.length > 1 ? 'See and compare them' : homes.length === 1 ? 'Open home or add another' : 'Add a home to compare'} onPress={onConsidered} style={({ pressed }) => [styles.button, { backgroundColor: theme.brand, opacity: pressed ? 0.8 : 1 }]}>
+              <Text style={[styles.buttonText, { color: theme.brandText }]}>{homes.length > 1 ? 'See and compare them' : homes.length === 1 ? 'Open home or add another' : 'Add a home to compare'}</Text>
             </Tap>
           </View>
           <Text accessibilityRole="header" style={[styles.heading, styles.section, { color: theme.text }]}>What to know first</Text>
@@ -107,6 +111,7 @@ const styles = StyleSheet.create({
   heading: { ...HEADING, fontSize: 20, lineHeight: 27 },
   section: { paddingHorizontal: 6, paddingTop: 6 },
   body: { fontSize: 16, lineHeight: 22 },
+  homeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   name: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 20 },
   button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },

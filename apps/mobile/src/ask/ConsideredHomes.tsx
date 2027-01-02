@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AddressField } from '../home/AddressField';
 import { STATES } from '../home/states';
 import { api } from '../services';
@@ -150,11 +150,27 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
     if (field.key === 'mortgageTermMonths') return <LoanTerm key={`${field.key}:${editing?.id ?? 'new'}`} first={first} theme={theme} view={fieldRef(field.key)} value={value} disabled={busy || !!unsure} changed={!!editing && value !== original[field.key]}
       problem={attempted ? read.problems[field.key] : null} onChange={term => setValues(v => ({ ...v, mortgageTermMonths: term }))} />;
     return (
-      <TypingContext.Provider key={field.key} value={inputRef(field.key)}><TextRow first={first} theme={theme} view={fieldRef(field.key)} short={field.label.length <= NAME_FITS} label={field.label} value={value} disabled={busy || !!unsure}
-        name={<RowName theme={theme} label={field.label} changed={!!editing && value.trim() !== original[field.key]} />}
-        note={field.note} problem={attempted ? read.problems[field.key] : null} multiline={field.key === 'notes'} maxLength={field.key === 'notes' ? 2000 : field.key === 'label' ? 120 : 300}
-        amount={field.kind === 'dollars'} keyboard={field.key === 'listingUrl' ? 'url' : field.key === 'postalCode' ? 'numbers-and-punctuation' : field.kind === 'text' ? 'default' : field.kind === 'whole' ? 'number-pad' : 'decimal-pad'} placeholder="Optional"
-        onChange={text => setValues(v => ({ ...v, [field.key]: text }))} /></TypingContext.Provider>
+      <TypingContext.Provider key={field.key} value={inputRef(field.key)}>
+        <TextRow first={first} theme={theme} view={fieldRef(field.key)} short={field.label.length <= NAME_FITS} label={field.label} value={value} disabled={busy || !!unsure}
+          name={<RowName theme={theme} label={field.label} changed={!!editing && value.trim() !== original[field.key]} />}
+          note={field.note} problem={attempted ? read.problems[field.key] : null} multiline={field.key === 'notes'} maxLength={field.key === 'notes' ? 2000 : field.key === 'label' ? 120 : field.key === 'postalCode' ? 5 : 300}
+          amount={field.kind === 'dollars'} keyboard={field.key === 'listingUrl' ? 'url' : field.key === 'postalCode' ? 'number-pad' : field.kind === 'text' ? 'default' : field.kind === 'whole' ? 'number-pad' : 'decimal-pad'} placeholder={field.placeholder ?? 'Optional'}
+          onChange={text => setValues(v => ({ ...v, [field.key]: text }))} />
+        {field.presets?.length ? (
+          <View style={styles.presets}>
+            {field.presets.map(preset => {
+              const active = value.trim() === preset;
+              return (
+                <Pressable key={preset} accessibilityRole="button" accessibilityLabel={`Set ${field.label} to ${preset}%`} accessibilityState={{ selected: active, disabled: busy || !!unsure }}
+                  disabled={busy || !!unsure} onPress={() => { haptics.choose(); setValues(v => ({ ...v, [field.key]: preset })); }}
+                  style={[styles.presetChip, { backgroundColor: active ? theme.brand : theme.subtle }]}>
+                  <Text style={[styles.presetText, { color: active ? theme.brandText : theme.text }]}>{preset}%</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </TypingContext.Provider>
     );
   };
   const lay = (fields: HomeField[]) => <FormCard theme={theme}>{fields.map((f, i) => draw(f, i === 0))}</FormCard>;
@@ -210,18 +226,51 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
   }
   if (home && at === 'HOME') {
     const number = cost.data?.scenarios.length ?? 0;
+    const est = cost.data?.asEntered;
+    const specs = [
+      typeof home.listPriceCents === 'number' ? dollars(home.listPriceCents) : null,
+      typeof home.bedrooms === 'number' ? `${home.bedrooms} bed` : null,
+      typeof home.bathrooms === 'number' ? `${home.bathrooms} bath` : null,
+      typeof home.livingAreaSqFt === 'number' ? `${home.livingAreaSqFt.toLocaleString('en-US')} sq ft` : null,
+    ].filter((s): s is string => !!s);
+    const place = [home.addressLine, home.city, home.state].map(p => p?.trim()).filter(Boolean).join(', ');
     return (
       <FormSheet visible={open} title={home.label} cancelLabel="Back" onCancel={() => { if (!busy) turn(null); }} onAside={onClose}
         footer={<>{problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}<Btn theme={theme} wide kind="primary" label="I’m under contract" disabled={busy || !online} onPress={() => turn('MOVE')} /></>}>
         {done ? <Text accessibilityLiveRegion="polite" style={[styles.note, styles.bold, { color: theme.positive }]}>{done}</Text> : null}
         <View style={[styles.empty, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.body, { color: theme.text }]}>{homeLine(home)}</Text>
-          {cost.data?.asEntered ? <Text style={[styles.body, { color: theme.text }]}>{costLine(cost.data.asEntered)}</Text> : null}
+          {place && place !== home.label ? <Text style={[styles.note, { color: theme.muted }]}>{place}</Text> : null}
+          {specs.length ? (
+            <View style={styles.specRow}>
+              {specs.map(spec => (
+                <View key={spec} style={[styles.specChip, { backgroundColor: theme.subtle }]}>
+                  <Text style={[styles.specText, { color: theme.text }]}>{spec}</Text>
+                </View>
+              ))}
+            </View>
+          ) : <Text style={[styles.body, { color: theme.text }]}>{homeLine(home)}</Text>}
+          {est && (est.monthlyCents !== null || est.cashToCloseCents !== null) ? (
+            <View style={[styles.kpiRow, { borderColor: theme.border }]}>
+              {est.monthlyCents !== null ? (
+                <View style={styles.kpiCell}>
+                  <Text style={[styles.kpiLabel, { color: theme.muted }]}>Est. monthly</Text>
+                  <Text style={[styles.kpiValue, { color: theme.text }]}>{dollars(est.monthlyCents)}/mo</Text>
+                </View>
+              ) : null}
+              {est.cashToCloseCents !== null ? (
+                <View style={styles.kpiCell}>
+                  <Text style={[styles.kpiLabel, { color: theme.muted }]}>Cash to close</Text>
+                  <Text style={[styles.kpiValue, { color: theme.text }]}>{dollars(est.cashToCloseCents)}</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : est ? <Text style={[styles.note, { color: theme.muted }]}>{costLine(est)}</Text> : null}
           {home.notes ? <Text style={muted}>{home.notes}</Text> : null}
         </View>
         <Group>
           <Row icon="edit" label="Edit details" onPress={() => start(home)} />
           <Row icon="compare" label="Cost scenarios" detail={number ? `${number} saved` : 'Try a different offer, down payment or rate'} onPress={() => turn('SCENARIOS')} />
+          <Row icon="chat" label="Ask Cozy about this home" detail="See full cost breakdown and trade-offs" onPress={() => ask(SHOW)} />
         </Group>
         <Group><Row icon="trash" danger label="Remove from my list" onPress={() => remove(home, false)} /></Group>
       </FormSheet>
@@ -260,4 +309,14 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 23 },
   note: { fontSize: 14, lineHeight: 20 },
   bold: { fontWeight: '700' },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, paddingBottom: 12 },
+  presetChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  presetText: { fontSize: 13, fontWeight: '600' },
+  specRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  specChip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  specText: { fontSize: 13, fontWeight: '600' },
+  kpiRow: { flexDirection: 'row', gap: 16, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  kpiCell: { flex: 1, gap: 2 },
+  kpiLabel: { fontSize: 13, lineHeight: 18 },
+  kpiValue: { ...HEADING, fontSize: 20, lineHeight: 26 },
 });

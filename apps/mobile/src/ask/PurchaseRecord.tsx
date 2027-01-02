@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { HouseholdPerson, InspectionFindingRecord, PurchaseTask } from '../api/endpoints';
 import { ApiError } from '../api/errors';
 import { api } from '../services';
@@ -98,8 +98,28 @@ export function PurchaseTaskDetail({ state, home, item, disabled, ask }: {
   const current = task.dueAt?.slice(0, 10) ?? '';
   const chosen = due ?? current;
   const assigned = nameOf(task.assignedTo) || (task.assignedToUserId ? 'Someone in your household' : 'No one yet');
+  const addDays = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const quickDates = [
+    { label: 'Tomorrow', value: addDays(1) },
+    { label: 'In 3 days', value: addDays(3) },
+    { label: 'Next week', value: addDays(7) },
+  ];
   return (
     <View style={styles.stack}>
+      <View style={styles.pillRow}>
+        <View style={[styles.pill, { backgroundColor: task.status === 'BLOCKED' ? theme.caution + '20' : theme.subtle }]}>
+          <Text style={[styles.pillText, { color: task.status === 'BLOCKED' ? theme.caution : theme.text }]}>{said(task.status)}</Text>
+        </View>
+        {task.blocking ? (
+          <View style={[styles.pill, { backgroundColor: theme.caution + '20' }]}>
+            <Text style={[styles.pillText, { color: theme.caution }]}>Blocks closing</Text>
+          </View>
+        ) : null}
+      </View>
       {task.description ? <Text style={[styles.body, { color: theme.text }]}>{task.description}</Text> : null}
       {task.statusReason ? <Text style={[styles.body, { color: task.status === 'BLOCKED' ? theme.caution : theme.text }]}>{task.statusReason}</Text> : null}
       <Facts facts={[
@@ -120,6 +140,17 @@ export function PurchaseTaskDetail({ state, home, item, disabled, ask }: {
           </View>
           {open === 'date' ? (
             <View style={styles.stack}>
+              <View style={styles.pillRow}>
+                {quickDates.map(q => {
+                  const selected = chosen === q.value;
+                  return (
+                    <Pressable key={q.label} accessibilityRole="button" accessibilityLabel={`Set due date to ${q.label}`} accessibilityState={{ selected, disabled: !!disabled }} disabled={disabled}
+                      onPress={() => setDue(q.value)} style={[styles.quickChip, { backgroundColor: selected ? theme.brand : theme.subtle }]}>
+                      <Text style={[styles.pillText, { color: selected ? theme.brandText : theme.text }]}>{q.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <DateField label="New due date" value={chosen} onChange={setDue} disabled={disabled} />
               <Btn theme={theme} wide kind="primary" label="Review new date" disabled={disabled || !chosen || chosen === current} onPress={() => ask(`Reschedule this Buyer Plan task to ${chosen}`, update.operationId)} />
             </View>
@@ -193,4 +224,8 @@ const styles = StyleSheet.create({
   strong: { fontWeight: '600' },
   body: { fontSize: 16, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 20 },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  quickChip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
+  pillText: { fontSize: 13, fontWeight: '600' },
 });

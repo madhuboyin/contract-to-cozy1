@@ -30,7 +30,7 @@ export type HomeGroup = 'HOME' | 'LISTING' | 'COSTS' | 'FINANCING' | 'NOTES';
 
 export interface HomeField {
   key: HomeKey; label: string; kind: 'text' | 'dollars' | 'percent' | 'whole' | 'decimal' | 'years'; group: HomeGroup;
-  note?: string; min?: number; max?: number;
+  note?: string; placeholder?: string; presets?: readonly string[]; min?: number; max?: number;
   /** Asked for straight away; the others wait until they are wanted or filled in. */
   first?: boolean;
 }
@@ -40,26 +40,26 @@ const MOST_DOLLARS = 20_000_000;
 
 export const HOME_FIELDS: readonly HomeField[] = [
   { key: 'addressLine', label: 'Street address', kind: 'text', group: 'HOME', first: true },
-  { key: 'city', label: 'City', kind: 'text', group: 'HOME' },
+  { key: 'label', label: 'Name', kind: 'text', group: 'HOME', first: true, placeholder: 'e.g. Oak Street Craftsman', note: 'What you call it. Left blank, it is the address.' },
+  { key: 'listPriceCents', label: 'Price ($)', kind: 'dollars', group: 'HOME', first: true, placeholder: '425,000' },
+  { key: 'bedrooms', label: 'Bedrooms', kind: 'whole', group: 'HOME', max: 50, first: true, placeholder: '3' },
+  { key: 'bathrooms', label: 'Bathrooms', kind: 'decimal', group: 'HOME', max: 50, first: true, placeholder: '2.5' },
+  { key: 'city', label: 'City', kind: 'text', group: 'HOME', placeholder: 'Durham' },
   { key: 'state', label: 'State', kind: 'text', group: 'HOME' },
-  { key: 'postalCode', label: 'ZIP code', kind: 'text', group: 'HOME' },
-  { key: 'label', label: 'Name', kind: 'text', group: 'HOME', first: true, note: 'What you call it. Left blank, it is the address.' },
-  { key: 'listPriceCents', label: 'Price ($)', kind: 'dollars', group: 'HOME', first: true },
-  { key: 'bedrooms', label: 'Bedrooms', kind: 'whole', group: 'HOME', max: 50, first: true },
-  { key: 'bathrooms', label: 'Bathrooms', kind: 'decimal', group: 'HOME', max: 50, first: true },
-  { key: 'annualPropertyTaxCents', label: 'Property tax a year ($)', kind: 'dollars', group: 'COSTS' },
-  { key: 'annualInsuranceCents', label: 'Insurance a year ($)', kind: 'dollars', group: 'COSTS' },
-  { key: 'hoaMonthlyCents', label: 'HOA a month ($)', kind: 'dollars', group: 'COSTS', note: 'Enter 0 if there is none.' },
-  { key: 'monthlyUtilitiesCents', label: 'Utilities a month ($)', kind: 'dollars', group: 'COSTS' },
-  { key: 'oneTimeWorkEstimateCents', label: 'One-time work ($)', kind: 'dollars', group: 'COSTS', note: 'Repairs or updates you expect to pay for.' },
-  { key: 'downPaymentPercent', label: 'Down payment (%)', kind: 'percent', group: 'FINANCING', max: 100 },
-  { key: 'mortgageRatePercent', label: 'Mortgage rate (%)', kind: 'percent', group: 'FINANCING', max: 30 },
+  { key: 'postalCode', label: 'ZIP code', kind: 'text', group: 'HOME', placeholder: '27701' },
+  { key: 'annualPropertyTaxCents', label: 'Property tax a year ($)', kind: 'dollars', group: 'COSTS', placeholder: '5,400' },
+  { key: 'annualInsuranceCents', label: 'Insurance a year ($)', kind: 'dollars', group: 'COSTS', placeholder: '1,800' },
+  { key: 'hoaMonthlyCents', label: 'HOA a month ($)', kind: 'dollars', group: 'COSTS', placeholder: '0', note: 'Enter 0 if there is none.' },
+  { key: 'monthlyUtilitiesCents', label: 'Utilities a month ($)', kind: 'dollars', group: 'COSTS', placeholder: '250' },
+  { key: 'oneTimeWorkEstimateCents', label: 'One-time work ($)', kind: 'dollars', group: 'COSTS', placeholder: '5,000', note: 'Repairs or updates you expect to pay for.' },
+  { key: 'downPaymentPercent', label: 'Down payment (%)', kind: 'percent', group: 'FINANCING', max: 100, placeholder: '20', presets: ['5', '10', '15', '20'] },
+  { key: 'mortgageRatePercent', label: 'Mortgage rate (%)', kind: 'percent', group: 'FINANCING', max: 30, placeholder: '6.5' },
   { key: 'mortgageTermMonths', label: 'Loan term', kind: 'years', group: 'FINANCING', min: 1, max: 50 },
-  { key: 'closingCostPercent', label: 'Closing costs (%)', kind: 'percent', group: 'FINANCING', max: 30, note: 'As a share of the price.' },
-  { key: 'livingAreaSqFt', label: 'Size (sq ft)', kind: 'whole', group: 'LISTING', min: 1, max: 200_000 },
-  { key: 'yearBuilt', label: 'Year built', kind: 'whole', group: 'LISTING', min: 1600, max: 2200 },
-  { key: 'listingUrl', label: 'Listing link', kind: 'text', group: 'LISTING', note: 'The web address of the listing.' },
-  { key: 'notes', label: 'Notes', kind: 'text', group: 'NOTES' },
+  { key: 'closingCostPercent', label: 'Closing costs (%)', kind: 'percent', group: 'FINANCING', max: 30, placeholder: '3', presets: ['2', '3', '4'], note: 'As a share of the price.' },
+  { key: 'livingAreaSqFt', label: 'Size (sq ft)', kind: 'whole', group: 'LISTING', min: 1, max: 200_000, placeholder: '1,850' },
+  { key: 'yearBuilt', label: 'Year built', kind: 'whole', group: 'LISTING', min: 1600, max: 2200, placeholder: '1998' },
+  { key: 'listingUrl', label: 'Listing link', kind: 'text', group: 'LISTING', placeholder: 'https://...', note: 'The web address of the listing.' },
+  { key: 'notes', label: 'Notes', kind: 'text', group: 'NOTES', placeholder: 'Pros, cons, or questions for your agent' },
 ];
 export const HOME_GROUPS: ReadonlyArray<{ id: HomeGroup; title: string }> = [
   { id: 'HOME', title: 'The home' }, { id: 'COSTS', title: 'Costs you know or expect' }, { id: 'FINANCING', title: 'Your loan for this home' },
@@ -173,6 +173,16 @@ export function costSoFar(home: HomeBody | Partial<ConsideredHome>): HomeCost {
     monthly = Math.round(payment * 100) + Math.round(tax / 12) + Math.round(insurance / 12) + Math.round(hoa ?? 0) + Math.round(utilities ?? 0);
   }
   return { cashToCloseCents: cash, monthlyCents: monthly, missing: [...missing] };
+}
+
+/** Live cost preview for a scenario overlaid on top of the saved home's numbers. */
+export function scenarioCost(home: ConsideredHome, inputs: Record<string, unknown>): HomeCost {
+  return costSoFar({
+    ...home,
+    ...(typeof inputs.offerPriceUsd === 'number' ? { listPriceCents: Math.round(inputs.offerPriceUsd * 100) } : {}),
+    ...(typeof inputs.downPaymentPercent === 'number' ? { downPaymentPercent: inputs.downPaymentPercent } : {}),
+    ...(typeof inputs.interestRatePercent === 'number' ? { mortgageRatePercent: inputs.interestRatePercent } : {}),
+  });
 }
 
 export const dollars = (cents: number) => '$' + Math.round(cents / 100).toLocaleString('en-US');

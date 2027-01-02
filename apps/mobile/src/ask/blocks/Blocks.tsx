@@ -248,7 +248,11 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       .replace(/\b(\d+(?:\.\d+)?)pp\b/g, '$1 percentage points');
   };
   const isRefiCopy = /^refinance-|^rate-history|^mortgage-rate|^document-lookup-summary$/i.test(block.id) || /\b\d+\.\d+pp\b|\b\d+\.\d{2}0%\b/.test(`${full} ${block.body}`);
-  const displayHeadline = isRefiCopy ? cleanRefiCopy(headline) : headline;
+  const polishedHeadline = (isRefiCopy ? cleanRefiCopy(headline) : headline)
+    .replace(/^1 blocker remain\b/i, '1 blocker remains')
+    .replace(/^No confirmed contract revision is recorded yet$/i, 'No purchase contract recorded yet');
+  const displayHeadline = polishedHeadline;
+  const displayActions = block.actions.map(a => (/^Start a revision$/i.test(a.label) ? { ...a, label: 'Add purchase contract' } : a));
   // Bullets say the answer point by point; the body beside them says it again (as on the web).
   const said = block.supportLine?.trim() || (block.bullets?.length ? null : block.body);
   const rest = withoutLead(said, full);
@@ -301,7 +305,19 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
         <Btn theme={theme} wide kind="primary" label="Add missing details" disabled={!!props.busy || props.pendingUnsupported}
           onPress={() => props.onAsk({ message: 'Help me fill in my home details', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId } })} />
       ) : null}
-      <Actions actions={block.actions} raised={panel} {...props} />
+      {block.id === 'buyer-plan-status-summary' && !block.actions.length && /closing plan|pre-close|next before closing/i.test(`${full} ${block.body}`) ? (
+        <View style={styles.rowActions}>
+          <Btn theme={theme} kind="primary" label="See deadlines" disabled={!!props.busy || props.pendingUnsupported}
+            onPress={() => props.onAsk({ message: 'What is due before closing?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'BUYER_DEADLINES' } })} />
+          <Btn theme={theme} kind="secondary" label="Closing checklist" disabled={!!props.busy || props.pendingUnsupported}
+            onPress={() => props.onAsk({ message: 'What do I need for closing day?', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'BUYER_CLOSING_DAY_READINESS' } })} />
+        </View>
+      ) : null}
+      {/^Purchase financing has not been recorded yet$/i.test(headline) && !block.actions.length ? (
+        <Btn theme={theme} wide kind="primary" label="Review loan estimates" disabled={!!props.busy || props.pendingUnsupported}
+          onPress={() => props.onAsk({ message: 'Show my loan estimates', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'BUYER_LOAN_ESTIMATES' } })} />
+      ) : null}
+      <Actions actions={displayActions} raised={panel} {...props} />
     </View>
   );
 }
@@ -504,7 +520,7 @@ function Details({ item, near, lines }: { item: GroupedListItem; near?: string[]
   return (
     <Text numberOfLines={lines} style={[styles.small, { color: theme.muted }]}>
       {details.map((detail, i) => (
-        <Text key={detail} style={detail === toned ? [styles.bold, { color: toneColor(theme, item.tone) }] : isLate(detail) ? [styles.bold, { color: theme.critical }] : null}>{i ? ' · ' : ''}{detail}</Text>
+        <Text key={detail} style={detail === toned ? [styles.bold, { color: toneColor(theme, item.tone) }] : isLate(detail) ? [styles.bold, { color: theme.critical }] : /^blocks closing$/i.test(detail) ? [styles.bold, { color: theme.caution }] : null}>{i ? ' · ' : ''}{detail}</Text>
       ))}
     </Text>
   );
@@ -967,14 +983,17 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   const dupChoose = !!rawAbout && /^choose one\b/i.test(rawAbout.trim()) && !!said?.some(s => /\bchoose one\b/i.test(s));
   const rawDateFilter = !!rawAbout && /^Date filter:.*in [A-Z][a-z]+\/[A-Za-z_ ]+\.?$/i.test(rawAbout.trim());
   const internalHint = !!rawAbout && /^Each choice asks a focused follow-up\b/i.test(rawAbout.trim());
-  const about = rawAbout && !dupChoose && !rawDateFilter && !internalHint ? brandCopy(rawAbout) : null;
+  const about = rawAbout && !dupChoose && !rawDateFilter && !internalHint ? brandCopy(rawAbout.replace(/^Page 1 of 1\s*·\s*/i, '')) : null;
   const split = splitChips(block.filters ?? []);
   const { order } = split;
   // Turning the page is done at the end of what was read, not among the filters.
   const pages = split.narrow.filter(f => /^page-\d+$/.test(f.id));
   const narrow = split.narrow.filter(f => !pages.includes(f));
   const search = listSearch(narrow);
-  const { strip: chips, menus } = splitGroups(narrow);
+  const { strip: rawChips, menus } = splitGroups(narrow);
+  // Keep any "All" chip first so opening a list never auto-scrolls past earlier chips like "Overdue".
+  const allChip = rawChips.find(f => /^all$/i.test(f.label));
+  const chips = allChip ? [allChip, ...rawChips.filter(f => f !== allChip)] : rawChips;
   const off = !!props.busy || props.pendingUnsupported;
   const refine = (message: string) => {
     setPicked('all');

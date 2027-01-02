@@ -142,7 +142,7 @@ export function SessionDrawer({ visible, propertyId, activeSessionId, onClose, o
   const choose = (session: AskRecentSessionSummary) => { setMenuFor(session); menu.open(); };
   const sections = groupSessions(sessions);
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose} presentationStyle="pageSheet">
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose} presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent>
       <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: theme.background }]}>
         <View style={styles.header}>
           <RoundButton icon="close" label="Done" onPress={onClose} />

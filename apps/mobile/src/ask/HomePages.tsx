@@ -8,7 +8,7 @@ import { haptics } from '../ui/haptics';
 import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, useTheme } from '../ui/theme';
-import { carriedName, costLine, lostReply, moveWords, readScenario, SCENARIO_FIELDS, scenarioLine, scenarioValues, type Comparison, type ConsideredHome, type Scenario, type ScenarioValues } from './buyerHomes';
+import { carriedName, costLine, dollars, lostReply, moveWords, readScenario, SCENARIO_FIELDS, scenarioCost, scenarioLine, scenarioValues, type Comparison, type ConsideredHome, type Scenario, type ScenarioValues } from './buyerHomes';
 import { Choice, FormCard, FormRow, NAME_FITS, RowName, TextRow } from './FormRows';
 import { Btn } from './Interactions';
 
@@ -67,6 +67,15 @@ export function useScenarios({ home, open, online, onBack }: { home: ConsideredH
       <TextRow key={key} first={!!more.first} theme={theme} short={label.length <= NAME_FITS} label={label} name={<RowName theme={theme} label={label} />} value={values[key]} disabled={busy} amount={more.amount} note={more.note}
         problem={attempted ? read.problems[key] : null} keyboard={more.number ? 'decimal-pad' : 'default'} multiline={key === 'notes'} maxLength={key === 'notes' ? 2000 : 120} placeholder="Optional" onChange={text => setValues(v => ({ ...v, [key]: text }))} />
     );
+    const live = scenarioCost(home, read.body.inputs);
+    const base = list.data?.asEntered;
+    const hasLive = live.cashToCloseCents !== null || live.monthlyCents !== null;
+    const delta = live.monthlyCents !== null && base?.monthlyCents != null ? live.monthlyCents - base.monthlyCents : null;
+    const deltaText = delta === null || delta === 0 ? null : `${delta > 0 ? '+' : '-'}${dollars(Math.abs(delta))}/mo vs baseline`;
+    const preview = hasLive ? [
+      live.cashToCloseCents === null ? null : `About ${dollars(live.cashToCloseCents)} to close`,
+      live.monthlyCents === null ? null : `about ${dollars(live.monthlyCents)} a month`,
+    ].filter(Boolean).join(' · ').replace(/^a/, 'A') : null;
     return {
       title: editing ? 'Edit scenario' : 'Try different numbers', back: 'Cancel',
       onBack: () => (busy ? undefined : touched ? Alert.alert('Leave this form?', 'Nothing has been saved.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => setEditing(undefined) }]) : setEditing(undefined)),
@@ -76,7 +85,12 @@ export function useScenarios({ home, open, online, onBack }: { home: ConsideredH
         <FormCard theme={theme}>{field('label', 'Name', { first: true, note: 'Left blank, it is named by its numbers.' })}{field('notes', 'Notes')}</FormCard>
         {editing ? <Btn theme={theme} kind="danger" label="Delete this scenario" disabled={busy} onPress={() => Alert.alert('Delete this scenario?', 'This can’t be undone.', [{ text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void work(async () => { await api.ask.removeScenario(home.id, editing.id); await done(); }) }])} /> : null}
       </>,
-      footer: <><Problem text={problem} /><Btn theme={theme} wide kind="primary" label={busy ? 'Saving…' : editing ? 'Save changes' : 'Save and see the cost'} disabled={busy} onPress={save} /></>,
+      footer: <>
+        {preview ? <Text style={[styles.note, styles.bold, { color: theme.text }]}>{preview}</Text> : null}
+        {deltaText ? <Text style={[styles.note, { color: delta! < 0 ? theme.positive : theme.caution }]}>{deltaText}</Text> : null}
+        <Problem text={problem} />
+        <Btn theme={theme} wide kind="primary" label={busy ? 'Saving…' : editing ? 'Save changes' : 'Save and see the cost'} disabled={busy} onPress={save} />
+      </>,
     };
   }
   const scenarios = list.data?.scenarios ?? [];
@@ -169,5 +183,6 @@ const styles = StyleSheet.create({
   heading: { ...HEADING, fontSize: 17, lineHeight: 23 },
   body: { fontSize: 16, lineHeight: 23 },
   note: { fontSize: 14, lineHeight: 20 },
+  bold: { fontWeight: '700' },
   choices: { gap: 8 },
 });
