@@ -36,7 +36,7 @@ import { Tap } from '../../ui/Tap';
 import { DateField } from '../../ui/DateField';
 import { COMPLETE_TASK_MESSAGE, HOLD_MS, HOLD_SPOKEN_MS, SNOOZE_TASK_MESSAGE, useQuickMark } from '../quickAction';
 import { isLate, rowDetails, sharedDetails } from '../rowDetails';
-import { HEADING, lift, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
+import { HEADING, lift, NUMS, TOUCH, toneColor, useTheme, type Theme } from '../../ui/theme';
 import { BudgetBlock } from './Bars';
 import { ComparisonBlock, InsightBoardBlock, LifespanBlock, ScenarioComparisonBlock, TrendChartBlock } from './Wave2C';
 import {
@@ -268,12 +268,13 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const worded = block.id === 'document-lookup-summary' ? (block.chips ?? []).flatMap(c => { const label = documentWords(c.label); return label ? [{ ...c, label }] : []; }) : block.chips ?? [];
   const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
   const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded yet|available to classify|currently in negotiation|generated yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
+  const neutralPanel = isEmptyState || (!mark && block.tone !== 'POSITIVE');
   const showWarningMark = !!mark && !subject && !isEmptyState;
   const closingBlockerMatch = block.id === 'buyer-closing-day-summary' ? /\b(\d+)\s+blockers?\s+remains?\b/i.exec(displayHeadline) : null;
   const closingItemsMatch = block.id === 'buyer-closing-day-summary' && line ? /\b(\d+)\s+things?\s+(?:is|are)\s+still\s+needed\b/i.exec(line) : null;
   return (
-    <View style={panel ? [styles.panel, { backgroundColor: isEmptyState ? theme.surface : tint.bg }, isEmptyState && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }] : styles.summary}>
-      {panel ? <View style={[styles.panelArt, { backgroundColor: isEmptyState ? theme.subtle : theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
+    <View style={panel ? [styles.panel, { backgroundColor: neutralPanel ? theme.surface : tint.bg }, neutralPanel && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, neutralPanel && lift(theme)] : styles.summary}>
+      {panel ? <View style={[styles.panelArt, { backgroundColor: neutralPanel ? theme.subtle : theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
         <Icon name={showWarningMark ? mark : icon} size={48} color={showWarningMark ? tone : tint.fg} strokeWidth={1.4} /></View> : null}
       <View style={panel ? styles.panelHead : null}>
       {subject ? (
@@ -599,9 +600,41 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
   const cut = opens && !direct ? 2 : undefined;
   const steps = rowProgress(item);
   const description = item.description ? brandCopy(item.description) : item.description;
+  // Calendar date-block badge (e.g. "JAN" / "4") for Community Events.
+  const eventDateMatch = item.entityType === 'COMMUNITY_EVENT'
+    ? /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})\b/i.exec([item.timingLabel, ...item.meta].filter(Boolean).join(' '))
+    : null;
+  const leadingTile = eventDateMatch ? (
+    <View style={[styles.dateTile, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[styles.dateTileHead, { backgroundColor: theme.brand }]}>
+        <Text style={[styles.dateTileMonth, { color: theme.brandText }]}>{eventDateMatch[1].slice(0, 3).toUpperCase()}</Text>
+      </View>
+      <Text style={[styles.dateTileDay, NUMS, { color: theme.text }]}>{eventDateMatch[2]}</Text>
+    </View>
+  ) : <IconTile name={picture} />;
+  // Wallet-style renewal/expiration countdown badge for Insurance Policies and Warranties.
+  const coverageCountdown = (item.entityType === 'INSURANCE_POLICY' || item.entityType === 'WARRANTY') ? (() => {
+    const raw = [item.timingLabel, ...item.meta].filter(Boolean).join(' ');
+    const m = /\b(renews?|expires?|ends?)\s+(?:on\s+)?([A-Z][a-z]{2,8}\s+\d{1,2},?\s+\d{4})/i.exec(raw);
+    if (!m) return null;
+    const target = Date.parse(m[2]);
+    if (!Number.isFinite(target)) return null;
+    const diff = Math.round((target - Date.now()) / 86_400_000);
+    if (diff < 0) return { label: 'Expired', urgent: true };
+    if (diff > 90) return null;
+    const verb = /^renew/i.test(m[1]) ? 'Renews' : 'Expires';
+    return { label: diff === 0 ? `${verb} today` : `${verb} in ${diff}d`, urgent: diff <= 30 };
+  })() : null;
   const words = (
     <View style={styles.rowWords}>
-      <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+      <View style={styles.rowTitleLine}>
+        <Text style={[styles.rowTitle, styles.shrink, { color: theme.text }]}>{title}</Text>
+        {coverageCountdown ? (
+          <View style={[styles.walletPill, { backgroundColor: coverageCountdown.urgent ? theme.caution + '18' : theme.subtle }]}>
+            <Text style={[styles.walletPillText, NUMS, { color: coverageCountdown.urgent ? theme.caution : theme.muted }]}>{coverageCountdown.label}</Text>
+          </View>
+        ) : null}
+      </View>
       {description ? <Text numberOfLines={cut} style={[styles.small, { color: theme.text }]}>{cut ? wholeSentences(description, CUT) : description}</Text> : null}
       {steps ? (
         <View style={[styles.rowTrack, { backgroundColor: theme.subtle }]}><View style={[styles.fill, { width: `${(steps.completed / steps.total) * 100}%`, backgroundColor: theme.brand }]} /></View>
@@ -633,9 +666,9 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
         <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : doc ? 'Shows the current record and its file' : item.entityType === 'COMMUNITY_EVENT' ? 'Shows event details and link' : card && item.entityType === 'MAINTENANCE_TASK' ? 'Shows task details and any linked item' : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
           accessibilityState={{ disabled: !!direct && !!props.busy }} disabled={!!direct && !!props.busy} onPress={direct ? () => props.onAsk(direct) : sheet.open}
           style={({ pressed }) => [main, pressed && styles.pressed]}>
-          <IconTile name={picture} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
+          {leadingTile}{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>
         </Pressable>
-      ) : <View accessible accessibilityLabel={spoken} style={main}><IconTile name={picture} />{words}</View>}
+      ) : <View accessible accessibilityLabel={spoken} style={main}>{leadingTile}{words}</View>}
       {inline ? (
         actions.length === 1 ? (
           <View style={styles.loneAction}>
@@ -1643,6 +1676,20 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   const rows = all ? primaryRows : primaryRows.slice(0, TABLE_SHOWN);
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
   const isRefiTable = block.id === 'refinance-analysis-table' && facts.length === 2;
+  const isCostTable = block.id === 'ownership-cost-categories' && !!amount;
+  const costSlices = isCostTable ? (() => {
+    const parseAmt = (v: string | undefined) => {
+      if (!v) return 0;
+      const cleaned = v.replace(/[^0-9.]/g, '');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const palette = [theme.brand, theme.info, theme.tints[3].fg, theme.caution, theme.positive];
+    const items = block.rows.map(r => ({ id: r.id, label: readable(r.values[lead.key] ?? ''), amount: parseAmt(r.values[amount.key]) })).filter(x => x.amount > 0);
+    const total = items.reduce((s, x) => s + x.amount, 0);
+    if (!total) return null;
+    return { total, items: items.sort((a, b) => b.amount - a.amount).map((x, idx) => ({ ...x, color: palette[idx % palette.length], pct: (x.amount / total) * 100 })) };
+  })() : null;
   const refiStats = isRefiTable ? [
     { label: 'Your rate', value: block.rows.find(r => r.id === 'current-rate')?.values[facts[0].key] },
     { label: 'Market', value: block.rows.find(r => r.id === 'market-rate')?.values[facts[0].key] },
@@ -1657,6 +1704,27 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
     <Card theme={theme}>
       <Heading theme={theme}>{block.title}</Heading>
       {block.description ? <Intro text={block.description} /> : null}
+      {costSlices ? (
+        <View style={styles.costHero}>
+          <View style={styles.costHeroTop}>
+            <Text style={[styles.small, { color: theme.muted }]}>{by === 'month' ? 'Estimated monthly total' : 'Estimated annual total'}</Text>
+            <Text style={[styles.costHeroTotal, NUMS, { color: theme.text }]}>${Math.round(costSlices.total).toLocaleString('en-US')}{by === 'month' ? '/mo' : '/yr'}</Text>
+          </View>
+          <View style={[styles.stackedBar, { backgroundColor: theme.subtle }]}>
+            {costSlices.items.map(slice => (
+              <View key={slice.id} style={[styles.stackedSlice, { flex: Math.max(slice.pct, 2), backgroundColor: slice.color }]} />
+            ))}
+          </View>
+          <View style={styles.legendRow}>
+            {costSlices.items.slice(0, 4).map(slice => (
+              <View key={slice.id} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: slice.color }]} />
+                <Text style={[styles.tiny, NUMS, { color: theme.muted }]}>{slice.label} ({Math.round(slice.pct)}%)</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {refiStats.length >= 2 ? (
         <View style={styles.refiStrip}>
           {refiStats.map(stat => (
@@ -1701,7 +1769,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
                 <Text style={[styles.rowTitle, styles.tableName, { color: theme.text }]}>{row.values[lead.key] ? readable(row.values[lead.key]) : '—'}</Text>
                 {amount && value ? (
                   <View accessible accessibilityLabel={`${amount.label}: ${value}`} style={styles.amount}>
-                    <Text style={[styles.amountText, { color: theme.text }]}>{value}</Text>
+                    <Text style={[styles.amountText, NUMS, { color: theme.text }]}>{value}</Text>
                     {/^amount$/i.test(amount.label) ? null : <Text style={[styles.tiny, { color: theme.muted }]}>{amount.label}</Text>}
                   </View>
                 ) : null}
@@ -2668,8 +2736,23 @@ const styles = StyleSheet.create({
   tableHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },
   refiStrip: { flexDirection: 'row', gap: 8 },
   refiStat: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, paddingVertical: 10, gap: 2 },
-  refiStatValue: { ...HEADING, fontSize: 17, lineHeight: 22 },
-  refiRowValue: { ...HEADING, fontSize: 15, lineHeight: 21 },
+  refiStatValue: { ...HEADING, ...NUMS, fontSize: 17, lineHeight: 22 },
+  refiRowValue: { ...HEADING, ...NUMS, fontSize: 15, lineHeight: 21 },
+  dateTile: { width: 44, height: 44, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 3 },
+  dateTileHead: { width: '100%', paddingVertical: 2, alignItems: 'center' },
+  dateTileMonth: { fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
+  dateTileDay: { ...HEADING, fontSize: 17, lineHeight: 21 },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  walletPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  walletPillText: { fontSize: 11, fontWeight: '700' },
+  costHero: { gap: 10, paddingVertical: 4 },
+  costHeroTop: { gap: 2 },
+  costHeroTotal: { ...HEADING, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
+  stackedBar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 },
+  stackedSlice: { height: '100%' },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
   tableName: { flexShrink: 1, flexGrow: 1, flexBasis: 130 },
   amount: { alignItems: 'flex-end' },
   amountText: { ...HEADING, fontSize: 19, lineHeight: 26 },

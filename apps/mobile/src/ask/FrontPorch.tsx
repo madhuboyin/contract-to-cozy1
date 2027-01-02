@@ -7,7 +7,7 @@ import { HomeScene, useSceneLook } from '../ui/HomeScene';
 import { Bone, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { Icon, iconFor, iconTint, IconTile } from '../ui/Icon';
-import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
+import { HEADING, lift, NUMS, TOUCH, useTheme } from '../ui/theme';
 import { ApiError } from '../api/errors';
 import { dueWord } from './due';
 import { ExploreCards, ExploreScreen, type ExplorePage } from './Explore';
@@ -206,6 +206,30 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       </View>
       <View style={styles.column}>
       <View style={styles.cards}>
+      {!buying && !pending && !settingUp && !unavailable ? (
+        <View style={styles.glanceStrip}>
+          {percent !== null ? (
+            <Tap accessibilityRole="button" accessibilityLabel={`Home record ${percent}% filled in`} onPress={() => setExplore({ at: 'topic', id: 'HOME_RECORD' })}
+              style={[styles.glancePill, { backgroundColor: theme.surface, borderColor: theme.border }, lift(theme)]}>
+              <View style={[styles.glanceDot, { backgroundColor: percent >= 80 ? theme.positive : theme.brand }]} />
+              <Text style={[styles.glanceText, NUMS, { color: theme.text }]}>Record {percent}%</Text>
+            </Tap>
+          ) : null}
+          <Tap accessibilityRole="button" accessibilityLabel={now > 0 ? `${now} urgent items` : 'All caught up'} disabled={!online} onPress={() => onPrompt(SEE_ALL)}
+            style={[styles.glancePill, { backgroundColor: theme.surface, borderColor: theme.border, opacity: online ? 1 : 0.5 }, lift(theme)]}>
+            <View style={[styles.glanceDot, { backgroundColor: now > 0 ? theme.caution : theme.positive }]} />
+            <Text style={[styles.glanceText, NUMS, { color: theme.text }]}>{now > 0 ? `${now} urgent` : 'Caught up'}</Text>
+          </Tap>
+          {week.data?.lines.length ? (
+            <Tap accessibilityRole="button" accessibilityLabel={`${week.data.lines.length} updates this week`} disabled={!online}
+              onPress={() => { const first = week.data!.lines[0]; onPrompt({ message: first.ask.message, launchContext: { surface: 'MOBILE_ASK', operationId: first.ask.operationId } }); }}
+              style={[styles.glancePill, { backgroundColor: theme.surface, borderColor: theme.border, opacity: online ? 1 : 0.5 }, lift(theme)]}>
+              <View style={[styles.glanceDot, { backgroundColor: theme.info }]} />
+              <Text style={[styles.glanceText, NUMS, { color: theme.text }]}>{week.data.lines.length} this week</Text>
+            </Tap>
+          ) : null}
+        </View>
+      ) : null}
       {boughtFirst ? bought : null}
       {goingFirst ? carryOn : null}
       {settingUp ? (
@@ -319,6 +343,10 @@ const styles = StyleSheet.create({
   homeName: { ...HEADING, fontSize: 32, lineHeight: 42, letterSpacing: -0.5, flexShrink: 1 },
   shortcuts: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
   cards: { paddingHorizontal: 14, gap: 12 },
+  glanceStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  glancePill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 13, paddingVertical: 8 },
+  glanceDot: { width: 8, height: 8, borderRadius: 4 },
+  glanceText: { fontSize: 13, fontWeight: '600' },
   card: { borderRadius: 32, padding: 20, gap: 16 },
   going: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
   goingTitle: { ...HEADING, fontSize: 18, lineHeight: 25 },

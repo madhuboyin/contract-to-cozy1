@@ -6,7 +6,7 @@ import { DocumentDetail } from '../documents/DocumentViews';
 import { api } from '../services';
 import { Icon, iconTint, type IconName } from '../ui/Icon';
 import { Bone, Skeleton } from '../ui/Skeleton';
-import { toneColor, useTheme } from '../ui/theme';
+import { NUMS, toneColor, useTheme } from '../ui/theme';
 import { Btn } from './Interactions';
 import { HowToSteps } from './HowToSteps';
 import { fileWords } from './rowText';
@@ -214,8 +214,26 @@ export function ItemCard({ state, propertyId, busy, coverFirst, hideMissing, onA
       {coverFirst ? null : button(card.asks.warranty)}
     </Section>
   );
+  const lifePct = card.life?.share != null ? Math.min(100, Math.max(0, Math.round(card.life.share * 100))) : null;
+  const statusPills: Array<{ label: string; fg: string; bg: string }> = [
+    ...(coverage && (coverage.status === 'ACTIVE' || coverage.status === 'EXPIRING')
+      ? [{ label: COVER[coverage.status][0], fg: toneColor(theme, COVER[coverage.status][1]), bg: toneColor(theme, COVER[coverage.status][1]) + '18' }]
+      : card.warranties?.length === 0 && !card.coverNotNeeded ? [{ label: 'No warranty', fg: theme.muted, bg: theme.subtle }] : []),
+    ...(card.recalls?.length ? [{ label: 'Safety recall', fg: theme.critical, bg: theme.critical + '18' }]
+      : card.recalls !== null ? [{ label: 'No recalls', fg: theme.positive, bg: theme.positive + '18' }] : []),
+    ...(lifePct !== null ? [{ label: `${lifePct}% of lifespan`, fg: lifePct >= 80 ? theme.caution : theme.brand, bg: (lifePct >= 80 ? theme.caution : theme.brand) + '18' }] : []),
+  ];
   return (
     <View style={styles.stack}>
+      {statusPills.length ? (
+        <View style={styles.statusPills}>
+          {statusPills.map(p => (
+            <View key={p.label} style={[styles.statusPill, { backgroundColor: p.bg }]}>
+              <Text style={[styles.statusPillText, NUMS, { color: p.fg }]}>{p.label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {card.recalls === null ? unread('recall notices') : card.recalls.length ? (
         <View style={[styles.alert, { borderColor: theme.critical }]}>
           <View style={styles.head}>
@@ -249,7 +267,10 @@ export function ItemCard({ state, propertyId, busy, coverFirst, hideMissing, onA
         <Section icon="calendar" title="Age">
           {card.life ? (
             <>
-              <Text style={[body, card.life.past && { color: theme.caution }]}>{card.life.text}</Text>
+              <View style={styles.lifeHead}>
+                <Text style={[body, styles.grow, card.life.past && { color: theme.caution }]}>{card.life.text}</Text>
+                {lifePct !== null ? <Text style={[styles.small, styles.bold, NUMS, { color: lifePct >= 80 ? theme.caution : theme.brand }]}>{lifePct}%</Text> : null}
+              </View>
               {card.life.share !== null ? (
                 <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.track, { backgroundColor: theme.subtle }]}>
                   <View style={[styles.fill, { width: `${Math.max(3, Math.round(card.life.share * 100))}%`, backgroundColor: card.life.share >= 0.8 ? theme.caution : theme.brand }]} />
@@ -320,6 +341,10 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
+  statusPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statusPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  statusPillText: { fontSize: 12, fontWeight: '700' },
+  lifeHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   entry: { gap: 8 },
   asks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   more: { minHeight: 44, justifyContent: 'center' },

@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query';
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { BuyerPorch } from '../../src/ask/BuyerPorch';
@@ -86,13 +86,15 @@ export default function Ask() {
   const [considered, setConsidered] = useState(false);
   const setup = useHomeSetup(homes.selected);
   const labels = useLabelWalk(homes.selected?.id ?? null, accountId);
+  const fallbackClient = useRef<QueryClient | null>(null);
+  const queryClient = useContext(QueryClientContext) ?? (fallbackClient.current ??= new QueryClient());
   const conciergeHome = useQuery({
     queryKey: ['concierge-home', homes.selected?.id],
     queryFn: ({ signal }) => api.ask.conciergeHome(homes.selected!.id, signal),
-    enabled: !!homes.selected?.id && online,
+    enabled: !!homes.selected?.id && online && !!api.ask?.conciergeHome,
     staleTime: 60_000,
     retry: false,
-  });
+  }, queryClient);
   const buying = isBuying(conciergeHome.data?.journeyContext);
   // The kept file a recovery notice reopens, and the operation that notice is about; none when a document's own row opened it to be read.
   const [resume, setResume] = useState<{ recordId: string; operationId: string | null } | null>(null);

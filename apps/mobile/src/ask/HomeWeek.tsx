@@ -16,10 +16,10 @@ export function HomeWeekCard({ week, failed, disabled, onPrompt }: { week?: Home
   return (
     <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>This week</Text>
-      {week?.lines.map(line => (
+      {week?.lines.map((line, i) => (
         <Tap key={line.kind} accessibilityRole="button" accessibilityLabel={[line.title, line.detail].filter(Boolean).join('. ')} accessibilityHint="Shows the list" disabled={disabled} accessibilityState={{ disabled }}
           onPress={() => onPrompt({ message: line.ask.message, launchContext: { surface: 'MOBILE_ASK', operationId: line.ask.operationId } })}
-          style={({ pressed }) => [styles.line, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}>
+          style={({ pressed }) => [styles.line, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}>
           <IconTile name={ICONS[line.kind] ?? 'calendar'} size={40} />
           <View style={styles.fill}>
             <Text style={[styles.title, { color: theme.text }]}>{line.title}</Text>

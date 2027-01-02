@@ -43,6 +43,9 @@ export const TOUCH = 44;
 /** The heading face, built into the app. It has one weight: never add a fontWeight to it. */
 export const HEADING = { fontFamily: 'Poppins-SemiBold', ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}) } as const;
 
+/** Aligned digits for currency, percentages, counts and dates (Copilot / Apple Wallet craft). */
+export const NUMS = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] } as const;
+
 /** Lifts a card off the background. Decorative: the surface color already separates it. */
 export const lift = (theme: Theme) => ({ shadowColor: theme.shadow, shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 1 });
 
