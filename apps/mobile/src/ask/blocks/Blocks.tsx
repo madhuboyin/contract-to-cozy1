@@ -652,6 +652,12 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
   const cut = opens && !direct ? 2 : undefined;
   const steps = rowProgress(item);
   const description = item.description ? brandCopy(item.description) : item.description;
+  const completeAction = item.entityType === 'MAINTENANCE_TASK'
+    ? actions.find(a => a.operationId === 'MAINTENANCE_TASK_COMPLETE' || /\b(?:mark.*done|mark.*complete|complete task)\b/i.test(a.label))
+    : undefined;
+  const completeSupport = completeAction ? itemActionSupport(completeAction, item, context) : null;
+  const quickComplete = completeSupport?.kind === 'ask' ? completeSupport.request : null;
+  const isCoveragePass = item.entityType === 'INSURANCE_POLICY' || item.entityType === 'WARRANTY';
   // Calendar date-block badge (e.g. "JAN" / "4") for Community Events.
   const eventDateMatch = item.entityType === 'COMMUNITY_EVENT'
     ? /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})\b/i.exec([item.timingLabel, ...item.meta].filter(Boolean).join(' '))
@@ -663,6 +669,12 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
       </View>
       <Text style={[styles.dateTileDay, NUMS, { color: theme.text }]}>{eventDateMatch[2]}</Text>
     </View>
+  ) : quickComplete ? (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={`Mark ${title} done`} accessibilityState={{ checked: false, disabled: !!props.busy }} disabled={!!props.busy}
+      onPress={() => { haptics.choose(); props.onAsk(quickComplete); }}
+      style={({ pressed }) => [styles.checkRingHit, pressed && styles.pressed]}>
+      <View style={[styles.checkRing, { borderColor: theme.brand, backgroundColor: theme.surface }]} />
+    </Pressable>
   ) : <IconTile name={picture} />;
   // Wallet-style renewal/expiration countdown badge for Insurance Policies and Warranties.
   const coverageCountdown = (item.entityType === 'INSURANCE_POLICY' || item.entityType === 'WARRANTY') ? (() => {
@@ -703,12 +715,54 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
     return (
       <View accessible accessibilityLabel={`${title}, ${text}`} style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
         <View style={main}>
-          <IconTile name={dealt === 'done' ? 'check' : 'bell'} />
+          {dealt === 'done' ? (
+            <View style={[styles.checkRingDone, { backgroundColor: theme.positive }]}>
+              <Icon name="check" size={14} color={theme.brandText} strokeWidth={2.6} />
+            </View>
+          ) : <IconTile name="bell" />}
           <View style={styles.rowWords}>
             <Text numberOfLines={2} style={[styles.rowTitle, { color: theme.muted }, dealt === 'done' && styles.struck]}>{title}</Text>
             <Text style={[styles.small, styles.bold, { color: dealt === 'done' ? theme.positive : theme.muted }]}>{text}</Text>
           </View>
         </View>
+      </View>
+    );
+  }
+  if (isCoveragePass) {
+    const isInsurance = item.entityType === 'INSURANCE_POLICY';
+    const bandBg = isInsurance ? theme.tints[0].bg : theme.tints[3].bg;
+    const bandFg = isInsurance ? theme.tints[0].fg : theme.tints[3].fg;
+    const passStatus = coverageCountdown
+      ? coverageCountdown
+      : item.status && /active/i.test(item.status)
+        ? { label: 'Active', urgent: false }
+        : null;
+    return (
+      <View style={[styles.walletPass, { backgroundColor: theme.surface, borderColor: theme.border }, lift(theme)]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Shows coverage details and actions"
+          disabled={!opens || (!!direct && !!props.busy)} onPress={direct ? () => props.onAsk(direct) : opens ? sheet.open : undefined}
+          style={({ pressed }) => [pressed && styles.pressed]}>
+          <View style={[styles.walletPassHead, { backgroundColor: bandBg }]}>
+            <View style={styles.walletPassHeadLeft}>
+              <Icon name="shield" size={15} color={bandFg} />
+              <Text style={[styles.walletPassKind, { color: bandFg }]}>{isInsurance ? 'INSURANCE POLICY' : 'WARRANTY'}</Text>
+            </View>
+            {passStatus ? (
+              <View style={[styles.walletPill, { backgroundColor: passStatus.urgent ? theme.caution : theme.surface }]}>
+                <Text style={[styles.walletPillText, NUMS, { color: passStatus.urgent ? theme.brandText : bandFg }]}>{passStatus.label}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.walletPassBody}>
+            <View style={styles.rowWords}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+              {description ? <Text numberOfLines={2} style={[styles.small, { color: theme.text }]}>{wholeSentences(description, CUT)}</Text> : null}
+              <Details item={item} near={around} lines={2} />
+            </View>
+            {opens ? <Icon name="next" size={18} color={theme.muted} /> : null}
+          </View>
+        </Pressable>
+        {opens && !direct ? <ItemSheet item={item} sheet={sheet} near={near} icon={picture} {...props} /> : null}
       </View>
     );
   }
@@ -738,6 +792,40 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
       ) : null}
       {opens && !direct ? <ItemSheet item={item} sheet={sheet} near={near} icon={picture} {...props}>{doc && props.propertyId ? <DocumentDetail propertyId={props.propertyId} doc={doc} onRead={readFile ? id => sheet.close(() => readFile(id)) : undefined} /> : null}</ItemSheet> : null}
     </View>
+  );
+}
+
+/** Apple Home–style 2-column status tile for inventory appliances & systems. */
+function InventoryTile({ item, near = [], ...props }: { item: GroupedListItem; near?: string[] } & BlockProps) {
+  const theme = useTheme();
+  const sheet = useSheet();
+  const { fontScale } = useWindowDimensions();
+  const title = displayTitle(item.title);
+  const icon = itemIcon(item);
+  const raw = [item.description, item.timingLabel, item.status, ...item.meta].filter(Boolean).join(' ');
+  const isPast = /past expected life|replace now|critical/i.test(raw);
+  const isWarn = !isPast && (/action needed|monitor|replace soon|missing|expir/i.test(raw) || item.tone === 'CAUTION');
+  const dotColor = isPast ? theme.critical : isWarn ? theme.caution : theme.positive;
+  const sub = rowDetails(item, near).slice(0, 2).join(' · ') || item.description || '';
+  return (
+    <>
+      <Tap accessibilityRole="button" accessibilityLabel={[title, sub].filter(Boolean).join(', ')} accessibilityHint="Shows warranty, lifespan and details"
+        onPress={sheet.open}
+        style={({ pressed }) => [styles.homeTile, fontScale > 1.4 && styles.tileWide, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }, lift(theme)]}>
+        <View style={styles.homeTileTop}>
+          <IconTile name={icon} size={38} />
+          <View style={[styles.homeTileStatus, { backgroundColor: dotColor + '1A' }]}>
+            <View style={[styles.homeTileDot, { backgroundColor: dotColor }]} />
+            {isPast ? <Text style={[styles.homeTileBadgeText, { color: dotColor }]}>Past life</Text> : null}
+          </View>
+        </View>
+        <View style={styles.homeTileWords}>
+          <Text numberOfLines={2} style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+          {sub ? <Text numberOfLines={1} style={[styles.tiny, { color: theme.muted }]}>{sub}</Text> : null}
+        </View>
+      </Tap>
+      <ItemSheet item={item} sheet={sheet} near={near} icon={icon} {...props} />
+    </>
   );
 }
 
@@ -1205,7 +1293,8 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
           (/appointment/i.test(section.title) && a.id === 'buyer-setup-closing-appointment') ||
           (/title|escrow/i.test(section.title) && a.id === 'buyer-setup-title-contact')
         ) : undefined;
-        const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
+        const isInventoryGrid = !documents && rows.length >= 2 && rows.every(i => i.entityType === 'INVENTORY_ITEM' && !(offered(i).length === 1 && goesStraight(offered(i)[0])));
+        const limit = section.initialVisibleCount ?? (rooms ? 12 : isInventoryGrid ? 6 : 5);
         const open = expanded[section.id] ?? false;
         const rawItems = finding ? rows.map(found) : collapsibleClosing ? (open ? rows : []) : open ? rows : rows.slice(0, limit);
         const items: GroupedListItem[] = closingSectionAction?.message && closingSectionAction.operationId
@@ -1250,6 +1339,17 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
                     <Fact row theme={theme} label={item.title} value={item.description!} />
                     <Details item={item} />
                   </View>
+                ))}
+              </View>
+            ) : items.length && !documents && items.length >= 2 && items.every(i => i.entityType === 'INVENTORY_ITEM' && !(offered(i).length === 1 && goesStraight(offered(i)[0]))) ? (
+              <View style={[styles.tiles, fontScale > 1.4 && styles.tilesStacked]}>
+                {items.map(item => <InventoryTile key={item.id} item={item} near={[section.title, block.title]} {...props} />)}
+              </View>
+            ) : items.length && items.every(i => i.entityType === 'INSURANCE_POLICY' || i.entityType === 'WARRANTY') ? (
+              <View style={styles.walletStack}>
+                {items.map((item, i) => (
+                  <ListRow key={item.id} item={item} first={i === 0} lone={rows.length === 1 && block.sections.length === 1} near={[section.title, block.title]} shared={shared} summaryActions={summaryActions} {...props}
+                    document={documents} />
                 ))}
               </View>
             ) : items.length ? (
@@ -2837,6 +2937,21 @@ const styles = StyleSheet.create({
   rowTitleLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   walletPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   walletPillText: { fontSize: 11, fontWeight: '700' },
+  walletStack: { gap: 10 },
+  walletPass: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  walletPassHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 9, gap: 8 },
+  walletPassHeadLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  walletPassKind: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7 },
+  walletPassBody: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 13, gap: 12 },
+  checkRingHit: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  checkRing: { width: 24, height: 24, borderRadius: 12, borderWidth: 2 },
+  checkRingDone: { width: 24, height: 24, borderRadius: 12, marginHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  homeTile: { flexGrow: 1, flexBasis: '45%', minHeight: 118, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 14, justifyContent: 'space-between', gap: 12 },
+  homeTileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  homeTileStatus: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 4 },
+  homeTileDot: { width: 7, height: 7, borderRadius: 4 },
+  homeTileBadgeText: { fontSize: 10, fontWeight: '700' },
+  homeTileWords: { gap: 2 },
   costHero: { gap: 10, paddingVertical: 4 },
   costHeroTop: { gap: 2 },
   costHeroTotal: { ...HEADING, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
