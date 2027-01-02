@@ -1,3 +1,4 @@
+import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerClosingDayWorkspace } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -19,6 +20,7 @@ async function assertAccess(userId: string, propertyId: string, minimum: 'VIEWER
   if (!access || ROLE_RANK[access.role] < ROLE_RANK[minimum]) {
     throw new APIError('Property not found or access denied.', 404, 'PROPERTY_NOT_FOUND');
   }
+  if (minimum !== 'VIEWER') await assertBuyerPlanWritable(propertyId);
   return access.role;
 }
 
@@ -39,7 +41,9 @@ function serialize(workspace: BuyerClosingDayWorkspace | null) {
 export class BuyerClosingDayService {
   static async get(userId: string, propertyId: string) {
     const role = await assertAccess(userId, propertyId, 'VIEWER');
-    const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
+    const checklist = role === 'VIEWER'
+      ? await HomeBuyerTaskService.getChecklist(userId, propertyId)
+      : await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     const [workspace, title, fundsTask, blockers] = await Promise.all([
       prisma.buyerClosingDayWorkspace.findUnique({ where: { propertyId } }),
       prisma.buyerTitleEscrowWorkspace.findUnique({

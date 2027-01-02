@@ -15,7 +15,7 @@ export function useBuyerMode(sessionId: string) {
     if (!sessionId) return undefined;
     const controller = new AbortController();
     api.getAskSession(sessionId, { signal: controller.signal })
-      .then((response) => { if (!controller.signal.aborted && response.success && response.data?.lifecycleMode === 'PROSPECTIVE_BUYER') setMode('PROSPECTIVE_BUYER'); })
+      .then((response) => { if (!controller.signal.aborted && response.success && response.data?.lifecycleMode === 'PROSPECTIVE_BUYER') setMode(current => current === undefined ? 'PROSPECTIVE_BUYER' : current); })
       .catch(() => undefined);
     return () => controller.abort();
   }, [sessionId, setMode]);

@@ -1,3 +1,4 @@
+import { buyerAppointmentText } from '../support/buyerAppointment';
 // The buyer's final walkthrough inside Ask (register P2 "Buyer Closing"; FRD v1.345). Reached only by the declared actions on the walkthrough readiness
 // answer. Every write is BuyerWalkthroughService's own method (the routes' calls), behind a review that names what changes and a confirmation bound to
 // the record it changes. The service enforces the contributor floor and its completion rules; this handler only offers what it would accept.
@@ -42,7 +43,7 @@ function formCapture(kind: WalkthroughFormKind, contextVersion: string, w: Works
   const yn = [['YES', 'Yes'], ['NO', 'No']] as const;
   const specs = {
     WORKSPACE: { title: 'Update your final walkthrough plan', question: 'What changed?', fields: [
-      { key: 'scheduledDate', label: 'Walkthrough date', required: false, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
+      { key: 'scheduledDate', label: 'Walkthrough (local date and time)', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 35 } },
       sel('accessConfirmed', 'Access to the home confirmed', yn, false), sel('utilitiesConfirmed', 'Utilities on for the walkthrough', yn, false),
     ] },
     OBSERVATION_ADD: { title: 'Record an observation', question: 'What did you look at?', fields: [
@@ -133,7 +134,7 @@ export async function walkthroughCommandResult(
       case 'WORKSPACE': return {
         title: 'Update the walkthrough plan?', confirmLabel: 'Save the plan', description: 'This updates your walkthrough plan. It contacts no one.',
         fields: [
-          ...(d.scheduledDate ? [{ label: 'Walkthrough date', value: `${w?.scheduledAt ? humanDate(new Date(w.scheduledAt)) : 'Not set'} → ${humanDate(new Date(`${d.scheduledDate}T12:00:00.000Z`))}` }] : []),
+          ...(d.scheduledDate ? [{ label: 'Walkthrough date', value: `${w?.scheduledAt ? buyerAppointmentText(w.scheduledAt) : 'Not set'} → ${buyerAppointmentText(String(d.scheduledDate))}` }] : []),
           ...(d.accessConfirmed ? [{ label: 'Access confirmed', value: `${w?.accessConfirmedAt ? 'Yes' : 'No'} → ${d.accessConfirmed === 'YES' ? 'Yes' : 'No'}` }] : []),
           ...(d.utilitiesConfirmed ? [{ label: 'Utilities on', value: `${w?.utilitiesConfirmedAt ? 'Yes' : 'No'} → ${d.utilitiesConfirmed === 'YES' ? 'Yes' : 'No'}` }] : []),
         ],
@@ -198,7 +199,7 @@ async function confirmWalkthrough(ctx: ConfirmCapabilityContext): Promise<Confir
       const d = parsed.data as Record<string, string | undefined>;
       if (kind === 'WORKSPACE') {
         await BuyerWalkthroughService.update(userId, propertyId, {
-          ...(d.scheduledDate ? { scheduledAt: new Date(`${d.scheduledDate}T12:00:00.000Z`).toISOString() } : {}),
+          ...(d.scheduledDate ? { scheduledAt: new Date(String(d.scheduledDate)).toISOString() } : {}),
           ...(d.accessConfirmed ? { accessConfirmed: d.accessConfirmed === 'YES' } : {}),
           ...(d.utilitiesConfirmed ? { utilitiesConfirmed: d.utilitiesConfirmed === 'YES' } : {}),
         } as never);

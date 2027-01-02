@@ -336,6 +336,15 @@ export function buyerNextActionGuidance(task: HomeBuyerTask, propertyId: string)
 
 /** Property-scoped acquisition and first-90-days ownership plan. */
 export class HomeBuyerTaskService {
+  private static visibleTask<T extends HomeBuyerTask>(task: T, owner: boolean) {
+    return owner ? { ...task, hasEstimate: task.estimatedCostCents != null } : {
+      hasEstimate: task.estimatedCostCents != null,
+      ...task, description: null, estimatedCostCents: null, notes: null, statusReason: null,
+      booking: null, bookingId: null, completionEvidenceJson: null,
+      whyMatters: null, completionCriteria: null,
+    };
+  }
+
   private static async assertAccess(
     userId: string,
     propertyId: string,
@@ -367,7 +376,7 @@ export class HomeBuyerTaskService {
     if (!eligible) {
       throw new Error('The buyer acquisition plan is only available for a purchase or recent-owner property context.');
     }
-    return property;
+    return { ...property, accessRole: access.role };
   }
 
   /**
@@ -390,6 +399,7 @@ export class HomeBuyerTaskService {
         city: true,
         state: true,
         zipCode: true,
+        homeownerProfile: { select: { userId: true } },
         onboarding: {
           select: { entryPath: true, propertyOrigin: true, ownershipState: true },
         },
@@ -536,7 +546,8 @@ export class HomeBuyerTaskService {
       return BuyerClosingHomeResponseSchema.parse({ presentationMode: 'HOMEOWNER', overview: null });
     }
 
-    const visibleTasks = plan.tasks.filter((task) =>
+    const sharedTasks = plan.tasks.map(task => this.visibleTask(task, property.homeownerProfile?.userId === userId || property.householdMembers[0]?.role === 'OWNER'));
+    const visibleTasks = sharedTasks.filter((task) =>
       task.applicability !== 'NOT_APPLICABLE'
       && !['FIRST_30_DAYS', 'DAYS_31_TO_90', 'RECURRING_HOME'].includes(task.phase),
     );
@@ -838,7 +849,7 @@ export class HomeBuyerTaskService {
         generationVersion: plan.generationVersion,
         handoffCompletedAt: plan.handoffCompletedAt?.toISOString() ?? null,
       },
-      tasks: plan.tasks.map(planOverviewTask),
+      tasks: plan.tasks.map(task => planOverviewTask(this.visibleTask(task, accessRole === 'OWNER'))),
       milestones: plan.milestones.map((milestone) => ({
         id: milestone.id,
         milestoneKey: milestone.milestoneKey,
@@ -867,8 +878,8 @@ export class HomeBuyerTaskService {
         progressPercent: total === 0 ? 0 : Math.round((completed / total) * 100),
       },
       personalization,
-      nextAction: nextAction ? planOverviewTask(nextAction) : null,
-      nextActionGuidance: nextAction ? buyerNextActionGuidance(nextAction, property.id) : null,
+      nextAction: nextAction ? planOverviewTask(this.visibleTask(nextAction, accessRole === 'OWNER')) : null,
+      nextActionGuidance: nextAction ? buyerNextActionGuidance(this.visibleTask(nextAction, accessRole === 'OWNER'), property.id) : null,
       workload: property.householdMembers.map((householdMember) => ({
         userId: householdMember.userId,
         displayName: householdMember.displayName,
@@ -893,7 +904,7 @@ export class HomeBuyerTaskService {
   }
 
   static async getChecklist(userId: string, propertyId: string) {
-    await this.assertAccess(userId, propertyId, 'VIEWER');
+    const { accessRole } = await this.assertAccess(userId, propertyId, 'VIEWER');
     const checklist = await prisma.homeBuyerChecklist.findUnique({
       where: { propertyId },
       include: {
@@ -903,7 +914,7 @@ export class HomeBuyerTaskService {
       },
     });
     if (!checklist) throw new Error('Buyer plan not found.');
-    return checklist;
+    return { ...checklist, tasks: checklist.tasks.map(task => this.visibleTask(task, accessRole === 'OWNER')) };
   }
 
   /** Read-only applicability evaluation and exact before/after checklist delta. */
@@ -925,6 +936,7 @@ export class HomeBuyerTaskService {
   static async applyChecklistComposition(userId: string, propertyId: string) {
     await this.assertAccess(userId, propertyId, 'CONTRIBUTOR');
     const checklist = await this.getChecklist(userId, propertyId);
+    if (checklist.status !== 'ACTIVE') throw new APIError('This purchase is read-only.', 409, 'BUYER_PLAN_LOCKED');
     const composition = await this.previewChecklistComposition(userId, propertyId);
     const existingByActionKey = new Map(checklist.tasks.map((task) => [task.actionKey, task]));
 
@@ -1241,7 +1253,8 @@ export class HomeBuyerTaskService {
   }
 
   static async getTasks(userId: string, propertyId: string) {
-    return (await this.getChecklist(userId, propertyId)).tasks;
+    const checklist = await this.getChecklist(userId, propertyId);
+    return checklist.tasks.map(task => ({ ...task, planStatus: checklist.status }));
   }
 
   static async getTask(
@@ -1250,19 +1263,23 @@ export class HomeBuyerTaskService {
     taskId: string,
     minimum: 'VIEWER' | 'CONTRIBUTOR' = 'VIEWER',
   ) {
-    await this.assertAccess(userId, propertyId, minimum);
+    const { accessRole } = await this.assertAccess(userId, propertyId, minimum);
     const task = await prisma.homeBuyerTask.findFirst({
       where: { id: taskId, checklist: { propertyId } },
-      include: { booking: true },
+      include: { assignedTo: { select: { firstName: true, lastName: true } }, booking: true, checklist: { select: { status: true } } },
     });
     if (!task) throw new APIError('Task not found or user does not have access.', 404, 'TASK_NOT_FOUND');
-    return task;
+    const { checklist, ...record } = task;
+    if (minimum === 'CONTRIBUTOR' && checklist.status !== 'ACTIVE') {
+      throw new APIError('This purchase is read-only. Resume a paused purchase before editing.', 409, 'BUYER_PLAN_LOCKED');
+    }
+    return { ...this.visibleTask(record, accessRole === 'OWNER'), editable: checklist.status === 'ACTIVE' && accessRole !== 'VIEWER' };
   }
 
   static async updateTaskStatus(userId: string, propertyId: string, taskId: string, status: HomeBuyerTaskStatus): Promise<HomeBuyerTask> {
     await this.getTask(userId, propertyId, taskId, 'CONTRIBUTOR');
     return prisma.homeBuyerTask.update({
-      where: { id: taskId },
+      where: { id: taskId, checklist: { propertyId, status: 'ACTIVE' } },
       data: {
         status,
         userEditedAt: new Date(),
@@ -1295,7 +1312,7 @@ export class HomeBuyerTaskService {
       if (!member && !owner) throw new Error('Assigned user is not a member of this property household.');
     }
     return prisma.homeBuyerTask.update({
-      where: { id: taskId },
+      where: { id: taskId, checklist: { propertyId, status: 'ACTIVE' } },
       data: {
         ...data,
         userEditedAt: new Date(),
@@ -1315,13 +1332,14 @@ export class HomeBuyerTaskService {
 
   static async createTask(userId: string, propertyId: string, data: TaskInput): Promise<HomeBuyerTask> {
     const checklist = await this.getOrCreateChecklist(userId, propertyId);
+    if (checklist.status !== 'ACTIVE') throw new APIError('This purchase is read-only.', 409, 'BUYER_PLAN_LOCKED');
     if (data.serviceCategory) await this.validateServiceCategory(data.serviceCategory);
     const maxTask = await prisma.homeBuyerTask.findFirst({
       where: { checklistId: checklist.id }, orderBy: { sortOrder: 'desc' }, select: { sortOrder: true },
     });
     return prisma.homeBuyerTask.create({
       data: {
-        checklistId: checklist.id,
+        checklist: { connect: { id: checklist.id, status: 'ACTIVE' } },
         title: data.title,
         description: data.description ?? null,
         actionKey: data.actionKey ?? customActionKey(data.title),
@@ -1330,7 +1348,7 @@ export class HomeBuyerTaskService {
         dueAt: data.dueAt ? new Date(data.dueAt) : null,
         anchorOffsetDays: null,
         serviceCategory: data.serviceCategory ?? null,
-        assignedToUserId: data.assignedToUserId ?? userId,
+        assignedTo: { connect: { id: data.assignedToUserId ?? userId } },
         sourceType: data.sourceType ?? 'USER',
         sourceEntityType: data.sourceEntityType ?? null,
         sourceEntityId: data.sourceEntityId ?? null,
@@ -1344,14 +1362,14 @@ export class HomeBuyerTaskService {
   static async deleteTask(userId: string, propertyId: string, taskId: string): Promise<void> {
     const task = await this.getTask(userId, propertyId, taskId, 'CONTRIBUTOR');
     if (task.sourceType === 'SYSTEM') throw new Error('Default plan tasks cannot be deleted; mark them not needed instead.');
-    await prisma.homeBuyerTask.delete({ where: { id: taskId } });
+    await prisma.homeBuyerTask.delete({ where: { id: taskId, checklist: { propertyId, status: 'ACTIVE' } } });
   }
 
   static async linkToBooking(userId: string, propertyId: string, taskId: string, bookingId: string): Promise<HomeBuyerTask> {
     await this.getTask(userId, propertyId, taskId, 'CONTRIBUTOR');
     const booking = await prisma.booking.findFirst({ where: { id: bookingId, homeownerId: userId } });
     if (!booking) throw new Error('Booking not found or user does not have access.');
-    return prisma.homeBuyerTask.update({ where: { id: taskId }, data: { bookingId } });
+    return prisma.homeBuyerTask.update({ where: { id: taskId, checklist: { propertyId, status: 'ACTIVE' } }, data: { bookingId } });
   }
 
   private static async validateServiceCategory(category: ServiceCategory): Promise<void> {

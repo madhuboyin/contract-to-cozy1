@@ -219,9 +219,10 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   useEffect(() => { if (railToggled.current) { railToggled.current = false; document.getElementById('ask-history-toggle')?.focus(); } }, [railExpanded]);
   // ACUI-001: the launch says which home it is about and leads with that home's state; unknown state keeps the generic prompt.
   const propertyLabel = useSelectedPropertyLabel(selectedPropertyId, Boolean(selectedPropertyId));
-  const purchaseProperty = mode === 'page' && !propertyMismatch && selectedPropertyId
+  const purchaseProperty = !propertyMismatch && selectedPropertyId
     && concierge.view?.propertyId === selectedPropertyId && concierge.view.journeyContext?.state === 'AVAILABLE'
-    && concierge.view.journeyContext.ownershipState === 'UNDER_CONTRACT' ? selectedPropertyId : null;
+    && (concierge.view.journeyContext.ownershipState === 'UNDER_CONTRACT'
+      || (lifecycleMode === 'PROSPECTIVE_BUYER' && concierge.view.journeyContext.ownershipState === 'RECENT_OWNER')) ? selectedPropertyId : null;
   const landingOpening = calm && !concierge.loading && !concierge.failed && concierge.view ? buildConciergeStateStrip(concierge.view).opening : null;
   const askUnavailable = serviceUnavailable
     || concierge.failureCode === ASK_ACCOUNT_ROLE_ELIGIBILITY_DISABLED;
@@ -438,7 +439,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
 
   return (
     <AskInlineContext.Provider value={inlineApi}>
-    <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={() => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask('Compare my candidate homes', undefined, undefined, { buyerMode: 'PROSPECTIVE_BUYER' }); }} />
+    <CandidateHomesDialog open={candidatesOpen} onOpenChange={setCandidatesOpen} returnFocusRef={candidatesOpenerRef} onBuyerActivity={() => setLifecycleMode('PROSPECTIVE_BUYER')} onCompare={single => { setLifecycleMode('PROSPECTIVE_BUYER'); void ask(single ? 'Show my candidate home costs' : 'Compare my candidate homes', undefined, single ? { operationId: 'CANDIDATE_HOMES_REVIEW' } : undefined, { buyerMode: 'PROSPECTIVE_BUYER' }); }} />
     <ComposerAttachButton propertyId={selectedPropertyId} buyerMode={lifecycleMode === 'PROSPECTIVE_BUYER'} sessionId={sessionId} disabled={loading} hideTrigger open={attachOpen} onOpenChange={setAttachOpen} returnFocusRef={attachOpenerRef} onCountChange={setAttachedCount} onContinueInHomeRecords={continueChatFileInHomeRecords} />
     <PreferenceMemoryDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} propertyId={selectedPropertyId} />
     <AskIntakeDialog open={intakeOpen} onOpenChange={setIntakeOpen} presetKind={intakePresetKind} labelPreset={intakeLabelPreset} propertyId={selectedPropertyId} returnFocusRef={intakeOpenerRef} onRecordChanged={refreshIntakeSource} seedFiles={intakeSeedFiles} onSeedConsumed={() => setIntakeSeedFiles(null)} resumeRecordId={intakeResumeRecordId} onResumeConsumed={() => setIntakeResumeRecordId(null)} />

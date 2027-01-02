@@ -42,10 +42,7 @@ export const OBSERVATION_STATUS_LABELS: Record<string, string> = { NOT_REVIEWED:
 export const ISSUE_STATUS_LABELS: Record<string, string> = { OPEN: 'Open', ROUTED_TO_PROFESSIONAL: 'With a professional', RESOLVED: 'Resolved', ACCEPTED_AS_IS: 'Accepted as is' };
 export const ROUTED_ROLES = [['BUYER_AGENT', 'My agent'], ['ATTORNEY', 'My attorney'], ['TITLE_ESCROW', 'Title or escrow'], ['OTHER', 'Someone else']] as const;
 
-const exactDate = z.union([
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  z.object({ precision: z.literal('EXACT_DATE'), value: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().transform((v) => v.value),
-]);
+const exactDate = z.string().datetime({ offset: true });
 const blank = (v: unknown) => (v === '' || v === undefined || v === null ? undefined : v);
 const yesNo = z.enum(['YES', 'NO']);
 const notes = z.preprocess(blank, z.string().trim().max(2000).optional());

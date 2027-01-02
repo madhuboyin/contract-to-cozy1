@@ -1,5 +1,7 @@
 'use client';
 
+import { BuyerWorkspaceContext } from './BuyerWorkspaceContext';
+import { useContext, type ReactNode } from 'react';
 import Link from 'next/link';
 import { buildAskWorkspaceHref } from '@/lib/navigation/askNavigation';
 import { useEffect, useRef, useState } from 'react';
@@ -86,18 +88,24 @@ function listFromInput(value: FormDataEntryValue | null) {
   return String(value ?? '').split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
 }
 
+function EmbeddedPlan({ children }: { children: ReactNode; className?: string }) {
+  return <div className="p-4">{children}</div>;
+}
+
 export default function BuyerPlanPage() {
+  const embedded = useContext(BuyerWorkspaceContext);
+  const Shell = embedded ? EmbeddedPlan : DashboardShell;
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const propertyId = (Array.isArray(params.id) ? params.id[0] : params.id) as string;
-  const returnTaskId = searchParams.get('taskId');
-  const returnSection = searchParams.get('section');
+  const propertyId = embedded?.propertyId ?? (Array.isArray(params.id) ? params.id[0] : params.id) as string;
+  const returnTaskId = embedded ? null : searchParams.get('taskId');
+  const returnSection = embedded ? null : searchParams.get('section');
   const restoredPositionRef = useRef(false);
   const autoAppliedCompositionRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [activeWorkspace, setActiveWorkspace] = useState<BuyerPlanWorkspaceKey | null>(null);
+  const [activeWorkspace, setActiveWorkspace] = useState<BuyerPlanWorkspaceKey | null>(embedded?.workspace ?? null);
   const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
   const [selectedNegotiationFindingIds, setSelectedNegotiationFindingIds] = useState<string[]>([]);
   const [cancellationReason, setCancellationReason] = useState('');
@@ -299,6 +307,12 @@ export default function BuyerPlanPage() {
     }),
     onSuccess: (detail) => {
       const finding = detail.buyerFindings[0];
+      if (embedded) {
+        setSelectedNegotiationFindingIds([]);
+        toast({ title: 'Negotiation created', description: 'Return to Ask to review your negotiation.' });
+        void refresh();
+        return;
+      }
       router.push(appendBuyerPlanReturnContext(
         `/dashboard/properties/${propertyId}/tools/negotiation-shield?caseId=${detail.case.id}`,
         { taskId: finding?.buyerTaskId, section: 'INSPECTION_DUE_DILIGENCE' },
@@ -355,13 +369,13 @@ export default function BuyerPlanPage() {
   useEffect(() => {
     const composition = compositionQuery.data;
     const overview = overviewQuery.data;
-    if (!composition || !overview || composition.delta.added === 0 || composition.delta.removed > 0) return;
+    if (embedded || !composition || !overview || composition.delta.added === 0 || composition.delta.removed > 0) return;
     if (overview.accessRole === 'VIEWER' || ['PAUSED', 'CANCELLED', 'HANDED_OFF', 'ARCHIVED'].includes(overview.plan.status)) return;
     const applicationKey = `${composition.contextVersion}:${composition.delta.added}`;
     if (autoAppliedCompositionRef.current === applicationKey || compositionMutation.isPending) return;
     autoAppliedCompositionRef.current = applicationKey;
     compositionMutation.mutate();
-  }, [compositionQuery.data, compositionMutation, overviewQuery.data]);
+  }, [compositionQuery.data, compositionMutation, overviewQuery.data, embedded]);
 
   useEffect(() => {
     if (restoredPositionRef.current || (!returnTaskId && !returnSection) || !overviewQuery.data) return;
@@ -381,13 +395,13 @@ export default function BuyerPlanPage() {
 
   if (overviewQuery.isLoading) {
     return (
-      <DashboardShell className="pt-8">
+      <Shell className="pt-8">
         <RouteStateCard
           state="loading"
           title="Loading your Closing Plan"
           description="We’re gathering this property’s deadlines, tasks, evidence, and people."
         />
-      </DashboardShell>
+      </Shell>
     );
   }
   if (overviewQuery.isError || !overviewQuery.data) {
@@ -395,7 +409,7 @@ export default function BuyerPlanPage() {
       ? overviewQuery.error.message
       : 'Unable to load the buyer plan.';
     return (
-      <DashboardShell className="pt-8">
+      <Shell className="pt-8">
         <RouteStateCard
           state="error"
           title="Your Closing Plan couldn’t load"
@@ -409,13 +423,13 @@ export default function BuyerPlanPage() {
               {overviewQuery.isFetching ? 'Trying again…' : 'Try again'}
             </Button>
           )}
-          secondaryAction={(
+          secondaryAction={embedded ? undefined : (
             <Button asChild variant="outline">
               <Link href={`/dashboard/properties/${propertyId}`}>Back to property</Link>
             </Button>
           )}
         />
-      </DashboardShell>
+      </Shell>
     );
   }
 
@@ -446,7 +460,7 @@ export default function BuyerPlanPage() {
   const canPauseResume = overview.accessRole === 'OWNER'
     && ['ACTIVE', 'PAUSED'].includes(plan.status)
     && ['EXPLORING', 'OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(plan.stage);
-  const canCancel = overview.accessRole !== 'VIEWER'
+  const canCancel = overview.accessRole === 'OWNER'
     && ['ACTIVE', 'PAUSED'].includes(plan.status)
     && ['EXPLORING', 'OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(plan.stage);
   const strandedPreCloseTasks = ['CLOSED', 'MOVE_IN', 'FIRST_30_DAYS', 'DAYS_31_TO_90'].includes(plan.stage)
@@ -470,11 +484,11 @@ export default function BuyerPlanPage() {
   };
 
   return (
-    <DashboardShell>
+    <Shell>
       <div className="space-y-7 pb-12">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Button asChild variant="ghost" size="sm" className="mb-3 -ml-3 text-slate-500"><Link href={`/dashboard/properties/${propertyId}`}><ArrowLeft className="mr-2 h-4 w-4" />Back to property</Link></Button>
+            {!embedded && <Button asChild variant="ghost" size="sm" className="mb-3 -ml-3 text-slate-500"><Link href={`/dashboard/properties/${propertyId}`}><ArrowLeft className="mr-2 h-4 w-4" />Back to property</Link></Button>}
             <div className="flex flex-wrap items-center gap-3"><h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Your closing plan</h1><Badge variant="secondary" className="rounded-full px-3 py-1 font-medium">{plan.stage.replace(/_/g, ' ').toLowerCase()}</Badge></div>
             <p className="mt-2 text-sm text-slate-500 sm:text-base"><span className="font-medium text-slate-700">{overview.property.address}</span> · {overview.property.city}, {overview.property.state}</p>
           </div>
@@ -686,7 +700,7 @@ export default function BuyerPlanPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{task.title}</p>{task.templateKey && <Badge variant="secondary">Plan template</Badge>}{stranded && <Badge className="bg-amber-200 text-amber-950">Resolve before handoff</Badge>}</div>
                     <p className="mt-1 text-sm text-muted-foreground">{task.description}</p>
-                    {plan.status === 'ACTIVE' && ['OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(plan.stage)
+                    {!embedded && plan.status === 'ACTIVE' && ['OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(plan.stage)
                       && !done && !resolvedWithoutCompletion && <Link
                         className="inline-flex min-h-10 items-center text-sm font-semibold text-teal-800 underline-offset-4 hover:underline"
                         aria-label={`Ask about this task: ${task.title}`}
@@ -696,7 +710,7 @@ export default function BuyerPlanPage() {
                           backTo: `/dashboard/properties/${encodeURIComponent(propertyId)}/buyer-plan?taskId=${encodeURIComponent(task.id)}`,
                         })}
                       >Ask about this task</Link>}
-                    <p className="mt-1 text-xs text-muted-foreground">{task.dueAt ? `Due ${new Date(task.dueAt).toLocaleDateString()}` : 'No due date'}{task.handedOffMaintenanceTaskId ? ' · In recurring Home feed' : ''}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{task.dueAt ? `Due ${new Date(task.dueAt).toLocaleDateString(undefined, { timeZone: 'UTC' })}` : 'No due date'}{task.handedOffMaintenanceTaskId ? ' · In recurring Home feed' : ''}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -742,6 +756,6 @@ export default function BuyerPlanPage() {
             >{cancellationMutation.isPending ? 'Cancelling…' : 'Cancel purchase journey'}</Button>
           </div></details>}
       </div>
-    </DashboardShell>
+    </Shell>
   );
 }

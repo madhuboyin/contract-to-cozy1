@@ -1,3 +1,4 @@
+import { buyerAppointmentText } from '../support/buyerAppointment';
 // Three small buyer setup records inside Ask (register P2 "Buyer Closing"; FRD v1.353): how the purchase is paid for, the inspection plan and the
 // title or escrow contact. Reached only by the declared actions on the lender offers, inspection and title answers. Every write is the service's own
 // method (the routes' calls), behind a review and a confirmation bound to the record. Ask never schedules an inspector or contacts anyone.
@@ -9,7 +10,6 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
-import { humanDate } from '../askFormatting';
 import { BuyerAcquisitionService } from '../../buyerAcquisition.service';
 import { BuyerPurchaseLoanEstimateService } from '../../buyerPurchaseLoanEstimate.service';
 import { BuyerTitleEscrowService } from '../../buyerTitleEscrow.service';
@@ -28,8 +28,7 @@ const back = (kind: SetupKind) => ({ id: 'buyer-setup-back', interactionType: 'S
 const unavailable = (kind: SetupKind, reasonCode: string, title: string, body: string): AskOperationResult => ({
   status: 'NOT_APPLICABLE', reasonCode, blocks: [{ type: 'SUMMARY', id: 'buyer-setup-unavailable', title, body, tone: 'DEFAULT', actions: [back(kind)] }], suggestions: [],
 });
-const isoNoon = (day: string) => new Date(`${day}T12:00:00.000Z`).toISOString();
-const dayText = (value: string | null | undefined) => (value ? humanDate(new Date(value.length === 10 ? isoNoon(value) : value)) ?? value : 'Not set');
+const dayText = (value: string | null | undefined) => value ? buyerAppointmentText(value) : 'Not set';
 
 interface InspectionPlan {
   updatedAt?: string; scheduledAt: string | null; appointmentCompletedAt: string | null; reportDueAt: string | null; contingencyDueAt: string | null; accessNotes: string | null;
@@ -61,13 +60,13 @@ async function load(kind: SetupKind, userId: string, propertyId: string): Promis
 const version = (s: Snapshot) => sha(`buyer-setup:${JSON.stringify(s)}`);
 
 function formCapture(snap: Snapshot, contextVersion: string, entered?: Record<string, unknown>): AskCaptureRequest {
-  const day = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } });
+  const day = (key: string, label: string) => ({ key, label: label + ' (local date and time)', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 35 } });
   const textField = (key: string, label: string, required: boolean, long = false, maxLength = 200) => ({ key, label, required, inputSchema: { type: long ? 'LONG_TEXT' as const : 'SHORT_TEXT' as const, maxLength } });
   const spec = snap.kind === 'PATH_SET' ? {
     title: 'How are you paying for this purchase?', question: 'Choose one. You can change it later.', seed: snap.purchasePath === 'CASH' || snap.purchasePath === 'FINANCED' ? { purchasePath: snap.purchasePath } : {},
     fields: [{ key: 'purchasePath', label: 'Payment path', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(PATH_LABELS).map(([value, label]) => ({ label, value })) } }],
   } : snap.kind === 'INSPECTION_PLAN' ? {
-    title: 'Update your inspection plan', question: 'What changed? Leave the rest blank. Ask records dates, not times of day.', seed: { specialistScopes: snap.plan?.specialistScopes ?? [] },
+    title: 'Update your inspection plan', question: 'What changed? Leave the rest blank. Enter times in your device time zone. Review the property time before saving.', seed: { specialistScopes: snap.plan?.specialistScopes ?? [] },
     fields: [
       day('scheduledDate', 'Inspection date'), day('appointmentCompletedDate', 'Inspection completed on'), day('reportDueDate', 'Report due'), day('contingencyDueDate', 'Inspection contingency ends'),
       textField('accessNotes', 'Access notes', false, true, 4000), textField('scopeNotes', 'Scope notes', false, true, 4000),
@@ -98,24 +97,24 @@ function formCapture(snap: Snapshot, contextVersion: string, entered?: Record<st
 
 /** The inspection-plan fields a form answer changes, skipping anything equal to what is recorded. */
 function inspectionPatch(plan: InspectionPlan | null, d: Record<string, unknown>) {
-  const sameDay = (recorded: string | null | undefined, day: unknown) => Boolean(recorded && day && recorded.slice(0, 10) === String(day));
+  const sameInstant = (recorded: string | null | undefined, day: unknown) => Boolean(recorded && day && Date.parse(recorded) === Date.parse(String(day)));
   const scopes = d.specialistScopes as string[] | undefined;
   const current = plan?.specialistScopes ?? [];
   const scopesChanged = scopes !== undefined && (scopes.length !== current.length || scopes.some((s) => !current.includes(s)));
   const questions = d.newQuestion ? [...(plan?.propertyQuestions ?? []), String(d.newQuestion)] : null;
   return {
     patch: {
-      ...(d.scheduledDate && !sameDay(plan?.scheduledAt, d.scheduledDate) ? { scheduledAt: isoNoon(String(d.scheduledDate)) } : {}),
-      ...(d.appointmentCompletedDate && !sameDay(plan?.appointmentCompletedAt, d.appointmentCompletedDate) ? { appointmentCompletedAt: isoNoon(String(d.appointmentCompletedDate)) } : {}),
-      ...(d.reportDueDate && !sameDay(plan?.reportDueAt, d.reportDueDate) ? { reportDueAt: isoNoon(String(d.reportDueDate)) } : {}),
-      ...(d.contingencyDueDate && !sameDay(plan?.contingencyDueAt, d.contingencyDueDate) ? { contingencyDueAt: isoNoon(String(d.contingencyDueDate)) } : {}),
+      ...(d.scheduledDate && !sameInstant(plan?.scheduledAt, d.scheduledDate) ? { scheduledAt: new Date(String(d.scheduledDate)).toISOString() } : {}),
+      ...(d.appointmentCompletedDate && !sameInstant(plan?.appointmentCompletedAt, d.appointmentCompletedDate) ? { appointmentCompletedAt: new Date(String(d.appointmentCompletedDate)).toISOString() } : {}),
+      ...(d.reportDueDate && !sameInstant(plan?.reportDueAt, d.reportDueDate) ? { reportDueAt: new Date(String(d.reportDueDate)).toISOString() } : {}),
+      ...(d.contingencyDueDate && !sameInstant(plan?.contingencyDueAt, d.contingencyDueDate) ? { contingencyDueAt: new Date(String(d.contingencyDueDate)).toISOString() } : {}),
       ...(d.accessNotes && d.accessNotes !== plan?.accessNotes ? { accessNotes: String(d.accessNotes) } : {}),
       ...(d.scopeNotes && d.scopeNotes !== plan?.scopeNotes ? { scopeNotes: String(d.scopeNotes) } : {}),
       ...(scopesChanged ? { specialistScopes: scopes } : {}),
       ...(questions && questions.length <= 50 ? { propertyQuestions: questions } : {}),
       ...(d.reinspectionRequired !== undefined && (d.reinspectionRequired === 'YES') !== Boolean(plan?.reinspectionRequired) ? { reinspectionRequired: d.reinspectionRequired === 'YES' } : {}),
-      ...(d.reinspectionScheduledDate && !sameDay(plan?.reinspectionScheduledAt, d.reinspectionScheduledDate) ? { reinspectionScheduledAt: isoNoon(String(d.reinspectionScheduledDate)) } : {}),
-      ...(d.reinspectionCompletedDate && !sameDay(plan?.reinspectionCompletedAt, d.reinspectionCompletedDate) ? { reinspectionCompletedAt: isoNoon(String(d.reinspectionCompletedDate)) } : {}),
+      ...(d.reinspectionScheduledDate && !sameInstant(plan?.reinspectionScheduledAt, d.reinspectionScheduledDate) ? { reinspectionScheduledAt: new Date(String(d.reinspectionScheduledDate)).toISOString() } : {}),
+      ...(d.reinspectionCompletedDate && !sameInstant(plan?.reinspectionCompletedAt, d.reinspectionCompletedDate) ? { reinspectionCompletedAt: new Date(String(d.reinspectionCompletedDate)).toISOString() } : {}),
     } as Record<string, unknown>,
     tooManyQuestions: Boolean(questions && questions.length > 50),
   };
@@ -161,7 +160,7 @@ export async function setupCommandResult(
     if (!Object.keys(patch).length) return unavailable(kind, 'BUYER_SETUP_UNCHANGED', 'That is already recorded', 'Nothing has changed.');
     const p = snap.plan;
     title = 'Save these inspection plan changes?';
-    description = 'This updates your inspection plan and the dates your purchase plan counts from. Ask records dates only; it does not schedule or contact an inspector.';
+    description = 'This updates your inspection plan and the dates your purchase plan counts from. This does not schedule or contact an inspector.';
     confirmLabel = 'Save the plan';
     fields = [
       ...(patch.scheduledAt ? [{ label: 'Inspection date', value: `${dayText(p?.scheduledAt)} → ${dayText(String(patch.scheduledAt))}` }] : []),

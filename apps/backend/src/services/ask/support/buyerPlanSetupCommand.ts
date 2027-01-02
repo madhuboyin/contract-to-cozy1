@@ -29,10 +29,7 @@ export const CONTACT_ROLE_LABELS: Record<string, string> = { ATTORNEY: 'Attorney
 export const looksLikeBankDetails = (value: string) => /\d{8,}/.test(value.replace(/[\s-]/g, ''));
 
 const blank = (v: unknown) => (v === '' || v === undefined || v === null ? undefined : v);
-const exactDate = z.union([
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  z.object({ precision: z.literal('EXACT_DATE'), value: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().transform((v) => v.value),
-]);
+const exactDate = z.string().datetime({ offset: true });
 const date = z.preprocess(blank, exactDate.optional());
 const text = (max: number) => z.preprocess(blank, z.string().trim().min(1).max(max).optional());
 export const SETUP_SCHEMAS = {

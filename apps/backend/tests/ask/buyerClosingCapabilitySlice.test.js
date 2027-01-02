@@ -26,6 +26,7 @@ function install() {
   prismaModule.prisma = new Proxy({}, {
     get(_target, model) {
       if (model === 'then') return undefined;
+      if (model === 'inspectionFinding') return { findMany: async () => [{ id: 'pipes', homeSystem: 'PLUMBING', subsystem: 'Drain', severity: 'MAJOR', buyerDisposition: 'PENDING_REVIEW', buyerDispositionAt: null }] };
       if (model === 'buyerClosingDayWorkspace') return { findUnique: async ({ select }) => ({
         requiredDocumentsReady: false, updatedAt: new Date(0), ...(select.requiredDocuments ? { requiredDocuments: ['Owner-only example'] } : {}),
       }) };
@@ -171,8 +172,9 @@ test('status respects setup, deadlines use full totals and empty documents never
   const docs = await invoke('BUYER_DOCUMENT_READINESS');
   assert.match(docs.blocks[0].title, /No closing documents/);
   assert.equal(docs.status, 'READY_WITH_LIMITATIONS');
+  tasks = data.blockers.map(row => ({ ...row, phase: 'DUE_DILIGENCE', status: 'BLOCKED', planStatus: 'ACTIVE' }));
   const deadlines = await invoke('BUYER_DEADLINES');
-  assert.match(deadlines.blocks[0].body, /8 milestones and 23 blocking tasks/);
+  assert.match(deadlines.blocks[0].body, /8 milestones and 23 tasks needing attention/);
   const group = deadlines.blocks.find(block => block.type === 'GROUPED_LIST');
   assert.equal(group.sections.find(section => section.id === 'blockers').items.length, 20);
   assert.match(group.description, /20/);
@@ -225,4 +227,86 @@ test('uploaded documents do not certify closing readiness and requirement labels
     assert.equal(answer.status, 'READY_WITH_LIMITATIONS');
     assert.equal(JSON.stringify(answer).includes('Owner-only example'), role === 'OWNER');
   }
+});
+
+test('a named finding cannot fall back to an unrelated sole record', async () => {
+  const run = (message, entityId) => capabilityInvoke('BUYER_FINDING_DISPOSITION', {
+    userId: 'u1', propertyId: 'p1', message,
+    launchContext: entityId ? { entityType: 'BUYER_INSPECTION_FINDING', entityId } : undefined,
+  });
+  assert.equal((await run('Negotiate the roof finding')).status, 'NEEDS_ENTITY');
+  assert.equal((await run('Negotiate this finding', 'other')).status, 'NEEDS_ENTITY');
+  assert.equal((await run('Negotiate this finding', 'pipes')).status, 'NEEDS_CONFIRMATION');
+});
+
+test('a paused purchase offers no edits from free text', async () => {
+  tasks = tasks.map(row => ({ ...row, planStatus: 'PAUSED' }));
+  for (const operation of ['BUYER_TASK_UPDATE', 'BUYER_TASK_COMPLETE']) {
+    const result = await capabilityInvoke(operation, { userId: 'u1', propertyId: 'p1', message: 'Order the appraisal' });
+    assert.equal(result.reasonCode, 'BUYER_PLAN_LOCKED');
+    assert.ok(!result.confirmation);
+  }
+});
+
+test('ordinary upcoming tasks are paged and never disclose owner notes', async () => {
+  HomeBuyerTaskService.getClosingHomePresentation = async () => ({ presentationMode: 'BUYER_CLOSING', overview: overview({
+    blockers: [], blockersByLane: [], milestonesByLane: [], unmappedMilestones: [],
+  }) });
+  tasks = Array.from({ length: 21 }, (_, i) => task('t' + i, { phase: 'DUE_DILIGENCE', planStatus: 'ACTIVE',
+    description: 'secret-123', dueAt: new Date(Date.now() + 86400000 + i * 60000) }));
+  const run = message => capabilityInvoke('BUYER_DEADLINES', { userId: 'u1', propertyId: 'p1', message });
+  const first = await run('What is due before closing?');
+  assert.ok(!JSON.stringify(first).includes('secret-123'));
+  const list = first.blocks.find(block => block.type === 'GROUPED_LIST');
+  assert.equal(list.sections[0].items.length, 20);
+  const next = await run(list.filters.find(filter => filter.label === 'Show more').message);
+  assert.equal(next.blocks.find(block => block.type === 'GROUPED_LIST').sections[0].items[0].id, 't20');
+  tasks = [];
+  assert.ok((await run('What is due before closing?')).blocks.some(block => block.filters?.some(filter => filter.id === 'all')));
+});
+
+test('closing announcements route to readiness and keep the review step', () => {
+  for (const message of ['We closed today', 'I closed yesterday']) {
+    assert.equal(resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId, 'BUYER_CLOSING_DAY_READINESS');
+  }
+});
+
+test('buyer task projection keeps costs, notes and booking details owner-only', () => {
+  const item = task('t', { description: 'secret', booking: { note: 'secret' }, estimatedCostCents: 12345, notes: 'secret' });
+  const shared = HomeBuyerTaskService.visibleTask(item, false);
+  assert.ok(!JSON.stringify(shared).includes('secret'));
+  assert.equal(shared.estimatedCostCents, null);
+  assert.equal(shared.hasEstimate, true);
+  assert.equal(HomeBuyerTaskService.visibleTask(item, true).estimatedCostCents, 12345);
+});
+
+test('costs exclude work scheduled after day 90 and preserve the later breakdown', async () => {
+  propertyAccess.resolvePropertyAccess = async () => ({ role: 'OWNER', userId: 'u1', propertyId: 'p1' });
+  HomeBuyerTaskService.getClosingHomePresentation = async () => ({ presentationMode: 'BUYER_CLOSING', overview: overview({
+    journey: { targetCloseDate: '2027-01-01T00:00:00Z' },
+  }) });
+  tasks = [task('move', { taskType: 'MOVE', estimatedCostCents: 25000 }), task('late', { dueAt: new Date('2027-05-01'), estimatedCostCents: 40000 })];
+  const answer = await capabilityInvoke('BUYER_COST_READINESS', { userId: 'u1', propertyId: 'p1', message: 'Show purchase costs' });
+  assert.match(answer.blocks[0].title, /\$250 /);
+  assert.equal(answer.blocks[1].sections.find(section => section.title === 'Later').items[0].id, 'late');
+});
+
+test('task writes recheck the plan after a previously valid review', async () => {
+  let state = 'ACTIVE';
+  let writes = 0;
+  prismaModule.prisma = {
+    property: { findUnique: async () => ({ id: 'p1', homeBuyerChecklist: { id: 'plan' } }) },
+    homeBuyerTask: {
+      findFirst: async () => ({ ...task('reviewed'), checklist: { status: state } }),
+      update: async () => { writes++; },
+    },
+  };
+  const preview = await HomeBuyerTaskService.getTask('u1', 'p1', 'reviewed');
+  assert.equal(preview.editable, true);
+  for (state of ['PAUSED', 'CANCELLED', 'HANDED_OFF', 'ARCHIVED']) {
+    await assert.rejects(HomeBuyerTaskService.updateTask('u1', 'p1', 'reviewed', { status: 'COMPLETED' }), /read-only/);
+    const current = await HomeBuyerTaskService.getTask('u1', 'p1', 'reviewed');
+    assert.equal(current.editable, false);
+  }
+  assert.equal(writes, 0);
 });

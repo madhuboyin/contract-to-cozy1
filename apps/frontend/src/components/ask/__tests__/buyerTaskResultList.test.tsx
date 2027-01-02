@@ -124,3 +124,17 @@ test('assignment offers only the current household and requires review', async (
   fireEvent.click(screen.getByText('Review assignment'));
   expect(onAction).toHaveBeenCalledWith('BUYER_TASK', 'task-appraisal', 'Assign this Buyer Plan task to home@example.org', 'BUYER_TASK_UPDATE', 'MUTATE_RECORD');
 });
+
+test('the live plan can revoke editing after an answer was rendered', async () => {
+  await open(task({ editable: false }));
+  await screen.findByText('Oct 10, 2026');
+  expect(shown()).toEqual([]);
+});
+
+test('task editing prepopulates the calendar date and shows the assignee', async () => {
+  await open(task({ assignedToUserId: 'member', assignedTo: { firstName: 'Lee', lastName: 'Smith' } }),
+    jest.fn(), [{ ...ACTIONS[0], id: 'buyer-task-update', operationId: 'BUYER_TASK_UPDATE', message: 'Update this Buyer Plan task.' }]);
+  expect(await screen.findByText('Lee Smith')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Change due date' }));
+  expect(screen.getByLabelText('New due date')).toHaveValue('2026-10-10');
+});

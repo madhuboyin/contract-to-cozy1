@@ -21,7 +21,9 @@ export function useResultView(execution: AskExecutionResponse, enabled = true): 
   useEffect(() => {
     if (!enabled) return;
     const previous = hydratedKey.current === key ? current.current : readResultView(window.sessionStorage, key);
-    const restored = reconcileResultView(previous, execution);
+    const initialTask = execution.operation?.id === 'BUYER_PLAN_STATUS' && previous === EMPTY_RESULT_VIEW && hydratedKey.current !== key
+      ? execution.viewState?.selectedTaskId : null;
+    const restored = reconcileResultView(initialTask ? { ...previous, selectedTaskId: initialTask } : previous, execution);
     hydratedKey.current = key;
     current.current = restored;
     setView(restored);
@@ -40,6 +42,7 @@ export function useResultView(execution: AskExecutionResponse, enabled = true): 
       const closing = current.current.detailTarget;
       change((previous) => reconcileResultView({
         ...previous,
+        ...(execution.operation?.id?.startsWith('BUYER_') && closing && target?.key !== key ? { selectedTaskId: null } : {}),
         detailTarget: target?.key === key ? { blockId: target.blockId, entityId: target.entityId } : null,
         detailTaskId: target?.key === key ? target.entityId : null,
       }, execution));
@@ -71,7 +74,7 @@ export function useResultView(execution: AskExecutionResponse, enabled = true): 
     change((previous) => ({ ...previous, selectedTaskId: entityId, detailTaskId: entityId, detailTarget: { blockId, entityId } }));
   };
   const closeDetail = () => {
-    change((previous) => ({ ...previous, detailTarget: null, detailTaskId: null }));
+    change((previous) => ({ ...previous, ...(execution.operation?.id?.startsWith('BUYER_') ? { selectedTaskId: null } : {}), detailTarget: null, detailTaskId: null }));
     if (window.history.state?.askDetail?.key === key) window.history.back();
   };
   const maintenanceHref = execution.blocks.find((block) => block.type === 'GROUPED_LIST' && block.id === 'maintenance-groups');

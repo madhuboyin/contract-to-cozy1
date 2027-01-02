@@ -83,8 +83,9 @@ test('inspection plan review lists only real changes and says nobody is contacte
   const w = install('CONTRIBUTOR', { plan: plan(), contact: { role: 'TITLE_ESCROW', name: 'Pat', company: null, email: null, phone: null, notes: null } });
   try {
     assert.equal((await run('INSPECTION_PLAN', {})).reasonCode, 'BUYER_SETUP_INPUT_INVALID');
-    assert.equal((await run('INSPECTION_PLAN', { scheduledDate: '2026-09-10', specialistScopes: ['RADON'] })).reasonCode, 'BUYER_SETUP_UNCHANGED');
-    const review = await run('INSPECTION_PLAN', { scheduledDate: '2026-09-12', specialistScopes: ['RADON', 'MOLD'], newQuestion: 'Is the sump pump working?' });
+    assert.equal((await run('INSPECTION_PLAN', { scheduledDate: '2026-09-10T12:00:00.000Z', specialistScopes: ['RADON'] })).reasonCode, 'BUYER_SETUP_UNCHANGED');
+    assert.equal((await run('INSPECTION_PLAN', { scheduledDate: '2026-09-12' })).reasonCode, 'BUYER_SETUP_INPUT_INVALID');
+    const review = await run('INSPECTION_PLAN', { scheduledDate: '2026-09-12T16:45:00.000Z', specialistScopes: ['RADON', 'MOLD'], newQuestion: 'Is the sump pump working?' });
     assert.equal(review.status, 'NEEDS_CONFIRMATION');
     assert.match(review.confirmation.description, /does not schedule or contact an inspector/);
     assert.ok(review.confirmation.fields.some((f) => f.label === 'Specialist inspections' && /Mold/.test(f.value)));
@@ -109,9 +110,9 @@ test('confirming calls the service the routes call; a changed record writes noth
     await confirmCapabilityInvoke(OP, ctx({ setupCommand: { kind: 'TITLE_CONTACT' }, setupForm: { role: 'ATTORNEY', name: 'Lee', phone: '555-123-4567' }, setupContextVersion: tv }));
     assert.deepEqual(w.calls[1], ['title', 'u1', 'prop-1', { contact: { role: 'ATTORNEY', name: 'Lee', phone: '555-123-4567' } }]);
     // The inspection plan's version is derived inside the handler from the loaded plan; read it from a review.
-    const review = await run('INSPECTION_PLAN', { scheduledDate: '2026-09-12', reinspectionRequired: 'YES' });
-    await confirmCapabilityInvoke(OP, ctx({ setupCommand: { kind: 'INSPECTION_PLAN' }, setupForm: { scheduledDate: '2026-09-12', reinspectionRequired: 'YES' }, setupContextVersion: review.contextVersion }));
-    assert.deepEqual(w.calls[2], ['plan', 'u1', 'prop-1', { scheduledAt: '2026-09-12T12:00:00.000Z', reinspectionRequired: true }]);
+    const review = await run('INSPECTION_PLAN', { scheduledDate: '2026-09-12T16:45:00.000Z', reinspectionRequired: 'YES' });
+    await confirmCapabilityInvoke(OP, ctx({ setupCommand: { kind: 'INSPECTION_PLAN' }, setupForm: { scheduledDate: '2026-09-12T16:45:00.000Z', reinspectionRequired: 'YES' }, setupContextVersion: review.contextVersion }));
+    assert.deepEqual(w.calls[2], ['plan', 'u1', 'prop-1', { scheduledAt: '2026-09-12T16:45:00.000Z', reinspectionRequired: true }]);
     assert.equal(w.calls.length, 3);
   } finally { w.restore(); }
 });

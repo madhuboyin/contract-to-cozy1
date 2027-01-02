@@ -19,7 +19,7 @@ type View = { kind: 'LIST' } | { kind: 'FORM'; home: CandidateHome | null } | { 
  * "not entered" (never zero), and the comparison and cost answers use exactly what is here. These are the buyer's own numbers, not a lender's.
  */
 export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerActivity, returnFocusRef }: {
-  open: boolean; onOpenChange: (open: boolean) => void; onCompare?: () => void; onBuyerActivity?: () => void; returnFocusRef?: React.RefObject<HTMLElement | null>;
+  open: boolean; onOpenChange: (open: boolean) => void; onCompare?: (single?: boolean) => void; onBuyerActivity?: () => void; returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const [homes, setHomes] = useState<CandidateHome[] | null>(null);
   const [moved, setMoved] = useState<CandidateHome[]>([]);
@@ -51,6 +51,9 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerAct
 
   const startForm = (home: CandidateHome | null) => { setForm(toForm(home)); setIssues({}); setError(null); setStatus(null); setView({ kind: 'FORM', home }); };
   const backToList = (message: string | null = null) => { setView({ kind: 'LIST' }); setIssues({}); setError(null); setStatus(message); };
+
+  const mayDiscard = () => view.kind !== 'FORM' || JSON.stringify(form) === JSON.stringify(toForm(view.home))
+    || window.confirm('Discard your unsaved home details?');
 
   const save = async () => {
     if (view.kind !== 'FORM' || busy) return;
@@ -98,7 +101,7 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerAct
 
   const groups = ['HOME', 'LISTING', 'COSTS', 'FINANCING'] as const;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (next || (!busy && mayDiscard())) onOpenChange(next); }}>
       <DialogContent
         className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto"
         onOpenAutoFocus={(event) => { event.preventDefault(); headingRef.current?.focus(); }}
@@ -148,7 +151,7 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerAct
             )}
             <div className="flex flex-wrap gap-2">
               <button type="button" className={PRIMARY} onClick={() => startForm(null)}>Add a home</button>
-              {onCompare && homes !== null && homes.length >= 2 && <button type="button" className={BUTTON} onClick={() => { onOpenChange(false); onCompare(); }}>Compare my homes</button>}
+              {onCompare && homes !== null && homes.length >= 1 && <button type="button" className={BUTTON} onClick={() => { onOpenChange(false); homes.length === 1 ? onCompare(true) : onCompare(); }}>{homes.length === 1 ? 'Review purchase costs' : 'Compare my homes'}</button>}
             </div>
           </div>
         )}
@@ -208,7 +211,7 @@ export function CandidateHomesDialog({ open, onOpenChange, onCompare, onBuyerAct
             ))}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={PRIMARY} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-              <button type="button" className={BUTTON} disabled={busy} onClick={() => backToList()}>Cancel</button>
+              <button type="button" className={BUTTON} disabled={busy} onClick={() => { if (mayDiscard()) backToList(); }}>Cancel</button>
             </div>
           </form>
         )}

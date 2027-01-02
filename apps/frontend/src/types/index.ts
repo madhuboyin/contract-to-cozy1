@@ -3136,6 +3136,8 @@ export type HomeBuyerTaskFrequency =
   | 'ANNUALLY';
 
 export interface HomeBuyerTask {
+  assignedTo?: { firstName: string | null; lastName: string | null } | null;
+  editable?: boolean;
   id: string;
   checklistId: string;
   title: string;

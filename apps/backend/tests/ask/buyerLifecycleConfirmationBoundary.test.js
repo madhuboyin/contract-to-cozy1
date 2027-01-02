@@ -99,11 +99,19 @@ test('the owner confirming calls exactly the route\'s service method, once, flag
   } finally { h.restore(); }
 });
 
-test('recording the close is not available here: it is redirected, not performed', async () => {
+test('a closing announcement checks readiness without changing the purchase', async (t) => {
   const h = install('OWNER');
+  const { HomeBuyerTaskService } = require('../../src/services/HomeBuyerTask.service.ts');
+  const { BuyerClosingDayService } = require('../../src/services/buyerClosingDay.service.ts');
+  t.mock.method(HomeBuyerTaskService, 'getClosingHomePresentation', async () => ({
+    presentationMode: 'BUYER_CLOSING', overview: { journey: { status: 'ACTIVE' }, milestones: [], blockers: [] },
+  }));
+  t.mock.method(BuyerClosingDayService, 'get', async () => ({ workspace: null, blockers: [] }));
   try {
     const out = await preview('we closed today');
-    assert.equal(out.reasonCode, 'BUYER_CLOSE_REQUIRES_DEDICATED_TOOL');
+    assert.equal(out.status, 'READY_WITH_LIMITATIONS');
+    assert.match(out.blocks[0].title, /0 of 5/);
+    assert.ok(!out.confirmation);
     assert.deepEqual(h.calls, []);
   } finally { h.restore(); }
 });

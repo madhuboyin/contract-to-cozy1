@@ -63,7 +63,7 @@ export async function professionalCloseResult(
       status: 'NOT_APPLICABLE', reasonCode: 'BUYER_PROFESSIONAL_CLOSE_NOT_READY',
       blocks: [{
         type: 'GROUPED_LIST', filters: [], id: 'buyer-professional-close-gaps', title: 'Not ready to record yet',
-        description: 'The closing can be recorded once everything below is in place on your closing-day checklist. Ask cannot record these for you yet. Nothing has changed.',
+        description: 'The closing can be recorded once everything below is in place on your closing-day checklist. Open Purchase tools → Closing checklist, moving and handoff to complete them. Nothing has changed.',
         sections: [{ id: 'gaps', title: 'Still needed', count: gaps.length, items: gaps.map((gap, index) => ({ id: `gap-${index}`, title: gap, description: null, meta: [], status: null, href: null })) }], actions: [back],
       }],
       suggestions: [],

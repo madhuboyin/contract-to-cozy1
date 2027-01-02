@@ -455,7 +455,8 @@ async function readBuyerTaskDetail(context: DetailContext, taskId: string): Prom
     },
     corrections: [route({
       id: 'buyer-complete', label: 'Mark complete', operationId: 'BUYER_TASK_COMPLETE', role: context.role, launch: { message: 'Mark this Buyer Plan task complete.', entityType: 'BUYER_TASK', entityId: taskId },
-      blockedReason: done ? 'This task is already complete.' : task.blocking ? null : 'Ask offers completion from the closing deadlines list, which shows blocking tasks only.',
+      blockedReason: done ? 'This task is already complete.' : task.editable === false ? 'This purchase is read-only.'
+        : task.applicability === 'NOT_APPLICABLE' || ['CANCELLED', 'NOT_NEEDED'].includes(task.status) ? 'This task is no longer active.' : null,
     })],
   };
 }

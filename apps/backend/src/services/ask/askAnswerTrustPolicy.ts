@@ -438,6 +438,10 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // FRD v1.46: + the blocking-task item action; the inline task detail shows it only while the live task is open.
   BUYER_DEADLINES: new Set(['buyer-task-complete', 'buyer-task-update']),
   BUYER_TASK_UPDATE: new Set(['buyer-task-update']),
+  BUYER_TASK_COMPLETE: new Set(['buyer-task-complete']),
+  BUYER_PLAN_STATUS: new Set(['buyer-task-complete', 'buyer-task-update']),
+  BUYER_MOVE_STATUS: new Set(['buyer-task-complete', 'buyer-task-update']),
+  BUYER_FINDING_DISPOSITION: new Set(['buyer-classify-0', 'buyer-classify-1', 'buyer-classify-2', 'buyer-classify-3']),
 };
 
 /**

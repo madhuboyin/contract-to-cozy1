@@ -1171,11 +1171,40 @@ Add or extend registered Ask operations:
 | `BUYER_TASK_UPDATE` | Reassign/reschedule/update task | “Assign utilities to Alex.” |
 | `BUYER_TASK_COMPLETE` | Complete with explicit method | “Mark the locksmith task complete.” |
 | `BUYER_FINDING_DISPOSITION` | Draft a finding decision | “Move the roof finding into my post-close plan.” |
-| `BUYER_LIFECYCLE_UPDATE` | Record closing/move/cancel transition | “We closed today.” |
+| `BUYER_LIFECYCLE_UPDATE` | Review a date change, pause, resume or cancellation | “Resume my purchase.” |
 
 Read operations may be available to `VIEWER`. Mutations require the same
 `CONTRIBUTOR` or `OWNER` permission as the canonical buyer-plan endpoint and an
 explicit confirmation card before execution.
+
+#### Desktop purchase tools and task continuity
+
+Desktop Ask opens the existing Buyer Plan workspaces in a dialog for the selected
+purchase. The buyer can return to the conversation after personalization,
+evidence review, loan estimate extraction, title and insurance work, walkthrough
+photos, closing preparation or handoff. Opening the dialog does not automatically
+apply a checklist composition. Existing specialist forms retain their own save
+and confirmation controls. No mobile client changes are part of this desktop work.
+
+* “We closed today” opens closing-day readiness. Recording the professional close
+  is a separate reviewed action with the prerequisites and contributor-or-owner
+  scope in Ask Inline Workspace FRD revision 1.461 (owner ruling D2). Pause,
+  resume and cancellation are owner-only.
+* A paused, cancelled, archived or handed-off plan cannot accept ordinary task
+  edits. Check live permissions and lifecycle again at write time. Task notes,
+  descriptions, estimates and booking details are owner-only. A collaborator may
+  see whether an estimate exists.
+* Inspect a selected task in its property and clear the selection when the detail
+  closes. An ambiguous change must preserve the requested edit for review.
+  An unmatched finding requires selection even if only one finding exists.
+* Deadlines include ordinary upcoming tasks. The result keeps phase filters on
+  empty views and pages task groups in sets of 20. Search and urgency controls
+  apply to the displayed page. Calendar days retain their date. Appointment and
+  contingency inputs use device-local time and show property time on review.
+* The near-term estimate includes open applicable purchase work through 90 days
+  after target closing (90 days from today if unset). Later and unscheduled costs
+  and missing estimates are shown separately. Moving and first-90-day phases
+  can classify work even without an individual due date.
 
 ### 13.4 Stage-specific featured prompts
 

@@ -1,3 +1,4 @@
+import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerPurchaseLenderReadiness } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -15,6 +16,7 @@ async function assertAccess(userId: string, propertyId: string, minimum: 'VIEWER
   if (!access || ROLE_RANK[access.role] < ROLE_RANK[minimum]) {
     throw new APIError('Property not found or access denied.', 404, 'PROPERTY_NOT_FOUND');
   }
+  if (minimum !== 'VIEWER') await assertBuyerPlanWritable(propertyId);
 }
 
 const dateValue = (value: string | null | undefined) => value === undefined ? undefined : value === null ? null : new Date(value);

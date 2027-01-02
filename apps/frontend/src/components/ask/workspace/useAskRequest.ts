@@ -77,7 +77,7 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
           let operationId: string | undefined;
           if (/^(?:reschedule|assign|reassign|unassign|move|postpone|delay)\b/i.test(command)) operationId = 'BUYER_TASK_UPDATE';
           else if (/^(?:complete|finish)\b|^mark\b.*\b(?:complete|completed|done)\b/i.test(command)) operationId = 'BUYER_TASK_COMPLETE';
-          else if (/^(?:what|when|why|how|explain|show|tell|does|is)\b/i.test(command)) operationId = 'BUYER_PLAN_STATUS';
+          else if (/^(?:who|what|when|why|how|explain|show|tell|does|is)\b/i.test(command)) operationId = 'BUYER_PLAN_STATUS';
           promptContext = { sourceExecutionId: item.executionId, entityType: 'BUYER_TASK', entityId, operationId };
         } else if (!buyer && item.operation?.id !== 'BUYER_DEADLINES') {
           promptContext = { sourceExecutionId: item.executionId, entityType: 'MAINTENANCE_TASK', entityId };

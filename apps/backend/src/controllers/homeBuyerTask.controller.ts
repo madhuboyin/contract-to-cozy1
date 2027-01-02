@@ -270,7 +270,7 @@ const handleCreateTask = async (
 
     return res.status(201).json({
       success: true,
-      data: task,
+      data: await HomeBuyerTaskService.getTask(req.user.userId, req.params.propertyId, task.id),
     });
   } catch (error) {
     if (error instanceof Error && error.message.includes('not available')) {
@@ -309,7 +309,7 @@ const handleUpdateTask = async (
 
     return res.status(200).json({
       success: true,
-      data: task,
+      data: await HomeBuyerTaskService.getTask(req.user.userId, req.params.propertyId, task.id),
     });
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) {
@@ -370,7 +370,7 @@ const handleUpdateTaskStatus = async (
 
     return res.status(200).json({
       success: true,
-      data: task,
+      data: await HomeBuyerTaskService.getTask(req.user.userId, req.params.propertyId, task.id),
     });
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) {
@@ -454,7 +454,7 @@ const handleLinkToBooking = async (
 
     return res.status(200).json({
       success: true,
-      data: task,
+      data: await HomeBuyerTaskService.getTask(req.user.userId, req.params.propertyId, task.id),
     });
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) {

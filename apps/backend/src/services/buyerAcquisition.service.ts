@@ -1,3 +1,4 @@
+import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
 import {
   BuyerFindingDisposition,
   BuyerPlanPhase,
@@ -270,6 +271,7 @@ export class BuyerAcquisitionService {
     stage?: import('@prisma/client').BuyerJourneyStage;
   }) {
     await this.assertAccess(userId, propertyId);
+    await assertBuyerPlanWritable(propertyId);
     const plan = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     const targetCloseDate = input.targetCloseDate === undefined
       ? plan.targetCloseDate
@@ -337,7 +339,7 @@ export class BuyerAcquisitionService {
     propertyId: string,
     input: BuyerJourneyCancelInput,
   ) {
-    await this.assertAccess(userId, propertyId);
+    await this.assertAccess(userId, propertyId, 'OWNER');
     const plan = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     if (!['EXPLORING', 'OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(plan.stage)) {
       throw new APIError('A purchase cannot be cancelled after ownership has started.', 409, 'BUYER_JOURNEY_ALREADY_CLOSED');
@@ -468,6 +470,7 @@ export class BuyerAcquisitionService {
     input: BuyerPurchaseFinancingInput,
   ) {
     await this.assertAccess(userId, propertyId);
+    await assertBuyerPlanWritable(propertyId);
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     const financed = input.purchasePath === 'FINANCED';
     const now = new Date();
@@ -638,6 +641,7 @@ export class BuyerAcquisitionService {
     input: BuyerInspectionPlanInput,
   ) {
     const access = await this.assertAccess(userId, propertyId);
+    await assertBuyerPlanWritable(propertyId);
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     const existing = await prisma.buyerInspectionPlan.findUnique({ where: { propertyId } });
 
@@ -896,6 +900,7 @@ export class BuyerAcquisitionService {
     notes?: string | null;
   }) {
     const access = await this.assertAccess(userId, propertyId);
+    await assertBuyerPlanWritable(propertyId);
     // A Home Record is verified on the record itself (the buyer's note is the record's verification note); a transitional legacy document keeps
     // its own status update until its domain converts.
     const record = await prisma.propertyRecord.findFirst({ where: { id: documentId, propertyId }, select: { id: true } });
@@ -925,6 +930,7 @@ export class BuyerAcquisitionService {
     dueAt?: string | null;
   }) {
     await this.assertAccess(userId, propertyId);
+    await assertBuyerPlanWritable(propertyId);
     const finding = await prisma.inspectionFinding.findFirst({
       where: { id: findingId, propertyId },
       include: { report: { select: { id: true, status: true, inspectionDate: true } } },

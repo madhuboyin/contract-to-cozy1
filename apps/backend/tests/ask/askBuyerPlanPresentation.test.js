@@ -75,12 +75,12 @@ test('every BUYER_* operation\'s own canonical example questions route to that o
     BUYER_TITLE_ESCROW_READINESS: ['What is still open with title or escrow?', 'Show my survey and HOA readiness for closing', 'What title issues could block my closing?'],
     BUYER_WALKTHROUGH_READINESS: ['Build my final walkthrough checklist', 'Help me prepare for the final walkthrough', 'Is my final walkthrough readiness confirmed?'],
     BUYER_DISCLOSURE_FUNDS_READINESS: ['What changed in my Closing Disclosure?', 'Is my closing disclosure ready for review?', 'Are my closing funds ready?'],
-    BUYER_CLOSING_DAY_READINESS: ['What do I need for closing day?', 'Is my closing day checklist ready?', 'What should I prepare for closing day?'],
+    BUYER_CLOSING_DAY_READINESS: ['We closed today', 'What do I need for closing day?', 'Is my closing day checklist ready?', 'What should I prepare for closing day?'],
     BUYER_CONTRACT_TIMELINE: ['Which contract dates still need my confirmation?', 'Show my confirmed contract timeline', 'What contingency deadlines are recorded in my contract?'],
     BUYER_NEGOTIATION_READINESS: ['What should I discuss with my agent about the inspection?', 'Show my negotiation readiness for this closing', 'What is the seller response status on my requests?'],
     BUYER_COST_READINESS: ['What could cost me money in the first 90 days?', 'What are the near-term costs for this purchase?', 'What will this purchase cost me before closing?'],
     BUYER_FINDING_DISPOSITION: ['Move the roof finding into my post-close plan', 'Classify the electrical finding as a negotiation item', 'Mark the paint finding as a verified fact'],
-    BUYER_LIFECYCLE_UPDATE: ['Cancel this purchase', 'We closed today', 'Change my target closing date to next month'],
+    BUYER_LIFECYCLE_UPDATE: ['Cancel this purchase', 'Change my target closing date to next month'],
   };
   for (const [operationId, questions] of Object.entries(positives)) {
     for (const question of questions) {
@@ -104,7 +104,7 @@ test('BUYER_* classifier fixes do not hijack any operation\'s own registered neg
     BUYER_WALKTHROUGH_READINESS: ['What is still open with title or escrow?', 'Which inspection findings still need a decision?'],
     BUYER_DISCLOSURE_FUNDS_READINESS: ['Build my final walkthrough checklist', 'What is due before closing?'],
     BUYER_CLOSING_DAY_READINESS: ['What changed in my Closing Disclosure?', 'What should I do next for this purchase?'],
-    BUYER_CONTRACT_TIMELINE: ['What do I need for closing day?', 'What should I do next for this purchase?'],
+    BUYER_CONTRACT_TIMELINE: ['We closed today', 'What do I need for closing day?', 'What should I do next for this purchase?'],
     BUYER_NEGOTIATION_READINESS: ['Which contract dates still need my confirmation?', 'What is due before closing?'],
     BUYER_FINDING_DISPOSITION: ['What should I discuss with my agent about the inspection?', 'What could cost me money in the first 90 days?'],
     BUYER_COST_READINESS: ['Cancel this purchase', 'Move the roof finding into my post-close plan'],

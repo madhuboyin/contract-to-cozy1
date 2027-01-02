@@ -1,5 +1,15 @@
 # Ask Cozy all-tools desktop parity and conversational UI register
 
+### Desktop Buyer Plan follow-up
+
+The current desktop purchase bar opens the existing property-scoped specialist
+forms inside Ask. This supplements the conversational operations without adding
+a separate mobile flow. Closing announcements now start readiness review.
+See [Home Buyer §13.3](HOME_BUYER_FRD_AND_IMPLEMENTATION_PLAN.md#133-buyer-ask-operations)
+for permissions, task selection, deadlines and cost grouping. Earlier parity
+entries describe the implementation at the time of each review.
+
+
 ## Purpose and ownership
 
 This is the umbrella desktop-to-conversation parity register for **all ContractToCozy tools exposed through Ask Cozy**. It consolidates the earlier tool reviews, the implementation work that followed them, residual gaps, and the shared conversational UI recommendations.

@@ -18,14 +18,16 @@ const OPEN_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'BLOCKED']);
 // The actions the task's LIVE state allows, mirroring the Buyer Plan page and buyerTaskCompleteResult: Mark complete
 // needs an open (pending, in progress or blocked) task that applies to this purchase. The server re-checks.
 export function buyerTaskActionsForLiveState(actions: ItemAction[], task: Pick<HomeBuyerTask, 'status' | 'applicability'>): ItemAction[] {
-  return actions.filter((action) => (action.id === 'buyer-task-complete' || action.id === 'buyer-task-update') && OPEN_STATUSES.has(task.status) && task.applicability !== 'NOT_APPLICABLE');
+  return ('editable' in task && task.editable === false ? [] : actions).filter((action) => (action.id === 'buyer-task-complete' || action.id === 'buyer-task-update') && OPEN_STATUSES.has(task.status) && task.applicability !== 'NOT_APPLICABLE');
 }
 
-function BuyerTaskEditor({ propertyId, disabled, onReview }: {
+function BuyerTaskEditor({ task, propertyId, disabled, onReview }: {
+  task: HomeBuyerTask;
   propertyId: string; disabled?: boolean; onReview: (message: string) => void;
 }) {
   const [mode, setMode] = useState<'date' | 'member' | null>(null);
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState(task.dueAt?.slice(0, 10) ?? '');
+  const [retry, setRetry] = useState(0);
   const [members, setMembers] = useState<HouseholdMember[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [email, setEmail] = useState('');
@@ -36,10 +38,13 @@ function BuyerTaskEditor({ propertyId, disabled, onReview }: {
     setMembers(null);
     setEmail('');
     api.listHouseholdMembers(propertyId).then(rows => {
-      if (active) setMembers(rows.filter(row => row.propertyId === propertyId));
+      if (!active) return;
+      const household = rows.filter(row => row.propertyId === propertyId);
+      setMembers(household);
+      setEmail(household.find(member => member.userId === task.assignedToUserId)?.user.email ?? '');
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [mode, propertyId]);
+  }, [mode, propertyId, retry, task.assignedToUserId]);
   const button = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-teal-800 disabled:opacity-50';
   return <div className="mt-3">
     <div className="flex flex-wrap gap-2">
@@ -50,12 +55,12 @@ function BuyerTaskEditor({ propertyId, disabled, onReview }: {
       {mode === 'date' ? <>
         <label>New due date<input type="date" required className="mt-1 block min-h-11 rounded-lg border px-3" value={due} onChange={event => setDue(event.target.value)} /></label>
         <button type="button" className={button} disabled={disabled || !due} onClick={() => onReview(`Reschedule this Buyer Plan task to ${due}`)}>Review date</button>
-      </> : failed ? <p role="alert">Could not load household members. Close and reopen Change assignment to retry.</p>
+      </> : failed ? <p role="alert">Could not load household members. <button type="button" className={button} onClick={() => setRetry(n => n + 1)}>Retry</button></p>
         : !members ? <p role="status">Loading household members…</p> : <>
           <label className="min-w-0 flex-1">Assign to<select className="mt-1 block min-h-11 w-full rounded-lg border px-2" value={email} onChange={event => setEmail(event.target.value)}>
             <option value="">Choose a person</option>
             {members.map(member => <option key={member.userId} value={member.user.email}>{member.displayName || member.user.firstName} ({member.user.email})</option>)}
-            <option value="remove">Remove assignment</option>
+            {task.assignedToUserId && <option value="remove">Remove assignment</option>}
           </select></label>
           <button type="button" className={button} disabled={disabled || !email} onClick={() => onReview(email === 'remove' ? 'Unassign this Buyer Plan task' : `Assign this Buyer Plan task to ${email}`)}>Review assignment</button>
         </>}
@@ -69,7 +74,7 @@ function errorStatus(error: unknown): number | null {
 }
 
 const label = (value: string | null | undefined) => value ? value.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase()) : 'Not recorded';
-const date = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No due date';
+const date = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'No due date';
 
 // Buyer-closing capability-card slice (FRD v1.46). The task is re-read from GET /home-buyer-tasks/properties/:id/tasks/
 // :taskId, the Buyer Plan's own task read. That route answers a missing task and a denied property with the same
@@ -84,6 +89,7 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
   link: (href: string, label: ReactNode) => ReactNode;
 }) {
   const [task, setTask] = useState<HomeBuyerTask | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<'NOT_FOUND' | 'REVALIDATION_FAILED' | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -115,7 +121,7 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [expectedPropertyId, item.id]);
+  }, [expectedPropertyId, item.id, attempt]);
 
   useEffect(() => {
     if (!loading) headingRef.current?.focus();
@@ -138,7 +144,7 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
       {error && <div className="mt-4 rounded-xl border border-amber-200 bg-white p-3" role="alert">
         <p className="text-sm font-semibold text-amber-900">{error === 'NOT_FOUND' ? 'Task no longer exists' : 'Could not verify the current task'}</p>
         <p className="mt-1 text-sm text-slate-700">{error === 'NOT_FOUND' ? 'This task was removed from the Buyer Plan after the Ask result was created.' : 'The current Buyer Plan task could not be loaded.'}</p>
-        <p className="mt-2 text-xs text-slate-500">The conversation remains available. Refresh this Ask result to reconcile with the Buyer Plan.</p>
+        <p className="mt-2 text-xs text-slate-500">Your conversation is still here. <button type="button" className="font-semibold underline" onClick={() => setAttempt(n => n + 1)}>Retry</button></p>
       </div>}
       {task && <>
         {task.description && <p className="mt-3 text-sm leading-6 text-slate-700">{task.description}</p>}
@@ -146,6 +152,7 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
         <dl className="mt-4 grid gap-x-5 gap-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-xs text-slate-500">Status</dt><dd className="mt-0.5 font-medium text-slate-900">{label(task.status)}</dd></div>
           <div><dt className="text-xs text-slate-500">Priority</dt><dd className="mt-0.5 font-medium text-slate-900">{label(task.priority)}</dd></div>
+          <div><dt className="text-xs text-slate-500">Assigned to</dt><dd>{task.assignedTo ? [task.assignedTo.firstName, task.assignedTo.lastName].filter(Boolean).join(' ') : task.assignedToUserId ? 'Household member' : 'Unassigned'}</dd></div>
           <div><dt className="text-xs text-slate-500">Due</dt><dd className="mt-0.5 font-medium text-slate-900">{date(task.dueAt)}</dd></div>
           <div><dt className="text-xs text-slate-500">Phase</dt><dd className="mt-0.5 font-medium text-slate-900">{label(task.phase)}</dd></div>
           <div><dt className="text-xs text-slate-500">Closing</dt><dd className="mt-0.5 font-medium text-slate-900">{task.blocking ? 'Blocks closing' : 'Does not block closing'}</dd></div>
@@ -155,7 +162,8 @@ function BuyerTaskDetail({ item, expectedPropertyId, disabled, onAction, onAcces
         {actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{actions.map((action) => <button key={action.id} type="button" disabled={disabled} data-buyer-task-action={action.id}
           className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
           onClick={() => onAction?.(item.entityType, item.id, action.message, action.operationId, action.interactionType)}>{action.label}</button>)}</div>}
-        {update && expectedPropertyId && <BuyerTaskEditor key={expectedPropertyId} propertyId={expectedPropertyId} disabled={disabled}
+        {update && update.message !== 'Update this Buyer Plan task.' && <button type="button" className="mt-3 rounded-xl bg-teal-800 p-3 text-white" disabled={disabled} onClick={() => onAction?.(item.entityType, item.id, update.message, update.operationId, update.interactionType)}>Review requested change</button>}
+        {update && expectedPropertyId && <BuyerTaskEditor task={task} key={task.id + task.updatedAt} propertyId={expectedPropertyId} disabled={disabled}
           onReview={message => onAction?.(item.entityType, item.id, message, update.operationId, update.interactionType)} />}
         <p className="mt-3 text-xs text-slate-500">
           Reopening, marking not needed and the phase tools are on the Buyer Plan.{' '}
@@ -178,6 +186,16 @@ export function BuyerTaskResultList({ block, propertyId, disabled, onFilter, onA
   link: (href: string, label: ReactNode) => ReactNode;
 }) {
   const controls = useContext(ResultViewContext);
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(20);
+  const [scope, setScope] = useState('All');
+  const sections = block.sections.map(section => {
+    const matches = section.items.filter(item => {
+      if (!item.title.toLowerCase().includes(query.trim().toLowerCase())) return false;
+      return scope === 'All' || item.meta.includes(scope);
+    });
+    return { ...section, items: matches.slice(0, limit), matches: matches.length };
+  });
   const [localDetailId, setLocalDetailId] = useState<string | null>(null);
   const detailId = controls ? controls.detailIdFor(block.id) : localDetailId;
   const detailItem = block.sections.flatMap((section) => section.items).find((item) => item.id === detailId && item.entityType === 'BUYER_TASK');
@@ -201,7 +219,16 @@ export function BuyerTaskResultList({ block, propertyId, disabled, onFilter, onA
           onClick={() => onFilter(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-60', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
       </div>}
     </div>
-    {block.sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
+    <div className="flex flex-wrap gap-2 p-3">
+      <input type="search" className="min-h-10 rounded-lg border px-3" aria-label="Search these results" placeholder="Search these results" value={query} onChange={event => setQuery(event.target.value)} />
+      {block.id === 'buyer-deadlines-list' && <div role="group" aria-label="Task urgency on this page" className="flex flex-wrap gap-2">
+        {['All','Overdue','Next 7 days','Blocks closing'].map(name => <button type="button" key={name} aria-pressed={scope === name}
+          className={cn('min-h-10 rounded-lg border px-3 text-sm', scope === name && 'bg-teal-800 text-white')}
+          onClick={() => setScope(name)}>{name === 'All' ? 'Any urgency' : name === 'Blocks closing' ? 'Blocking closing' : name}</button>)}
+      </div>}
+    </div>
+    {!sections.some(section => section.matches) && <p role="status" className="p-3">No matches on this page. Change filters or try another page.</p>}
+    {sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
       <h4 className="font-semibold">{section.title} · {section.count}</h4>
       {section.items.length < section.count && <p className="mt-1 text-sm text-slate-600">Showing {section.items.length} of {section.count}</p>}
       <ul className="mt-3 space-y-3">
@@ -209,10 +236,15 @@ export function BuyerTaskResultList({ block, propertyId, disabled, onFilter, onA
           {item.entityType === 'BUYER_TASK'
             ? <button type="button" data-buyer-task-detail-trigger={item.id} data-ask-detail-trigger={item.id} data-ask-detail-block={block.id} aria-expanded={detailId === item.id} aria-controls={`buyer-task-detail-${item.id}`} onClick={() => openDetail(item)} className="min-h-10 text-left font-medium text-slate-950 underline-offset-4 hover:text-teal-800 hover:underline">{item.title}</button>
             : <p className="font-medium text-slate-950">{item.href ? link(item.href, item.title) : item.title}</p>}
+          {item.entityType === 'BUYER_INSPECTION_FINDING' && onAction && <div className="mt-2 flex flex-wrap gap-2">
+            {item.actions?.map(action => <button key={action.id} type="button" disabled={disabled} className="min-h-10 rounded-lg border bg-white px-3 text-teal-800"
+              onClick={() => onAction(item.entityType, item.id, action.message, action.operationId, action.interactionType)}>{action.label}</button>)}
+          </div>}
           {item.description && <p className="mt-1 text-sm text-slate-600">{item.description}</p>}
           {item.meta.length > 0 && <p className="mt-1 text-xs text-slate-600">{item.meta.join(' · ')}</p>}
         </li>)}
       </ul>
+      {section.matches > limit && <button type="button" className="p-3 font-semibold text-teal-800" onClick={() => setLimit(n => n + 20)}>Show more</button>}
     </div>)}
     {detailId && detailItem && <BuyerTaskDetail key={detailId} item={detailItem} expectedPropertyId={propertyId} disabled={disabled} onAction={onAction} onAccessLost={onAccessLost} onClose={closeDetail} link={link} />}
     {block.actions.some((action) => action.href) && <div data-ask-action-footer="" className="flex flex-wrap gap-2 px-4 py-3 text-sm font-semibold text-teal-800">{block.actions.map((action) => action.href ? <span key={action.id}>{link(action.href, <>{action.label}<ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></>)}</span> : null)}</div>}

@@ -1102,7 +1102,7 @@ export const ASK_OPERATION_DEFINITIONS: Readonly<Record<AskOperationId, AskOpera
   // per CONF-005. BUYER_TASK_CREATE is unchanged -- it calls no
   // reconciliation mechanism at all and pushes no LIMITATION block, a
   // separate, not-yet-fixed gap outside this fix's scope.
-  BUYER_TASK_COMPLETE: definition('BUYER_TASK_COMPLETE', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'buyer.task.complete', ['SUMMARY', 'WORKFLOW_PROGRESS', 'LIMITATION']),
+  BUYER_TASK_COMPLETE: definition('BUYER_TASK_COMPLETE', 'COMMAND', true, 'DETERMINISTIC', 'STANDARD', 'CONTRIBUTOR', 'buyer.task.complete', ['SUMMARY', 'GROUPED_LIST', 'WORKFLOW_PROGRESS', 'LIMITATION']),
   // IW-FRESH-003 fix: LIMITATION added -- matches BUYER_TASK_COMPLETE/UPDATE's
   // own "Saved; list could not refresh" idiom now that this handler also
   // calls reconcileAskExecutionSideEffects.
@@ -1121,7 +1121,7 @@ export const ASK_OPERATION_DEFINITIONS: Readonly<Record<AskOperationId, AskOpera
   // §10.2), not a routine edit -- CONTRIBUTOR floor with explicit confirmation,
   // matching the domain command registry entry below.
   // IW-FRESH-003 fix: LIMITATION added, same reason as BUYER_TASK_CREATE above.
-  BUYER_FINDING_DISPOSITION: definition('BUYER_FINDING_DISPOSITION', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'buyer.finding.disposition', ['SUMMARY', 'WORKFLOW_PROGRESS', 'LIMITATION']),
+  BUYER_FINDING_DISPOSITION: definition('BUYER_FINDING_DISPOSITION', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'buyer.finding.disposition', ['SUMMARY', 'GROUPED_LIST', 'WORKFLOW_PROGRESS', 'LIMITATION']),
   // Scoped to cancellation and lifecycle-date changes only. The close
   // transition itself is deliberately NOT exposed here -- FRD §14.13/§21.1
   // require the dedicated Closing Day Companion's own wire-fraud/ID/funds
@@ -1132,7 +1132,7 @@ export const ASK_OPERATION_DEFINITIONS: Readonly<Record<AskOperationId, AskOpera
   // IW-FRESH-003 fix: LIMITATION added for the same reason as
   // DOCUMENT_PROMOTION_CONFIRM above -- confirmBuyerLifecycleUpdate's
   // reconciliation-failure block would otherwise be silently stripped.
-  BUYER_LIFECYCLE_UPDATE: definition('BUYER_LIFECYCLE_UPDATE', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'buyer.lifecycle.update', ['SUMMARY', 'WORKFLOW_PROGRESS', 'LIMITATION', 'BOUNDARY']),
+  BUYER_LIFECYCLE_UPDATE: definition('BUYER_LIFECYCLE_UPDATE', 'COMMAND', true, 'DETERMINISTIC', 'MATERIAL_DECISION', 'CONTRIBUTOR', 'buyer.lifecycle.update', ['SUMMARY', 'GROUPED_LIST', 'WORKFLOW_PROGRESS', 'LIMITATION', 'BOUNDARY']),
   // Ask Cozy Stage 3, Phase 2 (implementation plan §8; FRD §19/§20/§22).
   // MATERIAL_DECISION: these write durable canonical facts/events. Never
   // routed to directly (see the AskOperationId union comment above) -- the
@@ -1955,7 +1955,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (buyerDisclosureFundsReadinessPattern.test(message)) {
     return resolved('BUYER_DISCLOSURE_FUNDS_READINESS', 0.95, 'DET_BUYER_DISCLOSURE_FUNDS_READINESS_01');
   }
-  if (buyerClosingDayReadinessPattern.test(message)) {
+  if (buyerClosingDayReadinessPattern.test(message) || /^(?:we|i) (?:just )?closed (?:today|yesterday)[.!]?$/i.test(message.trim())) {
     return resolved('BUYER_CLOSING_DAY_READINESS', 0.95, 'DET_BUYER_CLOSING_DAY_READINESS_01');
   }
   if (buyerFindingDispositionPattern.test(message)) {
